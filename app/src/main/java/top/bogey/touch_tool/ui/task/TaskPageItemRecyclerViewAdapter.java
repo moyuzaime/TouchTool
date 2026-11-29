@@ -192,6 +192,13 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                 dialog.show();
             });
 
+            // 任务级前置约束编辑入口
+            binding.conditionButton.setOnClickListener(v -> {
+                int position = getBindingAdapterPosition();
+                Task task = tasks.get(position);
+                TaskConditionDialog.show(context, task);
+            });
+
             binding.enableSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 int position = getBindingAdapterPosition();
                 Task task = tasks.get(position);

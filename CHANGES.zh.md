@@ -648,4 +648,4 @@ feat(task): 任务级前置约束——条件模型、评估器与运行入口
 - 条件类型八种：时间区间（HH:mm~HH:mm，起始大于结束视为跨天）、星期（Calendar.DAY_OF_WEEK 逗号分隔）、电量区间、前台应用（包名相等）、WiFi 状态、屏幕状态、变量比较（任务树/全局变量，两边可转数字时按数值比较，否则 eq/ne/contains）、数值比较（eq/ne/gt/lt/ge/le）；谓词数据全部取自 `TaskInfoSummary` 运行时缓存（电量/前台/网络/屏幕），与既有取值动作同源，无新依赖。
 - `Task` 增加 `conditions` 字段：旧存档无该字段时反序列化为空列表（`getAsObject` 兜底），不改旧存档格式；`TaskCode.apply` 只回写其已知字段、不重置 conditions，任务代码链路兼容（conditions 不进任务代码文本）。
 - 评估点放 `MainAccessibilityService.runTask` 入口：非分支启动（parent==null）时评估，不满足则写任务日志「前置约束不满足，任务跳过」并跳过；分支复用父运行不做二次评估。
-- 待后续：任务面板「条件」编辑入口（ui/task 新对话框，下轮落地，避免与工作区既有蓝图重构改动交叉）。
+- 编辑入口：任务列表项新增「条件」按钮（`view_task_page_item.xml` + `TaskPageItemRecyclerViewAdapter`），打开 `ui/task/TaskConditionDialog`——主对话框列出条件摘要（第 2 条起带「且/或」前缀），支持添加/编辑/删除；类型八选一后按类型动态出表单（时间区间 HH:mm 校验、星期 7 选、电量/数值校验、WiFi/屏幕二选一、变量比较可弹变量选择器、比较方式单选），确认后回写参数编码并 `task.save()`；任务代码链路不受影响（conditions 不进任务代码文本）。

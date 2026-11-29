@@ -598,6 +598,45 @@
 
     <!-- 任务级前置约束 -->
     <string name="task_condition_skip">前置约束不满足，任务跳过</string>
+    <string name="task_condition_title">前置约束</string>
+    <string name="task_condition_empty">暂无前置约束</string>
+    <string name="task_condition_add">添加条件</string>
+    <string name="task_condition_edit">编辑条件</string>
+    <string name="task_condition_delete">删除</string>
+    <string name="task_condition_type">条件类型</string>
+    <string name="task_condition_logic">与上一条的关系</string>
+    <string name="task_condition_logic_and">且</string>
+    <string name="task_condition_logic_or">或</string>
+    <string name="task_condition_type_time_range">时间区间</string>
+    <string name="task_condition_type_week_day">星期</string>
+    <string name="task_condition_type_battery_range">电量区间</string>
+    <string name="task_condition_type_foreground_app">前台应用</string>
+    <string name="task_condition_type_wifi_state">WiFi 状态</string>
+    <string name="task_condition_type_screen_state">屏幕状态</string>
+    <string name="task_condition_type_variable_compare">变量比较</string>
+    <string name="task_condition_type_number_compare">数值比较</string>
+    <string name="task_condition_time_start">起始时间（HH:mm）</string>
+    <string name="task_condition_time_end">结束时间（HH:mm）</string>
+    <string name="task_condition_battery_min">最小电量（%）</string>
+    <string name="task_condition_battery_max">最大电量（%）</string>
+    <string name="task_condition_foreground_pkg">应用包名</string>
+    <string name="task_condition_wifi_on">已开启</string>
+    <string name="task_condition_wifi_off">已关闭</string>
+    <string name="task_condition_screen_on">屏幕亮</string>
+    <string name="task_condition_screen_off">屏幕灭</string>
+    <string name="task_condition_op">比较方式</string>
+    <string name="task_condition_expected">期望值</string>
+    <string name="task_condition_variable">变量</string>
+    <string name="task_condition_summary_time">时间区间 %1$s~%2$s</string>
+    <string name="task_condition_summary_week">星期 %1$s</string>
+    <string name="task_condition_summary_battery" formatted="false">电量 %1$s%%~%2$s%%</string>
+    <string name="task_condition_summary_foreground">前台应用 %1$s</string>
+    <string name="task_condition_summary_wifi_on">WiFi 已开启</string>
+    <string name="task_condition_summary_wifi_off">WiFi 已关闭</string>
+    <string name="task_condition_summary_screen_on">屏幕亮</string>
+    <string name="task_condition_summary_screen_off">屏幕灭</string>
+    <string name="task_condition_summary_variable">%1$s %2$s %3$s</string>
+    <string name="task_condition_summary_number">%1$s %2$s %3$s</string>
 
     <!-- 手势节点 -->
     <string name="gesture_action">手势滑动</string>
