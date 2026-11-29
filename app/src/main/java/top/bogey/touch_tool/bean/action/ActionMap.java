@@ -28,6 +28,8 @@ public class ActionMap {
                     ActionType.UDP_RECEIVE_START,
                     ActionType.VARIABLE_CHANGE_START,
                     ActionType.HTTP_SERVER_START,
+                    ActionType.COUNTDOWN_START,
+                    ActionType.SUNRISE_SUNSET_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));

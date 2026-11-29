@@ -18,6 +18,8 @@ public enum ActionType {
     UDP_RECEIVE_START,
     VARIABLE_CHANGE_START,
     HTTP_SERVER_START,
+    COUNTDOWN_START,
+    SUNRISE_SUNSET_START,
 
     // 自定义相关
     CUSTOM_START,

@@ -554,4 +554,9 @@
         <item>大于等于</item>
         <item>小于等于</item>
     </string-array>
+
+    <string-array name="sunrise_sunset_type">
+        <item>日出</item>
+        <item>日落</item>
+    </string-array>
 </resources>

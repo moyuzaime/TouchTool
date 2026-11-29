@@ -441,6 +441,7 @@ feat(variable): 变量变化开始动作与魔法文本试点
 feat(task): 任务级前置约束——条件模型、评估器与运行入口
 feat(normal): 阻塞式选择对话框节点
 feat(network): 本地 HTTP 服务器开始动作与响应节点
+feat(start): 倒计时与日出日落开始动作
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -666,3 +667,12 @@ feat(network): 本地 HTTP 服务器开始动作与响应节点
 - 2-way 语义：请求到达 → 服务 accept 线程在主线程 `setHttpServerInfo(PendingHttpRequest)` → `tryStartActions(HttpServerStartAction.class)`；`ready()` 按端口（>0 时相等）、路径前缀、请求头 `Token` 鉴权过滤；开始动作把方法/路径/请求头/请求体写输出针脚；任务图内响应节点从 `getHttpServerInfo()` 取同一请求 `respond(code, contentType, body)` 唤醒服务器线程；请求串行处理（accept 线程阻塞等待），**超时 30 秒自动 500**。
 - 内置极简控制页：`GET /` 返回手动任务列表（触发链接），`GET /run?task=<id>` 直接主线程 `runTask` 手动执行任务（无匹配任务 404、无障碍未启用 503）；页面 HTML 内联生成（方案写的 assets 模板改为内联，减少资源与翻译复杂度）。
 - 依赖前提：复用 P1 `HttpUtil` 无新依赖（控制页/响应均为服务内实现）；前台服务通知沿用 `KeepAliveService` 通道；真机网络行为待验证。
+
+## 62. 倒计时与日出日落开始动作（P2 第四批）
+
+- 按方案 §12 落地时间类两个开始动作：`bean/action/start/CountdownStartAction`（倒计时时长 `PinPeriodic`，一次性执行）+ `bean/action/start/SunriseSunsetStartAction`（日出/日落单选 + 偏移分钟，隐藏）。
+- **复用 alarm 骨架**：两者与 `TimeStartAction` 共用 `getAlarmPendingIntent(taskId, actionId)` → `INTENT_KEY_DO_ACTION` 广播 → `InstantActivity.doAction` 路由（`taskId+actionId` 键控，同方案 0.2 约定）；新增通用 `scheduleAlarm/cancelScheduleAlarm` 私有方法承接排程块，`resetAllCountdown/resetAllSunriseSunset` 挂在无障碍 `setEnabled`，`replaceCountdown/replaceSunriseSunset` 挂在 `TaskSaver.saveTask/removeTask`，停用侧挂 `cancelAllCountdown/cancelAllSunriseSunset`。
+- 倒计时：`now + 时长` 排一次性 alarm，到点 `doAction` 执行任务，**不自动循环**（与 MD 倒计时语义一致）；设置时写日志提示。
+- 日出日落：`SunriseSunsetUtil` NOAA 简化公式（天顶角 90.833°）按 `LocationManager.getLastKnownLocation`（网络优先、GPS 兜底）计算下一次日出/日落本地时刻；拿不到位置记日志跳过；到点执行后在 `doAction` 里 `addAlarm(copy, action)` **自动排下一轮**（一次性 alarm 链，无网络依赖）。
+- 待补：Logcat 开始动作（需 `ShellSession` 流式读取 + root/Shizuku/ADB 可用性引导，与模块 10 引导页同批）。
+- 真机验证项：精确闹钟权限路径、极昼极夜边界、跨天日出日落排程与位置依赖。

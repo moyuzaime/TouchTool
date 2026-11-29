@@ -608,6 +608,19 @@
     <string name="http_server_response_action_body">响应体</string>
     <string name="http_server_response_action_no_request">没有待响应的请求</string>
 
+    <!-- 倒计时与日出日落开始动作 -->
+    <string name="countdown_start_action">倒计时</string>
+    <string name="countdown_start_action_desc">从当前时刻起倒计时，到点后执行一次</string>
+    <string name="countdown_start_action_time">倒计时时长</string>
+    <string name="countdown_start_action_set_tips">倒计时已设置：%1$s 后执行</string>
+
+    <string name="sunrise_sunset_start_action">日出日落</string>
+    <string name="sunrise_sunset_start_action_desc">按当前粗略位置计算下一次日出或日落时刻，到点执行并自动排下一轮</string>
+    <string name="sunrise_sunset_start_action_type">类型</string>
+    <string name="sunrise_sunset_start_action_offset">偏移（分钟）</string>
+    <string name="sunrise_sunset_start_action_no_location">无法获取位置，日出日落未设置</string>
+    <string name="sunrise_sunset_start_action_set_tips">日出日落已设置：%1$s 执行</string>
+
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>

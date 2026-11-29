@@ -15,6 +15,8 @@ import android.content.ServiceConnection;
 import android.graphics.Bitmap;
 import android.graphics.Path;
 import android.hardware.HardwareBuffer;
+import android.location.Location;
+import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -65,6 +67,8 @@ import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
+import top.bogey.touch_tool.bean.action.start.CountdownStartAction;
+import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -85,6 +89,7 @@ import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
 import top.bogey.touch_tool.ui.play.PlayFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.SunriseSunsetUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
@@ -293,6 +298,8 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllBroadcast();
             resetAllUdp();
             resetAllHttp();
+            resetAllCountdown();
+            resetAllSunriseSunset();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -309,6 +316,8 @@ public class MainAccessibilityService extends AccessibilityService {
             stopSound(null);
             cancelAllAlarm();
             cancelAllBroadcast();
+            cancelAllCountdown();
+            cancelAllSunriseSunset();
             destroyTTS();
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());
@@ -730,6 +739,197 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 定时 ----------------------------------------------------------------------------- end
+
+    // 倒计时与日出日落 ----------------------------------------------------------------------------- start
+
+    // 通用排程：与定时动作共用 doAction 广播路由（taskId+actionId 定位任务与动作）
+    private void scheduleAlarm(String taskId, String actionId, long nextStartTime) {
+        PendingIntent pendingIntent = getAlarmPendingIntent(taskId, actionId);
+        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (manager.canScheduleExactAlarms()) {
+                AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
+                manager.setAlarmClock(clockInfo, pendingIntent);
+            } else {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStartTime, pendingIntent);
+            }
+        } else {
+            AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
+            manager.setAlarmClock(clockInfo, pendingIntent);
+        }
+    }
+
+    private void cancelScheduleAlarm(String taskId, String actionId) {
+        PendingIntent intent = getAlarmPendingIntent(taskId, actionId);
+        if (intent == null) return;
+        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        manager.cancel(intent);
+    }
+
+    // 倒计时：一次性，到点执行后不自动循环
+    public void resetAllCountdown() {
+        for (Task task : TaskSaver.getInstance().getTasks(CountdownStartAction.class)) {
+            for (Action action : task.getActions(CountdownStartAction.class)) {
+                CountdownStartAction countdownStartAction = (CountdownStartAction) action;
+                cancelAlarm(task, countdownStartAction);
+                if (countdownStartAction.isEnable()) {
+                    addAlarm(task, countdownStartAction);
+                }
+            }
+        }
+    }
+
+    public void cancelAllCountdown() {
+        for (Task task : TaskSaver.getInstance().getTasks(CountdownStartAction.class)) {
+            for (Action action : task.getActions(CountdownStartAction.class)) {
+                cancelAlarm(task, (CountdownStartAction) action);
+            }
+        }
+    }
+
+    public void cancelAlarm(Task task, CountdownStartAction countdownStartAction) {
+        if (task == null || countdownStartAction == null) return;
+        cancelScheduleAlarm(task.getId(), countdownStartAction.getId());
+    }
+
+    public void addAlarm(Task task, CountdownStartAction countdownStartAction) {
+        if (task == null || countdownStartAction == null) return;
+        if (!countdownStartAction.isEnable()) return;
+        if (!isEnabled()) return;
+        if (!SettingSaver.PERMISSION_EXACT_ALARM.get()) return;
+
+        long duration = countdownStartAction.getCountdownTime();
+        if (duration <= 0) return;
+        long nextStartTime = System.currentTimeMillis() + duration;
+        scheduleAlarm(task.getId(), countdownStartAction.getId(), nextStartTime);
+
+        String timeTips = getString(R.string.countdown_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
+        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
+    }
+
+    public void replaceCountdown(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(CountdownStartAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(CountdownStartAction.class).forEach(startAction -> {
+                CountdownStartAction countdownStartAction = (CountdownStartAction) startAction;
+                if (!countdownStartAction.isEnable()) return;
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(countdownStartAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) cancelAlarm(task, countdownStartAction);
+            });
+        }
+
+        actions.forEach(startAction -> {
+            CountdownStartAction countdownStartAction = (CountdownStartAction) startAction;
+            if (countdownStartAction.isEnable()) {
+                addAlarm(task, countdownStartAction);
+            } else {
+                cancelAlarm(task, countdownStartAction);
+            }
+        });
+    }
+
+    // 日出日落：到点执行后在 doAction 里自动排下一轮（alarm 链）
+    public void resetAllSunriseSunset() {
+        for (Task task : TaskSaver.getInstance().getTasks(SunriseSunsetStartAction.class)) {
+            for (Action action : task.getActions(SunriseSunsetStartAction.class)) {
+                SunriseSunsetStartAction sunriseSunsetStartAction = (SunriseSunsetStartAction) action;
+                cancelAlarm(task, sunriseSunsetStartAction);
+                if (sunriseSunsetStartAction.isEnable()) {
+                    addAlarm(task, sunriseSunsetStartAction);
+                }
+            }
+        }
+    }
+
+    public void cancelAllSunriseSunset() {
+        for (Task task : TaskSaver.getInstance().getTasks(SunriseSunsetStartAction.class)) {
+            for (Action action : task.getActions(SunriseSunsetStartAction.class)) {
+                cancelAlarm(task, (SunriseSunsetStartAction) action);
+            }
+        }
+    }
+
+    public void cancelAlarm(Task task, SunriseSunsetStartAction sunriseSunsetStartAction) {
+        if (task == null || sunriseSunsetStartAction == null) return;
+        cancelScheduleAlarm(task.getId(), sunriseSunsetStartAction.getId());
+    }
+
+    public void addAlarm(Task task, SunriseSunsetStartAction sunriseSunsetStartAction) {
+        if (task == null || sunriseSunsetStartAction == null) return;
+        if (!sunriseSunsetStartAction.isEnable()) return;
+        if (!isEnabled()) return;
+        if (!SettingSaver.PERMISSION_EXACT_ALARM.get()) return;
+
+        // 粗略位置：网络定位优先，回退 GPS 最近位置；拿不到就跳过并记日志
+        LocationManager locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        Location location = null;
+        if (locationManager != null) {
+            try {
+                location = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            } catch (SecurityException ignored) {
+            }
+            if (location == null) {
+                try {
+                    location = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                } catch (SecurityException ignored) {
+                }
+            }
+        }
+        if (location == null) {
+            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(getString(R.string.sunrise_sunset_start_action_no_location))), true);
+            return;
+        }
+
+        long nextStartTime = SunriseSunsetUtil.nextOccurrence(System.currentTimeMillis(), location.getLatitude(), location.getLongitude(),
+                sunriseSunsetStartAction.isSunrise(), sunriseSunsetStartAction.getOffsetMinute());
+        scheduleAlarm(task.getId(), sunriseSunsetStartAction.getId(), nextStartTime);
+
+        String timeTips = getString(R.string.sunrise_sunset_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
+        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
+    }
+
+    public void replaceSunriseSunset(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(SunriseSunsetStartAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(SunriseSunsetStartAction.class).forEach(startAction -> {
+                SunriseSunsetStartAction sunriseSunsetStartAction = (SunriseSunsetStartAction) startAction;
+                if (!sunriseSunsetStartAction.isEnable()) return;
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(sunriseSunsetStartAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) cancelAlarm(task, sunriseSunsetStartAction);
+            });
+        }
+
+        actions.forEach(startAction -> {
+            SunriseSunsetStartAction sunriseSunsetStartAction = (SunriseSunsetStartAction) startAction;
+            if (sunriseSunsetStartAction.isEnable()) {
+                addAlarm(task, sunriseSunsetStartAction);
+            } else {
+                cancelAlarm(task, sunriseSunsetStartAction);
+            }
+        });
+    }
+
+    // 倒计时与日出日落 ----------------------------------------------------------------------------- end
 
     // 广播 ----------------------------------------------------------------------------- start
 

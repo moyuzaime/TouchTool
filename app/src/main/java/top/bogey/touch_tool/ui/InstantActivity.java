@@ -13,6 +13,7 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
+import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
@@ -114,6 +115,11 @@ public class InstantActivity extends BaseActivity {
 
         if (action instanceof TimeStartAction timeStartAction) {
             service.addAlarm(copy, timeStartAction);
+        }
+
+        // 日出日落到点后自动排下一轮（alarm 链）；倒计时为一次性，不重排
+        if (action instanceof SunriseSunsetStartAction sunriseSunsetStartAction) {
+            service.addAlarm(copy, sunriseSunsetStartAction);
         }
 
         if (action instanceof StartAction startAction) {
