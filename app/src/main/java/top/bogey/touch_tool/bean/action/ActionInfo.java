@@ -139,6 +139,7 @@ import top.bogey.touch_tool.bean.action.start.ReceivedShareStartAction;
 import top.bogey.touch_tool.bean.action.start.ScreenStartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
+import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
@@ -231,6 +232,7 @@ public class ActionInfo {
     private final static ActionInfo BROADCAST_START_INFO = new ActionInfo(ActionType.BROADCAST_START, BroadcastStartAction.class, R.drawable.icon_share, R.string.broadcast_start_action, R.string.broadcast_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo OUT_CALL_START_INFO = new ActionInfo(ActionType.OUT_CALL_START, OutCallStartAction.class, R.drawable.icon_autoplay, R.string.out_call_start_action, R.string.out_call_start_action_desc, 0, DynamicParamsActionCard.class);
     private final static ActionInfo UDP_RECEIVE_START_INFO = new ActionInfo(ActionType.UDP_RECEIVE_START, UdpReceiveStartAction.class, R.drawable.icon_input, R.string.udp_receive_start_action, R.string.udp_receive_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo VARIABLE_CHANGE_START_INFO = new ActionInfo(ActionType.VARIABLE_CHANGE_START, VariableChangeStartAction.class, R.drawable.icon_upload, R.string.variable_change_start_action, R.string.variable_change_start_action_desc, 0, NormalActionCard.class);
 
     // 自定义动作
     private final static ActionInfo CUSTOM_START_INFO = new ActionInfo(ActionType.CUSTOM_START, CustomStartAction.class, R.drawable.icon_output, R.string.custom_start_action, R.string.custom_start_action_desc, 0, CustomActionCard.class);
@@ -486,6 +488,7 @@ public class ActionInfo {
             case BROADCAST_START -> BROADCAST_START_INFO;
             case OUT_CALL_START -> OUT_CALL_START_INFO;
             case UDP_RECEIVE_START -> UDP_RECEIVE_START_INFO;
+            case VARIABLE_CHANGE_START -> VARIABLE_CHANGE_START_INFO;
 
             case CUSTOM_START -> CUSTOM_START_INFO;
             case CUSTOM_END -> CUSTOM_END_INFO;

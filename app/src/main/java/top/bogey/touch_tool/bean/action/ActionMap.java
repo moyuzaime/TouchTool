@@ -26,6 +26,7 @@ public class ActionMap {
                     ActionType.BROADCAST_START,
                     ActionType.OUT_CALL_START,
                     ActionType.UDP_RECEIVE_START,
+                    ActionType.VARIABLE_CHANGE_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));

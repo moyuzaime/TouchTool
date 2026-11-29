@@ -16,6 +16,7 @@ public enum ActionType {
     OUT_CALL_START,
     INNER_START,
     UDP_RECEIVE_START,
+    VARIABLE_CHANGE_START,
 
     // 自定义相关
     CUSTOM_START,

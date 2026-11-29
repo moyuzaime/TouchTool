@@ -36,6 +36,7 @@ import top.bogey.touch_tool.bean.action.start.ReceivedShareStartAction;
 import top.bogey.touch_tool.bean.action.start.ScreenStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
+import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -78,6 +79,7 @@ public class TaskInfoSummary {
     private WifiInfo wifiInfo;
     private BroadcastInfo broadcastInfo;
     private UdpInfo udpInfo;
+    private VariableChangeInfo variableChangeInfo;
     private String lastClipboard;
     private List<NotworkState> networkState;
 
@@ -533,6 +535,15 @@ public class TaskInfoSummary {
         tryStartActions(UdpReceiveStartAction.class);
     }
 
+    public VariableChangeInfo getVariableChangeInfo() {
+        return variableChangeInfo;
+    }
+
+    public void setVariableChangeInfo(String varId, String value) {
+        variableChangeInfo = new VariableChangeInfo(varId, value);
+        tryStartActions(VariableChangeStartAction.class);
+    }
+
     public PhoneState getPhoneState() {
         return AppUtil.getPhoneState(MainApplication.getInstance());
     }
@@ -595,6 +606,9 @@ public class TaskInfoSummary {
     }
 
     public record UdpInfo(int port, String address, String content) {
+    }
+
+    public record VariableChangeInfo(String varId, String value) {
     }
 
     public record ManualExecuteInfo(Task task, ManualStartAction action) {

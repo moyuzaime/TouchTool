@@ -28,6 +28,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.number.MathExpressionAction;
 import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
+import top.bogey.touch_tool.bean.action.variable.GetOrSetVariableAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinAutoPinString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinFileContentString;
@@ -40,7 +41,9 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinTaskString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinUrlString;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.databinding.PinWidgetInputBinding;
 import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.ui.MainActivity;
@@ -49,6 +52,7 @@ import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByAllActionDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByCustomActionDialog;
+import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByVariableDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_edit_text.SelectEditTextDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_icon.SelectIconDialog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -283,6 +287,20 @@ public class PinWidgetString extends PinWidget<PinString> {
                     }
                 });
             }
+            case VARIABLE_ID, ALL_VARIABLE_ID -> {
+                // 变量针脚：显示已选变量标题，点击打开变量选择对话框
+                Variable variable = getVariable(card.getTask(), pinBase.getValue());
+                if (variable != null) binding.editText.setText(variable.getTitle());
+                binding.pickButton.setIconResource(R.drawable.icon_upload);
+                binding.pickButton.setOnClickListener(v -> new SelectActionByVariableDialog(getContext(), card.getTask(), action -> {
+                    if (action instanceof GetOrSetVariableAction getAction) {
+                        pinBase.setValue(getAction.getVarId());
+                        pinView.getPin().notifyValueUpdated(card.getTask());
+                        Variable var = getVariable(card.getTask(), getAction.getVarId());
+                        binding.editText.setText(var == null ? "" : var.getTitle());
+                    }
+                }).show());
+            }
             case FILE_CONTENT -> {
                 binding.editText.setEnabled(true);
                 binding.editText.setText(pinBase.getValue());
@@ -343,6 +361,14 @@ public class PinWidgetString extends PinWidget<PinString> {
         Ringtone ringtone = RingtoneManager.getRingtone(getContext(), uri);
         if (ringtone == null) return path;
         return ringtone.getTitle(getContext());
+    }
+
+    // 按 id 找变量：先当前任务树上溯，找不到再取全局变量
+    private Variable getVariable(Task context, String id) {
+        if (context == null || id == null || id.isEmpty()) return null;
+        Variable variable = context.upFindVariable(id);
+        if (variable == null) variable = VariableSaver.getInstance().getVar(id);
+        return variable;
     }
 
     /**

@@ -437,6 +437,7 @@ feat(setting): 自动重启无障碍与开机自启移到权限设置
 feat(theme): 默认主色调改为黑色
 feat(node): 获取控件信息默认收起扩展属性
 feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、定位点击、屏幕内容读取
+feat(variable): 变量变化开始动作与魔法文本试点
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -632,3 +633,10 @@ feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、�
 - **查找并点击**：`bean/action/node/TouchNodeFindAction` 单卡五方式（文本包含/文本精确/ViewId/当前焦点/坐标），条件针脚用 `ShowAblePin` 显隐；节点方式 `performAction(ACTION_CLICK/ACTION_LONG_CLICK)`、失败走 `elsePin`（同 `NodeTouchAction`），坐标方式退化为 `runGesture`。
 - **屏幕内容读取**：`bean/action/string/ReadScreenTextAction`（无障碍树文本递归拼接，为空回退截图 OCR 复用 `ModelSaver` 管线）；`bean/action/node/GetViewTextAction`（按 ViewId 取文本，text 空取 content-desc）；`bean/action/node/ExportUiTreeAction`（自写 XML 序列化，不依赖隐藏接口；遍历用原生 `AccessibilityNodeInfo.getChild(i)` 避开 `NodeInfo` 缓存错位隐患）。
 - 依赖：`libs.versions.toml` 增加 `okhttp = 4.12.0`（注意 Java 包名是 `okhttp3` 而非 groupId `com.squareup.okhttp3`）。分组沿用现有 `SYSTEM/CLICK/NODE/STRING/START`，未新增分组，`ActionGroupType` 未动。
+
+## 58. 变量变化开始动作与魔法文本试点（P2 第一批）
+
+- 按方案 §6/§7 落地：`bean/action/start/VariableChangeStartAction`（ActionType.VARIABLE_CHANGE_START，开始动作）+ `bean/task/VariableChangeBus` 事件中心 + `utils/MagicText` 魔法文本工具。
+- **变量变化**：`SetVariableAction`/`GetOrSetVariableAction` 运行期赋值后调 `VariableChangeBus.notify(varId, value)`（切主线程）→ `TaskInfoSummary.setVariableChangeInfo` → `tryStartActions(VariableChangeStartAction.class)`；持久化路径（保存开关分支）不算变化。开始动作的监听变量针脚用新 `PinVariableString`（`PinSubType.VARIABLE_ID/ALL_VARIABLE_ID`，`NotLinkAblePin`），`PinWidgetString` 新增该针脚的变量选择对话框（`SelectActionByVariableDialog`，只列变量分组）；未选变量时监听任意变量变化；`ready()` 按 varId 匹配，`execute()` 把新值（字符串形式）写入「新值」输出针脚。
+- **魔法文本（试点）**：`MagicText.resolve(task, text)` 正则替换 `{变量名}`——先当前任务树上溯（就近优先）再整棵树下溯、最后全局变量，找不到保留原文并记日志；按方案风险声明，先只在 `SendToastAction` 与 `StickScreenAction` 两个展示类动作试点接入（方案建议的 ShowTextAction 在本项目中是纯画布卡片、无运行期文本消费，改用钉屏作为展示试点），**未改动 `Action.getPinValue` 热路径**，全量放开待真机试点回归取值类动作后再做。
+- 待验证：变量变化触发链路（运行期赋值→事件中心→任务启动）、魔法文本在任务树/全局变量两种作用域下的替换与保留原文行为。

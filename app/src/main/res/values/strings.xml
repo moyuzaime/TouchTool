@@ -590,6 +590,12 @@
     <string name="udp_receive_start_action_address">远端地址</string>
     <string name="udp_receive_start_action_content">接收内容</string>
 
+    <!-- 变量变化开始动作 -->
+    <string name="variable_change_start_action">变量变化</string>
+    <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>
+    <string name="variable_change_start_action_var">监听变量</string>
+    <string name="variable_change_start_action_value">新值</string>
+
     <!-- 手势节点 -->
     <string name="gesture_action">手势滑动</string>
     <string name="gesture_action_desc">按录制的路径执行单指或多指滑动，支持时长倍率与随机偏移</string>

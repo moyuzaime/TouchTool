@@ -21,6 +21,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
+import top.bogey.touch_tool.utils.MagicText;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 public class SendToastAction extends ExecuteAction {
@@ -42,9 +43,11 @@ public class SendToastAction extends ExecuteAction {
         PinObject content = getPinValue(runnable, contentPin);
         PinSingleSelect length = getPinValue(runnable, lengthPin);
 
+        // 魔法文本试点：Toast 文本里的 {变量名} 替换为变量当前值
+        String text = MagicText.resolve(runnable.getTask(), content.toString());
         KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
         if (keepView != null) {
-            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(keepView.getThemeContext(), content.toString(), length.getIndex()).show());
+            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(keepView.getThemeContext(), text, length.getIndex()).show());
         }
         executeNext(runnable, outPin);
     }
