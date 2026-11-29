@@ -559,4 +559,34 @@
         <item>日出</item>
         <item>日落</item>
     </string-array>
+
+    <!-- 与 SystemSettingAction.SETTINGS 映射表按同一顺序同步维护，条目数必须一致 -->
+    <string-array name="system_setting_items">
+        <item>屏幕亮度</item>
+        <item>自动亮度</item>
+        <item>屏幕超时</item>
+        <item>自动旋转</item>
+        <item>字体缩放</item>
+        <item>震动反馈</item>
+        <item>触摸音效</item>
+        <item>震动响铃</item>
+        <item>指针速度</item>
+        <item>24 小时制</item>
+        <item>铃声</item>
+        <item>通知铃声</item>
+        <item>自动日期时间</item>
+        <item>勿扰模式</item>
+        <item>飞行模式</item>
+        <item>充电时常亮</item>
+        <item>窗口动画缩放</item>
+        <item>过渡动画缩放</item>
+        <item>动画时长缩放</item>
+        <item>默认输入法</item>
+    </string-array>
+
+    <string-array name="system_setting_channel">
+        <item>自动</item>
+        <item>系统 API</item>
+        <item>Shell（root/Shizuku）</item>
+    </string-array>
 </resources>

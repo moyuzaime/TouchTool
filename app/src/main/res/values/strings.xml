@@ -621,6 +621,18 @@
     <string name="sunrise_sunset_start_action_no_location">无法获取位置，日出日落未设置</string>
     <string name="sunrise_sunset_start_action_set_tips">日出日落已设置：%1$s 执行</string>
 
+    <!-- 系统设置动作 -->
+    <string name="system_setting_action">系统设置</string>
+    <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>
+    <string name="system_setting_action_item">设置项</string>
+    <string name="system_setting_action_value">设置值</string>
+    <string name="system_setting_action_channel">写入通道</string>
+    <string name="system_setting_action_success">已写入 %1$s = %2$s</string>
+    <string name="system_setting_action_fail">写入失败：%1$s</string>
+    <string name="system_setting_action_api_no_permission">无系统设置写入权限（WRITE_SETTINGS / ADB 授权），可改用 Shell 通道</string>
+    <string name="system_setting_action_shell_invalid">Shell 通道不可用（root/Shizuku 未就绪）</string>
+    <string name="system_setting_action_items_mismatch">设置项数组与映射表不同步，请检查 R.array.system_setting_items</string>
+
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>

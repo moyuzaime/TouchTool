@@ -442,6 +442,7 @@ feat(task): 任务级前置约束——条件模型、评估器与运行入口
 feat(normal): 阻塞式选择对话框节点
 feat(network): 本地 HTTP 服务器开始动作与响应节点
 feat(start): 倒计时与日出日落开始动作
+feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -676,3 +677,11 @@ feat(start): 倒计时与日出日落开始动作
 - 日出日落：`SunriseSunsetUtil` NOAA 简化公式（天顶角 90.833°）按 `LocationManager.getLastKnownLocation`（网络优先、GPS 兜底）计算下一次日出/日落本地时刻；拿不到位置记日志跳过；到点执行后在 `doAction` 里 `addAlarm(copy, action)` **自动排下一轮**（一次性 alarm 链，无网络依赖）。
 - 待补：Logcat 开始动作（需 `ShellSession` 流式读取 + root/Shizuku/ADB 可用性引导，与模块 10 引导页同批）。
 - 真机验证项：精确闹钟权限路径、极昼极夜边界、跨天日出日落排程与位置依赖。
+
+## 63. 系统设置动作（P2 第三批）
+
+- 按方案 §10 落地：`bean/action/system/SystemSettingAction`（ActionType.SYSTEM_SETTING，系统分组）单卡写系统设置——设置项 `PinSingleSelect`（20 个高频项：亮度/自动亮度/屏幕超时/自动旋转/字体缩放/震动反馈/触摸音效/震动响铃/指针速度/24 小时制/铃声/通知铃声/自动日期时间/勿扰/飞行模式/充电时常亮/三种动画缩放/默认输入法）+ 设置值 `PinString` + 写入通道 `PinSingleSelect`（自动/系统 API/Shell（root/Shizuku））。
+- **数组与映射表同步约束**：`R.array.system_setting_items` 与类内 `SETTINGS` 列表按同一顺序一一对应（key + 命名空间 system/global/secure + 值类型 int/float/string），两侧都有同步维护注释，`check()` 做条目数不一致校验（AGENTS.md 的 cache_dir_name 教训的落实）；`pointer_speed`/`zen_mode` 等隐藏常量用字面量（公开 SDK 无对应字段）。
+- 写入：API 通道按命名空间路由（System 校验 `Settings.System.canWrite` + 新增 `WRITE_SETTINGS` 权限声明；Secure/Global 校验 `WRITE_SECURE_SETTINGS`）；自动通道 API 失败回退 Shell；Shell 走 `SuperUser.getInstance().runCommand("settings put <ns> <key> <value>")`（root/Shizuku 由既有设置决定）；写入结果写日志。
+- **简化说明**：方案的通道 [自动/API/shell/root/Shizuku] 五选一按 SuperUser 抽象合并为三项（root/Shizuku 的选择由既有设置页通道决定，动作层不再区分）；WRITE_SECURE_SETTINGS 授权引导页（ADB 命令提示）与 Logcat 引导同批补（见下）。
+- 待验证：真机各设置项写入效果与权限路径、Shell 通道在 root/Shizuku 下的 `settings put` 兼容性。

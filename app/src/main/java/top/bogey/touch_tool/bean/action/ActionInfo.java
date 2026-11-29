@@ -181,6 +181,7 @@ import top.bogey.touch_tool.bean.action.system.SetVolumeAction;
 import top.bogey.touch_tool.bean.action.system.ShareToAction;
 import top.bogey.touch_tool.bean.action.system.StopRingtoneAction;
 import top.bogey.touch_tool.bean.action.system.SwitchCaptureAction;
+import top.bogey.touch_tool.bean.action.system.SystemSettingAction;
 import top.bogey.touch_tool.bean.action.system.SwitchScreenAction;
 import top.bogey.touch_tool.bean.action.system.SystemKeyAction;
 import top.bogey.touch_tool.bean.action.system.TextToSpeechAction;
@@ -334,6 +335,7 @@ public class ActionInfo {
     private final static ActionInfo HTTP_REQUEST_INFO = new ActionInfo(ActionType.HTTP_REQUEST, HttpRequestAction.class, R.drawable.icon_globe, R.string.http_request_action, R.string.http_request_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo UDP_SEND_INFO = new ActionInfo(ActionType.UDP_SEND, UdpSendAction.class, R.drawable.icon_share, R.string.udp_send_action, R.string.udp_send_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo HTTP_SERVER_RESPONSE_INFO = new ActionInfo(ActionType.HTTP_SERVER_RESPONSE, HttpServerResponseAction.class, R.drawable.icon_output, R.string.http_server_response_action, R.string.http_server_response_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SYSTEM_SETTING_INFO = new ActionInfo(ActionType.SYSTEM_SETTING, SystemSettingAction.class, R.drawable.icon_adb, R.string.system_setting_action, R.string.system_setting_action_desc, 0, NormalActionCard.class);
 
     // 数值运算
     private final static ActionInfo NUMBER_ADD_INFO = new ActionInfo(ActionType.NUMBER_ADD, NumberAddAction.class, R.drawable.icon_add, R.string.number_add_action, R.string.number_add_action_desc, 0, DynamicPinsActionCard.class);
@@ -587,6 +589,7 @@ public class ActionInfo {
             case HTTP_REQUEST -> HTTP_REQUEST_INFO;
             case UDP_SEND -> UDP_SEND_INFO;
             case HTTP_SERVER_RESPONSE -> HTTP_SERVER_RESPONSE_INFO;
+            case SYSTEM_SETTING -> SYSTEM_SETTING_INFO;
 
 
             case NUMBER_ADD -> NUMBER_ADD_INFO;

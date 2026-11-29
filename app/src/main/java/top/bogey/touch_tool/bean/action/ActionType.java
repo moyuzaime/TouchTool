@@ -113,6 +113,7 @@ public enum ActionType {
     HTTP_REQUEST,
     UDP_SEND,
     HTTP_SERVER_RESPONSE,
+    SYSTEM_SETTING,
 
     // 数值
     NUMBER_ADD,
