@@ -449,6 +449,7 @@ feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
 feat(start): Logcat 日志关键字开始动作
 feat(notification): 通知回复与按钮交互动作
 feat(ai): 云端 LLM 节点
+feat(record): UI 序列录制回放（最小可用版，点击+间隔）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -739,3 +740,11 @@ feat(ai): 云端 LLM 节点
 - 三件套放设置页（**两套 `view_setting.xml` 同步**）：`LLM_BASE_URL`/`LLM_MODEL`/`LLM_API_KEY` 三个 `SettingSave<String>`，`SettingWidgetNormal` 行说明显示当前值、点击弹文本编辑框（`showTextSetting` 通用编辑）。
 - 一个动作覆盖问答/总结/润色/重写/翻译场景（提示词自备，未做预设模板下拉——**[待补充:方案「预设模板下拉」未落地，需另行设计模板资源与选择器]**）；**不做** ML Kit 翻译/OCR 本地模型（方案明确排除）。
 - 真机验证：真实服务连通性、超时、错误体解析与输出链路。
+
+## 70. UI 序列录制回放（P3 第三批，最小可用版）
+
+- 按方案 §18 落地最小可用版（点击 + 间隔）：`bean/action/point/ReplayUiAction`（ActionType.REPLAY_UI，点击分组）+ `bean/other/UiStep`（坐标/间隔模型，JSON 序列化）+ 录制侧两个悬浮窗。
+- 录制：针脚 `PinSubType.UI_RECORD` 的「点击序列」针脚（`NotLinkAblePin`），`PinWidgetString` 里预览步数、点击打开 `UiRecordFloatView` 面板——开始后隐藏面板、显示 `UiClickCaptureView` 全屏捕获层（每次按下记一步坐标+间隔，右上角「停止」按钮结束并回传，按钮自身触摸不记录），完成把 JSON 写回针脚。
+- 回放：逐步 `runnable.sleep(间隔)` + `runGesture(x, y, 50ms)` 阻塞点击链；序列空/服务不可用记日志放行。
+- **复用度结论**：既有 `ui/recorder` 的 RecorderFloatView 已覆盖「录制生成任务图」场景（且更丰富：触摸路径/控件/文本/图片/日志步骤），本模块按方案定位为「单节点序列回放」，与其并存不冲突；文本定位回放（ViewId/文本序列）按方案为 P3.2，未做。
+- 真机验证：捕获层触摸拦截与停止按钮命中、坐标/间隔录制准确性、回放时序。

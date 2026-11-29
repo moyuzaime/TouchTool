@@ -676,6 +676,16 @@
     <string name="llm_setting_api_key">LLM API Key</string>
     <string name="llm_setting_api_key_desc">OpenAI 兼容服务的密钥，由用户自备</string>
 
+    <!-- UI 序列录制回放 -->
+    <string name="replay_ui_action">UI 序列回放</string>
+    <string name="replay_ui_action_desc">按录制的点击序列（坐标 + 间隔）逐步回放；文本定位回放后续版本再做</string>
+    <string name="replay_ui_action_steps">点击序列</string>
+    <string name="replay_ui_action_fail">回放失败：%1$s</string>
+    <string name="replay_ui_record_start">开始录制</string>
+    <string name="replay_ui_record_stop">停止</string>
+    <string name="replay_ui_record_finish">完成</string>
+    <string name="replay_ui_steps_count">%1$d 步</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

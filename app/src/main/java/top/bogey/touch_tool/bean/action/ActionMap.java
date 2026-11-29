@@ -77,7 +77,8 @@ public class ActionMap {
                     ActionType.TOUCH_IMAGE,
                     ActionType.TOUCH_COLOR,
                     ActionType.GESTURE,
-                    ActionType.MULTI_TOUCH_GESTURE
+                    ActionType.MULTI_TOUCH_GESTURE,
+                    ActionType.REPLAY_UI
             ));
 
             case APP -> list.addAll(Arrays.asList(

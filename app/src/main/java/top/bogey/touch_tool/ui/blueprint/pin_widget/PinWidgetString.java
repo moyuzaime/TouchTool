@@ -44,12 +44,14 @@ import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
+import top.bogey.touch_tool.bean.other.UiStep;
 import top.bogey.touch_tool.databinding.PinWidgetInputBinding;
 import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
+import top.bogey.touch_tool.ui.custom.float_view.UiRecordFloatView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByAllActionDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByCustomActionDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByVariableDialog;
@@ -301,6 +303,17 @@ public class PinWidgetString extends PinWidget<PinString> {
                     }
                 }).show());
             }
+            case UI_RECORD -> {
+                // UI 序列回放针脚：预览步数，点击打开录制面板
+                binding.editText.setEnabled(false);
+                refreshRecordPreview(pinBase.getValue());
+                binding.pickButton.setIconResource(R.drawable.icon_gesture);
+                binding.pickButton.setOnClickListener(v -> new UiRecordFloatView(getContext(), json -> {
+                    pinBase.setValue(json);
+                    pinView.getPin().notifyValueUpdated(card.getTask());
+                    refreshRecordPreview(json);
+                }).show());
+            }
             case FILE_CONTENT -> {
                 binding.editText.setEnabled(true);
                 binding.editText.setText(pinBase.getValue());
@@ -369,6 +382,12 @@ public class PinWidgetString extends PinWidget<PinString> {
         Variable variable = context.upFindVariable(id);
         if (variable == null) variable = VariableSaver.getInstance().getVar(id);
         return variable;
+    }
+
+    // UI 序列针脚预览：显示录制步数
+    private void refreshRecordPreview(String json) {
+        int count = UiStep.parse(json).size();
+        binding.editText.setText(getContext().getString(R.string.replay_ui_steps_count, count));
     }
 
     /**

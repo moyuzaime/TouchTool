@@ -125,6 +125,7 @@ import top.bogey.touch_tool.bean.action.point.PointToIntegerAction;
 import top.bogey.touch_tool.bean.action.point.PointToTouchAction;
 import top.bogey.touch_tool.bean.action.point.GestureAction;
 import top.bogey.touch_tool.bean.action.point.MultiTouchGestureAction;
+import top.bogey.touch_tool.bean.action.point.ReplayUiAction;
 import top.bogey.touch_tool.bean.action.point.PointsToTouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchPointAction;
@@ -457,6 +458,7 @@ public class ActionInfo {
     private final static ActionInfo TOUCH_POINT_INFO = new ActionInfo(ActionType.TOUCH_POINT, TouchPointAction.class, R.drawable.icon_touch_app, R.string.touch_point_action, R.string.touch_point_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GESTURE_INFO = new ActionInfo(ActionType.GESTURE, GestureAction.class, R.drawable.icon_gesture, R.string.gesture_action, R.string.gesture_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MULTI_TOUCH_GESTURE_INFO = new ActionInfo(ActionType.MULTI_TOUCH_GESTURE, MultiTouchGestureAction.class, R.drawable.icon_gesture, R.string.multi_touch_gesture_action, R.string.multi_touch_gesture_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo REPLAY_UI_INFO = new ActionInfo(ActionType.REPLAY_UI, ReplayUiAction.class, R.drawable.icon_gesture, R.string.replay_ui_action, R.string.replay_ui_action_desc, 0, NormalActionCard.class);
 
 
     // List操作
@@ -717,6 +719,7 @@ public class ActionInfo {
             case TOUCH_POINT -> TOUCH_POINT_INFO;
             case GESTURE -> GESTURE_INFO;
             case MULTI_TOUCH_GESTURE -> MULTI_TOUCH_GESTURE_INFO;
+            case REPLAY_UI -> REPLAY_UI_INFO;
 
 
             case LIST_MAKE -> LIST_MAKE_INFO;
