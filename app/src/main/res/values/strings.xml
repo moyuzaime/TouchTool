@@ -633,6 +633,9 @@
     <string name="system_setting_action_shell_invalid">Shell 通道不可用（root/Shizuku 未就绪）</string>
     <string name="system_setting_action_items_mismatch">设置项数组与映射表不同步，请检查 R.array.system_setting_items</string>
 
+    <!-- 任务磁贴 -->
+    <string name="task_tile_service">任务磁贴</string>
+
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>

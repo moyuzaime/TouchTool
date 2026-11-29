@@ -443,6 +443,7 @@ feat(normal): 阻塞式选择对话框节点
 feat(network): 本地 HTTP 服务器开始动作与响应节点
 feat(start): 倒计时与日出日落开始动作
 feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
+feat(ui): 任务触发磁贴
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -685,3 +686,11 @@ feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
 - 写入：API 通道按命名空间路由（System 校验 `Settings.System.canWrite` + 新增 `WRITE_SETTINGS` 权限声明；Secure/Global 校验 `WRITE_SECURE_SETTINGS`）；自动通道 API 失败回退 Shell；Shell 走 `SuperUser.getInstance().runCommand("settings put <ns> <key> <value>")`（root/Shizuku 由既有设置决定）；写入结果写日志。
 - **简化说明**：方案的通道 [自动/API/shell/root/Shizuku] 五选一按 SuperUser 抽象合并为三项（root/Shizuku 的选择由既有设置页通道决定，动作层不再区分）；WRITE_SECURE_SETTINGS 授权引导页（ADB 命令提示）与 Logcat 引导同批补（见下）。
 - 待验证：真机各设置项写入效果与权限路径、Shell 通道在 root/Shizuku 下的 `settings put` 兼容性。
+
+## 64. 任务触发磁贴（P2 第四批）
+
+- 按方案 §13 落地：`service/tile/TaskTileService`（可配置任务磁贴，1 个）+ `ui/blueprint/selecter/select_action/SelectActionByTaskDialog`（无任务上下文的全局任务选择对话框）。
+- 点击：读 MMKV 的任务 id（`SettingSave<String>`，键 `TASK_TILE_TASK_ID`）→ `TaskSaver.getTask` → 任务内首个启用 `ManualStartAction`（没有则取首个启用开始动作）→ `service.runTask`；任务完全没有开始动作时不执行（`Task.execute` 要求开始动作属于任务，方案「用 ManualStartAction 语义直接跑」没有可落地的执行入口）；未配置任务或任务不存在时点击弹任务选择对话框。
+- 选择结果存 MMKV，磁贴状态：已配置 ACTIVE / 未配置 INACTIVE / 无障碍未启用 UNAVAILABLE，标签显示任务标题。
+- **与方案差异**：磁贴没有系统级长按回调（长按由系统打开磁贴详情页），方案「长按打开任务选择」改为「未配置时点击弹出选择」；多个磁贴（MD 16 个）按方案视反馈再加。
+- 真机验证：磁贴点击执行、选择对话框在锁屏下弹出（unlockAndRun）与磁贴标签刷新。
