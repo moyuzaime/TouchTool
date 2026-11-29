@@ -805,3 +805,10 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 问题：`PinInfo` 为 `PinVariableString`（`VARIABLE_ID`/`ALL_VARIABLE_ID`）注册的控件是 `PinWidgetString`，但 `PinWidgetString` 只有以 `PinString` 为形参的构造器；`PinView` 用 `getConstructor(..., PinInfo.getClazz(), ...)` 按精确类型查找，`PinVariableString` 找不到构造器，控件创建异常被 catch 后只剩针脚标题，没有变量选择和回显控件。
 - 修复：补充 `PinWidgetString(Context, ActionCard, PinView, PinVariableString, boolean)` 构造器并转调 `PinString` 版本；`initBase` 的 `VARIABLE_ID`/`ALL_VARIABLE_ID` 分支继续走 `SelectActionByVariableDialog`，选中后写回变量 id 并显示变量标题。
 - 验证：`:app:assembleDebug` 通过；字节码已确认 `PinVariableString` 构造器存在。真机验证受测试任务中 Logcat 触发的大日志 OOM 崩溃影响，进入画布后未能稳定完成点击验证，需在干净任务上复测。
+
+## 79. 修复 Logcat 轮询导致的 OOM
+
+- 位置：`service/super_user/shell/CommandShellSession.java`、`service/LogcatService.java`。
+- 问题：`CommandShellSession.runCommand` 把整条命令输出无限累积到 `StringBuilder`，且每读一行都用 `AppLog.d` 写回 logcat；`LogcatService` 每 2 秒执行一次全量 `logcat -d`，自身日志又进入下一次 dump，形成反馈放大，最终在 `StringBuilder.append` 分配数百 MB 时 OOM。
+- 修复：去掉逐行 `AppLog.d`；命令输出上限 1MB，超出继续读但不再累积，并在结果末尾标记截断；`LogcatService` 改为 `logcat -d -v brief -t 2000` 只取尾部 2000 行，用 4000 行窗口按行内容去重做增量触发，不再全量 dump 整个缓冲区。
+- 验证：`:app:assembleDebug` 通过；真机开启任务 1 的 Logcat 触发后持续轮询 75 秒以上，进程存活、界面正常，未再出现 OOM 崩溃。

@@ -14,6 +14,8 @@ import android.os.Looper;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -37,6 +39,9 @@ public class LogcatService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread pollThread;
     private volatile boolean invalidLogged;
+    // 只保留最近若干行：logcat -d 每次返回固定尾窗，用行内容去重代替行号计数
+    private static final int TAIL_LINES = 2000;
+    private static final int MAX_SEEN_LINES = 4000;
 
     public static void ensureKey(String key) {
         activeKeys.add(key);
@@ -82,7 +87,7 @@ public class LogcatService extends Service {
     private void startPolling() {
         if (pollThread != null && pollThread.isAlive()) return;
         pollThread = new Thread(() -> {
-            int lastCount = 0;
+            LinkedHashSet<String> seenLines = new LinkedHashSet<>();
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     if (!SuperUser.getInstance().isValid()) {
@@ -95,21 +100,16 @@ public class LogcatService extends Service {
                     }
                     invalidLogged = false;
 
-                    // 一次性 dump 主缓冲区，按行数做增量
-                    CmdResult result = SuperUser.getInstance().runCommand("logcat -d -v brief");
+                    // 只取尾部固定行数，避免 root 一次性 dump 整个缓冲区；再用行内容去重增量触发
+                    CmdResult result = SuperUser.getInstance().runCommand("logcat -d -v brief -t " + TAIL_LINES);
                     if (result != null && result.getResult() && result.getOutput() != null) {
                         String[] lines = result.getOutput().split("\n");
-                        if (lines.length >= lastCount) {
-                            for (int i = lastCount; i < lines.length; i++) {
-                                String line = lines[i];
-                                if (line.isEmpty()) continue;
-                                handler.post(() -> TaskInfoSummary.getInstance().setLogcatInfo(line));
-                            }
-                            lastCount = lines.length;
-                        } else {
-                            // 缓冲区被清空重置，重新计数
-                            lastCount = 0;
+                        for (String line : lines) {
+                            if (line.isEmpty()) continue;
+                            if (!seenLines.add(line)) continue;
+                            handler.post(() -> TaskInfoSummary.getInstance().setLogcatInfo(line));
                         }
+                        trimSeenLines(seenLines);
                     }
                 } catch (InterruptedException e) {
                     break;
@@ -125,6 +125,16 @@ public class LogcatService extends Service {
             }
         }, "logcat-poll");
         pollThread.start();
+    }
+
+    // 去重窗口只保留最近一段，避免长时间运行无限占内存
+    private void trimSeenLines(LinkedHashSet<String> seenLines) {
+        if (seenLines.size() <= MAX_SEEN_LINES) return;
+        Iterator<String> iterator = seenLines.iterator();
+        while (seenLines.size() > MAX_SEEN_LINES && iterator.hasNext()) {
+            iterator.next();
+            iterator.remove();
+        }
     }
 
     @Override
