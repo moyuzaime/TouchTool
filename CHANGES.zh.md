@@ -440,6 +440,7 @@ feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、�
 feat(variable): 变量变化开始动作与魔法文本试点
 feat(task): 任务级前置约束——条件模型、评估器与运行入口
 feat(normal): 阻塞式选择对话框节点
+feat(network): 本地 HTTP 服务器开始动作与响应节点
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -657,3 +658,11 @@ feat(normal): 阻塞式选择对话框节点
 - 针脚：标题 `PinString`、选项列表 `PinList(PinString)`、超时 `PinInteger`（秒，0=不限时，隐藏）输入；选择结果 `PinString`、选择序号 `PinInteger`（-1）输出；「超时」`PinExecute` 分支输出。
 - 执行：`SyncAction` 阻塞语义——选项文本即 `ChoiceExecuteFloatView.Choice` 的 id，`showChoice(标题, 选项, 秒×1000, 回调)` 弹出既有选择悬浮窗后 `runnable.await()`；选中后按文本找回序号写两个输出针脚走 `outPin`，超时/关闭（回调 null）走「超时」分支；选项为空直接走「超时」。
 - 依赖前提：既有悬浮窗体系（`ChoiceExecuteFloatView`，需悬浮窗常驻视图在场），无新依赖；真机交互待验证。
+
+## 61. 本地 HTTP 服务器开始动作与响应节点（P2 第三批）
+
+- 按方案 §9 落地：`bean/action/start/HttpServerStartAction`（监听端口/路径前缀/鉴权 token 针脚，输出请求方法/路径/请求头/请求体）+ `bean/action/network/HttpServerResponseAction`（状态码/Content-Type/响应体）+ `service/HttpServerService`（前台服务，端口键控注册表，仿 UDP 服务的 `replaceUdp` 模式挂 `replaceHttp`）。
+- **HTTP 解析自写**（方案二选一，取「自写最小 HTTP 解析」：离线环境无法引入 NanoHTTPD 新依赖）——`ServerSocket` + 手写请求行/请求头/Content-Length 请求体解析与最小响应回写。
+- 2-way 语义：请求到达 → 服务 accept 线程在主线程 `setHttpServerInfo(PendingHttpRequest)` → `tryStartActions(HttpServerStartAction.class)`；`ready()` 按端口（>0 时相等）、路径前缀、请求头 `Token` 鉴权过滤；开始动作把方法/路径/请求头/请求体写输出针脚；任务图内响应节点从 `getHttpServerInfo()` 取同一请求 `respond(code, contentType, body)` 唤醒服务器线程；请求串行处理（accept 线程阻塞等待），**超时 30 秒自动 500**。
+- 内置极简控制页：`GET /` 返回手动任务列表（触发链接），`GET /run?task=<id>` 直接主线程 `runTask` 手动执行任务（无匹配任务 404、无障碍未启用 503）；页面 HTML 内联生成（方案写的 assets 模板改为内联，减少资源与翻译复杂度）。
+- 依赖前提：复用 P1 `HttpUtil` 无新依赖（控制页/响应均为服务内实现）；前台服务通知沿用 `KeepAliveService` 通道；真机网络行为待验证。

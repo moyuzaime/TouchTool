@@ -19,7 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -37,6 +39,7 @@ import top.bogey.touch_tool.bean.action.start.ScreenStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
+import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -80,6 +83,7 @@ public class TaskInfoSummary {
     private BroadcastInfo broadcastInfo;
     private UdpInfo udpInfo;
     private VariableChangeInfo variableChangeInfo;
+    private PendingHttpRequest pendingHttpRequest;
     private String lastClipboard;
     private List<NotworkState> networkState;
 
@@ -544,6 +548,15 @@ public class TaskInfoSummary {
         tryStartActions(VariableChangeStartAction.class);
     }
 
+    public PendingHttpRequest getHttpServerInfo() {
+        return pendingHttpRequest;
+    }
+
+    public void setHttpServerInfo(PendingHttpRequest request) {
+        pendingHttpRequest = request;
+        tryStartActions(HttpServerStartAction.class);
+    }
+
     public PhoneState getPhoneState() {
         return AppUtil.getPhoneState(MainApplication.getInstance());
     }
@@ -609,6 +622,44 @@ public class TaskInfoSummary {
     }
 
     public record VariableChangeInfo(String varId, String value) {
+    }
+
+    /**
+     * 待响应的 HTTP 请求：服务器线程派发后阻塞等待任务图写入响应（2-way 语义）。
+     */
+    public static class PendingHttpRequest {
+        public final int port;
+        public final String method;
+        public final String path;
+        public final Map<String, String> headers;
+        public final String body;
+
+        private final CompletableFuture<HttpServerResponse> future = new CompletableFuture<>();
+
+        public PendingHttpRequest(int port, String method, String path, Map<String, String> headers, String body) {
+            this.port = port;
+            this.method = method;
+            this.path = path;
+            this.headers = headers;
+            this.body = body;
+        }
+
+        // 任务图内由响应节点调用
+        public void respond(int code, String contentType, String content) {
+            future.complete(new HttpServerResponse(code, contentType, content));
+        }
+
+        // 服务器线程阻塞等待响应，超时返回 null（自动 500）
+        public HttpServerResponse await(long timeoutMs) {
+            try {
+                return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        public record HttpServerResponse(int code, String contentType, String content) {
+        }
     }
 
     public record ManualExecuteInfo(Task task, ManualStartAction action) {

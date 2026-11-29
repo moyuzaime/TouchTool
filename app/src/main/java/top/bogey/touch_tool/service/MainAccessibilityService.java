@@ -64,6 +64,7 @@ import top.bogey.touch_tool.bean.action.start.BroadcastStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
+import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -291,6 +292,7 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllAlarm();
             resetAllBroadcast();
             resetAllUdp();
+            resetAllHttp();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -873,6 +875,53 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // UDP ----------------------------------------------------------------------------- end
+
+    // HTTP 服务器 ----------------------------------------------------------------------------- start
+
+    public void replaceHttp(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(HttpServerStartAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(HttpServerStartAction.class).forEach(startAction -> {
+                HttpServerStartAction httpServerStartAction = (HttpServerStartAction) startAction;
+                if (!httpServerStartAction.isEnable()) return;
+
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(httpServerStartAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) {
+                    HttpServerService.releasePort(task.getId() + httpServerStartAction.getId());
+                }
+            });
+        }
+
+        actions.forEach(startAction -> {
+            HttpServerStartAction httpServerStartAction = (HttpServerStartAction) startAction;
+            String key = task.getId() + httpServerStartAction.getId();
+            int port = httpServerStartAction.getPort();
+            if (httpServerStartAction.isEnable() && port > 0) {
+                HttpServerService.ensurePort(key, port);
+            } else {
+                HttpServerService.releasePort(key);
+            }
+        });
+        HttpServerService.refresh(this);
+    }
+
+    private void resetAllHttp() {
+        HttpServerService.clearAllPorts();
+        for (Task task : TaskSaver.getInstance().getTasks(HttpServerStartAction.class)) {
+            replaceHttp(task);
+        }
+    }
+
+    // HTTP 服务器 ----------------------------------------------------------------------------- end
 
     // 录屏 ----------------------------------------------------------------------------- start
     private BooleanResultCallback captureCallback;

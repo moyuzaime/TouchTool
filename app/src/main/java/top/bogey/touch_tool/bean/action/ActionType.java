@@ -17,6 +17,7 @@ public enum ActionType {
     INNER_START,
     UDP_RECEIVE_START,
     VARIABLE_CHANGE_START,
+    HTTP_SERVER_START,
 
     // 自定义相关
     CUSTOM_START,
@@ -109,6 +110,7 @@ public enum ActionType {
 
     HTTP_REQUEST,
     UDP_SEND,
+    HTTP_SERVER_RESPONSE,
 
     // 数值
     NUMBER_ADD,

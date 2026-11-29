@@ -275,6 +275,7 @@ public class TaskSaver {
             service.replaceAlarm(task);
             service.replaceBroadcast(task);
             service.replaceUdp(task);
+            service.replaceHttp(task);
         }
     }
 
@@ -291,6 +292,7 @@ public class TaskSaver {
             service.replaceAlarm(task);
             service.replaceBroadcast(task);
             service.replaceUdp(task);
+            service.replaceHttp(task);
         }
 
         LogSaver.getInstance().clearLog(id);

@@ -27,6 +27,7 @@ public class ActionMap {
                     ActionType.OUT_CALL_START,
                     ActionType.UDP_RECEIVE_START,
                     ActionType.VARIABLE_CHANGE_START,
+                    ActionType.HTTP_SERVER_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));
@@ -118,7 +119,8 @@ public class ActionMap {
                     ActionType.SET_VOLUME,
 
                     ActionType.HTTP_REQUEST,
-                    ActionType.UDP_SEND
+                    ActionType.UDP_SEND,
+                    ActionType.HTTP_SERVER_RESPONSE
             ));
 
             case NUMBER -> list.addAll(Arrays.asList(

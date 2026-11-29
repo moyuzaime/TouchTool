@@ -590,6 +590,24 @@
     <string name="udp_receive_start_action_address">远端地址</string>
     <string name="udp_receive_start_action_content">接收内容</string>
 
+    <!-- 本地 HTTP 服务器 -->
+    <string name="http_server_start_action">本地 HTTP 服务器</string>
+    <string name="http_server_start_action_desc">监听指定端口，收到匹配路径的 HTTP 请求后开始执行</string>
+    <string name="http_server_start_action_port">监听端口</string>
+    <string name="http_server_start_action_prefix">路径前缀</string>
+    <string name="http_server_start_action_token">鉴权 token</string>
+    <string name="http_server_start_action_method">请求方法</string>
+    <string name="http_server_start_action_path">请求路径</string>
+    <string name="http_server_start_action_header">请求头</string>
+    <string name="http_server_start_action_body">请求体</string>
+
+    <string name="http_server_response_action">服务器响应</string>
+    <string name="http_server_response_action_desc">对当前待响应的 HTTP 请求写入状态码、Content-Type 与响应体</string>
+    <string name="http_server_response_action_code">状态码</string>
+    <string name="http_server_response_action_content_type">Content-Type</string>
+    <string name="http_server_response_action_body">响应体</string>
+    <string name="http_server_response_action_no_request">没有待响应的请求</string>
+
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>
@@ -647,6 +665,7 @@
     <string name="selection_dialog_action_result">选择结果</string>
     <string name="selection_dialog_action_index">选择序号</string>
     <string name="selection_dialog_action_else">超时</string>
+
     <!-- 手势节点 -->
     <string name="gesture_action">手势滑动</string>
     <string name="gesture_action_desc">按录制的路径执行单指或多指滑动，支持时长倍率与随机偏移</string>
