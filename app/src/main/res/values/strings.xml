@@ -596,6 +596,9 @@
     <string name="variable_change_start_action_var">监听变量</string>
     <string name="variable_change_start_action_value">新值</string>
 
+    <!-- 任务级前置约束 -->
+    <string name="task_condition_skip">前置约束不满足，任务跳过</string>
+
     <!-- 手势节点 -->
     <string name="gesture_action">手势滑动</string>
     <string name="gesture_action_desc">按录制的路径执行单指或多指滑动，支持时长倍率与随机偏移</string>

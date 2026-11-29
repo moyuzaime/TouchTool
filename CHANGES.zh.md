@@ -438,6 +438,7 @@ feat(theme): 默认主色调改为黑色
 feat(node): 获取控件信息默认收起扩展属性
 feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、定位点击、屏幕内容读取
 feat(variable): 变量变化开始动作与魔法文本试点
+feat(task): 任务级前置约束——条件模型、评估器与运行入口
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -640,3 +641,11 @@ feat(variable): 变量变化开始动作与魔法文本试点
 - **变量变化**：`SetVariableAction`/`GetOrSetVariableAction` 运行期赋值后调 `VariableChangeBus.notify(varId, value)`（切主线程）→ `TaskInfoSummary.setVariableChangeInfo` → `tryStartActions(VariableChangeStartAction.class)`；持久化路径（保存开关分支）不算变化。开始动作的监听变量针脚用新 `PinVariableString`（`PinSubType.VARIABLE_ID/ALL_VARIABLE_ID`，`NotLinkAblePin`），`PinWidgetString` 新增该针脚的变量选择对话框（`SelectActionByVariableDialog`，只列变量分组）；未选变量时监听任意变量变化；`ready()` 按 varId 匹配，`execute()` 把新值（字符串形式）写入「新值」输出针脚。
 - **魔法文本（试点）**：`MagicText.resolve(task, text)` 正则替换 `{变量名}`——先当前任务树上溯（就近优先）再整棵树下溯、最后全局变量，找不到保留原文并记日志；按方案风险声明，先只在 `SendToastAction` 与 `StickScreenAction` 两个展示类动作试点接入（方案建议的 ShowTextAction 在本项目中是纯画布卡片、无运行期文本消费，改用钉屏作为展示试点），**未改动 `Action.getPinValue` 热路径**，全量放开待真机试点回归取值类动作后再做。
 - 待验证：变量变化触发链路（运行期赋值→事件中心→任务启动）、魔法文本在任务树/全局变量两种作用域下的替换与保留原文行为。
+
+## 59. 任务级前置约束（P2 第二批，后端）
+
+- 按方案 §8 落地评估模型与入口：`bean/task/condition/TaskCondition`（条件模型：类型 + AND/OR 组合方式 + 字符串参数列表）+ `bean/task/condition/TaskConditionManager`（评估器）。
+- 条件类型八种：时间区间（HH:mm~HH:mm，起始大于结束视为跨天）、星期（Calendar.DAY_OF_WEEK 逗号分隔）、电量区间、前台应用（包名相等）、WiFi 状态、屏幕状态、变量比较（任务树/全局变量，两边可转数字时按数值比较，否则 eq/ne/contains）、数值比较（eq/ne/gt/lt/ge/le）；谓词数据全部取自 `TaskInfoSummary` 运行时缓存（电量/前台/网络/屏幕），与既有取值动作同源，无新依赖。
+- `Task` 增加 `conditions` 字段：旧存档无该字段时反序列化为空列表（`getAsObject` 兜底），不改旧存档格式；`TaskCode.apply` 只回写其已知字段、不重置 conditions，任务代码链路兼容（conditions 不进任务代码文本）。
+- 评估点放 `MainAccessibilityService.runTask` 入口：非分支启动（parent==null）时评估，不满足则写任务日志「前置约束不满足，任务跳过」并跳过；分支复用父运行不做二次评估。
+- 待后续：任务面板「条件」编辑入口（ui/task 新对话框，下轮落地，避免与工作区既有蓝图重构改动交叉）。

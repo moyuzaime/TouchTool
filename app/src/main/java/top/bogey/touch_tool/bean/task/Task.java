@@ -7,6 +7,7 @@ import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
+import top.bogey.touch_tool.bean.task.condition.TaskCondition;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
@@ -48,6 +50,9 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     private final VariableManager variableManager;
 
     private final TagManager tagManager;
+
+    // 任务级前置约束：旧存档没有该字段时反序列化为空列表，不改旧存档格式
+    private final List<TaskCondition> conditions;
 
     private int flag = 0;
 
@@ -66,6 +71,8 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         variableManager = new VariableManager(this);
 
         tagManager = new TagManager();
+
+        conditions = new ArrayList<>();
     }
 
     public Task(JsonObject jsonObject) {
@@ -83,6 +90,7 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         tagManager = GsonUtil.getAsObject(jsonObject, "tagManager", TagManager.class, new TagManager());
 
         flag = GsonUtil.getAsInt(jsonObject, "flag", 0);
+        conditions = GsonUtil.getAsObject(jsonObject, "conditions", TypeToken.getParameterized(ArrayList.class, TaskCondition.class).getType(), new ArrayList<>());
     }
 
     @Override
@@ -471,6 +479,10 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
 
     public boolean hasFlag(int flag) {
         return (this.flag & flag) != 0;
+    }
+
+    public List<TaskCondition> getConditions() {
+        return conditions;
     }
 
     public static class TaskDeserialize implements JsonDeserializer<Task> {
