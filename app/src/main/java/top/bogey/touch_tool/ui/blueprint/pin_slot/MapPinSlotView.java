@@ -55,7 +55,7 @@ public class MapPinSlotView extends PinSlotView {
     private @ColorInt int getPinKeyColor() {
         PinBase pinBase = pin.getValue();
         if (pin.linkAble() && pinBase instanceof PinMap pinMap) {
-            return getPinColor(new Pin(pinMap.getKeyType()));
+            return getPinColor(new Pin(pinMap.getKeyType()), getContext());
         }
         return Color.GRAY;
     }
@@ -63,7 +63,7 @@ public class MapPinSlotView extends PinSlotView {
     private @ColorInt int getPinValueColor() {
         PinBase pinBase = pin.getValue();
         if (pin.linkAble() && pinBase instanceof PinMap pinMap) {
-            return getPinColor(new Pin(pinMap.getValueType()));
+            return getPinColor(new Pin(pinMap.getValueType()), getContext());
         }
         return Color.GRAY;
     }

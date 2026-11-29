@@ -307,10 +307,16 @@ public class PinInfo {
     }
 
     public @ColorInt int getColor() {
-        MainActivity activity = MainApplication.getInstance().getActivity();
-        if (activity == null) return 0;
-        if (color != 0) return activity.getColor(color);
-        if (attr != 0) return DisplayUtil.getAttrColor(activity, attr);
+        return getColor(null);
+    }
+
+    // 颜色优先用 MainActivity 主题解析；没有活动时退回传入的上下文（离屏渲染/调试页），最后退回应用上下文
+    public @ColorInt int getColor(android.content.Context fallback) {
+        android.content.Context context = MainApplication.getInstance().getActivity();
+        if (context == null) context = fallback;
+        if (context == null) context = MainApplication.getInstance();
+        if (color != 0) return context.getColor(color);
+        if (attr != 0) return DisplayUtil.getAttrColor(context, attr);
         return 0;
     }
 

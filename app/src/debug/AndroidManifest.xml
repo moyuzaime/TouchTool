@@ -6,5 +6,11 @@
             android:name=".debug.CardGalleryActivity"
             android:exported="true"
             android:theme="@style/Theme.TouchTool.DayNight" />
+
+        <service
+            android:name=".debug.CardRenderService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
     </application>
 </manifest>

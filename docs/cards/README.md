@@ -26,13 +26,7 @@
    adb pull /sdcard/Android/data/top.bogey.touch_tool.debug/files/cards/ docs/cards/
    ```
 
-   已有同名图会跳过，失败项会写进 `_DONE.txt`，可单独重跑补齐。渲染器会先拉起 `MainActivity`——针脚槽颜色由 `PinInfo.getColor()` 从该活动主题解析，没有它时全部针脚无色。
-
-4. 同时会导出 `_pins.csv`（每张卡实际显示的针脚 → 类型 → 颜色），据此生成 [卡片针脚颜色对照.md](../卡片针脚颜色对照.md)：
-
-   ```
-   python check_pin_colors.py     # 校验图中针脚颜色是否与 _pins.csv 一致（需 Pillow/numpy）
-   ```
+   已有同名图会跳过，失败项会写进 `_DONE.txt`，可单独重跑补齐。渲染在前台服务里用应用主题上下文离屏完成（不依赖 MainActivity），针脚颜色按 `PinInfo` 定义色描边。
 
 ## 已知边界
 
