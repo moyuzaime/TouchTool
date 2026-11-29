@@ -145,6 +145,10 @@ import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.action.start.CountdownStartAction;
 import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
+import top.bogey.touch_tool.bean.action.start.SensorStartAction;
+import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
+import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
@@ -242,6 +246,10 @@ public class ActionInfo {
     private final static ActionInfo HTTP_SERVER_START_INFO = new ActionInfo(ActionType.HTTP_SERVER_START, HttpServerStartAction.class, R.drawable.icon_globe, R.string.http_server_start_action, R.string.http_server_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo COUNTDOWN_START_INFO = new ActionInfo(ActionType.COUNTDOWN_START, CountdownStartAction.class, R.drawable.icon_timer, R.string.countdown_start_action, R.string.countdown_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SUNRISE_SUNSET_START_INFO = new ActionInfo(ActionType.SUNRISE_SUNSET_START, SunriseSunsetStartAction.class, R.drawable.icon_calendar_month, R.string.sunrise_sunset_start_action, R.string.sunrise_sunset_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SENSOR_START_INFO = new ActionInfo(ActionType.SENSOR_START, SensorStartAction.class, R.drawable.icon_mobile_vibrate, R.string.sensor_start_action, R.string.sensor_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo VOLUME_KEY_START_INFO = new ActionInfo(ActionType.VOLUME_KEY_START, VolumeKeyStartAction.class, R.drawable.icon_volume, R.string.volume_key_start_action, R.string.volume_key_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo MEDIA_BUTTON_START_INFO = new ActionInfo(ActionType.MEDIA_BUTTON_START, MediaButtonStartAction.class, R.drawable.icon_play_arrow, R.string.media_button_start_action, R.string.media_button_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo APPLICATION_INSTALLED_START_INFO = new ActionInfo(ActionType.APPLICATION_INSTALLED_START, ApplicationInstalledStartAction.class, R.drawable.icon_apps, R.string.application_installed_start_action, R.string.application_installed_start_action_desc, 0, NormalActionCard.class);
 
     // 自定义动作
     private final static ActionInfo CUSTOM_START_INFO = new ActionInfo(ActionType.CUSTOM_START, CustomStartAction.class, R.drawable.icon_output, R.string.custom_start_action, R.string.custom_start_action_desc, 0, CustomActionCard.class);
@@ -504,6 +512,10 @@ public class ActionInfo {
             case HTTP_SERVER_START -> HTTP_SERVER_START_INFO;
             case COUNTDOWN_START -> COUNTDOWN_START_INFO;
             case SUNRISE_SUNSET_START -> SUNRISE_SUNSET_START_INFO;
+            case SENSOR_START -> SENSOR_START_INFO;
+            case VOLUME_KEY_START -> VOLUME_KEY_START_INFO;
+            case MEDIA_BUTTON_START -> MEDIA_BUTTON_START_INFO;
+            case APPLICATION_INSTALLED_START -> APPLICATION_INSTALLED_START_INFO;
 
             case CUSTOM_START -> CUSTOM_START_INFO;
             case CUSTOM_END -> CUSTOM_END_INFO;

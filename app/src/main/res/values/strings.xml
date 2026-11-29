@@ -621,6 +621,26 @@
     <string name="sunrise_sunset_start_action_no_location">无法获取位置，日出日落未设置</string>
     <string name="sunrise_sunset_start_action_set_tips">日出日落已设置：%1$s 执行</string>
 
+    <!-- 传感器/媒体/电源类开始动作 -->
+    <string name="sensor_start_action">传感器</string>
+    <string name="sensor_start_action_desc">摇一摇、翻转、接近或光线强度满足条件时开始执行</string>
+    <string name="sensor_start_action_type">传感器类型</string>
+    <string name="sensor_start_action_threshold">阈值</string>
+    <string name="sensor_start_action_value">传感器值</string>
+
+    <string name="volume_key_start_action">音量键</string>
+    <string name="volume_key_start_action_desc">长按音量键时开始执行（经无障碍按键事件兜底；音量减与「音量按键关闭任务」设置互斥）</string>
+    <string name="volume_key_start_action_key">按键</string>
+
+    <string name="media_button_start_action">媒体键</string>
+    <string name="media_button_start_action_desc">按下耳机/蓝牙媒体键（播放暂停/上下曲）时开始执行</string>
+    <string name="media_button_start_action_key">按键</string>
+
+    <string name="application_installed_start_action">应用安装卸载</string>
+    <string name="application_installed_start_action_desc">有应用被安装或卸载时开始执行</string>
+    <string name="application_installed_start_action_type">事件类型</string>
+    <string name="application_installed_start_action_package">应用包名</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

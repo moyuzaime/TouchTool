@@ -69,6 +69,10 @@ import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.action.start.CountdownStartAction;
 import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
+import top.bogey.touch_tool.bean.action.start.SensorStartAction;
+import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
+import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -300,6 +304,7 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllHttp();
             resetAllCountdown();
             resetAllSunriseSunset();
+            resetAllMonitor();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -931,6 +936,55 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 倒计时与日出日落 ----------------------------------------------------------------------------- end
 
+    // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- start
+
+    // 四类监控开始动作统一走 MonitorService 键控注册：启用的保活、停用的释放
+    public void replaceMonitor(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+
+        List<Class<? extends StartAction>> monitorClasses = List.of(
+                SensorStartAction.class, VolumeKeyStartAction.class, MediaButtonStartAction.class, ApplicationInstalledStartAction.class);
+        for (Class<? extends StartAction> clazz : monitorClasses) {
+            List<Action> actions = task.getActions(clazz);
+
+            if (originTask != null) {
+                originTask.getActions(clazz).forEach(startAction -> {
+                    StartAction originStartAction = (StartAction) startAction;
+                    if (!originStartAction.isEnable()) return;
+                    boolean isExist = false;
+                    for (Action action : actions) {
+                        if (action.getId().equals(originStartAction.getId())) {
+                            isExist = true;
+                            break;
+                        }
+                    }
+                    if (!isExist) MonitorService.releaseKey(task.getId() + originStartAction.getId());
+                });
+            }
+
+            actions.forEach(startAction -> {
+                StartAction start = (StartAction) startAction;
+                String key = task.getId() + start.getId();
+                if (start.isEnable()) {
+                    MonitorService.ensureKey(key);
+                } else {
+                    MonitorService.releaseKey(key);
+                }
+            });
+        }
+        MonitorService.refresh(this);
+    }
+
+    private void resetAllMonitor() {
+        MonitorService.clearAllKeys();
+        for (Task task : TaskSaver.getInstance().getTasks()) {
+            replaceMonitor(task);
+        }
+    }
+
+    // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- end
+
     // 广播 ----------------------------------------------------------------------------- start
 
     private final Map<String, BroadcastReceiver> broadcastReceivers = new HashMap<>();
@@ -1273,10 +1327,11 @@ public class MainAccessibilityService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        if (!SettingSaver.TASK_VOLUME_KEY_STOP.get()) return super.onKeyEvent(event);
+        if (event == null) return super.onKeyEvent(event);
         if (handler == null) handler = new Handler(Looper.getMainLooper());
 
-        if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        // 「音量按键关闭任务」开关：音量减短按停止全部任务、长按开关软件功能（原逻辑不动）
+        if (SettingSaver.TASK_VOLUME_KEY_STOP.get() && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 handler.postDelayed(() -> {
                     Toast.makeText(this, isEnabled() ? R.string.app_setting_disable : R.string.app_setting_enabled, Toast.LENGTH_SHORT).show();
@@ -1285,6 +1340,16 @@ public class MainAccessibilityService extends AccessibilityService {
             } else if (event.getAction() == KeyEvent.ACTION_UP) {
                 handler.removeCallbacksAndMessages(null);
                 if (isEnabled()) stopAllTask();
+            }
+            return super.onKeyEvent(event);
+        }
+
+        // 音量键任务触发：长按 2 秒上报事件中心（音量加任何时候可用；音量减仅在停止开关关闭时走到这里）
+        if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                handler.postDelayed(() -> TaskInfoSummary.getInstance().setVolumeKeyInfo(event.getKeyCode()), 2000);
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                handler.removeCallbacksAndMessages(null);
             }
         }
         return super.onKeyEvent(event);

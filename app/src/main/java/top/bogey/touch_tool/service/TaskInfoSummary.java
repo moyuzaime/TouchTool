@@ -40,6 +40,10 @@ import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
+import top.bogey.touch_tool.bean.action.start.SensorStartAction;
+import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
+import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -84,6 +88,10 @@ public class TaskInfoSummary {
     private UdpInfo udpInfo;
     private VariableChangeInfo variableChangeInfo;
     private PendingHttpRequest pendingHttpRequest;
+    private SensorInfo sensorInfo;
+    private AppInstallInfo appInstallInfo;
+    private VolumeKeyInfo volumeKeyInfo;
+    private MediaButtonInfo mediaButtonInfo;
     private String lastClipboard;
     private List<NotworkState> networkState;
 
@@ -557,6 +565,42 @@ public class TaskInfoSummary {
         tryStartActions(HttpServerStartAction.class);
     }
 
+    public SensorInfo getSensorInfo() {
+        return sensorInfo;
+    }
+
+    public void setSensorInfo(int type, float value) {
+        sensorInfo = new SensorInfo(type, value);
+        tryStartActions(SensorStartAction.class);
+    }
+
+    public AppInstallInfo getAppInstallInfo() {
+        return appInstallInfo;
+    }
+
+    public void setAppInstallInfo(String action, String packageName) {
+        appInstallInfo = new AppInstallInfo(action, packageName);
+        tryStartActions(ApplicationInstalledStartAction.class);
+    }
+
+    public VolumeKeyInfo getVolumeKeyInfo() {
+        return volumeKeyInfo;
+    }
+
+    public void setVolumeKeyInfo(int keyCode) {
+        volumeKeyInfo = new VolumeKeyInfo(keyCode);
+        tryStartActions(VolumeKeyStartAction.class);
+    }
+
+    public MediaButtonInfo getMediaButtonInfo() {
+        return mediaButtonInfo;
+    }
+
+    public void setMediaButtonInfo(int keyCode) {
+        mediaButtonInfo = new MediaButtonInfo(keyCode);
+        tryStartActions(MediaButtonStartAction.class);
+    }
+
     public PhoneState getPhoneState() {
         return AppUtil.getPhoneState(MainApplication.getInstance());
     }
@@ -622,6 +666,18 @@ public class TaskInfoSummary {
     }
 
     public record VariableChangeInfo(String varId, String value) {
+    }
+
+    public record SensorInfo(int type, float value) {
+    }
+
+    public record AppInstallInfo(String action, String packageName) {
+    }
+
+    public record VolumeKeyInfo(int keyCode) {
+    }
+
+    public record MediaButtonInfo(int keyCode) {
     }
 
     /**

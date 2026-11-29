@@ -196,6 +196,12 @@
             android:foregroundServiceType="specialUse" />
 
         <service
+            android:name=".service.MonitorService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <service
             android:name=".service.notification.NotificationService"
             android:enabled="true"
             android:exported="false"

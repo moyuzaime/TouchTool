@@ -589,4 +589,27 @@
         <item>系统 API</item>
         <item>Shell（root/Shizuku）</item>
     </string-array>
+
+    <string-array name="sensor_type">
+        <item>摇一摇</item>
+        <item>翻转</item>
+        <item>接近</item>
+        <item>光线</item>
+    </string-array>
+
+    <string-array name="volume_key_type">
+        <item>音量加</item>
+        <item>音量减</item>
+    </string-array>
+
+    <string-array name="media_key_type">
+        <item>播放暂停</item>
+        <item>下一曲</item>
+        <item>上一曲</item>
+    </string-array>
+
+    <string-array name="app_install_type">
+        <item>安装</item>
+        <item>卸载</item>
+    </string-array>
 </resources>

@@ -30,6 +30,10 @@ public class ActionMap {
                     ActionType.HTTP_SERVER_START,
                     ActionType.COUNTDOWN_START,
                     ActionType.SUNRISE_SUNSET_START,
+                    ActionType.SENSOR_START,
+                    ActionType.VOLUME_KEY_START,
+                    ActionType.MEDIA_BUTTON_START,
+                    ActionType.APPLICATION_INSTALLED_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));

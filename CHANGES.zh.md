@@ -444,6 +444,7 @@ feat(network): 本地 HTTP 服务器开始动作与响应节点
 feat(start): 倒计时与日出日落开始动作
 feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
 feat(ui): 任务触发磁贴
+feat(start): 传感器与音量键开始动作（MonitorService 事件类开始动作）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -694,3 +695,13 @@ feat(ui): 任务触发磁贴
 - 选择结果存 MMKV，磁贴状态：已配置 ACTIVE / 未配置 INACTIVE / 无障碍未启用 UNAVAILABLE，标签显示任务标题。
 - **与方案差异**：磁贴没有系统级长按回调（长按由系统打开磁贴详情页），方案「长按打开任务选择」改为「未配置时点击弹出选择」；多个磁贴（MD 16 个）按方案视反馈再加。
 - 真机验证：磁贴点击执行、选择对话框在锁屏下弹出（unlockAndRun）与磁贴标签刷新。
+
+## 65. 传感器/媒体/电源类开始动作（P2 第二批）
+
+- 按方案 §11 落地：`service/MonitorService`（前台服务，键控注册表）+ 四个开始动作——`SensorStartAction`（摇一摇/翻转/接近/光线 + 阈值，输出传感器值）、`VolumeKeyStartAction`（音量加/减长按）、`MediaButtonStartAction`（播放暂停/上一曲/下一曲）、`ApplicationInstalledStartAction`（安装/卸载，输出包名）。
+- 事件统一走 `TaskInfoSummary.setXxxInfo → tryStartActions(XxxStartAction.class)` 既有模式（`SensorInfo/AppInstallInfo/VolumeKeyInfo/MediaButtonInfo` 四种事件缓存）；服务与无障碍解耦（传感器/媒体键/安装卸载广播独立存活，事件可入队）。
+- 传感器：加速度计（摇一摇=模长≥20 m/s² 冷却 1s；翻转=z 轴过零冷却 1.5s）、接近传感器（近触发）、光线传感器（≥100 lux 冷却 2s）；阈值针脚为 0 时按类型默认值。
+- 音量键：**SDK 无公开长按监听接口（API 35 的 Service 音量键接口不存在）**，改走方案的低版本兜底——`MainAccessibilityService.onKeyEvent` 长按 2 秒上报事件中心；音量加任何时候可用，音量减与「音量按键关闭任务」设置互斥（该开关开启时音量减保持原停止/开关行为）；连按触发待补。
+- 媒体键：`MediaSession`（回调 `onMediaButtonEvent` 解析 `EXTRA_KEY_EVENT`），无需权限。
+- 安装卸载：动态注册 `ACTION_PACKAGE_ADDED/REMOVED`（package scheme，`RECEIVER_EXPORTED`，QUERY_ALL_PACKAGES 已有）。
+- 注册：`replaceMonitor` 统一遍历四类开始动作做键控注册，挂 `TaskSaver.saveTask/removeTask` 与无障碍 `setEnabled`；真机验证：摇一摇阈值手感、媒体键路由、音量键与停止开关互斥、安装卸载广播可达性。
