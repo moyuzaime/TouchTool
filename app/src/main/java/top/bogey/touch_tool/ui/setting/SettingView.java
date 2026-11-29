@@ -41,9 +41,6 @@ import androidx.navigation.Navigation;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import androidx.appcompat.widget.AppCompatEditText;
-
-import java.util.function.Consumer;
 import com.google.android.material.textview.MaterialTextView;
 
 import java.io.File;
@@ -57,6 +54,8 @@ import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
+import top.bogey.touch_tool.bean.save.llm.LlmConfigSaver;
+import top.bogey.touch_tool.bean.save.llm.LlmProfile;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogLogBinding;
@@ -74,6 +73,7 @@ import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.custom.float_view.FloatingButtonFloatView;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
+import top.bogey.touch_tool.ui.setting.llm.LlmConfigDialog;
 import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -631,25 +631,10 @@ public class SettingView extends Fragment {
         });
         binding.floatingButtonSwitch.setChecked(SettingSaver.TASK_FLOATING_BUTTON.get());
 
-        // LLM 三件套：说明显示当前值，点击弹文本输入框修改
-        binding.llmBaseUrlSetting.setDescription(SettingSaver.LLM_BASE_URL.get());
-        binding.llmBaseUrlSetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_base_url, SettingSaver.LLM_BASE_URL.get(),
-                value -> {
-                    SettingSaver.LLM_BASE_URL.set(value);
-                    binding.llmBaseUrlSetting.setDescription(value);
-                }));
-        binding.llmModelSetting.setDescription(SettingSaver.LLM_MODEL.get());
-        binding.llmModelSetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_model, SettingSaver.LLM_MODEL.get(),
-                value -> {
-                    SettingSaver.LLM_MODEL.set(value);
-                    binding.llmModelSetting.setDescription(value);
-                }));
-        binding.llmApiKeySetting.setDescription(SettingSaver.LLM_API_KEY.get().isEmpty() ? "" : SettingSaver.LLM_API_KEY.get());
-        binding.llmApiKeySetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_api_key, SettingSaver.LLM_API_KEY.get(),
-                value -> {
-                    SettingSaver.LLM_API_KEY.set(value);
-                    binding.llmApiKeySetting.setDescription(value);
-                }));
+        // LLM 配置：一个入口管理服务商预设、Key、测试连接与多套配置
+        binding.llmConfigSetting.setOnClickListener(v ->
+                LlmConfigDialog.show(requireContext(), this::updateLlmSummary));
+        updateLlmSummary();
 
 
         // 卡片默认展开状态
@@ -953,17 +938,14 @@ public class SettingView extends Fragment {
         binding.ignoreBatterySetting.setDescription(getString(ignored ? R.string.app_setting_ignore_battery_on : R.string.app_setting_ignore_battery_off));
     }
 
-    // 文本设置通用编辑框：确认后回写
-    private void showTextSetting(int titleRes, String current, Consumer<String> onSave) {
-        AppCompatEditText edit = new AppCompatEditText(requireContext());
-        edit.setText(current);
-        int padding = (int) DisplayUtil.dp2px(requireContext(), 16);
-        edit.setPadding(padding, padding, padding, padding);
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(titleRes)
-                .setView(edit)
-                .setPositiveButton(R.string.enter, (dialog, which) -> onSave.accept(edit.getText() == null ? "" : edit.getText().toString().trim()))
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+    // LLM 入口摘要：只显示服务商/模型/Key 状态，不显示地址和 Key
+    private void updateLlmSummary() {
+        if (binding == null) return;
+        LlmProfile profile = LlmConfigSaver.getInstance().getActiveProfile();
+        if (profile == null || !profile.hasApiKey()) {
+            binding.llmConfigSetting.setDescription(getString(R.string.llm_config_unconfigured));
+        } else {
+            binding.llmConfigSetting.setDescription(profile.getSummary(requireContext()));
+        }
     }
 }

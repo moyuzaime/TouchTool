@@ -806,3 +806,16 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 构建验证：`:app:assembleDebug` 通过。
 - 真机验证：411dp 竖屏搜索打开时 `searchBox` 与 `saveBox` 间距 8dp、返回标题隐藏、选项行与搜索框同列，撤销/重做与辅助工具同时隐藏；关闭后标题与按钮恢复，顶部空白区域拖动画布正常。顶部撤销/重做已验证「删卡→撤销恢复→重做删除」，Toast 与灰显状态正确；顶部辅助工具已验证开关会显示/隐藏左侧缩放条与左下四边跳转。
 - 阈值真机验证（临时改 `wm density` 模拟，已恢复 560）：411dp 全量单行；360dp 紧凑单行（7 按钮 32dp）；约 339dp 首行 4 个核心按钮 + 第二行撤销/重做/辅助工具；约 303dp 首行 4 个核心按钮 + 第二行撤销/重做，辅助工具行出现在更多菜单。长标题、横屏、跳回按钮临时出现与搜索时各档位切换仍待真机确认。
+
+## 76. 云端 LLM 一站式配置
+
+- 位置：`bean/save/llm/`（`LlmProfile`、`LlmProvider`、`LlmConfigSaver`、`LlmValidator`、`LlmKeyCipher`）、`ui/setting/llm/LlmConfigDialog`、`dialog_llm_config.xml`（含 `layout-land` 双栏版）、设置页入口与 `LlmQueryAction`。
+- 入口：设置页原 LLM 三行合并为一行，摘要显示「服务商 · 模型 · Key 已配置」，不再显示地址和完整 Key；横竖屏两套 `view_setting.xml` 同步。
+- 配置页：一套表单完成服务商预设、地址、模型、API Key、测试连接与保存启用；支持 OpenAI/DeepSeek/通义千问/硅基流动/OpenRouter/本地 Ollama/自定义，切换预设自动填地址和模型，Key 保留并提示确认归属。
+- 校验：地址自动补 `https://`、去末尾 `/`、去掉误带的 `/chat/completions`；Key 自动去 `Bearer ` 前缀；非法地址、空模型、Key 含空格/换行时阻止保存并在字段下方提示；测试连接优先 `/models`，不支持时回退一次极短 chat 请求，映射 401/404/429/5xx/网络错误。
+- 配置档案：多套配置（默认/工作/本地）支持新建、复制、删除、下拉切换，切换立即生效；保存时一次性写入并启用；旧三字段自动迁移为「默认」配置，成功后清掉旧明文 Key，失败保留旧字段兜底。
+- 安全：API Key 用 Android Keystore AES/GCM 加密后存 MMKV，配置页密码框带显示/隐藏，测试和日志不输出 Key，设置摘要只显示 Key 状态。
+- 动作：`LlmQueryAction` 优先读取当前启用配置，没有配置时回退旧三字段；请求协议与 60 秒超时保持不变。
+- 构建验证：`:app:assembleDebug` 通过。
+- 真机验证：411dp 竖屏完成「选服务商 → 粘贴带 Bearer 的 Key → 保存」，保存后摘要显示 `DeepSeek · deepseek-chat · Key 已配置`；重新打开可解密显示 `sk-test12345`，说明 Bearer 前缀已去除且 Keystore 加密可回读；假 Key 测试连接返回「API Key 无效或已过期」；空 Key 保存被字段红字拦截。横屏双栏弹层可打开，内容需滚动。
+- 已知限制：配置导出/导入、任务级配置覆盖、预设模型列表在线拉取尚未实现；`/models` 不支持的服务商依赖回退请求；预设模型名需随服务商更新，字段允许手动修改。

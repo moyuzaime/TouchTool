@@ -84,6 +84,9 @@ public class SettingSaver {
     public final static SettingSave<String> LLM_BASE_URL = new SettingSave<>("LLM_BASE_URL", "https://api.openai.com/v1");
     public final static SettingSave<String> LLM_MODEL = new SettingSave<>("LLM_MODEL", "gpt-4o-mini");
     public final static SettingSave<String> LLM_API_KEY = new SettingSave<>("LLM_API_KEY", "");
+    public final static SettingSave<String> LLM_PROFILES_JSON = new SettingSave<>("LLM_PROFILES_JSON", "");
+    public final static SettingSave<String> LLM_ACTIVE_PROFILE_ID = new SettingSave<>("LLM_ACTIVE_PROFILE_ID", "");
+    public final static SettingSave<Boolean> LLM_PROFILES_MIGRATED = new SettingSave<>("LLM_PROFILES_MIGRATED", false);
 
     // 快捷任务（磁贴与桌面小部件共享的任务配置）
     public final static SettingSave<String> TASK_QUICK_TASK_ID = new SettingSave<>("TASK_TILE_TASK_ID", "");

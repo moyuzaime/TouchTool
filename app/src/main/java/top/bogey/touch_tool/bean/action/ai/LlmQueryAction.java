@@ -15,7 +15,9 @@ import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.parent.SyncAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
-import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.save.llm.LlmConfigSaver;
+import top.bogey.touch_tool.bean.save.llm.LlmProfile;
+import top.bogey.touch_tool.bean.save.llm.LlmValidator;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.HttpUtil;
@@ -54,14 +56,30 @@ public class LlmQueryAction extends ExecuteAction implements SyncAction {
             return;
         }
 
-        String baseUrl = SettingSaver.LLM_BASE_URL.get();
-        String model = SettingSaver.LLM_MODEL.get();
-        String apiKey = SettingSaver.LLM_API_KEY.get();
-        if (apiKey == null || apiKey.isEmpty()) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.llm_query_action_fail, "未配置 API Key"));
+        LlmProfile profile = LlmConfigSaver.getInstance().getActiveProfile();
+        if (profile == null || !profile.hasApiKey()) {
+            LlmProfile legacy = LlmConfigSaver.getInstance().getLegacyProfile();
+            if (legacy != null) profile = legacy;
+        }
+        if (profile == null) {
+            runnable.addLog(MainApplication.getInstance().getString(R.string.llm_query_action_fail, "未配置云端 LLM，请到设置中选择服务商并填写 API Key"));
             executeNext(runnable, outPin);
             return;
         }
+
+        LlmValidator.Result baseResult = LlmValidator.parseBaseUrl(MainApplication.getInstance(), profile.getBaseUrl());
+        LlmValidator.Result modelResult = LlmValidator.parseModel(MainApplication.getInstance(), profile.getModel());
+        LlmValidator.Result keyResult = LlmValidator.parseApiKey(MainApplication.getInstance(), profile.getApiKey());
+        if (!baseResult.isOk() || !modelResult.isOk() || !keyResult.isOk()) {
+            String error = !baseResult.isOk() ? baseResult.error
+                    : !keyResult.isOk() ? keyResult.error : modelResult.error;
+            runnable.addLog(MainApplication.getInstance().getString(R.string.llm_query_action_fail, error));
+            executeNext(runnable, outPin);
+            return;
+        }
+        String baseUrl = baseResult.value;
+        String model = modelResult.value;
+        String apiKey = keyResult.value;
 
         // OpenAI 兼容 chat/completions 请求体
         JsonObject body = new JsonObject();

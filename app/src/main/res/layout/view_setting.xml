@@ -437,34 +437,14 @@
                     app:title="@string/floating_button_setting" />
 
                 <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
-                    android:id="@+id/llmBaseUrlSetting"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="?attr/defaultOffset"
-                    android:layout_marginTop="?attr/defaultOffset"
-                    app:rowCorner="middle"
-                    app:icon="@drawable/icon_link"
-                    app:title="@string/llm_setting_base_url" />
-
-                <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
-                    android:id="@+id/llmModelSetting"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="?attr/defaultOffset"
-                    android:layout_marginTop="?attr/defaultOffset"
-                    app:rowCorner="middle"
-                    app:icon="@drawable/icon_live_help"
-                    app:title="@string/llm_setting_model" />
-
-                <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
-                    android:id="@+id/llmApiKeySetting"
+                    android:id="@+id/llmConfigSetting"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="?attr/defaultOffset"
                     android:layout_marginTop="?attr/defaultOffset"
                     app:rowCorner="bottom"
-                    app:icon="@drawable/icon_lock"
-                    app:title="@string/llm_setting_api_key" />
+                    app:icon="@drawable/icon_live_help"
+                    app:title="@string/llm_config_title" />
 
             </LinearLayout>
 
