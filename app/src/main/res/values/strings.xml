@@ -638,6 +638,15 @@
     <string name="task_condition_summary_variable">%1$s %2$s %3$s</string>
     <string name="task_condition_summary_number">%1$s %2$s %3$s</string>
 
+    <!-- 阻塞式选择对话框节点 -->
+    <string name="selection_dialog_action">阻塞式选择</string>
+    <string name="selection_dialog_action_desc">弹出选项悬浮窗并阻塞等待用户选择，输出选择结果与序号；超时走「否则」</string>
+    <string name="selection_dialog_action_title">标题</string>
+    <string name="selection_dialog_action_options">选项列表</string>
+    <string name="selection_dialog_action_timeout">超时（秒）</string>
+    <string name="selection_dialog_action_result">选择结果</string>
+    <string name="selection_dialog_action_index">选择序号</string>
+    <string name="selection_dialog_action_else">超时</string>
     <!-- 手势节点 -->
     <string name="gesture_action">手势滑动</string>
     <string name="gesture_action_desc">按录制的路径执行单指或多指滑动，支持时长倍率与随机偏移</string>

@@ -45,6 +45,8 @@ public enum ActionType {
     STICK,
     CLOSE_STICK,
 
+    SELECTION_DIALOG,
+
     INPUT_CONFIG,
     MARK_AREA,
     SHOW_TEXT,

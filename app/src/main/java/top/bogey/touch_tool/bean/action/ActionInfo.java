@@ -99,6 +99,7 @@ import top.bogey.touch_tool.bean.action.node.ExportUiTreeAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.normal.InputConfigAction;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
+import top.bogey.touch_tool.bean.action.normal.SelectionDialogAction;
 import top.bogey.touch_tool.bean.action.area.MarkAreaAction;
 import top.bogey.touch_tool.bean.action.normal.ShowTextAction;
 import top.bogey.touch_tool.bean.action.network.HttpRequestAction;
@@ -265,6 +266,7 @@ public class ActionInfo {
     private final static ActionInfo LOG_INFO = new ActionInfo(ActionType.LOG, LoggerAction.class, R.drawable.icon_draw, R.string.log_action, R.string.log_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STICK_INFO = new ActionInfo(ActionType.STICK, StickScreenAction.class, R.drawable.icon_note_stack, R.string.stick_screen_action, R.string.stick_screen_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CLOSE_STICK_INFO = new ActionInfo(ActionType.CLOSE_STICK, StickCloseAction.class, R.drawable.icon_note_stack, R.string.stick_close_action, R.string.stick_close_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SELECTION_DIALOG_INFO = new ActionInfo(ActionType.SELECTION_DIALOG, SelectionDialogAction.class, R.drawable.icon_person_check, R.string.selection_dialog_action, R.string.selection_dialog_action_desc, 0, NormalActionCard.class);
     // 线程
     private final static ActionInfo MUTEX_LOCK_INFO = new ActionInfo(ActionType.MUTEX_LOCK, MutexLockAction.class, R.drawable.icon_lock, R.string.mutex_lock_action, R.string.mutex_lock_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MUTEX_UNLOCK_INFO = new ActionInfo(ActionType.MUTEX_UNLOCK, MutexUnlockAction.class, R.drawable.icon_lock_open, R.string.mutex_unlock_action, R.string.mutex_unlock_action_desc, 0, NormalActionCard.class);
@@ -517,6 +519,7 @@ public class ActionInfo {
             case LOG -> LOG_INFO;
             case STICK -> STICK_INFO;
             case CLOSE_STICK -> CLOSE_STICK_INFO;
+            case SELECTION_DIALOG -> SELECTION_DIALOG_INFO;
             case MUTEX_LOCK -> MUTEX_LOCK_INFO;
             case MUTEX_UNLOCK -> MUTEX_UNLOCK_INFO;
             case ATOMIC_ADD -> ATOMIC_ADD_INFO;

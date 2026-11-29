@@ -439,6 +439,7 @@ feat(node): 获取控件信息默认收起扩展属性
 feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、定位点击、屏幕内容读取
 feat(variable): 变量变化开始动作与魔法文本试点
 feat(task): 任务级前置约束——条件模型、评估器与运行入口
+feat(normal): 阻塞式选择对话框节点
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -649,3 +650,10 @@ feat(task): 任务级前置约束——条件模型、评估器与运行入口
 - `Task` 增加 `conditions` 字段：旧存档无该字段时反序列化为空列表（`getAsObject` 兜底），不改旧存档格式；`TaskCode.apply` 只回写其已知字段、不重置 conditions，任务代码链路兼容（conditions 不进任务代码文本）。
 - 评估点放 `MainAccessibilityService.runTask` 入口：非分支启动（parent==null）时评估，不满足则写任务日志「前置约束不满足，任务跳过」并跳过；分支复用父运行不做二次评估。
 - 编辑入口：任务列表项新增「条件」按钮（`view_task_page_item.xml` + `TaskPageItemRecyclerViewAdapter`），打开 `ui/task/TaskConditionDialog`——主对话框列出条件摘要（第 2 条起带「且/或」前缀），支持添加/编辑/删除；类型八选一后按类型动态出表单（时间区间 HH:mm 校验、星期 7 选、电量/数值校验、WiFi/屏幕二选一、变量比较可弹变量选择器、比较方式单选），确认后回写参数编码并 `task.save()`；任务代码链路不受影响（conditions 不进任务代码文本）。
+
+## 60. 阻塞式选择对话框节点（P2 第四批）
+
+- 按方案 §15 落地：`bean/action/normal/SelectionDialogAction`（ActionType.SELECTION_DIALOG，通用分组，NormalActionCard）。
+- 针脚：标题 `PinString`、选项列表 `PinList(PinString)`、超时 `PinInteger`（秒，0=不限时，隐藏）输入；选择结果 `PinString`、选择序号 `PinInteger`（-1）输出；「超时」`PinExecute` 分支输出。
+- 执行：`SyncAction` 阻塞语义——选项文本即 `ChoiceExecuteFloatView.Choice` 的 id，`showChoice(标题, 选项, 秒×1000, 回调)` 弹出既有选择悬浮窗后 `runnable.await()`；选中后按文本找回序号写两个输出针脚走 `outPin`，超时/关闭（回调 null）走「超时」分支；选项为空直接走「超时」。
+- 依赖前提：既有悬浮窗体系（`ChoiceExecuteFloatView`，需悬浮窗常驻视图在场），无新依赖；真机交互待验证。

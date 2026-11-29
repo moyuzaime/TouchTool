@@ -50,6 +50,8 @@ public class ActionMap {
                     ActionType.STICK,
                     ActionType.CLOSE_STICK,
 
+                    ActionType.SELECTION_DIALOG,
+
 
 
                     ActionType.INPUT_CONFIG,
