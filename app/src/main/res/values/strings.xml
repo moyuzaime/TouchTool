@@ -685,6 +685,8 @@
     <string name="replay_ui_record_stop">停止</string>
     <string name="replay_ui_record_finish">完成</string>
     <string name="replay_ui_steps_count">%1$d 步</string>
+    <string name="pin_string_variable">变量</string>
+    <string name="pin_string_record">点击序列</string>
 
     <!-- 任务小部件 -->
     <string name="task_widget">任务小部件</string>
