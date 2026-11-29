@@ -798,3 +798,10 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 约束：`ActionMap.ActionGroupType` 枚举顺序与 `action_group` 数组逐位对应，改名或增删分组必须两边同步；`EXECUTE_TASK`、`GET/SET_VARIABLE`、`TO_JSON` 等特殊类型不进预设分组。
 - 构建验证：`:app:assembleDebug` 通过。
 - 真机验证：加卡窗口分组列表按新名字显示且可滚动；逻辑组内含「阻塞式选择」。
+
+## 78. 修复变量变化卡片的监听变量无法选择
+
+- 位置：`ui/blueprint/pin_widget/PinWidgetString.java`、`bean/pin/PinInfo.java`。
+- 问题：`PinInfo` 为 `PinVariableString`（`VARIABLE_ID`/`ALL_VARIABLE_ID`）注册的控件是 `PinWidgetString`，但 `PinWidgetString` 只有以 `PinString` 为形参的构造器；`PinView` 用 `getConstructor(..., PinInfo.getClazz(), ...)` 按精确类型查找，`PinVariableString` 找不到构造器，控件创建异常被 catch 后只剩针脚标题，没有变量选择和回显控件。
+- 修复：补充 `PinWidgetString(Context, ActionCard, PinView, PinVariableString, boolean)` 构造器并转调 `PinString` 版本；`initBase` 的 `VARIABLE_ID`/`ALL_VARIABLE_ID` 分支继续走 `SelectActionByVariableDialog`，选中后写回变量 id 并显示变量标题。
+- 验证：`:app:assembleDebug` 通过；字节码已确认 `PinVariableString` 构造器存在。真机验证受测试任务中 Logcat 触发的大日志 OOM 崩溃影响，进入画布后未能稳定完成点击验证，需在干净任务上复测。

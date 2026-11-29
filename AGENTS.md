@@ -23,6 +23,8 @@
 
 - **针脚卡片**：`pins` 顺序即运行期取值顺序，任何拖动排序都必须回写 `action.getPins()`，且一个方位只能有一个容器；拖动一律用长按整行（柄只是视觉提示），不可拖动的行由 `getMovementFlags()` 返回 `(0, 0)` 从机制上排除；针脚视图的 `pins` 声明顺序不能变（`reAddPins` 按类顺序匹配，变了老任务丢针脚）；把默认针脚改成可移除时必须同步检查取值逻辑——不能硬编码 `pins.add(firstPin)`，要按标志针脚界定范围，被固定针脚（如 `resultPin`）隔成两段的不适合改；删 `android:visibility="gone"` 前确认它不是该控件的唯一隐藏机制。
 
+- **PinInfo 与控件反射**：`PinView` 用 `PinInfo.getWidget().getConstructor(Context, ActionCard, PinView, PinInfo.getClazz(), boolean)` 按精确类型取控件构造器；注册新的 `PinBase` 子类型时，对应 `PinWidget` 必须补同名子类型的构造器（只写父类型参数不够），否则反射失败被 catch 掉，针脚只剩标题、没有可点的值控件。`PinVariableString` 对应 `PinWidgetString` 的变量选择分支，`VARIABLE_ID` 与 `ALL_VARIABLE_ID` 都走这里。
+
 - **动态针脚动作的卡片**：开关、选择、顺序、随机、并行、数值相加、数值相乘、文本拼接、或、与、短路与、短路或、位置转手势这 13 项由 `DynamicPinsActionCard` 承载，四个方位各一个 RecyclerView，一次添加多条针脚的动作同组并作一行拖动；`SwitchAction` 与数值相减、相除、取模仍用 `NormalActionCard`；数值加/乘与文本拼接的动态针脚被 `resultPin` 隔成两段，其默认针脚不可移除。
 
 - **卡片分组**：加卡与按针脚连线两个选择窗的分组都来自 `ActionMap.ActionGroupType`，枚举声明顺序与 `R.array.action_group` 的名字逐位对应，改名、增删分组必须两边同步，否则名字错位；「阻塞式选择」在逻辑组，任务控制卡在任务组，OCR/屏幕文本在识别组，通知/广播/Toast 在消息组，网络请求与状态在网络组。`EXECUTE_TASK`、`GET/SET_VARIABLE`、`TO_JSON` 等特殊类型不进预设分组（只在任务/变量选择窗出现）；`BLUEPRINT_LAST_SUB_GROUP` 按组名记忆，改名后上次选中的组会失效。

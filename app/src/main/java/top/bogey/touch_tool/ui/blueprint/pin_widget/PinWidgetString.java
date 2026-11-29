@@ -40,6 +40,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinTaskString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinUrlString;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinVariableString;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -131,6 +132,10 @@ public class PinWidgetString extends PinWidget<PinString> {
     }
 
     public PinWidgetString(@NonNull Context context, ActionCard card, PinView pinView, PinTaskString pinBase, boolean custom) {
+        this(context, card, pinView, (PinString) pinBase, custom);
+    }
+
+    public PinWidgetString(@NonNull Context context, ActionCard card, PinView pinView, PinVariableString pinBase, boolean custom) {
         this(context, card, pinView, (PinString) pinBase, custom);
     }
 
