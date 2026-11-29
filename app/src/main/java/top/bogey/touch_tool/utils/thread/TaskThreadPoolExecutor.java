@@ -95,6 +95,9 @@ public class TaskThreadPoolExecutor extends ThreadPoolExecutor {
 
     // 池线程按前缀编号命名，logcat / ANR trace / dumpsys 里能直接看出是哪个池
     private static class NamedThreadFactory implements ThreadFactory {
+        // 执行链是递归（executeNext -> execute -> executeNext），几十万级动作会撑爆默认 1MB 栈；
+        // 栈是保留虚拟内存、按需提交，加大不占实际内存
+        private static final long STACK_SIZE = 16L * 1024 * 1024;
         private final String prefix;
         private final AtomicInteger index = new AtomicInteger(0);
 
@@ -104,7 +107,7 @@ public class TaskThreadPoolExecutor extends ThreadPoolExecutor {
 
         @Override
         public Thread newThread(Runnable runnable) {
-            Thread thread = new Thread(runnable, prefix + index.incrementAndGet());
+            Thread thread = new Thread(null, runnable, prefix + index.incrementAndGet(), STACK_SIZE);
             thread.setDaemon(true);
             return thread;
         }

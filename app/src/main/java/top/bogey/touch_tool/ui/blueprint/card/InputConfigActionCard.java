@@ -47,7 +47,7 @@ public class InputConfigActionCard extends ActionCard implements IDynamicPinCard
         adapter = new InputConfigActionAdapter(this);
         binding = CardInputConfigBinding.inflate(LayoutInflater.from(getContext()), this, true);
 
-        DragViewHolderHelper helper = new DragViewHolderHelper(DragViewHolderHelper.VERTICAL, adapter);
+        PinReorderTouchHelper helper = new PinReorderTouchHelper(DragViewHolderHelper.VERTICAL, adapter, this);
         ItemTouchHelper touchHelper = new ItemTouchHelper(helper);
 
         binding.inPinBox.setAdapter(adapter);
@@ -67,8 +67,7 @@ public class InputConfigActionCard extends ActionCard implements IDynamicPinCard
             String uid = UUID.randomUUID().toString();
             inPin.setUid(uid);
             outPin.setUid(uid);
-            action.addPin(inPin);
-            action.addPin(outPin);
+            addPins(List.of(inPin, outPin));
         });
     }
 

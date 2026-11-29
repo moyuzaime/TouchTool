@@ -100,7 +100,8 @@
         <LinearLayout
             android:id="@+id/rowEditTools"
             style="@style/Theme.TouchTool.PopupMenuRow"
-            android:layout_width="match_parent">
+            android:layout_width="match_parent"
+            android:visibility="gone">
 
             <TextView
                 style="@style/Theme.TouchTool.PopupMenuText"

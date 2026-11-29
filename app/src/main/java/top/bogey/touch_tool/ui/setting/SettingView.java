@@ -53,7 +53,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.normal.DelayAction;
+import top.bogey.touch_tool.bean.action.start.ManualStartAction;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogLogBinding;
 import top.bogey.touch_tool.databinding.PopupSettingMenuBinding;
 import top.bogey.touch_tool.databinding.ViewSettingBinding;
@@ -775,8 +780,57 @@ public class SettingView extends Fragment {
                 .setTitle(R.string.app_setting_thread_state_title)
                 .setView(scrollView)
                 .setNeutralButton(R.string.app_setting_thread_state_refresh, (dialog, which) -> showThreadStateDialog())
+                .setNegativeButton(R.string.app_setting_stress_task_title, (dialog, which) -> showStressTaskDialog())
                 .setPositiveButton(R.string.close, null)
                 .show();
+    }
+
+    // 生成一张包含 N 张卡的压力任务，用于测量蓝图加载与执行耗时（Step 0 打点用）
+    private void showStressTaskDialog() {
+        if (!isAdded()) return;
+        com.google.android.material.textfield.TextInputEditText input = new com.google.android.material.textfield.TextInputEditText(requireContext());
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setHint("卡片数量（100~2000）");
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.app_setting_stress_task_title)
+                .setView(input)
+                .setPositiveButton(R.string.save, (dialog, which) -> {
+                    try {
+                        int count = Integer.parseInt(input.getText().toString().trim());
+                        if (count > 0 && count <= 5000) generateStressTask(count);
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // 生成一张「手动开始 → N 张延迟(0ms)」串行链任务：既能测加载（几百张卡物化），
+    // 又能测执行（delay=0 不 sleep，纯测执行引擎调度开销）。卡片用真实类实例生成，
+    // 不手写 JSON，符合任务代码（TaskCode）的针脚顺序/类型约束。
+    private void generateStressTask(int count) {
+        Task task = new Task();
+        task.setTitle("压测-" + count);
+
+        // 执行链起点：手动开始动作
+        ManualStartAction start = new ManualStartAction();
+        start.setPos(0, 0);
+        task.addAction(start);
+
+        // N 张延迟动作，delay=0，串成一条执行链
+        Pin prevOut = start.getExecutePin();
+        int cols = 20;
+        for (int i = 0; i < count; i++) {
+            DelayAction action = new DelayAction();
+            action.getDelay().setValue(new PinValueArea(0, 0));
+            action.setPos((i % cols + 1) * 6, (i / cols) * 4);
+            task.addAction(action);
+            action.getInPin().mutualAddLink(task, prevOut);
+            prevOut = action.getOutPin();
+        }
+
+        task.save();
+        Toast.makeText(requireContext(), getString(R.string.app_setting_stress_task_done, count), Toast.LENGTH_SHORT).show();
     }
 
     // 导出应用内日志为 txt，走系统文件选择器保存

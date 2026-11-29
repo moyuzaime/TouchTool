@@ -5,6 +5,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Stack;
@@ -12,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
@@ -38,6 +40,13 @@ public class TaskRunnable implements Runnable {
 
 
     private int progress = 0;
+    // 诊断：统计每个动作被执行的次数，用来发现执行链成环导致的重复执行
+    private final ConcurrentHashMap<String, Integer> execCounts = new ConcurrentHashMap<>();
+    // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
+    private static final AtomicLong RUN_SEQ = new AtomicLong(0);
+    private final String runId;
+    // 单次运行的步数上限：即使执行链成环，也不会把任务线程一直占着
+    private static final int MAX_STEPS = 200_000;
 
     private volatile Future<?> future;
     private volatile boolean interrupt = false;
@@ -71,11 +80,27 @@ public class TaskRunnable implements Runnable {
         this.task = task;
         this.startAction = startAction;
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
+        String title = task.getTitle();
+        if (title == null || title.isEmpty()) title = task.getId();
+        this.runId = title + "#" + RUN_SEQ.incrementAndGet();
+    }
+
+    // 重复执行最多的前几个动作，用于定位成环点
+    private String topRepeats(int count) {
+        List<Map.Entry<String, Integer>> list = new ArrayList<>(execCounts.entrySet());
+        list.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < Math.min(count, list.size()); i++) {
+            Map.Entry<String, Integer> entry = list.get(i);
+            builder.append(entry.getKey()).append('x').append(entry.getValue()).append(' ');
+        }
+        return builder.toString();
     }
 
     @Override
     public void run() {
         started = true;
+        long execStartNanos = System.nanoTime();            // 执行耗时打点起点（压测用）
         if (startAction instanceof InnerStartAction) {
             cacheLog = true;
         }
@@ -92,7 +117,7 @@ public class TaskRunnable implements Runnable {
                 task.execute(this, startAction, result -> {
                     if (result) listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onStart(this));
                 });
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 AppLog.e(e);
 
                 String errorInfo = e.toString();
@@ -116,6 +141,20 @@ public class TaskRunnable implements Runnable {
             }
         } finally {
             thread.setName(oldThreadName);
+            // 正常跑完（非被停止）时打印执行耗时；被 stop() 置 interrupt 的不计
+            if (!interrupt) {
+                long execMs = (System.nanoTime() - execStartNanos) / 1_000_000;
+                int maxRepeat = 0;
+                String maxId = null;
+                for (java.util.Map.Entry<String, Integer> e : execCounts.entrySet()) {
+                    if (e.getValue() > maxRepeat) {
+                        maxRepeat = e.getValue();
+                        maxId = e.getKey();
+                    }
+                }
+                android.util.Log.d("BlueprintPerf", "exec " + runId + ": " + execMs + " ms, actions=" + progress
+                        + " distinct=" + execCounts.size() + " maxRepeat=" + maxRepeat + " maxId=" + maxId);
+            }
             finishOnce();
         }
     }
@@ -197,6 +236,13 @@ public class TaskRunnable implements Runnable {
 
     public void addExecuteProgress(Action action) {
         progress++;
+        execCounts.merge(action.getId(), 1, Integer::sum);
+        if (progress > MAX_STEPS) {
+            android.util.Log.e("BlueprintPerf", "run " + runId + " 超过步数上限 " + MAX_STEPS
+                    + "，疑似执行链成环，强制停止。top=" + topRepeats(5));
+            stop();
+            return;
+        }
         listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onExecute(this, action, progress));
 
         StartAction startAction = getStartAction();

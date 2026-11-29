@@ -30,6 +30,7 @@ import androidx.fragment.app.Fragment;
 
 import java.io.File;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.imageview.ShapeableImageView;
 
@@ -55,8 +56,13 @@ import top.bogey.touch_tool.databinding.PopupBlueprintMenuBinding;
 import top.bogey.touch_tool.databinding.ViewBlueprintBinding;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.code.TaskCode;
 import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog;
+import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog;
+import top.bogey.touch_tool.ui.blueprint.undo.BlueprintUndoManager;
+import top.bogey.touch_tool.ui.blueprint.undo.ExchangeCommand;
+import top.bogey.touch_tool.ui.blueprint.undo.TaskCodeApplyCommand;
 import top.bogey.touch_tool.ui.tool.log.LogFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.PngStreamWriter;
@@ -69,6 +75,7 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 public class BlueprintView extends Fragment {
     private ZoomBarView zoomBar;
     private SteeringWheelView steeringWheel;
+    private long lastRunClick = 0;   // 运行按钮节流，避免运行中连点叠加
 
     // 复制组：带名字，方便区分与重命名
     public static class CopyGroup {
@@ -88,6 +95,17 @@ public class BlueprintView extends Fragment {
     private boolean needDelete = false;
     private static boolean showEditTools = false;
 
+    // 撤销/重做：按编辑会话保存，切任务/退出/任务代码应用后清空
+    private BlueprintUndoManager undoManager;
+    private Task lastTask;
+    private boolean searching = false;
+    // 顶栏自适应档位：单行全量、单行紧凑、两行、折叠
+    private static final int TOP_MODE_FULL = 0;
+    private static final int TOP_MODE_COMPACT = 1;
+    private static final int TOP_MODE_TWO_ROW = 2;
+    private static final int TOP_MODE_FOLD = 3;
+    private int topBarMode = TOP_MODE_FULL;
+
     // 搜索结果数量角标：为空时隐藏底色与阴影
     public void setResultCount(CharSequence text) {
         boolean visible = text != null && text.length() > 0;
@@ -97,32 +115,43 @@ public class BlueprintView extends Fragment {
         binding.resultCountBox.setCardElevation(visible ? DisplayUtil.dp2px(requireContext(), 10) : 0f);
     }
 
-    // 辅助工具：四边跳转按钮 + 缩放条
+    // 辅助工具：四边跳转按钮 + 缩放条（Step 8：首次打开时才真正创建，避免壳首帧开销）
     private void initEditTools() {
-        // 缩放条：0~1 对应 0.2~2.0 倍
-        zoomBar = new ZoomBarView(requireContext());
-        binding.zoomBarHost.addView(zoomBar, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        zoomBar.setListener(percent -> binding.cardLayout.setScaleValue(0.2f + percent * 1.8f));
-        binding.cardLayout.setOnScaleChangedListener(scaleValue ->
-                zoomBar.setPercent((scaleValue - 0.2f) / 1.8f));
-        // 方向盘：一键到边界 / 平移画布
-        steeringWheel = new SteeringWheelView(requireContext());
-        binding.steeringWheelHost.addView(steeringWheel, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        steeringWheel.setListener(new SteeringWheelView.Listener() {
-            @Override
-            public void onCenterToggled(boolean jumpEnabled) {
-                // 模式切换提示由控件通过无障碍描述播报
-            }
-
-            @Override
-            public void onDirection(int direction) {
-                if (steeringWheel.isJumpEnabled()) binding.cardLayout.jumpToEdge(direction, true);
-                else binding.cardLayout.panToEdge(direction);
-            }
-        });        applyControlLayout();
+        binding.cardLayout.setOnScaleChangedListener(scaleValue -> {
+            if (zoomBar != null) zoomBar.setPercent((scaleValue - 0.2f) / 1.8f);
+        });
+        applyControlLayout();
         applyEditToolsVisible(binding.searchButton.isChecked());
+    }
+
+    // 首次显示辅助工具时才 new ZoomBarView/SteeringWheelView
+    private void ensureEditTools() {
+        if (zoomBar != null && steeringWheel != null) return;
+        if (zoomBar == null) {
+            // 缩放条：0~1 对应 0.2~2.0 倍
+            zoomBar = new ZoomBarView(requireContext());
+            binding.zoomBarHost.addView(zoomBar, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            zoomBar.setListener(percent -> binding.cardLayout.setScaleValue(0.2f + percent * 1.8f));
+        }
+        if (steeringWheel == null) {
+            // 方向盘：一键到边界 / 平移画布
+            steeringWheel = new SteeringWheelView(requireContext());
+            binding.steeringWheelHost.addView(steeringWheel, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            steeringWheel.setListener(new SteeringWheelView.Listener() {
+                @Override
+                public void onCenterToggled(boolean jumpEnabled) {
+                    // 模式切换提示由控件通过无障碍描述播报
+                }
+
+                @Override
+                public void onDirection(int direction) {
+                    if (steeringWheel.isJumpEnabled()) binding.cardLayout.jumpToEdge(direction, true);
+                    else binding.cardLayout.panToEdge(direction);
+                }
+            });
+        }
     }
 
     // 控制栏位置：方向盘与缩放条按横竖屏摆放（与 mod 一致）
@@ -177,10 +206,11 @@ public class BlueprintView extends Fragment {
         }
     }
     private void applyEditToolsVisible(boolean searching) {
-        int visible = showEditTools ? View.VISIBLE : View.GONE;
+        int visible = (showEditTools && !searching) ? View.VISIBLE : View.GONE;
         binding.zoomSliderBox.setVisibility(visible);
         binding.steeringWheelBox.setVisibility(visible);
         if (showEditTools) {
+            ensureEditTools();                          // 首次显示时才真正创建
             zoomBar.setPercent((binding.cardLayout.getScaleValue() - 0.2f) / 1.8f);
         }
     }
@@ -199,11 +229,12 @@ public class BlueprintView extends Fragment {
 
         Fragment fragment = MainActivity.getCurrentFragment();
         if (fragment instanceof BlueprintView blueprintView) {
-            if (!task.equals(blueprintView.taskStack.peek())) {
+            Task top = blueprintView.curTask();
+            if (!task.equals(top)) {
                 blueprintView.pushStack(task);
-                blueprintView.binding.getRoot().postDelayed(() -> blueprintView.binding.cardLayout.focusCard(action.getId()), 100);
+                blueprintView.binding.cardLayout.focusCardWhenReady(action.getId());   // 去掉 postDelayed
             } else {
-                blueprintView.binding.cardLayout.focusCard(action.getId());
+                blueprintView.binding.cardLayout.focusCardWhenReady(action.getId());
             }
 
             ActivityManager manager = (ActivityManager) blueprintView.requireActivity().getSystemService(Context.ACTIVITY_SERVICE);
@@ -252,7 +283,7 @@ public class BlueprintView extends Fragment {
 
     // 任务菜单：卡片弹窗，与设置页右上角菜单同款；「辅助工具」为本项目自有项
     private void showTaskMenu() {
-        Task currTask = taskStack.peek();
+        Task currTask = curTask();
         if (currTask == null) return;
 
         PopupBlueprintMenuBinding menu = PopupBlueprintMenuBinding.inflate(getLayoutInflater());
@@ -268,19 +299,14 @@ public class BlueprintView extends Fragment {
             showTaskCapture();
         });
         // 任务代码：把整个任务（标题、标签、变量、子任务、动作清单）当文本（JSON）编辑，保存后回写并重载画布
-        Runnable onCodeApplied = () -> {
-            currTask.save();
-            setTask(currTask);
-            Toast.makeText(requireContext(), R.string.task_code_applied, Toast.LENGTH_SHORT).show();
-        };
         menu.rowTaskCode.setOnClickListener(v -> {
             dismissPopup(menu.getRoot());
-            TaskCodeDialog.show(requireContext(), currTask, onCodeApplied);
+            openTaskCode(currTask, false);
         });
         // 卡片代码：先选一张卡片，再打开任务代码并定位到它的代码段
         menu.rowTaskCardCode.setOnClickListener(v -> {
             dismissPopup(menu.getRoot());
-            TaskCodeDialog.showCardPicker(requireContext(), currTask, onCodeApplied);
+            openTaskCode(currTask, true);
         });
 
         // 记录日志细节：只有顶层任务能改，卡片里打开的子任务不显示这一行
@@ -293,15 +319,12 @@ public class BlueprintView extends Fragment {
             currTask.save();
         });
 
-        // 辅助工具：缩放条、四边跳转等编辑控件
+        // 辅助工具只在第三档折叠时回到更多菜单；其余档位由顶栏/溢出栏承载
+        boolean auxFolded = topBarMode == TOP_MODE_FOLD;
+        menu.rowEditTools.setVisibility(auxFolded ? View.VISIBLE : View.GONE);
         menu.editToolsSwitch.setChecked(showEditTools);
         menu.rowEditTools.setOnClickListener(v -> menu.editToolsSwitch.toggle());
-        menu.editToolsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (showEditTools == isChecked) return;
-            showEditTools = isChecked;
-            applyControlLayout();
-            applyEditToolsVisible(binding.searchButton.isChecked());
-        });
+        menu.editToolsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
 
         PopupWindow popup = new PopupWindow(menu.getRoot(),
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
@@ -402,7 +425,82 @@ public class BlueprintView extends Fragment {
         refreshUI();
     }
 
+    // 顶部三栏统一由 topBar 承担状态栏 margin，避免各控件各算一套
+    private void updateTopBarMargin() {
+        if (binding == null) return;
+        int top = (int) (DisplayUtil.dp2px(requireContext(), 8)
+                + DisplayUtil.getStatusBarHeight(requireContext()));
+        DisplayUtil.setViewMargin(binding.topBar, 0, top, 0, 0);
+        applyTopBarMode();
+    }
+
+    // 顶栏四档：宽屏单行全量 -> 紧凑单行 -> 两行 -> 折叠辅助工具
+    private void applyTopBarMode() {
+        if (binding == null) return;
+        int widthDp = getResources().getConfiguration().screenWidthDp;
+        if (widthDp >= 400) {
+            topBarMode = TOP_MODE_FULL;
+        } else if (widthDp >= 360) {
+            topBarMode = TOP_MODE_COMPACT;
+        } else if (widthDp >= 320) {
+            topBarMode = TOP_MODE_TWO_ROW;
+        } else {
+            topBarMode = TOP_MODE_FOLD;
+        }
+
+        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
+        setTopBarButtonWidth((int) DisplayUtil.dp2px(requireContext(), buttonWidthDp));
+
+        boolean twoRows = topBarMode >= TOP_MODE_TWO_ROW;
+        boolean auxFolded = topBarMode == TOP_MODE_FOLD;
+        boolean mainHistoryVisible = !searching && !twoRows;
+        binding.undoButton.setVisibility(mainHistoryVisible ? View.VISIBLE : View.GONE);
+        binding.redoButton.setVisibility(mainHistoryVisible ? View.VISIBLE : View.GONE);
+        binding.auxButton.setVisibility(mainHistoryVisible && !auxFolded ? View.VISIBLE : View.GONE);
+
+        boolean overflowVisible = !searching && twoRows;
+        binding.overflowRow.setVisibility(overflowVisible ? View.VISIBLE : View.GONE);
+        binding.overflowAuxButton.setVisibility(auxFolded ? View.GONE : View.VISIBLE);
+        binding.auxButton.setChecked(showEditTools);
+        binding.overflowAuxButton.setChecked(showEditTools);
+
+        updateTitleMaxWidth();
+        updateUndoButtons();
+        applyEditToolsVisible(searching);
+    }
+
+    // 跳回按钮只在连线聚焦时出现，出现后再算一次标题上限，避免顶栏被挤出屏幕
+    private void updateTitleMaxWidth() {
+        if (binding == null) return;
+        int widthDp = getResources().getConfiguration().screenWidthDp;
+        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
+        int mainButtons = topBarMode >= TOP_MODE_TWO_ROW ? 4 : 7; // 两行/折叠时首行只放搜索/运行/保存/更多
+        if (binding.jumpBackButton.getVisibility() == View.VISIBLE) mainButtons++;
+        int saveWidthDp = mainButtons * buttonWidthDp + Math.max(0, mainButtons - 1) * 2;
+        int fixedWidthDp = 16 + 36 + 8 + 16 + saveWidthDp;
+        int maxWidthDp = Math.max(0, Math.min(96, widthDp - fixedWidthDp - 4));
+        if (maxWidthDp < 16) maxWidthDp = 0; // 只剩几个像素时不显示残缺标题
+        int maxWidthPx = (int) DisplayUtil.dp2px(requireContext(), maxWidthDp);
+        if (binding.title.getMaxWidth() != maxWidthPx) binding.title.setMaxWidth(maxWidthPx);
+    }
+
+    private void setTopBarButtonWidth(int px) {
+        MaterialButton[] buttons = new MaterialButton[]{
+                binding.jumpBackButton, binding.undoButton, binding.redoButton,
+                binding.searchButton, binding.runButton, binding.saveButton,
+                binding.auxButton, binding.moreButton,
+                binding.overflowUndoButton, binding.overflowRedoButton, binding.overflowAuxButton
+        };
+        for (MaterialButton button : buttons) {
+            ViewGroup.LayoutParams params = button.getLayoutParams();
+            if (params == null || params.width == px) continue;
+            params.width = px;
+            button.setLayoutParams(params);
+        }
+    }
+
     private void refreshUI() {
+        updateTopBarMargin();
         if (DisplayUtil.isPortrait(requireContext())) {
             DisplayUtil.setViewMargin(binding.floatingToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 48));
             DisplayUtil.setViewMargin(binding.baseToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 48));
@@ -427,8 +525,7 @@ public class BlueprintView extends Fragment {
         Bundle arguments = getArguments();
         if (arguments == null) throw new IllegalArgumentException();
         BlueprintViewArgs args = BlueprintViewArgs.fromBundle(arguments);
-        Task task = TaskSaver.getInstance().getTask(args.getTaskId());
-        if (task == null) throw new IllegalArgumentException();
+        String taskId = args.getTaskId();
 
         Window window = requireActivity().getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -439,12 +536,15 @@ public class BlueprintView extends Fragment {
 
         binding = ViewBlueprintBinding.inflate(inflater, container, false);
 
-        float offset = DisplayUtil.dp2px(requireContext(), 8);
-        float statusBarHeight = DisplayUtil.getStatusBarHeight(requireContext());
-        DisplayUtil.setViewMargin(binding.backBox, (int) offset, (int) (offset + statusBarHeight), 0, 0);
-        DisplayUtil.setViewMargin(binding.saveBox, 0, (int) (offset + statusBarHeight), (int) offset, 0);
-        DisplayUtil.setViewMargin(binding.searchBox, 0, (int) (offset + statusBarHeight), 0, 0);
-        DisplayUtil.setViewMargin(binding.searchOptionBox, 0, (int) (offset * 6 + statusBarHeight), 0, 0);
+        updateTopBarMargin();
+
+        // 撤销/重做：会话级双栈，按钮状态随历史变化
+        undoManager = new BlueprintUndoManager();
+        undoManager.setOnChangedListener(this::updateUndoButtons);
+        binding.cardLayout.setUndoManager(undoManager);
+        // 撤销/重做在顶栏右侧，搜索激活时临时让位
+        bindHistoryButtons(binding.undoButton, binding.redoButton);
+        updateUndoButtons();
 
         binding.backButton.setOnClickListener(v -> {
             if (taskStack.size() > 1) {
@@ -456,14 +556,20 @@ public class BlueprintView extends Fragment {
 
         // 顶部「运行」：直接跑当前任务的手动开始动作
         binding.runButton.setOnClickListener(v -> {
+            // 300ms 节流：执行未结束时连续点会叠加多次运行，压测日志的动作数会失真
+            long now = System.currentTimeMillis();
+            if (now - lastRunClick < 300) return;
+            lastRunClick = now;
             top.bogey.touch_tool.service.MainAccessibilityService service =
                     top.bogey.touch_tool.MainApplication.getInstance().getService();
             if (service == null || !service.isEnabled()) {
                 android.widget.Toast.makeText(requireContext(), R.string.blueprint_run_hint, android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
-            Task current = taskStack.peek();
+            Task current = curTask();
             if (current == null) return;
+            // 执行会把整个任务复制一份（3000 卡约 100MB 峰值），先释放视口外卡片腾出堆
+            binding.cardLayout.releaseOffscreenCards();
             for (top.bogey.touch_tool.bean.action.Action action : current.getActions()) {
                 if (action instanceof top.bogey.touch_tool.bean.action.start.ManualStartAction manual) {
                     service.runTask(current, manual);
@@ -473,8 +579,8 @@ public class BlueprintView extends Fragment {
             android.widget.Toast.makeText(requireContext(), R.string.blueprint_run_hint, android.widget.Toast.LENGTH_SHORT).show();
         });
         binding.saveButton.setOnClickListener(v -> {
-            Task currTask = taskStack.peek();
-            currTask.save();
+            Task currTask = curTask();
+            if (currTask != null) currTask.save();
         });
 
         binding.searchButton.addOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -486,9 +592,12 @@ public class BlueprintView extends Fragment {
                 AnimUtil.hide(binding.searchBox, -8f);
                 AnimUtil.hide(binding.searchOptionBox, -8f);
             }
+            // 搜索时把标题、撤销/重做、辅助工具与跳回按钮的宽度让给输入框
+            searching = isChecked;
+            binding.title.setVisibility(isChecked ? View.GONE : View.VISIBLE);
+            binding.cardLayout.setSearchActive(isChecked);
+            applyTopBarMode();
             binding.searchEdit.setText("");
-            // 搜索时隐藏顶部跳转按钮，避免和搜索栏重叠
-            applyEditToolsVisible(isChecked);
         });
 
         List<Action> searchActions = new ArrayList<>();
@@ -508,7 +617,7 @@ public class BlueprintView extends Fragment {
                 if (searchActions.isEmpty()) return;
 
                 index.set(0);
-                Task currTask = taskStack.peek();
+                Task currTask = curTask();
                 tryFocusAction(currTask, searchActions.get(index.get()));
                 binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             } else {
@@ -516,7 +625,7 @@ public class BlueprintView extends Fragment {
                 if (index.get() >= searchActions.size()) {
                     index.set(0);
                 }
-                tryFocusAction(taskStack.peek(), searchActions.get(index.get()));
+                tryFocusAction(curTask(), searchActions.get(index.get()));
                 binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             }
         });
@@ -528,7 +637,7 @@ public class BlueprintView extends Fragment {
                 if (searchActions.isEmpty()) return;
 
                 index.set(searchActions.size() - 1);
-                Task currTask = taskStack.peek();
+                Task currTask = curTask();
                 tryFocusAction(currTask, searchActions.get(index.get()));
                 binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             } else {
@@ -536,7 +645,7 @@ public class BlueprintView extends Fragment {
                 if (index.get() < 0) {
                     index.set(searchActions.size() - 1);
                 }
-                tryFocusAction(taskStack.peek(), searchActions.get(index.get()));
+                tryFocusAction(curTask(), searchActions.get(index.get()));
                 binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             }
         });
@@ -569,18 +678,33 @@ public class BlueprintView extends Fragment {
         });
         binding.regCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.get());
 
+        // 辅助工具开关：顶栏/溢出栏/更多菜单三处同步，实际状态仍是 showEditTools
+        binding.auxButton.setChecked(showEditTools);
+        binding.overflowAuxButton.setChecked(showEditTools);
+        binding.auxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
+        binding.overflowAuxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
+        bindHistoryButtons(binding.overflowUndoButton, binding.overflowRedoButton);
+
+        binding.jumpBackButton.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                                          oldLeft, oldTop, oldRight, oldBottom) -> updateTitleMaxWidth());
         binding.moreButton.setOnClickListener(v -> showTaskMenu());
 
-        binding.addButton.setOnClickListener(v -> new SelectActionDialog(requireContext(), taskStack.peek(), action -> {
-            ActionCard card = binding.cardLayout.addCard(action);
-            if (card == null) return;
-            binding.cardLayout.initCardPos(card);
-        }).show());
+        binding.addButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
+            Task currTask = curTask();
+            if (currTask == null) return;
+            new SelectActionDialog(requireContext(), currTask, action -> {
+                ActionCard card = binding.cardLayout.addCard(action);
+                if (card == null) return;
+                binding.cardLayout.initCardPos(card);
+            }).show();
+        }));
 
         binding.sortButton.setOnClickListener(v -> {
             if (!binding.cardLayout.isLoaded()) return;
+            java.util.Map<String, Point> positionsBefore = binding.cardLayout.capturePositions();
             ThreadUtil.execute(() -> {
-                Task currTask = taskStack.peek();
+                Task currTask = curTask();
+                if (currTask == null) return;
                 List<Action> startActions = currTask.getActions(StartAction.class);
                 List<Action> actions = currTask.getActions(CustomStartAction.class);
                 startActions.addAll(actions);
@@ -588,7 +712,10 @@ public class BlueprintView extends Fragment {
                 actionArea.arrange(new PointF(), 0);
                 actionArea.compact();
                 currTask.save();
-                binding.cardLayout.post(() -> binding.cardLayout.updateCardsPos());
+                binding.cardLayout.post(() -> {
+                    binding.cardLayout.updateCardsPos();
+                    binding.cardLayout.recordArrange(positionsBefore);
+                });
             });
         });
 
@@ -596,15 +723,17 @@ public class BlueprintView extends Fragment {
             boolean editable = !binding.editButton.isChecked();
             SettingSaver.BLUEPRINT_EDITABLE.set(editable);
             binding.cardLayout.setEditable(editable);
+            updateUndoButtons();
         });
         binding.editButton.setChecked(!SettingSaver.BLUEPRINT_EDITABLE.get());
         binding.cardLayout.setEditable(SettingSaver.BLUEPRINT_EDITABLE.get());
+        updateUndoButtons();
 
         // 粘贴：切换与暂存组同样式的复制组面板
-        binding.pasteButton.setOnClickListener(v -> {
+        binding.pasteButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             if (copyGroups.isEmpty()) return;
             toggleCopyPanel();
-        });
+        }));
         updateCopyPasteState();
 
         binding.pasteButton.setOnLongClickListener(v -> {
@@ -616,7 +745,8 @@ public class BlueprintView extends Fragment {
         binding.exchangeButton.setOnClickListener(v -> AppUtil.showEditDialog(getContext(), R.string.task_exchange_to_custom, "", result -> {
             if (result.isEmpty()) return;
 
-            Task currTask = taskStack.peek();
+            Task currTask = curTask();
+            if (currTask == null) return;
             Task innerTask = new Task();
             List<Action> selectedActionsCopy = binding.cardLayout.getSelectedActionsCopy();
             int offsetX = Integer.MAX_VALUE, offsetY = Integer.MAX_VALUE;
@@ -638,6 +768,16 @@ public class BlueprintView extends Fragment {
             currTask.addTask(innerTask);
             currTask.save();
             pushStack(innerTask);
+            // pushStack 切任务会清空历史，因此命令在进入子任务之后再记录
+            if (undoManager != null) {
+                undoManager.record(new ExchangeCommand(currTask, innerTask,
+                        () -> {
+                            if (curTask() == innerTask) popStack();
+                        },
+                        () -> {
+                            if (curTask() != innerTask) pushStack(innerTask);
+                        }));
+            }
         }));
 
         binding.lockButton.setOnClickListener(v -> {
@@ -645,16 +785,19 @@ public class BlueprintView extends Fragment {
             binding.lockButton.setIconResource(locked ? R.drawable.icon_lock : R.drawable.icon_lock_open);
             binding.lockButton.setChecked(locked);
             List<Action> selectedActions = binding.cardLayout.getSelectedActions();
+            List<Boolean> before = new ArrayList<>();
+            selectedActions.forEach(action -> before.add(action.isLocked()));
             selectedActions.forEach(action -> {
                 action.setLocked(locked);
                 ActionCard card = binding.cardLayout.getActionCard(action);
                 if (card != null) card.refreshCardLockState();
             });
+            binding.cardLayout.recordActionLock(selectedActions, before);
         });
 
         // 复制：多次复制会累积成多组，粘贴按钮角标显示组数
         // 单击复制：直接在原地复制一份并选中（不进粘贴板）
-        binding.copyButton.setOnClickListener(v -> {
+        binding.copyButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
             if (selectedActions.isEmpty()) return;
             binding.cardLayout.cleanSelectedCards();
@@ -662,21 +805,22 @@ public class BlueprintView extends Fragment {
                 binding.cardLayout.addCard(action);
                 binding.cardLayout.addSelectedCard(action);
             });
-        });
+        }));
 
         // 长按复制：放进复制面板，供多次粘贴使用
         binding.copyButton.setOnLongClickListener(v -> {
-            List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
-            if (!selectedActions.isEmpty()) copyGroups.add(new CopyGroup(selectedActions));
-            updateCopyPasteState();
-            binding.cardLayout.cleanSelectedCards();
+            binding.cardLayout.whenLoaded(() -> {
+                List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
+                if (!selectedActions.isEmpty()) copyGroups.add(new CopyGroup(selectedActions));
+                updateCopyPasteState();
+                binding.cardLayout.cleanSelectedCards();
+            });
             return true;
         });
-        binding.deleteButton.setOnClickListener(v -> {
+        binding.deleteButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             if (needDelete) {
-                for (ActionCard card : new HashSet<>(binding.cardLayout.selectedCards)) {
-                    binding.cardLayout.removeCard(card);
-                }
+                // 多选删除合成一条撤销命令
+                binding.cardLayout.removeCards(new HashSet<>(binding.cardLayout.selectedCards));
                 binding.cardLayout.selectedCards.clear();
                 binding.floatingToolBar.setVisibility(View.GONE);
             } else {
@@ -687,7 +831,7 @@ public class BlueprintView extends Fragment {
                     needDelete = false;
                 }, 1500);
             }
-        });
+        }));
 
         binding.cachedPinBox.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
             @Override
@@ -715,7 +859,7 @@ public class BlueprintView extends Fragment {
         binding.cardLayout.addSavedGroupBadge(binding.savedGroupBarButton);
         setResultCount("");
 
-        pushStack(task);
+        pushStackAsync(taskId);
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), callback);
 
         return binding.getRoot();
@@ -727,7 +871,9 @@ public class BlueprintView extends Fragment {
         setHideActivityBackground(SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.get());
 
         while (!taskStack.empty()) {
-            taskStack.pop().save();
+            Task t = taskStack.pop();
+            t.save();
+            TaskSaver.getInstance().unpin(t.getId());
         }
 
         Window window = requireActivity().getWindow();
@@ -736,6 +882,42 @@ public class BlueprintView extends Fragment {
         } else {
             window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         }
+
+        // 主动释放卡片树并断开 binding：否则视图树可能被 Fragment 字段/导航缓存留住，
+        // 每次打开大任务都会留下约一窗卡片（实测约 +110MB），几次就 OOM
+        if (undoManager != null) {
+            undoManager.setOnChangedListener(null);
+            undoManager.clear();
+            undoManager = null;
+        }
+        lastTask = null;
+        if (binding != null) {
+            binding.cardLayout.setUndoManager(null);
+            binding.cardLayout.releaseAllCards();
+            binding = null;
+        }
+        steeringWheel = null;
+        zoomBar = null;
+    }
+
+    // 空栈安全取当前任务（异步加载期间栈可能还没压入）
+    private Task curTask() {
+        return taskStack.isEmpty() ? null : taskStack.peek();
+    }
+
+    // 异步加载首任务：冷启动 / 内存回收后反序列化几千张卡不阻塞主线程，回调里再入栈
+    private void pushStackAsync(String taskId) {
+        TaskSaver.getInstance().loadAsync(taskId, task -> {
+            if (task == null) {
+                if (isAdded()) {
+                    Toast.makeText(requireContext(), R.string.blueprint_task_load_failed, Toast.LENGTH_SHORT).show();
+                    requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                }
+                return;
+            }
+            if (!isAdded() || binding == null) return;
+            pushStack(task);
+        });
     }
 
     public void pushStack(Task task) {
@@ -743,8 +925,12 @@ public class BlueprintView extends Fragment {
 
         if (!taskStack.empty()) taskStack.peek().save();
 
+        Task previous = taskStack.empty() ? null : taskStack.peek();
         taskStack.remove(task);
         taskStack.push(task);
+        // 蓝图会话存活期间 pin 住当前任务，禁止 TaskSaver 回收
+        if (previous != null && previous != task) TaskSaver.getInstance().unpin(previous.getId());
+        TaskSaver.getInstance().pin(task.getId());
 
         setTask(task);
     }
@@ -753,17 +939,119 @@ public class BlueprintView extends Fragment {
         if (taskStack.empty()) return;
         Task task = taskStack.pop();
         task.save();
+        TaskSaver.getInstance().unpin(task.getId());
 
         if (!taskStack.empty()) {
             task = taskStack.peek();
+            TaskSaver.getInstance().pin(task.getId());
             setTask(task);
         }
     }
 
     public void setTask(Task task) {
+        // 先提交残留的针脚值编辑：切任务会移除旧卡片，detach 时再提交会往新任务历史里塞旧命令
+        PinView.commitActiveValueEdit();
+        // 切到不同任务（按对象身份，避免回收后重新解析出同 id 新实例）时历史失效；
+        // 撤销/重做过程中跨任务跳转（转自定义任务）保留栈
+        if (undoManager != null && !undoManager.isApplying() && lastTask != null && lastTask != task) {
+            undoManager.clear();
+        }
+        lastTask = task;
         binding.cardLayout.setTask(task);
         binding.title.setText(task.getTitle());
         callback.setEnabled(taskStack.size() > 1);
+        updateUndoButtons();
+    }
+
+    // 任务代码整体替换后的统一重载：作废场景缓存后按新任务树重建画布
+    private void reloadTaskAfterCode(Task task) {
+        if (binding == null) return;
+        task.save();
+        binding.cardLayout.invalidateScene(task.getId());
+        setTask(task);
+        updateUndoButtons();
+    }
+
+    private String safeTaskCode(Task task) {
+        try {
+            return TaskCode.dump(task);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // 打开任务代码：应用前文本现在才生成，避免每次打开任务菜单都整树 dump
+    private void openTaskCode(Task task, boolean cardPicker) {
+        String codeBefore = safeTaskCode(task);
+        Runnable onApplied = buildCodeApplied(task, codeBefore);
+        if (cardPicker) {
+            TaskCodeDialog.showCardPicker(requireContext(), task, onApplied);
+        } else {
+            TaskCodeDialog.show(requireContext(), task, onApplied);
+        }
+    }
+
+    private Runnable buildCodeApplied(Task task, String codeBefore) {
+        return () -> {
+            reloadTaskAfterCode(task);
+            // 整树替换后旧命令引用的对象已失效：先清空，再把本次应用记成一条可撤销命令。
+            // 应用后文本由命令在撤销时现场截取，避免这里再 dump 一次大任务
+            if (undoManager != null) {
+                undoManager.clear();
+                if (codeBefore != null) {
+                    undoManager.record(new TaskCodeApplyCommand(task, codeBefore,
+                            () -> reloadTaskAfterCode(task)));
+                }
+            }
+            if (isAdded()) {
+                Toast.makeText(requireContext(), R.string.task_code_applied, Toast.LENGTH_SHORT).show();
+            }
+        };
+    }
+
+    private void applyAuxTools(boolean enabled) {
+        if (showEditTools != enabled) {
+            showEditTools = enabled;
+            applyControlLayout();
+        }
+        if (binding == null) return;
+        if (binding.auxButton.isChecked() != enabled) binding.auxButton.setChecked(enabled);
+        if (binding.overflowAuxButton.isChecked() != enabled) binding.overflowAuxButton.setChecked(enabled);
+        applyEditToolsVisible(binding.searchButton.isChecked());
+    }
+
+    private void bindHistoryButtons(MaterialButton undo, MaterialButton redo) {
+        undo.setOnClickListener(v -> {
+            String label = undoManager == null ? "" : undoManager.getUndoLabel();
+            if (binding.cardLayout.undo()) showHistoryToast(R.string.blueprint_undo_done, label);
+        });
+        redo.setOnClickListener(v -> {
+            String label = undoManager == null ? "" : undoManager.getRedoLabel();
+            if (binding.cardLayout.redo()) showHistoryToast(R.string.blueprint_redo_done, label);
+        });
+        // 长按撤销按钮清空历史；不额外占位
+        undo.setOnLongClickListener(v -> {
+            if (undoManager != null) undoManager.clear();
+            Toast.makeText(requireContext(), R.string.blueprint_history_cleared, Toast.LENGTH_SHORT).show();
+            return true;
+        });
+    }
+
+    // 按钮灰显：没有历史或编辑锁定时不可点；搜索激活时隐藏，给输入框让位
+    private void updateUndoButtons() {
+        if (binding == null || undoManager == null) return;
+        boolean editable = binding.cardLayout.isEditable();
+        boolean canUndo = !searching && editable && undoManager.canUndo();
+        boolean canRedo = !searching && editable && undoManager.canRedo();
+        binding.undoButton.setEnabled(canUndo);
+        binding.redoButton.setEnabled(canRedo);
+        binding.overflowUndoButton.setEnabled(canUndo);
+        binding.overflowRedoButton.setEnabled(canRedo);
+    }
+
+    private void showHistoryToast(int resId, String label) {
+        if (label == null || label.isEmpty()) return;
+        Toast.makeText(requireContext(), getString(resId, label), Toast.LENGTH_SHORT).show();
     }
 
     private List<Action> searchActions() {
@@ -781,7 +1069,8 @@ public class BlueprintView extends Fragment {
         Pattern pattern = null;
         if (regex) pattern = AppUtil.getPattern(searchString);
 
-        Task currTask = taskStack.peek();
+        Task currTask = curTask();
+        if (currTask == null) return searchActions;
         for (Action action : currTask.getActions()) {
             boolean matched = false;
             if (matchPos) {

@@ -1,6 +1,7 @@
 package top.bogey.touch_tool;
 
 import android.app.Application;
+import android.content.ComponentCallbacks2;
 import android.content.pm.PackageManager;
 
 import androidx.annotation.NonNull;
@@ -14,6 +15,7 @@ import java.lang.ref.WeakReference;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.MainActivity;
+import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.utils.AppUtil;
 
 public class MainApplication extends Application implements Thread.UncaughtExceptionHandler {
@@ -30,6 +32,16 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
     private Thread.UncaughtExceptionHandler handler;
 
     private String version;
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 系统报内存紧张时主动释放蓝图里视口外的卡片：它们可以按需重建，
+        // 留着只会让「加载下一个大任务」在堆满时直接 OOM
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            CardLayoutView.trimAll();
+        }
+    }
 
     @Override
     public void onCreate() {

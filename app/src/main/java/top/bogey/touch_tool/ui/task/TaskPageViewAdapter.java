@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.task;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -14,7 +15,9 @@ import java.util.Objects;
 import java.util.Set;
 
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskPageBinding;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.ui.DragViewHolderHelper;
 
 public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapter.ViewHolder> {
@@ -87,9 +90,12 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
 
     public class ViewHolder extends RecyclerView.ViewHolder {
         private final TaskPageItemRecyclerViewAdapter adapter;
+        private final View root;
+        private String currentTag;
 
         public ViewHolder(@NonNull ViewTaskPageBinding binding) {
             super(binding.getRoot());
+            root = binding.getRoot();
 
             adapter = new TaskPageItemRecyclerViewAdapter(taskView);
             binding.getRoot().setAdapter(adapter);
@@ -100,11 +106,18 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         }
 
         public void refresh(String tag) {
-            if (search) {
-                adapter.setTasks(tag, TaskSaver.getInstance().searchTasks(tag));
-            } else {
-                adapter.setTasks(tag, TaskSaver.getInstance().getTasks(tag));
-            }
+            currentTag = tag;
+            final boolean searchMode = search;
+            // 大任务反序列化可能很慢：放后台线程解析，回到主线程再刷列表，避免卡住任务页首帧
+            ThreadUtil.execute(() -> {
+                List<Task> tasks = searchMode
+                        ? TaskSaver.getInstance().searchTasks(tag)
+                        : TaskSaver.getInstance().getTasks(tag);
+                root.post(() -> {
+                    if (!Objects.equals(currentTag, tag)) return;   // 已切到别的 tag，丢弃过期结果
+                    adapter.setTasks(tag, tasks);
+                });
+            });
         }
     }
 }

@@ -279,6 +279,12 @@
     <string name="picker_test_region_reselect">重选区域</string>
     <string name="picker_test_copy_area">复制区域</string>
     <string name="blueprint_edit_tools">辅助工具</string>
+    <string name="blueprint_undo">撤销</string>
+    <string name="blueprint_redo">重做</string>
+    <string name="blueprint_undo_done">已撤销：%1$s</string>
+    <string name="blueprint_redo_done">已重做：%1$s</string>
+    <string name="blueprint_history_cleared">已清空撤销历史</string>
+    <string name="blueprint_undo_single_conflict">无法恢复：任务中已存在同类型的唯一卡片</string>
     <string name="blueprint_saved_group_list">卡片组暂存列表</string>
     <string name="blueprint_saved_group_cleared">已清空暂存的卡片组</string>
     <string name="blueprint_saved_group_clear">清空暂存的卡片组</string>
@@ -393,6 +399,13 @@
 
     <string name="app_setting_thread_state_title">线程状态</string>
     <string name="app_setting_thread_state_refresh">刷新</string>
+
+    <string name="app_setting_stress_task_title">生成压力任务</string>
+    <string name="app_setting_stress_task_desc">生成一张包含 N 张卡片的新任务，用于测量蓝图加载耗时（Step 0 打点用）</string>
+    <string name="app_setting_stress_task_done">已生成压力任务（%d 张卡）</string>
+
+    <string name="blueprint_task_load_failed">任务加载失败</string>
+    <string name="blueprint_link_cycle_tip">检测到执行链回指，可能重复执行</string>
 
     <string name="app_setting_forge_service">前台服务</string>
     <string name="app_setting_forge_service_desc">在通知栏显示一条前台服务通知加强应用后台存活能力</string>

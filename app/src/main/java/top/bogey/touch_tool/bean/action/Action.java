@@ -172,6 +172,14 @@ public abstract class Action extends Identity implements PinListener {
         removePin(pin);
     }
 
+    // 按给定顺序重排针脚（撤销/重做针脚拖动排序用）：对象不变，只改列表顺序
+    public void reorderPins(List<Pin> order) {
+        if (order == null || order.size() != pins.size() || !pins.containsAll(order)) return;
+        if (new HashSet<>(order).size() != pins.size()) return;
+        pins.clear();
+        pins.addAll(order);
+    }
+
     public Pin getPinById(String id) {
         return pins.stream().filter(pin -> pin.getId().equals(id)).findFirst().orElse(null);
     }

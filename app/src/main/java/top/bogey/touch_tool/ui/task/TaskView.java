@@ -46,6 +46,7 @@ import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 public class TaskView extends Fragment implements TaskSaveListener {
@@ -241,9 +242,17 @@ public class TaskView extends Fragment implements TaskSaveListener {
         CharSequence text = binding.searchBar.getText();
         String string = text.toString();
         if (string.isEmpty()) {
-            List<String> tags = TaskSaver.getInstance().getTaskTags();
-            adapter.setTags(tags);
-            if (searchMenuItem != null) searchMenuItem.setVisible(false);
+            // 标签统计要遍历全部任务（含反序列化），放后台线程，回主线程再刷，避免卡首帧
+            ThreadUtil.execute(() -> {
+                List<String> tags = TaskSaver.getInstance().getTaskTags();
+                View root = binding.getRoot();
+                root.post(() -> {
+                    if (!isAdded()) return;
+                    if (!binding.searchBar.getText().toString().isEmpty()) return;   // 已进搜索，丢弃
+                    adapter.setTags(tags);
+                    if (searchMenuItem != null) searchMenuItem.setVisible(false);
+                });
+            });
         } else {
             adapter.search(string);
             if (searchMenuItem != null) searchMenuItem.setVisible(true);

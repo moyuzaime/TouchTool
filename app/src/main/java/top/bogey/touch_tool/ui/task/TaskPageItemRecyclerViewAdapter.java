@@ -53,6 +53,10 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         holder.refresh(tasks.get(position));
+        // 预取即将可见的任务，点进蓝图时缓存大概率命中
+        for (int i = 1; i <= 3 && position + i < tasks.size(); i++) {
+            TaskSaver.getInstance().prefetch(tasks.get(position + i).getId());
+        }
     }
 
     @Override

@@ -5,6 +5,7 @@ import android.net.Uri;
 import com.tencent.mmkv.MMKV;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.callback.ResultCallback;
 
 public class TaskSaver {
     private static TaskSaver instance;
@@ -71,14 +73,58 @@ public class TaskSaver {
         }
     }
 
+    // 有界 LRU 上限（8~12 取 10）：已解析且未 pin 的任务缓存超过上限时按访问时间淘汰
+    private static final int MAX_RETAINED = 10;
+
     private void recycle() {
         Timer timer = new Timer();
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                saves.forEach((key, save) -> save.recycle());
+                saves.forEach((key, save) -> save.recycle());   // 先按时间回收（尊重 pin）
+
+                // 再按访问时间淘汰未 pin 的已解析缓存，控制内存上限
+                List<TaskSave> loaded = new ArrayList<>();
+                for (TaskSave save : saves.values()) {
+                    if (save.isLoaded() && !save.isPinned()) loaded.add(save);
+                }
+                if (loaded.size() > MAX_RETAINED) {
+                    loaded.sort(Comparator.comparingLong(TaskSave::getLastAccessTime));
+                    int evict = loaded.size() - MAX_RETAINED;
+                    for (int i = 0; i < evict; i++) {
+                        loaded.get(i).recycleForce();
+                    }
+                }
             }
         }, 0, 5 * 60 * 1000);
+    }
+
+    /** 蓝图会话存活期间 pin 住任务，禁止回收 */
+    public void pin(String taskId) {
+        TaskSave taskSave = saves.get(taskId);
+        if (taskSave != null) taskSave.pin();
+    }
+
+    public void unpin(String taskId) {
+        TaskSave taskSave = saves.get(taskId);
+        if (taskSave != null) taskSave.unpin();
+    }
+
+    /** 列表点击/滚动空闲预取可见任务，点进蓝图大概率命中 */
+    public void prefetch(String taskId) {
+        TaskSave taskSave = saves.get(taskId);
+        if (taskSave == null) return;
+        taskSave.getTaskAsync(task -> { });
+    }
+
+    /** 后台解析任务，主线程回调 */
+    public void loadAsync(String taskId, ResultCallback<Task> callback) {
+        TaskSave taskSave = saves.get(taskId);
+        if (taskSave == null) {
+            callback.onResult(null);
+            return;
+        }
+        taskSave.getTaskAsync(callback);
     }
 
     public List<Task> getTasks() {

@@ -767,3 +767,42 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 入口：工具页新增「边缘抽屉」行（`ToolView`），点击切换手柄显示；收起手柄连带收起面板。
 - 变量值显示为打开时快照（**[待补充:变量变化实时刷新需监听 VariableChangeBus/任务运行状态，未做]**）。
 - 真机验证：手柄拖动/点击区分、面板贴边观感与任务/变量列表刷新。
+
+## 73. 修复蓝图「透明卡」（卡片回到视口内不重录显示列表）
+
+- 位置：`ui/blueprint/card/ActionCard.java`（`draw`/`setNeedDraw`/`applyAlphaAndElevation`）；`ui/blueprint/CardLayoutView.java` 的 `updateCardPos` 负责判定 `needDraw`。
+- 现象：平移画布后，新进入视口的卡片只剩一圈轮廓阴影，底色、标题、针脚全不显示，看起来像一张「透明卡」。
+- 成因：离屏卡片在 `draw()` 里整段短路，RenderNode 因此录下一份空显示列表；回到视口内只改 `alpha`/`elevation`（都是 RenderNode 属性）不会触发重录，而阴影按 outline+elevation 独立合成、照常绘制，于是画面只剩阴影。逐卡导出真机状态可证：这些卡 `alpha=1.0`、`elevation=8`、`needDraw=true`，状态正常却只有阴影。
+- 改动：`setNeedDraw(false → true)` 时补一次 `invalidate()` 强制重录显示列表；视口外仍是 `alpha=0` + `elevation=0`。
+- 真机验证：任务「1」（14 卡）与压测-100（101 卡）按同一套平移操作，修复前稳定复现、修复后同一布局全部正常绘制。
+
+## 74. 蓝图撤销/重做
+
+- 位置：新增 `ui/blueprint/undo/`（`UndoCommand`、`BlueprintUndoManager`、各类命令与连线快照）；接点在 `CardLayoutView`、`PinView`、`ActionCard`、`ShowTextActionCard`、各动态针脚卡片与 `BlueprintView`。
+- 历史：命令 + 双栈，上限 50；命令只存原 `Action`/`Pin` 引用与小快照，切任务/退出页面/任务代码 apply 后清空；`isApplying()` 期间抑制命令内部复用单入口产生的重复记录。
+- 覆盖：加卡/删卡（多选合成一条）/拖动移动/连线断线挪线/动态针脚增删与拖动排序/针脚值编辑/锁、展开、备注、显示文字尺寸/自动排列/转自定义任务/任务代码。针脚值连续输入与显示文字备注在管理器里合并为一条。
+- 转自定义任务沿用现有「复制选中卡片建子任务」语义：撤销移除子任务并回到父任务，重做重新加入并进入子任务；没有从父任务移除原卡片这一动作。
+- 删卡撤销：原对象加回任务再 `mutualAddLink` 恢复连线；`SINGLE_IN_TASK` 冲突跳过并 Toast。动态针脚用 `addPin(index, 原对象)` 加回；排序命令恢复后整卡重建视图。
+- UI：撤销/重做按钮放在顶栏 `saveBox` 左侧，搜索激活时隐藏让位；编辑锁定时灰显，长按撤销清空历史，执行后 Toast 显示命令名；撤销/重做统一 `updateCardsPos + invalidate + checkCards + task.save()`。
+- 构建验证：`:app:assembleDebug` 通过。
+- 真机验证：任务「1」删除→撤销→重做、针脚数值 1→2→撤销、卡片拖动→撤销均正常；连线段落撤销、动态针脚增删/排序、属性/排列/转自定义任务/任务代码撤销与压测任务栈内存占用待真机逐项确认。
+
+## 75. 蓝图顶栏三栏布局与自适应降级
+
+- 位置：`res/layout/view_blueprint.xml`、`BlueprintView`、`CardLayoutView`。
+- 布局：`CardLayoutView` 之后新增全宽透明 `topBar`（左右 8dp padding），内部纵向分 `topRow` 与 `overflowRow`；`topRow` 按「`backBox` + `searchColumn(0dp/weight=1，左右 8dp) + `saveBox`」排列，`searchBox` 与 `searchOptionBox` 都放进 `searchColumn`，选项行自动与搜索框同宽居中。`overflowRow` 默认隐藏，降级时在第二行右侧显示溢出按钮。
+- 尺寸：顶部控件高度统一 `?attr/iconButtonSize`（36dp）；搜索框内左右箭头 32dp，输入框 `match_parent`、`TextInputLayout minWidth=0`；标题单行、按剩余宽度动态计算 `0–96dp` 上限省略（不足 16dp 记 0）；搜索框与选项行间距 8dp。
+- 撤销/重做：从底部基础工具条和选中浮动工具条迁到 `saveBox` 最左侧，与搜索/运行/保存/辅助工具/更多同组；搜索激活时两钮 `GONE`，关闭后按历史恢复，选中卡片时顶栏仍可见。
+- 辅助工具：`saveBox` 增加 `auxButton`（缩放/四边箭头图标，可勾选），直接控制缩放条与四边跳转；折叠档由溢出栏或更多菜单承载，开关状态在顶栏/溢出栏/菜单三处同步。
+- 自适应降级（按 `screenWidthDp`）：
+  - `≥400dp`：第一档，7 个按钮全在首行，36dp，标题按剩余宽度取上限。
+  - `360–399dp`：第二档，7 个按钮全在首行，32dp，标题按剩余宽度缩放。
+  - `320–359dp`：第三档，首行只留「搜索/运行/保存/更多」四个核心按钮 + 返回/标题；第二行右侧放「撤销/重做/辅助工具」三个溢出按钮，均 32dp；`topBar` 高约 80dp。
+  - `<320dp`：第四档，首行同第三档，第二行只留「撤销/重做」；辅助工具折叠进更多菜单（该行仅此档显示），不再增加第三行。
+  - 恢复规则：屏宽升档时溢出按钮重新并回首行、第二行隐藏、更多菜单的辅助工具行隐藏，所有勾选/可用状态保持；搜索激活时所有档位都临时隐藏可选按钮与第二行，关闭后按当前档位恢复。
+- 标题宽度：按「屏宽 - 顶栏 padding - 返回框 - 搜索列 margin - 当前首行 saveBox 实际宽度」动态计算，不足 16dp 时置 0；跳回按钮临时出现时会通过 `OnLayoutChangeListener` 触发重算。
+- 状态：搜索打开时隐藏返回标题与跳回按钮，把宽度让给输入框；关闭后恢复（`CardLayoutView.setSearchActive` 保留焦点状态）。状态栏 margin 统一由 `updateTopBarMargin()` 计算，旋转时随 `refreshUI()` 更新。
+- 交互：`topBar` 不设背景、不可点击，空白区域不拦截画布拖动/点按；搜索框和选项栏按 `searchColumn` 实际宽度自适应，不再与 `saveBox` 重叠。
+- 构建验证：`:app:assembleDebug` 通过。
+- 真机验证：411dp 竖屏搜索打开时 `searchBox` 与 `saveBox` 间距 8dp、返回标题隐藏、选项行与搜索框同列，撤销/重做与辅助工具同时隐藏；关闭后标题与按钮恢复，顶部空白区域拖动画布正常。顶部撤销/重做已验证「删卡→撤销恢复→重做删除」，Toast 与灰显状态正确；顶部辅助工具已验证开关会显示/隐藏左侧缩放条与左下四边跳转。
+- 阈值真机验证（临时改 `wm density` 模拟，已恢复 560）：411dp 全量单行；360dp 紧凑单行（7 按钮 32dp）；约 339dp 首行 4 个核心按钮 + 第二行撤销/重做/辅助工具；约 303dp 首行 4 个核心按钮 + 第二行撤销/重做，辅助工具行出现在更多菜单。长标题、横屏、跳回按钮临时出现与搜索时各档位切换仍待真机确认。

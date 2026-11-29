@@ -40,7 +40,7 @@ public class DynamicParamsActionCard extends ActionCard implements IDynamicPinCa
         adapter = new CustomActionCardAdapter(this);
         binding = CardDynamicParamsBinding.inflate(LayoutInflater.from(getContext()), this, true);
 
-        DragViewHolderHelper helper = new DragViewHolderHelper(DragViewHolderHelper.VERTICAL, adapter);
+        PinReorderTouchHelper helper = new PinReorderTouchHelper(DragViewHolderHelper.VERTICAL, adapter, this);
         ItemTouchHelper horizontalTouchHelper = new ItemTouchHelper(helper);
 
         binding.outPinBox.setAdapter(adapter);
@@ -53,7 +53,7 @@ public class DynamicParamsActionCard extends ActionCard implements IDynamicPinCa
         initLock(binding.lockButton);
         initPosView(binding.position);
 
-        binding.addButton.setOnClickListener(v -> action.addPin(new Pin(new PinString(), 0, true, true)));
+        binding.addButton.setOnClickListener(v -> addPin(new Pin(new PinString(), 0, true, true)));
     }
 
     @Override

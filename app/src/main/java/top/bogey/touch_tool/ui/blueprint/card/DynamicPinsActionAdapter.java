@@ -43,7 +43,7 @@ public class DynamicPinsActionAdapter extends RecyclerView.Adapter<DynamicPinsAc
         // 针脚有横竖两种排布方向，拖动也只允许沿这个方向
         // 长按整行拖动，拖动柄只作为可拖动位置的视觉提示
         int dirs = vertical ? DragViewHolderHelper.HORIZONTAL : DragViewHolderHelper.VERTICAL;
-        touchHelper = new ItemTouchHelper(new DragViewHolderHelper(dirs, this) {
+        touchHelper = new ItemTouchHelper(new PinReorderTouchHelper(dirs, this, card) {
             @Override
             public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
                 // 默认针脚所在的行不参与排序，长按和拖动柄都不生效

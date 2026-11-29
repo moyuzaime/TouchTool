@@ -25,8 +25,10 @@ import top.bogey.touch_tool.bean.base.Identity;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.GsonUtil;
 
 public class Pin extends Identity {
@@ -96,7 +98,26 @@ public class Pin extends Identity {
     }
 
     public Pin getLinkedPin(Task task) {
-        return getLinkedPin(task.getActions());
+        Pin result = null;
+        String resultKey = null;
+        int linkedCount = 0;
+        for (Map.Entry<String, String> entry : links.entrySet()) {
+            Action action = task.getAction(entry.getValue());   // ActionManager 索引 O(1)
+            if (action == null) continue;
+            Pin pin = action.getPinById(entry.getKey());
+            if (pin == null) continue;
+            linkedCount++;
+            // 多条链接时按 pinId 取最小：HashMap 迭代顺序不稳定，不排序会导致每次执行走的链接不同
+            if (result == null || entry.getKey().compareTo(resultKey) < 0) {
+                result = pin;
+                resultKey = entry.getKey();
+            }
+        }
+        // 执行 pin 正常只应有一条链接；多条时可能成环，留一条告警便于定位
+        if (linkedCount > 1 && isSameClass(PinExecute.class)) {
+            AppLog.e("执行链", "执行 pin " + getId() + " 有 " + linkedCount + " 条链接，按 pinId 取第一条，请检查是否成环");
+        }
+        return result;
     }
 
     public Pin getLinkedPin(List<Action> actions) {

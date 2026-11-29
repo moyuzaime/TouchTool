@@ -3,10 +3,14 @@ package top.bogey.touch_tool.ui.blueprint.pin;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PointF;
+import android.graphics.RectF;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -17,6 +21,8 @@ import com.google.android.material.button.MaterialButton;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.HashMap;
+import java.util.Map;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
@@ -35,15 +41,30 @@ import top.bogey.touch_tool.ui.blueprint.pin_slot.PinSlotView;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidget;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.GsonUtil;
 
 public abstract class PinView extends FrameLayout implements PinListener {
     private static PinObject copyValue;
+
+    // 反射构造器缓存：slot 按类、widget 按 PinInfo 缓存，避免每次 getConstructor 查找
+    private static final Map<Class<? extends PinSlotView>, Constructor<? extends PinSlotView>> slotConstructorCache = new HashMap<>();
+    private static final Map<PinInfo, Constructor<? extends PinWidget<? extends PinBase>>> widgetConstructorCache = new HashMap<>();
 
     protected final ActionCard card;
     protected final Pin pin;
     protected final boolean custom;
 
     protected PinSlotView slotView;
+
+    // widget 实例缓存：值类型/值对象变化才重建，避免连线/改标题时反复 newInstance
+    private PinWidget<? extends PinBase> widget;
+    private PinInfo widgetInfo;
+    private PinBase widgetValue;
+
+    // 一次用户编辑的值快照：触摸按下时抓旧值，失焦/换针脚/值替换时提交成一条撤销命令
+    private PinBase editBeforeValue;
+    private boolean editingValue = false;
+    private static PinView editingPinView;
 
     // 把值写入针脚剪贴板，其他同类针脚即可粘贴
     public static void copyPinValue(PinObject pinObject) {
@@ -81,12 +102,12 @@ public abstract class PinView extends FrameLayout implements PinListener {
         if (slotBox != null) {
             slotBox.removeAllViews();
             PinInfo info = PinInfo.getPinInfo(pin.getValue());
-            if (pin.getValue() != null && pin.getValue().getClass().getName().contains("NodeInfo")) {
-                android.util.Log.d("NODEINFO", "pin=" + pin.getValue().getClass().getSimpleName()
-                        + " info=" + info + " widget=" + (info == null ? "null" : info.getWidget()));
-            }
             try {
-                Constructor<? extends PinSlotView> constructor = info.getSlot().getConstructor(Context.class, Pin.class);
+                Constructor<? extends PinSlotView> constructor = slotConstructorCache.get(info.getSlot());
+                if (constructor == null) {
+                    constructor = info.getSlot().getConstructor(Context.class, Pin.class);
+                    slotConstructorCache.put(info.getSlot(), constructor);
+                }
                 slotView = constructor.newInstance(getContext(), pin);
                 slotBox.addView(slotView);
             } catch (IllegalAccessException | InstantiationException | NoSuchMethodException | InvocationTargetException e) {
@@ -114,15 +135,103 @@ public abstract class PinView extends FrameLayout implements PinListener {
                     copyValue = (PinObject) pin.getValue().copy();
                     BlueprintView.tryRefreshPinView();
                 } else {
+                    beginValueEdit();
                     pin.getValue().sync(copyValue);
                     refreshPin();
                     copyValue = null;
+                    commitValueEdit();
                     BlueprintView.tryRefreshPinView();
                 }
             });
         }
 
         refreshPin();
+    }
+
+    // ===== 一次值编辑的边界 =====
+
+    // 开始一次值编辑：换到另一个针脚时先把上一个提交掉
+    public void beginValueEdit() {
+        if (editingPinView != null && editingPinView != this) {
+            editingPinView.commitValueEdit();
+        }
+        if (editingValue) return;
+        PinBase value = pin.getValue();
+        editBeforeValue = value == null ? null : value.copy();
+        editingValue = true;
+        editingPinView = this;
+    }
+
+    // 提交本次值编辑；值没变化不记命令
+    public void commitValueEdit() {
+        if (!editingValue) return;
+        PinBase value = pin.getValue();
+        PinBase after = value == null ? null : value.copy();
+        if (!sameValue(editBeforeValue, after)) {
+            recordValueChange(editBeforeValue, after);
+        }
+        editingValue = false;
+        editBeforeValue = null;
+        if (editingPinView == this) editingPinView = null;
+    }
+
+    // 画布/其它卡片点下时提交残留的值编辑
+    public static void commitActiveValueEdit() {
+        if (editingPinView != null) editingPinView.commitValueEdit();
+    }
+
+    private void recordValueChange(PinBase before, PinBase after) {
+        if (card != null) card.recordPinValue(pin, before, after);
+    }
+
+    private boolean sameValue(PinBase left, PinBase right) {
+        if (left == right) return true;
+        if (left == null || right == null) return false;
+        try {
+            return GsonUtil.toJson(left).equals(GsonUtil.toJson(right));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // 文本框失焦/回车时提交；开关、选择等一步式控件由 onValueUpdated 提交
+    private void attachValueCommitListeners(View view) {
+        if (view instanceof EditText editText) {
+            editText.setOnFocusChangeListener((v, hasFocus) -> {
+                if (!hasFocus) commitValueEdit();
+            });
+            editText.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId != EditorInfo.IME_NULL
+                        || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
+                    commitValueEdit();
+                }
+                return false;
+            });
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                attachValueCommitListeners(group.getChildAt(i));
+            }
+        }
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        // 只在点中值区域时抓旧值：点针脚槽是拖连线，别为此深拷贝图片/长列表
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && isTouchInWidgetBox(event)) {
+            beginValueEdit();
+        }
+        return super.onInterceptTouchEvent(event);
+    }
+
+    private boolean isTouchInWidgetBox(MotionEvent event) {
+        ViewGroup box = getWidgetBox();
+        if (box == null || box.getVisibility() != VISIBLE || box.getWidth() <= 0 || box.getHeight() <= 0) {
+            return false;
+        }
+        PointF pos = DisplayUtil.getLocationRelativeToView(box, this);
+        RectF area = new RectF(pos.x, pos.y, pos.x + box.getWidth(), pos.y + box.getHeight());
+        return area.contains(event.getX(), event.getY());
     }
 
     @Override
@@ -176,25 +285,31 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
         ViewGroup widgetBox = getWidgetBox();
         if (widgetBox != null) {
-            widgetBox.removeAllViews();
-
             PinInfo info = PinInfo.getPinInfo(pin.getValue());
-            if (pin.getValue() != null && pin.getValue().getClass().getName().contains("NodeInfo")) {
-                android.util.Log.d("NODEINFO", "pin=" + pin.getValue().getClass().getSimpleName()
-                        + " info=" + info + " widget=" + (info == null ? "null" : info.getWidget()));
-            }
-            if (info != null) {
-                Class<? extends PinWidget<? extends PinBase>> widgetClass = info.getWidget();
-                if (widgetClass != null) {
-                    try {
-                        PinWidget<? extends PinBase> widget = widgetClass.getConstructor(Context.class, ActionCard.class, PinView.class, info.getClazz(), boolean.class).newInstance(getContext(), card, this, pin.getValue(), custom);
-                        widgetBox.addView(widget);
-                    } catch (Exception e) {
-                        AppLog.d("针脚", "refreshPin: " + info);
-                        AppLog.e(e);
+            if (info == null || info.getWidget() == null) {
+                widgetBox.removeAllViews();
+                widget = null;
+                widgetInfo = null;
+                widgetValue = null;
+            } else if (widgetInfo != info || widget == null || widgetValue != pin.getValue()) {
+                // 仅当 PinInfo（值类型）或值对象变化、或首次才重建
+                widgetBox.removeAllViews();
+                try {
+                    Constructor<? extends PinWidget<? extends PinBase>> constructor = widgetConstructorCache.get(info);
+                    if (constructor == null) {
+                        constructor = info.getWidget().getConstructor(Context.class, ActionCard.class, PinView.class, info.getClazz(), boolean.class);
+                        widgetConstructorCache.put(info, constructor);
                     }
+                    widget = constructor.newInstance(getContext(), card, this, pin.getValue(), custom);
+                    widgetInfo = info;
+                    widgetValue = pin.getValue();
+                    widgetBox.addView(widget);
+                    attachValueCommitListeners(widget);
+                } catch (Exception e) {
+                    AppLog.e(e);
                 }
             }
+            // 否则复用 widget，不重建；slot 的 setLinked 已在上面单独处理
         }
     }
 
@@ -286,11 +401,27 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     @Override
     public void onValueReplaced(Task task, Pin origin, PinBase value) {
+        // 对话框/变量选择等整值替换：一次操作记一条
+        if (editingValue) {
+            PinBase after = value == null ? null : value.copy();
+            if (!sameValue(editBeforeValue, after)) {
+                recordValueChange(editBeforeValue, after);
+            }
+            editingValue = false;
+            editBeforeValue = null;
+            if (editingPinView == this) editingPinView = null;
+        }
         post(this::init);
     }
 
     @Override
     public void onValueUpdated(Task task, Pin origin, PinBase value) {
+        // 内联控件逐字符改值：连续编辑由 BlueprintUndoManager 合并成一条
+        if (!editingValue) return;
+        PinBase after = pin.getValue() == null ? null : pin.getValue().copy();
+        if (sameValue(editBeforeValue, after)) return;
+        recordValueChange(editBeforeValue, after);
+        editBeforeValue = after;
     }
 
     @Override
@@ -307,6 +438,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     @Override
     protected void onDetachedFromWindow() {
+        commitValueEdit();
         pin.removeListener(this);
         super.onDetachedFromWindow();
     }

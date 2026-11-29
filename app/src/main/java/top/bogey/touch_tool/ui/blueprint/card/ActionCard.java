@@ -28,6 +28,7 @@ import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionListener;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -42,6 +43,9 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     protected final Map<String, PinView> pinViews = new HashMap<>();
     private boolean needDelete = false;
     private boolean needDraw = true;
+    // 一次针脚拖动排序的手势起点：拖动开始时抓整份针脚顺序
+    private List<Pin> pinReorderBefore;
+    private boolean shadowEnabled = true;   // 平移期由外层统一关闭
 
     private boolean savedGroupHighlight = false;
     private final Paint savedGroupBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -53,16 +57,27 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     private BranchMonitor.Listener branchListener;
 
     private MaterialTextView posView;
+    private String lastPosText;             // 坐标文本缓存：平移时内容不变，避免每帧 setText 分配
+    private static final float SHADOW_ELEVATION = 8f;   // 默认阴影高度，平移期临时置 0
+
+    // 三色只解析一次缓存字段，选中/取消选中复用，避免反复走 getAttrColor
+    private final int colorSurfaceVariant;
+    private final int colorPrimaryVariant;
+    private final int colorSecondaryContainer;
 
     public ActionCard(Context context, Task task, Action action) {
         super(context);
         this.task = task;
         this.action = action;
 
-        setCardBackgroundColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceVariant));
-        setStrokeColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant));
+        colorSurfaceVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceVariant);
+        colorPrimaryVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant);
+        colorSecondaryContainer = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSecondaryContainer);
+
+        setCardBackgroundColor(colorSurfaceVariant);
+        setStrokeColor(colorPrimaryVariant);
         setStrokeWidth(1);
-        setElevation(8);
+        setElevation(SHADOW_ELEVATION);
         setPivotX(0);
         setPivotY(0);
 
@@ -85,6 +100,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        // 会话缓存场景恢复时会重新挂载，需把 action 监听补上（Set 去重，重复添加无害）
+        action.addListener(this);
         if (branchListener != null) return;
         branchListener = (actionId, count) -> {
             if (!action.getId().equals(actionId)) return;
@@ -131,11 +148,16 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     }
 
     protected void initEditDesc(MaterialButton button, MaterialTextView des) {
-        button.setOnClickListener(v -> AppUtil.showEditDialog(getContext(), R.string.action_add_des, action.getDescription(), result -> {
-            action.setDescription(result);
-            des.setText(result);
-            des.setVisibility((result == null || result.isEmpty()) ? GONE : VISIBLE);
-        }));
+        button.setOnClickListener(v -> {
+            String before = action.getDescription();
+            AppUtil.showEditDialog(getContext(), R.string.action_add_des, before, result -> {
+                action.setDescription(result);
+                des.setText(result);
+                des.setVisibility((result == null || result.isEmpty()) ? GONE : VISIBLE);
+                CardLayoutView layout = cardLayoutView();
+                if (layout != null) layout.recordActionDescription(action, before);
+            });
+        });
     }
 
     protected void initDelete(MaterialButton button) {
@@ -166,9 +188,12 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         button.setChecked(action.isLocked());
 
         button.setOnClickListener(v -> {
-            action.setLocked(!action.isLocked());
+            boolean before = action.isLocked();
+            action.setLocked(!before);
             button.setIconResource(action.isLocked() ? R.drawable.icon_lock : R.drawable.icon_lock_open);
             button.setChecked(action.isLocked());
+            CardLayoutView layout = cardLayoutView();
+            if (layout != null) layout.recordActionLock(List.of(action), List.of(before));
         });
     }
 
@@ -180,12 +205,15 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             case FULL -> R.drawable.icon_visibility;
         });
         button.setOnClickListener(v -> {
+            Action.ExpandType before = action.getExpandType();
             expand();
             button.setIconResource(switch (action.getExpandType()) {
                 case NONE -> R.drawable.icon_visibility_off;
                 case HALF -> R.drawable.icon_symptoms;
                 case FULL -> R.drawable.icon_visibility;
             });
+            CardLayoutView layout = cardLayoutView();
+            if (layout != null) layout.recordActionExpand(action, before);
         });
     }
 
@@ -195,12 +223,19 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     public abstract boolean check();
 
+    // 卡片所在的画布；创建/回收期间可能为空
+    protected CardLayoutView cardLayoutView() {
+        return getParent() instanceof CardLayoutView layout ? layout : null;
+    }
+
     public void addPin(Pin pin) {
-        action.addPin(pin);
+        addPin(action.getPins().size(), pin);
     }
 
     public void addPin(Pin flag, Pin pin) {
-        action.addPin(flag, pin);
+        int index = action.getPins().indexOf(flag);
+        if (index < 0) return;
+        addPin(index, pin);
     }
 
     public void addPinView(Pin pin) {
@@ -211,7 +246,33 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
      * @param offset 添加到列表中的位置
      */
     public void addPin(Pin pin, int offset) {
-        action.addPin(action.getPins().size() - offset, pin);
+        addPin(action.getPins().size() - offset, pin);
+    }
+
+    // 动态针脚加卡：记录原对象与下标，撤销用 addPin(index, 原对象) 加回
+    public void addPin(int index, Pin pin) {
+        int beforeSize = action.getPins().size();
+        action.addPin(index, pin);
+        if (action.getPins().size() == beforeSize) return;
+        int actualIndex = action.getPins().indexOf(pin);
+        if (actualIndex < 0) return;
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.recordPinAdded(action, actualIndex, pin);
+    }
+
+    // 一次添加多个针脚（如输入配置的输入+输出对）合并成一条命令
+    public void addPins(List<Pin> pins) {
+        if (pins == null || pins.isEmpty()) return;
+        int startIndex = action.getPins().size();
+        List<Pin> added = new ArrayList<>();
+        for (Pin pin : pins) {
+            int beforeSize = action.getPins().size();
+            action.addPin(pin);
+            if (action.getPins().size() > beforeSize) added.add(pin);
+        }
+        if (added.isEmpty()) return;
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.recordPinsAdded(action, startIndex, added);
     }
 
     /**
@@ -220,7 +281,38 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public abstract void addPinView(Pin pin, int offset);
 
     public void removePin(Pin pin) {
+        int index = action.getPins().indexOf(pin);
+        if (index < 0) return;
+        // 删除前抓整份针脚顺序与连线：部分动作（输入配置、字典）会连带删除成对针脚
+        List<Pin> beforePins = new ArrayList<>(action.getPins());
+        Map<String, Map<String, String>> links = new HashMap<>();
+        for (Pin beforePin : beforePins) {
+            links.put(beforePin.getId(), new HashMap<>(beforePin.getLinks()));
+        }
         action.removePin(task, pin);
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.recordPinsRemoved(action, beforePins, links);
+    }
+
+    // ===== 针脚拖动排序的撤销边界 =====
+
+    public void beginPinReorder() {
+        if (pinReorderBefore == null) pinReorderBefore = new ArrayList<>(action.getPins());
+    }
+
+    public void commitPinReorder() {
+        List<Pin> before = pinReorderBefore;
+        pinReorderBefore = null;
+        if (before == null) return;
+        List<Pin> after = new ArrayList<>(action.getPins());
+        if (before.equals(after)) return;
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.recordPinReorder(action, before, after);
+    }
+
+    public void recordPinValue(Pin pin, PinBase before, PinBase after) {
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.recordPinValue(pin, before, after);
     }
 
     public void removePinView(Pin pin) {
@@ -232,11 +324,19 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void updateCardPos(float x, float y) {
         setX(x);
         setY(y);
-        if (posView != null) posView.setText(action.getPos().x + "," + action.getPos().y);
+        if (posView != null) {
+            String text = action.getPos().x + "," + action.getPos().y;
+            if (!text.equals(lastPosText)) {
+                lastPosText = text;
+                posView.setText(text);
+            }
+        }
     }
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        // 视口外卡片整段跳过绘制（含子 View），RenderNode 里因此记成空显示列表；
+        // 回到视口内必须由 setNeedDraw 主动 invalidate 重录，否则只剩 outline 阴影
         if (!needDraw) return;
         super.draw(canvas);
     }
@@ -252,10 +352,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void setSelected(boolean selected) {
         if (selected) {
             setStrokeWidth((int) DisplayUtil.dp2px(getContext(), 1));
-            setCardBackgroundColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorSecondaryContainer));
+            setCardBackgroundColor(colorSecondaryContainer);
         } else {
             setStrokeWidth(1);
-            setCardBackgroundColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorSurfaceVariant));
+            setCardBackgroundColor(colorSurfaceVariant);
         }
     }
 
@@ -340,6 +440,13 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // 视口外卡片已量过一次：直接沿用上次尺寸，跳过子 View 测量。
+        // 否则每次 addView 触发的全窗口测量都会把全部卡片（含其 TextView）再量一遍，
+        // 形成 O(N²) 全量测量，并让 TextView 的预绘制监听堆积，最终在几百张卡时 OOM/ANR。
+        if (!needDraw && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
+            setMeasuredDimension(getMeasuredWidth(), getMeasuredHeight());
+            return;
+        }
         // 测量最大值
         int widthSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         int heightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
@@ -389,7 +496,27 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     }
 
     public void setNeedDraw(boolean needDraw) {
+        if (this.needDraw == needDraw) return;
         this.needDraw = needDraw;
+        applyAlphaAndElevation();
+        // 回视口内必须主动重录显示列表：离屏期间 draw() 整段短路，RenderNode 存的是空列表，
+        // 而 alpha/elevation 只是 RenderNode 属性、不会触发重录——少了这句 invalidate，
+        // 卡片就只剩一圈轮廓阴影、内容永远不出现，即「透明卡」
+        if (needDraw) invalidate();
+    }
+
+    // 平移期间临时关阴影：250+ 张卡的阴影合成是 RenderThread 的固定成本，松手立即恢复
+    public void setShadowEnabled(boolean enabled) {
+        if (this.shadowEnabled == enabled) return;
+        this.shadowEnabled = enabled;
+        applyAlphaAndElevation();
+    }
+
+    // 视口外卡片必须 alpha=0 且 elevation=0 双管齐下：阴影由 RenderNode 的 outline+elevation 合成，
+    // 不受 draw(Canvas) 短路控制，只压 alpha 在 MIUI/HWUI 上仍会留下一圈淡阴影
+    private void applyAlphaAndElevation() {
+        setAlpha(needDraw ? 1f : 0f);
+        setElevation(needDraw && shadowEnabled ? SHADOW_ELEVATION : 0f);
     }
 
     public boolean isNeedDraw() {
