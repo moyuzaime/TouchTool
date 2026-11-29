@@ -23,6 +23,8 @@ import top.bogey.touch_tool.databinding.FloatNodeInfoItemBinding;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
+import top.bogey.touch_tool.utils.ResourceResolver;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
@@ -147,14 +149,14 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 case 10 -> parent == null ? "" : parent.toString();
                 case 11 -> String.valueOf(nodeInfo.getChildCount() != 0);
                 case 12 -> nodeInfo.node == null ? "" : String.valueOf(nodeInfo.node.getPackageName());
-                case 13 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isLongClickable());
+                case 13 -> String.valueOf(nodeInfo.longClickable);
                 case 14 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isScrollable());
-                case 15 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isFocusable());
-                case 16 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isEditable());
-                case 17 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isSelected());
-                case 18 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isChecked());
-                case 19 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isFocused());
-                case 20 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isEnabled());
+                case 15 -> String.valueOf(nodeInfo.focusable);
+                case 16 -> String.valueOf(nodeInfo.editable);
+                case 17 -> String.valueOf(nodeInfo.selected);
+                case 18 -> String.valueOf(nodeInfo.checked);
+                case 19 -> String.valueOf(nodeInfo.focused);
+                case 20 -> String.valueOf(nodeInfo.enabled);
                 case 21 -> nodeInfo.node == null || nodeInfo.node.getHintText() == null ? "" : nodeInfo.node.getHintText().toString();
                 case 22 -> String.valueOf(getNodeDepth(nodeInfo));
                 case 23 -> {
@@ -164,6 +166,28 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 }
                 case 24 -> nodeInfo.node == null ? "" : String.valueOf(nodeInfo.node.getWindowId());
                 case 25 -> nodeInfo.node == null ? "" : String.valueOf(nodeInfo.node.getInputType());
+                case 26 -> {
+                    String name = ResourceResolver.resolveName(getContext(), nodeInfo.id);
+                    yield name == null ? "" : name;
+                }
+                case 27 -> {
+                    // 来源布局扫描耗时：先回显缓存，未扫描过则放子线程计算后回填
+                    String cached = ResourceResolver.getCachedLayout(nodeInfo.clazz, nodeInfo.id);
+                    if (cached != null) yield cached;
+                    if (nodeInfo.id == null || nodeInfo.id.isEmpty()) yield "";
+                    int index = i;
+                    NodeInfo target = nodeInfo;
+                    ThreadUtil.execute(() -> {
+                        String layout = ResourceResolver.findLayout(getContext(), target.clazz, target.id);
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            // 扫描期间已切到别的节点，丢弃本次回填
+                            if (NodeInfoFloatView.this.nodeInfo != target) return;
+                            String value = layout == null ? "" : layout;
+                            adapter.updateContent(index, new NodeInfoContent(array[index], value, value));
+                        });
+                    });
+                    yield "";
+                }
                 default -> "";
             };
             String copyValue = switch (i) {
@@ -226,6 +250,13 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
             this.contents = contents;
             if (size == 0) notifyItemRangeInserted(0, contents.size());
             else notifyItemRangeChanged(0, size);
+        }
+
+        // 后台算出结果后回填单行（如来源布局扫描）
+        public void updateContent(int index, NodeInfoContent content) {
+            if (index < 0 || index >= contents.size()) return;
+            contents.set(index, content);
+            notifyItemChanged(index);
         }
     }
 

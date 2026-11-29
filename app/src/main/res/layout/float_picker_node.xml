@@ -194,6 +194,15 @@
                     android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                     app:icon="@drawable/icon_keyboard_arrow_down"
                     app:iconGravity="textEnd" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/filterButton"
+                    style="?attr/defaultIconButtonOutlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    app:icon="@drawable/icon_keyboard_arrow_down"
+                    app:iconGravity="textEnd" />
             </com.google.android.material.button.MaterialButtonGroup>
 
         </LinearLayout>

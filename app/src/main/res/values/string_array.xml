@@ -246,6 +246,8 @@
         <item>支持操作</item>
         <item>窗口ID</item>
         <item>输入类型</item>
+        <item>资源名</item>
+        <item>来源布局</item>
     </string-array>
 
     <string-array name="toast_length_type">
@@ -285,6 +287,22 @@
         <item>仅可用</item>
         <item>顶部优先</item>
         <item>深度优先</item>
+        <item>最小面积优先</item>
+    </string-array>
+
+    <string-array name="picker_node_filter">
+        <item>全部</item>
+        <item>可点击</item>
+        <item>可编辑</item>
+        <item>可勾选</item>
+        <item>已勾选</item>
+        <item>可聚焦</item>
+        <item>已聚焦</item>
+        <item>已选中</item>
+        <item>已启用</item>
+        <item>已禁用</item>
+        <item>可见</item>
+        <item>不可见</item>
     </string-array>
 
     <string-array name="float_pos_type">
