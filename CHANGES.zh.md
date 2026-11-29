@@ -447,6 +447,7 @@ feat(ui): 任务触发磁贴
 feat(start): 传感器与音量键开始动作（MonitorService 事件类开始动作）
 feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
 feat(start): Logcat 日志关键字开始动作
+feat(notification): 通知回复与按钮交互动作
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -722,3 +723,10 @@ feat(start): Logcat 日志关键字开始动作
 - 事件链路：新行 → 主线程 `TaskInfoSummary.setLogcatInfo(line) → tryStartActions(LogcatStartAction.class)`；`ready()` 关键字不区分大小写包含匹配（关键字为空不触发）；`check()` 在 root/Shizuku 不可用时给出 WARNING 提示（引导页仍待与系统设置授权引导同批做 UI）。
 - 注册：`replaceLogcat` 键控模式挂 `TaskSaver.saveTask/removeTask` 与无障碍 `setEnabled`（`resetAllLogcat`）。
 - 真机验证：root/Shizuku 下轮询开销与增量准确性、关键字匹配、无权限时的降级行为。
+
+## 68. 通知回复/按钮/清除动作（P3 第一批）
+
+- 按方案 §16 落地：`NotificationReplyAction`（回复指定包第一条可回复通知，RemoteInput 发送）、`NotificationButtonAction`（点击指定包第一条通知的第 N 个按钮，PendingIntent 发送）、`NotificationClearAction`（清除指定包通知，包名空=清除全部）。
+- 基于既有 `NotificationService`：新增静态实例持有 + `reply/clickButton/clear` 三个静态操作，按包名**现场查找 `getActiveNotifications()`**（方案写的缓存扩展未做——回复/按钮需要 actions/extras 实时数据，缓存里没有；sbn.key 由服务内 `cancelNotification(key)` 直接使用）。
+- 动作层校验 `NotificationService.isEnabled()`（通知使用权），失败写日志；注册管线三枚举 + SYSTEM 分组 + 图标文案。
+- 真机验证：RemoteInput 回复链路（不同应用的表现差异）、通知按钮序号语义、清除范围。

@@ -648,6 +648,20 @@
     <string name="logcat_start_action_line">日志行</string>
     <string name="logcat_start_action_check">需要 root/Shizuku 才能读取系统日志</string>
 
+    <!-- 通知交互动作 -->
+    <string name="notification_reply_action">通知回复</string>
+    <string name="notification_reply_action_desc">对指定应用当前第一条可回复通知发送回复文本</string>
+    <string name="notification_button_action">通知按钮</string>
+    <string name="notification_button_action_desc">点击指定应用当前第一条通知上的第 N 个按钮</string>
+    <string name="notification_clear_action">清除通知</string>
+    <string name="notification_clear_action_desc">清除指定应用的通知（包名为空清除全部）</string>
+    <string name="notification_action_package">应用包名</string>
+    <string name="notification_action_content">回复内容</string>
+    <string name="notification_action_index">按钮序号</string>
+    <string name="notification_action_no_listener">通知使用权未开启</string>
+    <string name="notification_action_done">通知操作完成</string>
+    <string name="notification_action_fail">通知操作失败：%1$s</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

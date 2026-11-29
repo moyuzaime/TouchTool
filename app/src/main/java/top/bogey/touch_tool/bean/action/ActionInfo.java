@@ -187,6 +187,9 @@ import top.bogey.touch_tool.bean.action.system.ShareToAction;
 import top.bogey.touch_tool.bean.action.system.StopRingtoneAction;
 import top.bogey.touch_tool.bean.action.system.SwitchCaptureAction;
 import top.bogey.touch_tool.bean.action.system.SystemSettingAction;
+import top.bogey.touch_tool.bean.action.system.NotificationReplyAction;
+import top.bogey.touch_tool.bean.action.system.NotificationButtonAction;
+import top.bogey.touch_tool.bean.action.system.NotificationClearAction;
 import top.bogey.touch_tool.bean.action.system.SwitchScreenAction;
 import top.bogey.touch_tool.bean.action.system.SystemKeyAction;
 import top.bogey.touch_tool.bean.action.system.TextToSpeechAction;
@@ -346,6 +349,9 @@ public class ActionInfo {
     private final static ActionInfo UDP_SEND_INFO = new ActionInfo(ActionType.UDP_SEND, UdpSendAction.class, R.drawable.icon_share, R.string.udp_send_action, R.string.udp_send_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo HTTP_SERVER_RESPONSE_INFO = new ActionInfo(ActionType.HTTP_SERVER_RESPONSE, HttpServerResponseAction.class, R.drawable.icon_output, R.string.http_server_response_action, R.string.http_server_response_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SYSTEM_SETTING_INFO = new ActionInfo(ActionType.SYSTEM_SETTING, SystemSettingAction.class, R.drawable.icon_adb, R.string.system_setting_action, R.string.system_setting_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo NOTIFICATION_REPLY_INFO = new ActionInfo(ActionType.NOTIFICATION_REPLY, NotificationReplyAction.class, R.drawable.icon_notifications, R.string.notification_reply_action, R.string.notification_reply_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo NOTIFICATION_BUTTON_INFO = new ActionInfo(ActionType.NOTIFICATION_BUTTON, NotificationButtonAction.class, R.drawable.icon_touch_app, R.string.notification_button_action, R.string.notification_button_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo NOTIFICATION_CLEAR_INFO = new ActionInfo(ActionType.NOTIFICATION_CLEAR, NotificationClearAction.class, R.drawable.icon_delete, R.string.notification_clear_action, R.string.notification_clear_action_desc, 0, NormalActionCard.class);
 
     // 数值运算
     private final static ActionInfo NUMBER_ADD_INFO = new ActionInfo(ActionType.NUMBER_ADD, NumberAddAction.class, R.drawable.icon_add, R.string.number_add_action, R.string.number_add_action_desc, 0, DynamicPinsActionCard.class);
@@ -605,6 +611,9 @@ public class ActionInfo {
             case UDP_SEND -> UDP_SEND_INFO;
             case HTTP_SERVER_RESPONSE -> HTTP_SERVER_RESPONSE_INFO;
             case SYSTEM_SETTING -> SYSTEM_SETTING_INFO;
+            case NOTIFICATION_REPLY -> NOTIFICATION_REPLY_INFO;
+            case NOTIFICATION_BUTTON -> NOTIFICATION_BUTTON_INFO;
+            case NOTIFICATION_CLEAR -> NOTIFICATION_CLEAR_INFO;
 
 
             case NUMBER_ADD -> NUMBER_ADD_INFO;

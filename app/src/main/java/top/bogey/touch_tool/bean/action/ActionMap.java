@@ -128,7 +128,10 @@ public class ActionMap {
                     ActionType.HTTP_REQUEST,
                     ActionType.UDP_SEND,
                     ActionType.HTTP_SERVER_RESPONSE,
-                    ActionType.SYSTEM_SETTING
+                    ActionType.SYSTEM_SETTING,
+                    ActionType.NOTIFICATION_REPLY,
+                    ActionType.NOTIFICATION_BUTTON,
+                    ActionType.NOTIFICATION_CLEAR
             ));
 
             case NUMBER -> list.addAll(Arrays.asList(
