@@ -34,6 +34,7 @@ public class ActionMap {
                     ActionType.VOLUME_KEY_START,
                     ActionType.MEDIA_BUTTON_START,
                     ActionType.APPLICATION_INSTALLED_START,
+                    ActionType.LOGCAT_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));

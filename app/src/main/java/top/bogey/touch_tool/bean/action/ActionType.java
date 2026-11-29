@@ -24,6 +24,7 @@ public enum ActionType {
     VOLUME_KEY_START,
     MEDIA_BUTTON_START,
     APPLICATION_INSTALLED_START,
+    LOGCAT_START,
 
     // 自定义相关
     CUSTOM_START,

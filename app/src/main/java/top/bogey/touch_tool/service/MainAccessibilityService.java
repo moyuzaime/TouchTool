@@ -73,6 +73,7 @@ import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
+import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -306,6 +307,7 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllCountdown();
             resetAllSunriseSunset();
             resetAllMonitor();
+            resetAllLogcat();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -987,6 +989,49 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- end
+
+    // Logcat ----------------------------------------------------------------------------- start
+
+    public void replaceLogcat(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(LogcatStartAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(LogcatStartAction.class).forEach(startAction -> {
+                StartAction originStartAction = (StartAction) startAction;
+                if (!originStartAction.isEnable()) return;
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(originStartAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) LogcatService.releaseKey(task.getId() + originStartAction.getId());
+            });
+        }
+
+        actions.forEach(startAction -> {
+            StartAction start = (StartAction) startAction;
+            String key = task.getId() + start.getId();
+            if (start.isEnable()) {
+                LogcatService.ensureKey(key);
+            } else {
+                LogcatService.releaseKey(key);
+            }
+        });
+        LogcatService.refresh(this);
+    }
+
+    private void resetAllLogcat() {
+        LogcatService.clearAllKeys();
+        for (Task task : TaskSaver.getInstance().getTasks(LogcatStartAction.class)) {
+            replaceLogcat(task);
+        }
+    }
+
+    // Logcat ----------------------------------------------------------------------------- end
 
     // 广播 ----------------------------------------------------------------------------- start
 

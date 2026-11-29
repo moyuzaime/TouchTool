@@ -279,6 +279,7 @@ public class TaskSaver {
             service.replaceCountdown(task);
             service.replaceSunriseSunset(task);
             service.replaceMonitor(task);
+            service.replaceLogcat(task);
         }
     }
 
@@ -299,6 +300,7 @@ public class TaskSaver {
             service.replaceCountdown(task);
             service.replaceSunriseSunset(task);
             service.replaceMonitor(task);
+            service.replaceLogcat(task);
         }
 
         LogSaver.getInstance().clearLog(id);

@@ -149,6 +149,7 @@ import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
+import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
@@ -250,6 +251,7 @@ public class ActionInfo {
     private final static ActionInfo VOLUME_KEY_START_INFO = new ActionInfo(ActionType.VOLUME_KEY_START, VolumeKeyStartAction.class, R.drawable.icon_volume, R.string.volume_key_start_action, R.string.volume_key_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MEDIA_BUTTON_START_INFO = new ActionInfo(ActionType.MEDIA_BUTTON_START, MediaButtonStartAction.class, R.drawable.icon_play_arrow, R.string.media_button_start_action, R.string.media_button_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo APPLICATION_INSTALLED_START_INFO = new ActionInfo(ActionType.APPLICATION_INSTALLED_START, ApplicationInstalledStartAction.class, R.drawable.icon_apps, R.string.application_installed_start_action, R.string.application_installed_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo LOGCAT_START_INFO = new ActionInfo(ActionType.LOGCAT_START, LogcatStartAction.class, R.drawable.icon_terminal, R.string.logcat_start_action, R.string.logcat_start_action_desc, 0, NormalActionCard.class);
 
     // 自定义动作
     private final static ActionInfo CUSTOM_START_INFO = new ActionInfo(ActionType.CUSTOM_START, CustomStartAction.class, R.drawable.icon_output, R.string.custom_start_action, R.string.custom_start_action_desc, 0, CustomActionCard.class);
@@ -516,6 +518,7 @@ public class ActionInfo {
             case VOLUME_KEY_START -> VOLUME_KEY_START_INFO;
             case MEDIA_BUTTON_START -> MEDIA_BUTTON_START_INFO;
             case APPLICATION_INSTALLED_START -> APPLICATION_INSTALLED_START_INFO;
+            case LOGCAT_START -> LOGCAT_START_INFO;
 
             case CUSTOM_START -> CUSTOM_START_INFO;
             case CUSTOM_END -> CUSTOM_END_INFO;

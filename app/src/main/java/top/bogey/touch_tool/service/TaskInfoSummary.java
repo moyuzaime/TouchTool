@@ -44,6 +44,7 @@ import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
+import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -92,6 +93,7 @@ public class TaskInfoSummary {
     private AppInstallInfo appInstallInfo;
     private VolumeKeyInfo volumeKeyInfo;
     private MediaButtonInfo mediaButtonInfo;
+    private LogcatInfo logcatInfo;
     private String lastClipboard;
     private List<NotworkState> networkState;
 
@@ -601,6 +603,15 @@ public class TaskInfoSummary {
         tryStartActions(MediaButtonStartAction.class);
     }
 
+    public LogcatInfo getLogcatInfo() {
+        return logcatInfo;
+    }
+
+    public void setLogcatInfo(String line) {
+        logcatInfo = new LogcatInfo(line);
+        tryStartActions(LogcatStartAction.class);
+    }
+
     public PhoneState getPhoneState() {
         return AppUtil.getPhoneState(MainApplication.getInstance());
     }
@@ -678,6 +689,9 @@ public class TaskInfoSummary {
     }
 
     public record MediaButtonInfo(int keyCode) {
+    }
+
+    public record LogcatInfo(String line) {
     }
 
     /**

@@ -641,6 +641,13 @@
     <string name="application_installed_start_action_type">事件类型</string>
     <string name="application_installed_start_action_package">应用包名</string>
 
+    <!-- Logcat 开始动作 -->
+    <string name="logcat_start_action">Logcat 日志</string>
+    <string name="logcat_start_action_desc">系统日志出现包含关键字的新行时开始执行（需要 root/Shizuku）</string>
+    <string name="logcat_start_action_keyword">日志关键字</string>
+    <string name="logcat_start_action_line">日志行</string>
+    <string name="logcat_start_action_check">需要 root/Shizuku 才能读取系统日志</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

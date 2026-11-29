@@ -446,6 +446,7 @@ feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
 feat(ui): 任务触发磁贴
 feat(start): 传感器与音量键开始动作（MonitorService 事件类开始动作）
 feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
+feat(start): Logcat 日志关键字开始动作
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -713,3 +714,11 @@ feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
 - 交互：点击弹 `ChoiceExecuteFloatView` 选择手动执行任务（复用既有选择悬浮窗交互），选中 `runTask`；拖动走 `FloatViewParent` 既有位移阈值机制（位移小于阈值视为点击），拖动结束经回调存位置（`SettingSave<Point>`，默认屏幕右侧中部）。
 - 设置页开关 `TASK_FLOATING_BUTTON`（**两套 `view_setting.xml` 同步新增行**，AGENTS.md 约定），开关切换即时刷新；无障碍启停时显示/收起（KeepAliveFloatView 异步出现，做有限次重试）。
 - 真机验证：拖动/点击区分手感、位置持久化、开关即时生效与锁屏下点击。
+
+## 67. Logcat 开始动作（P2 第四批补全）
+
+- 按方案 §12 补全 Logcat：`bean/action/start/LogcatStartAction`（日志关键字 `NotLinkAblePin`，输出日志行）+ `service/LogcatService`（前台服务）。
+- **流式读取改为轮询**：`SuperUser` 仅提供一次性 `runCommand`，无流式会话——服务线程每 2 秒 `logcat -d -v brief` dump 主缓冲区，按行数增量推新行（缓冲区清空时重置计数）；root/Shizuku 不可用时记一次错误日志并放慢轮询，不重试风暴。
+- 事件链路：新行 → 主线程 `TaskInfoSummary.setLogcatInfo(line) → tryStartActions(LogcatStartAction.class)`；`ready()` 关键字不区分大小写包含匹配（关键字为空不触发）；`check()` 在 root/Shizuku 不可用时给出 WARNING 提示（引导页仍待与系统设置授权引导同批做 UI）。
+- 注册：`replaceLogcat` 键控模式挂 `TaskSaver.saveTask/removeTask` 与无障碍 `setEnabled`（`resetAllLogcat`）。
+- 真机验证：root/Shizuku 下轮询开销与增量准确性、关键字匹配、无权限时的降级行为。
