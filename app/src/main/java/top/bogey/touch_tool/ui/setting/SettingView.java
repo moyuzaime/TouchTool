@@ -63,6 +63,7 @@ import top.bogey.touch_tool.service.super_user.root.RootSuperUser;
 import top.bogey.touch_tool.service.super_user.shizuku.ShizukuSuperUser;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
+import top.bogey.touch_tool.ui.custom.float_view.FloatingButtonFloatView;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch;
 import top.bogey.touch_tool.utils.AppLog;
@@ -613,6 +614,13 @@ public class SettingView extends Fragment {
         // 音量键退出
         binding.volumeButtonExitSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_VOLUME_KEY_STOP.set(binding.volumeButtonExitSwitch.isChecked()));
         binding.volumeButtonExitSwitch.setChecked(SettingSaver.TASK_VOLUME_KEY_STOP.get());
+
+        // 悬浮按钮：开关切换即时刷新显示
+        binding.floatingButtonSwitch.setOnSwitchClickListener(v -> {
+            SettingSaver.TASK_FLOATING_BUTTON.set(binding.floatingButtonSwitch.isChecked());
+            FloatingButtonFloatView.refresh();
+        });
+        binding.floatingButtonSwitch.setChecked(SettingSaver.TASK_FLOATING_BUTTON.get());
 
 
         // 卡片默认展开状态

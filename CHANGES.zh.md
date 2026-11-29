@@ -445,6 +445,7 @@ feat(start): 倒计时与日出日落开始动作
 feat(system): 系统设置动作（20 高频设置项，API/Shell 通道）
 feat(ui): 任务触发磁贴
 feat(start): 传感器与音量键开始动作（MonitorService 事件类开始动作）
+feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -705,3 +706,10 @@ feat(start): 传感器与音量键开始动作（MonitorService 事件类开始�
 - 媒体键：`MediaSession`（回调 `onMediaButtonEvent` 解析 `EXTRA_KEY_EVENT`），无需权限。
 - 安装卸载：动态注册 `ACTION_PACKAGE_ADDED/REMOVED`（package scheme，`RECEIVER_EXPORTED`，QUERY_ALL_PACKAGES 已有）。
 - 注册：`replaceMonitor` 统一遍历四类开始动作做键控注册，挂 `TaskSaver.saveTask/removeTask` 与无障碍 `setEnabled`；真机验证：摇一摇阈值手感、媒体键路由、音量键与停止开关互斥、安装卸载广播可达性。
+
+## 66. 悬浮按钮（P2 第四批）
+
+- 按方案 §14 落地：`ui/custom/float_view/FloatingButtonFloatView`（可拖动悬浮按钮，点击弹任务列表执行）。
+- 交互：点击弹 `ChoiceExecuteFloatView` 选择手动执行任务（复用既有选择悬浮窗交互），选中 `runTask`；拖动走 `FloatViewParent` 既有位移阈值机制（位移小于阈值视为点击），拖动结束经回调存位置（`SettingSave<Point>`，默认屏幕右侧中部）。
+- 设置页开关 `TASK_FLOATING_BUTTON`（**两套 `view_setting.xml` 同步新增行**，AGENTS.md 约定），开关切换即时刷新；无障碍启停时显示/收起（KeepAliveFloatView 异步出现，做有限次重试）。
+- 真机验证：拖动/点击区分手感、位置持久化、开关即时生效与锁屏下点击。

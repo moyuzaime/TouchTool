@@ -90,6 +90,7 @@ import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.PermissionActivity;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
+import top.bogey.touch_tool.ui.custom.float_view.FloatingButtonFloatView;
 import top.bogey.touch_tool.ui.play.PlayFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -308,6 +309,7 @@ public class MainAccessibilityService extends AccessibilityService {
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
+            FloatingButtonFloatView.refresh();
             tryStartMainActivity();
         } else {
             if (systemEventReceiver != null) systemEventReceiver.unregister();
@@ -323,6 +325,7 @@ public class MainAccessibilityService extends AccessibilityService {
             cancelAllBroadcast();
             cancelAllCountdown();
             cancelAllSunriseSunset();
+            FloatingButtonFloatView.dismissWindow();
             destroyTTS();
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());

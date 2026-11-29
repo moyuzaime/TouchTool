@@ -656,6 +656,10 @@
     <!-- 任务磁贴 -->
     <string name="task_tile_service">任务磁贴</string>
 
+    <!-- 悬浮按钮 -->
+    <string name="floating_button_setting">悬浮按钮</string>
+    <string name="floating_button_setting_desc">开启后显示一个可拖动悬浮按钮，点击弹出任务列表执行</string>
+
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>
