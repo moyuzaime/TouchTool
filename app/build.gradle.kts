@@ -104,4 +104,6 @@ dependencies {
     implementation(libs.hiddenapibypass)
 
     implementation(libs.litert)
+
+    implementation(libs.okhttp)
 }

@@ -25,6 +25,7 @@ public class ActionMap {
                     ActionType.RECEIVED_SHARE_START,
                     ActionType.BROADCAST_START,
                     ActionType.OUT_CALL_START,
+                    ActionType.UDP_RECEIVE_START,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));
@@ -63,7 +64,9 @@ public class ActionMap {
                     ActionType.TOUCH_POINT,
                     ActionType.NODE_TOUCH,
                     ActionType.TOUCH_IMAGE,
-                    ActionType.TOUCH_COLOR
+                    ActionType.TOUCH_COLOR,
+                    ActionType.GESTURE,
+                    ActionType.MULTI_TOUCH_GESTURE
             ));
 
             case APP -> list.addAll(Arrays.asList(
@@ -109,7 +112,10 @@ public class ActionMap {
                     ActionType.GET_CURRENT_TIME,
 
                     ActionType.GET_VOLUME,
-                    ActionType.SET_VOLUME
+                    ActionType.SET_VOLUME,
+
+                    ActionType.HTTP_REQUEST,
+                    ActionType.UDP_SEND
             ));
 
             case NUMBER -> list.addAll(Arrays.asList(
@@ -145,7 +151,8 @@ public class ActionMap {
                     ActionType.IS_OCR_TEXT_EXIST,
                     ActionType.PARSE_JSON,
                     ActionType.STRING_FROM_OBJECT,
-                    ActionType.STRING_TO_SINGLE_SELECT
+                    ActionType.STRING_TO_SINGLE_SELECT,
+                    ActionType.READ_SCREEN_TEXT
             ));
 
              case BOOLEAN -> list.addAll(Arrays.asList(
@@ -165,7 +172,11 @@ public class ActionMap {
                     ActionType.NODE_TOUCH,
                     ActionType.EDITTEXT_INPUT,
                     ActionType.EDITTEXT_PASTE,
-                    ActionType.PICK_NODE
+                    ActionType.PICK_NODE,
+
+                    ActionType.TOUCH_NODE_FIND,
+                    ActionType.GET_VIEW_TEXT,
+                    ActionType.EXPORT_UI_TREE
             ));
 
             case IMAGE -> list.addAll(Arrays.asList(

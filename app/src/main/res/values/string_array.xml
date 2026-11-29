@@ -500,4 +500,31 @@
         <item>列表（文本）</item>
         <item>字典（文本 → 文本）</item>
     </string-array>
+
+    <string-array name="http_method">
+        <item>GET</item>
+        <item>POST</item>
+        <item>PUT</item>
+        <item>DELETE</item>
+        <item>PATCH</item>
+        <item>HEAD</item>
+    </string-array>
+
+    <string-array name="touch_node_find_type">
+        <item>文本包含</item>
+        <item>文本精确</item>
+        <item>ViewId</item>
+        <item>当前焦点</item>
+        <item>坐标</item>
+    </string-array>
+
+    <string-array name="multi_touch_gesture_type">
+        <item>捏合缩放</item>
+        <item>双指旋转</item>
+    </string-array>
+
+    <string-array name="pinch_type">
+        <item>放大</item>
+        <item>缩小</item>
+    </string-array>
 </resources>

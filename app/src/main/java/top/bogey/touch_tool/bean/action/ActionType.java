@@ -15,6 +15,7 @@ public enum ActionType {
     BROADCAST_START,
     OUT_CALL_START,
     INNER_START,
+    UDP_RECEIVE_START,
 
     // 自定义相关
     CUSTOM_START,
@@ -103,6 +104,9 @@ public enum ActionType {
     GET_VOLUME,
     SET_VOLUME,
 
+    HTTP_REQUEST,
+    UDP_SEND,
+
     // 数值
     NUMBER_ADD,
     NUMBER_SUB,
@@ -137,6 +141,7 @@ public enum ActionType {
     STRING_DECODE,
     STRING_ENCRYPT,
     STRING_TO_SINGLE_SELECT,
+    READ_SCREEN_TEXT,
 
     // 条件
     BOOLEAN_AND,
@@ -155,6 +160,10 @@ public enum ActionType {
     EDITTEXT_INPUT,
     EDITTEXT_PASTE,
     PICK_NODE,
+
+    TOUCH_NODE_FIND,
+    GET_VIEW_TEXT,
+    EXPORT_UI_TREE,
 
     // 图片
     GET_IMAGE,
@@ -196,6 +205,9 @@ public enum ActionType {
     POINTS_TO_TOUCH,
     TOUCH,
     TOUCH_POINT,
+
+    GESTURE,
+    MULTI_TOUCH_GESTURE,
 
     // 数组
     LIST_MAKE,

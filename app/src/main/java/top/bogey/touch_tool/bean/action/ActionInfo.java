@@ -93,11 +93,16 @@ import top.bogey.touch_tool.bean.action.node.GetWindowsAction;
 import top.bogey.touch_tool.bean.action.node.IsNodeExistAction;
 import top.bogey.touch_tool.bean.action.node.NodeTouchAction;
 import top.bogey.touch_tool.bean.action.node.PickNodeAction;
+import top.bogey.touch_tool.bean.action.node.TouchNodeFindAction;
+import top.bogey.touch_tool.bean.action.node.GetViewTextAction;
+import top.bogey.touch_tool.bean.action.node.ExportUiTreeAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.normal.InputConfigAction;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
 import top.bogey.touch_tool.bean.action.area.MarkAreaAction;
 import top.bogey.touch_tool.bean.action.normal.ShowTextAction;
+import top.bogey.touch_tool.bean.action.network.HttpRequestAction;
+import top.bogey.touch_tool.bean.action.network.UdpSendAction;
 import top.bogey.touch_tool.bean.action.normal.StickCloseAction;
 import top.bogey.touch_tool.bean.action.normal.StickScreenAction;
 import top.bogey.touch_tool.bean.action.number.CheckNumberInValueArea;
@@ -116,6 +121,8 @@ import top.bogey.touch_tool.bean.action.point.PointFromIntegerAction;
 import top.bogey.touch_tool.bean.action.point.PointOffsetAction;
 import top.bogey.touch_tool.bean.action.point.PointToIntegerAction;
 import top.bogey.touch_tool.bean.action.point.PointToTouchAction;
+import top.bogey.touch_tool.bean.action.point.GestureAction;
+import top.bogey.touch_tool.bean.action.point.MultiTouchGestureAction;
 import top.bogey.touch_tool.bean.action.point.PointsToTouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchPointAction;
@@ -131,10 +138,12 @@ import top.bogey.touch_tool.bean.action.start.OutCallStartAction;
 import top.bogey.touch_tool.bean.action.start.ReceivedShareStartAction;
 import top.bogey.touch_tool.bean.action.start.ScreenStartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
+import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
 import top.bogey.touch_tool.bean.action.string.ParseJsonAction;
+import top.bogey.touch_tool.bean.action.string.ReadScreenTextAction;
 import top.bogey.touch_tool.bean.action.string.StringAppendAction;
 import top.bogey.touch_tool.bean.action.string.StringDecodeAction;
 import top.bogey.touch_tool.bean.action.string.StringEncodeAction;
@@ -221,6 +230,7 @@ public class ActionInfo {
     private final static ActionInfo RECEIVED_SHARE_START_INFO = new ActionInfo(ActionType.RECEIVED_SHARE_START, ReceivedShareStartAction.class, R.drawable.icon_share, R.string.received_share_start_action, R.string.received_share_start_action_desc, 0, DynamicParamsActionCard.class);
     private final static ActionInfo BROADCAST_START_INFO = new ActionInfo(ActionType.BROADCAST_START, BroadcastStartAction.class, R.drawable.icon_share, R.string.broadcast_start_action, R.string.broadcast_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo OUT_CALL_START_INFO = new ActionInfo(ActionType.OUT_CALL_START, OutCallStartAction.class, R.drawable.icon_autoplay, R.string.out_call_start_action, R.string.out_call_start_action_desc, 0, DynamicParamsActionCard.class);
+    private final static ActionInfo UDP_RECEIVE_START_INFO = new ActionInfo(ActionType.UDP_RECEIVE_START, UdpReceiveStartAction.class, R.drawable.icon_input, R.string.udp_receive_start_action, R.string.udp_receive_start_action_desc, 0, NormalActionCard.class);
 
     // 自定义动作
     private final static ActionInfo CUSTOM_START_INFO = new ActionInfo(ActionType.CUSTOM_START, CustomStartAction.class, R.drawable.icon_output, R.string.custom_start_action, R.string.custom_start_action_desc, 0, CustomActionCard.class);
@@ -310,6 +320,8 @@ public class ActionInfo {
     private final static ActionInfo GET_CURRENT_TIME_INFO = new ActionInfo(ActionType.GET_CURRENT_TIME, GetTimeAction.class, R.drawable.icon_schedule, R.string.get_time_action, R.string.get_time_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_VOLUME_INFO = new ActionInfo(ActionType.GET_VOLUME, GetVolumeAction.class, R.drawable.icon_volume, R.string.get_volume_action, R.string.get_volume_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SET_VOLUME_INFO = new ActionInfo(ActionType.SET_VOLUME, SetVolumeAction.class, R.drawable.icon_volume, R.string.set_volume_action, R.string.set_volume_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo HTTP_REQUEST_INFO = new ActionInfo(ActionType.HTTP_REQUEST, HttpRequestAction.class, R.drawable.icon_globe, R.string.http_request_action, R.string.http_request_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo UDP_SEND_INFO = new ActionInfo(ActionType.UDP_SEND, UdpSendAction.class, R.drawable.icon_share, R.string.udp_send_action, R.string.udp_send_action_desc, 0, NormalActionCard.class);
 
     // 数值运算
     private final static ActionInfo NUMBER_ADD_INFO = new ActionInfo(ActionType.NUMBER_ADD, NumberAddAction.class, R.drawable.icon_add, R.string.number_add_action, R.string.number_add_action_desc, 0, DynamicPinsActionCard.class);
@@ -343,6 +355,7 @@ public class ActionInfo {
     private final static ActionInfo FIND_OCR_TEXT_INFO = new ActionInfo(ActionType.FIND_OCR_TEXT, FindOcrTextAction.class, R.drawable.icon_document_scanner, R.string.find_ocr_text_action, R.string.find_ocr_text_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo PARSE_JSON_INFO = new ActionInfo(ActionType.PARSE_JSON, ParseJsonAction.class, R.drawable.icon_text_fields, R.string.parse_json_action, R.string.parse_json_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_TO_SINGLE_SELECT_INFO = new ActionInfo(ActionType.STRING_TO_SINGLE_SELECT, StringToSingleSelectAction.class, R.drawable.icon_text_fields, R.string.string_to_single_select_action, R.string.string_to_single_select_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo READ_SCREEN_TEXT_INFO = new ActionInfo(ActionType.READ_SCREEN_TEXT, ReadScreenTextAction.class, R.drawable.icon_text_fields, R.string.read_screen_text_action, R.string.read_screen_text_action_desc, 0, NormalActionCard.class);
 
 
     // 条件判断
@@ -363,6 +376,9 @@ public class ActionInfo {
     private final static ActionInfo EDITTEXT_INPUT_INFO = new ActionInfo(ActionType.EDITTEXT_INPUT, EditTextInputAction.class, R.drawable.icon_edit, R.string.edit_text_input_action, R.string.edit_text_input_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo EDITTEXT_PASTE_INFO = new ActionInfo(ActionType.EDITTEXT_PASTE, EditTextPasteAction.class, R.drawable.icon_content_paste, R.string.edit_text_paste_action, R.string.edit_text_paste_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo PICK_NODE_INFO = new ActionInfo(ActionType.PICK_NODE, PickNodeAction.class, R.drawable.icon_widgets, R.string.pick_node_action, R.string.pick_node_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo TOUCH_NODE_FIND_INFO = new ActionInfo(ActionType.TOUCH_NODE_FIND, TouchNodeFindAction.class, R.drawable.icon_touch_app, R.string.touch_node_find_action, R.string.touch_node_find_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo GET_VIEW_TEXT_INFO = new ActionInfo(ActionType.GET_VIEW_TEXT, GetViewTextAction.class, R.drawable.icon_widgets, R.string.get_view_text_action, R.string.get_view_text_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo EXPORT_UI_TREE_INFO = new ActionInfo(ActionType.EXPORT_UI_TREE, ExportUiTreeAction.class, R.drawable.icon_widgets, R.string.export_ui_tree_action, R.string.export_ui_tree_action_desc, 0, NormalActionCard.class);
 
 
     // 图片与颜色操作
@@ -407,6 +423,8 @@ public class ActionInfo {
     private final static ActionInfo POINTS_TO_TOUCH_INFO = new ActionInfo(ActionType.POINTS_TO_TOUCH, PointsToTouchAction.class, R.drawable.icon_gesture, R.string.points_to_touch_action, R.string.points_to_touch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TOUCH_INFO = new ActionInfo(ActionType.TOUCH, TouchAction.class, R.drawable.icon_gesture, R.string.touch_action, R.string.touch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TOUCH_POINT_INFO = new ActionInfo(ActionType.TOUCH_POINT, TouchPointAction.class, R.drawable.icon_touch_app, R.string.touch_point_action, R.string.touch_point_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo GESTURE_INFO = new ActionInfo(ActionType.GESTURE, GestureAction.class, R.drawable.icon_gesture, R.string.gesture_action, R.string.gesture_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo MULTI_TOUCH_GESTURE_INFO = new ActionInfo(ActionType.MULTI_TOUCH_GESTURE, MultiTouchGestureAction.class, R.drawable.icon_gesture, R.string.multi_touch_gesture_action, R.string.multi_touch_gesture_action_desc, 0, NormalActionCard.class);
 
 
     // List操作
@@ -467,6 +485,7 @@ public class ActionInfo {
             case RECEIVED_SHARE_START -> RECEIVED_SHARE_START_INFO;
             case BROADCAST_START -> BROADCAST_START_INFO;
             case OUT_CALL_START -> OUT_CALL_START_INFO;
+            case UDP_RECEIVE_START -> UDP_RECEIVE_START_INFO;
 
             case CUSTOM_START -> CUSTOM_START_INFO;
             case CUSTOM_END -> CUSTOM_END_INFO;
@@ -548,6 +567,8 @@ public class ActionInfo {
 
             case GET_VOLUME -> GET_VOLUME_INFO;
             case SET_VOLUME -> SET_VOLUME_INFO;
+            case HTTP_REQUEST -> HTTP_REQUEST_INFO;
+            case UDP_SEND -> UDP_SEND_INFO;
 
 
             case NUMBER_ADD -> NUMBER_ADD_INFO;
@@ -582,6 +603,7 @@ public class ActionInfo {
             case IS_OCR_TEXT_EXIST -> IS_OCR_TEXT_EXIST_INFO;
             case PARSE_JSON -> PARSE_JSON_INFO;
             case STRING_TO_SINGLE_SELECT -> STRING_TO_SINGLE_SELECT_INFO;
+            case READ_SCREEN_TEXT -> READ_SCREEN_TEXT_INFO;
 
 
             case BOOLEAN_AND -> BOOLEAN_AND_INFO;
@@ -600,6 +622,9 @@ public class ActionInfo {
             case EDITTEXT_INPUT -> EDITTEXT_INPUT_INFO;
             case EDITTEXT_PASTE -> EDITTEXT_PASTE_INFO;
             case PICK_NODE -> PICK_NODE_INFO;
+            case TOUCH_NODE_FIND -> TOUCH_NODE_FIND_INFO;
+            case GET_VIEW_TEXT -> GET_VIEW_TEXT_INFO;
+            case EXPORT_UI_TREE -> EXPORT_UI_TREE_INFO;
 
 
             case GET_IMAGE -> GET_IMAGE_INFO;
@@ -642,6 +667,8 @@ public class ActionInfo {
             case POINTS_TO_TOUCH -> POINTS_TO_TOUCH_INFO;
             case TOUCH -> TOUCH_INFO;
             case TOUCH_POINT -> TOUCH_POINT_INFO;
+            case GESTURE -> GESTURE_INFO;
+            case MULTI_TOUCH_GESTURE -> MULTI_TOUCH_GESTURE_INFO;
 
 
             case LIST_MAKE -> LIST_MAKE_INFO;

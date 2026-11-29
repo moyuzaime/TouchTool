@@ -30,15 +30,16 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
     private final transient Pin timePin = new Pin(new PinValueArea(100, 100), R.string.touch_point_action_time, false, false, true);
     private final transient Pin offsetPin = new Pin(new PinInteger(), R.string.touch_point_action_offset);
     private final transient Pin typePin = new Pin(new PinSingleSelect(), R.string.touch_point_action_type, false, false, true);
+    private final transient Pin longTimePin = new Pin(new PinValueArea(0, 0), R.string.touch_point_action_long_time, false, false, true);
 
     public TouchPointAction() {
         super(ActionType.TOUCH_POINT);
-        addPins(touchPin, timePin, offsetPin, typePin);
+        addPins(touchPin, timePin, offsetPin, typePin, longTimePin);
     }
 
     public TouchPointAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(touchPin, timePin, offsetPin, typePin);
+        reAddPins(touchPin, timePin, offsetPin, typePin, longTimePin);
     }
 
     @SuppressLint("DefaultLocale")
@@ -50,6 +51,8 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
         int timeValue = time.getRandomValue();
         PinNumber<?> offset = getPinValue(runnable, offsetPin);
         PinSingleSelect type = getPinValue(runnable, typePin);
+        PinValueArea longTime = getPinValue(runnable, longTimePin);
+        int longTimeValue = longTime.getRandomValue();
 
         int offsetValue = offset.intValue();
         int x = (int) (point.getValue().x - offsetValue + Math.random() * offsetValue * 2);
@@ -57,8 +60,10 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
 
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (type.getIndex() == 0) {
-            service.runGesture(x, y, timeValue, null);
-            runnable.sleep(timeValue);
+            // 长按时长不为 0 时按它按住，否则按常规时长
+            int pressTime = longTimeValue > 0 ? longTimeValue : timeValue;
+            service.runGesture(x, y, pressTime, null);
+            runnable.sleep(pressTime);
         } else {
             if (SuperUser.getInstance().isValid()) {
                 SuperUser.getInstance().runCommand(String.format("input swipe %d %d %d %d %d", x, y, x, y, timeValue));

@@ -306,6 +306,9 @@
 - 动效、手势、悬浮窗这类行为无法靠构建验证，需真机确认。
 - 日志窗口的展开状态在增量插入下得以保留；但若某条通知丢失，嵌套项可能要在下次展开或重新打开时才出现（500ms 轮询只兜底根节点）。
 - 文件操作卡片依赖「所有文件访问权限」：未授权时读写 `/sdcard` 任意路径会失败，未单独提示，可在「设置 → 权限设置 → 文件访问权限」跳系统页授权。
+- HTTP/UDP 节点依赖网络环境，未在真机验证（UDP 接收依赖 `UdpReceiverService` 前台服务常驻，个别 ROM 后台管控可能拦截）。
+- 双指手势（捏合/旋转/双指滑动）与轨迹动画依赖无障碍手势通道，部分 ROM 对多指 `dispatchGesture` 支持受限，需真机确认；「双指手势」卡片的手势时长与缩放/旋转参数已按规格实现，旋转正角度为顺时针。
+- 「查找并点击」「读取屏幕文本」「导出 UI 树」依赖无障碍树，界面使用 Canvas 自绘或无障碍树为空时结果可能为空（读取屏幕文本此时回退截图 OCR）。
 
 ---
 
@@ -433,6 +436,7 @@ fix(setting): 系统辅助无超级用户时兜底，横屏设置页补缺失行
 feat(setting): 自动重启无障碍与开机自启移到权限设置
 feat(theme): 默认主色调改为黑色
 feat(node): 获取控件信息默认收起扩展属性
+feat(p1): 基础使能节点组——HTTP 请求、UDP 收发、双指手势、定位点击、屏幕内容读取
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -618,3 +622,13 @@ feat(node): 获取控件信息默认收起扩展属性
 - 删除：有选中删选中；光标在卡片代码里时删除整张卡片，并自动去掉相邻的一个逗号，保证剩下的 JSON 依然合法。
 - 这些文本工具只改编辑框文本，不碰任务对象，也不做序列化；点保存时 `TaskCode.apply` 才解析文本、整树校验并回写（粘贴出重复 id、改坏连线等都会在这一步被拦下并红字提示）。
 - 真机验证：任务「1」打开全屏编辑器，搜索 `PARALLEL_LOGIC` 命中并选中；复制/粘贴可用（粘贴写入的内容已还原）；在临时任务上插入两张「延时」后用「定位」把光标放到第一张卡，点「删除」整段代码连同逗号被移除，保存后画布只剩一张卡（坐标 0,40）；测试任务已删除。
+
+## 57. P1 基础使能节点组（移植自 MacroDroid 方案）
+
+- 按《TouchTool 移植落地方案》P1 落地：HTTP 请求、UDP 收发、双指手势、文本/ViewId 定位点击、屏幕内容读取共 9 个新动作 + 1 个前台服务。全部走方案 0.1 的注册管线（`ActionType`/`ActionInfo`/`ActionMap`/`strings.xml`/`string_array.xml`），新节点自动进「卡片代码」。
+- **HTTP 请求**：`bean/action/network/HttpRequestAction`（`SyncAction` 阻塞语义）+ `utils/HttpUtil`（OkHttp 4.12 单例）。方法/URL/请求体/请求头/超时输入，状态码/响应头/响应体输出；忽略 SSL 与跟随重定向两个隐藏开关；后台线程执行、`await/resume` 阻塞（同 `TouchAction`），失败不抛异常、状态码写 0 并记日志。Manifest 补充 `INTERNET` 权限（方案认为已有，实际缺失）。
+- **UDP 收发**：`bean/action/network/UdpSendAction`（普通节点）+ `bean/action/start/UdpReceiveStartAction`（开始动作）+ `service/UdpReceiverService`（前台服务，端口键控注册表，多任务共享同端口监听）。事件链路 `setUdpInfo → tryStartActions(UdpReceiveStartAction.class)`，`ready()` 按端口与内容前缀过滤；端口注册仿广播的 `addBroadcast/cancelBroadcast` 键控模式（`replaceUdp` 挂在 `TaskSaver.saveTask/removeTask` 与无障碍 `setEnabled`）。
+- **手势节点组**：`bean/action/point/GestureAction`（复用 `PinTouchPath` 多指路径 + `TouchPathFloatView` 轨迹，带时长倍率/随机偏移/轨迹开关；`PinTouchPath.getStrokesList` 原生支持多笔画并行，无需扩展）；`bean/action/point/MultiTouchGestureAction`（捏合缩放/双指旋转，四 `PinPoint` 中终点为输出针脚由缩放比例或旋转角度计算，同一 `Set` 两条 stroke 即双指并行；正角度为顺时针）；`TouchPathFloatView.showGesture` 增加 force 重载（动作级轨迹开关）；`NodeTouchAction`/`TouchPointAction` 增加「长按时长」隐藏针脚（默认值与旧行为一致，旧存档按类顺序匹配不受影响）。
+- **查找并点击**：`bean/action/node/TouchNodeFindAction` 单卡五方式（文本包含/文本精确/ViewId/当前焦点/坐标），条件针脚用 `ShowAblePin` 显隐；节点方式 `performAction(ACTION_CLICK/ACTION_LONG_CLICK)`、失败走 `elsePin`（同 `NodeTouchAction`），坐标方式退化为 `runGesture`。
+- **屏幕内容读取**：`bean/action/string/ReadScreenTextAction`（无障碍树文本递归拼接，为空回退截图 OCR 复用 `ModelSaver` 管线）；`bean/action/node/GetViewTextAction`（按 ViewId 取文本，text 空取 content-desc）；`bean/action/node/ExportUiTreeAction`（自写 XML 序列化，不依赖隐藏接口；遍历用原生 `AccessibilityNodeInfo.getChild(i)` 避开 `NodeInfo` 缓存错位隐患）。
+- 依赖：`libs.versions.toml` 增加 `okhttp = 4.12.0`（注意 Java 包名是 `okhttp3` 而非 groupId `com.squareup.okhttp3`）。分组沿用现有 `SYSTEM/CLICK/NODE/STRING/START`，未新增分组，`ActionGroupType` 未动。

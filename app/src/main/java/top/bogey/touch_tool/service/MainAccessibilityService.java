@@ -63,12 +63,14 @@ import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.start.BroadcastStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
+import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.UdpReceiverService;
 import top.bogey.touch_tool.service.capture.CaptureService;
 import top.bogey.touch_tool.service.receiver.BootCompletedReceiver;
 import top.bogey.touch_tool.service.receiver.SystemEventReceiver;
@@ -287,6 +289,7 @@ public class MainAccessibilityService extends AccessibilityService {
 
             resetAllAlarm();
             resetAllBroadcast();
+            resetAllUdp();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -815,6 +818,53 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 广播 ----------------------------------------------------------------------------- end
+
+    // UDP ----------------------------------------------------------------------------- start
+
+    public void replaceUdp(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(UdpReceiveStartAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(UdpReceiveStartAction.class).forEach(startAction -> {
+                UdpReceiveStartAction udpReceiveStartAction = (UdpReceiveStartAction) startAction;
+                if (!udpReceiveStartAction.isEnable()) return;
+
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(udpReceiveStartAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) {
+                    UdpReceiverService.releasePort(task.getId() + udpReceiveStartAction.getId());
+                }
+            });
+        }
+
+        actions.forEach(startAction -> {
+            UdpReceiveStartAction udpReceiveStartAction = (UdpReceiveStartAction) startAction;
+            String key = task.getId() + udpReceiveStartAction.getId();
+            int port = udpReceiveStartAction.getPort();
+            if (udpReceiveStartAction.isEnable() && port > 0) {
+                UdpReceiverService.ensurePort(key, port);
+            } else {
+                UdpReceiverService.releasePort(key);
+            }
+        });
+        UdpReceiverService.refresh(this);
+    }
+
+    private void resetAllUdp() {
+        UdpReceiverService.clearAllPorts();
+        for (Task task : TaskSaver.getInstance().getTasks(UdpReceiveStartAction.class)) {
+            replaceUdp(task);
+        }
+    }
+
+    // UDP ----------------------------------------------------------------------------- end
 
     // 录屏 ----------------------------------------------------------------------------- start
     private BooleanResultCallback captureCallback;

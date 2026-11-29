@@ -558,4 +558,81 @@
     <string name="app_setting_file_access_off">未授权</string>
     <string name="permission_setting_file_access">文件访问权限</string>
     <string name="permission_setting_file_access_desc">读写手机存储中的任意文件需要该权限</string>
+
+    <!-- HTTP 请求节点 -->
+    <string name="http_request_action">HTTP 请求</string>
+    <string name="http_request_action_desc">按指定方法向地址发起 HTTP 请求，输出状态码、响应头与响应体</string>
+    <string name="http_request_action_method">请求方法</string>
+    <string name="http_request_action_url">请求地址</string>
+    <string name="http_request_action_body">请求体</string>
+    <string name="http_request_action_header">请求头</string>
+    <string name="http_request_action_timeout">超时（秒）</string>
+    <string name="http_request_action_status_code">状态码</string>
+    <string name="http_request_action_resp_header">响应头</string>
+    <string name="http_request_action_resp_body">响应体</string>
+    <string name="http_request_action_ignore_ssl">忽略 SSL 校验</string>
+    <string name="http_request_action_follow_redirect">跟随重定向</string>
+    <string name="http_request_action_error">请求失败：%1$s</string>
+
+    <!-- UDP 收发节点 -->
+    <string name="udp_send_action">UDP 发送</string>
+    <string name="udp_send_action_desc">向指定地址和端口发送一个 UDP 报文</string>
+    <string name="udp_send_action_address">目标地址</string>
+    <string name="udp_send_action_port">目标端口</string>
+    <string name="udp_send_action_content">发送内容</string>
+    <string name="udp_send_action_success">UDP 已发送</string>
+    <string name="udp_send_action_error">UDP 发送失败：%1$s</string>
+
+    <string name="udp_receive_start_action">UDP 接收</string>
+    <string name="udp_receive_start_action_desc">指定端口收到 UDP 报文时开始执行</string>
+    <string name="udp_receive_start_action_port">监听端口</string>
+    <string name="udp_receive_start_action_prefix">内容前缀过滤</string>
+    <string name="udp_receive_start_action_address">远端地址</string>
+    <string name="udp_receive_start_action_content">接收内容</string>
+
+    <!-- 手势节点 -->
+    <string name="gesture_action">手势滑动</string>
+    <string name="gesture_action_desc">按录制的路径执行单指或多指滑动，支持时长倍率与随机偏移</string>
+    <string name="gesture_action_path">滑动路径</string>
+    <string name="gesture_action_time">时长倍率</string>
+    <string name="gesture_action_offset">随机偏移</string>
+    <string name="gesture_action_trace">显示轨迹</string>
+
+    <string name="multi_touch_gesture_action">双指手势</string>
+    <string name="multi_touch_gesture_action_desc">按两指起点与参数执行捏合缩放或双指旋转</string>
+    <string name="multi_touch_gesture_action_type">手势类型</string>
+    <string name="multi_touch_gesture_finger1_start">一指起点</string>
+    <string name="multi_touch_gesture_finger2_start">二指起点</string>
+    <string name="multi_touch_gesture_finger1_end">一指终点</string>
+    <string name="multi_touch_gesture_finger2_end">二指终点</string>
+    <string name="multi_touch_gesture_action_zoom">缩放方向</string>
+    <string name="multi_touch_gesture_action_percent">缩放比例（%）</string>
+    <string name="multi_touch_gesture_action_angle">旋转角度（度）</string>
+    <string name="multi_touch_gesture_action_time">手势时长（毫秒）</string>
+    <string name="multi_touch_gesture_action_trace">显示轨迹</string>
+
+    <string name="node_touch_action_long_time">长按时长（毫秒）</string>
+    <string name="touch_point_action_long_time">长按时长（毫秒）</string>
+
+    <!-- 文本/ViewId 定位点击 -->
+    <string name="touch_node_find_action">查找并点击</string>
+    <string name="touch_node_find_action_desc">按文本、ViewId、当前焦点或坐标定位控件并点击，失败走「否则」</string>
+    <string name="touch_node_find_action_type">定位方式</string>
+    <string name="touch_node_find_action_text">查找文本</string>
+    <string name="touch_node_find_action_id">ViewId</string>
+    <string name="touch_node_find_action_point">坐标</string>
+    <string name="touch_node_find_action_long">长按</string>
+    <string name="touch_node_find_action_fail">未找到匹配控件</string>
+
+    <!-- 屏幕内容读取 -->
+    <string name="read_screen_text_action">读取屏幕文本</string>
+    <string name="read_screen_text_action_desc">读取当前界面全部文本；读不到时回退屏幕截图 OCR</string>
+    <string name="read_screen_text_action_text">屏幕文本</string>
+    <string name="get_view_text_action">按 ViewId 取文本</string>
+    <string name="get_view_text_action_desc">在界面控件树中按 ViewId 查找控件并输出其文本</string>
+    <string name="get_view_text_action_id">ViewId</string>
+    <string name="get_view_text_action_text">控件文本</string>
+    <string name="export_ui_tree_action">导出 UI 树</string>
+    <string name="export_ui_tree_action_desc">把当前界面的无障碍控件树导出为 XML 文本</string>
+    <string name="export_ui_tree_action_xml">UI 树 XML</string>
 </resources>

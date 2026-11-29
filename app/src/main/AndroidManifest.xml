@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- HTTP/UDP 网络节点所需；原方案认为已有，实际缺失，一并补上 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- 自动重启无障碍：写安全设置需要该权限，用 adb pm grant 授予 -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -173,6 +175,12 @@
 
         <service
             android:name=".service.KeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <service
+            android:name=".service.UdpReceiverService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
