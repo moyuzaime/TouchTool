@@ -17,6 +17,12 @@ public class ActionMap {
                     ActionType.APPLICATION_START,
                     ActionType.APPLICATION_QUIT_START,
                     ActionType.TIME_START,
+                    ActionType.COUNTDOWN_START,
+                    ActionType.CUSTOM_START,
+                    ActionType.CUSTOM_END
+            ));
+
+            case EVENT -> list.addAll(Arrays.asList(
                     ActionType.NOTIFICATION_START,
                     ActionType.NETWORK_START,
                     ActionType.BATTERY_START,
@@ -28,15 +34,12 @@ public class ActionMap {
                     ActionType.UDP_RECEIVE_START,
                     ActionType.VARIABLE_CHANGE_START,
                     ActionType.HTTP_SERVER_START,
-                    ActionType.COUNTDOWN_START,
                     ActionType.SUNRISE_SUNSET_START,
                     ActionType.SENSOR_START,
                     ActionType.VOLUME_KEY_START,
                     ActionType.MEDIA_BUTTON_START,
                     ActionType.APPLICATION_INSTALLED_START,
-                    ActionType.LOGCAT_START,
-                    ActionType.CUSTOM_START,
-                    ActionType.CUSTOM_END
+                    ActionType.LOGCAT_START
             ));
 
             case LOGIC -> list.addAll(Arrays.asList(
@@ -48,7 +51,8 @@ public class ActionMap {
                     ActionType.SEQUENCE_LOGIC,
                     ActionType.PARALLEL_LOGIC,
                     ActionType.SWITCH_LOGIC,
-                    ActionType.CHOICE_LOGIC
+                    ActionType.CHOICE_LOGIC,
+                    ActionType.SELECTION_DIALOG
             ));
 
             case NORMAL -> list.addAll(Arrays.asList(
@@ -58,16 +62,15 @@ public class ActionMap {
                     ActionType.STICK,
                     ActionType.CLOSE_STICK,
 
-                    ActionType.SELECTION_DIALOG,
-
-
-
                     ActionType.INPUT_CONFIG,
+                    ActionType.SHOW_TEXT
+            ));
+
+            case TASK -> list.addAll(Arrays.asList(
                     ActionType.STOP_TASK,
                     ActionType.SWITCH_TASK,
                     ActionType.IS_TASK_RUNNING,
-                    ActionType.GET_ALL_RUNNING_TASK,
-                    ActionType.SHOW_TEXT
+                    ActionType.GET_ALL_RUNNING_TASK
             ));
 
             case CLICK -> list.addAll(Arrays.asList(
@@ -75,7 +78,10 @@ public class ActionMap {
                     ActionType.TOUCH_POINT,
                     ActionType.NODE_TOUCH,
                     ActionType.TOUCH_IMAGE,
-                    ActionType.TOUCH_COLOR,
+                    ActionType.TOUCH_COLOR
+            ));
+
+            case GESTURE -> list.addAll(Arrays.asList(
                     ActionType.GESTURE,
                     ActionType.MULTI_TOUCH_GESTURE,
                     ActionType.REPLAY_UI
@@ -95,17 +101,7 @@ public class ActionMap {
                     ActionType.SHELL,
                     ActionType.SHARE_TO,
                     ActionType.SYSTEM_KEY,
-
-                    ActionType.PLAY_RINGTONE,
-                    ActionType.STOP_RINGTONE,
-                    ActionType.TEXT_TO_SPEECH,
-                    ActionType.VIBRATE,
-                    ActionType.SEND_NOTIFICATION,
-                    ActionType.SEND_BROADCAST,
-                    ActionType.SEND_TOAST,
-
-                    ActionType.WRITE_TO_CLIPBOARD,
-                    ActionType.READ_FROM_CLIPBOARD,
+                    ActionType.SYSTEM_SETTING,
 
                     ActionType.SWITCH_SCREEN,
                     ActionType.GET_SCREEN_STATUS,
@@ -115,25 +111,43 @@ public class ActionMap {
 
                     ActionType.GET_BATTERY_STATUS,
 
-                    ActionType.GET_NETWORK_STATUS,
-                    ActionType.GET_WIFI_INFO,
-
-                    ActionType.GET_BLUETOOTH_DEVICES,
-
-                    ActionType.GET_CURRENT_DATE,
-                    ActionType.GET_CURRENT_TIME,
-
                     ActionType.GET_VOLUME,
                     ActionType.SET_VOLUME,
 
-                    ActionType.HTTP_REQUEST,
-                    ActionType.UDP_SEND,
-                    ActionType.HTTP_SERVER_RESPONSE,
-                    ActionType.SYSTEM_SETTING,
+                    ActionType.GET_CURRENT_DATE,
+                    ActionType.GET_CURRENT_TIME
+            ));
+
+            case MESSAGE -> list.addAll(Arrays.asList(
+                    ActionType.SEND_NOTIFICATION,
                     ActionType.NOTIFICATION_REPLY,
                     ActionType.NOTIFICATION_BUTTON,
                     ActionType.NOTIFICATION_CLEAR,
-                    ActionType.LLM_QUERY
+                    ActionType.SEND_TOAST,
+                    ActionType.SEND_BROADCAST
+            ));
+
+            case MEDIA -> list.addAll(Arrays.asList(
+                    ActionType.PLAY_RINGTONE,
+                    ActionType.STOP_RINGTONE,
+                    ActionType.TEXT_TO_SPEECH,
+                    ActionType.VIBRATE
+            ));
+
+            case NETWORK -> list.addAll(Arrays.asList(
+                    ActionType.HTTP_REQUEST,
+                    ActionType.UDP_SEND,
+                    ActionType.HTTP_SERVER_RESPONSE,
+                    ActionType.LLM_QUERY,
+
+                    ActionType.GET_NETWORK_STATUS,
+                    ActionType.GET_WIFI_INFO,
+                    ActionType.GET_BLUETOOTH_DEVICES
+            ));
+
+            case CLIPBOARD -> list.addAll(Arrays.asList(
+                    ActionType.WRITE_TO_CLIPBOARD,
+                    ActionType.READ_FROM_CLIPBOARD
             ));
 
             case NUMBER -> list.addAll(Arrays.asList(
@@ -164,12 +178,15 @@ public class ActionMap {
                     ActionType.STRING_ENCODE,
                     ActionType.STRING_DECODE,
                     ActionType.STRING_ENCRYPT,
+                    ActionType.PARSE_JSON,
+                    ActionType.STRING_FROM_OBJECT,
+                    ActionType.STRING_TO_SINGLE_SELECT
+            ));
+
+            case RECOGNIZE -> list.addAll(Arrays.asList(
                     ActionType.GET_OCR_TEXT,
                     ActionType.FIND_OCR_TEXT,
                     ActionType.IS_OCR_TEXT_EXIST,
-                    ActionType.PARSE_JSON,
-                    ActionType.STRING_FROM_OBJECT,
-                    ActionType.STRING_TO_SINGLE_SELECT,
                     ActionType.READ_SCREEN_TEXT
             ));
 
@@ -187,12 +204,14 @@ public class ActionMap {
                     ActionType.GET_WINDOWS,
                     ActionType.CHECK_NODE_VALID,
 
+                    ActionType.TOUCH_NODE_FIND
+            ));
+
+            case NODE_OPERATE -> list.addAll(Arrays.asList(
                     ActionType.NODE_TOUCH,
                     ActionType.EDITTEXT_INPUT,
                     ActionType.EDITTEXT_PASTE,
                     ActionType.PICK_NODE,
-
-                    ActionType.TOUCH_NODE_FIND,
                     ActionType.GET_VIEW_TEXT,
                     ActionType.EXPORT_UI_TREE
             ));
@@ -207,9 +226,15 @@ public class ActionMap {
                     ActionType.FIND_IMAGES,
                     ActionType.IS_IMAGE_EXIST,
                     ActionType.TOUCH_IMAGE,
+                    ActionType.YOLO_DETECT
+            ));
+
+            case QRCODE -> list.addAll(Arrays.asList(
                     ActionType.CREATE_QRCODE,
-                    ActionType.PARSE_QRCODE,
-                    ActionType.YOLO_DETECT,
+                    ActionType.PARSE_QRCODE
+            ));
+
+            case COLOR -> list.addAll(Arrays.asList(
                     ActionType.GET_COLOR,
                     ActionType.FIND_COLORS,
                     ActionType.IS_COLOR_EXIST,
@@ -302,7 +327,8 @@ public class ActionMap {
     }
 
     public enum ActionGroupType {
-        START, LOGIC, NORMAL, CLICK, APP, SYSTEM, NUMBER, STRING, BOOLEAN, NODE, IMAGE, AREA, POINT, LIST, MAP, FILE, THREAD;
+        START, EVENT, LOGIC, NORMAL, TASK, CLICK, GESTURE, APP, SYSTEM, MESSAGE, MEDIA, NETWORK, CLIPBOARD,
+        NUMBER, STRING, RECOGNIZE, BOOLEAN, NODE, NODE_OPERATE, IMAGE, QRCODE, COLOR, AREA, POINT, LIST, MAP, FILE, THREAD;
 
         public String getName() {
             String[] strings = MainApplication.getInstance().getResources().getStringArray(R.array.action_group);

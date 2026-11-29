@@ -25,6 +25,8 @@
 
 - **动态针脚动作的卡片**：开关、选择、顺序、随机、并行、数值相加、数值相乘、文本拼接、或、与、短路与、短路或、位置转手势这 13 项由 `DynamicPinsActionCard` 承载，四个方位各一个 RecyclerView，一次添加多条针脚的动作同组并作一行拖动；`SwitchAction` 与数值相减、相除、取模仍用 `NormalActionCard`；数值加/乘与文本拼接的动态针脚被 `resultPin` 隔成两段，其默认针脚不可移除。
 
+- **卡片分组**：加卡与按针脚连线两个选择窗的分组都来自 `ActionMap.ActionGroupType`，枚举声明顺序与 `R.array.action_group` 的名字逐位对应，改名、增删分组必须两边同步，否则名字错位；「阻塞式选择」在逻辑组，任务控制卡在任务组，OCR/屏幕文本在识别组，通知/广播/Toast 在消息组，网络请求与状态在网络组。`EXECUTE_TASK`、`GET/SET_VARIABLE`、`TO_JSON` 等特殊类型不进预设分组（只在任务/变量选择窗出现）；`BLUEPRINT_LAST_SUB_GROUP` 按组名记忆，改名后上次选中的组会失效。
+
 - **导入任务**：导入对话框有「导入副本」开关，默认关闭。关闭时按任务 id 写入（本地同 id 任务会被覆盖）；开启时本地任务不变，导入任务以新 id 落库，标题冲突依次取 `原名_复制`、`原名_复制_2`。`TaskRecord.duplicate()` 换根任务 id 并递归改写副本内的 `PinTaskString`；变量 id 不变，也不覆盖本地已有的全局变量；`ExportTaskDialog` 隐藏该开关。该流程要求先调 `getTaskRecord()` 再 `duplicate()`（前者就地做 `cleanInvalidTag()`）。`Identity` 以 uid+id 做 hash，对象进入 Set/Map 后不能再 `setId`。
 
 - **开关任务**：`SwitchTaskAction` 的任务针脚是 `ALL_TASK_ID`（`NotLinkAblePin`，可选到全部任务）；任务针脚按 id 用 `TaskSaver.getTask()` 直接取存档任务（与 `StopTaskAction` 同款，不做 `upFindTask` 上溯），运行中的任务只是副本、开始动作的真实数据在存档里，开关与保存必须落在存档任务上；关闭任务后要用 `FloatWindow.getView(PlayFloatView.class.getName())`（单按钮悬浮窗看 `getViews(SinglePlayView.class)`）判断悬浮窗是否显示着，显示着才调 `TaskInfoSummary.tryShowManualPlayView(true)` 刷新，否则手动执行悬浮窗上还留着已关闭的任务、或者悬浮窗被凭空弹出来；`tryShowManualPlayView(false)` 会清空列表使悬浮窗收起，不能用来刷新。

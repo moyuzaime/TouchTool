@@ -789,3 +789,12 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 构建验证：`:app:assembleDebug` 通过。
 - 真机验证：411dp 竖屏完成「选服务商 → 粘贴带 Bearer 的 Key → 保存」，保存后摘要显示 `DeepSeek · deepseek-chat · Key 已配置`；重新打开可解密显示 `sk-test12345`，说明 Bearer 前缀已去除且 Keystore 加密可回读；假 Key 测试连接返回「API Key 无效或已过期」；空 Key 保存被字段红字拦截。横屏双栏弹层可打开，内容需滚动。
 - 已知限制：配置导出/导入、任务级配置覆盖、预设模型列表在线拉取尚未实现；`/models` 不支持的服务商依赖回退请求；预设模型名需随服务商更新，字段允许手动修改。
+
+## 77. 卡片分组细化
+
+- 位置：`bean/action/ActionMap.java`、`res/values/string_array.xml` 的 `action_group`。
+- 「阻塞式选择」从通用组移入逻辑组。
+- 分组由 17 个拆为 28 个：开始/事件（主动开始与监听触发）、逻辑、通用、任务（停止/切换/运行状态）、点击/手势、应用、系统、消息（通知/广播/Toast）、媒体、网络、剪贴板、数值、文本、识别（OCR/屏幕文本）、条件、查找控件/控件操作、图片/二维码/颜色、区域、位置、列表、字典、文件、线程。
+- 约束：`ActionMap.ActionGroupType` 枚举顺序与 `action_group` 数组逐位对应，改名或增删分组必须两边同步；`EXECUTE_TASK`、`GET/SET_VARIABLE`、`TO_JSON` 等特殊类型不进预设分组。
+- 构建验证：`:app:assembleDebug` 通过。
+- 真机验证：加卡窗口分组列表按新名字显示且可滚动；逻辑组内含「阻塞式选择」。
