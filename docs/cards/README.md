@@ -16,7 +16,7 @@
 2. 打开渲染页（渲染完会写出 `_DONE.txt`，显示成功/失败数量）：
 
    ```
-   adb shell am start -n top.bogey.touch_tool.debug/top.bogey.touch_tool.debug.CardGalleryActivity
+   adb shell am start-foreground-service -n top.bogey.touch_tool.debug/top.bogey.touch_tool.debug.CardRenderService
    ```
 
 3. 等 `_DONE.txt` 出现后拉回图片：

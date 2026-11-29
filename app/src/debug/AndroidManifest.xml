@@ -10,7 +10,7 @@
         <service
             android:name=".debug.CardRenderService"
             android:enabled="true"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="specialUse" />
     </application>
 </manifest>
