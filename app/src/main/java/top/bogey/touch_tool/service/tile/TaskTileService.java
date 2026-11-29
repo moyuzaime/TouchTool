@@ -9,6 +9,7 @@ import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSave;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
@@ -19,7 +20,8 @@ import top.bogey.touch_tool.utils.AppLog;
  * 可配置任务磁贴：点击运行指定任务，长按选择任务（选择结果存 MMKV）。
  */
 public class TaskTileService extends TileService {
-    private final static SettingSave<String> TASK_ID_SAVE = new SettingSave<>("TASK_TILE_TASK_ID", "");
+    // 与桌面小部件共享的快捷任务配置
+    private final static SettingSave<String> TASK_ID_SAVE = SettingSaver.TASK_QUICK_TASK_ID;
 
     @Override
     public void onClick() {
@@ -63,6 +65,8 @@ public class TaskTileService extends TileService {
                 if (action instanceof ExecuteTaskAction executeTaskAction) {
                     TASK_ID_SAVE.set(executeTaskAction.getTaskId());
                     updateTile();
+                    // 同步刷新桌面小部件标题
+                    top.bogey.touch_tool.service.widget.TaskWidgetProvider.refreshAll(this);
                 }
             });
             showDialog(dialog);

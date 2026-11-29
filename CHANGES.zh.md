@@ -450,6 +450,7 @@ feat(start): Logcat 日志关键字开始动作
 feat(notification): 通知回复与按钮交互动作
 feat(ai): 云端 LLM 节点
 feat(record): UI 序列录制回放（最小可用版，点击+间隔）
+feat(ui): RemoteViews 任务小部件（与磁贴共享任务配置）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -748,3 +749,11 @@ feat(record): UI 序列录制回放（最小可用版，点击+间隔）
 - 回放：逐步 `runnable.sleep(间隔)` + `runGesture(x, y, 50ms)` 阻塞点击链；序列空/服务不可用记日志放行。
 - **复用度结论**：既有 `ui/recorder` 的 RecorderFloatView 已覆盖「录制生成任务图」场景（且更丰富：触摸路径/控件/文本/图片/日志步骤），本模块按方案定位为「单节点序列回放」，与其并存不冲突；文本定位回放（ViewId/文本序列）按方案为 P3.2，未做。
 - 真机验证：捕获层触摸拦截与停止按钮命中、坐标/间隔录制准确性、回放时序。
+
+## 71. RemoteViews 任务小部件（P3 第四批，小部件先行）
+
+- 按方案 §19 落地小部件部分：`service/widget/TaskWidgetProvider`（传统 AppWidgetProvider + RemoteViews，**不用 Glance/Compose**）+ `service/widget/TaskWidgetReceiver`（清单注册，包限定广播 `ACTION_WIDGET_RUN_TASK` 接收）+ `widget_task.xml` 布局与 `task_widget_info.xml` 配置（80×40dp 可调尺寸）。
+- 按钮点击 → `PendingIntent.getBroadcast`（显式组件 + `setPackage` 包限定，AGENTS.md 约定）→ 接收器运行快捷任务（首个启用手动执行/首个启用开始动作）；小部件标题显示任务名。
+- **MVP 简化**：小部件与任务磁贴**共享任务配置**（`SettingSaver.TASK_QUICK_TASK_ID`，原磁贴键迁入），磁贴选完任务后 `TaskWidgetProvider.refreshAll` 同步刷新小部件标题；**[待补充:小部件独立配置入口（点击/长按打开任务选择）未落地，先用磁贴配置]**。
+- 边缘抽屉（EdgeDrawerFloatView）下轮落地。
+- 真机验证：小部件点击广播可达性（进程死亡时）、RemoteViews 布局观感与标题刷新。

@@ -686,6 +686,11 @@
     <string name="replay_ui_record_finish">完成</string>
     <string name="replay_ui_steps_count">%1$d 步</string>
 
+    <!-- 任务小部件 -->
+    <string name="task_widget">任务小部件</string>
+    <string name="task_widget_desc">点击运行快捷任务（与任务磁贴共享任务配置）</string>
+    <string name="task_widget_default">执行任务</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

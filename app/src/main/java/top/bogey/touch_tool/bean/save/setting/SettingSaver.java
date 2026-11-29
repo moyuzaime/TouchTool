@@ -84,6 +84,9 @@ public class SettingSaver {
     public final static SettingSave<String> LLM_BASE_URL = new SettingSave<>("LLM_BASE_URL", "https://api.openai.com/v1");
     public final static SettingSave<String> LLM_MODEL = new SettingSave<>("LLM_MODEL", "gpt-4o-mini");
     public final static SettingSave<String> LLM_API_KEY = new SettingSave<>("LLM_API_KEY", "");
+
+    // 快捷任务（磁贴与桌面小部件共享的任务配置）
+    public final static SettingSave<String> TASK_QUICK_TASK_ID = new SettingSave<>("TASK_TILE_TASK_ID", "");
     /// 单次任务运行的并行分支上限（0 = 不限制）
     public final static SettingSave<Integer> TASK_BRANCH_LIMIT = new SettingSave<>("TASK_BRANCH_LIMIT", 0);
 
