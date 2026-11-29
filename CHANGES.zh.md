@@ -448,6 +448,7 @@ feat(start): 传感器与音量键开始动作（MonitorService 事件类开始�
 feat(ui): 可拖动悬浮按钮（点击弹任务列表执行）
 feat(start): Logcat 日志关键字开始动作
 feat(notification): 通知回复与按钮交互动作
+feat(ai): 云端 LLM 节点
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -730,3 +731,11 @@ feat(notification): 通知回复与按钮交互动作
 - 基于既有 `NotificationService`：新增静态实例持有 + `reply/clickButton/clear` 三个静态操作，按包名**现场查找 `getActiveNotifications()`**（方案写的缓存扩展未做——回复/按钮需要 actions/extras 实时数据，缓存里没有；sbn.key 由服务内 `cancelNotification(key)` 直接使用）。
 - 动作层校验 `NotificationService.isEnabled()`（通知使用权），失败写日志；注册管线三枚举 + SYSTEM 分组 + 图标文案。
 - 真机验证：RemoteInput 回复链路（不同应用的表现差异）、通知按钮序号语义、清除范围。
+
+## 69. 云端 LLM 节点（P3 第二批）
+
+- 按方案 §17 落地：`bean/action/ai/LlmQueryAction`（ActionType.LLM_QUERY，系统分组）——提示词 `PinString` + 系统提示词（隐藏）+ 输出文本 `PinString`；`SyncAction` 阻塞语义复用 P1 `HttpUtil` 后台请求。
+- OpenAI 兼容协议：`{baseUrl}/chat/completions`，messages=[system,user]，`Authorization: Bearer <key>`；解析 `choices[0].message.content`，失败取 `error.message`；API Key 未配置或请求失败写日志、输出空串。
+- 三件套放设置页（**两套 `view_setting.xml` 同步**）：`LLM_BASE_URL`/`LLM_MODEL`/`LLM_API_KEY` 三个 `SettingSave<String>`，`SettingWidgetNormal` 行说明显示当前值、点击弹文本编辑框（`showTextSetting` 通用编辑）。
+- 一个动作覆盖问答/总结/润色/重写/翻译场景（提示词自备，未做预设模板下拉——**[待补充:方案「预设模板下拉」未落地，需另行设计模板资源与选择器]**）；**不做** ML Kit 翻译/OCR 本地模型（方案明确排除）。
+- 真机验证：真实服务连通性、超时、错误体解析与输出链路。

@@ -662,6 +662,20 @@
     <string name="notification_action_done">通知操作完成</string>
     <string name="notification_action_fail">通知操作失败：%1$s</string>
 
+    <!-- 云端 LLM 节点 -->
+    <string name="llm_query_action">云端 LLM</string>
+    <string name="llm_query_action_desc">按 OpenAI 兼容协议向大模型提问（问答/总结/润色/翻译等场景，baseUrl/model/apiKey 在设置页配置）</string>
+    <string name="llm_query_action_prompt">提示词</string>
+    <string name="llm_query_action_system">系统提示词</string>
+    <string name="llm_query_action_result">输出文本</string>
+    <string name="llm_query_action_fail">LLM 请求失败：%1$s</string>
+    <string name="llm_setting_base_url">LLM 接口地址</string>
+    <string name="llm_setting_base_url_desc">OpenAI 兼容 baseUrl，默认 https://api.openai.com/v1</string>
+    <string name="llm_setting_model">LLM 模型</string>
+    <string name="llm_setting_model_desc">模型名，默认 gpt-4o-mini</string>
+    <string name="llm_setting_api_key">LLM API Key</string>
+    <string name="llm_setting_api_key_desc">OpenAI 兼容服务的密钥，由用户自备</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>

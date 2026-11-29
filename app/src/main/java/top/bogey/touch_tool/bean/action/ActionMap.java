@@ -131,7 +131,8 @@ public class ActionMap {
                     ActionType.SYSTEM_SETTING,
                     ActionType.NOTIFICATION_REPLY,
                     ActionType.NOTIFICATION_BUTTON,
-                    ActionType.NOTIFICATION_CLEAR
+                    ActionType.NOTIFICATION_CLEAR,
+                    ActionType.LLM_QUERY
             ));
 
             case NUMBER -> list.addAll(Arrays.asList(

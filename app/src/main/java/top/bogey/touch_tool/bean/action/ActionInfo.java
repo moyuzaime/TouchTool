@@ -190,6 +190,7 @@ import top.bogey.touch_tool.bean.action.system.SystemSettingAction;
 import top.bogey.touch_tool.bean.action.system.NotificationReplyAction;
 import top.bogey.touch_tool.bean.action.system.NotificationButtonAction;
 import top.bogey.touch_tool.bean.action.system.NotificationClearAction;
+import top.bogey.touch_tool.bean.action.ai.LlmQueryAction;
 import top.bogey.touch_tool.bean.action.system.SwitchScreenAction;
 import top.bogey.touch_tool.bean.action.system.SystemKeyAction;
 import top.bogey.touch_tool.bean.action.system.TextToSpeechAction;
@@ -352,6 +353,7 @@ public class ActionInfo {
     private final static ActionInfo NOTIFICATION_REPLY_INFO = new ActionInfo(ActionType.NOTIFICATION_REPLY, NotificationReplyAction.class, R.drawable.icon_notifications, R.string.notification_reply_action, R.string.notification_reply_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo NOTIFICATION_BUTTON_INFO = new ActionInfo(ActionType.NOTIFICATION_BUTTON, NotificationButtonAction.class, R.drawable.icon_touch_app, R.string.notification_button_action, R.string.notification_button_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo NOTIFICATION_CLEAR_INFO = new ActionInfo(ActionType.NOTIFICATION_CLEAR, NotificationClearAction.class, R.drawable.icon_delete, R.string.notification_clear_action, R.string.notification_clear_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo LLM_QUERY_INFO = new ActionInfo(ActionType.LLM_QUERY, LlmQueryAction.class, R.drawable.icon_live_help, R.string.llm_query_action, R.string.llm_query_action_desc, 0, NormalActionCard.class);
 
     // 数值运算
     private final static ActionInfo NUMBER_ADD_INFO = new ActionInfo(ActionType.NUMBER_ADD, NumberAddAction.class, R.drawable.icon_add, R.string.number_add_action, R.string.number_add_action_desc, 0, DynamicPinsActionCard.class);
@@ -614,6 +616,7 @@ public class ActionInfo {
             case NOTIFICATION_REPLY -> NOTIFICATION_REPLY_INFO;
             case NOTIFICATION_BUTTON -> NOTIFICATION_BUTTON_INFO;
             case NOTIFICATION_CLEAR -> NOTIFICATION_CLEAR_INFO;
+            case LLM_QUERY -> LLM_QUERY_INFO;
 
 
             case NUMBER_ADD -> NUMBER_ADD_INFO;

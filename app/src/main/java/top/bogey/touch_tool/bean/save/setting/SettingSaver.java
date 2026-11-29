@@ -79,6 +79,11 @@ public class SettingSaver {
 
     // 可拖动悬浮按钮：点击弹出任务列表执行
     public final static SettingSave<Boolean> TASK_FLOATING_BUTTON = new SettingSave<>("TASK_FLOATING_BUTTON", false);
+
+    // 云端 LLM（OpenAI 兼容协议三件套）
+    public final static SettingSave<String> LLM_BASE_URL = new SettingSave<>("LLM_BASE_URL", "https://api.openai.com/v1");
+    public final static SettingSave<String> LLM_MODEL = new SettingSave<>("LLM_MODEL", "gpt-4o-mini");
+    public final static SettingSave<String> LLM_API_KEY = new SettingSave<>("LLM_API_KEY", "");
     /// 单次任务运行的并行分支上限（0 = 不限制）
     public final static SettingSave<Integer> TASK_BRANCH_LIMIT = new SettingSave<>("TASK_BRANCH_LIMIT", 0);
 

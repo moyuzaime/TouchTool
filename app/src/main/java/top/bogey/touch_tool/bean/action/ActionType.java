@@ -122,6 +122,7 @@ public enum ActionType {
     NOTIFICATION_REPLY,
     NOTIFICATION_BUTTON,
     NOTIFICATION_CLEAR,
+    LLM_QUERY,
 
     // 数值
     NUMBER_ADD,

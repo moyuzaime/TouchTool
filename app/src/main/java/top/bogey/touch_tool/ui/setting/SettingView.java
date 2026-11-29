@@ -40,6 +40,10 @@ import androidx.navigation.Navigation;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import androidx.appcompat.widget.AppCompatEditText;
+
+import java.util.function.Consumer;
 import com.google.android.material.textview.MaterialTextView;
 
 import java.io.File;
@@ -622,6 +626,26 @@ public class SettingView extends Fragment {
         });
         binding.floatingButtonSwitch.setChecked(SettingSaver.TASK_FLOATING_BUTTON.get());
 
+        // LLM 三件套：说明显示当前值，点击弹文本输入框修改
+        binding.llmBaseUrlSetting.setDescription(SettingSaver.LLM_BASE_URL.get());
+        binding.llmBaseUrlSetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_base_url, SettingSaver.LLM_BASE_URL.get(),
+                value -> {
+                    SettingSaver.LLM_BASE_URL.set(value);
+                    binding.llmBaseUrlSetting.setDescription(value);
+                }));
+        binding.llmModelSetting.setDescription(SettingSaver.LLM_MODEL.get());
+        binding.llmModelSetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_model, SettingSaver.LLM_MODEL.get(),
+                value -> {
+                    SettingSaver.LLM_MODEL.set(value);
+                    binding.llmModelSetting.setDescription(value);
+                }));
+        binding.llmApiKeySetting.setDescription(SettingSaver.LLM_API_KEY.get().isEmpty() ? "" : SettingSaver.LLM_API_KEY.get());
+        binding.llmApiKeySetting.setOnClickListener(v -> showTextSetting(R.string.llm_setting_api_key, SettingSaver.LLM_API_KEY.get(),
+                value -> {
+                    SettingSaver.LLM_API_KEY.set(value);
+                    binding.llmApiKeySetting.setDescription(value);
+                }));
+
 
         // 卡片默认展开状态
         binding.cardTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -873,5 +897,19 @@ public class SettingView extends Fragment {
     private void refreshIgnoreBattery() {
         boolean ignored = AppUtil.isIgnoredBattery(requireContext());
         binding.ignoreBatterySetting.setDescription(getString(ignored ? R.string.app_setting_ignore_battery_on : R.string.app_setting_ignore_battery_off));
+    }
+
+    // 文本设置通用编辑框：确认后回写
+    private void showTextSetting(int titleRes, String current, Consumer<String> onSave) {
+        AppCompatEditText edit = new AppCompatEditText(requireContext());
+        edit.setText(current);
+        int padding = (int) DisplayUtil.dp2px(requireContext(), 16);
+        edit.setPadding(padding, padding, padding, padding);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(titleRes)
+                .setView(edit)
+                .setPositiveButton(R.string.enter, (dialog, which) -> onSave.accept(edit.getText() == null ? "" : edit.getText().toString().trim()))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 }
