@@ -451,6 +451,7 @@ feat(notification): 通知回复与按钮交互动作
 feat(ai): 云端 LLM 节点
 feat(record): UI 序列录制回放（最小可用版，点击+间隔）
 feat(ui): RemoteViews 任务小部件（与磁贴共享任务配置）
+feat(ui): 边缘抽屉（手柄 + 任务列表/变量值面板）
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -757,3 +758,10 @@ feat(ui): RemoteViews 任务小部件（与磁贴共享任务配置）
 - **MVP 简化**：小部件与任务磁贴**共享任务配置**（`SettingSaver.TASK_QUICK_TASK_ID`，原磁贴键迁入），磁贴选完任务后 `TaskWidgetProvider.refreshAll` 同步刷新小部件标题；**[待补充:小部件独立配置入口（点击/长按打开任务选择）未落地，先用磁贴配置]**。
 - 边缘抽屉（EdgeDrawerFloatView）下轮落地。
 - 真机验证：小部件点击广播可达性（进程死亡时）、RemoteViews 布局观感与标题刷新。
+
+## 72. 边缘抽屉（P3 第四批，P3 收尾）
+
+- 按方案 §19 落地抽屉部分：`ui/custom/float_view/EdgeDrawerHandleFloatView`（屏幕右缘窄条手柄，拖动改位置存 MMKV、点击展开/收起）+ `EdgeDrawerFloatView`（抽屉面板：手动任务列表 + 全局变量值，打开时刷新快照，点任务运行并收起）。
+- 入口：工具页新增「边缘抽屉」行（`ToolView`），点击切换手柄显示；收起手柄连带收起面板。
+- 变量值显示为打开时快照（**[待补充:变量变化实时刷新需监听 VariableChangeBus/任务运行状态，未做]**）。
+- 真机验证：手柄拖动/点击区分、面板贴边观感与任务/变量列表刷新。

@@ -691,6 +691,11 @@
     <string name="task_widget_desc">点击运行快捷任务（与任务磁贴共享任务配置）</string>
     <string name="task_widget_default">执行任务</string>
 
+    <!-- 边缘抽屉 -->
+    <string name="edge_drawer">边缘抽屉</string>
+    <string name="edge_drawer_tasks">任务</string>
+    <string name="edge_drawer_variables">全局变量</string>
+
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>
