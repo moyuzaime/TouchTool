@@ -69,13 +69,6 @@
         <attr name="collapsible" />
     </declare-styleable>
 
-    <declare-styleable name="ToolWidgetButton">
-        <attr name="icon" />
-        <attr name="title" />
-        <attr name="link" format="string" />
-    </declare-styleable>
-
     <attr name="canvasControlContainer" format="color" />
     <attr name="canvasControlPrimary" format="color" />
-    <attr name="canvasControlSelected" format="color" />
 </resources>

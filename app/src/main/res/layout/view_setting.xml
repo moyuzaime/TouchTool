@@ -425,17 +425,6 @@
                     app:icon="@drawable/icon_keyboard"
                     app:title="@string/task_setting_volume_button_exit" />
 
-                <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
-                    android:id="@+id/floatingButtonSwitch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="?attr/defaultOffset"
-                    android:layout_marginTop="?attr/defaultOffset"
-                    app:rowCorner="middle"
-                    app:description="@string/floating_button_setting_desc"
-                    app:icon="@drawable/icon_assignment"
-                    app:title="@string/floating_button_setting" />
-
                 <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                     android:id="@+id/llmConfigSetting"
                     android:layout_width="match_parent"

@@ -23,7 +23,6 @@ import top.bogey.touch_tool.databinding.ViewToolBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview;
-import top.bogey.touch_tool.ui.custom.float_view.EdgeDrawerHandleFloatView;
 import top.bogey.touch_tool.ui.tool.app_info.AppInfoFloatView;
 import top.bogey.touch_tool.ui.tool.log.LogFloatView;
 
@@ -34,7 +33,6 @@ public class ToolView extends Fragment {
     public static final String TOOL_COLOR_PICKER = "color_picker";
     public static final String TOOL_RUNNING_LOG = "running_log";
     public static final String TOOL_MODEL_MANAGER = "model_manager";
-    public static final String TOOL_EDGE_DRAWER = "edge_drawer";
 
     @Nullable
     @Override
@@ -48,7 +46,6 @@ public class ToolView extends Fragment {
         items.add(new ToolItem(TOOL_NODE_PICKER, R.drawable.icon_widgets, R.string.node_picker));
         items.add(new ToolItem(TOOL_COLOR_PICKER, R.drawable.icon_palette, R.string.color_picker));
         items.add(new ToolItem(TOOL_RUNNING_LOG, R.drawable.icon_draw, R.string.running_log));
-        items.add(new ToolItem(TOOL_EDGE_DRAWER, R.drawable.icon_drag_left_top, R.string.edge_drawer));
 
         ToolViewAdapter adapter = new ToolViewAdapter(items);
         binding.toolList.setAdapter(adapter);
@@ -87,10 +84,6 @@ public class ToolView extends Fragment {
                 new ColorPickerPreview(context, null, new PinColor.ColorInfo(0, 0, 0)).show();
             }
             case TOOL_RUNNING_LOG -> new LogFloatView(context).show();
-            case TOOL_EDGE_DRAWER -> {
-                if (!checkService()) return;
-                EdgeDrawerHandleFloatView.toggle(context);
-            }
         }
     }
 

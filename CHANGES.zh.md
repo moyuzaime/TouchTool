@@ -818,3 +818,11 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`ui/blueprint/selecter/select_action/SelectActionByVariableDialog.java`。
 - 行为：变量针脚打开变量选择面板后，点击变量立即回写变量 id、刷新针脚显示并关闭面板，直接回到蓝图；面板内新建/编辑/复制变量等操作不受影响，空选择不关闭。
 - 验证：`:app:assembleDebug` 通过；真机从「变量变化」卡片的监听变量进入变量面板，选择变量 2 后面板关闭、蓝图卡片显示新变量 2。
+
+## 81. 移除前置约束、边缘抽屉、悬浮按钮并清理全量残留
+
+- **前置约束**（原 #59）：删除 `bean/task/condition/`（TaskCondition、TaskConditionManager）、`ui/task/TaskConditionDialog`、任务列表项的「条件」按钮（`view_task_page_item.xml`）、`MainAccessibilityService.runTask` 入口的评估逻辑与 `Task.conditions` 字段，以及全部 `task_condition_*` 文案与三个数组；旧存档里的 conditions 字段按未知字段忽略，不受影响。
+- **悬浮按钮**（原 #66）：删除 `FloatingButtonFloatView`、设置开关 `SettingSaver.TASK_FLOATING_BUTTON` 与两套 `view_setting.xml` 里的开关行、无障碍启停时的 `refresh()`/`dismissWindow()` 调用。
+- **边缘抽屉**（原 #72）：删除 `EdgeDrawerHandleFloatView`、`EdgeDrawerFloatView`、工具页入口行与 `edge_drawer*` 文案。
+- **历史功能残留**：删除无引用文案 36 条（回退的日志搜索 6 条、旧 LLM 三字段 6 条、旧文件访问开关 3 条、旧重启入口 2 条、任务代码废弃提示 5 条、悬浮窗已重建/已打开、压测任务说明等）；无引用数组 3 个（pin_sub_type、network_state、capture_type）；无引用 drawable 9 个（menu_help/download/upload/save/undo/redo、icon_content_copy_more/paste_more、bg_saved_group_badge）；无引用颜色 3 个（TaskPinColor、HalfAlphaRed、HalfAlphaGreen）；无引用 attrs（canvasControlSelected 与 ToolWidgetButton 样式组）；无引用工具类 3 个（EmptyCallback、SpinnerSelectedListener、ObjectTreeNodeData）；未使用的 `SettingSaver.FLOAT_WINDOW_LOCATION`（位置已由各悬浮窗自行持久化）。
+- 验证：`:app:assembleDebug` 通过；全量扫描无引用类/文案/数组/颜色/attr 均为 0。

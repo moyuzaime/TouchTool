@@ -77,9 +77,6 @@ public class SettingSaver {
     /// 是否启用音量键关闭任务
     public final static SettingSave<Boolean> TASK_VOLUME_KEY_STOP = new SettingSave<>("TASK_VOLUME_KEY_STOP", false);
 
-    // 可拖动悬浮按钮：点击弹出任务列表执行
-    public final static SettingSave<Boolean> TASK_FLOATING_BUTTON = new SettingSave<>("TASK_FLOATING_BUTTON", false);
-
     // 云端 LLM（OpenAI 兼容协议三件套）
     public final static SettingSave<String> LLM_BASE_URL = new SettingSave<>("LLM_BASE_URL", "https://api.openai.com/v1");
     public final static SettingSave<String> LLM_MODEL = new SettingSave<>("LLM_MODEL", "gpt-4o-mini");
@@ -104,8 +101,6 @@ public class SettingSaver {
     // 开机自启
     public final static SettingSave<Boolean> APP_AUTO_START = new SettingSave<>("APP_AUTO_START", false);
     public final static SettingSave<Boolean> APP_LOG_EVENT = new SettingSave<>("APP_LOG_EVENT", false);
-    // 悬浮窗位置：tag|x|y;tag2|x|y
-    public final static SettingSave<String> FLOAT_WINDOW_LOCATION = new SettingSave<>("FLOAT_WINDOW_LOCATION", "");
     /// 蓝图最后打开的子分组
     public final static SettingSave<String> BLUEPRINT_LAST_SUB_GROUP = new SettingSave<>("BLUEPRINT_LAST_SUB_GROUP", "");
     /// 蓝图卡片搜索展开状态

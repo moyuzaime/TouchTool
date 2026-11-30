@@ -40,11 +40,6 @@
                     style="?attr/iconButton"
                     app:icon="@drawable/icon_edit" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/conditionButton"
-                    style="?attr/iconButton"
-                    app:icon="@drawable/icon_check" />
-
                 <FrameLayout
                     android:id="@+id/enableSwitchBox"
                     android:layout_width="?attr/iconButtonSize"

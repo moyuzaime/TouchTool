@@ -43,35 +43,6 @@
         <item>字典</item>
     </string-array>
 
-    <string-array name="pin_sub_type">
-        <item>普通</item>
-        <item>链接</item>
-        <item>快捷方式</item>
-        <item>铃声路径</item>
-        <item>自动针脚</item>
-        <item>多行文本</item>
-        <item>控件路径</item>
-        <item>任务</item>
-        <item>单选</item>
-        <item>整数</item>
-        <item>小数</item>
-        <item>长整数</item>
-        <item>日期</item>
-        <item>时间</item>
-        <item>间隔</item>
-        <item>应用</item>
-        <item>应用或界面</item>
-        <item>界面</item>
-        <item>导出界面</item>
-        <item>分享界面</item>
-        <item>应用</item>
-        <item>应用或界面</item>
-        <item>导出界面</item>
-        <item>带图标</item>
-        <item>带文字</item>
-        <item>OCR</item>
-    </string-array>
-
     <string-array name="anchor">
         <item>左上</item>
         <item>上</item>
@@ -90,13 +61,6 @@
         <item>放电中</item>
         <item>未充电</item>
         <item>充满了</item>
-    </string-array>
-
-    <string-array name="network_state">
-        <item>无网络</item>
-        <item>移动网络</item>
-        <item>WIFI</item>
-        <item>VPN</item>
     </string-array>
 
     <string-array name="screen_state">
@@ -157,12 +121,6 @@
         <item>当前应用</item>
         <item>隐藏三分钟</item>
         <item>手动选择</item>
-    </string-array>
-
-    <string-array name="capture_type">
-        <item>不启用</item>
-        <item>录制截图</item>
-        <item>无障碍截图</item>
     </string-array>
 
     <string-array name="theme_type">
@@ -537,33 +495,6 @@
     <string-array name="pinch_type">
         <item>放大</item>
         <item>缩小</item>
-    </string-array>
-
-    <string-array name="task_condition_week">
-        <item>周日</item>
-        <item>周一</item>
-        <item>周二</item>
-        <item>周三</item>
-        <item>周四</item>
-        <item>周五</item>
-        <item>周六</item>
-    </string-array>
-
-    <string-array name="task_condition_compare_op">
-        <item>等于</item>
-        <item>不等于</item>
-        <item>大于</item>
-        <item>小于</item>
-        <item>包含</item>
-    </string-array>
-
-    <string-array name="task_condition_number_op">
-        <item>等于</item>
-        <item>不等于</item>
-        <item>大于</item>
-        <item>小于</item>
-        <item>大于等于</item>
-        <item>小于等于</item>
     </string-array>
 
     <string-array name="sunrise_sunset_type">

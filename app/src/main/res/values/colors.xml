@@ -14,15 +14,12 @@
     <color name="ImagePinColor">#FF4400</color>
     <color name="ColorPinColor">#FF8800</color>
     <color name="AppPinColor">#444444</color>
-    <color name="TaskPinColor">#0088FF</color>
 
     <color name="SelectedPinMul">#ffffff</color>
     <color name="SelectedPinAdd">#222222</color>
 
     <color name="launcherBackgroundColor">#FFFAFAFA</color>
     <color name="HalfAlpha">#66000000</color>
-    <color name="HalfAlphaRed">#66110000</color>
-    <color name="HalfAlphaGreen">#66001100</color>
 
     <!-- 默认黑色主色调（浅色模式），夜间模式在 values-night/colors.xml 覆盖 -->
     <color name="theme_primary">#000000</color>

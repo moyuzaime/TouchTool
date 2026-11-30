@@ -3,7 +3,6 @@
     <style name="Theme.TouchTool" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <item name="canvasControlContainer">?attr/colorSurfaceContainerHigh</item>
         <item name="canvasControlPrimary">?attr/colorPrimary</item>
-        <item name="canvasControlSelected">?attr/colorPrimaryContainer</item>
         <!-- 默认黑色主色调：动态颜色选「纯黑」（默认值）时走这套固定配色，浅色/夜间各一套 -->
         <item name="colorPrimary">@color/theme_primary</item>
         <item name="colorOnPrimary">@color/theme_on_primary</item>

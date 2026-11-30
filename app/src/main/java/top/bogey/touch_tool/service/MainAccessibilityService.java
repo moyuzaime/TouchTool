@@ -77,7 +77,6 @@ import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
-import top.bogey.touch_tool.bean.task.condition.TaskConditionManager;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -91,7 +90,6 @@ import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.PermissionActivity;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
-import top.bogey.touch_tool.ui.custom.float_view.FloatingButtonFloatView;
 import top.bogey.touch_tool.ui.play.PlayFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -311,7 +309,6 @@ public class MainAccessibilityService extends AccessibilityService {
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
-            FloatingButtonFloatView.refresh();
             tryStartMainActivity();
         } else {
             if (systemEventReceiver != null) systemEventReceiver.unregister();
@@ -327,7 +324,6 @@ public class MainAccessibilityService extends AccessibilityService {
             cancelAllBroadcast();
             cancelAllCountdown();
             cancelAllSunriseSunset();
-            FloatingButtonFloatView.dismissWindow();
             destroyTTS();
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());
@@ -381,13 +377,6 @@ public class MainAccessibilityService extends AccessibilityService {
 
         if (task == null || startAction == null) return null;
         if (!isEnabled()) return null;
-
-        // 任务级前置约束：不满足时记日志并跳过任务（分支复用父运行，不做二次评估）
-        if (parent == null && !TaskConditionManager.evaluate(task, task.getConditions())) {
-            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(getString(R.string.task_condition_skip))), true);
-            AppLog.d("任务", "前置约束不满足，跳过任务：" + task.getTitle());
-            return null;
-        }
 
         if (startAction.getRestartType() == StartAction.RestartType.CANCEL) {
             if (isTaskRunning(task, startAction)) return null;

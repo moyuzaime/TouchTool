@@ -72,17 +72,10 @@
 
     <string name="variable_add">添加变量</string>
     <string name="variable_update">修改变量</string>
-    <string name="variable_need_save">需要保存变量值</string>
     <string name="variable_delete_tips">有%d个任务引用了此变量，分别是：</string>
 
     <!-- 蓝图界面相关 -->
     <string name="task_running_log">任务日志</string>
-    <string name="log_empty_tips">暂无日志</string>
-    <string name="log_search_options">搜索选项</string>
-    <string name="log_search_pinyin">拼音</string>
-    <string name="log_search_position">序号</string>
-    <string name="log_search_case">区分大小写</string>
-    <string name="log_search_regex">正则</string>
     <string name="task_running_detail_log">记录日志细节</string>
     <string name="task_running_log_load_error">日志加载失败</string>
 
@@ -92,7 +85,6 @@
     <string name="task_capture_failed">截图生成失败</string>
 
     <string name="task_code">任务代码</string>
-    <string name="task_code_tips">任务 JSON（标题、标签、变量、子任务、动作清单）：保存前整体校验再回写画布；根任务 id 不可改，改坏时点取消。</string>
     <string name="task_code_format">格式化</string>
     <string name="task_code_applied">任务代码已应用</string>
     <string name="task_code_error_action">第 %1$d 个动作：%2$s</string>
@@ -108,8 +100,6 @@
     <string name="task_code_flag_debug">记录日志细节</string>
     <string name="task_code_tags_empty">还没有可选的标签</string>
     <string name="task_code_variable_add">新建变量…</string>
-    <string name="task_code_variable_rename">重命名</string>
-    <string name="task_code_variable_delete">删除</string>
     <string name="task_code_variable_title">变量名</string>
     <string name="task_code_variable_type">变量类型</string>
     <string name="task_code_variable_name_default">新变量</string>
@@ -119,11 +109,9 @@
     <string name="task_code_action_pick">插入动作</string>
     <string name="task_code_action_search">搜索动作</string>
     <string name="task_code_action_empty">没有匹配的动作</string>
-    <string name="task_code_action_create_failed">动作模板生成失败</string>
     <string name="task_code_action_manage">管理动作…</string>
     <string name="task_code_action_list">动作列表</string>
     <string name="task_code_action_insert">插入动作…</string>
-    <string name="task_code_action_rename">动作标题</string>
     <string name="task_code_action_delete">删除动作</string>
     <string name="task_code_action_move_up">已在最前，无法上移</string>
     <string name="task_code_action_move_down">已在最后，无法下移</string>
@@ -188,8 +176,6 @@
     <string name="check_need_super_user_error">需要超级用户权限</string>
     <string name="check_need_ocr_module_error">需要Ocr模型</string>
     <string name="check_not_exist_variable_error">引用的变量不存在</string>
-    <string name="check_action_deprecated_error">动作已过期，请用其他动作替换</string>
-    <string name="check_android_version_9_error">需要Android 9.0及以上版本</string>
     <string name="check_need_fine_location_permission_error">需要精确位置权限</string>
     <string name="check_need_exact_alarm_permission_error">需要精确定时权限</string>
     <string name="check_need_bluetooth_permission_error">需要蓝牙监听权限</string>
@@ -362,7 +348,6 @@
     <string name="app_setting_enable_desc">在设置中启用功能后才能使用软件提供的各种能力</string>
     <string name="app_setting_enable_tips">需要开启无障碍服务才能启用功能。请依次点击“已下载的应用”->“%s”，然后开启服务。</string>
     <string name="app_setting_enable_error">无障碍服务未启用</string>
-    <string name="float_window_reconnect_tip">悬浮窗状态已失效，已重建无障碍绑定，请再点一次</string>
     <string name="app_setting_enabled">功能已启用</string>
     <string name="app_setting_disable">功能已关闭</string>
     <string name="setting_hero_on">已启用</string>
@@ -370,8 +355,6 @@
     <string name="setting_value_current">当前：%1$d</string>
     <string name="setting_value_current_text">当前：%1$s</string>
 
-    <string name="app_setting_reload">重启无障碍服务</string>
-    <string name="app_setting_reload_desc">关闭或清理当前无障碍服务，并重新启动无障碍服务</string>
     <string name="app_setting_reload_tips">正在重启无障碍服务</string>
     <string name="app_setting_reload_error">重启无障碍失败</string>
     <string name="app_setting_reload_success">重启无障碍成功</string>
@@ -401,7 +384,6 @@
     <string name="app_setting_thread_state_refresh">刷新</string>
 
     <string name="app_setting_stress_task_title">生成压力任务</string>
-    <string name="app_setting_stress_task_desc">生成一张包含 N 张卡片的新任务，用于测量蓝图加载耗时（Step 0 打点用）</string>
     <string name="app_setting_stress_task_done">已生成压力任务（%d 张卡）</string>
 
     <string name="blueprint_task_load_failed">任务加载失败</string>
@@ -561,14 +543,9 @@
 
     <string name="more">更多</string>
     <string name="app_setting_log_event">记录界面事件（开销较大）</string>
-    <string name="float_window_already_shown">窗口已打开</string>
     <string name="main_activity_filter_name">导入任务</string>
     <string name="instant_activity_filter_name">执行或触发任务</string>
     <string name="app_setting_log_export">导出日志</string>
-    <string name="picker_image_offset">相似度：%d</string>
-    <string name="app_setting_file_access">文件访问权限</string>
-    <string name="app_setting_file_access_on">已授权</string>
-    <string name="app_setting_file_access_off">未授权</string>
     <string name="permission_setting_file_access">文件访问权限</string>
     <string name="permission_setting_file_access_desc">读写手机存储中的任意文件需要该权限</string>
 
@@ -682,12 +659,6 @@
     <string name="llm_query_action_system">系统提示词</string>
     <string name="llm_query_action_result">输出文本</string>
     <string name="llm_query_action_fail">LLM 请求失败：%1$s</string>
-    <string name="llm_setting_base_url">LLM 接口地址</string>
-    <string name="llm_setting_base_url_desc">OpenAI 兼容 baseUrl，默认 https://api.openai.com/v1</string>
-    <string name="llm_setting_model">LLM 模型</string>
-    <string name="llm_setting_model_desc">模型名，默认 gpt-4o-mini</string>
-    <string name="llm_setting_api_key">LLM API Key</string>
-    <string name="llm_setting_api_key_desc">OpenAI 兼容服务的密钥，由用户自备</string>
 
     <!-- 云端 LLM 配置 -->
     <string name="llm_config_title">云端 LLM</string>
@@ -714,7 +685,6 @@
     <string name="llm_config_close">关闭</string>
     <string name="llm_config_testing">正在测试连接…</string>
     <string name="llm_config_test_success">连接成功，模型可用（%1$d ms）</string>
-    <string name="llm_config_test_http_success">接口连接成功（%1$d ms）</string>
     <string name="llm_config_test_invalid_key">API Key 无效或已过期</string>
     <string name="llm_config_test_not_found">接口地址或模型不存在</string>
     <string name="llm_config_test_quota">额度不足或请求过快</string>
@@ -750,7 +720,6 @@
     <string name="llm_config_default_name">%1$s · %2$s</string>
     <string name="llm_config_new_name">新配置 %1$d</string>
     <string name="llm_config_copy_name">%1$s 副本</string>
-    <string name="llm_config_empty_profiles">还没有配置</string>
     <string name="llm_config_provider_openai">OpenAI</string>
     <string name="llm_config_provider_deepseek">DeepSeek</string>
     <string name="llm_config_provider_qwen">通义千问</string>
@@ -777,11 +746,6 @@
     <string name="task_widget_desc">点击运行快捷任务（与任务磁贴共享任务配置）</string>
     <string name="task_widget_default">执行任务</string>
 
-    <!-- 边缘抽屉 -->
-    <string name="edge_drawer">边缘抽屉</string>
-    <string name="edge_drawer_tasks">任务</string>
-    <string name="edge_drawer_variables">全局变量</string>
-
     <!-- 系统设置动作 -->
     <string name="system_setting_action">系统设置</string>
     <string name="system_setting_action_desc">写一个系统设置项（亮度、超时、动画缩放、勿扰等），通道可选自动/API/Shell</string>
@@ -797,57 +761,11 @@
     <!-- 任务磁贴 -->
     <string name="task_tile_service">任务磁贴</string>
 
-    <!-- 悬浮按钮 -->
-    <string name="floating_button_setting">悬浮按钮</string>
-    <string name="floating_button_setting_desc">开启后显示一个可拖动悬浮按钮，点击弹出任务列表执行</string>
-
     <!-- 变量变化开始动作 -->
     <string name="variable_change_start_action">变量变化</string>
     <string name="variable_change_start_action_desc">指定变量（或任意变量）被运行中的任务赋值后开始执行</string>
     <string name="variable_change_start_action_var">监听变量</string>
     <string name="variable_change_start_action_value">新值</string>
-
-    <!-- 任务级前置约束 -->
-    <string name="task_condition_skip">前置约束不满足，任务跳过</string>
-    <string name="task_condition_title">前置约束</string>
-    <string name="task_condition_empty">暂无前置约束</string>
-    <string name="task_condition_add">添加条件</string>
-    <string name="task_condition_edit">编辑条件</string>
-    <string name="task_condition_delete">删除</string>
-    <string name="task_condition_type">条件类型</string>
-    <string name="task_condition_logic">与上一条的关系</string>
-    <string name="task_condition_logic_and">且</string>
-    <string name="task_condition_logic_or">或</string>
-    <string name="task_condition_type_time_range">时间区间</string>
-    <string name="task_condition_type_week_day">星期</string>
-    <string name="task_condition_type_battery_range">电量区间</string>
-    <string name="task_condition_type_foreground_app">前台应用</string>
-    <string name="task_condition_type_wifi_state">WiFi 状态</string>
-    <string name="task_condition_type_screen_state">屏幕状态</string>
-    <string name="task_condition_type_variable_compare">变量比较</string>
-    <string name="task_condition_type_number_compare">数值比较</string>
-    <string name="task_condition_time_start">起始时间（HH:mm）</string>
-    <string name="task_condition_time_end">结束时间（HH:mm）</string>
-    <string name="task_condition_battery_min">最小电量（%）</string>
-    <string name="task_condition_battery_max">最大电量（%）</string>
-    <string name="task_condition_foreground_pkg">应用包名</string>
-    <string name="task_condition_wifi_on">已开启</string>
-    <string name="task_condition_wifi_off">已关闭</string>
-    <string name="task_condition_screen_on">屏幕亮</string>
-    <string name="task_condition_screen_off">屏幕灭</string>
-    <string name="task_condition_op">比较方式</string>
-    <string name="task_condition_expected">期望值</string>
-    <string name="task_condition_variable">变量</string>
-    <string name="task_condition_summary_time">时间区间 %1$s~%2$s</string>
-    <string name="task_condition_summary_week">星期 %1$s</string>
-    <string name="task_condition_summary_battery" formatted="false">电量 %1$s%%~%2$s%%</string>
-    <string name="task_condition_summary_foreground">前台应用 %1$s</string>
-    <string name="task_condition_summary_wifi_on">WiFi 已开启</string>
-    <string name="task_condition_summary_wifi_off">WiFi 已关闭</string>
-    <string name="task_condition_summary_screen_on">屏幕亮</string>
-    <string name="task_condition_summary_screen_off">屏幕灭</string>
-    <string name="task_condition_summary_variable">%1$s %2$s %3$s</string>
-    <string name="task_condition_summary_number">%1$s %2$s %3$s</string>
 
     <!-- 阻塞式选择对话框节点 -->
     <string name="selection_dialog_action">阻塞式选择</string>
