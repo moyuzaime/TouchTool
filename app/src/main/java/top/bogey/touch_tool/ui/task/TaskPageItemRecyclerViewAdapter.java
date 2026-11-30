@@ -30,6 +30,7 @@ import top.bogey.touch_tool.databinding.ViewTaskPageItemBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.custom.dialog.EditTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.ShortcutUtil;
 import top.bogey.touch_tool.utils.ui.IDragAbleRecycleViewAdapter;
 
 public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPageItemRecyclerViewAdapter.ViewHolder> implements TaskSaveListener, IDragAbleRecycleViewAdapter {
@@ -191,7 +192,11 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                 EditTaskDialog dialog = new EditTaskDialog(context, task);
                 dialog.setTitle(context.getString(R.string.task_update));
                 dialog.setCallback(result -> {
-                    if (result) task.save();
+                    if (result) {
+                        task.save();
+                        // 桌面上已固定的快捷方式跟着改名
+                        ShortcutUtil.updateLabel(context, task);
+                    }
                 });
                 dialog.show();
             });

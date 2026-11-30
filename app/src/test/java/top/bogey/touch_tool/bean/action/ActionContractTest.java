@@ -39,6 +39,8 @@ public class ActionContractTest {
     // 解析动作源码里的类名（含 package）
     private static final Pattern PACKAGE = Pattern.compile("^package ([\\w.]+);", Pattern.MULTILINE);
     private static final Pattern TYPE_CONSTANT = Pattern.compile("^\\s{4}([A-Z][A-Z0-9_]*)[,;]", Pattern.MULTILINE);
+    // 动作构造器里的类型声明
+    private static final Pattern SUPER_TYPE = Pattern.compile("super\\(ActionType\\.([A-Z][A-Z0-9_]*)\\)");
 
     private static Path moduleFile(String relative) {
         Path path = Paths.get(relative);
@@ -50,9 +52,15 @@ public class ActionContractTest {
         return new String(Files.readAllBytes(moduleFile(relative)), StandardCharsets.UTF_8);
     }
 
-    // 每个具体动作都要能被反射按「无参」和「带 JsonObject」两种方式构造出来
+    // 每个具体动作都要能被反射按「无参」和「带 JsonObject」两种方式构造出来，
+    // 并且源码里 super(ActionType.X) 用到的类型必须在 ActionInfo 注册
     @Test
     public void everyActionHasReflectConstructors() throws Exception {
+        String actionInfo = read("src/main/java/top/bogey/touch_tool/bean/action/ActionInfo.java");
+        Matcher typeMatcher = TYPE_CONSTANT.matcher(read("src/main/java/top/bogey/touch_tool/bean/action/ActionType.java"));
+        Set<String> knownTypes = new TreeSet<>();
+        while (typeMatcher.find()) knownTypes.add(typeMatcher.group(1));
+
         Path root = moduleFile("src/main/java/top/bogey/touch_tool/bean/action");
         List<Path> sources;
         try (Stream<Path> stream = Files.walk(root)) {
@@ -61,6 +69,7 @@ public class ActionContractTest {
         assertTrue("没有找到动作源码", sources.size() > 0);
 
         List<String> problems = new ArrayList<>();
+        Set<String> declaredTypes = new TreeSet<>();
         int checked = 0;
 
         for (Path source : sources) {
@@ -82,24 +91,34 @@ public class ActionContractTest {
             if (NON_CARD_ACTIONS.contains(className)) continue;
 
             checked++;
-            Constructor<?> noArg;
-            Constructor<?> jsonArg;
-            try {
-                noArg = clazz.getConstructor();
-            } catch (NoSuchMethodException e) {
-                noArg = null;
+            if (!hasConstructor(clazz, null)) problems.add(className + " 缺少无参构造器");
+            if (!hasConstructor(clazz, JsonObject.class)) problems.add(className + " 缺少 (JsonObject) 构造器");
+
+            // 动作声明自己的类型：super(ActionType.X)
+            Matcher superMatcher = SUPER_TYPE.matcher(text);
+            if (superMatcher.find()) {
+                String type = superMatcher.group(1);
+                declaredTypes.add(type);
+                if (!knownTypes.contains(type)) problems.add(className + " 使用了不存在的 ActionType." + type);
+                else if (!actionInfo.contains("ActionType." + type)) problems.add(className + " 的类型 " + type + " 没有在 ActionInfo 注册");
+            } else {
+                problems.add(className + " 源码里没有 super(ActionType.X)");
             }
-            try {
-                jsonArg = clazz.getConstructor(JsonObject.class);
-            } catch (NoSuchMethodException e) {
-                jsonArg = null;
-            }
-            if (noArg == null) problems.add(className + " 缺少无参构造器");
-            if (jsonArg == null) problems.add(className + " 缺少 (JsonObject) 构造器");
         }
 
         assertTrue("没有检查到任何具体动作", checked > 0);
-        assertTrue("动作构造器契约不满足：\n" + String.join("\n", problems), problems.isEmpty());
+        assertTrue("动作契约不满足：\n" + String.join("\n", problems), problems.isEmpty());
+        assertTrue("解析到的动作类型太少：" + declaredTypes.size(), declaredTypes.size() > 100);
+    }
+
+    private static boolean hasConstructor(Class<?> clazz, Class<?> parameter) {
+        try {
+            if (parameter == null) clazz.getConstructor();
+            else clazz.getConstructor(parameter);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     // 枚举里每个动作类型都必须在 ActionInfo 里注册，否则卡片选择器里会看不到

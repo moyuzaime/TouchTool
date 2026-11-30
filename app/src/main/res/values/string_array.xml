@@ -113,6 +113,17 @@
         <item>向上</item>
     </string-array>
 
+    <!-- 颜色距离算法：与 ColorDistanceUtil 的 TYPE_* 序号逐位对应 -->
+    <string-array name="color_distance_type">
+        <item>完全相同</item>
+        <item>通道差值</item>
+        <item>RGB 距离</item>
+        <item>RGB 加权</item>
+        <item>色相</item>
+        <item>色相+饱和度</item>
+        <item>OkLab 感知</item>
+    </string-array>
+
     <string-array name="string_encode_type">
         <item>URL</item>
         <item>Base64</item>

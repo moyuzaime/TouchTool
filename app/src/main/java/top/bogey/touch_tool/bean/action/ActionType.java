@@ -164,7 +164,8 @@ public enum ActionType {
     STRING_ENCODE,
     STRING_DECODE,
     STRING_ENCRYPT,
-    CRYPTO,    STRING_TO_SINGLE_SELECT,
+    CRYPTO,
+    STRING_TO_SINGLE_SELECT,
     READ_SCREEN_TEXT,
 
     // 条件

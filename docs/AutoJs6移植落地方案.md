@@ -540,6 +540,7 @@
 | B12 Tasker/Locale 插件 | 已实现,待真机验证 | `service/TaskerPluginReceiver`、`ui/shortcut/TaskerPluginEditActivity`、manifest |
 | C9 触发器事件稀释 | 已实现,待真机验证 | `TaskInfoSummary`（电量/网络/通知 300ms 合并） |
 | C8 加密任务包 | 已实现,待真机验证 | `utils/TaskPackageCipher`、导出对话框开关、导入口令流程 |
+| A8 颜色距离算法集 | 已实现（方案未排期,本轮补做）,待真机验证 | `utils/ColorDistanceUtil`、`ColorEqualAction` 距离算法针脚 |
 
 ### Phase 5（P3,未立项）
 

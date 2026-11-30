@@ -1066,6 +1066,23 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 验证：`TaskPackageCipherTest` 6 项覆盖往返、同明文不同密文、错口令、篡改检测、明文识别、后缀。
 - 待真机验证：真机导出 `.ttp` 后在另一台设备/关闭开关状态导入成功；错口令不崩溃。
 
+## 111. 颜色距离算法集（AutoJs6 移植 A8）
+
+- 位置：`utils/ColorDistanceUtil.java`、`ColorEqualAction`、`R.array.color_distance_type`。
+- 算法：七种距离统一「距离 ≤ 阈值（0–255）」语义——完全相同（equal）、通道最大差（diff）、RGB 均方差（rgb）、人眼加权 2:4:3（rgb+）、色相角差（h，灰阶退回通道差）、色相+饱和度加权（hs）、OkLab 感知距离（oklab，按 sRGB 色域上界归一化）。OkLab 的 sRGB→线性光走 256 项 LUT，纯 Java 实现（自带 HSV/OkLab 换算，不依赖 `android.graphics.Color`）。
+- 卡片：`颜色比较` 新增「距离算法」针脚（默认「通道差值」，与旧版逐通道比较等价，仅边界由 `<` 变 `≤`）；阈值针脚沿用原「RGB偏移」（默认 5）。
+- 说明：方案里 A8 有条目定义但没排进任何一期，本轮补做。
+- 验证：`ColorDistanceUtilTest` 9 项覆盖各算法边界、阈值边界与灰阶回退。
+- 待真机验证：取色对比各算法结果、OkLab 在相近色上的区分度。
+
+## 112. 契约测试补强与快捷方式改名同步
+
+- 位置：`ActionContractTest`、`TaskPageItemRecyclerViewAdapter`、`ActionType`。
+- 契约测试补强：除构造器与 `ActionInfo` 注册外，再校验每个动作源码里的 `super(ActionType.X)`——类型必须存在且已注册；第一次运行就发现 `CRYPTO` 与 `STRING_TO_SINGLE_SELECT` 被挤在同一行，后者对按行扫描的脚本不可见（枚举本身有效），已恢复为每行一个常量。
+- 快捷方式改名：任务重命名后调用 `ShortcutUtil.updateLabel` 同步桌面快捷方式的短/长标签（此前只有删除时失效）。
+- 验证：`ActionContractTest` 4 项通过（共 52 项单测）。
+
+
 
 
 

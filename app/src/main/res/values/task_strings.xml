@@ -786,6 +786,7 @@
     <string name="color_equal_action">颜色比较</string>
     <string name="color_equal_action_desc">判断两个颜色是否相似</string>
     <string name="color_equal_action_offset">RGB偏移</string>
+    <string name="color_equal_action_distance">距离算法</string>
 
     <string name="touch_color_action">点击颜色</string>
     <string name="touch_color_action_desc">点击指定颜色</string>
