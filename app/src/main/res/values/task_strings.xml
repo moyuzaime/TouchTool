@@ -244,6 +244,48 @@
     <string name="sensor_watch_action_values">采样值</string>
     <string name="sensor_watch_action_accuracy">精度</string>
     <string name="sensor_watch_action_error">传感器监听失败：%1$s</string>
+
+    <!-- 组合条件查找 / 等待控件 / 滚动容器 -->
+    <string name="find_node_filter_text">文本（正则）</string>
+    <string name="find_node_filter_desc">描述（正则）</string>
+    <string name="find_node_filter_id">ID（正则）</string>
+    <string name="find_node_filter_class">类名（正则）</string>
+    <string name="find_node_filter_flags">要求的状态</string>
+    <string name="find_node_filter_depth_min">最小深度（-1 不限）</string>
+    <string name="find_node_filter_depth_max">最大深度（-1 不限）</string>
+    <string name="find_node_filter_child_count">最少子控件数</string>
+    <string name="find_node_filter_order">搜索顺序</string>
+    <string name="find_node_filter_limit">结果数量上限</string>
+    <string name="find_node_scroll_find">先滚动查找</string>
+    <string name="find_node_scroll_direction">滚动方向</string>
+    <string name="find_node_scroll_times">最多滚动次数</string>
+
+    <string name="wait_node_action">等待控件</string>
+    <string name="wait_node_action_desc">等待控件出现、消失或界面稳定，超时走「未达成」；条件留空时按界面整体判断</string>
+    <string name="wait_node_action_mode">等待模式</string>
+    <string name="wait_node_action_timeout">超时（秒）</string>
+    <string name="wait_node_action_interval">检查间隔（毫秒）</string>
+    <string name="wait_node_action_result">已达成</string>
+
+    <string name="scroll_action">滚动容器</string>
+    <string name="scroll_action_desc">在可滚动容器内按次数滚动，或一直滚到内容不再变化</string>
+    <string name="scroll_action_container">容器（留空自动查找）</string>
+    <string name="scroll_action_direction">方向</string>
+    <string name="scroll_action_count">滚动次数（0 为滚到底）</string>
+    <string name="scroll_action_interval">间隔（毫秒）</string>
+    <string name="scroll_action_result">已滚动</string>
+    <string name="scroll_action_failed">没有可滚动的容器，滚动未执行</string>
+
+    <string name="image_action_pyramid">金字塔加速</string>
+
+    <string name="find_multi_colors_action">多点找色</string>
+    <string name="find_multi_colors_action_desc">首色 + 偏移点阵逐个校验，命中整组颜色才算找到</string>
+    <string name="find_multi_colors_action_pattern">点阵（首行颜色，之后每行 横偏移,纵偏移,颜色）</string>
+    <string name="find_multi_colors_action_threshold">颜色容差（0-255）</string>
+    <string name="find_multi_colors_action_all">查找全部</string>
+    <string name="find_multi_colors_action_results">匹配区域</string>
+    <string name="find_multi_colors_action_count">匹配数量</string>
+    <string name="find_multi_colors_action_invalid">点阵或图片无效：点阵首行是颜色，之后每行「横偏移,纵偏移,颜色」</string>
     <string name="execute_shell_action_output">输出</string>
     <string name="execute_shell_action_else">未达成</string>
 

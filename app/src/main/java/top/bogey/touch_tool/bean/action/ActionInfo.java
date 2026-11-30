@@ -30,6 +30,7 @@ import top.bogey.touch_tool.bean.action.image.ColorEqualAction;
 import top.bogey.touch_tool.bean.action.image.CreateQRCodeAction;
 import top.bogey.touch_tool.bean.action.image.CropImageAction;
 import top.bogey.touch_tool.bean.action.image.FindColorsAction;
+import top.bogey.touch_tool.bean.action.image.FindMultiColorsAction;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.FindImagesAction;
 import top.bogey.touch_tool.bean.action.image.GetColorAction;
@@ -69,6 +70,7 @@ import top.bogey.touch_tool.bean.action.logic.RandomExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.SwitchAction;
 import top.bogey.touch_tool.bean.action.logic.WaitConditionAction;
+import top.bogey.touch_tool.bean.action.logic.WaitNodeAction;
 import top.bogey.touch_tool.bean.action.logic.WhileLoopAction;
 import top.bogey.touch_tool.bean.action.map.MakeMapAction;
 import top.bogey.touch_tool.bean.action.map.MapAppendAction;
@@ -94,6 +96,7 @@ import top.bogey.touch_tool.bean.action.node.GetWindowsAction;
 import top.bogey.touch_tool.bean.action.node.IsNodeExistAction;
 import top.bogey.touch_tool.bean.action.node.NodeTouchAction;
 import top.bogey.touch_tool.bean.action.node.PickNodeAction;
+import top.bogey.touch_tool.bean.action.node.ScrollContainerAction;
 import top.bogey.touch_tool.bean.action.node.TouchNodeFindAction;
 import top.bogey.touch_tool.bean.action.node.GetViewTextAction;
 import top.bogey.touch_tool.bean.action.node.ExportUiTreeAction;
@@ -282,6 +285,7 @@ public class ActionInfo {
     // 逻辑动作
     private final static ActionInfo IF_LOGIC_INFO = new ActionInfo(ActionType.IF_LOGIC, IfConditionAction.class, R.drawable.icon_graph_1, R.string.if_action, R.string.if_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_IF_LOGIC_INFO = new ActionInfo(ActionType.WAIT_IF_LOGIC, WaitConditionAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_if_action, R.string.wait_if_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WAIT_NODE_INFO = new ActionInfo(ActionType.WAIT_NODE, WaitNodeAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_node_action, R.string.wait_node_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SWITCH_LOGIC_INFO = new ActionInfo(ActionType.SWITCH_LOGIC, SwitchAction.class, R.drawable.icon_live_help, R.string.switch_action, R.string.switch_action_desc, 0, DynamicPinsActionCard.class);
     private final static ActionInfo CHOICE_LOGIC_INFO = new ActionInfo(ActionType.CHOICE_LOGIC, ChoiceExecuteAction.class, R.drawable.icon_person_check, R.string.choice_action, R.string.choice_action_desc, 0, DynamicPinsActionCard.class);
     private final static ActionInfo LIST_CHOICE_LOGIC_INFO = new ActionInfo(ActionType.LIST_CHOICE, ListChoiceAction.class, R.drawable.icon_data_array, R.string.list_choice_action, R.string.list_choice_action_desc, 0, NormalActionCard.class);
@@ -423,6 +427,7 @@ public class ActionInfo {
     private final static ActionInfo EDITTEXT_INPUT_INFO = new ActionInfo(ActionType.EDITTEXT_INPUT, EditTextInputAction.class, R.drawable.icon_edit, R.string.edit_text_input_action, R.string.edit_text_input_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo EDITTEXT_PASTE_INFO = new ActionInfo(ActionType.EDITTEXT_PASTE, EditTextPasteAction.class, R.drawable.icon_content_paste, R.string.edit_text_paste_action, R.string.edit_text_paste_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo PICK_NODE_INFO = new ActionInfo(ActionType.PICK_NODE, PickNodeAction.class, R.drawable.icon_widgets, R.string.pick_node_action, R.string.pick_node_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SCROLL_CONTAINER_INFO = new ActionInfo(ActionType.SCROLL_CONTAINER, ScrollContainerAction.class, R.drawable.icon_swap_horiz, R.string.scroll_action, R.string.scroll_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TOUCH_NODE_FIND_INFO = new ActionInfo(ActionType.TOUCH_NODE_FIND, TouchNodeFindAction.class, R.drawable.icon_touch_app, R.string.touch_node_find_action, R.string.touch_node_find_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_VIEW_TEXT_INFO = new ActionInfo(ActionType.GET_VIEW_TEXT, GetViewTextAction.class, R.drawable.icon_widgets, R.string.get_view_text_action, R.string.get_view_text_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo EXPORT_UI_TREE_INFO = new ActionInfo(ActionType.EXPORT_UI_TREE, ExportUiTreeAction.class, R.drawable.icon_widgets, R.string.export_ui_tree_action, R.string.export_ui_tree_action_desc, 0, NormalActionCard.class);
@@ -445,6 +450,7 @@ public class ActionInfo {
 
     private final static ActionInfo GET_COLOR_INFO = new ActionInfo(ActionType.GET_COLOR, GetColorAction.class, R.drawable.icon_palette, R.string.get_color_action, R.string.get_color_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo FIND_COLORS_INFO = new ActionInfo(ActionType.FIND_COLORS, FindColorsAction.class, R.drawable.icon_visibility, R.string.find_colors_action, R.string.find_colors_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo FIND_MULTI_COLORS_INFO = new ActionInfo(ActionType.FIND_MULTI_COLORS, FindMultiColorsAction.class, R.drawable.icon_palette, R.string.find_multi_colors_action, R.string.find_multi_colors_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo IS_COLOR_EXIST_INFO = new ActionInfo(ActionType.IS_COLOR_EXIST, IsColorExistAction.class, R.drawable.icon_check, R.string.is_color_exist_action, R.string.is_color_exist_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo COLOR_EQUAL_INFO = new ActionInfo(ActionType.COLOR_EQUAL, ColorEqualAction.class, R.drawable.icon_equal, R.string.color_equal_action, R.string.color_equal_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TOUCH_COLOR_INFO = new ActionInfo(ActionType.TOUCH_COLOR, TouchColorAction.class, R.drawable.icon_touch_app, R.string.touch_color_action, R.string.touch_color_action_desc, 0, NormalActionCard.class);
@@ -559,6 +565,7 @@ public class ActionInfo {
 
             case IF_LOGIC -> IF_LOGIC_INFO;
             case WAIT_IF_LOGIC -> WAIT_IF_LOGIC_INFO;
+            case WAIT_NODE -> WAIT_NODE_INFO;
             case SWITCH_LOGIC -> SWITCH_LOGIC_INFO;
             case CHOICE_LOGIC -> CHOICE_LOGIC_INFO;
             case LIST_CHOICE -> LIST_CHOICE_LOGIC_INFO;
@@ -694,6 +701,7 @@ public class ActionInfo {
             case EDITTEXT_INPUT -> EDITTEXT_INPUT_INFO;
             case EDITTEXT_PASTE -> EDITTEXT_PASTE_INFO;
             case PICK_NODE -> PICK_NODE_INFO;
+            case SCROLL_CONTAINER -> SCROLL_CONTAINER_INFO;
             case TOUCH_NODE_FIND -> TOUCH_NODE_FIND_INFO;
             case GET_VIEW_TEXT -> GET_VIEW_TEXT_INFO;
             case EXPORT_UI_TREE -> EXPORT_UI_TREE_INFO;
@@ -716,6 +724,7 @@ public class ActionInfo {
 
             case GET_COLOR -> GET_COLOR_INFO;
             case FIND_COLORS -> FIND_COLORS_INFO;
+            case FIND_MULTI_COLORS -> FIND_MULTI_COLORS_INFO;
             case IS_COLOR_EXIST -> IS_COLOR_EXIST_INFO;
             case COLOR_EQUAL -> COLOR_EQUAL_INFO;
             case TOUCH_COLOR -> TOUCH_COLOR_INFO;

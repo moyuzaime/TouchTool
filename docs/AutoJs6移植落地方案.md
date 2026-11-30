@@ -517,6 +517,35 @@
 | C4 OCR 参数面 | 已实现,待真机验证 | `OcrModelConfig`、`native-lib.cpp`、`OcrParamsDialog` |
 | C10 输入结果校验 | 已实现,待真机验证 | `EditTextInputAction`（「校验输入结果」针脚） |
 
+### Phase 3（首轮已完成）
+
+| 条目 | 状态 | 落地位置 |
+|---|---|---|
+| B4 组合条件选择器（+A7 快路径） | 已实现,待真机验证 | `utils/tree/{NodeFilter,NodeFilters,NodeSearchUtil}`、`FindNodeAction`（组合条件类型） |
+| B8 命中校验与节点刷新 | 已实现,待真机验证 | `NodeInfo.isStale/materializedChildren`、`NodeSearchUtil.findFirstVerified` |
+| B5 阻塞等待 | 已实现,待真机验证 | `logic/WaitNodeAction`、`NodeSearchUtil.fingerprint` |
+| B7 容器滚动/滚动查找 | 已实现,待真机验证 | `utils/tree/ScrollerUtil`、`node/ScrollContainerAction`、`FindNodeAction`「先滚动查找」 |
+| B9 服务自愈控制器 | 已实现,待真机验证 | `service/A11yServiceController`、`onUnbind`、`AppUtil.restartAccessibilityService` |
+| B10 金字塔匹配（native 第二轮） | 已实现,待真机验证 | `native-lib.cpp`、`DisplayUtil.matchAllTemplatePyramid`、找图卡「金字塔加速」 |
+| B11 多点找色（native 第二轮） | 已实现,待真机验证 | `native-lib.cpp`、`utils/image/ColorPatternUtil`、`image/FindMultiColorsAction` |
+
+### Phase 4（首轮已完成）
+
+| 条目 | 状态 | 落地位置 |
+|---|---|---|
+| B15 设置键注册表（三步） | 已实现 | `bean/save/setting/SettingKeys`、`SettingSaver` 全部改用常量、`SettingGuardTest` |
+| C1 契约一致性测试 | 已实现（附带删除 3 个无引用枚举值） | `app/src/test/.../bean/action/ActionContractTest` |
+| B13 MCP 端点（+C3 限额） | 已实现,待真机验证 | `service/McpEndpoint`、`utils/mcp/McpToolRegistry`、`HttpServerService` `/mcp` |
+| B14 动态快捷方式 | 已实现,待真机验证 | `utils/ShortcutUtil`、`ui/shortcut/{ShortcutRunActivity,TaskPickerDialog}`、任务页菜单 |
+| B12 Tasker/Locale 插件 | 已实现,待真机验证 | `service/TaskerPluginReceiver`、`ui/shortcut/TaskerPluginEditActivity`、manifest |
+| C9 触发器事件稀释 | 已实现,待真机验证 | `TaskInfoSummary`（电量/网络/通知 300ms 合并） |
+| C8 加密任务包 | 已实现,待真机验证 | `utils/TaskPackageCipher`、导出对话框开关、导入口令流程 |
+
+### Phase 5（P3,未立项）
+
+按方案「立项后单独排期」执行:C6 执行注册表、C2 Rhino 脚本、C5 STT、C7 定时调度、C11 智能主题仍未动工,
+C2 需要先过脚本沙箱安全评审。C8 加密任务包成本最低,已随 Phase 4 一并落地。
+
 ### 实施备注（Phase 1/2 与方案的偏差）
 
 - **A2/A9 依赖**：新增 `net.lingala.zip4j` 与 `com.google.mlkit:barcode-scanning`（bundled），APK 由约 25MB 增至 34.5MB（仅 arm64-v8a）。

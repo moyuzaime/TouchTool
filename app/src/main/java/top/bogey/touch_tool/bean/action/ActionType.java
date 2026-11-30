@@ -47,6 +47,7 @@ public enum ActionType {
     SEQUENCE_LOGIC,
     RANDOM_LOGIC,
     PARALLEL_LOGIC,
+    WAIT_NODE,
 
     // 通用任务
     DELAY,
@@ -160,12 +161,10 @@ public enum ActionType {
     FIND_OCR_TEXT,
     IS_OCR_TEXT_EXIST,
     PARSE_JSON,
-    TO_JSON,
     STRING_ENCODE,
     STRING_DECODE,
     STRING_ENCRYPT,
-    CRYPTO,
-    STRING_TO_SINGLE_SELECT,
+    CRYPTO,    STRING_TO_SINGLE_SELECT,
     READ_SCREEN_TEXT,
 
     // 条件
@@ -185,6 +184,7 @@ public enum ActionType {
     EDITTEXT_INPUT,
     EDITTEXT_PASTE,
     PICK_NODE,
+    SCROLL_CONTAINER,
 
     TOUCH_NODE_FIND,
     GET_VIEW_TEXT,
@@ -208,6 +208,7 @@ public enum ActionType {
     // 颜色
     GET_COLOR,
     FIND_COLORS,
+    FIND_MULTI_COLORS,
     IS_COLOR_EXIST,
     COLOR_EQUAL,
     TOUCH_COLOR,
@@ -284,8 +285,4 @@ public enum ActionType {
 
     // 压缩包
     ZIP_ARCHIVE,
-
-    // 变量
-    VAR_SET,
-    VAR_GET,
 }

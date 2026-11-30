@@ -482,6 +482,89 @@ public class DisplayUtil {
 
     public static native List<MatchResult> nativeMatchColor(Bitmap bitmap, int[] color, int similarity);
 
+    // 金字塔匹配：顶层粗搜候选，逐层在 1.5 倍窗口内精化，原分辨率按严格阈值定案
+    public static native List<MatchResult> nativeMatchAllTemplatePyramid(Bitmap bitmap, Bitmap template, int similarity, double[] scales, boolean canny, int maxLevel);
+
+    public static synchronized List<MatchResult> matchAllTemplatePyramid(Bitmap bitmap, Bitmap template, Rect area, int similarity, double[] scales, boolean canny, int maxLevel) {
+        if (bitmap == null || template == null) return null;
+
+        Bitmap srcArgb = ensureArgb8888(bitmap);
+        Bitmap tmplArgb = ensureArgb8888(template);
+        if (srcArgb == null || tmplArgb == null) {
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
+            return null;
+        }
+
+        Bitmap clip = null;
+        try {
+            Bitmap src = srcArgb;
+            Rect clipArea = area == null ? new Rect() : area;
+            if (!clipArea.isEmpty()) {
+                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
+                if (clip == null) return null;
+                src = clip;
+            }
+
+            List<MatchResult> matchResults = nativeMatchAllTemplatePyramid(src, tmplArgb, similarity, scales, canny, maxLevel);
+            if (matchResults == null || matchResults.isEmpty()) return null;
+
+            matchResults.sort(Comparator.comparingDouble(result -> result.value));
+            List<MatchResult> resultList = new ArrayList<>();
+            for (int i = matchResults.size() - 1; i >= 0; i--) {
+                MatchResult result = matchResults.get(i);
+                result.area.offset(clipArea.left, clipArea.top);
+                resultList.add(result);
+            }
+            return resultList;
+        } finally {
+            if (clip != null) clip.recycle();
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
+        }
+    }
+
+    // 金字塔单点匹配：取全部命中里分数最高的一处
+    public static MatchResult matchTemplateResultPyramid(Bitmap bitmap, Bitmap template, Rect area, int similarity, double[] scales, boolean canny, int maxLevel) {
+        List<MatchResult> results = matchAllTemplatePyramid(bitmap, template, area, similarity, scales, canny, maxLevel);
+        if (results == null || results.isEmpty()) return null;
+        return results.get(0);
+    }
+
+    // 多点找色：colors[0] 为首色，offsets 为各点相对首色的 dx,dy 对
+    public static native List<MatchResult> nativeFindMultiColors(Bitmap bitmap, int[] colors, int[] offsets, int threshold, int limit);
+
+    public static synchronized List<Rect> matchMultiColors(Bitmap bitmap, int[] colors, int[] offsets, int threshold, Rect area, int limit) {
+        if (bitmap == null || colors == null || colors.length == 0) return null;
+
+        Bitmap srcArgb = ensureArgb8888(bitmap);
+        if (srcArgb == null) return null;
+
+        Bitmap clip = null;
+        try {
+            Bitmap src = srcArgb;
+            Rect clipArea = area == null ? new Rect() : area;
+            if (!clipArea.isEmpty()) {
+                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
+                if (clip == null) return null;
+                src = clip;
+            }
+
+            List<MatchResult> matchResults = nativeFindMultiColors(src, colors, offsets == null ? new int[0] : offsets, threshold, limit);
+            if (matchResults == null || matchResults.isEmpty()) return null;
+
+            List<Rect> rectList = new ArrayList<>();
+            for (MatchResult result : matchResults) {
+                result.area.offset(clipArea.left, clipArea.top);
+                rectList.add(result.area);
+            }
+            return rectList;
+        } finally {
+            if (clip != null) clip.recycle();
+            recycleExtra(bitmap, srcArgb);
+        }
+    }
+
     public static synchronized List<Rect> matchColor(Bitmap bitmap, int color, Rect area, int similarity) {
         if (bitmap == null) return null;
         if (area == null) area = new Rect();

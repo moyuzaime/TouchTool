@@ -25,7 +25,13 @@
 
 - **针脚插入位置**：`reAddPin` 只把待恢复列表的**队首**与新针脚比类型，不同类就保留队首、给新针脚默认值，所以插入新针脚只要与当时的队首不同类，后面的针脚仍按序恢复；反过来，把同类针脚插在已有同类针脚之前会抢占对方的值。改针脚类型（如 `PinSingleSelect` → `PinMultiSelect`）会让该针脚与后续同类针脚一起丢值，宁可新增针脚也不要改类型。
 
-- **文档基线**：`CHANGES.zh.md` 与 `README.md` 有 SHA-256 基线 `tools/docs/doc_baseline.json`，改动文档后必须 `./gradlew.bat recordDocs`（或 `python tools/docs/docgen.py --record-sync`）重录，否则 `checkDocs` 报「内容与基线不一致」。校验脚本只用 Python 标准库，`--stats` 看规模。
+- **无障碍服务组件名**：清单里声明的无障碍服务只有 `com.google.android.accessibility.selecttospeak.SelectToSpeakService`（`MainAccessibilityService` 是它的基类，不单独声明）。写 `ENABLED_ACCESSIBILITY_SERVICES`、判断「本服务是否启用」都必须用这个组件名；`A11yServiceController` 优先从当前启用列表里取属于本应用的项、取不到才退回该组件名，写进未声明的组件不会生效。
+
+- **设置键与动作契约**：设置键在 `bean/save/setting/SettingKeys` 登记，`SettingSaver` 只用常量；`SettingGuardTest` 会拦裸键、两套设置布局 id 不一致、`ActionGroupType` 与 `R.array.action_group` 数量不一致。新增动作必须同时有无参构造器与 `(JsonObject)` 构造器并在 `ActionInfo` 注册，`ActionContractTest` 会拦下；非卡片动作（并行分支 `InnerStartAction`、三个变量动作）在测试里显式豁免。
+
+- **MCP 端点**：`/mcp` 随 HTTP 服务器端口提供（即某个带「HTTP 服务器」触发器的任务运行期间），只接受 POST；工具=每个「手动执行」任务（`task_<任务id 去横线>`），`tools/call` 只回「已启动」不等任务结束；并发上限 4、每客户端每分钟 120 次、请求体沿用 1MB 上限。
+
+- **触发器去抖**：电量/网络/通知三类触发器在 `TaskInfoSummary.tryStartActions` 里做 300ms 合并，同类事件的密集上报只触发一次；其它触发器不去抖。
 
 - **Shell 会话协议**：`CommandShellSession` 把每条命令包成 `sh -c '<cmd>' </dev/null &` 再 `wait`，以便拿到子进程 pid 和按超时清理；命令里的 `export`/`cd` 不会回写会话，执行环境与「在持久 shell 里直接敲」有差别。超时后经独立 root/shizuku 通道执行杀树脚本并把会话作废，下一次调用自动重开。
 

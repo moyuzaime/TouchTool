@@ -52,6 +52,7 @@ public class ActionMap {
                     ActionType.PARALLEL_LOGIC,
                     ActionType.SWITCH_LOGIC,
                     ActionType.CHOICE_LOGIC,
+                    ActionType.WAIT_NODE,
                     ActionType.SELECTION_DIALOG
             ));
 
@@ -221,6 +222,7 @@ public class ActionMap {
                     ActionType.EDITTEXT_INPUT,
                     ActionType.EDITTEXT_PASTE,
                     ActionType.PICK_NODE,
+                    ActionType.SCROLL_CONTAINER,
                     ActionType.GET_VIEW_TEXT,
                     ActionType.EXPORT_UI_TREE
             ));
@@ -246,6 +248,7 @@ public class ActionMap {
             case COLOR -> list.addAll(Arrays.asList(
                     ActionType.GET_COLOR,
                     ActionType.FIND_COLORS,
+                    ActionType.FIND_MULTI_COLORS,
                     ActionType.IS_COLOR_EXIST,
                     ActionType.COLOR_EQUAL,
                     ActionType.TOUCH_COLOR

@@ -7,4 +7,9 @@
         android:icon="@drawable/menu_clean"
         android:title="@string/task_import"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/makeShortcut"
+        android:title="@string/make_shortcut"
+        app:showAsAction="never" />
 </menu>

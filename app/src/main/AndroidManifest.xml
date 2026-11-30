@@ -122,6 +122,29 @@
             android:launchMode="singleTask"
             android:taskAffinity="ui.FloatViewActivity" />
 
+        <!-- 桌面快捷方式执行入口：由 Launcher 直接启动，必须导出 -->
+        <activity
+            android:name=".ui.shortcut.ShortcutRunActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="ui.ShortcutRunActivity"
+            android:theme="@style/Theme.TouchTool.Transparent" />
+
+        <!-- Tasker/Locale 插件配置页：按插件协议响应 EDIT_SETTING -->
+        <activity
+            android:name=".ui.shortcut.TaskerPluginEditActivity"
+            android:exported="true"
+            android:label="@string/tasker_plugin_name"
+            android:taskAffinity="ui.TaskerPluginEditActivity"
+            android:theme="@style/Theme.TouchTool.DayNight">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".ui.PermissionActivity"
             android:excludeFromRecents="true"
@@ -287,6 +310,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/task_widget_info" />
+        </receiver>
+
+        <!-- Tasker/Locale 插件触发入口：按插件协议接收 FIRE_SETTING 广播 -->
+        <receiver
+            android:name=".service.TaskerPluginReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
+                <action android:name="com.twofortyfouram.locale.intent.action.QUERY_CONDITION" />
+            </intent-filter>
         </receiver>
 
         <provider

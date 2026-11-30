@@ -156,6 +156,28 @@ public class NodeInfo extends SimpleNodeInfo implements ITreeNodeData {
         return children;
     }
 
+    // 物化索引遍历：实时子节点数可能比缓存列表长（遍历期间控件树会变），越界一律当没有子节点，
+    // 避免 getChildCount 与 getChild(i) 错位导致的跳节点/返回兄弟节点
+    public List<NodeInfo> materializedChildren() {
+        int size = Math.min(getChildCount(), children.size());
+        List<NodeInfo> result = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            NodeInfo child = getChild(i);
+            if (child != null) result.add(child);
+        }
+        return result;
+    }
+
+    // 命中校验：refresh 失败说明控件已从窗口移除，调用方应重新搜索
+    public boolean isStale() {
+        if (node == null) return false;
+        try {
+            return !node.refresh();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     public List<NodeInfo> getCacheChildren() {
         return children;
     }

@@ -600,6 +600,28 @@
     <string name="ocr_params_invalid">请输入大于 0 且不超过 %1$s 的数值</string>
     <string name="ocr_params_saved">OCR 参数已保存</string>
 
+    <!-- MCP 端点 -->
+    <string name="mcp_endpoint_summary">/mcp 已就绪，可调用 %1$d 个手动任务</string>
+
+    <!-- 桌面快捷方式 -->
+    <string name="make_shortcut">创建桌面快捷方式</string>
+    <string name="make_shortcut_tips">已请求创建快捷方式，请在桌面确认</string>
+    <string name="make_shortcut_failed">创建快捷方式失败</string>
+    <string name="shortcut_task_missing">任务已不存在，请重新创建快捷方式</string>
+    <string name="shortcut_service_missing">无障碍服务未开启，任务无法执行</string>
+    <string name="shortcut_no_task">没有可手动执行的任务</string>
+
+    <!-- Tasker 插件 -->
+    <string name="tasker_plugin_name">点击助手任务</string>
+    <string name="tasker_plugin_no_task">未选择任务</string>
+
+    <!-- 加密任务包 -->
+    <string name="task_export_encrypt">加密导出</string>
+    <string name="task_export_encrypt_password">输入导出密码</string>
+    <string name="task_install_password">输入任务包密码</string>
+    <string name="task_export_encrypt_failed">加密任务包导出失败</string>
+    <string name="task_password_error">密码错误或任务包已损坏</string>
+
     <!-- UDP 收发节点 -->
     <string name="udp_send_action">UDP 发送</string>
     <string name="udp_send_action_desc">向指定地址和端口发送一个 UDP 报文</string>

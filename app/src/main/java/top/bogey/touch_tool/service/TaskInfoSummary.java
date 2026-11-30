@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -334,12 +335,32 @@ public class TaskInfoSummary {
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null || !service.isEnabled()) return;
 
+        // 事件稀释：电量/网络这类状态事件会成串上报，窗口内的后续事件合并成一次触发
+        if (DEBOUNCED_TRIGGERS.contains(clazz) && isDebounced(clazz)) return;
+
         for (Task task : TaskSaver.getInstance().getTasks(clazz)) {
             for (Action action : task.getActions(clazz)) {
                 StartAction startAction = (StartAction) action;
                 if (startAction.isEnable() && startAction.ready()) service.runTask(task, startAction);
             }
         }
+    }
+
+    // 需要去抖的触发器类型：短时间内重复上报的事件只触发一次
+    private final static Set<Class<?>> DEBOUNCED_TRIGGERS = Set.of(
+            BatteryStartAction.class,
+            NetworkStartAction.class,
+            NotificationStartAction.class
+    );
+    private final static long TRIGGER_DEBOUNCE_MS = 300;
+    private final Map<Class<?>, Long> triggerTimestamps = new ConcurrentHashMap<>();
+
+    private boolean isDebounced(Class<?> clazz) {
+        long now = System.currentTimeMillis();
+        Long last = triggerTimestamps.get(clazz);
+        if (last != null && now - last < TRIGGER_DEBOUNCE_MS) return true;
+        triggerTimestamps.put(clazz, now);
+        return false;
     }
 
     public void tryStartNotificationActions(Notification notification) {

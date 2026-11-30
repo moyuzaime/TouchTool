@@ -950,4 +950,122 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 验证：`:app:assembleDebug` 通过。
 - 待真机验证：普通输入框输入后校验通过；输入法拦截导致文本不符时走「未达成」；密码框不误判。
 
+## 97. 组合条件节点选择器与 id 快路径（AutoJs6 移植 B4+A7）
+
+- 位置：`utils/tree/NodeFilter.java`、`NodeFilters.java`、`NodeSearchUtil.java`、`FindNodeAction.java`、`NodeInfo.java`。
+- 条件：文本/描述/ID/类名四条正则（写错时退化为包含匹配）+ 区域（节点中心在区域内）+ 状态标志多选（可点击/可长按/可编辑/可用/可见/有焦点/已选中/可勾选/已勾选，要求全部成立）+ 深度范围 + 最少子控件数，按 AND 组合。
+- 搜索：DFS（默认）/BFS 可选，深度与结果数量有上限；根节点也参与匹配；遍历统一走 `NodeInfo.materializedChildren()`（实时子节点数可能比缓存长，越界一律当没有子节点，避免跳节点/返回兄弟节点）。
+- 快路径：ID 正则是简单标识符时先按窗口根 `findAccessibilityNodeInfosByViewId` 查找（仍套用全部过滤条件），命中为空再退回全树遍历，结果与全树一致只是更快。
+- 入口：`查找控件` 类型新增「组合条件」（追加在类型数组末尾，旧任务按字符串匹配不受影响），新针脚全部追加在原有针脚之后，旧任务针脚值照常恢复。
+- 验证：`:app:assembleDebug` 通过；`ColorPatternUtilTest`/`EventEmitterTest` 共 18 项单测通过（节点过滤依赖无障碍树，未做 JVM 单测）。
+- 待真机验证：正则文本 + 可点击 + 区域组合在真实 App 命中；同一条件全树搜索与 id 快路径结果一致；深度/子控件数过滤生效。
+
+## 98. 命中校验与失效重搜（AutoJs6 移植 B8）
+
+- 位置：`NodeInfo.isStale()`、`NodeSearchUtil.findFirstVerified()`、`FindNodeAction` 组合模式。
+- 行为：搜索结果写出前先 `refresh()` 校验，失败说明控件已从窗口移除，重搜一次；重搜仍失败按未命中处理，避免「找到的是上一帧的节点、点击落空」。
+- 验证：`:app:assembleDebug` 通过；组合条件首命中失效会在同一条件上重搜一次（代码路径）。
+- 待真机验证：查找后、动作前节点被移除的场景走失败分支而不是假成功。
+
+## 99. 阻塞式等待控件（AutoJs6 移植 B5）
+
+- 位置：`bean/action/logic/WaitNodeAction.java`、`utils/tree/NodeSearchUtil.fingerprint`。
+- 模式：出现（找到匹配节点）/消失（找不到匹配节点）/界面稳定（整窗内容指纹连续两次一致）；条件与查找控件同一套（文本/描述/ID/类名正则 + 状态 + 区域，留空按界面整体判断）。
+- 行为：按检查间隔轮询、按超时退出，任务被停止时立即中断；输出命中节点（出现模式）、是否达成与「未达成」分支。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：等待弹窗出现后继续、超时走失败分支、停止任务立即中断等待。
+
+## 100. 容器滚动与滚动查找（AutoJs6 移植 B7）
+
+- 位置：`utils/tree/ScrollerUtil.java`、`bean/action/node/ScrollContainerAction.java`、`FindNodeAction` 组合模式的「先滚动查找」。
+- 滚动：优先对可滚动节点发 `ACTION_SCROLL_FORWARD/BACKWARD`（容器自身不可滚动时沿祖先找），失败退回区域内滑动手势（80%→20%，反向相反），手势用 `runGesture` 等结果。
+- 滚到底：连续两次窗口内容指纹一致即认为到底，循环上限 30 次；按次数滚动时每次间隔可配。
+- 滚动查找：组合条件找不到时按方向滚动、每滚一次重搜一遍，最多滚动次数可配。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：列表滚动查找命中、滚到底正确停止；不支持无障碍滚动的控件走手势回退。
+
+## 101. 无障碍服务自愈控制器（AutoJs6 移植 B9）
+
+- 位置：`service/A11yServiceController.java`、`MainAccessibilityService.onUnbind`、`AppUtil.restartAccessibilityService`。
+- 策略：写启用列表按「super user 通道（root 或 Shizuku 的 `settings put secure`）→ 应用 WRITE_SECURE_SETTINGS 直接写」顺序尝试，都不可用时返回失败；强制重启先把自己从启用列表摘掉、等解绑（最多 2 秒）、再写回并等重绑（最多 3 秒），避免「仍启用但未重绑」的假重启；写回失败会恢复原列表，不弄丢用户其它服务；最后仍失败时 `disableSelf()` 让系统重新评估。
+- 自愈触发：`onUnbind` 时若开了设置页「服务掉线时自动重绑」，异步触发一次（400ms 延迟 + 10 秒冷却 + 并发保护），不在解绑回调里同步阻塞。
+- 替换：原 `reconnectSelf()` 写死用 SelectToSpeakService 触发重建，现改为调用控制器；`AppUtil.restartAccessibilityService` 同步改为委托控制器，开机自启/回到前台/设置页重启三个入口一致。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：杀服务进程或系统回收后能自动重连；关闭开关后不自动拉起；仅有 Shizuku 或仅有 WRITE_SECURE_SETTINGS 时各自可用。
+
+## 102. 金字塔模板匹配（AutoJs6 移植 B10）
+
+- 位置：`app/src/main/cpp/native-lib.cpp`（`pyramidMatch`/`refineAtLevel`/`collectPyramidSeeds`）、`DisplayUtil.matchAllTemplatePyramid`、`FindImageAction`/`FindImagesAction` 的「金字塔加速」针脚。
+- 算法：自动选层（源图短边 ≥64、模板短边 ≥2，最多 6 层）；顶层全图粗搜（弱阈值 = 严格阈值 − 0.25）取去重后的候选池（最多 16 个）；逐层把候选映射到更细一层，在 1.5 倍模板窗口内局部重搜；原分辨率用严格阈值定案，跨候选再做一次 NMS。平方差法在顶层先映射成相似度，保证弱阈值剪枝语义一致。
+- 开关：两张找图卡各加一个「金字塔加速」针脚（默认关，追加在针脚末尾），开启时坐标仍是原图像素级。
+- 验证：`:app:assembleDebug` 通过（含 CMake 编译）。
+- 待真机验证：小模板高速档坐标精度提升；耗时相对旧的整体降采样不劣化；相似度阈值行为一致。
+
+## 103. 多点找色（AutoJs6 移植 B11）
+
+- 位置：`app/src/main/cpp/native-lib.cpp`（`nativeFindMultiColors`）、`DisplayUtil.matchMultiColors`、`utils/image/ColorPatternUtil.java`、`bean/action/image/FindMultiColorsAction.java`。
+- 算法：首色 `inRange` 圈出候选；候选超过 4096 时按各偏移做掩码平移预筛（`warpAffine` + `bitwise_and`）缩小候选集；逐候选按点阵逐点校验（通道平均绝对差 ≤ 容差），全部通过才算命中；结果框取整个点阵的外接框，点击/裁剪正好落在图案上。
+- 卡片：点阵用多行文本编辑（首行颜色，之后每行「横偏移,纵偏移,颜色」，支持 `#RRGGBB`/`RRGGBB`/带 alpha 写法与全角逗号），另有容差、区域、查找全部开关，输出匹配区域列表与数量，无匹配或点阵非法走「未达成」。
+- 验证：`:app:assembleDebug` 通过；`ColorPatternUtilTest` 6 项单测覆盖单色/偏移/负偏移/全角逗号/非法输入。
+- 待真机验证：游戏界面多色点阵定位命中且无偏移误报；容差边界与色值一致。
+
+## 104. 设置键注册表与守卫测试（AutoJs6 移植 B15）
+
+- 位置：`bean/save/setting/SettingKeys.java`、`SettingSaver.java`、`app/src/test/.../SettingGuardTest.java`。
+- 注册表：61 个设置键收敛到 `SettingKeys` 常量，`SettingSaver` 全部改为引用常量，不再有裸键字面量；键名与常量名一致，改键名只改一处。
+- 守卫：`SettingGuardTest` 校验三件事——`SettingSaver` 引用的键都在 `SettingKeys` 登记、`SettingSaver` 里没有裸键、`view_setting.xml` 与 `layout-land/view_setting.xml` 的行 id 集合完全一致；另外校验 `ActionMap.ActionGroupType` 数量与 `R.array.action_group` 条目数一致。
+- 结果：首次运行就拦下两处真实问题（见下一条的枚举清理与分组重复的既有设计）。
+- 验证：`SettingGuardTest` 3 项通过。
+
+## 105. 动作契约一致性测试（AutoJs6 移植 C1）
+
+- 位置：`app/src/test/.../bean/action/ActionContractTest.java`。
+- 校验：遍历 `bean/action` 下所有源文件，`Class.forName(..., false, ...)`（只加载不初始化，避免触发 Android API）找具体动作类，要求同时存在无参构造器与 `(JsonObject)` 构造器；枚举里每个 `ActionType` 都必须在 `ActionInfo` 源码里注册；同一分组内不允许重复类型。
+- 豁免：`InnerStartAction`（并行分支内部动作）与三个变量动作由父动作/变量带参创建，不属于可拖入卡片，显式列在 `NON_CARD_ACTIONS`；`INNER_START` 类型无卡片，列在 `NON_CARD_TYPES`。跨分组重复（点击类卡片同时出现在「点击」和图片/颜色/位置组）是既有设计，不视为错误。
+- 清理：测试同时发现 `TO_JSON`、`VAR_GET`、`VAR_SET` 三个枚举值全仓无引用，已删除（枚举按名字序列化，删值不影响存档）。
+- 验证：4 项测试通过。
+
+## 106. MCP 端点与限额加固（AutoJs6 移植 B13+C3）
+
+- 位置：`service/McpEndpoint.java`、`utils/mcp/McpToolRegistry.java`、`HttpServerService` 的 `/mcp` 路由。
+- 协议：JSON-RPC 2.0 over HTTP，支持 `initialize`（返回 `2024-11-05`、tools 能力与 serverInfo，响应头带 `Mcp-Session-Id`）、`notifications/*`（202 空体）、`ping`、`tools/list`、`tools/call`；解析错误 -32700、非法请求 -32600、未知方法 -32601、参数错误 -32602、内部错误 -32603。
+- 工具映射：每个「手动执行」任务一个工具，名字 `task_<任务id 去横线>`，描述为「标题：描述」，入参 schema 留空对象（暂不映射任务入口变量）；`tools/call` 在主线程调用 `runTask`，返回已启动文案。
+- 限额（C3）：并发上限 4（超出 429/-32000）、单客户端每分钟 120 次（429）、请求体沿用 HTTP 服务的 1MB 上限、单连接 30 秒超时；`McpEndpoint.debugSnapshot()` 可看当前并发。
+- 边界：端点随 HTTP 服务器（HTTP 服务器触发任务运行期间监听其端口）提供，只接受 POST；`tools/call` 只回「已启动」，不等待任务结束。
+- 验证：`McpEndpointTest` 6 项覆盖解析错误、未知方法、通知 202、缺 method、限流 429 与响应体格式。
+- 待真机验证：Claude Desktop 等 MCP 客户端配置本机地址后能列出并调用任务工具。
+
+## 107. 桌面动态快捷方式（AutoJs6 移植 B14）
+
+- 位置：`utils/ShortcutUtil.java`、`ui/shortcut/ShortcutRunActivity.java`、`ui/shortcut/TaskPickerDialog.java`、任务页菜单「创建桌面快捷方式」、manifest。
+- 行为：任务页菜单选「创建桌面快捷方式」→ 选手动任务 → `ShortcutManagerCompat.requestPinShortcut` 请求固定到桌面；快捷方式 id 为 `task_<任务id 去横线>`，图标/短标签取任务标题；点击进入透明执行入口，主线程 `runTask` 后立即结束，任务或服务缺失时 Toast 提示。
+- 失效：任务删除时 `ShortcutUtil.disableForTask` 禁用对应快捷方式并显示「任务已不存在」；`updateLabel` 提供改名同步（当前未挂到改名流程）。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：桌面创建、点击直接运行任务、删除任务后快捷方式失效。
+
+## 108. Tasker/Locale 插件入口（AutoJs6 移植 B12）
+
+- 位置：`service/TaskerPluginReceiver.java`、`ui/shortcut/TaskerPluginEditActivity.java`、manifest。
+- 协议：按 Locale 插件协议直接实现常量（未引入插件 SDK）——配置页响应 `EDIT_SETTING`，选任务后回传 `EXTRA_BUNDLE`（内含任务 id）与 `EXTRA_STRING_BLURB`；触发入口接收 `FIRE_SETTING` 广播并按任务 id 启动任务；`QUERY_CONDITION` 统一回「不满足」（本插件只提供动作不提供条件）。
+- 安全说明：接收器必须 `exported="true"` 才能被 Tasker 广播，任何应用都可以发这个广播触发已配置的手动任务；只影响用户显式配置过的手动任务。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：Tasker 插件列表可见「点击助手任务」、配置后触发执行、Tasker 各版本触发差异。
+
+## 109. 触发器事件稀释（AutoJs6 移植 C9）
+
+- 位置：`service/TaskInfoSummary.java`。
+- 行为：电量、网络、通知三类触发器会成串上报（状态抖动、通知刷新），同一类事件 300ms 内的后续上报合并成一次，避免同一任务被连开多份；其它触发器不受影响。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：快速切换 Wi-Fi/移动网络、通知连续刷新时只触发一次；原本就该连续触发的事件类型行为不变。
+
+## 110. 加密任务包（AutoJs6 移植 C8）
+
+- 位置：`utils/TaskPackageCipher.java`、`ExportTaskDialog`（导出对话框新增「加密导出」开关）、`ImportTaskDialog`（识别加密包并要求口令）、`AppUtil.showPasswordDialog`。
+- 格式：8 字节魔数 `TTENC001` + 16 字节随机盐 + 12 字节 IV + AES-256-GCM 密文（口令经 PBKDF2-HMAC-SHA256、2 万次迭代派生成密钥）；文件后缀 `.ttp`。
+- 行为：勾选「加密导出」后导出/保存都会先要口令；导入时按魔数识别，要口令解密，口令错或文件被改过（GCM 校验失败）提示「密码错误或任务包已损坏」。安全等级为混淆级，只防随手改任务代码，不防有意破解。
+- 验证：`TaskPackageCipherTest` 6 项覆盖往返、同明文不同密文、错口令、篡改检测、明文识别、后缀。
+- 待真机验证：真机导出 `.ttp` 后在另一台设备/关闭开关状态导入成功；错口令不崩溃。
+
+
+
 

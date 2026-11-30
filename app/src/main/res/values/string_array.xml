@@ -81,6 +81,36 @@
         <item>全部控件</item>
         <item>可点击控件</item>
         <item>可编辑控件</item>
+        <item>组合条件</item>
+    </string-array>
+
+    <!-- 组合条件的状态标志：与 NodeFilters.FLAG_* 序号逐位对应 -->
+    <string-array name="node_filter_flags">
+        <item>可点击</item>
+        <item>可长按</item>
+        <item>可编辑</item>
+        <item>可用</item>
+        <item>可见</item>
+        <item>有焦点</item>
+        <item>已选中</item>
+        <item>可勾选</item>
+        <item>已勾选</item>
+    </string-array>
+
+    <string-array name="node_search_order">
+        <item>深度优先</item>
+        <item>广度优先</item>
+    </string-array>
+
+    <string-array name="node_wait_mode">
+        <item>出现</item>
+        <item>消失</item>
+        <item>界面稳定</item>
+    </string-array>
+
+    <string-array name="scroll_direction">
+        <item>向下</item>
+        <item>向上</item>
     </string-array>
 
     <string-array name="string_encode_type">

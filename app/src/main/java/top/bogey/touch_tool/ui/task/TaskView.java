@@ -11,6 +11,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -43,9 +44,11 @@ import top.bogey.touch_tool.utils.AnimUtil;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionItemRecyclerViewAdapter;
 import top.bogey.touch_tool.ui.custom.dialog.EditTaskDialog;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
+import top.bogey.touch_tool.ui.shortcut.TaskPickerDialog;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.ShortcutUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
@@ -71,6 +74,15 @@ public class TaskView extends Fragment implements TaskSaveListener {
             if (menuItem.getItemId() == R.id.cleanSearch) {
                 binding.searchBar.setText("");
                 resetTags();
+            } else if (menuItem.getItemId() == R.id.makeShortcut) {
+                // 桌面快捷方式：先从手动任务里选一个再请求固定
+                TaskPickerDialog.show(requireContext(), getString(R.string.make_shortcut), task -> {
+                    if (ShortcutUtil.requestPin(requireContext(), task)) {
+                        Toast.makeText(requireContext(), R.string.make_shortcut_tips, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(requireContext(), R.string.make_shortcut_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
             return false;
         }
@@ -176,6 +188,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
                         .setNegativeButton(R.string.force_delete, (dialog, which) -> {
                             for (String id : selected) {
                                 TaskSaver.getInstance().removeTask(id);
+                                ShortcutUtil.disableForTask(requireContext(), id);
                             }
                             hideBottomBar();
                         })
@@ -188,6 +201,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
                     if (result) {
                         for (String id : selected) {
                             TaskSaver.getInstance().removeTask(id);
+                            ShortcutUtil.disableForTask(requireContext(), id);
                         }
                         hideBottomBar();
                     }

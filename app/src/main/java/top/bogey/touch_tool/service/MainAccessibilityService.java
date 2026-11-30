@@ -228,31 +228,14 @@ public class MainAccessibilityService extends AccessibilityService {
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
         EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
+        // 开了「服务掉线时自动重绑」就触发一次自愈（带冷却，异步执行）
+        A11yServiceController.scheduleSelfHeal(this);
         return super.onUnbind(intent);
     }
 
-    // 用 WRITE_SECURE_SETTINGS 触发系统重建无障碍绑定：把本服务从列表移除再写回。
-    // 用于「无障碍服务对象还在但窗口令牌已失效、点了没反应」的自愈。
+    // 用自愈控制器重启无障碍绑定：按可用通道写启用列表并等重绑结果
     public static boolean reconnectSelf(Context context) {
-        try {
-            String pkg = context.getPackageName();
-            String svc = pkg + "/com.google.android.accessibility.selecttospeak.SelectToSpeakService";
-            android.content.ContentResolver resolver = context.getContentResolver();
-            String cur = android.provider.Settings.Secure.getString(resolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (cur == null || !cur.contains(svc)) return false;
-            StringBuilder sb = new StringBuilder();
-            for (String s : cur.split(":")) {
-                if (s.isEmpty() || s.equals(svc)) continue;
-                if (sb.length() > 0) sb.append(':');
-                sb.append(s);
-            }
-            android.provider.Settings.Secure.putString(resolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, sb.toString());
-            android.provider.Settings.Secure.putString(resolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, cur);
-            return true;
-        } catch (Throwable e) {
-            AppLog.e("无障碍服务", "重建绑定失败", e);
-            return false;
-        }
+        return A11yServiceController.restart(context);
     }
 
     @Override

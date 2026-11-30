@@ -149,6 +149,16 @@ public class HttpServerService extends Service {
                 handleRun(socket, request);
                 return;
             }
+            // MCP 端点：JSON-RPC over HTTP，仅接受 POST（GET 需要 SSE 双向流，暂不支持）
+            if ("/mcp".equals(request.path)) {
+                if (!"POST".equalsIgnoreCase(request.method)) {
+                    writeResponse(socket, 400, "text/plain; charset=utf-8", "Method Not Allowed");
+                    return;
+                }
+                String remoteAddress = socket.getInetAddress() == null ? null : socket.getInetAddress().getHostAddress();
+                McpEndpoint.write(socket, McpEndpoint.handle(request.body, remoteAddress));
+                return;
+            }
 
             // 其余请求走开始动作 → 任务图 → 响应节点
             TaskInfoSummary.PendingHttpRequest pending = new TaskInfoSummary.PendingHttpRequest(port, request.method, request.path, request.headers, request.body);
@@ -226,7 +236,6 @@ public class HttpServerService extends Service {
         builder.append("</ul></body></html>");
         return builder.toString();
     }
-
     private String escapeHtml(String value) {
         if (value == null) return "";
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");

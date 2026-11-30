@@ -33,6 +33,8 @@ import top.bogey.touch_tool.utils.MatchResult;
 public class FindImagesAction extends FindExecuteAction {
     // 多尺度候选比例（百分比整数：80 表示模板缩到 0.8 倍）
     private final static int[] SEARCH_SCALES = {50, 80, 100, 120, 150};
+    // 金字塔最多 4 层，再往上小模板会缩没
+    private final static int PYRAMID_LEVEL = 4;
 
     private final transient Pin sourcePin = new Pin(new PinImage(), R.string.pin_image_full, false, false, true);
     private final transient Pin templatePin = new Pin(new PinImage(), R.string.find_images_action_template);
@@ -42,17 +44,19 @@ public class FindImagesAction extends FindExecuteAction {
     private final transient Pin cannyPin = new Pin(new PinBoolean(false), R.string.image_action_canny);
     private final transient Pin areasPin = new Pin(new PinList(new PinArea()), true);
     private final transient Pin similaritiesPin = new Pin(new PinList(new PinInteger()), true);
+    // 金字塔加速（B10）：低分辨率粗搜候选后回原分辨率精化
+    private final transient Pin pyramidPin = new Pin(new PinBoolean(false), R.string.image_action_pyramid, false, false, true);
 
     public FindImagesAction() {
         super(ActionType.FIND_IMAGES);
         intervalPin.getValue(PinInteger.class).setValue(200);
-        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin);
+        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin);
         initScaleSelection();
     }
 
     public FindImagesAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin);
+        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin);
         initScaleSelection();
     }
 
@@ -84,7 +88,10 @@ public class FindImagesAction extends FindExecuteAction {
         PinBoolean canny = getPinValue(runnable, cannyPin);
 
         ImageMatchUtil.MatchScale matchScale = ImageMatchUtil.resolve(scale, scales);
-        List<MatchResult> rectList = DisplayUtil.matchAllTemplate(bitmap, template.getImage(), null, similarity.intValue(), matchScale.downsample(), matchScale.scales(), canny.getValue());
+        PinBoolean pyramid = getPinValue(runnable, pyramidPin);
+        List<MatchResult> rectList = pyramid.getValue()
+                ? DisplayUtil.matchAllTemplatePyramid(bitmap, template.getImage(), null, similarity.intValue(), matchScale.scales(), canny.getValue(), PYRAMID_LEVEL)
+                : DisplayUtil.matchAllTemplate(bitmap, template.getImage(), null, similarity.intValue(), matchScale.downsample(), matchScale.scales(), canny.getValue());
         if (rectList != null && !rectList.isEmpty()) {
             rectList.forEach(result -> {
                 areasPin.getValue(PinList.class).add(new PinArea(result.area));

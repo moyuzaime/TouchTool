@@ -132,6 +132,26 @@ public class AppUtil {
         }, 100);
     }
 
+    // 口令输入：与文本输入一致，但输入框走密码键盘
+    public static void showPasswordDialog(Context context, @StringRes int title, StringResultCallback callback) {
+        DialogInputTextBinding binding = DialogInputTextBinding.inflate(LayoutInflater.from(context));
+        binding.titleEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        new MaterialAlertDialogBuilder(context).setTitle(title).setView(binding.getRoot()).setPositiveButton(R.string.enter, (dialog, which) -> {
+            if (binding.titleEdit.getText() == null) {
+                callback.onResult(null);
+            } else {
+                callback.onResult(binding.titleEdit.getText().toString());
+            }
+        }).setNegativeButton(R.string.cancel, null).show();
+
+        binding.getRoot().postDelayed(() -> {
+            binding.titleEdit.requestFocus();
+            InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.showSoftInput(binding.titleEdit, 0);
+        }, 100);
+    }
+
     public static void gotoAppDetailView(Context context) {
         try {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
@@ -805,26 +825,8 @@ public class AppUtil {
         return context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
+    // 强制重启无障碍绑定：由自愈控制器按可用通道写启用列表并等重绑
     public static boolean restartAccessibilityService(Context context) {
-        if (!canWriteSecureSettings(context)) return false;
-        try {
-            String key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
-            String self = context.getPackageName() + "/com.google.android.accessibility.selecttospeak.SelectToSpeakService";
-            String current = android.provider.Settings.Secure.getString(context.getContentResolver(), key);
-            if (current == null) current = "";
-            StringBuilder without = new StringBuilder();
-            for (String item : current.split(":")) {
-                if (item.isEmpty() || item.equals(self)) continue;
-                if (without.length() > 0) without.append(':');
-                without.append(item);
-            }
-            android.provider.Settings.Secure.putString(context.getContentResolver(), key, without.toString());
-            android.provider.Settings.Secure.putString(context.getContentResolver(), key,
-                    without.length() == 0 ? self : without + ":" + self);
-            return true;
-        } catch (Throwable e) {
-            top.bogey.touch_tool.utils.AppLog.e("无障碍服务", "重启失败", e);
-            return false;
-        }
+        return top.bogey.touch_tool.service.A11yServiceController.restart(context);
     }
 }

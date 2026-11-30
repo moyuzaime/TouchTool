@@ -5,7 +5,9 @@ import android.content.Context;
 import android.net.Uri;
 import android.text.Editable;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -25,6 +27,7 @@ import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.databinding.DialogTaskManagerBinding;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
+import top.bogey.touch_tool.utils.TaskPackageCipher;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 @SuppressLint("ViewConstructor")
@@ -42,9 +45,28 @@ public class ImportTaskDialog extends FrameLayout {
         if (uri == null) return;
 
         byte[] bytes = AppUtil.readFile(context, uri);
+        if (bytes == null) return;
+
+        // 加密任务包：先要口令再解密，口令错或文件被改过都会失败
+        if (TaskPackageCipher.isEncrypted(bytes)) {
+            AppUtil.showPasswordDialog(context, R.string.task_install_password, password -> {
+                if (password == null || password.isEmpty()) return;
+                try {
+                    byte[] plain = TaskPackageCipher.decrypt(bytes, password);
+                    showParsed(context, new String(plain, java.nio.charset.StandardCharsets.UTF_8));
+                } catch (Exception e) {
+                    Toast.makeText(context, R.string.task_password_error, Toast.LENGTH_SHORT).show();
+                }
+            });
+            return;
+        }
+        showParsed(context, new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static void showParsed(Context context, String json) {
         TaskRecord taskRecord = null;
         try {
-            taskRecord = GsonUtil.getAsObject(new String(bytes), TaskRecord.class, null);
+            taskRecord = GsonUtil.getAsObject(json, TaskRecord.class, null);
         } catch (Exception ignored) {
         }
         if (taskRecord == null) return;
@@ -59,6 +81,8 @@ public class ImportTaskDialog extends FrameLayout {
     public ImportTaskDialog(@NonNull Context context, TaskRecord taskRecord) {
         super(context);
         binding = DialogTaskManagerBinding.inflate(LayoutInflater.from(context), this, true);
+        // 共用布局：加密导出开关只在导出对话框里出现
+        binding.encryptExport.setVisibility(View.GONE);
 
         List<TaskPackage> taskPackages = new ArrayList<>();
         for (Task task : taskRecord.tasks()) {
