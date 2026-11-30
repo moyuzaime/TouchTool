@@ -812,3 +812,9 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 问题：`CommandShellSession.runCommand` 把整条命令输出无限累积到 `StringBuilder`，且每读一行都用 `AppLog.d` 写回 logcat；`LogcatService` 每 2 秒执行一次全量 `logcat -d`，自身日志又进入下一次 dump，形成反馈放大，最终在 `StringBuilder.append` 分配数百 MB 时 OOM。
 - 修复：去掉逐行 `AppLog.d`；命令输出上限 1MB，超出继续读但不再累积，并在结果末尾标记截断；`LogcatService` 改为 `logcat -d -v brief -t 2000` 只取尾部 2000 行，用 4000 行窗口按行内容去重做增量触发，不再全量 dump 整个缓冲区。
 - 验证：`:app:assembleDebug` 通过；真机开启任务 1 的 Logcat 触发后持续轮询 75 秒以上，进程存活、界面正常，未再出现 OOM 崩溃。
+
+## 80. 变量变化选择变量后直接返回蓝图
+
+- 位置：`ui/blueprint/selecter/select_action/SelectActionByVariableDialog.java`。
+- 行为：变量针脚打开变量选择面板后，点击变量立即回写变量 id、刷新针脚显示并关闭面板，直接回到蓝图；面板内新建/编辑/复制变量等操作不受影响，空选择不关闭。
+- 验证：`:app:assembleDebug` 通过；真机从「变量变化」卡片的监听变量进入变量面板，选择变量 2 后面板关闭、蓝图卡片显示新变量 2。

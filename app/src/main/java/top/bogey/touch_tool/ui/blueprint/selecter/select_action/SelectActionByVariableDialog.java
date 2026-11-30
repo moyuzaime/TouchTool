@@ -19,6 +19,15 @@ public class SelectActionByVariableDialog extends SelectActionDialog {
     }
 
     @Override
+    protected void initAdapter(ResultCallback<Action> callback) {
+        // 变量针脚选完变量直接回蓝图，不再停留在选择面板
+        super.initAdapter(action -> {
+            callback.onResult(action);
+            if (action != null) dismiss();
+        });
+    }
+
+    @Override
     protected GroupType[] getGroupTypes() {
         return new GroupType[]{GroupType.VARIABLE};
     }
