@@ -21,6 +21,14 @@
 
 书写规则：每条只陈述**当前事实**——现在是什么样、有什么约束、有什么已知隐患，据此可判断能不能做、该怎么做。不写成改造记录：不写改动动机、提交号、变更前后对比与待验证清单；已由 `## 约定` 覆盖的事项不重复。
 
+- **动作注册四处同步**：新卡片要同时改 `ActionType`（枚举）、`ActionInfo`（静态字段 + `getActionInfo` 的 switch）、`ActionMap`（分组列表）、`res/values` 文案与数组；漏掉 `ActionInfo` 会让卡片选择器里没有该项，漏掉 `ActionMap` 则分组里看不到。`ActionInfo` 在类初始化时用无参构造器实例化每个动作，构造器里读 `MainApplication` 的资源是既有写法。
+
+- **针脚插入位置**：`reAddPin` 只把待恢复列表的**队首**与新针脚比类型，不同类就保留队首、给新针脚默认值，所以插入新针脚只要与当时的队首不同类，后面的针脚仍按序恢复；反过来，把同类针脚插在已有同类针脚之前会抢占对方的值。改针脚类型（如 `PinSingleSelect` → `PinMultiSelect`）会让该针脚与后续同类针脚一起丢值，宁可新增针脚也不要改类型。
+
+- **文档基线**：`CHANGES.zh.md` 与 `README.md` 有 SHA-256 基线 `tools/docs/doc_baseline.json`，改动文档后必须 `./gradlew.bat recordDocs`（或 `python tools/docs/docgen.py --record-sync`）重录，否则 `checkDocs` 报「内容与基线不一致」。校验脚本只用 Python 标准库，`--stats` 看规模。
+
+- **Shell 会话协议**：`CommandShellSession` 把每条命令包成 `sh -c '<cmd>' </dev/null &` 再 `wait`，以便拿到子进程 pid 和按超时清理；命令里的 `export`/`cd` 不会回写会话，执行环境与「在持久 shell 里直接敲」有差别。超时后经独立 root/shizuku 通道执行杀树脚本并把会话作废，下一次调用自动重开。
+
 - **针脚卡片**：`pins` 顺序即运行期取值顺序，任何拖动排序都必须回写 `action.getPins()`，且一个方位只能有一个容器；拖动一律用长按整行（柄只是视觉提示），不可拖动的行由 `getMovementFlags()` 返回 `(0, 0)` 从机制上排除；针脚视图的 `pins` 声明顺序不能变（`reAddPins` 按类顺序匹配，变了老任务丢针脚）；把默认针脚改成可移除时必须同步检查取值逻辑——不能硬编码 `pins.add(firstPin)`，要按标志针脚界定范围，被固定针脚（如 `resultPin`）隔成两段的不适合改；删 `android:visibility="gone"` 前确认它不是该控件的唯一隐藏机制。
 
 - **PinInfo 与控件反射**：`PinView` 用 `PinInfo.getWidget().getConstructor(Context, ActionCard, PinView, PinInfo.getClazz(), boolean)` 按精确类型取控件构造器；注册新的 `PinBase` 子类型时，对应 `PinWidget` 必须补同名子类型的构造器（只写父类型参数不够），否则反射失败被 catch 掉，针脚只剩标题、没有可点的值控件。`PinVariableString` 对应 `PinWidgetString` 的变量选择分支，`VARIABLE_ID` 与 `ALL_VARIABLE_ID` 都走这里。
