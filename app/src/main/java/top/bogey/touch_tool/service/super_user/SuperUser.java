@@ -69,4 +69,9 @@ public class SuperUser implements ISuperUser {
     public CmdResult runCommand(String cmd) {
         return null;
     }
+
+    @Override
+    public CmdResult runCommand(String cmd, int timeoutSeconds) {
+        return null;
+    }
 }

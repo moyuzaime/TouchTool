@@ -94,6 +94,26 @@
         <item>SHA-256</item>
     </string-array>
 
+    <string-array name="crypto_mode">
+        <item>摘要</item>
+        <item>加密</item>
+        <item>解密</item>
+    </string-array>
+
+    <string-array name="crypto_cipher">
+        <item>AES/CBC/PKCS5Padding</item>
+        <item>AES/ECB/PKCS5Padding</item>
+        <item>AES/CTR/NoPadding</item>
+        <item>AES/GCM/NoPadding</item>
+        <item>DESede/CBC/PKCS5Padding</item>
+        <item>RSA/ECB/PKCS1Padding</item>
+    </string-array>
+
+    <string-array name="crypto_encoding">
+        <item>Base64</item>
+        <item>HEX</item>
+    </string-array>
+
     <string-array name="super_user_type">
         <item>不启用</item>
         <item>Shizuku模式</item>
@@ -250,6 +270,26 @@
         <item>原图</item>
         <item>两倍</item>
         <item>四倍</item>
+        <item>0.8 倍</item>
+        <item>1.2 倍</item>
+        <item>1.5 倍</item>
+    </string-array>
+
+    <!-- 多尺度模板搜索：与 FindImageAction/FindImagesAction 里的 SEARCH_SCALES 百分比逐位对应 -->
+    <string-array name="image_search_scales">
+        <item>0.5 倍</item>
+        <item>0.8 倍</item>
+        <item>1.0 倍</item>
+        <item>1.2 倍</item>
+        <item>1.5 倍</item>
+    </string-array>
+
+    <string-array name="image_search_scales_desc">
+        <item>模板缩到一半，适合目标明显小于模板</item>
+        <item>模板略缩小，适合目标比模板小约两成</item>
+        <item>模板原尺寸，最准也最慢</item>
+        <item>模板略放大，适合目标比模板大约两成</item>
+        <item>模板放大一半，适合目标明显大于模板</item>
     </string-array>
 
     <string-array name="picker_node_type">
@@ -553,5 +593,17 @@
     <string-array name="app_install_type">
         <item>安装</item>
         <item>卸载</item>
+    </string-array>
+
+    <string-array name="zip_mode">
+        <item>压缩</item>
+        <item>解压</item>
+    </string-array>
+
+    <string-array name="zip_level">
+        <item>最快</item>
+        <item>标准</item>
+        <item>更高</item>
+        <item>最强</item>
     </string-array>
 </resources>

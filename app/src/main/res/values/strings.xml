@@ -562,6 +562,10 @@
     <string name="http_request_action_resp_body">响应体</string>
     <string name="http_request_action_ignore_ssl">忽略 SSL 校验</string>
     <string name="http_request_action_follow_redirect">跟随重定向</string>
+    <string name="http_request_action_files">上传文件（字段名-路径）</string>
+    <string name="http_request_action_save_path">保存响应到文件（留空按文本读出）</string>
+    <string name="http_request_action_saved_file">已保存文件</string>
+    <string name="http_request_action_file_missing">上传文件不存在，请检查「上传文件」配置的路径</string>
     <string name="http_request_action_error">请求失败：%1$s</string>
 
     <!-- UDP 收发节点 -->

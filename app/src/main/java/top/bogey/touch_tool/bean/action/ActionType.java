@@ -157,6 +157,7 @@ public enum ActionType {
     STRING_ENCODE,
     STRING_DECODE,
     STRING_ENCRYPT,
+    CRYPTO,
     STRING_TO_SINGLE_SELECT,
     READ_SCREEN_TEXT,
 
@@ -194,6 +195,7 @@ public enum ActionType {
     TOUCH_IMAGE,
     CREATE_QRCODE,
     PARSE_QRCODE,
+    PARSE_BARCODE,
     YOLO_DETECT,
 
     // 颜色
@@ -272,6 +274,9 @@ public enum ActionType {
     READ_ALL_FILE_LINES,
     WRITE_FILE_LINE,
     CREATE_FILE,
+
+    // 压缩包
+    ZIP_ARCHIVE,
 
     // 变量
     VAR_SET,

@@ -11,6 +11,34 @@ plugins {
 val pattern: DateTimeFormatter? = DateTimeFormatter.ofPattern("yyMMdd_HHmm")
 val now: String? = LocalDateTime.now().format(pattern)
 
+// vendored jar 的 slim 派生：compileOnly 引全量 jar，runtimeOnly 引去掉 JVM-only 条目的 slim jar，
+// 避免只给桌面 JVM 用的类/元数据进 APK。当前项目依赖全部走 Maven，还没有 vendored jar；
+// 后续引入（例如脚本引擎）时这样用：
+//   val rhino = registerSlimJar(file("libs/rhino-1.7.15.jar"), "slimRhino")
+//   dependencies { compileOnly(files("libs/rhino-1.7.15.jar")); runtimeOnly(rhino) }
+fun registerSlimJar(
+    fullJar: File,
+    taskName: String,
+    excludes: List<String> = listOf(
+        "META-INF/*.kotlin_module",
+        "META-INF/*.version",
+        "**/module-info.class",
+        "META-INF/maven/**",
+        "**/*.java",
+    ),
+): TaskProvider<Jar> {
+    return tasks.register<Jar>(taskName) {
+        group = "build"
+        description = "从 ${fullJar.name} 派生去掉 JVM-only 条目的 slim jar"
+        from(zipTree(fullJar)) {
+            excludes.forEach { exclude(it) }
+        }
+        archiveBaseName.set(fullJar.nameWithoutExtension)
+        archiveClassifier.set("slim")
+        destinationDirectory.set(layout.buildDirectory.dir("slim-jars"))
+    }
+}
+
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
     compileSdk = common.versions.targetSdk.get().toInt()
@@ -106,4 +134,6 @@ dependencies {
     implementation(libs.litert)
 
     implementation(libs.okhttp)
+    implementation(libs.zip4j)
+    implementation(libs.mlkit.barcode)
 }

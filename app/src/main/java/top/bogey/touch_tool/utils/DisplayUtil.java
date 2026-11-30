@@ -355,12 +355,25 @@ public class DisplayUtil {
         return maxWidth;
     }
 
-    public static native MatchResult nativeMatchTemplate(Bitmap bitmap, Bitmap template, int speed, boolean canny);
+    // native 只接受 ARGB_8888 位图，其它配置先转换一份；返回原对象时调用方不要回收
+    public static Bitmap ensureArgb8888(Bitmap bitmap) {
+        if (bitmap == null || bitmap.getConfig() == Bitmap.Config.ARGB_8888) return bitmap;
+        try {
+            return bitmap.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static final double[] DEFAULT_SCALES = {1.0};
+
+    public static native MatchResult nativeMatchTemplate(Bitmap bitmap, Bitmap template, int downsample, double[] scales, boolean canny);
 
     public static Rect matchTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity) {
         return matchTemplate(bitmap, template, area, similarity, 0, false);
     }
 
+    // speed 为旧接口用的整体降采样指数（0/1/2 → 1/2/4 倍）
     public static Rect matchTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
         MatchResult matchResult = matchTemplateResult(bitmap, template, area, similarity, speed, canny);
         if (matchResult == null) return null;
@@ -370,60 +383,101 @@ public class DisplayUtil {
     public static MatchResult matchTemplateResult(Bitmap bitmap, Bitmap template, Rect area, int similarity) {
         return matchTemplateResult(bitmap, template, area, similarity, 0, false);
     }
-
     public static MatchResult matchTemplateResult(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
-        if (bitmap == null) return null;
-        if (template == null) return null;
-        // 如果图片尺寸小于模板尺寸，则不匹配
-        if (bitmap.getWidth() < template.getWidth() || bitmap.getHeight() < template.getHeight()) return null;
-
-        if (area == null) area = new Rect();
-
-        Bitmap tmp = null;
-        if (!area.isEmpty()) {
-            bitmap = safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            tmp = bitmap;
-            if (bitmap == null) return null;
-        }
-
-        MatchResult matchResult = nativeMatchTemplate(bitmap, template, (int) Math.pow(2, speed), canny);
-        if (tmp != null) tmp.recycle();
-        if (matchResult == null) return null;
-        AppLog.d("图像", "matchTemplateResult: value = " + matchResult.value);
-        if (matchResult.value * 100 < similarity) return null;
-        matchResult.area.offset(area.left, area.top);
-        return matchResult;
+        return matchTemplateResult(bitmap, template, area, similarity, downsampleBySpeed(speed), DEFAULT_SCALES, canny);
     }
 
-    public static native List<MatchResult> nativeMatchAllTemplate(Bitmap bitmap, Bitmap template, int similarity, int speed, boolean canny);
+    // 旧 speed 参数（0/1/2 → 整体降采样 1/2/4 倍），越界值截断避免位移过大
+    private static int downsampleBySpeed(int speed) {
+        if (speed <= 0) return 1;
+        if (speed >= 4) return 16;
+        return 1 << speed;
+    }
+
+    // downsample: 整体降采样倍数（旧「两倍/四倍」语义）；scales: 模板缩放比例数组（多尺度搜索）
+    public static MatchResult matchTemplateResult(Bitmap bitmap, Bitmap template, Rect area, int similarity, int downsample, double[] scales, boolean canny) {
+        if (bitmap == null || template == null) return null;
+
+        Bitmap srcArgb = ensureArgb8888(bitmap);
+        Bitmap tmplArgb = ensureArgb8888(template);
+        if (srcArgb == null || tmplArgb == null) {
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
+            return null;
+        }
+
+        Bitmap clip = null;
+        try {
+            Bitmap src = srcArgb;
+            Rect clipArea = area == null ? new Rect() : area;
+            if (!clipArea.isEmpty()) {
+                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
+                if (clip == null) return null;
+                src = clip;
+            }
+
+            MatchResult matchResult = nativeMatchTemplate(src, tmplArgb, downsample, scales, canny);
+            if (matchResult == null) return null;
+            AppLog.d("图像", "matchTemplateResult: value = " + matchResult.value + ", scale = " + matchResult.scale);
+            if (matchResult.value * 100 < similarity) return null;
+            matchResult.area.offset(clipArea.left, clipArea.top);
+            return matchResult;
+        } finally {
+            if (clip != null) clip.recycle();
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
+        }
+    }
+
+    // 自己复制出来的位图用完即回收，原图不动
+    private static void recycleExtra(Bitmap origin, Bitmap converted) {
+        if (converted != null && converted != origin && !converted.isRecycled()) converted.recycle();
+    }
+
+    public static native List<MatchResult> nativeMatchAllTemplate(Bitmap bitmap, Bitmap template, int similarity, int downsample, double[] scales, boolean canny);
 
     public static synchronized List<MatchResult> matchAllTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
-        if (bitmap == null) return null;
-        if (template == null) return null;
-        // 如果图片尺寸小于模板尺寸，则不匹配
-        if (bitmap.getWidth() < template.getWidth() || bitmap.getHeight() < template.getHeight()) return null;
+        return matchAllTemplate(bitmap, template, area, similarity, downsampleBySpeed(speed), DEFAULT_SCALES, canny);
+    }
 
-        if (area == null) area = new Rect();
+    // downsample: 整体降采样倍数；scales: 模板缩放比例数组，跨尺度结果统一去重后按分数降序
+    public static synchronized List<MatchResult> matchAllTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity, int downsample, double[] scales, boolean canny) {
+        if (bitmap == null || template == null) return null;
 
-        Bitmap tmp = null;
-        if (!area.isEmpty()) {
-            bitmap = safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            tmp = bitmap;
-            if (bitmap == null) return null;
+        Bitmap srcArgb = ensureArgb8888(bitmap);
+        Bitmap tmplArgb = ensureArgb8888(template);
+        if (srcArgb == null || tmplArgb == null) {
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
+            return null;
         }
 
-        List<MatchResult> matchResults = nativeMatchAllTemplate(bitmap, template, similarity, (int) Math.pow(2, speed), canny);
-        if (tmp != null) tmp.recycle();
+        Bitmap clip = null;
+        try {
+            Bitmap src = srcArgb;
+            Rect clipArea = area == null ? new Rect() : area;
+            if (!clipArea.isEmpty()) {
+                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
+                if (clip == null) return null;
+                src = clip;
+            }
 
-        if (matchResults == null || matchResults.isEmpty()) return null;
-        matchResults.sort(Comparator.comparingDouble(result -> result.value));
-        List<MatchResult> resultList = new ArrayList<>();
-        for (int i = matchResults.size() - 1; i >= 0; i--) {
-            MatchResult result = matchResults.get(i);
-            result.area.offset(area.left, area.top);
-            resultList.add(result);
+            List<MatchResult> matchResults = nativeMatchAllTemplate(src, tmplArgb, similarity, downsample, scales, canny);
+            if (matchResults == null || matchResults.isEmpty()) return null;
+
+            matchResults.sort(Comparator.comparingDouble(result -> result.value));
+            List<MatchResult> resultList = new ArrayList<>();
+            for (int i = matchResults.size() - 1; i >= 0; i--) {
+                MatchResult result = matchResults.get(i);
+                result.area.offset(clipArea.left, clipArea.top);
+                resultList.add(result);
+            }
+            return resultList;
+        } finally {
+            if (clip != null) clip.recycle();
+            recycleExtra(bitmap, srcArgb);
+            recycleExtra(template, tmplArgb);
         }
-        return resultList;
     }
 
     public static native List<MatchResult> nativeMatchColor(Bitmap bitmap, int[] color, int similarity);

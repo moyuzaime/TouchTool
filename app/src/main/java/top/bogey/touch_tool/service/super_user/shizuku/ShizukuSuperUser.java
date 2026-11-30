@@ -104,6 +104,18 @@ public class ShizukuSuperUser implements ISuperUser {
         return null;
     }
 
+    @Override
+    public CmdResult runCommand(String cmd, int timeoutSeconds) {
+        if (shizukuService != null) {
+            try {
+                return shizukuService.runCommandWithTimeout(cmd, timeoutSeconds);
+            } catch (RemoteException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return null;
+    }
+
     private void bindShizukuService() {
         if (shizukuService == null) {
             if (Shizuku.getVersion() < 12) {

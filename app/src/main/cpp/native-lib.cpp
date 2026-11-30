@@ -4,6 +4,7 @@
 #include <jni.h>
 #include <string>
 #include <algorithm>
+#include <cmath>
 
 #include "native-lib.h"
 #include "logging.h"
@@ -28,11 +29,46 @@ static jobject createMatchResult(JNIEnv *env, jdouble value, jint x, jint y, jin
     return result;
 }
 
-static void downsampleIfNeeded(Mat &src, Mat &tmp, int scale) {
-    if (scale > 1) {
-        double factor = 1.0 / scale;
-        resize(src, src, Size(), factor, factor, INTER_AREA);
-        resize(tmp, tmp, Size(), factor, factor, INTER_AREA);
+// 带模板缩放比例的匹配结果
+static jobject createMatchResult(JNIEnv *env, jdouble value, jint x, jint y, jint width, jint height, jfloat scale) {
+    auto resultClass = (jclass) env->FindClass("top/bogey/touch_tool/utils/MatchResult");
+    jmethodID mid = env->GetMethodID(resultClass, "<init>", "(DIIIIF)V");
+    jobject result = env->NewObject(resultClass, mid, value, x, y, width, height, scale);
+    return result;
+}
+
+// 模板缩放后允许的最小边长，缩得太小已没有匹配意义
+static const int MIN_TEMPLATE_SIDE = 8;
+
+// 模板是否接近纯色：纯色模板在归一化相关系数下无定义（窗口方差为 0），必须改用平方差
+static bool is_flat_template(const Mat &tmpl) {
+    Mat gray;
+    if (tmpl.channels() == 3) cvtColor(tmpl, gray, COLOR_BGR2GRAY);
+    else if (tmpl.channels() == 4) cvtColor(tmpl, gray, COLOR_BGRA2GRAY);
+    else gray = tmpl;
+
+    Scalar mean, stddev;
+    meanStdDev(gray, mean, stddev);
+    return stddev[0] < 1.0;
+}
+
+// 平方差法的相似度映射：1 - 归一化均方根差，与相关系数方法的相似度语义统一
+static double sqdiff_to_similarity(double sqdiff, double samples) {
+    if (samples <= 0) return 0.0;
+    double rmse = sqrt(std::max(0.0, sqdiff) / samples);
+    return 1.0 - rmse / 255.0;
+}
+
+// OpenCV 在窗口方差为 0 时会算出 NaN/Inf，这里清洗成最差分数并截断越界值
+static void sanitize_scores(Mat &result) {
+    for (int y = 0; y < result.rows; ++y) {
+        float *row = result.ptr<float>(y);
+        for (int x = 0; x < result.cols; ++x) {
+            float v = row[x];
+            if (std::isnan(v) || std::isinf(v)) row[x] = -1.0f;
+            else if (v > 1.0f) row[x] = 1.0f;
+            else if (v < -1.0f) row[x] = -1.0f;
+        }
     }
 }
 
@@ -47,7 +83,236 @@ static float calculateIoU(const Rect &a, const Rect &b) {
 
     int inner_area = inner_w * inner_h;
     int all_area = a.area() + b.area() - inner_area;
+    if (all_area <= 0) return 0.0f;
     return inner_area * 1.0f / all_area;
+}
+
+// 相交面积占较小框的比例：跨尺度去重时框大小不同，只用 IoU 会漏抑制
+static float calculateOverlapRatio(const Rect &a, const Rect &b) {
+    int inner_x1 = max(a.x, b.x);
+    int inner_y1 = max(a.y, b.y);
+    int inner_x2 = min(a.x + a.width, b.x + b.width);
+    int inner_y2 = min(a.y + a.height, b.y + b.height);
+
+    int inner_w = max(0, inner_x2 - inner_x1);
+    int inner_h = max(0, inner_y2 - inner_y1);
+
+    int min_area = min(a.area(), b.area());
+    if (min_area <= 0) return 0.0f;
+    return inner_w * inner_h * 1.0f / min_area;
+}
+
+struct MatchCandidate {
+    Rect rect;
+    float score;
+    // 产生该候选的模板缩放比例，1.0 表示原尺寸
+    float scale;
+};
+
+// 单次模板匹配
+// srcBgr/tmplBgr 为 3 声道 BGR；tmplMask 为空表示模板完全不透明
+// downsample: 整体降采样倍数（兼容旧「两倍/四倍」语义）；scale: 模板缩放比例（多尺度搜索）
+// scoreThreshold <= 0 时只取最佳点，否则收集所有达到阈值的点
+static bool matchOnce(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplMask,
+                      int downsample, double scale, bool canny, double scoreThreshold,
+                      vector<MatchCandidate> &out) {
+    if (srcBgr.empty() || tmplBgr.empty()) return false;
+    if (downsample < 1) downsample = 1;
+    if (scale <= 0) return false;
+
+    Mat src = srcBgr;
+    Mat tmpl = tmplBgr;
+    Mat mask = tmplMask;
+
+    // 整体降采样：图和模板一起缩，坐标最后再乘回去
+    if (downsample > 1) {
+        double factor = 1.0 / downsample;
+        resize(src, src, Size(), factor, factor, INTER_AREA);
+        resize(tmpl, tmpl, Size(), factor, factor, INTER_AREA);
+        if (!mask.empty()) {
+            resize(mask, mask, tmpl.size(), 0, 0, INTER_NEAREST);
+            cv::threshold(mask, mask, 127, 255, THRESH_BINARY);
+        }
+    }
+
+    // 模板缩放：只缩模板，目标图保持原分辨率，结果坐标即原图坐标
+    if (fabs(scale - 1.0) > 1e-3) {
+        Mat scaled;
+        resize(tmpl, scaled, Size(), scale, scale, scale < 1.0 ? INTER_AREA : INTER_LINEAR);
+        tmpl = scaled;
+        if (!mask.empty()) {
+            resize(mask, mask, tmpl.size(), 0, 0, INTER_NEAREST);
+            cv::threshold(mask, mask, 127, 255, THRESH_BINARY);
+        }
+    }
+
+    if (tmpl.cols < MIN_TEMPLATE_SIDE || tmpl.rows < MIN_TEMPLATE_SIDE) return false;
+    if (tmpl.cols > src.cols || tmpl.rows > src.rows) return false;
+
+    Mat srcWork = src;
+    Mat tmplWork = tmpl;
+
+    if (canny) {
+        Mat srcGray, tmplGray;
+        cvtColor(src, srcGray, COLOR_BGR2GRAY);
+        cvtColor(tmpl, tmplGray, COLOR_BGR2GRAY);
+        Canny(srcGray, srcWork, 50, 150);
+        Canny(tmplGray, tmplWork, 50, 150);
+        // 边缘模板没有透明度概念
+        mask.release();
+    }
+
+    // 透明掩码只被 TM_SQDIFF / TM_CCORR_NORMED 支持；纯色模板走平方差
+    bool useSqDiff = !mask.empty() || is_flat_template(tmplWork);
+    int method = useSqDiff ? TM_SQDIFF : TM_CCOEFF_NORMED;
+
+    Mat result;
+    if (!mask.empty()) matchTemplate(srcWork, tmplWork, result, method, mask);
+    else matchTemplate(srcWork, tmplWork, result, method);
+    if (result.empty()) return false;
+
+    int channels = srcWork.channels();
+    // 平方差的样本数：像素数 × 通道数；有掩码时只统计参与比较的像素
+    double samples = (double) tmplWork.cols * tmplWork.rows * channels;
+    if (!mask.empty()) samples = (double) countNonZero(mask) * channels;
+    if (useSqDiff && samples <= 0) return false;
+
+    if (!useSqDiff) sanitize_scores(result);
+
+    // 结果框按整体降采样倍数换算回原图坐标
+    auto toRect = [&](int x, int y) -> Rect {
+        return Rect(x * downsample, y * downsample, tmplWork.cols * downsample, tmplWork.rows * downsample);
+    };
+
+    if (scoreThreshold <= 0) {
+        double minValue, maxValue;
+        Point minLoc, maxLoc;
+        minMaxLoc(result, &minValue, &maxValue, &minLoc, &maxLoc);
+
+        double score = useSqDiff ? sqdiff_to_similarity(minValue, samples) : maxValue;
+        Point loc = useSqDiff ? minLoc : maxLoc;
+        out.push_back({toRect(loc.x, loc.y), (float) score, (float) scale});
+        return true;
+    }
+
+    for (int y = 0; y < result.rows; ++y) {
+        const float *row = result.ptr<float>(y);
+        for (int x = 0; x < result.cols; ++x) {
+            double score = useSqDiff ? sqdiff_to_similarity(row[x], samples) : row[x];
+            if (score >= scoreThreshold) out.push_back({toRect(x, y), (float) score, (float) scale});
+        }
+    }
+    return true;
+}
+
+// 跨尺度、跨位置的去重 + 按分数降序 + 数量截断
+static vector<MatchCandidate> suppressOverlapping(vector<MatchCandidate> candidates, int limit) {
+    sort(candidates.begin(), candidates.end(), [](const MatchCandidate &a, const MatchCandidate &b) {
+        return a.score > b.score;
+    });
+
+    vector<bool> suppressed(candidates.size(), false);
+    vector<MatchCandidate> result;
+    const float iouThreshold = 0.5;
+    const float overlapThreshold = 0.6;
+
+    for (int i = 0; i < candidates.size(); ++i) {
+        if (suppressed[i]) continue;
+        if (limit > 0 && (int) result.size() >= limit) break;
+
+        result.push_back(candidates[i]);
+
+        for (int j = i + 1; j < candidates.size(); ++j) {
+            if (suppressed[j]) continue;
+            const Rect &a = candidates[i].rect;
+            const Rect &b = candidates[j].rect;
+            // 同尺寸用 IoU；尺寸不同用相交面积占比，避免同一目标在不同尺度各留一条
+            if (calculateIoU(a, b) > iouThreshold || calculateOverlapRatio(a, b) > overlapThreshold) {
+                suppressed[j] = true;
+            }
+        }
+    }
+    return result;
+}
+
+// 统一入口：先取图（模板保留 alpha 作掩码），再按给定比例逐个匹配
+static bool collectCandidates(JNIEnv *env, jobject bitmap, jobject temp, jint downsample, jdoubleArray scales,
+                              jboolean canny, jdouble scoreThreshold, vector<MatchCandidate> &candidates) {
+    Mat src = bitmap_to_cv_mat(env, bitmap);
+    if (src.empty()) return false;
+
+    Mat mask;
+    Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
+    if (tmpl.empty()) return false;
+
+    // 通道对齐：统一成 3 声道（灰度模板补齐为 BGR）
+    if (tmpl.channels() == 1) cvtColor(tmpl, tmpl, COLOR_GRAY2BGR);
+
+    vector<double> scaleList;
+    if (scales != nullptr) {
+        int size = env->GetArrayLength(scales);
+        jdouble *data = env->GetDoubleArrayElements(scales, nullptr);
+        for (int i = 0; i < size; ++i) scaleList.push_back(data[i]);
+        env->ReleaseDoubleArrayElements(scales, data, JNI_ABORT);
+    }
+    if (scaleList.empty()) scaleList.push_back(1.0);
+
+    for (double scale : scaleList) {
+        vector<MatchCandidate> current;
+        matchOnce(src, tmpl, mask, downsample, scale, canny, scoreThreshold, current);
+        candidates.insert(candidates.end(), current.begin(), current.end());
+    }
+    return true;
+}
+
+// 结果列表构造：调用方负责逐项 add
+static jobject newMatchResultList(JNIEnv *env, jclass &listCls) {
+    listCls = env->FindClass("java/util/ArrayList");
+    jmethodID listInit = env->GetMethodID(listCls, "<init>", "()V");
+    return env->NewObject(listCls, listInit);
+}
+
+static jobject createMatchResultList(JNIEnv *env, const vector<MatchCandidate> &candidates, jint similarity) {
+    jclass listCls;
+    jobject listObj = newMatchResultList(env, listCls);
+
+    double threshold = clamp(100, 1, similarity) / 100.0;
+    vector<MatchCandidate> result = suppressOverlapping(candidates, 100);
+    jmethodID listAdd = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
+
+    for (auto &item : result) {
+        if (item.score < threshold) continue;
+        jobject object = createMatchResult(env, item.score, item.rect.x, item.rect.y, item.rect.width, item.rect.height, item.scale);
+        env->CallBooleanMethod(listObj, listAdd, object);
+        env->DeleteLocalRef(object);
+    }
+    return listObj;
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint downsample, jdoubleArray scales, jboolean canny) {
+    vector<MatchCandidate> candidates;
+    if (!collectCandidates(env, bitmap, temp, downsample, scales, canny, 0, candidates) || candidates.empty()) {
+        return createMatchResult(env, 0, 0, 0, 0, 0, 1.0f);
+    }
+
+    // 多点搜索里取分数最高的一处
+    auto best = max_element(candidates.begin(), candidates.end(), [](const MatchCandidate &a, const MatchCandidate &b) {
+        return a.score < b.score;
+    });
+    const Rect &rect = best->rect;
+    return createMatchResult(env, best->score, rect.x, rect.y, rect.width, rect.height, best->scale);
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint similarity, jint downsample, jdoubleArray scales, jboolean canny) {
+    double threshold = clamp(100, 1, similarity) / 100.0;
+    vector<MatchCandidate> candidates;
+    if (!collectCandidates(env, bitmap, temp, downsample, scales, canny, threshold, candidates)) {
+        jclass listCls;
+        return newMatchResultList(env, listCls);
+    }
+    return createMatchResultList(env, candidates, similarity);
 }
 
 static float calculateBoxScore(const vector<Point> &contour, const Mat &probMap, const Mat &binary) {
@@ -145,120 +410,6 @@ struct OcrRecInput {
     int right;
     int bottom;
 };
-
-extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint speed, jboolean canny) {
-    int scale = speed;
-
-    Mat src = bitmap_to_cv_mat(env, bitmap);
-    Mat tmp = bitmap_to_cv_mat(env, temp);
-    if (src.empty() || tmp.empty() || tmp.cols > src.cols || tmp.rows > src.rows) {
-        return createMatchResult(env, 0, 0, 0, 0, 0);
-    }
-
-    downsampleIfNeeded(src, tmp, scale);
-
-    if (canny) {
-        cvtColor(src, src, COLOR_BGR2GRAY);
-        cvtColor(tmp, tmp, COLOR_BGR2GRAY);
-        Canny(src, src, 50, 150);
-        Canny(tmp, tmp, 50, 150);
-    }
-
-    Mat result;
-    matchTemplate(src, tmp, result, TM_CCOEFF_NORMED);
-
-    double minValue, maxValue;
-    Point minLoc, maxLoc;
-    minMaxLoc(result, &minValue, &maxValue, &minLoc, &maxLoc);
-
-    jobject matchResult = createMatchResult(env, maxValue, maxLoc.x * scale, maxLoc.y * scale, tmp.cols * scale, tmp.rows * scale);
-    return matchResult;
-}
-
-extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint similarity, jint speed, jboolean canny) {
-    int scale = speed;
-
-    Mat src = bitmap_to_cv_mat(env, bitmap);
-    Mat tmp = bitmap_to_cv_mat(env, temp);
-
-    jclass listCls = env->FindClass("java/util/ArrayList");
-    jmethodID listInit = env->GetMethodID(listCls, "<init>", "()V");
-    jobject listObj = env->NewObject(listCls, listInit);
-
-    if (src.empty() || tmp.empty() || tmp.cols > src.cols || tmp.rows > src.rows) {
-        return listObj;
-    }
-
-    downsampleIfNeeded(src, tmp, scale);
-
-    if (canny) {
-        cvtColor(src, src, COLOR_BGR2GRAY);
-        cvtColor(tmp, tmp, COLOR_BGR2GRAY);
-        Canny(src, src, 50, 150);
-        Canny(tmp, tmp, 50, 150);
-    }
-
-    Mat result;
-    matchTemplate(src, tmp, result, TM_CCOEFF_NORMED);
-
-    jmethodID listAdd = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
-
-    double threshold = clamp(100, 1, similarity) / 100.0;
-
-
-    struct Candidate {
-        Rect rect;
-        float score;
-    };
-
-    vector<Candidate> candidates;
-    for (int i = 0; i < result.rows; ++i) {
-        auto *rowPtr = result.ptr<float>(i);
-        for (int j = 0; j < result.cols; ++j) {
-            if (rowPtr[j] >= threshold) {
-                candidates.push_back({Rect(j, i, tmp.cols, tmp.rows), rowPtr[j]});
-            }
-        }
-    }
-
-    sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) {
-        return a.score > b.score;
-    });
-
-    vector<bool> suppressed(candidates.size(), false);
-    const float iouThreshold = 0.5;
-    const int maxCandidates = 100;
-    int count = 0;
-
-    for (int i = 0; i < candidates.size(); ++i) {
-        if (suppressed[i]) continue;
-        if (count >= maxCandidates) break;
-
-        const auto &best = candidates[i];
-        jobject item = createMatchResult(env, best.score, best.rect.x * scale, best.rect.y * scale, best.rect.width * scale, best.rect.height * scale);
-        env->CallBooleanMethod(listObj, listAdd, item);
-        env->DeleteLocalRef(item);
-
-        count++;
-
-        for (int j = i + 1; j < candidates.size(); ++j) {
-            if (suppressed[j]) continue;
-
-            const auto &curr = candidates[j];
-            float iou = calculateIoU(best.rect, curr.rect);
-            if (iou > iouThreshold) {
-                suppressed[j] = true;
-            }
-        }
-    }
-
-    src.release();
-    tmp.release();
-    result.release();
-    return listObj;
-}
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchColor(JNIEnv *env, jclass clazz, jobject bitmap, jintArray rgb, jint similarity) {

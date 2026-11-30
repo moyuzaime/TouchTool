@@ -178,6 +178,7 @@ public class ActionMap {
                     ActionType.STRING_ENCODE,
                     ActionType.STRING_DECODE,
                     ActionType.STRING_ENCRYPT,
+                    ActionType.CRYPTO,
                     ActionType.PARSE_JSON,
                     ActionType.STRING_FROM_OBJECT,
                     ActionType.STRING_TO_SINGLE_SELECT
@@ -187,7 +188,8 @@ public class ActionMap {
                     ActionType.GET_OCR_TEXT,
                     ActionType.FIND_OCR_TEXT,
                     ActionType.IS_OCR_TEXT_EXIST,
-                    ActionType.READ_SCREEN_TEXT
+                    ActionType.READ_SCREEN_TEXT,
+                    ActionType.PARSE_BARCODE
             ));
 
              case BOOLEAN -> list.addAll(Arrays.asList(
@@ -320,7 +322,8 @@ public class ActionMap {
                     ActionType.READ_FILE_LINE,
                     ActionType.READ_ALL_FILE_LINES,
                     ActionType.WRITE_FILE_LINE,
-                    ActionType.CREATE_FILE
+                    ActionType.CREATE_FILE,
+                    ActionType.ZIP_ARCHIVE
             ));
         }
         return list;

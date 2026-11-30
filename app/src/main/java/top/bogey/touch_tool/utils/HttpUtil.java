@@ -1,13 +1,11 @@
 package top.bogey.touch_tool.utils;
 
-import okhttp3.Headers;
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
-import okhttp3.ResponseBody;
+import android.webkit.MimeTypeMap;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
@@ -20,11 +18,21 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
+import okhttp3.Headers;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
 public class HttpUtil {
     // OkHttp 客户端单例，每次请求基于它派生客户端，共享连接池与调度器
     private static final OkHttpClient client = new OkHttpClient();
     // 空请求体：OkHttp 的 POST/PUT/PATCH 必须携带请求体对象
     private static final RequestBody EMPTY_BODY = RequestBody.create(new byte[0], null);
+    private static final MediaType OCTET_STREAM = MediaType.parse("application/octet-stream");
 
     // HTTP 请求结果
     public static class HttpResponse {
@@ -42,8 +50,120 @@ public class HttpUtil {
         }
     }
 
+    // 上传文件片段：文件名与 MIME 留空时按文件自身推断
+    public static class FilePart {
+        public final File file;
+        public final String fileName;
+        public final String mediaType;
+
+        public FilePart(File file) {
+            this(file, null, null);
+        }
+
+        public FilePart(File file, String fileName, String mediaType) {
+            this.file = file;
+            this.fileName = fileName;
+            this.mediaType = mediaType;
+        }
+    }
+
     // 发起一次同步 HTTP 请求，调用方需保证在后台线程执行
     public static HttpResponse request(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect) {
+        return request(method, url, body, headers, timeoutSeconds, ignoreSsl, followRedirect, null);
+    }
+
+    // 带文件上传的请求：files 非空时改为 multipart/form-data 上传，body 作为普通文本字段忽略
+    public static HttpResponse request(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, Map<String, FilePart> files) {
+        OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
+        try {
+            RequestBody requestBody;
+            if (files != null && !files.isEmpty()) {
+                requestBody = buildMultipart(files);
+            } else {
+                requestBody = buildTextBody(body, headers);
+            }
+
+            Request.Builder requestBuilder = new Request.Builder().url(url);
+            switch (method) {
+                case "GET" -> requestBuilder.get();
+                case "HEAD" -> requestBuilder.head();
+                // POST/PUT/PATCH 必须带请求体对象，body 为空时给空体
+                case "POST" -> requestBuilder.post(requestBody == null ? EMPTY_BODY : requestBody);
+                case "PUT" -> requestBuilder.put(requestBody == null ? EMPTY_BODY : requestBody);
+                case "PATCH" -> requestBuilder.patch(requestBody == null ? EMPTY_BODY : requestBody);
+                case "DELETE" -> requestBuilder.delete(requestBody);
+                default -> requestBuilder.method(method, requestBody == null ? EMPTY_BODY : requestBody);
+            }
+
+            // 请求头逐项添加
+            if (headers != null) {
+                for (Map.Entry<String, String> entry : headers.entrySet()) {
+                    requestBuilder.header(entry.getKey(), entry.getValue());
+                }
+            }
+
+            // 同步执行请求，关闭响应时自动关闭响应体
+            try (Response response = httpClient.newCall(requestBuilder.build()).execute()) {
+                Map<String, String> responseHeaders = readHeaders(response.headers());
+                ResponseBody responseBody = response.body();
+                String responseBodyText = responseBody == null ? "" : responseBody.string();
+                return new HttpResponse(response.code(), responseHeaders, responseBodyText, null);
+            }
+        } catch (Exception e) {
+            // 请求失败：状态码置 0，记录异常信息
+            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+        }
+    }
+
+    // 把响应体流式落盘，避免大文件先读进内存
+    public static HttpResponse downloadToFile(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, File targetFile) {
+        if (targetFile == null) return new HttpResponse(0, new HashMap<>(), "", "保存路径为空");
+
+        OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
+        Request.Builder requestBuilder = new Request.Builder().url(url);
+        RequestBody requestBody = buildTextBody(body, headers);
+        switch (method) {
+            case "GET" -> requestBuilder.get();
+            case "HEAD" -> requestBuilder.head();
+            case "POST" -> requestBuilder.post(requestBody == null ? EMPTY_BODY : requestBody);
+            case "PUT" -> requestBuilder.put(requestBody == null ? EMPTY_BODY : requestBody);
+            case "PATCH" -> requestBuilder.patch(requestBody == null ? EMPTY_BODY : requestBody);
+            case "DELETE" -> requestBuilder.delete(requestBody);
+            default -> requestBuilder.method(method, requestBody == null ? EMPTY_BODY : requestBody);
+        }
+        if (headers != null) {
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                requestBuilder.header(entry.getKey(), entry.getValue());
+            }
+        }
+
+        try (Response response = httpClient.newCall(requestBuilder.build()).execute()) {
+            Map<String, String> responseHeaders = readHeaders(response.headers());
+            ResponseBody responseBody = response.body();
+            if (responseBody == null) {
+                return new HttpResponse(response.code(), responseHeaders, "", "响应体为空");
+            }
+
+            File parent = targetFile.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+
+            long total = 0;
+            try (InputStream input = responseBody.byteStream(); OutputStream output = new FileOutputStream(targetFile)) {
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, length);
+                    total += length;
+                }
+            }
+            return new HttpResponse(response.code(), responseHeaders, "已保存 " + total + " 字节到 " + targetFile.getAbsolutePath(), null);
+        } catch (Exception e) {
+            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+        }
+    }
+
+    // 连接/读取/整体超时与 SSL 处理集中在这里
+    private static OkHttpClient buildClient(int timeoutSeconds, boolean ignoreSsl, boolean followRedirect) {
         // 连接与读取超时，<=0 时按 30 秒处理
         int timeout = timeoutSeconds <= 0 ? 30 : timeoutSeconds;
         OkHttpClient.Builder builder = client.newBuilder()
@@ -79,54 +199,50 @@ public class HttpUtil {
             }
             builder.hostnameVerifier((hostname, session) -> true);
         }
+        return builder.build();
+    }
 
-        try {
-            // 仅当 body 非空时构造请求体，Content-Type 优先取请求头里的值
-            RequestBody requestBody = null;
-            if (body != null && !body.isEmpty()) {
-                String contentType = headers != null ? headers.get("Content-Type") : null;
-                if (contentType == null || contentType.isEmpty()) contentType = "application/json; charset=utf-8";
-                requestBody = RequestBody.create(body, MediaType.parse(contentType));
-            }
+    // 普通文本请求体：Content-Type 优先取请求头里的值
+    private static RequestBody buildTextBody(String body, Map<String, String> headers) {
+        if (body == null || body.isEmpty()) return null;
+        String contentType = headers != null ? headers.get("Content-Type") : null;
+        if (contentType == null || contentType.isEmpty()) contentType = "application/json; charset=utf-8";
+        return RequestBody.create(body, MediaType.parse(contentType));
+    }
 
-            Request.Builder requestBuilder = new Request.Builder().url(url);
-            switch (method) {
-                case "GET" -> requestBuilder.get();
-                case "HEAD" -> requestBuilder.head();
-                // POST/PUT/PATCH 必须带请求体对象，body 为空时给空体
-                case "POST" -> requestBuilder.post(requestBody == null ? EMPTY_BODY : requestBody);
-                case "PUT" -> requestBuilder.put(requestBody == null ? EMPTY_BODY : requestBody);
-                case "PATCH" -> requestBuilder.patch(requestBody == null ? EMPTY_BODY : requestBody);
-                case "DELETE" -> requestBuilder.delete(requestBody);
-                default -> requestBuilder.method(method, requestBody == null ? EMPTY_BODY : requestBody);
-            }
-
-            // 请求头逐项添加
-            if (headers != null) {
-                for (Map.Entry<String, String> entry : headers.entrySet()) {
-                    requestBuilder.header(entry.getKey(), entry.getValue());
-                }
-            }
-
-            // 同步执行请求，关闭响应时自动关闭响应体
-            try (Response response = builder.build().newCall(requestBuilder.build()).execute()) {
-                // 响应头遍历，同名头取第一个值
-                Map<String, String> responseHeaders = new LinkedHashMap<>();
-                Headers responseHeaderList = response.headers();
-                for (int i = 0; i < responseHeaderList.size(); i++) {
-                    String name = responseHeaderList.name(i);
-                    if (!responseHeaders.containsKey(name)) {
-                        responseHeaders.put(name, responseHeaderList.value(i));
-                    }
-                }
-                // 读取响应体
-                ResponseBody responseBody = response.body();
-                String responseBodyText = responseBody == null ? "" : responseBody.string();
-                return new HttpResponse(response.code(), responseHeaders, responseBodyText, null);
-            }
-        } catch (Exception e) {
-            // 请求失败：状态码置 0，记录异常信息
-            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+    // 文件上传表单：字段名 → 文件
+    private static RequestBody buildMultipart(Map<String, FilePart> files) {
+        MultipartBody.Builder builder = new MultipartBody.Builder().setType(MultipartBody.FORM);
+        for (Map.Entry<String, FilePart> entry : files.entrySet()) {
+            FilePart part = entry.getValue();
+            if (part == null || part.file == null) continue;
+            String fileName = part.fileName == null || part.fileName.isEmpty() ? part.file.getName() : part.fileName;
+            MediaType mediaType = part.mediaType == null || part.mediaType.isEmpty() ? guessMediaType(fileName) : MediaType.parse(part.mediaType);
+            if (mediaType == null) mediaType = OCTET_STREAM;
+            builder.addFormDataPart(entry.getKey(), fileName, RequestBody.create(part.file, mediaType));
         }
+        return builder.build();
+    }
+
+    // 按扩展名推断 MIME，推断不出按二进制流处理
+    private static MediaType guessMediaType(String fileName) {
+        int index = fileName.lastIndexOf('.');
+        if (index < 0 || index == fileName.length() - 1) return OCTET_STREAM;
+        String extension = fileName.substring(index + 1).toLowerCase();
+        String mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        if (mimeType == null) return OCTET_STREAM;
+        return MediaType.parse(mimeType);
+    }
+
+    // 响应头遍历，同名头取第一个值
+    private static Map<String, String> readHeaders(Headers responseHeaderList) {
+        Map<String, String> responseHeaders = new LinkedHashMap<>();
+        for (int i = 0; i < responseHeaderList.size(); i++) {
+            String name = responseHeaderList.name(i);
+            if (!responseHeaders.containsKey(name)) {
+                responseHeaders.put(name, responseHeaderList.value(i));
+            }
+        }
+        return responseHeaders;
     }
 }

@@ -25,6 +25,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -55,6 +56,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -1287,6 +1289,9 @@ public class MainAccessibilityService extends AccessibilityService {
     // 截图 ----------------------------------------------------------------------------- start
 
     private SoftReference<Bitmap> screenShot = new SoftReference<>(null);
+    // 无障碍截图有系统级最小间隔限制，连续截图会以限频错误失败：按 50ms 间隔重试，总预算 3 秒
+    private final static long SCREENSHOT_RETRY_INTERVAL_MS = 50;
+    private final static long SCREENSHOT_RETRY_BUDGET_MS = 3000;
 
     public synchronized Bitmap getScreenShotByCapture() {
         Bitmap cachedBitmap = screenShot.get();
@@ -1304,45 +1309,91 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 不能递归调用，会锁死
     public Bitmap getScreenShotByAccessibility() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            CompletableFuture<Bitmap> future = new CompletableFuture<>();
-            TakeScreenshotCallback callback = new TakeScreenshotCallback() {
-                @Override
-                public void onSuccess(@NonNull ScreenshotResult result) {
-                    try (HardwareBuffer hardwareBuffer = result.getHardwareBuffer()) {
-                        Bitmap bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, result.getColorSpace());
-                        if (bitmap != null) {
-                            Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, true);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return getScreenShotByCapture();
 
-                            Bitmap cachedBitmap = screenShot.get();
-                            if (cachedBitmap != null && !cachedBitmap.isRecycled()) cachedBitmap.recycle();
-
-                            screenShot = new SoftReference<>(copy);
-                            bitmap.recycle();
-                            future.complete(copy);
-                        }
-                    } catch (Exception e) {
-                        future.complete(screenShot.get());
-                    }
-                }
-
-                @Override
-                public void onFailure(int errorCode) {
-                    future.complete(screenShot.get());
-                }
-            };
-
-            try {
-                takeScreenshot(0, ThreadUtil.getExecutorService(), callback);
-            } catch (RejectedExecutionException e) {
-                // 线程池已满，截图请求没有提交，直接退回缓存的截图
-                AppLog.e("截图", "getScreenShotByAccessibility: 线程池已满，截图未能提交", e);
-                return screenShot.get();
+        long deadline = SystemClock.uptimeMillis() + SCREENSHOT_RETRY_BUDGET_MS;
+        int retryCount = 0;
+        while (true) {
+            ScreenShotAttempt attempt = takeScreenShotOnce();
+            if (attempt.bitmap != null) {
+                if (retryCount > 0) AppLog.d("截图", "无障碍截图限频重试 " + retryCount + " 次后成功");
+                return attempt.bitmap;
             }
-            return future.join();
-        } else {
-            return getScreenShotByCapture();
+            // 只有限频错误值得重试：无权限、显示无效等错误重试也不会成功
+            boolean retryable = attempt.errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && SystemClock.uptimeMillis() < deadline;
+            if (!retryable) {
+                AppLog.d("截图", "无障碍截图失败，错误码 " + attempt.errorCode + "，重试 " + retryCount + " 次");
+                return getScreenShotFallback();
+            }
+            retryCount++;
+            try {
+                Thread.sleep(SCREENSHOT_RETRY_INTERVAL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return getScreenShotFallback();
+            }
         }
+    }
+
+    // 单次无障碍截图：成功返回新位图，失败返回错误码（位图为空）
+    private ScreenShotAttempt takeScreenShotOnce() {
+        CompletableFuture<ScreenShotAttempt> future = new CompletableFuture<>();
+        TakeScreenshotCallback callback = new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(@NonNull ScreenshotResult result) {
+                Bitmap copy = null;
+                try (HardwareBuffer hardwareBuffer = result.getHardwareBuffer()) {
+                    Bitmap bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, result.getColorSpace());
+                    if (bitmap != null) {
+                        copy = bitmap.copy(Bitmap.Config.ARGB_8888, true);
+                        bitmap.recycle();
+                    }
+                } catch (Exception e) {
+                    AppLog.e("截图", "无障碍截图转为软件位图失败", e);
+                }
+                if (copy == null) {
+                    future.complete(new ScreenShotAttempt(null, ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR));
+                    return;
+                }
+
+                Bitmap cachedBitmap = screenShot.get();
+                if (cachedBitmap != null && !cachedBitmap.isRecycled()) cachedBitmap.recycle();
+                screenShot = new SoftReference<>(copy);
+                future.complete(new ScreenShotAttempt(copy, 0));
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                future.complete(new ScreenShotAttempt(null, errorCode));
+            }
+        };
+
+        try {
+            takeScreenshot(0, ThreadUtil.getExecutorService(), callback);
+        } catch (RejectedExecutionException e) {
+            // 线程池已满，截图请求没有提交，直接退回缓存的截图
+            AppLog.e("截图", "getScreenShotByAccessibility: 线程池已满，截图未能提交", e);
+            return new ScreenShotAttempt(null, ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR);
+        }
+
+        try {
+            // 等待上限略大于重试预算：回调丢失时不能把任务线程永久卡住
+            return future.get(SCREENSHOT_RETRY_BUDGET_MS + 1000, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            AppLog.e("截图", "无障碍截图等待超时", e);
+            return new ScreenShotAttempt(null, ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR);
+        }
+    }
+
+    // 无障碍截图失败后的兜底：先给缓存的上一帧，没有缓存再退回录屏通道
+    private Bitmap getScreenShotFallback() {
+        Bitmap cached = screenShot.get();
+        if (cached != null && !cached.isRecycled()) return cached;
+        if (isCaptureEnabled()) return getScreenShotByCapture();
+        return null;
+    }
+
+    private record ScreenShotAttempt(Bitmap bitmap, int errorCode) {
     }
 
     public Bitmap tryGetScreenShot() {

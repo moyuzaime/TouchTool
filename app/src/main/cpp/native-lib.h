@@ -134,3 +134,48 @@ inline cv::Mat bitmap_to_cv_mat(JNIEnv *env, jobject bitmap, int code) {
     cv::cvtColor(mat, mat, code);
     return mat;
 }
+
+// 读取为 3 通道 BGR；若位图存在半透明像素，同时输出 8UC1 掩码（alpha >= 127 为 255），
+// 透明 PNG 模板靠掩码只比较可见像素，避免透明区域的垃圾颜色造成假匹配
+inline cv::Mat bitmap_to_cv_mat_with_mask(JNIEnv *env, jobject bitmap, cv::Mat &mask) {
+    mask.release();
+
+    AndroidBitmapInfo info;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return cv::Mat{};
+    }
+    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+        return cv::Mat{};
+    }
+
+    unsigned char *srcData = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, (void **) &srcData) != ANDROID_BITMAP_RESULT_SUCCESS || srcData == nullptr) {
+        return cv::Mat{};
+    }
+    cv::Mat rgba = cv::Mat::zeros(info.height, info.width, CV_8UC4);
+    memcpy(rgba.data, srcData, (size_t) info.height * info.width * 4);
+    AndroidBitmap_unlockPixels(env, bitmap);
+
+    bool hasAlpha = false;
+    for (int y = 0; y < rgba.rows && !hasAlpha; ++y) {
+        const unsigned char *row = rgba.ptr<unsigned char>(y);
+        for (int x = 0; x < rgba.cols; ++x) {
+            if (row[x * 4 + 3] < 255) {
+                hasAlpha = true;
+                break;
+            }
+        }
+    }
+
+    if (hasAlpha) {
+        cv::Mat alpha;
+        cv::extractChannel(rgba, alpha, 3);
+        cv::threshold(alpha, mask, 127, 255, cv::THRESH_BINARY);
+        // 整块透明的模板没有可比像素，等同于没有掩码
+        if (cv::countNonZero(mask) == 0) mask.release();
+    }
+
+    cv::Mat bgr;
+    cv::cvtColor(rgba, bgr, cv::COLOR_RGBA2BGR);
+    return bgr;
+}

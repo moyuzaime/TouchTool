@@ -27,6 +27,10 @@ litert = "2.3.0"
 
 # HTTP 客户端
 okhttp = "4.12.0"
+# zip 压缩/解压
+zip4j = "2.11.5"
+# 条码识别（bundled 版，自带模型，不依赖 Google Play 服务）
+mlkit-barcode = "17.3.0"
 
 [libraries]
 appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
@@ -51,6 +55,8 @@ hiddenapibypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypa
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
+mlkit-barcode = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkit-barcode" }
 
 [plugins]
 application = { id = "com.android.application", version.ref = "agp" }

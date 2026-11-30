@@ -38,6 +38,7 @@ import top.bogey.touch_tool.bean.action.image.IsColorExistAction;
 import top.bogey.touch_tool.bean.action.image.IsImageExistAction;
 import top.bogey.touch_tool.bean.action.image.LoadImageAction;
 import top.bogey.touch_tool.bean.action.image.ParseQRCodeAction;
+import top.bogey.touch_tool.bean.action.image.ParseBarcodeAction;
 import top.bogey.touch_tool.bean.action.image.ResizeImageAction;
 import top.bogey.touch_tool.bean.action.image.SaveImageAction;
 import top.bogey.touch_tool.bean.action.image.TouchColorAction;
@@ -160,6 +161,7 @@ import top.bogey.touch_tool.bean.action.string.StringAppendAction;
 import top.bogey.touch_tool.bean.action.string.StringDecodeAction;
 import top.bogey.touch_tool.bean.action.string.StringEncodeAction;
 import top.bogey.touch_tool.bean.action.string.StringEncryptAction;
+import top.bogey.touch_tool.bean.action.string.CryptoAction;
 import top.bogey.touch_tool.bean.action.string.StringEqualAction;
 import top.bogey.touch_tool.bean.action.string.StringFromObjectAction;
 import top.bogey.touch_tool.bean.action.string.StringMatchAction;
@@ -233,6 +235,7 @@ import top.bogey.touch_tool.bean.action.file.FileExistsAction;
 import top.bogey.touch_tool.bean.action.file.DeleteFileAction;
 import top.bogey.touch_tool.bean.action.file.ListDirAction;
 import top.bogey.touch_tool.bean.action.file.CopyFileAction;
+import top.bogey.touch_tool.bean.action.file.ZipArchiveAction;
 public class ActionInfo {
     // 开始动作
     private final static ActionInfo MANUAL_START_INFO = new ActionInfo(ActionType.MANUAL_START, ManualStartAction.class, R.drawable.icon_waving_hand, R.string.manual_start_action, R.string.manual_start_action_desc, 0, NormalActionCard.class);
@@ -383,6 +386,7 @@ public class ActionInfo {
     private final static ActionInfo STRING_ENCODE_INFO = new ActionInfo(ActionType.STRING_ENCODE, StringEncodeAction.class, R.drawable.icon_input, R.string.string_encode_action, R.string.string_encode_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_DECODE_INFO = new ActionInfo(ActionType.STRING_DECODE, StringDecodeAction.class, R.drawable.icon_output, R.string.string_decode_action, R.string.string_decode_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_ENCRYPT_INFO = new ActionInfo(ActionType.STRING_ENCRYPT, StringEncryptAction.class, R.drawable.icon_input, R.string.string_encrypt_action, R.string.string_encrypt_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo CRYPTO_INFO = new ActionInfo(ActionType.CRYPTO, CryptoAction.class, R.drawable.icon_lock, R.string.crypto_action, R.string.crypto_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_OCR_TEXT_INFO = new ActionInfo(ActionType.GET_OCR_TEXT, GetOcrTextAction.class, R.drawable.icon_document_scanner, R.string.get_ocr_text_action, R.string.get_ocr_text_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo IS_OCR_TEXT_EXIST_INFO = new ActionInfo(ActionType.IS_OCR_TEXT_EXIST, IsOcrTextExistAction.class, R.drawable.icon_document_scanner, R.string.is_ocr_text_exist_action, R.string.is_ocr_text_exist_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo FIND_OCR_TEXT_INFO = new ActionInfo(ActionType.FIND_OCR_TEXT, FindOcrTextAction.class, R.drawable.icon_document_scanner, R.string.find_ocr_text_action, R.string.find_ocr_text_action_desc, 0, NormalActionCard.class);
@@ -426,6 +430,7 @@ public class ActionInfo {
     private final static ActionInfo TOUCH_IMAGE_INFO = new ActionInfo(ActionType.TOUCH_IMAGE, TouchImageAction.class, R.drawable.icon_touch_app, R.string.touch_image_action, R.string.touch_image_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CREATE_QRCODE_INFO = new ActionInfo(ActionType.CREATE_QRCODE, CreateQRCodeAction.class, R.drawable.icon_qr_code, R.string.create_qrcode_action, R.string.create_qrcode_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo PARSE_QRCODE_INFO = new ActionInfo(ActionType.PARSE_QRCODE, ParseQRCodeAction.class, R.drawable.icon_qr_code_scanner, R.string.parse_qrcode_action, R.string.parse_qrcode_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo PARSE_BARCODE_INFO = new ActionInfo(ActionType.PARSE_BARCODE, ParseBarcodeAction.class, R.drawable.icon_qr_code_scanner, R.string.parse_barcode_action, R.string.parse_barcode_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo YOLO_DETECT_INFO = new ActionInfo(ActionType.YOLO_DETECT, YoloDetectAction.class, R.drawable.icon_detection_and_zone, R.string.yolo_detect_action, R.string.yolo_detect_action_desc, 0, NormalActionCard.class);
 
     private final static ActionInfo GET_COLOR_INFO = new ActionInfo(ActionType.GET_COLOR, GetColorAction.class, R.drawable.icon_palette, R.string.get_color_action, R.string.get_color_action_desc, 0, NormalActionCard.class);
@@ -505,6 +510,7 @@ public class ActionInfo {
     private final static ActionInfo DELETE_FILE_INFO = new ActionInfo(ActionType.DELETE_FILE, DeleteFileAction.class, R.drawable.icon_delete, R.string.file_action_delete, R.string.file_action_delete_desc, 0, NormalActionCard.class);
     private final static ActionInfo LIST_DIR_INFO = new ActionInfo(ActionType.LIST_DIR, ListDirAction.class, R.drawable.icon_folder, R.string.file_action_list_dir, R.string.file_action_list_dir_desc, 0, NormalActionCard.class);
     private final static ActionInfo COPY_FILE_INFO = new ActionInfo(ActionType.COPY_FILE, CopyFileAction.class, R.drawable.icon_content_copy, R.string.file_action_copy, R.string.file_action_copy_desc, 0, NormalActionCard.class);
+    private final static ActionInfo ZIP_ARCHIVE_INFO = new ActionInfo(ActionType.ZIP_ARCHIVE, ZipArchiveAction.class, R.drawable.icon_folder, R.string.zip_action, R.string.zip_action_desc, 0, NormalActionCard.class);
     public static ActionInfo getActionInfo(ActionType type) {
         return switch (type) {
             case MANUAL_START -> MANUAL_START_INFO;
@@ -648,6 +654,7 @@ public class ActionInfo {
             case STRING_ENCODE -> STRING_ENCODE_INFO;
             case STRING_DECODE -> STRING_DECODE_INFO;
             case STRING_ENCRYPT -> STRING_ENCRYPT_INFO;
+            case CRYPTO -> CRYPTO_INFO;
             case GET_OCR_TEXT -> GET_OCR_TEXT_INFO;
             case FIND_OCR_TEXT -> FIND_OCR_TEXT_INFO;
             case IS_OCR_TEXT_EXIST -> IS_OCR_TEXT_EXIST_INFO;
@@ -688,6 +695,7 @@ public class ActionInfo {
             case TOUCH_IMAGE -> TOUCH_IMAGE_INFO;
             case CREATE_QRCODE -> CREATE_QRCODE_INFO;
             case PARSE_QRCODE -> PARSE_QRCODE_INFO;
+            case PARSE_BARCODE -> PARSE_BARCODE_INFO;
             case YOLO_DETECT -> YOLO_DETECT_INFO;
 
 
@@ -764,6 +772,7 @@ public class ActionInfo {
             case DELETE_FILE -> DELETE_FILE_INFO;
             case LIST_DIR -> LIST_DIR_INFO;
             case COPY_FILE -> COPY_FILE_INFO;
+            case ZIP_ARCHIVE -> ZIP_ARCHIVE_INFO;
             default -> null;
         };
     }

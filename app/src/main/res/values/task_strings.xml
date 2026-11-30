@@ -230,6 +230,7 @@
     <string name="execute_shell_action">执行Shell命令</string>
     <string name="execute_shell_action_desc">执行Shell命令</string>
     <string name="execute_shell_action_cmd">命令</string>
+    <string name="execute_shell_action_timeout">超时（秒）</string>
     <string name="execute_shell_action_output">输出</string>
     <string name="execute_shell_action_else">未达成</string>
 
@@ -449,6 +450,19 @@
     <string name="string_encrypt_action_desc">将文本加密为指定编码</string>
     <string name="string_encrypt_action_type">加密方式</string>
 
+    <string name="crypto_action">通用加解密</string>
+    <string name="crypto_action_desc">摘要、对称加解密与 RSA，编码可选 Base64 或 HEX</string>
+    <string name="crypto_action_mode">操作</string>
+    <string name="crypto_action_text">文本</string>
+    <string name="crypto_action_digest">摘要算法</string>
+    <string name="crypto_action_cipher">加解密方式</string>
+    <string name="crypto_action_key">密钥</string>
+    <string name="crypto_action_iv">IV/偏移（留空由密钥派生）</string>
+    <string name="crypto_action_encoding">编码</string>
+    <string name="crypto_action_result">结果</string>
+    <string name="crypto_action_success">成功</string>
+    <string name="crypto_action_error">加解密失败：%1$s</string>
+
     <string name="get_ocr_text_action">OCR识别文本</string>
     <string name="get_ocr_text_action_desc">识别图片中指定区域文字</string>
     <string name="get_ocr_text_action_similar">置信度</string>
@@ -629,6 +643,7 @@
     <!-- 动作-Image -->
     <string name="pin_area_first">首个区域</string>
     <string name="image_action_scale">缩放加速</string>
+    <string name="image_action_scales">多尺度搜索</string>
     <string name="image_action_canny">去色加速</string>
 
     <string name="get_image_action">获取屏幕界面</string>
@@ -684,6 +699,15 @@
     <string name="parse_qrcode_action_desc">解析二维码</string>
     <string name="parse_qrcode_action_image">图片</string>
     <string name="parse_qrcode_action_content">内容</string>
+
+    <string name="parse_barcode_action">条码识别</string>
+    <string name="parse_barcode_action_desc">识别二维码与一维码（EAN/UPC/Code128/DataMatrix/Aztec 等），图像留空时识别当前屏幕</string>
+    <string name="parse_barcode_action_image">图片(默认截屏)</string>
+    <string name="parse_barcode_action_texts">文本列表</string>
+    <string name="parse_barcode_action_formats">码制列表</string>
+    <string name="parse_barcode_action_areas">区域列表</string>
+    <string name="parse_barcode_action_success">识别成功</string>
+    <string name="parse_barcode_action_error">条码识别失败：%1$s</string>
 
     <string name="yolo_detect_action">目标识别</string>
     <string name="yolo_detect_action_desc">识别图片中的目标</string>
@@ -843,6 +867,15 @@
     <string name="file_action_list_dir_desc">列出目录下的文件名</string>
     <string name="file_action_copy">复制文件</string>
     <string name="file_action_copy_desc">把文件复制到目标路径，已存在则覆盖</string>
+    <string name="zip_action">压缩/解压</string>
+    <string name="zip_action_desc">把文件或文件夹压成 zip，或把 zip 解压到目录</string>
+    <string name="zip_action_mode">模式</string>
+    <string name="zip_action_source">源路径</string>
+    <string name="zip_action_target">目标路径</string>
+    <string name="zip_action_password">密码(可选)</string>
+    <string name="zip_action_level">压缩级别</string>
+    <string name="zip_action_result">成功</string>
+    <string name="zip_action_error">压缩/解压失败：%1$s</string>
     <string name="file_action_path">文件路径</string>
     <string name="file_action_content">内容</string>
     <string name="file_action_files">文件列表</string>

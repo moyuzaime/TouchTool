@@ -826,3 +826,77 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - **边缘抽屉**（原 #72）：删除 `EdgeDrawerHandleFloatView`、`EdgeDrawerFloatView`、工具页入口行与 `edge_drawer*` 文案。
 - **历史功能残留**：删除无引用文案 36 条（回退的日志搜索 6 条、旧 LLM 三字段 6 条、旧文件访问开关 3 条、旧重启入口 2 条、任务代码废弃提示 5 条、悬浮窗已重建/已打开、压测任务说明等）；无引用数组 3 个（pin_sub_type、network_state、capture_type）；无引用 drawable 9 个（menu_help/download/upload/save/undo/redo、icon_content_copy_more/paste_more、bg_saved_group_badge）；无引用颜色 3 个（TaskPinColor、HalfAlphaRed、HalfAlphaGreen）；无引用 attrs（canvasControlSelected 与 ToolWidgetButton 样式组）；无引用工具类 3 个（EmptyCallback、SpinnerSelectedListener、ObjectTreeNodeData）；未使用的 `SettingSaver.FLOAT_WINDOW_LOCATION`（位置已由各悬浮窗自行持久化）。
 - 验证：`:app:assembleDebug` 通过；全量扫描无引用类/文案/数组/颜色/attr 均为 0。
+
+## 82. 无障碍截图限频重试（AutoJs6 移植 A6）
+
+- 位置：`service/MainAccessibilityService.java`（`getScreenShotByAccessibility`、`takeScreenShotOnce`、`getScreenShotFallback`）。
+- 问题：系统对 `takeScreenshot` 有最小间隔限制，连续截图时 `onFailure` 返回 `ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT`，原实现直接落回缓存帧，拿到的还是上一张画面。
+- 行为：新增限频重试，命中该错误码时按 50ms 间隔重试，总预算 3 秒（`SCREENSHOT_RETRY_INTERVAL_MS`/`SCREENSHOT_RETRY_BUDGET_MS`）；预算耗尽或遇到其它错误码才回退，回退顺序为「缓存帧 → 录屏通道」；重试次数与最终错误码写 `AppLog`；单次等待上限为预算 + 1 秒，回调丢失不会永久阻塞任务线程。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：间隔 <300ms 连拍两张时第二张是新画面；限频日志能看到重试次数；录屏通道与缓存兜底行为不变。
+
+## 83. 找图健壮性与多尺度模板搜索（AutoJs6 移植 A4+A5）
+
+- 位置：`app/src/main/cpp/native-lib.cpp`、`native-lib.h`、`utils/DisplayUtil.java`、`utils/MatchResult.java`、`utils/ImageMatchUtil.java`、`FindImageAction`、`FindImagesAction`、`string_array.xml`。
+- 健壮性：模板灰度标准差 <1 视为纯色，自动切到 `TM_SQDIFF`（相关系数在零方差窗口下无定义）；`NaN/Inf` 清洗为最差分数并把越界值截断到 [-1,1]；模板保留 alpha，半透明模板用 alpha≥127 生成掩码只比较可见像素；`TM_SQDIFF` 结果按「1 − 归一化均方根差」映射成与相关系数统一的相似度；灰度模板补齐为 3 通道，通道数按目标图对齐。
+- 多尺度：`nativeMatchTemplate`/`nativeMatchAllTemplate` 增加缩放比例数组参数，逐比例缩放模板各跑一次；单点匹配取全比例最优，多点匹配跨尺度 NMS（同尺寸用 IoU 0.5、跨尺寸用相交面积占比 0.6）后按分数降序；`MatchResult` 增加 `scale` 字段，结果坐标已是原图坐标。
+- 入口：`FindImageAction`/`FindImagesAction` 新增「多尺度搜索」多选针脚（0.5/0.8/1.0/1.2/1.5 倍），勾选时按模板缩放逐个匹配；留空时回落到「缩放加速」单选取值。
+- 兼容：`缩放加速`针脚的类型与声明顺序不变，取值 0/1/2 仍是整图降采样 1/2/4 倍（旧任务行为与性能不变），新增 0.8/1.2/1.5 三档走模板缩放；新增针脚为 `PinMultiSelect`（该卡内唯一类），老任务其余针脚仍按序恢复。
+- 验证：`:app:assembleDebug` 通过（含 CMake 编译 `native-lib.cpp`）。
+- 待真机验证：纯色模板、透明 PNG 模板、灰度+彩色混合不再出现 NaN/假高相似度；模板与目标尺寸差 ±20% 时多尺度命中且坐标正确；旧任务的「两倍/四倍」性能不回退。
+
+## 84. HTTP 文件上传与响应落盘（AutoJs6 移植 A1）
+
+- 位置：`utils/HttpUtil.java`（`FilePart`、`buildMultipart`、`downloadToFile`、`buildClient`）、`bean/action/network/HttpRequestAction.java`、`strings.xml`。
+- 上传：新增「上传文件」针脚（`PinMap`，字段名 → 文件路径，默认收起），`files` 非空时改用 `multipart/form-data`，MIME 先看配置再按扩展名推断，推断不出用 `application/octet-stream`；文件不存在时记日志并跳过该项。
+- 下载：新增「保存响应到文件」针脚（留空则按文本读出 `响应体`），有值时走流式落盘（8KB 缓冲，不把大文件读进内存），并输出「已保存文件」路径；支持 GET/POST/PUT/PATCH/DELETE。
+- 校验：`check()` 在设计期检查配置的上传文件是否存在，缺失时给 ERROR 而不是运行期静默跳过。
+- 兼容：三个新针脚都追加在原针脚之后（`filesPin` 夹在被消耗的 `PinInteger` 之前，不抢占后续同类针脚），老任务针脚值照常恢复。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：真机上传图片到测试接口；下载大文件后落盘完整、`已保存文件` 路径正确。
+
+## 85. zip 压缩与解压（AutoJs6 移植 A2）
+
+- 位置：`gradle/libs.versions.toml`、`app/build.gradle.kts`（`net.lingala.zip4j:zip4j:2.11.5`）、`utils/ZipUtil.java`、`bean/action/file/ZipArchiveAction.java`、`ActionType`/`ActionInfo`/`ActionMap`（文件组）、`zip_mode`/`zip_level` 数组与文案。
+- 行为：模式（压缩/解压）、源路径、目标路径、密码（可选，`ZipCrypto`）、压缩级别四档（最快/标准/更高/最强），成功输出布尔；压缩时源可以是文件或目录（目录递归打包），解压时目标目录不存在会自动创建；异常记日志并输出失败。
+- 约束：目标路径按 `java.io.File` 的 POSIX 路径直接使用，不解析 `content://`。
+- 验证：`:app:assembleDebug` 通过，APK 内含 zip4j。
+- 待真机验证：含中文名/子目录的目录压缩后解压结构与内容一致；密码压缩后可用密码解压、错密码走失败分支。
+
+## 86. 通用加解密（AutoJs6 移植 A3）
+
+- 位置：`utils/CryptoUtil.java`、`bean/action/string/CryptoAction.java`（文本组）、`crypto_mode`/`crypto_cipher`/`crypto_encoding` 数组与文案。
+- 行为：三种操作——摘要（MD5/SHA-1/SHA-256，输出小写十六进制）、加密、解密；加解密方式提供 AES/CBC/ECB/CTR/GCM、DESede/CBC、RSA/ECB；输出与输入编码可选 Base64/HEX；密钥/IV 不合法时的处理是「AES 非 16/24/32 字节密钥用 SHA-256 派生，IV 留空或长度不符时由密钥派生」，保证同一密钥可加可解；证书 PEM 头尾会被清洗；失败记日志并输出「成功=false」。
+- 兼容：新建独立卡片，未改动原「文本加密」卡（摘要行为与针脚顺序保持原样），避免翻转针脚类型破坏旧任务恢复。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：AES-GCM 与 openssl 互解；错误密钥/非法 Base64 给出失败结果而不是崩溃。
+
+## 87. MLKit 条码识别（AutoJs6 移植 A9）
+
+- 位置：`gradle/libs.versions.toml`、`app/build.gradle.kts`（`com.google.mlkit:barcode-scanning:17.3.0` bundled 版）、`utils/BarcodeUtil.java`、`bean/action/image/ParseBarcodeAction.java`（识别组）、文案。
+- 行为：图像针脚留空时识别当前屏幕（无障碍/录屏通道）；输出文本、码制、区域三个列表与识别成功布尔；码制覆盖 QR/DataMatrix/Aztec/PDF417/EAN-8/13/UPC-A/E/Code128/39/93/Codabar/ITF；识别器常驻复用，`Tasks.await` 上限 10 秒，异常记日志并输出失败。
+- 验证：`:app:assembleDebug` 通过；APK 体积由约 25MB 增至 34.5MB（含 MLKit bundled 模型）。
+- 待真机验证：EAN/QR/DataMatrix 混合图全部命中且码制名称正确；无码图返回空列表、`识别成功=false`，不阻塞任务。
+
+## 88. Shell 命令超时与进程树清理（AutoJs6 移植 B1a）
+
+- 位置：`service/super_user/shell/{CommandShellSession,ShellSession,ShellKiller}.java`、`utils/ProcessTreeUtil.java`、`ISuperUser`/`SuperUser`/`RootSuperUser`/`ShizukuService`/`ShizukuSuperUser`、`IShizukuService.aidl`、`ExecuteShellAction`。
+- 问题：`runCommand` 在会话里同步读输出，遇到挂起命令（如 `logcat`）会永久阻塞任务线程；超时也没有任何清理手段。
+- 行为：每条命令交给独立子 shell 执行（有 `setsid` 时单独成组），先回显子进程 pid 再 `wait`，输出由独立线程读取，主线程按超时（默认 30 秒，`ExecuteShellAction` 新增「超时（秒）」针脚）等待；超时后经**独立** root / shizuku 通道执行杀树脚本（能成组先 `kill -9 -<pgid>`，再按 `/proc/<pid>/stat` 父子关系逐层补杀，深度上限 32），随后把会话标记失效并关闭，下一次调用自动重开；`ShizukuService` 增加 `runCommandWithTimeout` AIDL 方法传递超时。
+- 行为变化：命令以 `sh -c '<cmd>' </dev/null &` 执行，命令里的 `export`/`cd` 不再回写到持久会话（原实现会），这是为了拿到子进程 pid 以便超时清理。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：执行 `logcat` 长命令后停止任务无残留进程；挂起命令按超时返回失败并走「未达成」分支；root 与 Shizuku 两种通道超时后仍能继续执行下一条命令。
+
+## 89. vendored jar 的 slim 派生模板（AutoJs6 移植 A12）
+
+- 位置：`app/build.gradle.kts` 的 `registerSlimJar`。
+- 行为：从 vendored 全量 jar 派生 slim jar，默认剔除 `.kotlin_module`、`.version`、`module-info.class`、`META-INF/maven/**` 与 `.java` 源；配合 `compileOnly(全量)` + `runtimeOnly(slim)` 使用。
+- 现状：项目依赖全部走 Maven，暂无 vendored jar，函数保留待后续引入（如脚本引擎）时直接调用。
+
+## 90. 文档校验流水线（AutoJs6 移植 A11）
+
+- 位置：`tools/docs/docgen.py`、`tools/docs/doc_baseline.json`、根 `build.gradle.kts` 的 `checkDocs`/`recordDocs`。
+- 行为：`--check` 做结构 lint（标题层级跳跃、标题重复、空章节、代码块未闭合、行尾空白、文件结尾换行）+ README/CHANGES 相对链接存在性 + SHA-256 基线校验；`--record-sync` 在人工审核后重录基线；`--stats` 输出行数/标题数/条目数。
+- 与 AutoJs6 差异：本仓库只有中文手写文档、没有 `lang` JSON 可做翻译对齐，基线改为整文件 SHA-256（改文档必须显式重录），模板生成不适用，未移植 Jinja2 依赖；脚本只用 Python 3 标准库。
+- 验证：`python tools/docs/docgen.py --check` 通过（重录基线后）；`--stats` 输出 CHANGES 828 行 / README 68 行。
+
