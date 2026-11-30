@@ -505,13 +505,28 @@
 | A11 文档校验流水线 | 已实现（基线 + lint,未移植 Jinja2 模板） | `tools/docs/docgen.py`、根 `build.gradle.kts` `checkDocs`/`recordDocs` |
 | B1a shell 超时 + 杀树 | 已实现（P0 提前做）,待真机验证 | `CommandShellSession`、`utils/ProcessTreeUtil`、`SuperUser` 三实现、`ExecuteShellAction` |
 
-### 实施备注（与方案的偏差）
+### Phase 2（首轮已完成）
+
+| 条目 | 状态 | 落地位置 |
+|---|---|---|
+| B6 事件总线 EventEmitter | 已实现,JVM 单测 12 项通过 | `utils/event/EventEmitter`、`utils/event/EventBus`、`app/src/test` |
+| A10 事件总线接入点 | 部分实现:无障碍连接/断开与 shell 输出已上总线;任务生命周期常量已预留但未发射;未引入 greenrobot | `MainAccessibilityService`、`ExecuteShellAction`、`utils/event/EventBus` |
+| B2 WebSocket 四张卡 | 已实现,待真机验证 | `utils/WebSocketUtil`、`network/WebSocket{Connect,Send,Receive,Close}Action` |
+| B3 等待传感器卡片 | 已实现,待真机验证 | `utils/sensor/SensorWaitManager`、`system/SensorWatchAction` |
+| B1b shell 流式输出 | 已实现,待真机验证 | `shell/{ShellStream,ProcessShellStream}`、`IStreamCallback.aidl`、`ExecuteShellAction` |
+| C4 OCR 参数面 | 已实现,待真机验证 | `OcrModelConfig`、`native-lib.cpp`、`OcrParamsDialog` |
+| C10 输入结果校验 | 已实现,待真机验证 | `EditTextInputAction`（「校验输入结果」针脚） |
+
+### 实施备注（Phase 1/2 与方案的偏差）
 
 - **A2/A9 依赖**：新增 `net.lingala.zip4j` 与 `com.google.mlkit:barcode-scanning`（bundled），APK 由约 25MB 增至 34.5MB（仅 arm64-v8a）。
 - **A5 尺度语义**：`缩放加速` 针脚保持原类型与顺序（0/1/2 = 整图降采样 1/2/4 倍），另加「多尺度搜索」多选针脚做模板缩放；勾选为空时旧行为完全不变，避免翻转针脚类型破坏旧任务按序恢复。
 - **A3 落地形态**：按方案「或新建 CryptoAction」走了新建卡片，原「文本加密」卡不动。
 - **A11 落地形态**：仓库只有中文手写文档、没有 `lang` JSON 可做翻译对齐，因此只移植「结构校验 + SHA-256 基线 + `--check`」，不做 Jinja2 模板生成。
 - **B1a 行为变化**：命令改为 `sh -c '<cmd>' </dev/null &` 子 shell 执行以获得 pid，命令里的 `export`/`cd` 不再回写持久会话。
+- **B6 落地形态**：`EventEmitter` 是自研纯 Java 总线（不引入 greenrobot EventBus，A10 的能力由它覆盖），超限告警走可注入的 `WarningHandler` 便于 JVM 单测。
+- **B1b 落地形态**：流式进程由应用/服务进程直接持有管道，root 通道靠子 shell 写 `$$` 到临时文件拿 pid（Android 的 `Process` 没有 `pid()`），普通命令仍走持久会话。
+- **C4 落地形态**：模型没有独立配置页,参数入口放在模型管理的 OCR 条目点按对话框上,存回模型 JSON。
 
 ---
 

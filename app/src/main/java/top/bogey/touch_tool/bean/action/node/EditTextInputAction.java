@@ -27,16 +27,17 @@ public class EditTextInputAction extends ExecuteAction {
     private final transient Pin contentPin = new Pin(new PinString(), R.string.pin_string);
     private final transient Pin appendPin = new Pin(new PinBoolean(), R.string.edit_text_input_action_append, false, false, true);
     private final transient Pin enterPin = new EnterShowablePin(new PinBoolean(), R.string.edit_text_input_action_enter, false, false, true);
+    private final transient Pin verifyPin = new Pin(new PinBoolean(true), R.string.edit_text_input_action_verify, false, false, true);
     private final transient Pin elsePin = new Pin(new PinExecute(), R.string.node_touch_action_else, true);
 
     public EditTextInputAction() {
         super(ActionType.EDITTEXT_INPUT);
-        addPins(nodePin, contentPin, appendPin, enterPin, elsePin);
+        addPins(nodePin, contentPin, appendPin, enterPin, verifyPin, elsePin);
     }
 
     public EditTextInputAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(nodePin, contentPin, appendPin, enterPin, elsePin);
+        reAddPins(nodePin, contentPin, appendPin, enterPin, verifyPin, elsePin);
     }
 
     @Override
@@ -57,6 +58,7 @@ public class EditTextInputAction extends ExecuteAction {
         PinObject content = getPinValue(runnable, contentPin);
         PinBoolean append = getPinValue(runnable, appendPin);
         PinBoolean enter = getPinValue(runnable, enterPin);
+        PinBoolean verify = getPinValue(runnable, verifyPin);
 
         String contentValue = content.toString();
         boolean result = false;
@@ -71,11 +73,23 @@ public class EditTextInputAction extends ExecuteAction {
             bundle.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, contentValue);
             result = nodeInfo.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle);
 
+            // 输入后再读一次节点校验；密码框读不到明文，跳过校验
+            if (result && verify.getValue() && !nodeInfo.node.isPassword()) {
+                result = verifyText(nodeInfo, contentValue);
+            }
+
             if (result && enter.getValue() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 nodeInfo.node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
             }
         }
         executeNext(runnable, result ? outPin : elsePin);
+    }
+
+    // 重读节点文本并比对：刷新失败或文本不一致都按失败处理
+    private boolean verifyText(NodeInfo nodeInfo, String expected) {
+        if (!nodeInfo.node.refresh()) return false;
+        CharSequence text = nodeInfo.node.getText();
+        return text != null && expected.contentEquals(text);
     }
 
     private static class EnterShowablePin extends ShowAblePin {

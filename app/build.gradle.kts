@@ -136,4 +136,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.zip4j)
     implementation(libs.mlkit.barcode)
+
+    testImplementation(libs.junit)
 }

@@ -104,6 +104,10 @@ import top.bogey.touch_tool.bean.action.normal.SelectionDialogAction;
 import top.bogey.touch_tool.bean.action.area.MarkAreaAction;
 import top.bogey.touch_tool.bean.action.normal.ShowTextAction;
 import top.bogey.touch_tool.bean.action.network.HttpRequestAction;
+import top.bogey.touch_tool.bean.action.network.WebSocketConnectAction;
+import top.bogey.touch_tool.bean.action.network.WebSocketSendAction;
+import top.bogey.touch_tool.bean.action.network.WebSocketReceiveAction;
+import top.bogey.touch_tool.bean.action.network.WebSocketCloseAction;
 import top.bogey.touch_tool.bean.action.network.HttpServerResponseAction;
 import top.bogey.touch_tool.bean.action.network.UdpSendAction;
 import top.bogey.touch_tool.bean.action.normal.StickCloseAction;
@@ -194,6 +198,7 @@ import top.bogey.touch_tool.bean.action.system.NotificationReplyAction;
 import top.bogey.touch_tool.bean.action.system.NotificationButtonAction;
 import top.bogey.touch_tool.bean.action.system.NotificationClearAction;
 import top.bogey.touch_tool.bean.action.ai.LlmQueryAction;
+import top.bogey.touch_tool.bean.action.system.SensorWatchAction;
 import top.bogey.touch_tool.bean.action.system.SwitchScreenAction;
 import top.bogey.touch_tool.bean.action.system.SystemKeyAction;
 import top.bogey.touch_tool.bean.action.system.TextToSpeechAction;
@@ -350,6 +355,7 @@ public class ActionInfo {
     private final static ActionInfo GET_CURRENT_TIME_INFO = new ActionInfo(ActionType.GET_CURRENT_TIME, GetTimeAction.class, R.drawable.icon_schedule, R.string.get_time_action, R.string.get_time_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_VOLUME_INFO = new ActionInfo(ActionType.GET_VOLUME, GetVolumeAction.class, R.drawable.icon_volume, R.string.get_volume_action, R.string.get_volume_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SET_VOLUME_INFO = new ActionInfo(ActionType.SET_VOLUME, SetVolumeAction.class, R.drawable.icon_volume, R.string.set_volume_action, R.string.set_volume_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SENSOR_WATCH_INFO = new ActionInfo(ActionType.SENSOR_WATCH, SensorWatchAction.class, R.drawable.icon_mobile_vibrate, R.string.sensor_watch_action, R.string.sensor_watch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo HTTP_REQUEST_INFO = new ActionInfo(ActionType.HTTP_REQUEST, HttpRequestAction.class, R.drawable.icon_globe, R.string.http_request_action, R.string.http_request_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo UDP_SEND_INFO = new ActionInfo(ActionType.UDP_SEND, UdpSendAction.class, R.drawable.icon_share, R.string.udp_send_action, R.string.udp_send_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo HTTP_SERVER_RESPONSE_INFO = new ActionInfo(ActionType.HTTP_SERVER_RESPONSE, HttpServerResponseAction.class, R.drawable.icon_output, R.string.http_server_response_action, R.string.http_server_response_action_desc, 0, NormalActionCard.class);
@@ -358,6 +364,10 @@ public class ActionInfo {
     private final static ActionInfo NOTIFICATION_BUTTON_INFO = new ActionInfo(ActionType.NOTIFICATION_BUTTON, NotificationButtonAction.class, R.drawable.icon_touch_app, R.string.notification_button_action, R.string.notification_button_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo NOTIFICATION_CLEAR_INFO = new ActionInfo(ActionType.NOTIFICATION_CLEAR, NotificationClearAction.class, R.drawable.icon_delete, R.string.notification_clear_action, R.string.notification_clear_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo LLM_QUERY_INFO = new ActionInfo(ActionType.LLM_QUERY, LlmQueryAction.class, R.drawable.icon_live_help, R.string.llm_query_action, R.string.llm_query_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WS_CONNECT_INFO = new ActionInfo(ActionType.WS_CONNECT, WebSocketConnectAction.class, R.drawable.icon_link, R.string.ws_connect_action, R.string.ws_connect_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WS_SEND_INFO = new ActionInfo(ActionType.WS_SEND, WebSocketSendAction.class, R.drawable.icon_output, R.string.ws_send_action, R.string.ws_send_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WS_RECEIVE_INFO = new ActionInfo(ActionType.WS_RECEIVE, WebSocketReceiveAction.class, R.drawable.icon_input, R.string.ws_receive_action, R.string.ws_receive_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WS_CLOSE_INFO = new ActionInfo(ActionType.WS_CLOSE, WebSocketCloseAction.class, R.drawable.icon_cancel, R.string.ws_close_action, R.string.ws_close_action_desc, 0, NormalActionCard.class);
 
     // 数值运算
     private final static ActionInfo NUMBER_ADD_INFO = new ActionInfo(ActionType.NUMBER_ADD, NumberAddAction.class, R.drawable.icon_add, R.string.number_add_action, R.string.number_add_action_desc, 0, DynamicPinsActionCard.class);
@@ -617,6 +627,7 @@ public class ActionInfo {
 
             case GET_VOLUME -> GET_VOLUME_INFO;
             case SET_VOLUME -> SET_VOLUME_INFO;
+            case SENSOR_WATCH -> SENSOR_WATCH_INFO;
             case HTTP_REQUEST -> HTTP_REQUEST_INFO;
             case UDP_SEND -> UDP_SEND_INFO;
             case HTTP_SERVER_RESPONSE -> HTTP_SERVER_RESPONSE_INFO;
@@ -625,6 +636,10 @@ public class ActionInfo {
             case NOTIFICATION_BUTTON -> NOTIFICATION_BUTTON_INFO;
             case NOTIFICATION_CLEAR -> NOTIFICATION_CLEAR_INFO;
             case LLM_QUERY -> LLM_QUERY_INFO;
+            case WS_CONNECT -> WS_CONNECT_INFO;
+            case WS_SEND -> WS_SEND_INFO;
+            case WS_RECEIVE -> WS_RECEIVE_INFO;
+            case WS_CLOSE -> WS_CLOSE_INFO;
 
 
             case NUMBER_ADD -> NUMBER_ADD_INFO;

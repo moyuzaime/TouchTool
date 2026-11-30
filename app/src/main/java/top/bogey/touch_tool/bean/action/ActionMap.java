@@ -115,7 +115,9 @@ public class ActionMap {
                     ActionType.SET_VOLUME,
 
                     ActionType.GET_CURRENT_DATE,
-                    ActionType.GET_CURRENT_TIME
+                    ActionType.GET_CURRENT_TIME,
+
+                    ActionType.SENSOR_WATCH
             ));
 
             case MESSAGE -> list.addAll(Arrays.asList(
@@ -139,6 +141,11 @@ public class ActionMap {
                     ActionType.UDP_SEND,
                     ActionType.HTTP_SERVER_RESPONSE,
                     ActionType.LLM_QUERY,
+
+                    ActionType.WS_CONNECT,
+                    ActionType.WS_SEND,
+                    ActionType.WS_RECEIVE,
+                    ActionType.WS_CLOSE,
 
                     ActionType.GET_NETWORK_STATUS,
                     ActionType.GET_WIFI_INFO,

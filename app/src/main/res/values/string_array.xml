@@ -579,6 +579,31 @@
         <item>光线</item>
     </string-array>
 
+    <!-- 传感器监听：与 SensorWaitManager 的 SENSOR_TYPES 逐位对应 -->
+    <string-array name="sensor_watch_type">
+        <item>加速度</item>
+        <item>磁力</item>
+        <item>陀螺仪</item>
+        <item>光线</item>
+        <item>距离</item>
+        <item>重力</item>
+        <item>线性加速度</item>
+        <item>旋转矢量</item>
+        <item>环境温度</item>
+        <item>气压</item>
+        <item>湿度</item>
+        <item>方向</item>
+        <item>计步</item>
+    </string-array>
+
+    <!-- 采样精度：与 SensorWaitManager 的 SENSOR_RATES 逐位对应 -->
+    <string-array name="sensor_watch_rate">
+        <item>最高</item>
+        <item>较高</item>
+        <item>普通</item>
+        <item>省电</item>
+    </string-array>
+
     <string-array name="volume_key_type">
         <item>音量加</item>
         <item>音量减</item>

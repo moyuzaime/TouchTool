@@ -900,3 +900,54 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 与 AutoJs6 差异：本仓库只有中文手写文档、没有 `lang` JSON 可做翻译对齐，基线改为整文件 SHA-256（改文档必须显式重录），模板生成不适用，未移植 Jinja2 依赖；脚本只用 Python 3 标准库。
 - 验证：`python tools/docs/docgen.py --check` 通过（重录基线后）；`--stats` 输出 CHANGES 828 行 / README 68 行。
 
+## 91. 通用事件总线（AutoJs6 移植 B6）
+
+- 位置：`utils/event/EventEmitter.java`、`utils/event/EventBus.java`、`app/src/test/java/.../EventEmitterTest.java`。
+- 实现：`EventEmitter` 是纯 Java（不依赖 Android），支持 `on`/`addListener`/`once`/`prependListener`/`off`/`removeAllListeners`/`emit`/`emitSticky`/`listeners`/`listenerCount`/`eventNames` 与 `setMaxListeners`；`once` 在派发前先摘除，递归 emit 不会重复触发；sticky 记录最近一次参数，后注册的监听器立刻收到；监听器数量超限走 `WarningHandler` 告警而不是抛异常。
+- 总线单例：`EventBus` 持有 `EventEmitter` 并把超限告警接到 `AppLog`，预置事件名：无障碍连接/断开、任务开始/结束、shell 流式输出/结束、传感器变化。
+- 首个接入点：`MainAccessibilityService` 的 `onServiceConnected`/`onUnbind`/`onDestroy` 发射无障碍连接/断开事件（消费方留待服务自愈控制器 B9）。
+- 测试：新增 `testImplementation(junit)` 与 `app/src/test` 源集，12 个 JVM 单测覆盖 once 递归、sticky 回放、prepend 顺序、off 精确移除、超限告警与自删监听器，`:app:testDebugUnitTest` 全部通过。
+
+## 92. WebSocket 四张卡（AutoJs6 移植 B2）
+
+- 位置：`utils/WebSocketUtil.java`、`bean/action/network/WebSocket{Connect,Send,Receive,Close}Action.java`、`ActionType`/`ActionInfo`/`ActionMap`（网络组）、`ws_*` 文案。
+- 连接：连接名（默认 `default`）+ 地址（`ws://`/`wss://`，设计期校验）+ 请求头 + 超时 + 断线重连次数；连接键为「这次任务运行的标识 + 连接名」，同一运行内同名共用一个连接，不同运行互不影响。
+- 收发：发送支持文本与「按 Base64 发送二进制」；接收从收件箱取一条消息（超时走「未达成」），输出消息文本与「是二进制消息」，二进制消息按 Base64 输出；收件箱上限 256 条，超出丢最旧的。
+- 释放：连接卡在 `TaskRunnable` 上挂 `onFinish`，任务结束（含被停止）时按运行前缀批量取消连接；`pingInterval` 30 秒探活，`readTimeout` 不限制。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：连公共 echo 服务收发文本、二进制；断网后重连次数用尽走「未达成」；任务停止后连接被释放（`WebSocketUtil.connectionCount()` 归零）。
+
+## 93. 等待传感器卡片（AutoJs6 移植 B3）
+
+- 位置：`utils/sensor/SensorWaitManager.java`、`bean/action/system/SensorWatchAction.java`、`sensor_watch_*` 数组与文案。
+- 实现：13 种传感器（加速度/磁力/陀螺仪/光线/距离/重力/线性加速度/旋转矢量/环境温度/气压/湿度/方向/计步），采样精度四档；按「运行标识 + 动作 id」登记监听，事件满足条件（阈值 0 表示任意变化，否则任一通道绝对值达到阈值）后置位，卡片轮询取值后**无论成功、超时还是中断都在 finally 里注销监听**；设备不支持该传感器时记日志并走「未达成」。
+- 输出：采样值列表（各通道）与精度；与「传感器开始」触发的区别是本卡在流程中间阻塞等待。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：摇一摇/光线变化触发；超时走「未达成」；任务停止后无监听残留（`SensorWaitManager.waiterCount()` 归零）。
+
+## 94. Shell 流式输出与 stderr 分离（AutoJs6 移植 B1b）
+
+- 位置：`service/super_user/shell/{ShellStream,ProcessShellStream}.java`、`IShizukuService.aidl`、`IStreamCallback.aidl`、`ShizukuService`、`ShizukuSuperUser`、`RootSuperUser`、`ExecuteShellAction`。
+- 实现：`ShellStream` 抽象出 stdout/stderr 分行回调、写 stdin、按超时等待、强杀；`ProcessShellStream` 在独立进程里跑命令（root 走 `su -c`，Shizuku 在用户服务进程里走 `sh -c`），stdout/stderr 各一条读线程，单行超 8KB 截断；Shizuku 侧新增 `startStream`/`stopStream`/`writeStream` 三个 AIDL 方法与 `oneway IStreamCallback`，逐行回调推回客户端。
+- 卡片：`执行Shell命令` 增加「流式输出」开关针脚（默认关闭，旧行为不变）；开启后按 100ms 轮询，每批最多 50 行写一次任务日志，输出上限 1MB 并在末尾标记截断，每行同时经 `EventBus.EVENT_SHELL_OUTPUT` 广播；超时或任务停止强杀进程树。
+- 杀树：root 通道的 `Process` 拿不到 pid（Android 的 `Process` 没有 `pid()`），由子 shell 自己把 `$$` 写进 `/data/local/tmp/tt_stream_*.pid`，超时时读出来走独立 su 通道清理；Shizuku 通道由服务进程直接 `destroyForcibly`。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：循环输出命令的任务日志实时滚动、stderr 行带 `[ERR]` 前缀；超时后无残留进程；Shizuku 通道流式可用。
+
+## 95. OCR 检测参数可调（AutoJs6 移植 C4）
+
+- 位置：`bean/save/model/OcrModelConfig.java`、`OcrModel.java`、`app/src/main/cpp/native-lib.cpp`、`ui/tool/model_manager/OcrParamsDialog.java`、`ModelManagerAdapter.java`、`res/layout/dialog_ocr_params.xml`。
+- 实现：`OcrModelConfig` 新增二值化阈值（默认 0.1）、框置信度（默认 0.3）、文本外扩比例（默认 1.5），`OcrModel.execute` 把它们传给 native `detPostProcess`，C++ 侧不再硬编码；Gson 反序列化不走构造器，取值时对 0/越界值兜底成默认值，旧存档按默认值运行。
+- UI：模型管理页点击 OCR 模型弹出「OCR 检测参数」对话框，三个值都必须在 (0, 上限] 内才允许保存，保存后经新增的 `ModelSaver.saveModel` 写回 MMKV。
+- 验证：`:app:assembleDebug` 通过（含 CMake 编译）。
+- 待真机验证：调低阈值能识别更淡的文字、调高框置信度能减少误检；旧模型不改参数时识别结果与升级前一致。
+
+## 96. 输入框输入结果校验（AutoJs6 移植 C10）
+
+- 位置：`bean/action/node/EditTextInputAction.java`。
+- 实现：新增「校验输入结果」针脚（默认开启，追加在「尝试模拟回车」之前）。`ACTION_SET_TEXT` 成功后再 `refresh()` 节点并比对文本；密码框（`isPassword()`）读不到明文，跳过校验；刷新失败或文本不一致按失败处理，走「未达成」分支。
+- 兼容：新针脚为 `PinBoolean`，插在已有 `PinBoolean` 之后、`PinExecute` 之前，旧任务其余针脚仍按序恢复。
+- 验证：`:app:assembleDebug` 通过。
+- 待真机验证：普通输入框输入后校验通过；输入法拦截导致文本不符时走「未达成」；密码框不误判。
+
+

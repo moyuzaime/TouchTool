@@ -1,15 +1,25 @@
 package top.bogey.touch_tool.service.super_user.shizuku;
 
 import android.content.Context;
+import android.os.RemoteException;
 
 import androidx.annotation.Keep;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
+import top.bogey.touch_tool.service.super_user.shell.ProcessShellStream;
+import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
 
 public class ShizukuService extends IShizukuService.Stub {
     private CommandShellSession commandShellSession;
+    // 流式进程：id → 进程，结束或停止时移除
+    private final Map<Integer, ProcessShellStream> streams = new ConcurrentHashMap<>();
+    private final AtomicInteger streamIds = new AtomicInteger(0);
 
     public ShizukuService() {
         openSession();
@@ -22,8 +32,57 @@ public class ShizukuService extends IShizukuService.Stub {
 
     @Override
     public void destory() {
+        for (ProcessShellStream stream : streams.values()) {
+            stream.kill();
+        }
+        streams.clear();
         closeSession();
         System.exit(0);
+    }
+
+    @Override
+    public int startStream(String cmd, IStreamCallback callback) {
+        if (cmd == null) return -1;
+        int id = streamIds.incrementAndGet();
+        try {
+            ProcessShellStream stream = new ProcessShellStream(new String[]{"sh", "-c", cmd}, null, this::runDetachedScript, null,
+                    new ShellStream.Listener() {
+                        @Override
+                        public void onLine(boolean error, String line) {
+                            try {
+                                callback.onLine(error, line);
+                            } catch (RemoteException ignored) {
+                                // 调用方已退出，进程由 stopStream 或进程结束时收尾
+                            }
+                        }
+
+                        @Override
+                        public void onExit(int exitCode) {
+                            streams.remove(id);
+                            try {
+                                callback.onExit(exitCode);
+                            } catch (RemoteException ignored) {
+                            }
+                        }
+                    });
+            streams.put(id, stream);
+            return id;
+        } catch (Exception e) {
+            AppLog.e(e);
+            return -1;
+        }
+    }
+
+    @Override
+    public void stopStream(int id) {
+        ProcessShellStream stream = streams.remove(id);
+        if (stream != null) stream.kill();
+    }
+
+    @Override
+    public boolean writeStream(int id, String text) {
+        ProcessShellStream stream = streams.get(id);
+        return stream != null && stream.write(text);
     }
 
     @Override

@@ -231,6 +231,19 @@
     <string name="execute_shell_action_desc">执行Shell命令</string>
     <string name="execute_shell_action_cmd">命令</string>
     <string name="execute_shell_action_timeout">超时（秒）</string>
+    <string name="execute_shell_action_stream">流式输出</string>
+    <string name="execute_shell_action_stream_unsupported">当前通道不支持流式输出，命令未执行</string>
+    <string name="execute_shell_action_timeout_error">命令执行超时（%1$d 秒），已结束进程树</string>
+
+    <string name="sensor_watch_action">等待传感器</string>
+    <string name="sensor_watch_action_desc">等待一次符合条件的传感器采样，超时走「未达成」；任务结束时注销监听</string>
+    <string name="sensor_watch_action_type">传感器</string>
+    <string name="sensor_watch_action_threshold">阈值（0 为任意变化）</string>
+    <string name="sensor_watch_action_rate">采样精度</string>
+    <string name="sensor_watch_action_timeout">超时（秒）</string>
+    <string name="sensor_watch_action_values">采样值</string>
+    <string name="sensor_watch_action_accuracy">精度</string>
+    <string name="sensor_watch_action_error">传感器监听失败：%1$s</string>
     <string name="execute_shell_action_output">输出</string>
     <string name="execute_shell_action_else">未达成</string>
 
@@ -629,6 +642,7 @@
     <string name="edit_text_input_action_edit_text">输入框(默认首个)</string>
     <string name="edit_text_input_action_append">追加</string>
     <string name="edit_text_input_action_enter">尝试模拟回车</string>
+    <string name="edit_text_input_action_verify">校验输入结果</string>
 
     <string name="edit_text_paste_action">输入框粘贴</string>
     <string name="edit_text_paste_action_desc">对文本输入框粘贴文本</string>

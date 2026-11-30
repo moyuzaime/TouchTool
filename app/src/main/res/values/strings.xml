@@ -568,6 +568,38 @@
     <string name="http_request_action_file_missing">上传文件不存在，请检查「上传文件」配置的路径</string>
     <string name="http_request_action_error">请求失败：%1$s</string>
 
+    <!-- WebSocket 节点 -->
+    <string name="ws_connect_action">WebSocket 连接</string>
+    <string name="ws_connect_action_desc">连接 WebSocket 服务，同名连接在本次运行内共用，任务结束时自动释放</string>
+    <string name="ws_send_action">WebSocket 发送</string>
+    <string name="ws_send_action_desc">向已建立的连接发送一条文本或二进制消息</string>
+    <string name="ws_receive_action">WebSocket 接收</string>
+    <string name="ws_receive_action_desc">等待并取出一条消息，超时走「未达成」</string>
+    <string name="ws_close_action">WebSocket 关闭</string>
+    <string name="ws_close_action_desc">主动关闭指定连接</string>
+    <string name="ws_action_name">连接名</string>
+    <string name="ws_action_url">连接地址（ws:// 或 wss://）</string>
+    <string name="ws_action_header">请求头</string>
+    <string name="ws_action_timeout">超时（秒）</string>
+    <string name="ws_action_retry">断线重连次数</string>
+    <string name="ws_action_text">发送内容</string>
+    <string name="ws_action_binary">按 Base64 发送二进制</string>
+    <string name="ws_action_message">收到的消息</string>
+    <string name="ws_action_binary_result">是二进制消息</string>
+    <string name="ws_action_success">连接成功</string>
+    <string name="ws_action_close_code">关闭码</string>
+    <string name="ws_action_close_reason">关闭原因</string>
+    <string name="ws_action_url_invalid">连接地址必须以 ws:// 或 wss:// 开头</string>
+    <string name="ws_action_error">WebSocket 失败：%1$s</string>
+
+    <!-- OCR 检测参数 -->
+    <string name="ocr_params_title">OCR 检测参数</string>
+    <string name="ocr_params_det_threshold">二值化阈值（默认 0.1）</string>
+    <string name="ocr_params_box_score">框置信度（默认 0.3）</string>
+    <string name="ocr_params_unclip">文本外扩比例（默认 1.5）</string>
+    <string name="ocr_params_invalid">请输入大于 0 且不超过 %1$s 的数值</string>
+    <string name="ocr_params_saved">OCR 参数已保存</string>
+
     <!-- UDP 收发节点 -->
     <string name="udp_send_action">UDP 发送</string>
     <string name="udp_send_action_desc">向指定地址和端口发送一个 UDP 报文</string>

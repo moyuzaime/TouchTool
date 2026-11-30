@@ -496,12 +496,17 @@ Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchColor(JNIEnv *env, jclas
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_top_bogey_touch_1tool_bean_save_model_OcrModel_detPostProcess(JNIEnv *env, jclass clazz, jobject bitmap, jfloatArray prob_map, jint width, jint height, jintArray widths, jfloatArray letter_box_info) {
+Java_top_bogey_touch_1tool_bean_save_model_OcrModel_detPostProcess(JNIEnv *env, jclass clazz, jobject bitmap, jfloatArray prob_map, jint width, jint height, jintArray widths, jfloatArray letter_box_info, jfloat det_threshold, jfloat box_score, jfloat unclip_ratio) {
 
     Mat src = bitmap_to_cv_mat(env, bitmap, COLOR_RGBA2RGB);
 
     vector<int> padWidths = jintarray_to_int_vector(env, widths);
     vector<float> letterBoxInfo = jfloatarray_to_float_vector(env, letter_box_info);
+
+    // 参数由 OcrModelConfig 传入，调用方已兜底默认值（0.1 / 0.3 / 1.5）
+    float binaryThreshold = det_threshold > 0 ? det_threshold : 0.1f;
+    float minBoxScore = box_score > 0 ? box_score : 0.3f;
+    float unclip = unclip_ratio > 0 ? unclip_ratio : 1.5f;
 
     jfloat *probMapPtr = env->GetFloatArrayElements(prob_map, JNI_FALSE);
     Mat probMap(height, width, CV_32FC1, probMapPtr);
@@ -516,7 +521,7 @@ Java_top_bogey_touch_1tool_bean_save_model_OcrModel_detPostProcess(JNIEnv *env, 
 
     // 二值化
     Mat binary;
-    threshold(probMap, binary, 0.1, 255, THRESH_BINARY);
+    threshold(probMap, binary, binaryThreshold, 255, THRESH_BINARY);
     binary.convertTo(binary, CV_8U);
 
     // 获取外接矩形
@@ -532,13 +537,13 @@ Java_top_bogey_touch_1tool_bean_save_model_OcrModel_detPostProcess(JNIEnv *env, 
         if (box.size.width < 1 || box.size.height < 1) continue;
 
         float score = calculateBoxScore(contour, probMap, binary);
-        if (score < 0.3) continue;
+        if (score < minBoxScore) continue;
 
         // unclip
         float area = box.size.width * box.size.height;
         float perimeter = 2 * (box.size.width + box.size.height);
         if (perimeter > 1e-6f) {
-            float distance = area * 1.5f / perimeter;
+            float distance = area * unclip / perimeter;
             box.size.width += distance * 2.f;
             box.size.height += distance * 2.f;
         }

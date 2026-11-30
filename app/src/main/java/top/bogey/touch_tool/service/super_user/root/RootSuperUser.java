@@ -2,9 +2,13 @@ package top.bogey.touch_tool.service.super_user.root;
 
 import androidx.annotation.Keep;
 
+import java.io.File;
+
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
+import top.bogey.touch_tool.service.super_user.shell.ProcessShellStream;
+import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
@@ -50,6 +54,20 @@ public class RootSuperUser implements ISuperUser {
         if (!isValid()) openRootSession();
         if (!isValid()) return null;
         return commandShellSession.runCommand(cmd, timeoutSeconds);
+    }
+
+    @Override
+    public ShellStream runStream(String cmd, ShellStream.Listener listener) {
+        try {
+            // 流式通道走独立 su 进程，stdout/stderr 天然分开；
+            // Android 的 Process 没有 pid，让子 shell 自己把 $$ 写进临时文件供杀树用
+            File pidFile = new File("/data/local/tmp", "tt_stream_" + System.nanoTime() + ".pid");
+            String script = "echo $$ > " + pidFile.getAbsolutePath() + "; " + cmd;
+            return new ProcessShellStream(new String[]{"su", "-c", script}, null, this::runDetachedScript, pidFile, listener);
+        } catch (Exception e) {
+            AppLog.e(e);
+            return null;
+        }
     }
 
     public void openRootSession() {

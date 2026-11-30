@@ -98,6 +98,7 @@ import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.SunriseSunsetUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
+import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
 
@@ -215,6 +216,7 @@ public class MainAccessibilityService extends AccessibilityService {
             setEnabled(SettingSaver.APP_SERVICE.get());
             // 服务实例换了：旧窗口的窗口令牌已经失效，先摘窗清表再复用界面
             FloatWindow.resetAndRemove();
+            EventBus.emit(EventBus.EVENT_ACCESSIBILITY_CONNECTED);
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "onServiceConnected 异常", e);
         }
@@ -225,6 +227,7 @@ public class MainAccessibilityService extends AccessibilityService {
         connected.setValue(false);
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
+        EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
         return super.onUnbind(intent);
     }
 
@@ -270,6 +273,7 @@ public class MainAccessibilityService extends AccessibilityService {
             setEnabled(false);
             MainApplication.getInstance().setService(null);
             FloatWindow.resetAndRemove();
+            EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "onDestroy 异常", e);
         }

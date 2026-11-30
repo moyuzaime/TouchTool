@@ -7,6 +7,7 @@ import java.lang.reflect.Constructor;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.super_user.root.RootSuperUser;
 import top.bogey.touch_tool.service.super_user.shizuku.ShizukuSuperUser;
+import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
@@ -72,6 +73,11 @@ public class SuperUser implements ISuperUser {
 
     @Override
     public CmdResult runCommand(String cmd, int timeoutSeconds) {
+        return null;
+    }
+
+    @Override
+    public ShellStream runStream(String cmd, ShellStream.Listener listener) {
         return null;
     }
 }

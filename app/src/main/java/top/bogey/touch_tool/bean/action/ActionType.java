@@ -21,6 +21,7 @@ public enum ActionType {
     COUNTDOWN_START,
     SUNRISE_SUNSET_START,
     SENSOR_START,
+    SENSOR_WATCH,
     VOLUME_KEY_START,
     MEDIA_BUTTON_START,
     APPLICATION_INSTALLED_START,
@@ -123,6 +124,12 @@ public enum ActionType {
     NOTIFICATION_BUTTON,
     NOTIFICATION_CLEAR,
     LLM_QUERY,
+
+    // WebSocket
+    WS_CONNECT,
+    WS_SEND,
+    WS_RECEIVE,
+    WS_CLOSE,
 
     // 数值
     NUMBER_ADD,

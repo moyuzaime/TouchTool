@@ -16,6 +16,7 @@ import rikka.shizuku.Shizuku;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
+import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
@@ -114,6 +115,102 @@ public class ShizukuSuperUser implements ISuperUser {
             }
         }
         return null;
+    }
+
+    @Override
+    public ShellStream runStream(String cmd, ShellStream.Listener listener) {
+        if (shizukuService == null) return null;
+
+        // 流式输出由服务进程推回，客户端只保留 id 与结束标记
+        RemoteShellStream stream = new RemoteShellStream(listener);
+        IStreamCallback.Stub callback = new IStreamCallback.Stub() {
+            @Override
+            public void onLine(boolean error, String line) {
+                if (listener != null) listener.onLine(error, line);
+            }
+
+            @Override
+            public void onExit(int exitCode) {
+                stream.setExitCode(exitCode);
+                if (listener != null) listener.onExit(exitCode);
+            }
+        };
+
+        try {
+            stream.id = shizukuService.startStream(cmd, callback);
+            stream.service = shizukuService;
+        } catch (RemoteException e) {
+            AppLog.e(e);
+            return null;
+        }
+        if (stream.id < 0) return null;
+        return stream;
+    }
+
+    // 服务侧流式进程的客户端句柄：只能停止/写 stdin，pid 拿不到
+    private static class RemoteShellStream extends ShellStream {
+        private IShizukuService service;
+        private int id = -1;
+        private final Listener listener;
+        private volatile int exitCode = -1;
+
+        RemoteShellStream(Listener listener) {
+            this.listener = listener;
+        }
+
+        void setExitCode(int code) {
+            exitCode = code;
+        }
+
+        @Override
+        public boolean write(String text) {
+            if (service == null || id < 0) return false;
+            try {
+                return service.writeStream(id, text == null ? "" : text);
+            } catch (RemoteException e) {
+                return false;
+            }
+        }
+
+        @Override
+        public long getPid() {
+            return -1;
+        }
+
+        @Override
+        public void kill() {
+            if (service == null || id < 0) return;
+            try {
+                service.stopStream(id);
+            } catch (RemoteException e) {
+                AppLog.e(e);
+            }
+        }
+
+        @Override
+        public boolean waitFor(long timeoutMs) {
+            long deadline = System.currentTimeMillis() + Math.max(timeoutMs, 0);
+            while (System.currentTimeMillis() < deadline) {
+                if (exitCode >= 0) return true;
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return exitCode >= 0;
+                }
+            }
+            return exitCode >= 0;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return exitCode < 0;
+        }
+
+        @Override
+        public int getExitCode() {
+            return exitCode;
+        }
     }
 
     private void bindShizukuService() {
