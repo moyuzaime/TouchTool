@@ -19,6 +19,8 @@
 | 900 | 148725 | — | 901 | — | 165.1 | 加载后 ANR |
 | 1000 | — | — | — | — | — | **OutOfMemoryError** |
 
+> 900 档在部分测量优化落地后重测过一次：151620ms 可加载完成、Java 堆 ~519MB 逼近 512MB 上限（即 `stress_bench_result.json` 里的 `ok-after-fix` 记录；CSV 保留首测的 148725/ANR），随后 1000 档仍 OOM，两个根因见下节。
+
 ## 二、两个根因
 
 ### 1) 1000 张 OOM（你贴的崩溃栈）
@@ -67,6 +69,7 @@ E VMStack : java.lang.StackOverflowError: stack size 1037KB
 - **1000/3000 张不再 OOM**：加载只物化 120 张卡，Java 堆 145–150MB（旧版 900 已 518MB）；
 - **平移不崩**：视口虚拟化 + 分批物化，View 数量稳定在 1–2 万，无 ANR；
 - **执行链完整**：1000→1000 动作、3000→3000 动作全部跑完。
+- 注：3000 档执行耗时随构建阶段在 **1.87–1.97s** 间波动（本表 1931ms 为虚拟化修复后首测；§六 1.87s、§八 1931ms、§九 1974/1881ms 分别为阴影修复、加固与切任务 OOM 修复后的复测值）。
 
 ## 五、说明与边界
 
@@ -85,9 +88,9 @@ E VMStack : java.lang.StackOverflowError: stack size 1037KB
 4. 离屏卡每帧仍参与 RenderThread 合成（阴影+连线+内容），卡片越多反而越卡；`setX/setY` 缩放时阴影还会重算。
 
 ### 修复（已落地）
-1. `ActionCard.setNeedDraw` 同步切换 `setVisibility(needDraw ? VISIBLE : INVISIBLE)`：INVISIBLE 保留布局几何（连线坐标、命中检测仍可用），但父容器不绘制它 —— **内容与 elevation 阴影一起跳过**（`draw(Canvas, ViewGroup, long)` 是 @hide 不能重写，故用 visibility）。
+1. 视口外卡片由 `ActionCard.setNeedDraw` 统一置 `alpha=0` + `elevation=0`（早期试过的 `setVisibility(INVISIBLE)` 方案已弃用）：内容与阴影一起不画，命中检测与连线坐标仍按几何算。
 2. `CardLayoutView.dispatchDraw` 的连线绘制增加 `!card.isNeedDraw()` / `!actionCard.isNeedDraw()` 判断：**只画两端都在视口内的连线**。
-3. 保留 `draw(Canvas)` 短路；截图/导出前 `setNeedDraw(true)` 会把所有卡恢复 VISIBLE，保证导出完整。
+3. 保留 `draw(Canvas)` 短路；截图/导出前 `setNeedDraw(true)` 会把所有卡恢复绘制，保证导出完整（这条路径同样走 `invalidate()` 重录，见下节「透明卡」）。
 
 ### 修复后实测
 | 场景 | 加载后帧数（5s） | 空闲 CPU | 结果 |
@@ -143,12 +146,11 @@ E VMStack : java.lang.StackOverflowError: stack size 1037KB
 - 混合类针脚（不同颜色）连线渐变正常，平移时不闪；
 - 背景网格随平移连续、无跳变；缩放后网格粗细分档仍正确。
 
-### 透明框卡片修复（成因已实证）
-- **现象**：压测-100 里出现大量只有描边、内容近乎透明的卡片，呈网格状叠在正常卡片旁。
-- **定位**：离屏卡片此前只做 `setAlpha(0)`，`elevation` 仍是 `8`。在 MIUI/HWUI 上 alpha 只把阴影压淡、并未消掉，于是每张离屏卡都留下一个淡阴影轮廓。压测-100 共 101 张卡，视口内仅 31~36 张，其余 65 张全是这种幽灵阴影；卡片越多越像网格。
-- **改动**：`ActionCard` 新增统一状态应用方法，视口外的卡片 **alpha=0 且 elevation=0 双管齐下**；平移期关阴影与离屏隐藏合并到同一套 `needDraw/shadowEnabled` 模型，避免两处 elevation 互相覆盖。
-- **实证**：`afterPan vis=36 hidden=65 hiddenWithShadow=0`（离屏卡带阴影数为 0）。
-- **待目视确认**：平移后不应再出现任何只有描边、内容透明的卡片；缩放到卡片密集区同样不应出现。
+### 透明卡（空心卡）修复（真机定位）
+- **现象**：平移画布后，新进入视口的卡片只剩一圈轮廓阴影，底色/标题/针脚全都不画，看起来像张「透明卡」。
+- **成因**：`ActionCard.draw()` 在 `needDraw=false` 时整段短路，RenderNode 因此录下一份**空显示列表**。卡片回到视口内只改 `setAlpha(1f)` / `setElevation(8f)`——这两者都是 RenderNode 属性，不会让内容重录；阴影是按 outline+elevation 独立合成的，所以照画，内容却永远为空。逐卡导出真机状态可证：这些卡 `alpha=1.0 e=8.0 draw=true`，状态完全正常，画面却只有阴影。
+- **改动**：`ActionCard.setNeedDraw()` 在 `false → true` 时补一次 `invalidate()` 强制重录显示列表；视口外仍保持 `alpha=0 + elevation=0`（阴影不随 alpha 一起消失）。
+- **验证**：任务「1」（14 卡）与压测-100（101 卡）用同一套平移操作，修复前稳定复现空心卡，修复后同一布局全部正常绘制。
 
 ## 八、压测任务执行数异常（已定性）
 - 现象：`压测-3000` 曾出现 `actions=79531`（任务只有 3001 个动作），新生成任务也复现过一次；`压测-100` 一直正常。
@@ -195,6 +197,7 @@ E VMStack : java.lang.StackOverflowError: stack size 1037KB
 
 ## 产物
 
-- [stress_bench_result.json](stress_bench_result.json)
+- [stress_bench_result.json](stress_bench_result.json)（900 档含修复后重测记录，见 §一 注）
 - [stress_bench_result.csv](stress_bench_result.csv)
 - 压测脚本 [stress_bench.py](stress_bench.py)；单档验证 [test_open.py](test_open.py)
+- 其余辅助脚本（硬编码 K70 serial `dae279cb` 与屏幕坐标，换设备需改；用法见各脚本 docstring）：`gen_stress.py`（生成压测任务）、`test_n.py` / `test_1000.py`（单档验证）、`measure_1000.py` / `measure_tail.py` / `measure_tail2.py`（执行耗时测量）、`measure_stress.ps1`（PowerShell 辅助测量）

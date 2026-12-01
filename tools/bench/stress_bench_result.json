@@ -1,0 +1,12 @@
+[
+  {"count": 100, "load_ms": 6453, "exec_ms": 60, "load_cards": 101, "exec_actions": 100, "status": "ok"},
+  {"count": 200, "load_ms": 14238, "exec_ms": 114, "load_cards": 201, "exec_actions": 200, "status": "ok"},
+  {"count": 300, "load_ms": 24157, "exec_ms": 164, "load_cards": 301, "exec_actions": 300, "status": "ok"},
+  {"count": 400, "load_ms": 38461, "exec_ms": 246, "load_cards": 401, "exec_actions": 400, "status": "ok"},
+  {"count": 500, "load_ms": 51534, "exec_ms": 297, "load_cards": 501, "exec_actions": 500, "status": "ok"},
+  {"count": 600, "load_ms": 68671, "exec_ms": 367, "load_cards": 601, "exec_actions": 600, "status": "ok"},
+  {"count": 700, "load_ms": 89045, "exec_ms": 722, "load_cards": 701, "exec_actions": 700, "status": "ok"},
+  {"count": 800, "load_ms": 112285, "exec_ms": 2642, "load_cards": 801, "exec_actions": 800, "status": "ok"},
+  {"count": 900, "load_ms": 151620, "exec_ms": null, "load_cards": 901, "exec_actions": null, "status": "ok-after-fix", "note": "测量优化后可加载，JavaHeap~519MB，逼近512MB上限"},
+  {"count": 1000, "load_ms": null, "exec_ms": null, "load_cards": null, "exec_actions": null, "status": "oom", "note": "加载期 OutOfMemoryError，512MB 堆耗尽；需 Step 9 虚拟化"}
+]
