@@ -38,6 +38,8 @@ public class ShortcutRunActivity extends Activity {
         }
 
         MainAccessibilityService service = MainApplication.getInstance().getService();
+        // 授予过系统无障碍权限但总开关没开的，先按「首次授权」自动补开再判断
+        MainAccessibilityService.syncEnableState();
         if (service == null || !service.isEnabled()) {
             Toast.makeText(this, R.string.shortcut_service_missing, Toast.LENGTH_SHORT).show();
             return;

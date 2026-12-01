@@ -319,6 +319,8 @@ public class SettingView extends Fragment {
             MainAccessibilityService service = MainApplication.getInstance().getService();
             boolean enable = false;
             if (!binding.enableHero.isChecked()) {
+                // 用户要开：清除「主动关闭」标记，系统无障碍连上后会自动补开总开关
+                SettingSaver.APP_SERVICE_MANUAL_OFF.set(false);
                 if (AppUtil.isAccessibilityServiceEnabled(activity)) {
                     if (service != null) {
                         enable = true;
@@ -341,6 +343,8 @@ public class SettingView extends Fragment {
                 if (service != null) {
                     service.setEnabled(false);
                 }
+                // 用户主动关总开关：记下标记，系统无障碍重连时不再自动开启
+                SettingSaver.APP_SERVICE_MANUAL_OFF.set(true);
             }
             binding.enableHero.setChecked(enable);
             SettingSaver.APP_SERVICE.set(enable);
@@ -891,6 +895,8 @@ public class SettingView extends Fragment {
                 v.setEnabled(false);
                 if (activity.stopAccessibilityServiceBySecurePermission()) {
                     binding.getRoot().postDelayed(() -> {
+                        // 重启即用户要开：清掉「主动关闭」标记再写总开关
+                        SettingSaver.APP_SERVICE_MANUAL_OFF.set(false);
                         SettingSaver.APP_SERVICE.set(true);
                         activity.restartAccessibilityServiceBySecurePermission();
                         Toast.makeText(activity, R.string.app_setting_reload_success, Toast.LENGTH_SHORT).show();

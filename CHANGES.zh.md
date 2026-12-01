@@ -1288,3 +1288,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过
 
 - 待真机验证：服务重连/令牌失效后悬浮窗不消失、日志窗状态正确
+
+## 131. 无障碍首次授权自动开启总开关
+
+- 位置：`service/MainAccessibilityService.java`（`syncEnableState`）、`ui/MainActivity.java`、`ui/shortcut/ShortcutRunActivity.java`、`ui/setting/SettingView.java`、`SettingKeys`/`SettingSaver`（新键 `APP_SERVICE_MANUAL_OFF`）。
+- 系统无障碍连接成功后，应用内总开关没开且用户没主动关过时自动补开并启用：授予无障碍权限后执行任务不再提示「无障碍服务未开启」，也无需回设置页再点一次总开关；回前台与快捷方式执行入口同样补同步，覆盖存量已授权用户。
+- 用户主动关总开关（设置页开关）时记录标记，之后系统无障碍重连不再自动开启，暂停功能保持；重新开启或角标重启按钮会清除标记。
+
+- 验证：`app:assembleDebug` 通过；`SettingGuardTest` 通过
+
+- 待真机验证：新装授予无障碍后直接运行任务不再提示未开启；主动关闭总开关后重启手机仍保持关闭

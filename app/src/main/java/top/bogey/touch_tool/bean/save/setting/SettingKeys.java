@@ -27,6 +27,9 @@ public class SettingKeys {
     /// 服务是否已启用
     public final static SettingDef<Boolean> APP_SERVICE = new SettingDef<>("APP_SERVICE", "应用", false, R.string.app_setting_enable);
 
+    /// 用户是否主动关闭过服务总开关：主动关过后系统无障碍重连也不自动开启
+    public final static SettingDef<Boolean> APP_SERVICE_MANUAL_OFF = new SettingDef<>("APP_SERVICE_MANUAL_OFF", "应用", false, 0);
+
     /// 是否已显示服务开启提示
     public final static SettingDef<Boolean> SHOW_APP_SERVICE_ENABLE_TIPS = new SettingDef<>("SHOW_APP_SERVICE_ENABLE_TIPS", "应用", false, 0);
 

@@ -223,6 +223,11 @@ public class MainAccessibilityService extends AccessibilityService {
         super.onServiceConnected();
         try {
             connected.setValue(true);
+            // 系统无障碍已连接：用户没主动关过总开关就视为首次授权、自动补开，
+            // 授予无障碍权限后无需再进设置页点一次总开关
+            if (!SettingSaver.APP_SERVICE.get() && !SettingSaver.APP_SERVICE_MANUAL_OFF.get()) {
+                SettingSaver.APP_SERVICE.set(true);
+            }
             setEnabled(SettingSaver.APP_SERVICE.get());
             // 服务实例换了：旧窗口的窗口令牌已经失效，先摘窗清表再复用界面
             FloatWindow.resetAndRemove();
@@ -246,6 +251,17 @@ public class MainAccessibilityService extends AccessibilityService {
     // 用自愈控制器重启无障碍绑定：按可用通道写启用列表并等重绑结果
     public static boolean reconnectSelf(Context context) {
         return A11yServiceController.restart(context);
+    }
+
+    // 服务已连接且应用内总开关没开时补同步：用户没主动关过（首次授权）就自动补开——
+    // 只补开、绝不自动关，总开关已开或已主动关闭的状态一律不动
+    public static void syncEnableState() {
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null || !service.isConnected()) return;
+        if (SettingSaver.APP_SERVICE.get()) return;
+        if (SettingSaver.APP_SERVICE_MANUAL_OFF.get()) return;
+        SettingSaver.APP_SERVICE.set(true);
+        service.setEnabled(true);
     }
 
     @Override

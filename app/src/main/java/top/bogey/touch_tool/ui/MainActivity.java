@@ -56,6 +56,8 @@ public class MainActivity extends FloatViewActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 给了系统无障碍权限但应用内总开关没开的，回前台时自动补开（首次授权后无需再点总开关）
+        MainAccessibilityService.syncEnableState();
         // 服务掉线且开了自动重启时，回到前台自动重绑一次：优先走断开事件置位的标记（G4），
         // 事件漏接（断开发生在页面创建前）时保留原「当场检查」兜底
         if (!SettingSaver.APP_AUTO_RESTART_SERVICE.get()) return;
