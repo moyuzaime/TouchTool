@@ -29,19 +29,19 @@
 
 - **设置键与动作契约**：设置键在 `bean/save/setting/SettingKeys` 登记，`SettingSaver` 只用常量；`SettingGuardTest` 会拦裸键、两套设置布局 id 不一致、`ActionGroupType` 与 `R.array.action_group` 数量不一致。新增动作必须同时有无参构造器与 `(JsonObject)` 构造器并在 `ActionInfo` 注册，`ActionContractTest` 会拦下；非卡片动作（并行分支 `InnerStartAction`、三个变量动作）在测试里显式豁免。
 
-- **MCP 端点**：`/mcp` 随 HTTP 服务器端口提供（即某个带「HTTP 服务器」触发器的任务运行期间），只接受 POST；工具=每个「手动执行」任务（`task_<任务id 去横线>`），`tools/call` 只回「已启动」不等任务结束；并发上限 4、每客户端每分钟 120 次、请求体沿用 1MB 上限。
+- **MCP 端点**：`/mcp` 随 HTTP 服务器端口提供（即某个带「HTTP 服务器」触发器的任务运行期间），只接受 POST；工具=每个「手动执行」任务（`task_<任务id 去横线>`），`tools/call` 默认只回「已启动」不等任务结束，可带 `waitMs`（0–30000）与 `resultVariable` 等待任务结束、结束后按 id/名字读变量作为 `structuredContent` 回传（超时回「仍在运行」、被停止回「已停止」）；并发上限 4、每客户端每分钟 120 次、请求体沿用 1MB 上限。
 
-- **触发器去抖**：电量/网络/通知三类触发器在 `TaskInfoSummary.tryStartActions` 里做 300ms 合并，同类事件的密集上报只触发一次；其它触发器不去抖。
+- **触发器去抖**：电量/网络两类触发器在 `TaskInfoSummary.tryStartActions` 里做 300ms 合并，同类事件的密集上报只触发一次；通知触发器走独立的 `tryStartNotificationActions`（按 `ready(notification)` 过滤，无时间去抖），`DEBOUNCED_TRIGGERS` 里的 `NotificationStartAction` 目前没有走 `tryStartActions` 的调用点；其它触发器不去抖。
 
-- **Shell 会话协议**：`CommandShellSession` 把每条命令包成 `sh -c '<cmd>' </dev/null &` 再 `wait`，以便拿到子进程 pid 和按超时清理；命令里的 `export`/`cd` 不会回写会话，执行环境与「在持久 shell 里直接敲」有差别。超时后经独立 root/shizuku 通道执行杀树脚本并把会话作废，下一次调用自动重开。
+- **Shell 会话协议**：`CommandShellSession` 把每条命令包成 `sh -c '<cmd>' </dev/null &`（探测到 setsid 时改为 `setsid sh -c …`，隔离子进程组）再 `wait`，以便拿到子进程 pid 和按超时清理；命令里的 `export`/`cd` 不会回写会话，执行环境与「在持久 shell 里直接敲」有差别。超时后经独立 root/shizuku 通道执行杀树脚本并把会话作废，下一次调用自动重开。
 
 - **针脚卡片**：`pins` 顺序即运行期取值顺序，任何拖动排序都必须回写 `action.getPins()`，且一个方位只能有一个容器；拖动一律用长按整行（柄只是视觉提示），不可拖动的行由 `getMovementFlags()` 返回 `(0, 0)` 从机制上排除；针脚视图的 `pins` 声明顺序不能变（`reAddPins` 按类顺序匹配，变了老任务丢针脚）；把默认针脚改成可移除时必须同步检查取值逻辑——不能硬编码 `pins.add(firstPin)`，要按标志针脚界定范围，被固定针脚（如 `resultPin`）隔成两段的不适合改；删 `android:visibility="gone"` 前确认它不是该控件的唯一隐藏机制。
 
 - **PinInfo 与控件反射**：`PinView` 用 `PinInfo.getWidget().getConstructor(Context, ActionCard, PinView, PinInfo.getClazz(), boolean)` 按精确类型取控件构造器；注册新的 `PinBase` 子类型时，对应 `PinWidget` 必须补同名子类型的构造器（只写父类型参数不够），否则反射失败被 catch 掉，针脚只剩标题、没有可点的值控件。`PinVariableString` 对应 `PinWidgetString` 的变量选择分支，`VARIABLE_ID` 与 `ALL_VARIABLE_ID` 都走这里。
 
-- **动态针脚动作的卡片**：开关、选择、顺序、随机、并行、数值相加、数值相乘、文本拼接、或、与、短路与、短路或、位置转手势这 13 项由 `DynamicPinsActionCard` 承载，四个方位各一个 RecyclerView，一次添加多条针脚的动作同组并作一行拖动；`SwitchAction` 与数值相减、相除、取模仍用 `NormalActionCard`；数值加/乘与文本拼接的动态针脚被 `resultPin` 隔成两段，其默认针脚不可移除。
+- **动态针脚动作的卡片**：开关、选择、顺序、随机、并行、数值相加、数值相乘、文本拼接、条件组合（或/与/短路与/短路或）、位置转手势、列表拼接、字典拼接这些动作由 `DynamicPinsActionCard` 承载（`ActionInfo` 里共 12 个类型），四个方位各一个 RecyclerView，一次添加多条针脚的动作同组并作一行拖动；数值相减、相除、取模仍用 `NormalActionCard`；数值加/乘与文本拼接的动态针脚被 `resultPin` 隔成两段，其默认针脚不可移除。
 
-- **卡片分组**：加卡与按针脚连线两个选择窗的分组都来自 `ActionMap.ActionGroupType`，枚举声明顺序与 `R.array.action_group` 的名字逐位对应，改名、增删分组必须两边同步，否则名字错位；「阻塞式选择」在逻辑组，任务控制卡在任务组，OCR/屏幕文本在识别组，通知/广播/Toast 在消息组，网络请求与状态在网络组。`EXECUTE_TASK`、`GET/SET_VARIABLE`、`TO_JSON` 等特殊类型不进预设分组（只在任务/变量选择窗出现）；`BLUEPRINT_LAST_SUB_GROUP` 按组名记忆，改名后上次选中的组会失效。
+- **卡片分组**：加卡与按针脚连线两个选择窗的分组都来自 `ActionMap.ActionGroupType`（28 个分组），枚举声明顺序与 `R.array.action_group` 的名字逐位对应，改名、增删分组必须两边同步，否则名字错位；「阻塞式选择」在逻辑组，任务控制卡在任务组，OCR/屏幕文本在识别组，通知/广播/Toast 在消息组，网络请求与状态在网络组。`EXECUTE_TASK`、`GET/SET_VARIABLE` 等特殊类型不进预设分组（只在任务/变量选择窗出现；`PARSE_JSON` 在文本组）；`BLUEPRINT_LAST_SUB_GROUP` 按组名记忆，改名后上次选中的组会失效。
 
 - **导入任务**：导入对话框有「导入副本」开关，默认关闭。关闭时按任务 id 写入（本地同 id 任务会被覆盖）；开启时本地任务不变，导入任务以新 id 落库，标题冲突依次取 `原名_复制`、`原名_复制_2`。`TaskRecord.duplicate()` 换根任务 id 并递归改写副本内的 `PinTaskString`；变量 id 不变，也不覆盖本地已有的全局变量；`ExportTaskDialog` 隐藏该开关。该流程要求先调 `getTaskRecord()` 再 `duplicate()`（前者就地做 `cleanInvalidTag()`）。`Identity` 以 uid+id 做 hash，对象进入 Set/Map 后不能再 `setId`。
 
@@ -51,11 +51,11 @@
 
 - **Logcat 轮询**：`LogcatService` 每 2 秒执行一次 `logcat -d -v brief -t 2000`，只用最近 2000 行和 4000 行去重窗口做增量；`CommandShellSession.runCommand` 不再逐行写 `AppLog`，且单条命令输出最多 1MB（超出截断并标记），避免 logcat 自身日志回流造成输出指数增长和 OOM。
 
-- **NodePicker**：选中结果没有快照回退——`roots` 由 `NodeInfo.getWindows()` 现场抓取，打开前已被移除的控件找不回（`findNode` 返回 null），只有手动导入 .ttl 才走离线树；打开后才移除的反而选得到，因为整棵树在构造时已物化冻结。已知隐患：`getChildCount()` 实时而 `getChild(i)` 优先返回缓存，会跳过末尾节点或错位返回兄弟节点；`PinNode.nodeInfo` 是 `transient`，选中结果不参与序列化。
+- **NodePicker**：`roots` 用 `NodeInfo.snapshotWindows()` 物化冻结快照（构造时与 50ms 后各抓一次），打开后才移除的控件仍选得到；保存时先用路径字符串 `findNode(NodeInfo.getWindows(), false)` 回绑当前屏幕真实节点，找不到才回退冻结副本。已知隐患：`getChildCount()` 实时而 `getChild(i)` 优先返回缓存，会跳过末尾节点或错位返回兄弟节点；`PinNode.nodeInfo` 是 `transient`，选中结果不参与序列化。
 
 - **并行执行的日志归属**：分支 runnable（`InnerStartAction`）的 `cacheLog` 为 true，日志只在 `onFinish` 里经 `saveLogs()` 落盘；此时主流程可能已经走完并行卡、主 runnable 的 `logStack` 已清空，再调 `runnable.addLog()` 会把分支写成新的根节点（日志窗里分支条目与并行节点同级甚至升到根级）。并行卡必须先取 `runnable.getCurrentLogInfo()` 作容器，分支结束时把分支日志节点挂到它下面并补写一次父节点，容器为空时（未开细节日志）才回退到 `addLog()`。日志树靠「节点出栈时整条重写」落盘，所以父节点的 children 必须在出栈前挂好。
 
-- **清理缓存与分享到的选项数组**：`SettingView` 的清理缓存对话框用 `setMultiChoiceItems`，条目来自 `R.array.cache_dir_name`，与 `AppUtil` 里实际清理的三个缓存目录（log/task/document）一一对应；多选列表的条目与勾选数组长度不一致时，AppCompat 测量列表会按条目下标取勾选状态而越界崩溃，改名字数组必须同步改目录列表。`R.array.share_type` 只有「文字 / 文件」两项，`ShareToAction` 按 index 0/1 分发，多出来的选项会发出没有 type 的 SEND intent。
+- **清理缓存与分享到的选项数组**：`SettingView` 的清理缓存对话框用 `setMultiChoiceItems`，条目来自 `R.array.cache_dir_name`，与 `AppUtil` 里实际清理的三个缓存目录（log/task/document）一一对应；多选列表的条目与勾选数组长度不一致时，AppCompat 测量列表会按条目下标取勾选状态而越界崩溃（现有代码加了 `Math.min` 防御并记日志，但两边仍需同步），改名字数组必须同步改目录列表。`R.array.share_type` 只有「文字 / 文件」两项，`ShareToAction` 按 index 0/1 分发，多出来的选项会发出没有 type 的 SEND intent。
 
 - **设置页的两套布局**：设置页同时有 `res/layout/view_setting.xml` 与 `res/layout-land/view_setting.xml`，`SettingView` 用 `ViewSettingBinding` 绑定每个行 id；只往一套里加行时，另一套创建页面会因绑定字段为 null 直接空指针崩溃（`fileAccessSwitch`、`branchLimitSelect` 都踩过），加行必须两边同步。
 
@@ -71,9 +71,9 @@
 
 - **蓝图顶栏**：`view_blueprint.xml` 的 `CardLayoutView` 之后是全宽透明 `topBar`，内部纵向分 `topRow` 与 `overflowRow`；`topRow` 三栏为 `backBox` + `searchColumn(weight=1)` + `saveBox`，左右 padding 8dp；`searchBox` 与 `searchOptionBox` 都在 `searchColumn` 内。`saveBox` 依次放撤销/重做/搜索/运行/保存/辅助工具/更多；`overflowRow` 默认隐藏，降级时在第二行右侧显示溢出按钮。自适应四档（按 `screenWidthDp`）：`≥400dp` 7 按钮单行 36dp；`360–399dp` 7 按钮单行 32dp；`320–359dp` 首行只留搜索/运行/保存/更多四个核心按钮，第二行放撤销/重做/辅助工具；`<320dp` 第二行只留撤销/重做，辅助工具回更多菜单（该行仅此档显示）。搜索打开时所有档位都隐藏可选按钮与第二行、标题与跳回按钮，关闭后按当前档位恢复。辅助工具开关 `auxButton`（`icon_zoom_in_map`）与溢出栏/更多菜单三处同步 `showEditTools`。标题上限按当前首行按钮实际宽度动态计算，`<16dp` 记 0；跳回按钮临时出现时通过 `OnLayoutChangeListener` 重算。状态栏 margin 由 `updateTopBarMargin()` 统一设置并在 `refreshUI()` 中随旋转更新；`topBar` 不设背景、不可点击，空白区域不拦截画布手势。
 
-- **云端 LLM 配置**：设置页只保留 `llmConfigSetting` 一个入口，摘要不显示地址与 Key；配置页 `LlmConfigDialog`（竖屏单列、横屏双栏）完成服务商预设、地址/模型/Key、测试连接与保存启用。配置档案在 `LlmConfigSaver`：`LLM_PROFILES_JSON` + `LLM_ACTIVE_PROFILE_ID`，每个 `LlmProfile` 的 Key 由 `LlmKeyCipher`（Android Keystore AES/GCM）加密后落盘，`apiKey` 为 transient；DEFAULT/DeepSeek/通义/硅基流动/OpenRouter/Ollama/自定义的预设与模型在 `LlmProvider`，模型可自由输入。`LlmValidator` 负责补 https、去末尾 `/`、去误带的 `/chat/completions`、去 `Bearer ` 前缀和空/空格/长度校验；测试连接先 `/models`，不支持时回退一次 `chat/completions`。旧三字段在首次读取时迁移成「默认」配置并清空旧明文 Key；`LlmQueryAction` 优先读 active profile，失败回退旧字段。Key 不写日志、不写任务代码、设置摘要不显示；设置页两套布局必须同步维护。
+- **云端 LLM 配置**：设置页只保留 `llmConfigSetting` 一个入口，摘要不显示地址与 Key；配置页 `LlmConfigDialog`（竖屏单列、横屏双栏）完成服务商预设、地址/模型/Key、测试连接与保存启用。配置档案在 `LlmConfigSaver`：`LLM_PROFILES_JSON` + `LLM_ACTIVE_PROFILE_ID`，每个 `LlmProfile` 的 Key 由 `LlmKeyCipher`（Android Keystore AES/GCM）加密后落盘，`apiKey` 为 transient；OpenAI/DeepSeek/通义/硅基流动/OpenRouter/Ollama/自定义的预设与模型在 `LlmProvider`，模型可自由输入。`LlmValidator` 负责补 https、去末尾 `/`、去误带的 `/chat/completions`、去 `Bearer ` 前缀和空/空格/长度校验；测试连接先 `/models`，不支持时回退一次 `chat/completions`。旧三字段在首次读取时迁移成「默认」配置并清空旧明文 Key；`LlmQueryAction` 优先读 active profile，失败回退旧字段。Key 不写日志、不写任务代码、设置摘要不显示；设置页两套布局必须同步维护。
 
-- **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。
+- **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
 
 - **方案文档的章节切分**：`docs/plan/` 由 `docs/AutoJs6移植落地方案.md` 自动切分生成（`tools/docs/split_doc.py`，按 `##` 切、章节内保留原层级与编号，README 为索引），源文档是唯一事实源，产物带自动生成标记不要手改；改完源文档跑 `splitPlanDocs`（带 `--prune` 清改名残留），`checkPlanDocs` 校验产物是否漂移。卡片说明的 `docs/parts/` 是早期拆分稿，与卡片说明主文档不同步，改说明时以 `docs/卡片使用说明.md` 为准。
 
@@ -85,10 +85,32 @@
 
 - **事件总线发射点**：`EVENT_TASK_STARTED(taskId, runId)` 在 `runTask` 提交成功后发、`EVENT_TASK_FINISHED(taskId, runId, interrupted)` 在 `TaskRunnable.finishOnce` 末尾发（正常跑完 interrupt 也是 true，只有 `isStopped()`（stopSignal）能区分「被停止」）；事件里不带 `TaskRunnable` 强引用，订阅方按 runId 过滤并命中后自摘除。`EVENT_A11Y_EVENT(type, packageName, eventTime)` 在 `handleAccessibilityEvent` 按类型节流（`EventThrottle`，100ms/桶）后发射，订阅方只入队不做重活，谓词在 `EventWaiter` 的独立单线程执行；`EVENT_SENSOR_CHANGED(typeIndex, values, accuracy)` 由 `SensorWaitManager` 命中时发射。
 
-- **定时排程统一走 ScheduleManager**：`ScheduleManager.schedule(context, key, pi, atMillis)`（精确权限可用 setAlarmClock、否则 setAndAllowWhileIdle）/`cancel`/`snapshot`/`rescheduleAll`/`recordLastFire`/`getLastFire`（触发时间 MMKV 持久化）；MainAccessibilityService 的时间/倒计时/日出日落/cron/自动备份/延迟删除都已迁入，新增定时能力不要再直接拿 AlarmManager，key 规则沿用「taskId+actionId」与 `getAlarmPendingIntent`。cron 触发卡（`CronTriggerAction`）到点执行后由 `InstantActivity.doAction` 记录真实触发时间并重排下一次，「错过补一次」用 `TimedTask.missedSince`（上次触发后的第一次期望时间早于 now-1 分钟）判定，重启后未到下一次触发点不误补。
+- **定时排程统一走 ScheduleManager**：`ScheduleManager.schedule(context, key, pi, atMillis)`（精确权限可用 setAlarmClock、否则 setAndAllowWhileIdle）/`cancel`/`snapshot`/`recordLastFire`/`getLastFire`（触发时间 MMKV 持久化）；`rescheduleAll` 目前无调用点——重启后闹钟重建实际靠服务重连时各开始动作重新 `addAlarm`。MainAccessibilityService 的时间/倒计时/日出日落/cron/自动备份/延迟删除都已迁入，新增定时能力不要再直接拿 AlarmManager，key 规则沿用「taskId+actionId」与 `getAlarmPendingIntent`。cron 触发卡（`CronTriggerAction`）到点执行后由 `InstantActivity.doAction` 记录真实触发时间并重排下一次，「错过补一次」用 `TimedTask.missedSince`（上次触发后的第一次期望时间早于 now-1 分钟）判定，重启后未到下一次触发点不误补。
 
 - **设置键单一事实源是 SettingDef**：`SettingKeys` 的每个字段是 `SettingDef<T>`（key、中文分类、默认值、titleRes、可选校验器），默认值只改 def；`SettingSaver` 一律 `new SettingSave<>(SettingKeys.X)`（special 类用各自 def 构造器），不允许「键 + 第二参数」的构造（`SettingGuardTest` 拦）。新增设置键要同时补 def 与 SettingSaver 字段，两套 `view_setting.xml` 加行仍按「设置页的两套布局」条同步。
 
 - **语音识别卡权限**：`SpeechRecognizeAction` 未授权时经 `BaseActivity.launcherRecordAudio` 弹系统授权框（与 launcherBluetooth 同款，ActivityResultCallback 桥回任务线程）；`SpeechRecognizer` 只在主线程创建/取消/销毁，任务线程带超时等待，超时/停止必须 `cancel()/destroy()` 并注销，否则监听残留。
 
 - **智能主题策略**：`ThemeScheduler` 策略位存 `SettingSaver.THEME_SCHEDULER_STRATEGY`（1=壁纸取色、2=时段切换、4=省电夜间，可组合），时段闹钟经 ScheduleManager 排程、由 `SystemEventReceiver` 转发 `INTENT_KEY_THEME_PERIOD`；服务启用时 `ThemeScheduler.apply()` 重新取色/重排、停用时 `cancelPeriod()`；壁纸取色 API 27+、取不到回退固定主色，取色在后台线程。
+
+- **WebSocket 连接生命周期**：连接按「runId + 名称」为键存在 `WebSocketUtil`，同一次任务运行内各 WS 卡共用；`WebSocketConnectAction` 订阅 `EVENT_TASK_FINISHED` 按 runId 过滤，任务结束自动释放全部连接并自摘除监听；跨任务运行不共用连接。
+
+- **HTTP 服务器控制页与 /run**：HTTP 服务器端口除 `/mcp` 外还提供 GET `/`（列出「手动执行」任务）与 GET `/run?task=<id>`（直接触发任务）；非 `/mcp` 请求走「开始动作 → 任务图 → 响应节点」2-way 回路，30 秒无响应回 500。
+
+- **事件类触发器的前台宿主**：传感器（摇一摇/翻转/接近/光线）、音量键长按、媒体键、应用安装卸载由 `MonitorService` 前台服务托管（与无障碍服务解耦，传感器阈值硬编码并带冷却）；UDP 接收由 `UdpReceiverService` 按端口注册表监听（端口冲突记日志）；两者与 `HttpServerService` 同一套 refresh/端口注册模式。
+
+- **无障碍服务掉线自愈**：`MainAccessibilityService.onUnbind` 触发 `A11yServiceController` 自愈——`APP_AUTO_RESTART_SERVICE` 开启时经 10 秒冷却异步走「摘组件 → 等解绑 → 写回 → 等重绑」，失败恢复原配置；开关关闭时不动作。
+
+- **开机自启**：`BootReceiver` 在 `APP_AUTO_START` 开启时拉起 MainActivity 并 `restartAccessibilityService()` 重绑一次；`service/receiver/BootCompletedReceiver` 只做开机标记（`tryStartMainActivity`），两者职责不同。
+
+- **加密任务包**：导出勾「加密导出」走 `TaskPackageCipher`：8 字节魔数 `TTENC001` + 随机盐 + IV + AES-256-GCM（口令经 PBKDF2-HMAC-SHA256 2 万次派钥），后缀 `.ttp`；导入按魔数识别先要口令，口令错或文件被改都失败（GCM 校验）。明文 `.tt` 流程不变。
+
+- **Tasker/Locale 插件入口**：`TaskerPluginReceiver` 按 Locale 插件协议直接实现常量（未引插件 SDK）：`FIRE_SETTING` 广播带任务 id 触发已配置的手动任务，`QUERY_CONDITION` 固定回「不满足」（17），只提供动作；接收器 `exported="true"`，任何应用都能发广播触发用户显式配置过的手动任务。
+
+- **磁贴与小部件共享快捷任务**：任务触发磁贴（`TaskTileService`）与桌面小部件（`TaskWidgetProvider`）共用 `SettingSaver.TASK_QUICK_TASK_ID` 一个快捷任务配置；磁贴触发后主动 `TaskWidgetProvider.refreshAll` 同步小部件。
+
+- **YOLO 模型是运行时资源**：`YoloDetectAction` 的模型来自用户导入的 LiteRT（.tflite）模型库（`ModelSaver`/`LiteRTModel`），动作里按 index 选模型；没有导入模型时该卡无法工作，改模型相关代码前要知道模型不在 APK 内。
+
+- **通知采集双通道**：通知来源按 `PERMISSION_NOTIFICATION` 二选一：0=无障碍事件、1=`NotificationService` 前台服务（只在设置为 1 时采集）；两个入口都汇入 `TaskInfoSummary.setNotification`。
+
+- **并行分支上限**：每任务运行的分支（并行/异步）配额是 `TASK_BRANCH_LIMIT`（4/8/16/32/不限制），由 `BranchLimiter` 发放；拿不到名额的分支按「未启动」返回 null，由调用方计数并记日志。

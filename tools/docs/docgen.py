@@ -131,7 +131,9 @@ def check_links(path, report):
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """按 LF 归一化后取 SHA-256：autocrlf 下工作树可能是 CRLF，归一化后与索引 LF 一致。"""
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def load_baseline(report):

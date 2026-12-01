@@ -32,9 +32,9 @@
 | 已落地 | 38（全部满足统一验收口径，实现见 `CHANGES.zh.md` 1–127） |
 | 待立项 | 0 |
 | 不做 | 2（C12、C13） |
-| JVM 单测 | 113 项 / 18 个测试类 |
-| 新增依赖 | `net.lingala.zip4j:2.11.5`、`com.google.mlkit:barcode-scanning:17.3.0`、`junit:4.13.2`(test)、`androidx.test:runner/ext:junit`(androidTest)、rhino-1.7.15.jar（vendored，compileOnly + slim runtimeOnly） |
-| APK（debug，arm64-v8a） | ≈34.6 MB（初版口径 ≈25 MB；Rhino slim 增量 ≤1.5MB 待实测） |
+| JVM 单测 | 113 项 / 16 个测试类（另有 1 个无 @Test 的辅助类） |
+| 新增依赖 | `net.lingala.zip4j:2.11.5`、`com.google.mlkit:barcode-scanning:17.3.0`、`junit:4.13.2`(test)、`androidx.test:runner/ext:junit`(androidTest)、rhino-1.7.15.jar（vendored，`implementation(files(...))` 全量进 dex） |
+| APK（debug，arm64-v8a） | ≈33.8 MB（初版口径 ≈25 MB；Rhino 全量 jar 约 1.4MB 直接进 dex，增量已确定 ≤1.5MB） |
 | 工作量口径 | 已落地部分按原估算累计 ≈100–130 人日（含 §5.1 补强与 §5.2 五个 P3 立项） |
 | 提交 | Phase 1、Phase 2、Phase 3+4、A8 补做、方案整理、补强+P3 落地、卡片说明更新（已推送 fork/test） |
 
@@ -106,9 +106,9 @@
 | A7 | viewId 查找快路径 | P1 | 已落地（部分） | `NodeSearchUtil.searchByViewId`；缺口 G3：无 fastPathLedger | 待真机 |
 | A8 | 颜色距离算法集 | 未排期 | 已落地 | `utils/ColorDistanceUtil`（7 算法）、`ColorEqualAction` 距离针脚 | JVM 9 项 |
 | A9 | MLKit 条码识别 | P1 | 已落地 | `utils/BarcodeUtil`、`image/ParseBarcodeAction` | 待真机 |
-| A10 | greenrobot EventBus | P1 | 已落地 | `utils/event/*`、`EVENT_TASK_STARTED/FINISHED` 发射、WebSocket/自愈订阅迁移（G4） | JVM 16 项 |
+| A10 | greenrobot EventBus | P1 | 已落地 | `utils/event/*`、`EVENT_TASK_STARTED/FINISHED` 发射、WebSocket/自愈订阅迁移（G4） | JVM 17 项 |
 | A11 | 文档生成校验流水线 | P2 | 已落地 | `tools/docs/docgen.py`（`--generate` + 生成一致性）、`doc_data.json`、模板 | 已验 |
-| A12 | vendored jar 裁剪 | P2 | 已落地 | `app/build.gradle.kts` `registerSlimJar`（Rhino slim 已启用） | 已验 |
+| A12 | vendored jar 裁剪 | P2 | 已落地 | `app/build.gradle.kts` `registerSlimJar`（`slimRhino` 任务保留为基础设施，当前 Rhino 走全量 `implementation`） | 已验 |
 
 ### 3.2 B 类：适配后移植（15 项）
 
@@ -120,7 +120,7 @@
 | B3 | 传感器等待卡 | P1 | 已落地 | `utils/sensor/SensorWaitManager`（事件上总线）、`system/SensorWatchAction` | 待真机 |
 | B4 | 组合条件选择器 | P1 | 已落地 | `utils/tree/{NodeFilter,NodeFilters,NodeSearchUtil}`、`FindNodeAction` `TYPE_COMBO` + 条件列表针脚（G7） | 待真机 |
 | B5 | 阻塞式节点等待 | P1 | 已落地 | `logic/WaitNodeAction`（出现/消失/稳定）+ 事件驱动 EventWaiter（G8） | 待真机 |
-| B6 | 通用事件总线 | P1 | 已落地 | `utils/event/{EventEmitter,EventBus}` | JVM 16 项 |
+| B6 | 通用事件总线 | P1 | 已落地 | `utils/event/{EventEmitter,EventBus}` | JVM 17 项 |
 | B7 | 容器滚动/滚动搜索 | P1 | 已落地 | `utils/tree/ScrollerUtil`、`node/ScrollContainerAction`、`FindNodeAction`「先滚动查找」 | 待真机 |
 | B8 | 命中校验与刷新 | P1 | 已落地 | `NodeInfo.isStale/materializedChildren`、`NodeSearchUtil.findFirstVerified` | 待真机 |
 | B9 | 服务自愈控制器 | P1 | 已落地 | `service/A11yServiceController`、`onUnbind` 自愈、`AppUtil.restartAccessibilityService` | 真机已验（绑定/列表干净） |
@@ -140,8 +140,8 @@
 | C3 | 宿主能力限额 | P2 | 已落地 | `McpEndpoint`（并发 4 / 120 次每分 / 1MB / 错误码） | JVM 9 项 |
 | C4 | OCR 参数面 | P2 | 已落地 | `OcrModelConfig`（det/boxScore/unclip）、`OcrParamsDialog`；独立配置页决定不做（§6-12） | 待真机 |
 | C5 | STT 语音识别 | P3 | 已落地 | `system/SpeechRecognizeAction`（平台 SpeechRecognizer + RECORD_AUDIO 运行时权限） | 待真机 |
-| C6 | 执行注册表 + 观察者 | P3 | 已落地 | `service/TaskExecutionRegistry`、`ITaskExeObserver`、停止入口迁移、悬浮窗刷新订阅 | JVM 8 项 / 待真机 |
-| C7 | 定时调度 + cron | P3 | 已落地 | `service/ScheduleManager`、`utils/timing/{CronExpression,TimedTask}`、`start/CronTriggerAction` | JVM 10 项 / 待真机 |
+| C6 | 执行注册表 + 观察者 | P3 | 已落地 | `service/TaskExecutionRegistry`、`ITaskExeObserver`、停止入口迁移、悬浮窗刷新订阅 | JVM 7 项 / 待真机 |
+| C7 | 定时调度 + cron | P3 | 已落地 | `service/ScheduleManager`、`utils/timing/{CronExpression,TimedTask}`、`start/CronTriggerAction` | JVM 13 项 / 待真机 |
 | C8 | 加密任务包 | P3 | 已落地 | `utils/TaskPackageCipher`、导出开关、导入口令；等级=混淆级（§6-13） | JVM 6 项 / 待真机 |
 | C9 | 事件去重/冷却 | P2 | 已落地 | `TaskInfoSummary`（电量/网络/通知 300ms 合并） | 待真机 |
 | C10 | 输入结果校验 | P2 | 已落地 | `EditTextInputAction`「校验输入结果」针脚 | 待真机 |
@@ -168,7 +168,7 @@
 | G9 | speed/精度档位映射金字塔层数 | 已补齐：保留布尔针脚，追加「金字塔层数」整数针脚（0–4），`resolvePyramidLevel` 解析（CHANGES 115） | 布尔先行，层数档位后补 |
 | G10 | vendored Locale SDK | 有意不补：按协议自写常量，只实现动作（不做条件） | 避免一份第三方 SDK；条件类需求由触发器任务承担 |
 | G11 | `tools/call` 触发并取结果 | 已补齐：`waitMs`/`resultVariable` + `structuredContent`，超时「仍在运行」、被停止「已停止」（CHANGES 121） | 结果经任务运行期回传通道 |
-| G12 | 类型化声明表（分类/类型/默认值） | 已补齐：`SettingDef<T>` 为默认值单一事实源，61 键全部转 def，守卫测试反射 + 源码双校验（CHANGES 122） | 键名单一事实源先行，元数据后补；单测为此开启 `isReturnDefaultValues`（Point 默认值） |
+| G12 | 类型化声明表（分类/类型/默认值） | 已补齐：`SettingDef<T>` 为默认值单一事实源，64 键全部转 def，守卫测试反射 + 源码双校验（CHANGES 122） | 键名单一事实源先行，元数据后补；单测为此开启 `isReturnDefaultValues`（Point 默认值） |
 | G13 | 遍历 `ActionInfo` 断言反射可解析 | 已补齐：`androidTest` 的 `ActionInfoContractTest` 真机实例化 + JSON 往返（CHANGES 117） | JVM 无 Resources 不能实例化，真机补测 |
 | G14 | C1 估算 4–6 人日 | 实际约 1 人日（源码级契约） | 原估算按全量反射测试模块，实际按可落地子集 |
 | G15 | B15 校验 `view_setting_land.xml` | 实际文件为 `res/layout-land/view_setting.xml` | 初版文件名笔误，守卫测试按真实路径校验 |
@@ -211,7 +211,7 @@
 | 项 | 状态 | 落点（CHANGES 条目） | 与方案的偏差 |
 |---|---|---|---|
 | C6 执行注册表 + 观察者 | 已落地 | 123 | 「单任务最长运行」按方案标注不做；不引入协程/线程池重构 |
-| C2 Rhino 脚本卡 | 已落地 | 124 | rhino-1.7.15.jar vendored 到 `app/libs`（全量 compileOnly + slim runtimeOnly）；安全评审清单（白名单/无逃逸/双上限/不回显凭据）按方案实现并由 JVM 单测覆盖 |
+| C2 Rhino 脚本卡 | 已落地 | 124 | rhino-1.7.15.jar vendored 到 `app/libs`（全量 `implementation` 进 dex，约 1.4MB；`slimRhino` 任务仅留为基础设施）；安全评审清单（白名单/无逃逸/双上限/不回显凭据）按方案实现并由 JVM 单测覆盖 |
 | C5 STT 语音识别 | 已落地 | 125 | 运行时权限走 `BaseActivity.launcherRecordAudio`（新增，与既有 launcherBluetooth 同款）；不引 vosk |
 | C7 定时调度抽象 + cron | 已落地 | 126 | cron 为五段式（无秒）；错过补一次以「上次触发早于 1 分钟前」为判定窗口，避免补执行后的重排连续补 |
 | C11 智能主题决策机 | 已落地 | 127 | 设备状态策略取「省电模式 → 夜间」（监听 `ACTION_POWER_SAVE_MODE_CHANGED`）；时段切换复用 `ScheduleManager` |

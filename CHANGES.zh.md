@@ -47,7 +47,7 @@
 
 ### 6. 蓝图辅助工具
 
-- 位置：`CardLayoutView`（缩放、四边跳转、结果计数）、`res/menu/menu_blueprint.xml` 的「辅助工具」开关
+- 位置：`CardLayoutView`（缩放、四边跳转、结果计数）、`res/layout/popup_blueprint_menu.xml` 的「辅助工具」开关（任务菜单后改卡片弹窗，见第 45 条）
 - 行为：
   - **缩放条**：显示当前缩放比例，可拖动调整；
   - **四边跳转**：把画布快速移到最左 / 最上 / 最右 / 最下边界；
@@ -91,9 +91,8 @@
 
 ### 8. 任务菜单：上游弹出菜单 + 「辅助工具」开关
 
-- 位置：`ui/blueprint/BlueprintView.java`（`showTaskMenu()`）、`res/menu/menu_blueprint.xml`
-- 菜单沿用上游的 `PopupMenu`：`打开任务日志`、`记录日志细节`（可勾选，仅顶层任务可见）、`任务截图` 三项的行为与上游一致。
-- 本项目只多一项可勾选的「辅助工具」，控制方向盘/缩放条的显隐。
+- 位置：`ui/blueprint/BlueprintView.java`（`showTaskMenu()`）、`res/layout/popup_blueprint_menu.xml`
+- 早期沿用上游的 `PopupMenu`（打开任务日志、记录日志细节、任务截图），本项目只多一项可勾选的「辅助工具」，控制方向盘/缩放条的显隐；后改为卡片弹窗（PopupWindow + 行布局，见第 45 条），并新增「任务代码」「卡片代码」入口（见第 51–56 条）。
 - 「任务截图」仍走本项目的流式导出（`showTaskCapture()`），预览、保存、分享流程见第 9 节。
 
 ### 9. 任务截图：按原始尺寸流式导出
@@ -170,12 +169,14 @@
 - `FloatWindowHelper` 关闭窗口时先把内容视图从容器摘掉，视图可以再次挂载复用。
 - 应用信息、任务日志改为 `showTool(context)` 复用同一实例（弱引用缓存，Activity 重建后自动重建）。
 - 窗口已在屏幕上时再次打开会提示「窗口已打开」，不再静默无反应。
+- 注：第 28 条起整体回退为上游行为（移除实例复用与「窗口已打开」提示）。
 
 ### 20. 悬浮窗层级管理
 
 - `FloatWindow` 增加 `setLevel(int)`：数值大的窗口在上层。
 - 显示新窗口后，把层级更高的已开窗口重新加入以置顶，避免被后开的低层级窗口盖住。
 - 层级约定：选择器（选控件/颜色/区域）100，标记区域 70，日志/应用信息/控件信息 60，播放条 30，其余默认 0。
+- 注：第 28 条起已回退——`setLevel` 与层级约定全部移除，窗口层级回到上游实现。
 
 ### 21. 收起后的悬浮窗显示功能图标
 
@@ -424,6 +425,33 @@ feat(ui): RemoteViews 任务小部件（与磁贴共享任务配置）
 feat(ui): 边缘抽屉（手柄 + 任务列表/变量值面板）
 docs: 全部卡片使用说明（用途/针脚/示例 + 代码位置链接）
 docs: 卡片渲染图与文档站「卡片说明」入口
+docs: 卡片渲染图缩放到 640px 宽，文档内不再满页显示
+docs: 卡片渲染图再缩到 480px 宽
+docs: 删除「核心特色」段落（卡片使用说明已覆盖）
+docs: 脱敏本机路径（构建环境文档、运行脚本、压测报告）
+docs: 删除 README 自动化动作分类表格（卡片使用说明已覆盖）
+fix(docs): 渲染图补回针脚颜色（真机重渲染 211 张）
+fix(docs): 卡片说明渲染图补回针脚颜色（前台服务 480 原生渲染）
+fix(docs): 修好卡片渲染图上下针脚文字缺失
+feat(blueprint): 撤销重做、顶栏自适应与卡片加载重构
+feat(setting): 云端 LLM 一站式配置与 Key 加密
+docs: 移除已回退的日志改造条目
+docs: 补充任务测试的任务代码参照说明
+feat(blueprint): 卡片分组细化与阻塞式选择入逻辑组
+fix(pin): 变量变化卡片的监听变量可选
+fix(log): 限制 logcat 轮询输出，修复 OOM
+feat(blueprint): 变量选择后直接返回蓝图
+feat(ui): 移除前置约束、边缘抽屉与悬浮按钮三项功能
+feat(port): AutoJs6 移植 Phase 1 落地
+docs(agents): 补充动作注册、针脚插入、文档基线与 shell 会话约定
+feat(port): AutoJs6 移植 Phase 2（事件总线/WebSocket/传感器/流式 shell/OCR 参数/输入校验）
+feat(port): AutoJs6 移植 Phase 3+4（节点自动化/native 第二轮/工程加固/生态入口）
+feat(port): 补做 A8 颜色距离算法集并补强契约测试
+docs(port): 整理 AutoJs6 移植遗留条目与完善方案
+docs(port): 重整移植方案为单一事实源（v2）
+feat(port): 移植方案收口——补强项与 P3 立项全部落地
+docs(cards): 更新卡片使用说明——补齐 18 张新卡与 7 处针脚变更
+docs(plan): 方案文档按章节自动切分到 docs/plan/
 ```
 
 ## 36. 线程卡片：加锁 / 解锁 / 原子累加
@@ -1089,9 +1117,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`service/TaskRunnable.java`（`getRunId`/`finishOnce`）、`service/MainAccessibilityService.java`（`runTask`）、`bean/action/network/WebSocketConnectAction.java`、`ui/MainActivity.java`、`utils/event/EventBus.java`。
 - `EVENT_TASK_STARTED(taskId, runId)` 在任务提交成功后发射；`EVENT_TASK_FINISHED(taskId, runId, interrupted)` 在 `finishOnce` 末尾发射（正常跑完与被停止各一次，事件里不带 `TaskRunnable` 强引用）。
 - `WebSocketConnectAction` 改为订阅 `FINISHED` 按 `runId` 过滤释放连接（删掉手工 `runnable.addListener`），命中后自摘除监听器；`MainActivity` 订阅 `EVENT_ACCESSIBILITY_DISCONNECTED` 置「待重绑」标记，`onResume` 按标记（保留当场检查兜底）重绑。
-- 验证：`:app:assembleDebug` 通过；`TaskLifecycleEventTest` 4 项覆盖事件参数形态、按 runId 订阅释放、顺序与无订阅快路径（共 66 项单测）。
 
-- 验证：`app:assembleDebug` 通过；TaskLifecycleEventTest 4 项通过
+- 验证：`app:assembleDebug` 通过；TaskLifecycleEventTest 覆盖事件参数形态、按 runId 订阅释放、顺序与无订阅快路径（该文件现共 5 项，另 1 项见 114）
 
 - 待真机验证：停任务后 WebSocketUtil 连接数归零；无障碍断开重连后自动重绑
 
@@ -1099,9 +1126,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 
 - 位置：`utils/sensor/SensorWaitManager.java`（`Waiter` 增加 `typeIndex`，命中时 `EventBus.emit(EVENT_SENSOR_CHANGED, typeIndex, values, accuracy)`）。
 - 等待器自身保留直接置位快路径，总线供其它订阅者复用；同一传感器多个等待者各自收到事件并按自己的谓词过滤。
-- 验证：`:app:assembleDebug` 通过；`TaskLifecycleEventTest.sensorEventsReachAllSubscribersWithOwnPredicates` 与无订阅者 emit 基准（<100µs/次，宽松断言）覆盖。
 
-- 验证：`app:assembleDebug` 通过；传感器总线测试通过
+- 验证：`app:assembleDebug` 通过；`TaskLifecycleEventTest.sensorEventsReachAllSubscribersWithOwnPredicates` 与无订阅者 emit 基准（<100µs/次，宽松断言）通过
 
 - 待真机验证：摇一摇/光照变化触发、任务停止后无监听残留
 
@@ -1110,7 +1136,6 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`bean/action/image/FindImageAction.java`、`FindImagesAction.java`、`utils/ImageMatchUtil.java`（`resolvePyramidLevel`）、`task_strings.xml`。
 - 两张找图卡在「金字塔加速」之后追加「金字塔层数」整数针脚（0–4，默认 0）：层数 0 且开关为真按自动 4 层，显式 1–4 直接按层数走，越界收敛到 0–4；`DisplayUtil` 的 `maxLevel` 透传，native 不改。
 - 兼容：新针脚追加在末尾（该卡最后一个 `PinInteger`），旧任务针脚值按序恢复不受影响。
-- 验证：`:app:assembleDebug` 通过；`PyramidLevelResolveTest` 5 项覆盖层数解析边界。
 
 - 验证：`app:assembleDebug` 通过；PyramidLevelResolveTest 5 项通过
 
@@ -1121,9 +1146,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`utils/HttpUtil.java`（`requestWithAutoSave`/`streamToFile`/`savedResponse`，`HttpResponse` 增加 `savedFilePath`）、`bean/action/network/HttpRequestAction.java`。
 - 未填「保存响应到文件」且响应超过 1MB 时自动流式落盘到缓存目录（`cacheDir/document`，文件名 `http_download_<时间戳>`）：先看 `Content-Length`，声明超阈值直接流式写；未声明边读边计数、超阈值把已读部分与剩余续写。
 - 「已保存文件」输出落盘路径，`响应体` 写「已保存到 …（N 字节）」摘要；普通 JSON 仍走文本分支，超时/SSL/重定向逻辑不变。
-- 验证：`:app:assembleDebug` 通过（网络行为需真机）。
 
-- 验证：`app:assembleDebug` 通过
+- 验证：`app:assembleDebug` 通过（网络行为需真机）
 
 - 待真机验证：10MB 响应不 OOM 且文件与服务器一致；普通 JSON 仍回文本
 
@@ -1151,9 +1175,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - `PinNodeFilterList extends PinList`（元素 `PinMap(PinString, PinString)`：类型 + 参数），新 `PinSubType.NODE_FILTER` 与 `PinInfo` 注册、`PinWidget` 精确类型构造器齐备；`GsonUtil` 按 `PinMultiSelect` 同款模式补注册（子类不继承父类 serializer，不注册会被当裸数组序列化）。
 - 条件类型 14 种：text/desc/id/class 正则、area「左,上,右,下」与 9 个状态标志；`NodeFilters.fromList` 与固定针脚构造的过滤器 AND 合并；列表为空/非法类型不生效。
 - 兼容：新针脚追加在 `reAddPins` 末尾，老任务默认空列表；NodePicker 与组合针脚之间没有既有预填链路，未强行接入。
-- 验证：`NodeFiltersFromTypeTest` 8 项覆盖非法类型/参数与 `parseRectParams` 边界。
 
-- 验证：`app:assembleDebug` 通过；NodeFiltersFromTypeTest 8 项通过
+- 验证：`app:assembleDebug` 通过；NodeFiltersFromTypeTest 9 项通过
 
 - 待真机验证：列表条件与等价固定针脚命中结果一致；对话框观感；正则文本 + 可点击 + 区域组合
 
@@ -1162,7 +1185,6 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`utils/tree/EventThrottle.java`、`utils/tree/EventWaiter.java`、`service/MainAccessibilityService.java`（`handleAccessibilityEvent` 节流后发射 `EVENT_A11Y_EVENT`）、`bean/action/logic/WaitNodeAction.java`。
 - `onAccessibilityEvent` 按事件类型分桶节流（100ms，窗口内容变化最多 10 次/秒）后上总线；`EventWaiter` 有界信箱 256（溢出丢最旧）、回调线程只入队，谓词在独立单线程执行并带剩余时间上限，事件静默按 `interval` 兜底采样一次，超时/中断即时退出、`close()` 注销订阅。
 - `WaitNodeAction` 三种模式全部改事件驱动：「稳定」继续用内容指纹但由事件触发采样；任务被停止仍直接返回不写结果（与旧轮询版一致）。
-- 验证：`:app:assembleDebug` 通过；`EventThrottleTest` 4 项 + `EventWaiterTest` 5 项覆盖节流分桶、事件触发、兜底采样、超时、中断与订阅摘除。
 
 - 验证：`app:assembleDebug` 通过；EventThrottleTest/EventWaiterTest 共 9 项通过
 
@@ -1173,7 +1195,6 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`service/McpEndpoint.java`、`utils/mcp/McpToolRegistry.java`、`service/TaskRunnable.java`（`isStopped`）。
 - `arguments` 增加可选 `waitMs`（0–30000，默认 0）与 `resultVariable`（变量名或 id），坏参数在任务启动前返回 -32602；`waitMs > 0` 时主线程 `runTask` 拿 runnable，HTTP 线程 `getDoneOrStopped().get(waitMs)`，结束后从 `VariableSaver` 按 id/名字读变量作为 `structuredContent` 回传；超时回「仍在运行」（isError:false），被停止回「已停止」。
 - `tools/list` 的入参 schema 同步声明 `waitMs`/`resultVariable`。
-- 验证：`McpEndpointTest` 增加 3 项参数校验测试（共 9 项）。
 
 - 验证：`app:assembleDebug` 通过；McpEndpointTest 9 项通过
 
@@ -1182,7 +1203,7 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 ## 122. 设置声明表元数据（AutoJs6 移植补强 G12）
 
 - 位置：`bean/save/setting/SettingDef.java`（新）、`SettingKeys.java`、`SettingSave.java`、`SettingSaver.java`、`special/` 7 个类、`app/src/test/.../SettingGuardTest.java`。
-- `SettingDef<T>`（key、中文分类、默认值、`@StringRes` 标题、可选校验器）成为默认值单一事实源：61 个键全部转 def，`SettingSaver` 全部改 `new SettingSave<>(def)` / special 类增加 def 构造器，键名与 MMKV 落盘键全部不变。
+- `SettingDef<T>`（key、中文分类、默认值、`@StringRes` 标题、可选校验器）成为默认值单一事实源：64 个键全部转 def，`SettingSaver` 全部改 `new SettingSave<>(def)` / special 类增加 def 构造器，键名与 MMKV 落盘键全部不变。
 - 守卫测试新增「def 完整可反射（key=字段名、分类非空、默认值非空）」与「SettingSaver 与 def 一一对应、构造不带第二参数」；为保证 `SettingKeys` 静态初始化里的 `Point` 默认值可在 JVM 反射，单测开启 `isReturnDefaultValues`（只影响 JVM 单测）。
 
 - 验证：`app:assembleDebug` 通过；SettingGuardTest 5 项通过
@@ -1194,9 +1215,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`service/TaskExecutionRegistry.java`（新，`TaskExecution`：runId/taskId/来源/开始时间/RUNNING/STOPPING/FINISHED）、`service/ITaskExeObserver.java`（新）、`service/MainAccessibilityService.java`、`ui/play/PlayFloatView.java`（`refreshRunningState`）。
 - 运行中任务迁入注册表：`runTask` 登记（来源=开始动作类型，分支带标记）、`finishOnce` 的 onFinish 回调出栈；`getTaskRunnable/getRunningTask/isTaskRunning/stopTask/stopAllTask/cleanInterruptTask` 全部改走注册表；统一停止入口 `stopRunnable` 先 `markStopping`（通知观察者）再 `stop()`。
 - 观察者：服务进程内挂一次，任务停止/结束刷新手动执行悬浮窗运行状态；`debugSnapshot()` 可见每个运行的来源/状态/耗时与最近结束的 runId；「单任务最长运行」按方案标注不做。
-- 验证：`:app:assembleDebug` 通过；`TaskExecutionRegistryTest` 8 项覆盖状态机、幂等、快照与观察者顺序。
 
-- 验证：`app:assembleDebug` 通过；TaskExecutionRegistryTest 8 项通过
+- 验证：`app:assembleDebug` 通过；TaskExecutionRegistryTest 7 项通过
 
 - 待真机验证：任一入口停止后注册表与 isTaskRunning 一致；音量键/悬浮窗/开关任务不回归
 
@@ -1207,11 +1227,10 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 脚本 API（`api` 对象）：读写全局变量、按 id/标题执行任务（主线程启动）、写日志、HTTP GET/POST（包装 HttpUtil）、只读节点查询（包装 NodeSearchUtil）、可中断等待（受同一截止时间约束）；脚本不上主线程。
 - `ScriptAction` 卡（逻辑组）：脚本文本、超时默认 3 秒、返回值、错误输出、「未达成」分支；失败/超时/停止给出可读错误。
 - 依赖偏差：AGP 9.4 的文件型 `runtimeOnly(files(...))` 不会进 dex（多次验证），全量 jar 改走 `implementation`（约 1.4MB，满足 ≤1.5MB 增量）；`registerSlimJar`/`slimRhino` 保留为 A12 基础设施。
-- 验证：`:app:assembleDebug` 通过；`ScriptEngineHostTest` 8 项覆盖死循环中止、时间/停止上限、八类逃逸被拒、绑定调用与语法错误。
 
-- 验证：`app:assembleDebug` 通过；ScriptEngineHostTest 8 项通过；APK 增量待测（≤1.5MB 预期）
+- 验证：`app:assembleDebug` 通过；ScriptEngineHostTest 8 项通过
 
-- 待真机验证：简单脚本读变量/发 HTTP/写日志；死循环在超时后中止且任务线程恢复
+- 待真机验证：简单脚本读变量/发 HTTP/写日志；死循环在超时后中止且任务线程恢复；APK 增量 ≤1.5MB（全量 jar 约 1.4MB 直接进 dex）
 
 ## 125. 语音识别卡（P3 立项 C5）
 
@@ -1227,9 +1246,8 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 位置：`service/ScheduleManager.java`（新）、`utils/timing/CronExpression.java`（新）、`utils/timing/TimedTask.java`（新）、`bean/action/start/CronTriggerAction.java`（新）、`service/MainAccessibilityService.java`、`ui/InstantActivity.java`、`bean/save/task/TaskSaver.java`。
 - 第一步：`ScheduleManager` 收拢 AlarmManager（`setAlarmClock` → 无精确权限回退 `setAndAllowWhileIdle`），`schedule(key, pi, atMillis)`/`cancel(key)`/`snapshot()`/`rescheduleAll()`（开机重建），时间/日出日落/倒计时/自动备份/延迟删除全部调用点迁入，`PendingIntent` key 规则不变。
 - 第二步：`CronExpression` 五段式「分 时 日 月 周」支持 `*`、`?`、列表、范围、步长，日/周同时受限按标准 OR 语义，`nextAfter` 逐天扫描（上限 8 年）；`TimedTask` 持 cron 文本/时区/错过策略；`CronTriggerAction`（开始组）到点执行后经 doAction 记录真实触发时间（`ScheduleManager.recordLastFire`，MMKV 持久化）并重排下一次；错过策略「补一次」用「上次触发后的第一次期望时间 < now-1 分钟」判定（`TimedTask.missedSince`），重启后未到下一次触发点不误补、确实错过的立即补一次；缺精确闹钟权限时设计期报错、运行期降级。
-- 验证：`:app:assembleDebug` 通过；`CronExpressionTest` 11 项覆盖跨天/跨月/闰年 2-29/周序号/周日 0 与 7/OR 语义/步长/非法输入、无触发日与错过判定。
 
-- 验证：`app:assembleDebug` 通过；CronExpressionTest 10 项通过
+- 验证：`app:assembleDebug` 通过；CronExpressionTest 13 项覆盖跨天/跨月/闰年 2-29/周序号/周日 0 与 7/OR 语义/步长/非法输入、无触发日与错过判定
 
 - 待真机验证：现有时间/日出日落/自动备份/延迟删除不回归；cron 到点执行并重排；重启后恢复、错过只补一次；dumpsys alarm 观察耗电
 
@@ -1242,3 +1260,31 @@ docs: 卡片渲染图与文档站「卡片说明」入口
 - 验证：`app:assembleDebug` 通过
 
 - 待真机验证：换壁纸后主题色跟随（关闭后不跟随）；时段切换与手动夜间设置不打架；取色主线程开销可忽略
+
+## 128. 查找控件移植（NodePicker 增强）
+
+- 位置：`utils/ResourceResolver.java`（新）、`ui/blueprint/picker/NodePicker.java`、`NodePickerTreeAdapter.java`、`bean/other/NodeInfo.java`、`SavedNodeInfo.java`、`bean/pin/pin_objects/PinNode.java`、`pin_string/PinNodePathString.java`、`ui/custom/float_view/NodeInfoFloatView.java`。
+- 选择器增强：候选按最小面积优先排序；同 id 控件继承已保存的 `NodeInfo`；窗口树经 `snapshotWindows()` 物化为冻结快照（构造时与 50ms 后各抓一次），打开后才移除的控件仍选得到；保存时按路径字符串 `findNode(getWindows(), false)` 回绑当前屏幕真实节点，找不到回退冻结副本；按匹配度打分、精确匹配失败回退次优结果。
+- 状态过滤与资源反查（`ResourceResolver` 由 viewId/文案反查资源来源）接入选择器与控件预览窗。
+
+- 验证：`app:assembleDebug` 通过
+
+- 待真机验证：真机动态界面上的回绑命中率与预览观感
+
+## 129. PinInfo 补注册变量与 UI 序列针脚子类型
+
+- 位置：`bean/pin/PinInfo.java`。
+- 补注册 `PinVariableString` 的 `VARIABLE_ID` 与 `ALL_VARIABLE_ID` 两个子类型，以及 UI 序列针脚的子类型；此前新建带这些针脚的卡片会因取不到 PinInfo 空指针，变量选择分支（`PinWidgetString`）与任务代码模板都依赖这两条注册。
+
+- 验证：`app:assembleDebug` 通过
+
+- 待真机验证：新建带变量针脚的卡片不崩溃
+
+## 130. 悬浮窗服务令牌失效自愈
+
+- 位置：`utils/float_window_manager/FloatWindow.java`、`FloatWindowHelper.java`、`service/MainAccessibilityService.java`、`ui/tool/log/LogFloatView.java`、`bean/save/log/LogSave.java`。
+- 无障碍服务令牌失效（token invalid）时悬浮窗自愈重建；加窗失败退回应用内悬浮窗；日志悬浮窗按可见化状态恢复。
+
+- 验证：`app:assembleDebug` 通过
+
+- 待真机验证：服务重连/令牌失效后悬浮窗不消失、日志窗状态正确

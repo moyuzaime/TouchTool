@@ -1,6 +1,6 @@
 # 卡片渲染图
 
-这些 PNG 是各动作卡片在真机上的实际渲染结果，供 [卡片使用说明](../卡片使用说明.md) 与文档站 [卡片说明](../docs/cards/index.html) 引用。文件名 = `ActionType` 名（如 `MANUAL_START.png`），一张卡片一张图；统一缩放到 **480 px 宽**（文档里按原尺寸显示，不会再占满整页）。
+这些 PNG 是各动作卡片在真机上的实际渲染结果，供 [卡片使用说明](../卡片使用说明.md) 与文档站 [卡片说明](../docs/cards/index.html) 引用。文件名 = `ActionType` 名（如 `MANUAL_START.png`），一张卡片一张图；统一缩放到**最大 480 px 宽**（`CardRenderService` 的 `CARD_MAX_WIDTH=480`，位图另加 24px 留白，窄卡按自然宽度，实测 426–480px 不等）。
 
 ## 重新生成
 
@@ -13,7 +13,7 @@
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-2. 打开渲染页（渲染完会写出 `_DONE.txt`，显示成功/失败数量）：
+2. 打开渲染页（渲染完会写出 `_DONE.txt`，显示成功/失败数量；debug 包还有 `CardGalleryActivity` 可视化画廊入口）：
 
    ```
    adb shell am start-foreground-service -n top.bogey.touch_tool.debug/top.bogey.touch_tool.debug.CardRenderService

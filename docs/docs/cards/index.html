@@ -29,18 +29,31 @@
 <main class="cards-page">
   <h1>卡片说明</h1>
   <p>全部动作卡片的用途、针脚含义与实际使用示例；每张卡附真机渲染图与源码位置链接。</p>
-  <p><em>目标读者：[待补充:……]；格式：Markdown（本页为站点渲染版）。</em></p>
-  <h2 style="margin-top:2rem;">目录</h2>
-  <ul><li><a href="#group-1">开始</a></li><li><a href="#group-2">逻辑与通用</a></li><li><a href="#group-3">点击</a></li><li><a href="#group-4">应用</a></li><li><a href="#group-5">系统</a></li><li><a href="#group-6">数值</a></li><li><a href="#group-7">文本</a></li><li><a href="#group-8">条件</a></li><li><a href="#group-9">控件</a></li><li><a href="#group-10">图片</a></li><li><a href="#group-11">区域与位置</a></li><li><a href="#group-12">列表</a></li><li><a href="#group-13">字典、线程与文件</a></li></ul>
+  <p><em>本页由 <code>tools/docs/gen_cards_html.py</code> 从仓库根目录的卡片使用说明自动生成，勿手改。</em></p>
+
+<h2 style="margin-top:2rem;">目录</h2>
+  <ul>
+<li><a href="#group-1">开始</a></li>
+<li><a href="#group-2">逻辑与通用</a></li>
+<li><a href="#group-3">点击</a></li>
+<li><a href="#group-4">应用</a></li>
+<li><a href="#group-5">系统</a></li>
+<li><a href="#group-6">数值</a></li>
+<li><a href="#group-7">文本</a></li>
+<li><a href="#group-8">条件</a></li>
+<li><a href="#group-9">控件</a></li>
+<li><a href="#group-10">图片</a></li>
+<li><a href="#group-11">区域与位置</a></li>
+<li><a href="#group-12">列表</a></li>
+<li><a href="#group-13">字典、线程与文件</a></li>
+<li><a href="#group-14">特殊动作</a></li>
+</ul>
   <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
-覆盖全部动作卡片：每张卡的用途、参数/针脚含义与使用示例；卡片标题链接到对应源码位置。<br />
-目标读者：[待补充:……]<br />
-格式：Markdown（[待补充:……]）<br />
-编排：按 <code>ActionMap</code> 的 17 个分组与组内顺序，与代码结构一致。<br />
+覆盖全部动作卡片：每张卡的用途、参数/针脚含义与使用示例；卡片标题链接到对应源码位置。<br />目标读者：用卡片拼任务、需要查每张卡针脚含义与配法的使用者。<br />格式：Markdown（GitHub 风格标题/表格/链接；渲染图在 <code>docs/cards/</code>，文件名 = <code>ActionType</code>；文档站页面由 <code>tools/docs/gen_cards_html.py</code> 从本文件生成）。<br />编排：章节按 <code>ActionMap</code> 的 28 个分组归并（24 个预设分组 + 4 个特殊动作，合并为 14 个章节；特殊动作单列一章），组内顺序以代码为准，少数章节按阅读习惯把相关分组排在一起。<br />渲染图：真机离屏渲染（含针脚颜色）。
 </blockquote>
 <h2 id="group-1" style="margin-top:2.5rem;">开始</h2>
 <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
-除「自定义开始 / 自定义结束」外，所有开始动作都带「启用 / 重入策略 / 中断条件 / 执行时显示」四个基础针脚与「执行」输出，各卡片中含义一致。<br />
+除「自定义开始 / 自定义结束」外，所有开始动作都带「启用 / 重入策略 / 中断条件 / 执行时显示」四个基础针脚与「执行」输出，各卡片中含义一致。
 </blockquote>
 <h3 id="card-MANUAL_START" style="margin-top:2rem;">手动执行（<code>ActionType.MANUAL_START</code>）</h3>
 <ul>
@@ -230,7 +243,7 @@
 <li>链接（输入，链接）：用于外部调用的 tt://do_action 链接，自动携带本动作 id（含 taskId 与 actionId）。</li>
 <li>快捷方式（输入，快捷方式）：为外部调用生成/复制的快捷方式信息。</li>
 <li>调用参数（输出，任意类型，动态）：接收链接参数的输出针脚，可通过卡片「+」按钮增删；链接参数按针脚名匹配赋值。</li>
-<li><strong>示例</strong>：用「tt://do_action?taskId=任务id&actionId=动作id&text=你好」调用任务，text 自动写入任务内同名变量。</li>
+<li><strong>示例</strong>：用「tt://do_action?taskId=任务id&amp;actionId=动作id&amp;text=你好」调用任务，text 自动写入任务内同名变量。</li>
 </ul>
 <h3 id="card-UDP_RECEIVE_START" style="margin-top:2rem;">UDP 接收（<code>ActionType.UDP_RECEIVE_START</code>）</h3>
 <ul>
@@ -297,6 +310,20 @@
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>倒计时时长（输入，时长）：从启用时刻起倒计时的时长。</li>
 <li><strong>示例</strong>：启用后 10 分钟执行一次「提醒喝水」任务。</li>
+</ul>
+<h3 id="card-CRON_TRIGGER" style="margin-top:2rem;">定时任务（<code>ActionType.CRON_TRIGGER</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/CronTriggerAction.java" target="_blank" rel="noopener noreferrer">CronTriggerAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/CRON_TRIGGER.png" alt="CRON_TRIGGER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：按五段式 cron 表达式（分 时 日 月 周）定时执行。保存或启用时按当前时间预约下一次触发，到点执行后自动重排；「错过策略」决定应用未运行期间错过的触发点是跳过还是补一次。使用前需授予精确闹钟权限，表达式非法时卡片检查报错。</li>
+<li><strong>针脚</strong>：</li>
+<li>启用 / 重入策略 / 中断条件 / 执行时显示（输入）：与本组其它开始动作含义一致。</li>
+<li>执行（输出，执行）：到点触发后任务从此针脚开始执行。</li>
+<li>cron 表达式（分 时 日 月 周）（输入，文本，不可连线）：支持 <code>*</code>、列表 <code>1,15</code>、范围 <code>1-5</code>、步长 <code>*/5</code> 与 <code>?</code>；如 <code>*/30 * * * *</code> 为每 30 分钟。</li>
+<li>时区（输入，单选，不可连线）：系统时区 / UTC，默认跟随系统。</li>
+<li>错过策略（输入，单选，不可连线）：错过的跳过 / 错过补一次，「补一次」只在重新启用时补最近一次触发点。</li>
+<li>下次触发时间（输出，文本）：下一次触发的时间戳（毫秒），随任务一起保存，重启后据此判断是否错过。</li>
+<li><strong>示例</strong>：<code>0 7 * * 1-5</code> 表示工作日 07:00 执行「播报天气」；<code>0 0 1 * *</code> 表示每月 1 号零点执行「月度备份」。</li>
 </ul>
 <h3 id="card-SUNRISE_SUNSET_START" style="margin-top:2rem;">日出日落（<code>ActionType.SUNRISE_SUNSET_START</code>）</h3>
 <ul>
@@ -408,7 +435,6 @@
 <li>返回值（输入，任意类型，动态）：作为结果返回给调用方的针脚，可通过卡片「+」按钮增删，类型可改（默认文本）。</li>
 <li><strong>示例</strong>：「公共计算」任务在自定义结束放「结果」数值针脚，调用方执行任务卡的对应输出针脚拿到计算结果。</li>
 </ul>
-<hr />
 <h2 id="group-2" style="margin-top:2.5rem;">逻辑与通用</h2>
 <h3 id="card-IF_LOGIC" style="margin-top:2rem;">如果…就…（<code>ActionType.IF_LOGIC</code>）</h3>
 <ul>
@@ -593,6 +619,25 @@
 <li>全部（输入，布尔）：默认关闭；开启时忽略「标志」，关闭所有贴图。</li>
 <li><strong>示例</strong>：任务最后一张卡放「关闭贴图」并开启「全部」，清理任务留下的所有贴图。</li>
 </ul>
+<h3 id="card-WAIT_NODE" style="margin-top:2rem;">等待控件（<code>ActionType.WAIT_NODE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/logic/WaitNodeAction.java" target="_blank" rel="noopener noreferrer">WaitNodeAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WAIT_NODE.png" alt="WAIT_NODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：阻塞等待控件出现、消失或界面稳定。按「等待模式」反复检查过滤条件（多个条件为 AND 组合），达成后回写「控件」「已达成」并沿「执行」继续；超过「超时」走「未达成」。等待期间任务挂起，停止任务会立即中断。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始等待。</li>
+<li>执行（输出，执行）：「出现」找到控件、「消失」确认消失、「界面稳定」内容不再变化时继续。</li>
+<li>未达成（输出，执行）：超时仍未达成时继续。</li>
+<li>等待模式（输入，单选，不可连线）：出现 / 消失 / 界面稳定，默认出现。</li>
+<li>文本（正则）/ 描述（正则）/ ID（正则）/ 类名（正则）（输入，文本，隐藏）：过滤条件，留空表示不限；按正则匹配，普通文本即包含匹配。</li>
+<li>要求的状态（输入，多选，隐藏）：可点击/可长按/可编辑/可用/可见/有焦点/已选中/可勾选/已勾选，留空表示不限。</li>
+<li>区域（输入，区域，隐藏）：限定控件所在区域。</li>
+<li>超时（秒）（输入，整数，隐藏）：最长等待秒数，默认 10。</li>
+<li>检查间隔（毫秒）（输入，整数，隐藏）：两次检查之间的间隔，默认 300。</li>
+<li>控件（输出，控件）：「出现」模式下命中的控件。</li>
+<li>已达成（输出，布尔）：是否在超时前达成。</li>
+<li><strong>示例</strong>：等待模式「出现」、文本填「登录成功」、超时 10 秒，成功后接「点击控件」；等弹窗消失用「消失」；等列表加载完用「界面稳定」。</li>
+</ul>
 <h3 id="card-SELECTION_DIALOG" style="margin-top:2rem;">阻塞式选择（<code>ActionType.SELECTION_DIALOG</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/normal/SelectionDialogAction.java" target="_blank" rel="noopener noreferrer">SelectionDialogAction.java</a>，卡片 NormalActionCard</li>
@@ -608,6 +653,21 @@
 <li>选择序号（输出，整数）：选中项在选项列表中的序号，从 0 开始。</li>
 <li>超时（输出，执行）：超时或手动关闭时的出口。</li>
 <li><strong>示例</strong>：选项列表 [继续, 停止]，用户选「继续」走主流程，选「停止」或 5 秒不选走「超时」并停止任务。</li>
+</ul>
+<h3 id="card-SCRIPT" style="margin-top:2rem;">脚本（<code>ActionType.SCRIPT</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/logic/ScriptAction.java" target="_blank" rel="noopener noreferrer">ScriptAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SCRIPT.png" alt="SCRIPT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：执行一段 Rhino JavaScript。每次执行使用独立沙箱上下文，脚本通过注入的 <code>api</code> 对象访问变量、任务、日志、HTTP 与只读节点查询；同时受「指令数上限（1 万条）+ 超时 + 任务停止」三重约束，超限、被停止或脚本抛错时走「未达成」并写入「错误输出」。沙箱只放行脚本 API 白名单（java.lang 包装类型与 gson），反射、文件、进程与原生网络入口均被禁止。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后执行脚本。</li>
+<li>执行（输出，执行）：脚本执行成功时继续。</li>
+<li>未达成（输出，执行）：超时、被停止或脚本抛错时继续。</li>
+<li>脚本文本（输入，文本）：JavaScript 源码，<code>api</code> 为注入对象：<code>api.log(text)</code>、<code>api.getVariable(key)</code>、<code>api.setVariable(key,value)</code>、<code>api.runTask(key)</code>、<code>api.httpGet(url)</code>、<code>api.httpPost(url,body)</code>、<code>api.queryNodesByText(pattern,limit)</code>、<code>api.queryNodesById(pattern,limit)</code>、<code>api.wait(millis)</code>。</li>
+<li>超时（秒）（输入，整数，隐藏）：最长执行秒数，默认 3。</li>
+<li>返回值（输出，文本）：脚本 <code>return</code> 值的字符串形式。</li>
+<li>错误输出（输出，文本）：异常信息或超时/停止原因。</li>
+<li><strong>示例</strong>：<code>var n = Number(api.getVariable("计数") || "0"); return String(n + 1);</code> 读取计数并加一；长循环里用 <code>api.wait(500)</code> 让脚本能响应任务停止。</li>
 </ul>
 <h3 id="card-INPUT_CONFIG" style="margin-top:2rem;">配置面板（<code>ActionType.INPUT_CONFIG</code>）</h3>
 <ul>
@@ -681,7 +741,6 @@
 <li><strong>针脚</strong>：无。</li>
 <li><strong>示例</strong>：在任务画布上拉出一块区域写「以上为登录流程，改动前先看备注」，给后续维护的人留说明。</li>
 </ul>
-<hr />
 <h2 id="group-3" style="margin-top:2.5rem;">点击</h2>
 <h3 id="card-TOUCH" style="margin-top:2rem;">执行手势（<code>ActionType.TOUCH</code>）</h3>
 <ul>
@@ -705,10 +764,10 @@
 <li>执行（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
 <li>执行（输出，执行）：点击完成后从此针脚继续下一张卡。</li>
 <li>位置（输入，坐标）：要点击的屏幕坐标。</li>
-<li>触摸时间(ms)（输入，整数区间，隐藏）：点击按压时长区间，执行时在区间内取随机值，默认 100~100。</li>
+<li>触摸时间(ms)（输入，数值范围，隐藏）：点击按压时长区间，执行时在区间内取随机值，默认 100~100。</li>
 <li>随机偏移（输入，整数）：点击坐标随机偏移 ±N 像素，默认 0。</li>
 <li>点击方式（输入，单选，隐藏）：无障碍（走无障碍手势）/ Shell（执行 <code>input swipe</code>，需要 root/Shizuku；设置中未开启超级权限时只有「无障碍」一项）。</li>
-<li>长按时长（毫秒）（输入，整数区间，隐藏）：仅「无障碍」方式有效；大于 0 时按此区间随机取长按时长按住，否则按触摸时间。</li>
+<li>长按时长（毫秒）（输入，数值范围，隐藏）：仅「无障碍」方式有效；大于 0 时按此区间随机取长按时长按住，否则按触摸时间。</li>
 <li><strong>示例</strong>：在 (540, 960) 处点击 100 毫秒，用于点击界面上的固定按钮。</li>
 </ul>
 <h3 id="card-NODE_TOUCH" style="margin-top:2rem;">点击控件（<code>ActionType.NODE_TOUCH</code>）</h3>
@@ -723,7 +782,7 @@
 <li>长按（输入，布尔）：开启时执行长按，否则执行普通点击。</li>
 <li>未达成（输出，执行）：控件无效、找不到可点击目标或操作执行失败时走此针脚。</li>
 <li>精确点击（输入，布尔）：开启时直接点控件自身，关闭时自动查找上层可用的可点击控件。</li>
-<li>长按时长（毫秒）（输入，整数区间，隐藏）：长按且时长区间非 0 时，按住控件中心该时长（随机取值）；为 0 时改用控件的长按动作，默认 1000~1000。</li>
+<li>长按时长（毫秒）（输入，数值范围，隐藏）：长按且时长区间非 0 时，按住控件中心该时长（随机取值）；为 0 时改用控件的长按动作，默认 1000~1000。</li>
 <li><strong>示例</strong>：接「查找控件」的输出，开启长按，对列表项弹出长按菜单。</li>
 </ul>
 <h3 id="card-TOUCH_IMAGE" style="margin-top:2rem;">点击图片（<code>ActionType.TOUCH_IMAGE</code>）</h3>
@@ -806,7 +865,6 @@
 <li>点击序列（输入，文本，不可连接）：录制好的点击步骤序列，格式为 <code>[{"x":..,"y":..,"delay":..}]</code>，可在卡片上录制/编辑。</li>
 <li><strong>示例</strong>：录制一遍签到流程的点击序列并保存，之后每天由定时任务回放自动完成签到。</li>
 </ul>
-<hr />
 <h2 id="group-4" style="margin-top:2.5rem;">应用</h2>
 <h3 id="card-OPEN_APP" style="margin-top:2rem;">打开应用（<code>ActionType.OPEN_APP</code>）</h3>
 <ul>
@@ -893,7 +951,6 @@
 <li>应用或界面（输入，应用列表）：等待命中的应用或界面列表。</li>
 <li><strong>示例</strong>：应用或界面选某应用，超时填 10000，应用启动完成后走「执行」分支继续点击，超时走「未达成」分支提示失败。</li>
 </ul>
-<hr />
 <h2 id="group-5" style="margin-top:2.5rem;">系统</h2>
 <h3 id="card-SHELL" style="margin-top:2rem;">执行Shell命令（<code>ActionType.SHELL</code>）</h3>
 <ul>
@@ -904,6 +961,8 @@
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：命令执行成功后沿此针脚继续后续动作。</li>
 <li>命令（输入，文本）：要执行的 Shell 命令。</li>
+<li>超时（秒）（输入，整数，隐藏）：单条命令最长执行时间，超时后杀进程树并走「未达成」，默认 30 秒。</li>
+<li>流式输出（输入，布尔，隐藏）：开启后命令输出实时写入任务日志（单条命令最多 1MB，超出截断），适合长命令；默认关闭，只回最终输出。</li>
 <li>输出（输出，文本）：命令执行返回的输出文本。</li>
 <li>未达成（输出，执行）：root/Shizuku 不可用或命令执行失败时沿此针脚继续。</li>
 <li><strong>示例</strong>：命令填 <code>input keyevent 26</code>（需 root/Shizuku），执行后按电源键锁屏；失败时走「未达成」分支提示。</li>
@@ -1097,6 +1156,65 @@
 <li>电量（输出，整数）：电量百分比。</li>
 <li><strong>示例</strong>：电量接数值判断，低于 20 时提示充电。</li>
 </ul>
+<h3 id="card-WS_CONNECT" style="margin-top:2rem;">连接 WebSocket（<code>ActionType.WS_CONNECT</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/network/WebSocketConnectAction.java" target="_blank" rel="noopener noreferrer">WebSocketConnectAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WS_CONNECT.png" alt="WS_CONNECT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：建立一条命名 WebSocket 连接供发送/接收/关闭卡复用。同名连接已存在时直接复用；连接在任务结束或停止时自动释放，不会残留。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后发起连接。</li>
+<li>执行（输出，执行）：连接成功后继续。</li>
+<li>未达成（输出，执行）：地址非法、连接失败或超时时继续。</li>
+<li>连接名（输入，文本）：连接标识，默认 <code>default</code>；发送/接收/关闭卡用同名找到它。</li>
+<li>连接地址（输入，文本）：<code>ws://</code> 或 <code>wss://</code> 地址。</li>
+<li>请求头（输入，字典，隐藏）：握手附加的请求头。</li>
+<li>超时（秒）（输入，整数，隐藏）：握手超时，默认 10。</li>
+<li>断线重连次数（输入，整数，隐藏）：断线后自动重连次数，默认 0 不重连。</li>
+<li>连接成功（输出，布尔）：是否连接成功。</li>
+<li><strong>示例</strong>：连 <code>wss://echo.websocket.events</code>，下一张「发送 WebSocket」发 <code>hello</code>，再用「接收 WebSocket」拿回显。</li>
+</ul>
+<h3 id="card-WS_SEND" style="margin-top:2rem;">发送 WebSocket（<code>ActionType.WS_SEND</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/network/WebSocketSendAction.java" target="_blank" rel="noopener noreferrer">WebSocketSendAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WS_SEND.png" alt="WS_SEND" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：向指定命名连接发送一条消息；连接不存在或已关闭时走「未达成」。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后发送。</li>
+<li>执行（输出，执行）：发送成功后继续。</li>
+<li>未达成（输出，执行）：连接不存在或发送失败时继续。</li>
+<li>连接名（输入，文本）：目标连接，默认 <code>default</code>。</li>
+<li>发送内容（输入，文本）：要发送的文本。</li>
+<li>按 Base64 发送二进制（输入，布尔，隐藏）：开启时把内容按 Base64 解码后以二进制帧发送，默认关闭。</li>
+<li><strong>示例</strong>：把「收到的消息」原样发回，做回声/心跳。</li>
+</ul>
+<h3 id="card-WS_RECEIVE" style="margin-top:2rem;">接收 WebSocket（<code>ActionType.WS_RECEIVE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/network/WebSocketReceiveAction.java" target="_blank" rel="noopener noreferrer">WebSocketReceiveAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WS_RECEIVE.png" alt="WS_RECEIVE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：挂起等待该连接的下一条消息，收到后输出文本并继续；超过「超时」没消息走「未达成」。等待期间任务线程挂起，停止任务会立即退出等待。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始等待消息。</li>
+<li>执行（输出，执行）：收到消息后继续。</li>
+<li>未达成（输出，执行）：连接不存在或超时未收到消息时继续。</li>
+<li>连接名（输入，文本）：目标连接，默认 <code>default</code>。</li>
+<li>超时（秒）（输入，整数，隐藏）：最长等待秒数，默认 30。</li>
+<li>收到的消息（输出，文本）：消息文本；二进制消息为 Base64。</li>
+<li>是二进制消息（输出，布尔）：该消息是否为二进制帧。</li>
+<li><strong>示例</strong>：订阅行情推送后循环「接收 WebSocket」→「解析 JSON」→ 条件处理。</li>
+</ul>
+<h3 id="card-WS_CLOSE" style="margin-top:2rem;">关闭 WebSocket（<code>ActionType.WS_CLOSE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/network/WebSocketCloseAction.java" target="_blank" rel="noopener noreferrer">WebSocketCloseAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WS_CLOSE.png" alt="WS_CLOSE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：主动关闭命名连接并释放资源；连接不存在时静默跳过。任务结束时也会自动关闭，本卡用于提前收尾或关闭后重连。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后关闭。</li>
+<li>执行（输出，执行）：关闭后继续。</li>
+<li>连接名（输入，文本）：目标连接，默认 <code>default</code>。</li>
+<li>关闭码（输入，整数，隐藏）：WebSocket 关闭码，默认 1000（正常关闭）。</li>
+<li>关闭原因（输入，文本，隐藏）：随关闭帧发出的原因文本。</li>
+<li><strong>示例</strong>：一段对话流程结束后关闭连接，再重新「连接 WebSocket」切换到另一个服务。</li>
+</ul>
 <h3 id="card-GET_NETWORK_STATUS" style="margin-top:2rem;">获取网络状态（<code>ActionType.GET_NETWORK_STATUS</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/GetNetworkStatusAction.java" target="_blank" rel="noopener noreferrer">GetNetworkStatusAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -1153,6 +1271,23 @@
 <li>时间戳(默认当前时间)（输入，长整数，隐藏）：按该时间戳（毫秒）计算；为 0 或未填时用当前时间。</li>
 <li><strong>示例</strong>：时/分/秒接文本拼接生成时间文本，时间戳接变量记录当前毫秒值。</li>
 </ul>
+<h3 id="card-SENSOR_WATCH" style="margin-top:2rem;">等待传感器（<code>ActionType.SENSOR_WATCH</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/SensorWatchAction.java" target="_blank" rel="noopener noreferrer">SensorWatchAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SENSOR_WATCH.png" alt="SENSOR_WATCH" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：等待一次符合条件的传感器采样。注册监听后挂起任务线程，采样满足阈值即回写采样值与精度并继续；超时走「未达成」。任务结束或停止时自动注销监听，不会常驻耗电。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始等待采样。</li>
+<li>执行（输出，执行）：采样满足条件时继续。</li>
+<li>未达成（输出，执行）：超时未等到符合条件的采样时继续。</li>
+<li>传感器（输入，单选，不可连线）：加速度/磁力/陀螺仪/光线/距离/重力/线性加速度/旋转矢量/环境温度/气压/湿度/方向/计步，共 13 类。</li>
+<li>阈值（0 为任意变化）（输入，数值，隐藏）：任一通道的绝对值达到该值即触发；0 表示任意采样即可（如「摇一摇」按加速度峰值设 2.5）。</li>
+<li>采样精度（输入，单选，隐藏）：最高/较高/普通/省电，默认普通。</li>
+<li>超时（秒）（输入，整数，隐藏）：最长等待秒数，默认 30。</li>
+<li>采样值（输出，列表）：触发时的传感器数值。</li>
+<li>精度（输出，整数）：传感器上报精度。</li>
+<li><strong>示例</strong>：加速度、阈值 2.5 做「摇一摇」；光线、阈值 50 在环境变亮时继续。</li>
+</ul>
 <h3 id="card-GET_VOLUME" style="margin-top:2rem;">获取音量（<code>ActionType.GET_VOLUME</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/GetVolumeAction.java" target="_blank" rel="noopener noreferrer">GetVolumeAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -1194,6 +1329,9 @@
 <li>响应体（输出，文本）：响应正文。</li>
 <li>忽略 SSL 校验（输入，布尔，隐藏）：是否跳过证书校验，默认关闭。</li>
 <li>跟随重定向（输入，布尔，隐藏）：是否跟随重定向，默认开启。</li>
+<li>上传文件（字段名-路径）（输入，字典，隐藏）：multipart 上传，键为表单字段名、值为文件路径；字典非空时按 multipart 提交。</li>
+<li>保存响应到文件（留空按文本读出）（输入，文本，隐藏）：填路径时把响应流式写入文件，避免大响应占用内存。</li>
+<li>已保存文件（输出，文本）：实际写入的文件路径；按文本读出时为空。</li>
 <li><strong>示例</strong>：方法 GET、地址填 <code>https://api.github.com</code>，执行后响应体输出 JSON 文本，可接「解析 JSON」。</li>
 </ul>
 <h3 id="card-UDP_SEND" style="margin-top:2rem;">UDP 发送（<code>ActionType.UDP_SEND</code>）</h3>
@@ -1283,7 +1421,6 @@
 <li>输出文本（输出，文本）：模型回复的文本。</li>
 <li><strong>示例</strong>：提示词填「把下面的句子翻译成英文：你好」，执行后输出文本为翻译结果（需在设置页配置 baseUrl/model/apiKey）。</li>
 </ul>
-<hr />
 <h2 id="group-6" style="margin-top:2.5rem;">数值</h2>
 <h3 id="card-NUMBER_ADD" style="margin-top:2rem;">数值相加（<code>ActionType.NUMBER_ADD</code>）</h3>
 <ul>
@@ -1420,7 +1557,6 @@
 <li>变量（输入，浮点，动态可移除）：公式里出现的单字母变量针脚（如公式 <code>a+b*2</code> 会生成变量 a、b）；公式被连入时全部移除。</li>
 <li><strong>示例</strong>：公式填 <code>sqrt(a^2+b^2)</code>，变量 a、b 分别接两个「数值相减」的结果，输出接「写入剪贴板」，执行后剪贴板得到两点距离。</li>
 </ul>
-<hr />
 <h2 id="group-7" style="margin-top:2.5rem;">文本</h2>
 <h3 id="card-STRING_TO_NUMBER" style="margin-top:2rem;">文本转数值（<code>ActionType.STRING_TO_NUMBER</code>）</h3>
 <ul>
@@ -1594,6 +1730,23 @@
 <li>结果（输出，布尔）：图片中是否存在指定文字。</li>
 <li><strong>示例</strong>：图片接截图、文本填「已到账」，结果接「如果」判断是否已到账。</li>
 </ul>
+<h3 id="card-CRYPTO" style="margin-top:2rem;">加解密（<code>ActionType.CRYPTO</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/string/CryptoAction.java" target="_blank" rel="noopener noreferrer">CryptoAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/CRYPTO.png" alt="CRYPTO" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：对文本做摘要或加解密。摘要支持 MD5/SHA-1/SHA-256/SHA-512；加解密支持 AES 的 CBC/ECB/CTR/GCM、3DES 与 RSA，结果按 Base64 或 HEX 输出。密钥为空或格式错误时不崩溃，「成功」置假并记错误日志。</li>
+<li><strong>针脚</strong>：</li>
+<li>操作（输入，单选，不可连线）：摘要 / 加密 / 解密。</li>
+<li>文本（输入，文本）：待处理的文本；「解密」时填 Base64/HEX 密文。</li>
+<li>摘要算法（输入，单选，隐藏）：「摘要」操作时生效。</li>
+<li>加解密方式（输入，单选，隐藏）：AES/CBC/PKCS5Padding、AES/ECB/PKCS5Padding、AES/CTR/NoPadding、AES/GCM/NoPadding、DESede/CBC/PKCS5Padding、RSA/ECB/PKCS1Padding。</li>
+<li>密钥（输入，文本，隐藏）：AES 密钥为 16/24/32 字节时直接使用，其它长度按 SHA-256 派生 32 字节；DESede 密钥非 24 字节时由 SHA-256 派生；RSA 填 Base64 公钥/私钥（可带 PEM 头尾与换行）。</li>
+<li>IV/偏移（留空由密钥派生）（输入，文本，隐藏）：CBC/CTR/GCM 的 IV 留空或长度不符时由密钥派生，解密必须使用与加密相同的 IV（或同样留空）。</li>
+<li>编码（输入，单选，隐藏）：Base64 / HEX。</li>
+<li>结果（输出，文本）：摘要值或密文/明文。</li>
+<li>成功（输出，布尔）：是否成功。</li>
+<li><strong>示例</strong>：操作选「加密」、方式 AES/GCM/NoPadding、密钥填 32 位、编码 Base64，结果写入文件；解密时密钥与 IV 保持一致。</li>
+</ul>
 <h3 id="card-PARSE_JSON" style="margin-top:2rem;">JSON解析（<code>ActionType.PARSE_JSON</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/string/ParseJsonAction.java" target="_blank" rel="noopener noreferrer">ParseJsonAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -1636,7 +1789,36 @@
 <li>屏幕文本（输出，文本）：当前界面收集到的全部文本（每条一行）。</li>
 <li><strong>示例</strong>：执行后把「屏幕文本」接「文本正则匹配」提取手机号，再自动拨号。</li>
 </ul>
-<hr />
+<h3 id="card-PARSE_BARCODE" style="margin-top:2rem;">解析条码（<code>ActionType.PARSE_BARCODE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/ParseBarcodeAction.java" target="_blank" rel="noopener noreferrer">ParseBarcodeAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/PARSE_BARCODE.png" alt="PARSE_BARCODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：用 MLKit 离线识别图片中的一维/二维码（QR、EAN、UPC、Code128、DataMatrix、Aztec 等），输出文本、码制与区域列表；不连图片时对当前屏幕截图识别。识别在后台线程执行，不阻塞任务线程。</li>
+<li><strong>针脚</strong>：</li>
+<li>图片(默认截屏)（输入，图片，隐藏）：要识别的图片。</li>
+<li>文本列表（输出，列表）：识别到的文本，与码制、区域列表一一对应。</li>
+<li>码制列表（输出，列表）：条码格式名。</li>
+<li>区域列表（输出，列表）：条码在图片中的位置。</li>
+<li>识别成功（输出，布尔）：是否至少识别到一个码。</li>
+<li><strong>示例</strong>：截屏识别后取「文本列表」第 1 个元素接「打开链接」；多个码用「遍历列表」逐条处理。</li>
+</ul>
+<h3 id="card-SPEECH_RECOGNIZE" style="margin-top:2rem;">语音识别（<code>ActionType.SPEECH_RECOGNIZE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/SpeechRecognizeAction.java" target="_blank" rel="noopener noreferrer">SpeechRecognizeAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SPEECH_RECOGNIZE.png" alt="SPEECH_RECOGNIZE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：调用系统语音识别等一句话并输出文本。首次使用会弹出录音权限申请；识别器只在主线程创建/取消/销毁，任务线程带超时等待，超时或停止任务会取消并释放识别器。设备没有语音识别服务时输出错误码并走「未达成」。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始识别。</li>
+<li>执行（输出，执行）：拿到识别结果时继续。</li>
+<li>未达成（输出，执行）：无权限、超时、无语音服务或出错时继续。</li>
+<li>语言（输入，单选，不可连线）：跟随系统 / 中文（zh-CN）/ 英文（en-US）。</li>
+<li>最长等待（秒）（输入，整数，隐藏）：默认 10。</li>
+<li>结果数（输入，整数，隐藏）：最多返回的候选数，默认 1。</li>
+<li>文本（输出，文本）：识别到的文本。</li>
+<li>是否最终（输出，布尔）：该结果是否为最终结果。</li>
+<li>错误码（输出，整数）：成功时为 0，失败时为系统识别错误码。</li>
+<li><strong>示例</strong>：结果接「文本比较」，说「打开设置」就执行对应任务；把「最长等待」调到 5 秒可避免长时间占用麦克风。</li>
+</ul>
 <h2 id="group-8" style="margin-top:2.5rem;">条件</h2>
 <h3 id="card-BOOLEAN_AND" style="margin-top:2rem;">条件组合（<code>ActionType.BOOLEAN_AND</code>）</h3>
 <ul>
@@ -1661,20 +1843,19 @@
 <li>结果（输出，布尔）：条件的相反值。</li>
 <li><strong>示例</strong>：条件接「是否在应用内」的结果，输出取反后接「如果」，实现「不在应用内时执行」。</li>
 </ul>
-<hr />
 <h2 id="group-9" style="margin-top:2.5rem;">控件</h2>
 <h3 id="card-FIND_NODE" style="margin-top:2rem;">查找控件（<code>ActionType.FIND_NODE</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/FindNodeAction.java" target="_blank" rel="noopener noreferrer">FindNodeAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/FIND_NODE.png" alt="FIND_NODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：根据条件获取控件。按「方式」在活动窗口（「身份」「正则路径」方式为全部窗口）中查找控件，命中后框选标记目标区域，首个命中写入「控件」、全部命中写入「控件列表」；按「检查间隔」轮询直到「超时」，超时未找到走「未达成」。</li>
+<li><strong>用途</strong>：根据条件获取控件。按「方式」在活动窗口（「身份」「正则路径」方式为全部窗口）中查找控件，命中后框选标记目标区域，首个命中写入「控件」、全部命中写入「控件列表」；按「检查间隔」轮询直到「超时」，超时未找到走「未达成」。「组合条件」方式把文本/描述/ID/类名的正则与状态、深度、子控件数等条件按 AND 合并，可选深度优先/广度优先、附加条件列表与「先滚动查找」。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后开始查找。</li>
 <li>执行（输出，执行）：找到控件后沿此针脚继续。</li>
 <li>未达成（输出，执行）：超时仍未找到时沿此针脚继续。</li>
 <li>超时(ms)（输入，整数，隐藏）：最长查找时间，默认 3000 毫秒。</li>
 <li>检查间隔(ms)（输入，整数，隐藏）：每次查找之间的间隔，默认 100 毫秒。</li>
-<li>方式（输入，单选，不可连线）：查找方式：身份/文本/ID/正则路径/类名/描述/坐标/区域/全部控件/可点击控件/可编辑控件。</li>
+<li>方式（输入，单选，不可连线）：查找方式：身份/文本/ID/正则路径/类名/描述/坐标/区域/全部控件/可点击控件/可编辑控件/组合条件。</li>
 <li>身份（输入，控件身份，随「方式」显示）：「身份」方式下按控件身份路径查找。</li>
 <li>精确身份（输入，布尔，随「方式」显示）：「身份」方式下开启后按完整路径精确匹配，关闭时允许模糊匹配。</li>
 <li>文本（输入，文本，随「方式」显示）：「文本」方式下按控件文本查找。</li>
@@ -1684,9 +1865,22 @@
 <li>区域（输入，区域，随「方式」显示）：「文本」「ID」「类名」「描述」「坐标」「区域」方式下限定查找的屏幕区域；「身份」「正则路径」方式隐藏该针脚。</li>
 <li>正则路径（输入，控件路径，随「方式」显示）：「正则路径」方式下按控件路径正则表达式逐层查找。</li>
 <li>位置（输入，坐标，随「方式」显示）：「坐标」方式下查找该坐标处的可点击控件。</li>
+<li>文本（正则）（输入，文本，隐藏）：「组合条件」方式下按控件文本正则匹配。</li>
+<li>描述（正则）（输入，文本，隐藏）：「组合条件」方式下按 content-desc 正则匹配。</li>
+<li>ID（正则）（输入，文本，隐藏）：「组合条件」方式下按 ViewId 正则匹配；填写精确 id 时先走系统按 id 查找的快路径。</li>
+<li>类名（正则）（输入，文本，隐藏）：「组合条件」方式下按控件类名正则匹配。</li>
+<li>要求的状态（输入，多选，隐藏）：「组合条件」方式下要求控件具备的状态（可点击/可长按/可编辑/可用/可见/有焦点/已选中/可勾选/已勾选），多个状态为 AND。</li>
+<li>最小深度（-1 不限）/ 最大深度（-1 不限）（输入，整数，隐藏）：「组合条件」方式下限制节点在窗口树中的深度。</li>
+<li>最少子控件数（输入，整数，隐藏）：「组合条件」方式下要求节点的子控件数不少于该值。</li>
+<li>搜索顺序（输入，单选，隐藏）：深度优先 / 广度优先，默认深度优先。</li>
+<li>结果数量上限（输入，整数，隐藏）：最多收集的控件数量，默认 20。</li>
+<li>附加条件（类型=参数）（输入，条件列表，隐藏）：与上面固定条件 AND 合并的附加条件列表，空表示不生效。</li>
+<li>先滚动查找（输入，布尔，隐藏）：找不到时自动滚动容器继续找，默认关闭。</li>
+<li>滚动方向（输入，单选，隐藏）：向下 / 向上。</li>
+<li>最多滚动次数（输入，整数，隐藏）：先滚动查找的最大滚动次数，默认 10。</li>
 <li>控件（输出，控件）：命中的第一个控件。</li>
 <li>控件列表（输出，控件列表，随「方式」显示）：命中的全部控件；「身份」「坐标」方式只命中单个控件，隐藏该针脚。</li>
-<li><strong>示例</strong>：方式选「文本」、文本填「确定」，输出的「控件」接「点击控件」自动点击；找不到时走「未达成」分支做兜底。</li>
+<li><strong>示例</strong>：方式选「文本」、文本填「确定」，输出的「控件」接「点击控件」自动点击；找不到时走「未达成」分支做兜底。组合条件适合多条件定位，例如「文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2」；大列表界面打开「先滚动查找」可边滚边找。</li>
 </ul>
 <h3 id="card-IS_NODE_EXIST" style="margin-top:2rem;">控件是否存在（<code>ActionType.IS_NODE_EXIST</code>）</h3>
 <ul>
@@ -1784,18 +1978,7 @@
 </ul>
 <h3 id="card-NODE_TOUCH" style="margin-top:2rem;">点击控件（<code>ActionType.NODE_TOUCH</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/NodeTouchAction.java" target="_blank" rel="noopener noreferrer">NodeTouchAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/NODE_TOUCH.png" alt="NODE_TOUCH" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：点击传入的控件（非精确点击会自动查找上层可点击控件）。支持长按：长按时长随机值大于 0 时用手势按住控件中心指定时长，取 0 时改用系统长按动作；点击成功走「执行」，失败走「未达成」。</li>
-<li><strong>针脚</strong>：</li>
-<li>执行（输入，执行）：流程控制信号，收到后执行点击。</li>
-<li>执行（输出，执行）：点击成功后沿此针脚继续。</li>
-<li>控件（输入，控件）：要点击的控件。</li>
-<li>长按（输入，布尔）：开启后执行长按，默认关闭执行普通点击。</li>
-<li>未达成（输出，执行）：点击失败时沿此针脚继续。</li>
-<li>精确点击（输入，布尔）：开启后直接点击控件自身，关闭时自动向上查找最近的可点击父控件。</li>
-<li>长按时长（毫秒）（输入，数值区域，隐藏）：长按时按住控件中心的时间范围，默认 1000~1000 毫秒。</li>
-<li><strong>示例</strong>：「查找控件」输出的「控件」接本卡，开启「长按」、长按时长填 500~800，对目标控件执行随机 500~800 毫秒的长按。</li>
+<li>本卡同时属于「点击」与「控件操作」两个分组，说明见「点击」章的 <a href="#card-NODE_TOUCH">点击控件</a>。</li>
 </ul>
 <h3 id="card-EDITTEXT_INPUT" style="margin-top:2rem;">输入框输入文本（<code>ActionType.EDITTEXT_INPUT</code>）</h3>
 <ul>
@@ -1809,6 +1992,7 @@
 <li>文本（输入，文本）：要输入的文本。</li>
 <li>追加（输入，布尔，隐藏）：开启后把文本追加到输入框已有文本后面，默认关闭直接替换原内容。</li>
 <li>尝试模拟回车（输入，布尔，隐藏）：开启且系统为 Android 11+ 时，输入完成后模拟键盘回车（IME_ENTER）；仅 Android 11+ 显示该针脚。</li>
+<li>校验输入结果（输入，布尔，隐藏）：输入后重读输入框文本校验，不一致走「未达成」；密码框读不到明文时自动跳过校验，默认开启。</li>
 <li>未达成（输出，执行）：输入失败时沿此针脚继续。</li>
 <li><strong>示例</strong>：不连「输入框」针脚、文本填「hello」并开启「尝试模拟回车」，进入搜索页后自动在第一个输入框输入并提交。</li>
 </ul>
@@ -1853,6 +2037,21 @@
 <li>未达成（输出，执行）：未找到匹配控件时记日志「未找到匹配控件」并沿此针脚继续。</li>
 <li><strong>示例</strong>：定位方式选「文本包含」、查找文本填「登录」，执行后自动点击登录按钮；页面未加载出来时走「未达成」分支等待重试。</li>
 </ul>
+<h3 id="card-SCROLL_CONTAINER" style="margin-top:2rem;">滚动容器（<code>ActionType.SCROLL_CONTAINER</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/ScrollContainerAction.java" target="_blank" rel="noopener noreferrer">ScrollContainerAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SCROLL_CONTAINER.png" alt="SCROLL_CONTAINER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：滚动指定容器（留空时自动找当前界面的可滚动控件）。优先用无障碍滚动动作，目标不支持滚动时退化为区域内滑动（80%→20%）；次数填 0 表示一直滚到内容不再变化（连续两次子控件指纹一致即判到底）。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始滚动。</li>
+<li>执行（输出，执行）：滚动结束后继续。</li>
+<li>容器（留空自动查找）（输入，控件，隐藏）：要滚动的容器。</li>
+<li>方向（输入，单选）：向下 / 向上，默认向下。</li>
+<li>滚动次数（0 为滚到底）（输入，整数）：默认 0。</li>
+<li>间隔（毫秒）（输入，整数，隐藏）：每次滚动之间的等待，默认 400。</li>
+<li>已滚动（输出，布尔）：是否至少滚动过一次（到顶/到底时为 false）。</li>
+<li><strong>示例</strong>：接在「查找控件」之后把列表滚到底再取内容；配合「查找控件」的「先滚动查找」可以边滚边找。</li>
+</ul>
 <h3 id="card-GET_VIEW_TEXT" style="margin-top:2rem;">按 ViewId 取文本（<code>ActionType.GET_VIEW_TEXT</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetViewTextAction.java" target="_blank" rel="noopener noreferrer">GetViewTextAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -1876,7 +2075,6 @@
 <li>UI 树 XML（输出，文本）：当前活动窗口控件树的 XML 文本。</li>
 <li><strong>示例</strong>：把「UI 树 XML」接到「写入文件」保存为 dump.xml，便于离线分析页面结构。</li>
 </ul>
-<hr />
 <h2 id="group-10" style="margin-top:2.5rem;">图片</h2>
 <h3 id="card-GET_IMAGE" style="margin-top:2rem;">获取屏幕界面（<code>ActionType.GET_IMAGE</code>）</h3>
 <ul>
@@ -1958,10 +2156,13 @@
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>缩放加速（输入，单选，隐藏）：匹配加速倍率：原图/两倍/四倍，默认两倍。</li>
+<li>缩放加速（输入，单选，隐藏）：整图加速倍率：原图/两倍/四倍，默认两倍（另有 0.8/1.2/1.5 倍用于模板缩放预试）。</li>
+<li>多尺度搜索（输入，多选，隐藏）：额外按所选比例缩放模板再匹配，勾选为空时只用「缩放加速」。</li>
 <li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
 <li>区域（输出，区域）：命中目标所在的区域。</li>
 <li>匹配相似度（输出，整数）：命中的实际相似度（0-100）。</li>
+<li>金字塔加速（输入，布尔，隐藏）：先在缩略图上粗搜再逐层精化，小模板更快，默认关闭。</li>
+<li>金字塔层数（0=按开关自动）（输入，整数，隐藏）：0 时按开关取 4 层；1–4 指定层数，层数越大越快越粗。</li>
 <li><strong>示例</strong>：目标选「确认」按钮截图，命中后「区域」接「取区域中心」再接「点击位置」自动点确认。</li>
 </ul>
 <h3 id="card-FIND_IMAGES" style="margin-top:2rem;">识别所有匹配图片（<code>ActionType.FIND_IMAGES</code>）</h3>
@@ -1978,10 +2179,13 @@
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>缩放加速（输入，单选，隐藏）：匹配加速倍率：原图/两倍/四倍，默认两倍。</li>
+<li>缩放加速（输入，单选，隐藏）：整图加速倍率：原图/两倍/四倍，默认两倍（另有 0.8/1.2/1.5 倍用于模板缩放预试）。</li>
+<li>多尺度搜索（输入，多选，隐藏）：额外按所选比例缩放模板再匹配，勾选为空时只用「缩放加速」。</li>
 <li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
 <li>区域列表（输出，列表）：所有命中区域，按相似度从高到低排列。</li>
 <li>整数列表（输出，列表）：与区域列表一一对应的实际相似度（0-100）。</li>
+<li>金字塔加速（输入，布尔，隐藏）：先在缩略图上粗搜再逐层精化，小模板更快，默认关闭。</li>
+<li>金字塔层数（0=按开关自动）（输入，整数，隐藏）：0 时按开关取 4 层；1–4 指定层数。</li>
 <li><strong>示例</strong>：目标选「未读红点」，找到后「区域列表」接「遍历列表」，循环里「取区域中心」→「点击位置」点掉所有红点。</li>
 </ul>
 <h3 id="card-IS_IMAGE_EXIST" style="margin-top:2rem;">图片是否存在（<code>ActionType.IS_IMAGE_EXIST</code>）</h3>
@@ -2002,20 +2206,7 @@
 </ul>
 <h3 id="card-TOUCH_IMAGE" style="margin-top:2rem;">点击图片（<code>ActionType.TOUCH_IMAGE</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/TouchImageAction.java" target="_blank" rel="noopener noreferrer">TouchImageAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/TOUCH_IMAGE.png" alt="TOUCH_IMAGE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：点击目标图片。对当前屏幕截图并匹配目标，命中后点击（可开启随机偏移点在命中区域内任意位置），未找到走「未达成」。</li>
-<li><strong>针脚</strong>：</li>
-<li>执行（输入，执行）：流程控制信号，收到后开始匹配并点击。</li>
-<li>执行（输出，执行）：点击完成后沿此针脚继续。</li>
-<li>目标（输入，图片）：要点击的目标图片。</li>
-<li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>区域限制（输入，区域，隐藏）：只在该区域内匹配，留空为全屏。</li>
-<li>缩放加速（输入，单选，隐藏）：匹配加速倍率：原图/两倍/四倍，默认两倍。</li>
-<li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
-<li>随机偏移（输入，布尔）：为真时点击命中区域内的随机点，否则点击区域中心。默认关闭。</li>
-<li>未达成（输出，执行）：未找到目标时沿此针脚继续。</li>
-<li><strong>示例</strong>：目标选「开始」按钮截图，命中自动点击；「未达成」接「发送通知」提醒未找到按钮。</li>
+<li>本卡同时属于「点击」与「图片」两个分组，说明见「点击」章的 <a href="#card-TOUCH_IMAGE">点击图片</a>。</li>
 </ul>
 <h3 id="card-CREATE_QRCODE" style="margin-top:2rem;">生成二维码（<code>ActionType.CREATE_QRCODE</code>）</h3>
 <ul>
@@ -2087,6 +2278,24 @@
 <li>首个区域（输出，区域）：第一个色块区域。</li>
 <li><strong>示例</strong>：颜色选红色并设定面积范围，命中后「首个区域」接「取区域中心」再接「点击位置」点掉红点。</li>
 </ul>
+<h3 id="card-FIND_MULTI_COLORS" style="margin-top:2rem;">多点找色（<code>ActionType.FIND_MULTI_COLORS</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/FindMultiColorsAction.java" target="_blank" rel="noopener noreferrer">FindMultiColorsAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/FIND_MULTI_COLORS.png" alt="FIND_MULTI_COLORS" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：按点阵在图片里找一组相对位置固定的颜色。首行为基准色，之后每行「横偏移,纵偏移,颜色」描述相对基准色的点；先按基准色筛候选，再逐点核对偏移色（通道差不超过「颜色容差」）。命中后走「执行」，否则走「未达成」。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始查找。</li>
+<li>执行（输出，执行）：找到时继续。</li>
+<li>未达成（输出，执行）：没找到时继续。</li>
+<li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时对当前屏幕截图查找。</li>
+<li>点阵（首行颜色，之后每行 横偏移,纵偏移,颜色）（输入，文本）：如首行 <code>#FF0000</code>、次行 <code>10,0,#00FF00</code>、再一行 <code>0,10,#0000FF</code>。</li>
+<li>颜色容差（0-255）（输入，整数）：每个点的通道差上限，默认 10。</li>
+<li>区域（输入，区域，隐藏）：限定查找区域。</li>
+<li>查找全部（输入，布尔，隐藏）：开启时返回所有匹配，默认开启；关闭时找到第一个即停止。</li>
+<li>匹配区域（输出，列表）：命中区域列表。</li>
+<li>匹配数量（输出，整数）：命中数量。</li>
+<li><strong>示例</strong>：按钮由固定相对位置的多色点组成时，点阵填首行基准色加若干偏移行即可稳定定位，再把「匹配区域」接「取区域中心」→「点击位置」。</li>
+</ul>
 <h3 id="card-IS_COLOR_EXIST" style="margin-top:2rem;">颜色是否存在（<code>ActionType.IS_COLOR_EXIST</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/IsColorExistAction.java" target="_blank" rel="noopener noreferrer">IsColorExistAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -2103,32 +2312,18 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/ColorEqualAction.java" target="_blank" rel="noopener noreferrer">ColorEqualAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/COLOR_EQUAL.png" alt="COLOR_EQUAL" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：判断两个颜色是否相似。RGB 三通道的差值都小于「RGB偏移」时结果为真。</li>
+<li><strong>用途</strong>：判断两个颜色是否相似。按所选「距离算法」计算两色距离，距离不超过「RGB偏移」时结果为真；默认「通道差值」与旧版逐通道比较等价。</li>
 <li><strong>针脚</strong>：</li>
 <li>颜色（输入，颜色）×2：参与比较的两个颜色。</li>
-<li>RGB偏移（输入，整数）：RGB 三通道各自允许的差值，默认 5。</li>
+<li>RGB偏移（输入，整数）：允许的颜色距离上限（0–255），默认 5。</li>
+<li>距离算法（输入，单选，隐藏）：完全相同 / 通道差值 / RGB 距离 / RGB 加权 / 色相 / 色相+饱和度 / OkLab 感知，默认通道差值。</li>
 <li>结果（输出，布尔）：两个颜色是否相似。</li>
 <li><strong>示例</strong>：颜色一接「获取颜色」取按钮颜色、颜色二选参考色，「结果」接「如果…就…」判断按钮状态。</li>
 </ul>
 <h3 id="card-TOUCH_COLOR" style="margin-top:2rem;">点击颜色（<code>ActionType.TOUCH_COLOR</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/TouchColorAction.java" target="_blank" rel="noopener noreferrer">TouchColorAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/TOUCH_COLOR.png" alt="TOUCH_COLOR" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：点击指定颜色。对当前屏幕截图并按颜色匹配（可限制区域、按颜色的面积范围过滤），命中后点击（可随机偏移、点击所有色块），没有符合条件的色块走「未达成」。</li>
-<li><strong>针脚</strong>：</li>
-<li>执行（输入，执行）：流程控制信号，收到后开始匹配并点击。</li>
-<li>执行（输出，执行）：点击完成后沿此针脚继续。</li>
-<li>颜色（输入，颜色）：要点击的颜色，可在颜色上设定面积范围。</li>
-<li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>区域限制（输入，区域，隐藏）：只在该区域内匹配，留空为全屏。</li>
-<li>无障碍截屏（输入，布尔，隐藏）：声明的截屏方式开关，界面不显示，执行逻辑未读取。</li>
-<li>随机偏移（输入，布尔）：为真时点击色块内的随机点，否则点击色块中心。默认关闭。</li>
-<li>点击所有（输入，布尔，不可连线）：为真时依次点击所有符合条件的色块，否则只点第一个。默认关闭。</li>
-<li>点击间隔(ms)（输入，整数）：「点击所有」开启时两次点击之间的间隔，默认 300 毫秒；仅「点击所有」开启时显示。</li>
-<li>未达成（输出，执行）：未找到符合条件的色块时沿此针脚继续。</li>
-<li><strong>示例</strong>：颜色选「确定」按钮的蓝色并开启「点击所有」，一次点掉弹窗里所有蓝色按钮。</li>
+<li>本卡同时属于「点击」与「颜色」两个分组，说明见「点击」章的 <a href="#card-TOUCH_COLOR">点击颜色</a>。</li>
 </ul>
-<hr />
 <h2 id="group-11" style="margin-top:2.5rem;">区域与位置</h2>
 <h3 id="card-AREA_TO_INT" style="margin-top:2rem;">区域转数值（<code>ActionType.AREA_TO_INT</code>）</h3>
 <ul>
@@ -2301,33 +2496,12 @@
 </ul>
 <h3 id="card-TOUCH" style="margin-top:2rem;">执行手势（<code>ActionType.TOUCH</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/point/TouchAction.java" target="_blank" rel="noopener noreferrer">TouchAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/TOUCH.png" alt="TOUCH" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：执行指定手势。按手势路径执行（可包含多指多段轨迹），按手势速度倍率调整各段耗时，并给所有点叠加随机偏移模拟真人操作；执行期间屏幕上显示手势轨迹。</li>
-<li><strong>针脚</strong>：</li>
-<li><code>执行</code>（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
-<li><code>执行</code>（输出，执行）：手势执行完成后沿此针脚继续。</li>
-<li><code>手势</code>（输入，路径）：要执行的手势路径，点击针脚可进入采集器录制。</li>
-<li><code>手势速度</code>（输入，浮点，隐藏）：路径各段耗时的倍率，越大执行越快，默认 1（原速）。</li>
-<li><code>随机偏移</code>（输入，整数）：路径所有点随机偏移 ±N 像素，默认 0。</li>
-<li><strong>示例</strong>：<code>手势</code>接「位置转为手势」的输出，<code>手势速度</code>填 1，实现沿给定点轨迹滑动。</li>
+<li>本卡同时属于「点击」与「位置」两个分组，说明见「点击」章的 <a href="#card-TOUCH">执行手势</a>。</li>
 </ul>
 <h3 id="card-TOUCH_POINT" style="margin-top:2rem;">点击位置（<code>ActionType.TOUCH_POINT</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/point/TouchPointAction.java" target="_blank" rel="noopener noreferrer">TouchPointAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/TOUCH_POINT.png" alt="TOUCH_POINT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：点击指定位置。在给定坐标处点击或长按，支持无障碍与 Shell 两种点击方式、随机偏移与随机按压时长；完成后屏幕上显示点击标记。</li>
-<li><strong>针脚</strong>：</li>
-<li><code>执行</code>（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
-<li><code>执行</code>（输出，执行）：点击完成后沿此针脚继续。</li>
-<li><code>位置</code>（输入，坐标）：要点击的屏幕坐标。</li>
-<li><code>触摸时间(ms)</code>（输入，数值范围，隐藏）：点击按压时长区间，执行时在区间内取随机值，默认 100~100。</li>
-<li><code>随机偏移</code>（输入，整数）：点击坐标随机偏移 ±N 像素，默认 0。</li>
-<li><code>点击方式</code>（输入，单选，隐藏）：无障碍（走无障碍手势）/ Shell（执行 <code>input swipe</code> 命令，需 root/Shizuku；设置中未开启超级权限时只有「无障碍」一项）。</li>
-<li><code>长按时长（毫秒）</code>（输入，数值范围，隐藏）：仅「无障碍」方式有效；区间随机值大于 0 时按该时长按住，为 0 时按触摸时间按住，默认 0~0。</li>
-<li><strong>示例</strong>：<code>位置</code>接「取区域中心」的输出，在控件中心点击；<code>长按时长（毫秒）</code>填 800~800 变成长按 800 毫秒。</li>
+<li>本卡同时属于「点击」与「位置」两个分组，说明见「点击」章的 <a href="#card-TOUCH_POINT">点击位置</a>。</li>
 </ul>
-<hr />
 <h2 id="group-12" style="margin-top:2.5rem;">列表</h2>
 <h3 id="card-LIST_MAKE" style="margin-top:2rem;">新建列表（<code>ActionType.LIST_MAKE</code>）</h3>
 <ul>
@@ -2544,7 +2718,6 @@
 <li>列表（输入，列表）：要翻转的列表（就地倒置）。</li>
 <li><strong>示例</strong>：列表接「新建列表」（1、2、3），执行后顺序变为 3、2、1，再接「遍历列表」按倒序逐项处理。</li>
 </ul>
-<hr />
 <h2 id="group-13" style="margin-top:2.5rem;">字典、线程与文件</h2>
 <h3 id="card-MAP_MAKE" style="margin-top:2rem;">新建字典（<code>ActionType.MAP_MAKE</code>）</h3>
 <ul>
@@ -2886,7 +3059,65 @@
 <li>类型（输入，单选，不可连线）：文件 / 文件夹。</li>
 <li><strong>示例</strong>：运行开始时创建 /sdcard/Documents/task_log 文件夹，类型选「文件夹」，供后续「写入文件」使用。</li>
 </ul>
-<hr />
+<h3 id="card-ZIP_ARCHIVE" style="margin-top:2rem;">压缩包（<code>ActionType.ZIP_ARCHIVE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/file/ZipArchiveAction.java" target="_blank" rel="noopener noreferrer">ZipArchiveAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/ZIP_ARCHIVE.png" alt="ZIP_ARCHIVE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：用 zip4j 压缩或解压文件/目录，支持密码与压缩级别。压缩时「源路径」可以是文件或目录（目录递归打包）；解压时「目标路径」为输出目录。</li>
+<li><strong>针脚</strong>：</li>
+<li>模式（输入，单选）：压缩 / 解压，默认压缩。</li>
+<li>源路径（输入，文本）：要压缩的文件或目录；解压时为压缩包路径。</li>
+<li>目标路径（输入，文本）：压缩包输出路径；解压时为输出目录。</li>
+<li>密码(可选)（输入，文本，隐藏）：带密码压缩/解压。</li>
+<li>压缩级别（输入，单选，隐藏）：最快 / 标准 / 更高 / 最强，默认标准。</li>
+<li>成功（输出，布尔）：是否成功。</li>
+<li><strong>示例</strong>：压缩 <code>/sdcard/Download/logs</code> 到 <code>/sdcard/Download/logs.zip</code>；解压时目标路径填 <code>/sdcard/Download/logs</code>。</li>
+</ul>
+<h2 id="group-14" style="margin-top:2.5rem;">特殊动作</h2>
+<blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
+这几张卡不在加卡分组里，分别从「任务选择」（执行任务）与「变量选择」入口生成，因此没有离屏渲染图；卡片标题带「全局」前缀表示目标任务/变量属于全局。
+</blockquote>
+<h3 id="card-EXECUTE_TASK" style="margin-top:2rem;">执行任务（<code>ActionType.EXECUTE_TASK</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/task/ExecuteTaskAction.java" target="_blank" rel="noopener noreferrer">ExecuteTaskAction.java</a>（卡片类型：ExecuteCustomActionCard）</li>
+<li><strong>用途</strong>：执行另一个任务。卡片按目标任务的「自定义开始 / 自定义结束」自动生成参数针脚与返回值针脚（参数在输入侧、返回值在输出侧），目标任务改动后重新打开卡片会自动同步；目标任务的检查结果会合并到本卡。</li>
+<li><strong>针脚</strong>：</li>
+<li>任务（输入，任务，不可连线）：要执行的任务列表（含全局任务）。</li>
+<li>参数针脚（输入，按目标任务的「自定义开始」生成）：传给目标任务的参数。</li>
+<li>返回值针脚（输出，按目标任务的「自定义结束」生成）：目标任务的返回结果。</li>
+<li>执行（输出，执行）：目标任务执行完成后继续；目标任务是「实时模式」时该针脚不显示。</li>
+<li><strong>示例</strong>：把「登录流程」拆成独立任务，主任务里用执行任务卡传入账号密码并从返回值拿结果。</li>
+</ul>
+<h3 id="card-GET_VARIABLE" style="margin-top:2rem;">获取变量（<code>ActionType.GET_VARIABLE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/variable/GetVariableAction.java" target="_blank" rel="noopener noreferrer">GetVariableAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：读取一个变量并输出。变量针脚不可连线，从变量选择入口生成；卡片标题显示变量名与类型。</li>
+<li><strong>针脚</strong>：</li>
+<li>值（变量类型，不可连线）：变量当前值，作为输出使用。</li>
+<li><strong>示例</strong>：读取全局变量「今日次数」接「数值相加」后再写回。</li>
+</ul>
+<h3 id="card-SET_VARIABLE" style="margin-top:2rem;">设置变量（<code>ActionType.SET_VARIABLE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/variable/SetVariableAction.java" target="_blank" rel="noopener noreferrer">SetVariableAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：给变量赋值。赋值同时通知「变量变化时执行」触发器；勾选「保存值」会把新值写入存档变量（跨运行保留），否则只改本次运行的副本。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）/ 执行（输出，执行）：赋值后继续。</li>
+<li>值（输入，变量类型）：要写入的值。</li>
+<li>保存值（输入，布尔，不可连线）：是否持久化到存档，默认关闭。</li>
+<li><strong>示例</strong>：每次执行任务把「运行次数」加一并勾选「保存值」。</li>
+</ul>
+<h3 id="card-GET_OR_SET_VARIABLE" style="margin-top:2rem;">获取或设置变量（<code>ActionType.GET_OR_SET_VARIABLE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/variable/GetOrSetVariableAction.java" target="_blank" rel="noopener noreferrer">GetOrSetVariableAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：一张卡同时读写同一变量：输入针脚的值写回变量，输出针脚给出写入后的值；既可当读数卡也可当赋值卡，勾选「保存值」时持久化。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）/ 执行（输出，执行）：作为赋值动作串在流程里。</li>
+<li>值（输入，变量类型）：写入变量的值。</li>
+<li>值（输出，变量类型）：变量写入后的值。</li>
+<li>保存值（输入，布尔，不可连线）：是否持久化，默认关闭。</li>
+<li><strong>示例</strong>：读取「上次时间」输出、同时写入当前时间，下次运行即可拿到上次的值。</li>
+</ul>
+
 </main>
 </body>
 </html>
