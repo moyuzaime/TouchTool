@@ -576,7 +576,11 @@ public class BlueprintView extends Fragment {
                     return;
                 }
             }
-            android.widget.Toast.makeText(requireContext(), R.string.blueprint_run_hint, android.widget.Toast.LENGTH_SHORT).show();
+            // 运行按钮只认手动执行卡：没有手动执行卡时，按任务里是否存在其它开始卡分别提示，
+            // 不再复用「无障碍服务未开启」文案误导排查方向
+            List<top.bogey.touch_tool.bean.action.Action> startActions = current.getActions(top.bogey.touch_tool.bean.action.start.StartAction.class);
+            int hint = startActions.isEmpty() ? R.string.blueprint_run_no_manual : R.string.blueprint_run_trigger_only;
+            android.widget.Toast.makeText(requireContext(), hint, android.widget.Toast.LENGTH_SHORT).show();
         });
         binding.saveButton.setOnClickListener(v -> {
             Task currTask = curTask();

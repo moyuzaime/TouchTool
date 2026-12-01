@@ -995,6 +995,8 @@
     <string name="cancel_async_result">是否取消成功</string>
     <string name="blueprint_run_task">运行任务</string>
     <string name="blueprint_run_hint">无障碍服务未开启，无法运行</string>
+    <string name="blueprint_run_no_manual">任务里没有手动执行卡，无法用运行按钮启动</string>
+    <string name="blueprint_run_trigger_only">该任务由触发条件启动，无法用运行按钮测试，请做出对应的触发动作</string>
 
     <!-- cron 定时触发（C7） -->
     <string name="cron_trigger_action">cron 定时</string>

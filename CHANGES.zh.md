@@ -1298,3 +1298,10 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`SettingGuardTest` 通过
 
 - 待真机验证：新装授予无障碍后直接运行任务不再提示未开启；主动关闭总开关后重启手机仍保持关闭
+
+## 132. 蓝图运行按钮误报文案拆分
+
+- 位置：`ui/blueprint/BlueprintView.java`、`res/values/task_strings.xml`。
+- 运行按钮找不到「手动执行」卡时不再复用「无障碍服务未开启」文案：任务里存在其它开始卡（传感器等）时提示按触发动作测试，完全没有开始卡时提示缺少手动执行卡，避免把任务结构问题误导成权限问题。
+
+- 验证：`app:assembleDebug` 通过
