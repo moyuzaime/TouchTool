@@ -582,10 +582,21 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="?attr/defaultOffset"
                         android:layout_marginTop="?attr/defaultOffset"
-                        app:rowCorner="bottom"
+                        app:rowCorner="middle"
                         app:description="@string/preference_setting_color_desc"
                         app:icon="@drawable/icon_palette"
                         app:title="@string/preference_setting_color" />
+
+                    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                        android:id="@+id/themeSchedulerSetting"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="?attr/defaultOffset"
+                        android:layout_marginTop="?attr/defaultOffset"
+                        app:rowCorner="bottom"
+                        app:description="@string/preference_setting_theme_scheduler_desc"
+                        app:icon="@drawable/icon_dark_mode"
+                        app:title="@string/preference_setting_theme_scheduler" />
 
                 </LinearLayout>
 

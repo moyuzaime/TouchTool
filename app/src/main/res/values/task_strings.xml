@@ -259,6 +259,17 @@
     <string name="find_node_scroll_find">先滚动查找</string>
     <string name="find_node_scroll_direction">滚动方向</string>
     <string name="find_node_scroll_times">最多滚动次数</string>
+    <string name="find_node_filter_list">附加条件（类型=参数）</string>
+    <string name="pin_node_filter_list">条件列表</string>
+    <string name="node_filter_list_empty">无条件</string>
+    <string name="node_filter_list_count">%1$d 条条件</string>
+    <string name="node_filter_condition_add">添加条件</string>
+    <string name="node_filter_condition_type">条件类型</string>
+    <string name="node_filter_condition_param">参数</string>
+    <string name="node_filter_condition_param_hint">参数（正则）</string>
+    <string name="node_filter_condition_area_hint">左,上,右,下</string>
+    <string name="node_filter_condition_no_param">（无参数）</string>
+    <string name="node_filter_condition_delete">删除条件</string>
 
     <string name="wait_node_action">等待控件</string>
     <string name="wait_node_action_desc">等待控件出现、消失或界面稳定，超时走「未达成」；条件留空时按界面整体判断</string>
@@ -277,6 +288,7 @@
     <string name="scroll_action_failed">没有可滚动的容器，滚动未执行</string>
 
     <string name="image_action_pyramid">金字塔加速</string>
+    <string name="image_action_pyramid_level">金字塔层数（0=按开关自动）</string>
 
     <string name="find_multi_colors_action">多点找色</string>
     <string name="find_multi_colors_action_desc">首色 + 偏移点阵逐个校验，命中整组颜色才算找到</string>
@@ -983,4 +995,34 @@
     <string name="cancel_async_result">是否取消成功</string>
     <string name="blueprint_run_task">运行任务</string>
     <string name="blueprint_run_hint">无障碍服务未开启，无法运行</string>
+
+    <!-- cron 定时触发（C7） -->
+    <string name="cron_trigger_action">cron 定时</string>
+    <string name="cron_trigger_action_desc">按「分 时 日 月 周」cron 表达式定时执行，到点自动重排下一次</string>
+    <string name="cron_trigger_action_cron">cron 表达式（分 时 日 月 周）</string>
+    <string name="cron_trigger_action_zone">时区</string>
+    <string name="cron_trigger_action_miss_policy">错过策略</string>
+    <string name="cron_trigger_action_next_fire">下次触发时间</string>
+    <string name="cron_trigger_action_set_tips">下次触发时间：%1$s</string>
+    <string name="cron_trigger_action_invalid">cron 表达式不合法（分 时 日 月 周，如 0 9 * * 1-5）</string>
+
+    <!-- 脚本卡（C2） -->
+    <string name="script_action">脚本</string>
+    <string name="script_action_desc">在 Rhino 沙箱里执行 JavaScript，可读写变量、执行任务、发 HTTP、查节点</string>
+    <string name="script_action_script">脚本文本</string>
+    <string name="script_action_timeout">超时（秒）</string>
+    <string name="script_action_result">返回值</string>
+    <string name="script_action_error_pin">错误输出</string>
+    <string name="script_action_error">脚本执行失败：%1$s</string>
+
+    <!-- 语音识别（C5） -->
+    <string name="speech_recognize_action">语音识别</string>
+    <string name="speech_recognize_action_desc">把说出的语音识别为文本，输出文本、是否最终结果与错误码</string>
+    <string name="speech_action_language">语言</string>
+    <string name="speech_action_timeout">最长等待（秒）</string>
+    <string name="speech_action_max_results">结果数</string>
+    <string name="speech_action_text">文本</string>
+    <string name="speech_action_final">是否最终</string>
+    <string name="speech_action_error_code">错误码</string>
+    <string name="speech_action_error">语音识别失败：%1$s</string>
 </resources>

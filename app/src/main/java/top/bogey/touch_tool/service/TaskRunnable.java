@@ -27,6 +27,7 @@ import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
 
 public class TaskRunnable implements Runnable {
@@ -183,6 +184,9 @@ public class TaskRunnable implements Runnable {
             }
         }
         done.complete(null);
+        // 任务生命周期事件（G4）：只带基本类型参数，不把 TaskRunnable 引用挂到总线上
+        // finishOnce 可能在任意线程执行，EventBus 线程安全
+        EventBus.emit(EventBus.EVENT_TASK_FINISHED, task.getId(), runId, interrupt);
     }
 
     public void pushStack(Task task, Action action) {
@@ -215,6 +219,11 @@ public class TaskRunnable implements Runnable {
 
     public StartAction getStartAction() {
         return startAction;
+    }
+
+    // 单次运行的编号：与日志里的运行编号一致，用来在事件总线上区分并发运行
+    public String getRunId() {
+        return runId;
     }
 
     public void addListener(ITaskListener listener) {
@@ -303,6 +312,11 @@ public class TaskRunnable implements Runnable {
 
     public int getProgress() {
         return progress;
+    }
+
+    // 是否已被 stop() 停止：与「正常跑完」区分（正常跑完的 interrupt 也是 true，只有 stopSignal 能区分）
+    public boolean isStopped() {
+        return stopSignal.isDone();
     }
 
     public void stop() {

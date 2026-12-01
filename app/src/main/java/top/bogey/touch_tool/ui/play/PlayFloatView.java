@@ -93,6 +93,15 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         });
     }
 
+    // 任务停止/结束（C6 注册表观察者）后刷新运行状态：显示中的悬浮窗逐项重查
+    public static void refreshRunningState() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            for (View view : FloatWindow.getViews(PlayFloatView.class)) {
+                if (view instanceof PlayFloatView playFloatView) playFloatView.refreshPlayButton();
+            }
+        });
+    }
+
     public PlayFloatView(@NonNull Context context) {
         super(context);
         binding = FloatPlayBinding.inflate(LayoutInflater.from(context), this, true);

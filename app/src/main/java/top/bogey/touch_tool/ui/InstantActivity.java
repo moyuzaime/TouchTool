@@ -122,6 +122,12 @@ public class InstantActivity extends BaseActivity {
             service.addAlarm(copy, sunriseSunsetStartAction);
         }
 
+        // cron 到点后记录真实触发时间并重排下一次（C7，「错过补一次」的判定依据）
+        if (action instanceof top.bogey.touch_tool.bean.action.start.CronTriggerAction cronTriggerAction) {
+            top.bogey.touch_tool.service.ScheduleManager.recordLastFire(taskId + actionId, System.currentTimeMillis());
+            service.addAlarm(copy, cronTriggerAction);
+        }
+
         if (action instanceof StartAction startAction) {
             if (params != null) {
                 params.forEach((key, value) -> {

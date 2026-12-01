@@ -34,6 +34,9 @@ mlkit-barcode = "17.3.0"
 
 # JVM 单元测试
 junit = "4.13.2"
+# 真机测试（G13 动作实例化契约测试）
+androidx-test-runner = "1.6.2"
+androidx-test-ext-junit = "1.2.1"
 
 [libraries]
 appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
@@ -61,6 +64,8 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 mlkit-barcode = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkit-barcode" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidx-test-runner" }
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 
 [plugins]
 application = { id = "com.android.application", version.ref = "agp" }

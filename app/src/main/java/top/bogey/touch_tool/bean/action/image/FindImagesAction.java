@@ -46,17 +46,19 @@ public class FindImagesAction extends FindExecuteAction {
     private final transient Pin similaritiesPin = new Pin(new PinList(new PinInteger()), true);
     // 金字塔加速（B10）：低分辨率粗搜候选后回原分辨率精化
     private final transient Pin pyramidPin = new Pin(new PinBoolean(false), R.string.image_action_pyramid, false, false, true);
+    // 金字塔层数档位（G9）：0 表示沿用开关自动档（开启=4 层），1–4 按给定层数；追加在末尾不抢占旧针脚
+    private final transient Pin pyramidLevelPin = new Pin(new PinInteger(0), R.string.image_action_pyramid_level, false, false, true);
 
     public FindImagesAction() {
         super(ActionType.FIND_IMAGES);
         intervalPin.getValue(PinInteger.class).setValue(200);
-        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin);
+        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin, pyramidLevelPin);
         initScaleSelection();
     }
 
     public FindImagesAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin);
+        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areasPin, similaritiesPin, pyramidPin, pyramidLevelPin);
         initScaleSelection();
     }
 
@@ -89,8 +91,11 @@ public class FindImagesAction extends FindExecuteAction {
 
         ImageMatchUtil.MatchScale matchScale = ImageMatchUtil.resolve(scale, scales);
         PinBoolean pyramid = getPinValue(runnable, pyramidPin);
-        List<MatchResult> rectList = pyramid.getValue()
-                ? DisplayUtil.matchAllTemplatePyramid(bitmap, template.getImage(), null, similarity.intValue(), matchScale.scales(), canny.getValue(), PYRAMID_LEVEL)
+        PinInteger pyramidLevel = getPinValue(runnable, pyramidLevelPin);
+        // 金字塔层数：0 且开关为真按自动 4 层；显式 1–4 直接按层数走（越界收敛到 0–4）
+        int maxLevel = ImageMatchUtil.resolvePyramidLevel(pyramid.getValue(), pyramidLevel.intValue(), PYRAMID_LEVEL, PYRAMID_LEVEL);
+        List<MatchResult> rectList = maxLevel > 0
+                ? DisplayUtil.matchAllTemplatePyramid(bitmap, template.getImage(), null, similarity.intValue(), matchScale.scales(), canny.getValue(), maxLevel)
                 : DisplayUtil.matchAllTemplate(bitmap, template.getImage(), null, similarity.intValue(), matchScale.downsample(), matchScale.scales(), canny.getValue());
         if (rectList != null && !rectList.isEmpty()) {
             rectList.forEach(result -> {

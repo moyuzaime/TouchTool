@@ -10,7 +10,9 @@ import java.net.Socket;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -81,11 +83,33 @@ public class McpEndpoint {
         }
     }
 
-    // tools/call：任务在主线程启动，工具参数暂不映射针脚
+    // tools/call：任务在主线程启动；可选 waitMs（0–30000）等待任务结束并把 resultVariable 的值作为 structuredContent 回传
     private static Result callTool(JsonObject request, JsonElement id) {
         JsonObject params = request.has("params") && request.get("params").isJsonObject()
                 ? request.getAsJsonObject("params") : new JsonObject();
         String name = params.has("name") ? params.get("name").getAsString() : null;
+
+        // 参数校验放最前（G11）：坏参数直接 -32602，不进入任务启动流程
+        int waitMs = 0;
+        if (params.has("waitMs")) {
+            JsonElement waitElement = params.get("waitMs");
+            if (!waitElement.isJsonPrimitive() || !waitElement.getAsJsonPrimitive().isNumber()) {
+                return new Result(200, null, error(id, -32602, "invalid_params", "waitMs 必须是整数"));
+            }
+            waitMs = waitElement.getAsInt();
+            if (waitMs < 0 || waitMs > 30_000) {
+                return new Result(200, null, error(id, -32602, "invalid_params", "waitMs 必须在 0–30000 之间"));
+            }
+        }
+        String resultVariable = null;
+        if (params.has("resultVariable") && !params.get("resultVariable").isJsonNull()) {
+            JsonElement variableElement = params.get("resultVariable");
+            if (!variableElement.isJsonPrimitive() || !variableElement.getAsJsonPrimitive().isString()) {
+                return new Result(200, null, error(id, -32602, "invalid_params", "resultVariable 必须是字符串"));
+            }
+            resultVariable = variableElement.getAsString().trim();
+            if (resultVariable.isEmpty()) resultVariable = null;
+        }
 
         Task task = McpToolRegistry.find(name);
         if (task == null) {
@@ -101,19 +125,116 @@ public class McpEndpoint {
             return new Result(200, null, error(id, -32000, "service_unavailable", "无障碍服务不可用"));
         }
 
-        // runTask 必须在主线程入口调用
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> service.runTask(task, startAction));
+        if (waitMs <= 0) {
+            // runTask 必须在主线程入口调用；不等待时行为与旧版一致
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> service.runTask(task, startAction));
+            JsonObject resultBody = new JsonObject();
+            resultBody.add("content", textContents("已启动任务：" + task.getTitle() + "（id=" + task.getId() + "）"));
+            resultBody.addProperty("isError", false);
+            return new Result(200, null, result(id, resultBody));
+        }
 
-        JsonObject content = new JsonObject();
-        content.addProperty("type", "text");
-        content.addProperty("text", "已启动任务：" + task.getTitle() + "（id=" + task.getId() + "）");
-        JsonArray contents = new JsonArray();
-        contents.add(content);
+        // 等待模式（G11）：主线程拿到 runnable 后，在 HTTP 线程按 waitMs 等结束，再从 VariableSaver 读变量
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicReference<TaskRunnable> runRef = new AtomicReference<>();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                runRef.set(service.runTask(task, startAction, (top.bogey.touch_tool.service.ITaskListener) null));
+            } finally {
+                started.countDown();
+            }
+        });
+        try {
+            if (!started.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                return new Result(200, null, error(id, -32603, "internal_error", "任务启动超时"));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Result(200, null, error(id, -32603, "internal_error", "任务启动被中断"));
+        }
+
+        TaskRunnable runnable = runRef.get();
+        if (runnable == null) {
+            return new Result(200, null, error(id, -32603, "internal_error", "任务启动失败"));
+        }
+
+        boolean finished;
+        try {
+            runnable.getDoneOrStopped().get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            finished = true;
+        } catch (java.util.concurrent.TimeoutException e) {
+            finished = false;
+        } catch (Exception e) {
+            finished = true;
+        }
+
+        if (!finished) {
+            // 超时：不报错，只回「仍在运行」
+            JsonObject resultBody = new JsonObject();
+            resultBody.add("content", textContents("任务仍在运行：" + task.getTitle() + "（id=" + task.getId() + "）"));
+            resultBody.addProperty("isError", false);
+            return new Result(200, null, result(id, resultBody));
+        }
+        if (runnable.isStopped()) {
+            JsonObject resultBody = new JsonObject();
+            resultBody.add("content", textContents("任务已停止：" + task.getTitle() + "（id=" + task.getId() + "）"));
+            resultBody.addProperty("isError", false);
+            return new Result(200, null, result(id, resultBody));
+        }
 
         JsonObject resultBody = new JsonObject();
+        JsonArray contents = new JsonArray();
+        JsonObject doneText = new JsonObject();
+        doneText.addProperty("type", "text");
+        doneText.addProperty("text", "任务已完成：" + task.getTitle() + "（id=" + task.getId() + "）");
+        contents.add(doneText);
+        if (resultVariable != null) {
+            JsonObject structured = readVariableAsStructured(resultVariable);
+            contents.add(structured == null ? textContent("变量不存在：" + resultVariable) : variableText(resultVariable, structured));
+            resultBody.add("structuredContent", structured == null ? new JsonObject() : structured);
+        }
         resultBody.add("content", contents);
         resultBody.addProperty("isError", false);
         return new Result(200, null, result(id, resultBody));
+    }
+
+    // 把变量值读成 structuredContent：字段名=变量标题，值为字符串形式
+    private static JsonObject readVariableAsStructured(String variableKey) {
+        top.bogey.touch_tool.bean.save.variable.VariableSaver saver = top.bogey.touch_tool.bean.save.variable.VariableSaver.getInstance();
+        top.bogey.touch_tool.bean.task.Variable variable = saver.getVar(variableKey);
+        if (variable == null) {
+            // 也按变量名找一次
+            for (top.bogey.touch_tool.bean.task.Variable candidate : saver.getVars()) {
+                if (variableKey.equals(candidate.getTitle())) {
+                    variable = candidate;
+                    break;
+                }
+            }
+        }
+        if (variable == null) return null;
+        JsonObject structured = new JsonObject();
+        structured.addProperty(variable.getTitle(), String.valueOf(variable.getValue()));
+        return structured;
+    }
+
+    private static JsonObject textContent(String text) {
+        JsonObject content = new JsonObject();
+        content.addProperty("type", "text");
+        content.addProperty("text", text);
+        return content;
+    }
+
+    private static JsonArray textContents(String text) {
+        JsonArray contents = new JsonArray();
+        contents.add(textContent(text));
+        return contents;
+    }
+
+    private static JsonObject variableText(String name, JsonObject structured) {
+        JsonObject content = new JsonObject();
+        content.addProperty("type", "text");
+        content.addProperty("text", "变量 " + name + " = " + structured.toString());
+        return content;
     }
 
     private static JsonObject initializeResult() {

@@ -1,16 +1,21 @@
 package top.bogey.touch_tool.bean.save.setting;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -18,10 +23,17 @@ import java.util.regex.Pattern;
 
 import top.bogey.touch_tool.bean.action.ActionMap;
 
-// 设置项守卫：键名必须走 SettingKeys、两套设置布局必须同步、分组枚举必须与数组逐位对应
+// 设置项守卫：键名必须走 SettingKeys 的 SettingDef 声明表、两套设置布局必须同步、分组枚举必须与数组逐位对应
 public class SettingGuardTest {
-    private static final Pattern KEY_CONSTANT = Pattern.compile("String (\\w+) = \"([^\"]+)\"");
+    // SettingKeys 里每个 def 的声明（字段名在前、键名在后）
+    private static final Pattern KEY_CONSTANT = Pattern.compile("(\\w+) = new SettingDef<>\\(\\s*\"([^\"]+)\"");
     private static final Pattern KEY_REFERENCE = Pattern.compile("SettingKeys\\.(\\w+)");
+    // SettingSaver 里按 def 的构造：泛型 <> 内允许任意字符（如 SettingSave<Point>）
+    private static final Pattern DEF_CONSTRUCTION = Pattern.compile(
+            "new (?:SettingSave<[^)]*>|AppRunTimes|AppHideActivityBackground|AppKeepAliveService|PermissionExactAlarm|DynamicColorOption|DynamicColor|NightMode)\\(\\s*SettingKeys\\.(\\w+)\\s*\\)");
+    // 构造还带第二参数的形式（默认值没有收敛到 def 才会出现）
+    private static final Pattern DEF_WITH_VALUE = Pattern.compile(
+            "new (?:SettingSave<[^)]*>|AppRunTimes|AppHideActivityBackground|AppKeepAliveService|PermissionExactAlarm|DynamicColorOption|DynamicColor|NightMode)\\(\\s*SettingKeys\\.\\w+\\s*,");
     private static final Pattern RAW_KEY = Pattern.compile("new \\w+(?:<>)?\\(\\s*\"[A-Z0-9_]+\"");
     private static final Pattern ID_ATTRIBUTE = Pattern.compile("android:id=\"@\\+id/(\\w+)\"");
     private static final Pattern ARRAY_ITEMS = Pattern.compile("<item>([^<]*)</item>");
@@ -88,6 +100,67 @@ public class SettingGuardTest {
         int count = countArrayItems(arrays, "action_group");
         assertEquals("ActionMap.ActionGroupType 数量与 R.array.action_group 不一致",
                 ActionMap.ActionGroupType.values().length, count);
+    }
+
+    // 反射 SettingKeys：每个 public static 字段都是非空 SettingDef，键名与字段名一致、分类与默认值非空。
+    // SettingKeys 是纯 Java 类（标题资源与 Color.BLACK 都是编译期常量、不触碰 R/Color，Point 默认值靠单测桩返回默认值），
+    // 反射初始化绝不会加载 SettingSave（其 MMKV 静态字段是 native 的，JVM 里不能初始化）
+    @Test
+    public void settingDefsAreComplete() throws Exception {
+        Class<?> clazz = Class.forName("top.bogey.touch_tool.bean.save.setting.SettingKeys");
+        Field[] fields = clazz.getDeclaredFields();
+        int count = 0;
+        for (Field field : fields) {
+            if (!Modifier.isPublic(field.getModifiers()) || !Modifier.isStatic(field.getModifiers())) continue;
+            count++;
+            Object value = field.get(null);
+            assertNotNull("字段值不是 SettingDef：" + field.getName(), value);
+            assertTrue("字段类型不是 SettingDef：" + field.getName(), value instanceof SettingDef);
+            SettingDef<?> def = (SettingDef<?>) value;
+            assertEquals("def.getKey() 与字段名不一致：" + field.getName(), field.getName(), def.getKey());
+            assertTrue("分类为空：" + field.getName(), def.getCategory() != null && !def.getCategory().isEmpty());
+            assertNotNull("默认值为空：" + field.getName(), def.getDefaultValue());
+        }
+        assertTrue("SettingKeys 没有声明任何 def", count > 0);
+    }
+
+    // 源码级核对：SettingSaver 里每个 def 恰好被构造一次，且构造不再带第二参数（默认值单一事实源在 SettingKeys）
+    @Test
+    public void settingDefsAllConstructedOnce() throws Exception {
+        String saver = read("src/main/java/top/bogey/touch_tool/bean/save/setting/SettingSaver.java");
+
+        // 反射 SettingKeys 取字段集合（只读字段名，不读取字段值）
+        Class<?> clazz = Class.forName("top.bogey.touch_tool.bean.save.setting.SettingKeys", false, getClass().getClassLoader());
+        Set<String> declared = new LinkedHashSet<>();
+        for (Field field : clazz.getDeclaredFields()) {
+            if (Modifier.isPublic(field.getModifiers()) && Modifier.isStatic(field.getModifiers())) declared.add(field.getName());
+        }
+        assertTrue("SettingKeys 没有声明任何键", declared.size() > 0);
+
+        Map<String, Integer> constructed = new LinkedHashMap<>();
+        Matcher constructionMatcher = DEF_CONSTRUCTION.matcher(saver);
+        while (constructionMatcher.find()) {
+            constructed.merge(constructionMatcher.group(1), 1, Integer::sum);
+        }
+        assertTrue("SettingSaver 没有按 def 构造任何设置项", constructed.size() > 0);
+
+        Set<String> missing = new TreeSet<>(declared);
+        missing.removeAll(constructed.keySet());
+        Set<String> unknown = new TreeSet<>(constructed.keySet());
+        unknown.removeAll(declared);
+        Set<String> duplicated = new TreeSet<>();
+        for (Map.Entry<String, Integer> entry : constructed.entrySet()) {
+            if (entry.getValue() != 1) duplicated.add(entry.getKey() + "(" + entry.getValue() + "次)");
+        }
+
+        assertTrue("声明了但 SettingSaver 未构造的 def：" + missing, missing.isEmpty());
+        assertTrue("SettingSaver 构造了未声明的 def：" + unknown, unknown.isEmpty());
+        assertTrue("被重复构造的 def：" + duplicated, duplicated.isEmpty());
+
+        Matcher withValueMatcher = DEF_WITH_VALUE.matcher(saver);
+        boolean hasWithValue = withValueMatcher.find();
+        String sample = hasWithValue ? "，如 " + withValueMatcher.group(0) : "";
+        assertTrue("构造还带第二参数（默认值没有收敛到 def）" + sample, !hasWithValue);
     }
 
     private static Set<String> ids(String layout) {

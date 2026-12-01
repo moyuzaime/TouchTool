@@ -76,6 +76,7 @@ import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
+import top.bogey.touch_tool.bean.action.start.CronTriggerAction;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -101,6 +102,8 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
+import top.bogey.touch_tool.utils.theme.ThemeScheduler;
+import top.bogey.touch_tool.utils.timing.TimedTask;
 
 @SuppressLint("AccessibilityPolicy")
 public class MainAccessibilityService extends AccessibilityService {
@@ -117,6 +120,9 @@ public class MainAccessibilityService extends AccessibilityService {
 
     private SystemEventReceiver systemEventReceiver;
     private final TaskInfoSummary taskInfoSummary = TaskInfoSummary.getInstance();
+    // 无障碍事件上总线的节流器（G8）：每类事件最小间隔 100ms，窗口内容变化最多 10 次/秒
+    private final top.bogey.touch_tool.utils.tree.EventThrottle a11yEventThrottle =
+            new top.bogey.touch_tool.utils.tree.EventThrottle(100);
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -137,6 +143,10 @@ public class MainAccessibilityService extends AccessibilityService {
         String className = event.getClassName() == null ? null : event.getClassName().toString();
 
         int eventType = event.getEventType();
+        // 事件驱动等待（G8）：按类型节流后上总线，洪泛的窗口内容变化最多 10 次/秒
+        if (a11yEventThrottle.allow(eventType)) {
+            EventBus.emit(EventBus.EVENT_A11Y_EVENT, eventType, packageName, event.getEventTime());
+        }
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (packageName == null || className == null) return;
             if (packageName.isEmpty() || className.isEmpty()) return;
@@ -243,6 +253,7 @@ public class MainAccessibilityService extends AccessibilityService {
         super.onCreate();
         try {
             MainApplication.getInstance().setService(this);
+            ensureRegistryObserver();
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "onCreate 异常", e);
         }
@@ -293,8 +304,11 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllHttp();
             resetAllCountdown();
             resetAllSunriseSunset();
+            resetAllCron();
             resetAllMonitor();
             resetAllLogcat();
+            // 智能主题（C11）：服务重启后重新取色/重排时段
+            ThemeScheduler.apply();
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -313,6 +327,8 @@ public class MainAccessibilityService extends AccessibilityService {
             cancelAllBroadcast();
             cancelAllCountdown();
             cancelAllSunriseSunset();
+            cancelAllCron();
+            ThemeScheduler.cancelPeriod();
             destroyTTS();
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());
@@ -341,8 +357,29 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 任务 ----------------------------------------------------------------------------- start
-    private final Set<TaskRunnable> tasks = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    // 运行中任务登记在 TaskExecutionRegistry（C6）：停止/查询/快照统一走注册表
     private final Set<ITaskListener> listeners = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    // 注册表观察者只挂一次：任务停止/结束时刷新手动执行悬浮窗的运行状态
+    private static volatile boolean registryObserverRegistered = false;
+
+    private static void ensureRegistryObserver() {
+        if (registryObserverRegistered) return;
+        synchronized (MainAccessibilityService.class) {
+            if (registryObserverRegistered) return;
+            registryObserverRegistered = true;
+            TaskExecutionRegistry.addObserver(new ITaskExeObserver() {
+                @Override
+                public void onStop(TaskExecutionRegistry.TaskExecution execution) {
+                    PlayFloatView.refreshRunningState();
+                }
+
+                @Override
+                public void onFinish(TaskExecutionRegistry.TaskExecution execution) {
+                    PlayFloatView.refreshRunningState();
+                }
+            });
+        }
+    }
 
     public void addListener(ITaskListener listener) {
         listeners.add(listener);
@@ -411,7 +448,7 @@ public class MainAccessibilityService extends AccessibilityService {
             @Override
             public void onFinish(TaskRunnable runnable) {
                 try {
-                    tasks.remove(runnable);
+                    TaskExecutionRegistry.unregister(runnable.getRunId());
                 } catch (Throwable e) {
                     AppLog.e("任务", "onFinish 回调异常", e);
                 }
@@ -422,10 +459,11 @@ public class MainAccessibilityService extends AccessibilityService {
         if (startAction.getRestartType() == StartAction.RestartType.RESTART) {
             TaskRunnable taskRunnable = getTaskRunnable(task.getId(), startAction.getId());
             if (taskRunnable != null) {
-                taskRunnable.stop();
+                stopRunnable(taskRunnable);
             }
         }
-        tasks.add(runnable);
+        TaskExecutionRegistry.register(runnable, parent == null
+                ? startAction.getType().name() : startAction.getType().name() + "（分支）");
 
         listeners.stream().filter(Objects::nonNull).forEach(runnable::addListener);
         Future<?> future;
@@ -434,7 +472,7 @@ public class MainAccessibilityService extends AccessibilityService {
         } catch (RejectedExecutionException e) {
             // 线程池容量已满，任务没有真正提交，也就永远不会触发 onFinish，
             // 必须立刻从运行列表里移除，否则会被当成运行中的任务
-            tasks.remove(runnable);
+            TaskExecutionRegistry.unregister(runnable.getRunId());
             // 已经占用的分支名额也要还回去，否则这个任务运行会一直少一个名额
             if (parent != null) BranchLimiter.release(runnable.getRoot());
             AppLog.e("线程", "runTask: 线程池已满，任务未能提交", e);
@@ -462,6 +500,8 @@ public class MainAccessibilityService extends AccessibilityService {
             // 分支建立前父运行可能已经处于暂停状态，这段窗口里要让分支也停住
             if (parent.isForcePaused()) runnable.forcePause();
         }
+        // 任务生命周期事件（G4）：提交成功后才发「开始」，被拒绝的运行不会误报
+        EventBus.emit(EventBus.EVENT_TASK_STARTED, task.getId(), runnable.getRunId());
         return runnable;
     }
 
@@ -478,8 +518,9 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     public TaskRunnable getTaskRunnable(String taskId, String actionId) {
-        for (TaskRunnable runnable : tasks) {
-            if (runnable.isInterrupt()) continue;
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            TaskRunnable runnable = execution.getRunnable();
+            if (runnable == null || runnable.isInterrupt()) continue;
 
             Task startTask = runnable.getStartTask();
             if (taskId.equals(startTask.getId())) {
@@ -499,39 +540,56 @@ public class MainAccessibilityService extends AccessibilityService {
     public List<TaskRunnable> getRunningTask() {
         // 任务中断后要等线程跑完 onFinish 才会从列表移除，
         // 这段窗口里已停止的任务不能算运行中，过滤掉才与 isTaskRunning 的判断一致
-        List<TaskRunnable> runningTasks = new ArrayList<>(tasks);
-        runningTasks.removeIf(TaskRunnable::isInterrupt);
+        List<TaskRunnable> runningTasks = new ArrayList<>();
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            TaskRunnable runnable = execution.getRunnable();
+            if (runnable == null || runnable.isInterrupt()) continue;
+            runningTasks.add(runnable);
+        }
         return runningTasks;
     }
 
     private void cleanInterruptTask() {
-        tasks.removeIf(TaskRunnable::isInterrupt);
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            TaskRunnable runnable = execution.getRunnable();
+            if (runnable != null && runnable.isInterrupt()) {
+                TaskExecutionRegistry.unregister(execution.getRunId());
+            }
+        }
+    }
+
+    // 统一停止入口（C6）：先标记 STOPPING 通知观察者，再真正停运行
+    private void stopRunnable(TaskRunnable runnable) {
+        if (runnable == null || runnable.isInterrupt()) return;
+        TaskExecutionRegistry.markStopping(runnable.getRunId());
+        runnable.stop();
     }
 
     public void stopTask(Task task) {
         if (task == null) return;
-        for (TaskRunnable runnable : tasks) {
-            if (runnable.isInterrupt()) continue;
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            TaskRunnable runnable = execution.getRunnable();
+            if (runnable == null || runnable.isInterrupt()) continue;
 
             Task startTask = runnable.getStartTask();
             if (task.equals(startTask)) {
-                runnable.stop();
+                stopRunnable(runnable);
             }
         }
     }
 
     public void stopAllTask() {
-        for (TaskRunnable runnable : tasks) {
-            if (runnable.isInterrupt()) continue;
-            runnable.stop();
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            stopRunnable(execution.getRunnable());
         }
     }
 
     public void stopAllTask(Task excludeTask, StartAction excludeAction) {
-        for (TaskRunnable runnable : tasks) {
-            if (runnable.isInterrupt()) continue;
+        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
+            TaskRunnable runnable = execution.getRunnable();
+            if (runnable == null || runnable.isInterrupt()) continue;
             if (runnable.getStartTask().equals(excludeTask) && runnable.getStartAction().equals(excludeAction)) continue;
-            runnable.stop();
+            stopRunnable(runnable);
         }
     }
     // 任务 ----------------------------------------------------------------------------- end
@@ -583,37 +641,18 @@ public class MainAccessibilityService extends AccessibilityService {
 
     public void cancelAlarm(Task task, TimeStartAction timeStartAction) {
         if (task == null || timeStartAction == null) return;
-        PendingIntent intent = getAlarmPendingIntent(task.getId(), timeStartAction.getId());
-        if (intent == null) return;
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        manager.cancel(intent);
+        ScheduleManager.cancel(this, task.getId() + timeStartAction.getId());
     }
 
     public void cancelAlarm() {
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pendingIntent = getAlarmPendingIntent();
-        if (pendingIntent != null) manager.cancel(pendingIntent);
+        ScheduleManager.cancel(this, INTENT_KEY_AUTO_BACKUP);
     }
 
     public void addAlarm(Uri uri, long periodic) {
         if (uri == null) return;
         if (periodic <= 0) return;
 
-        PendingIntent pendingIntent = getAlarmPendingIntent(uri);
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        long nextStartTime = System.currentTimeMillis() + periodic;
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (manager.canScheduleExactAlarms()) {
-                AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-                manager.setAlarmClock(clockInfo, pendingIntent);
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStartTime, pendingIntent);
-            }
-        } else {
-            AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-            manager.setAlarmClock(clockInfo, pendingIntent);
-        }
+        ScheduleManager.schedule(this, INTENT_KEY_DELETE_URI + ":" + uri, getAlarmPendingIntent(uri), System.currentTimeMillis() + periodic);
     }
 
     public void addAlarm() {
@@ -622,8 +661,6 @@ public class MainAccessibilityService extends AccessibilityService {
             return;
         }
 
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        PendingIntent pendingIntent = getAlarmPendingIntent();
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(System.currentTimeMillis());
         calendar.set(Calendar.HOUR_OF_DAY, 0);
@@ -632,18 +669,7 @@ public class MainAccessibilityService extends AccessibilityService {
         calendar.set(Calendar.MILLISECOND, 0);
         calendar.add(Calendar.DAY_OF_MONTH, 1);
 
-        long nextStartTime = calendar.getTimeInMillis();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (manager.canScheduleExactAlarms()) {
-                AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-                manager.setAlarmClock(clockInfo, pendingIntent);
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStartTime, pendingIntent);
-            }
-        } else {
-            AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-            manager.setAlarmClock(clockInfo, pendingIntent);
-        }
+        ScheduleManager.schedule(this, INTENT_KEY_AUTO_BACKUP, getAlarmPendingIntent(), calendar.getTimeInMillis());
     }
 
     public void addAlarm(Task task, TimeStartAction timeStartAction) {
@@ -651,9 +677,6 @@ public class MainAccessibilityService extends AccessibilityService {
         if (!timeStartAction.isEnable()) return;
         if (!isEnabled()) return;
         if (!SettingSaver.PERMISSION_EXACT_ALARM.get()) return;
-
-        PendingIntent pendingIntent = getAlarmPendingIntent(task.getId(), timeStartAction.getId());
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
 
         long timeMillis = System.currentTimeMillis();
         long startTime = timeStartAction.getStartTime();
@@ -675,17 +698,7 @@ public class MainAccessibilityService extends AccessibilityService {
         }
         if (nextStartTime < timeMillis) return;
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (manager.canScheduleExactAlarms()) {
-                AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-                manager.setAlarmClock(clockInfo, pendingIntent);
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStartTime, pendingIntent);
-            }
-        } else {
-            AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-            manager.setAlarmClock(clockInfo, pendingIntent);
-        }
+        ScheduleManager.schedule(this, task.getId() + timeStartAction.getId(), getAlarmPendingIntent(task.getId(), timeStartAction.getId()), nextStartTime);
         if (timeStartAction.isShowTimeLog()) {
             String timeTips = getString(R.string.time_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
             LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
@@ -732,26 +745,11 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 通用排程：与定时动作共用 doAction 广播路由（taskId+actionId 定位任务与动作）
     private void scheduleAlarm(String taskId, String actionId, long nextStartTime) {
-        PendingIntent pendingIntent = getAlarmPendingIntent(taskId, actionId);
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (manager.canScheduleExactAlarms()) {
-                AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-                manager.setAlarmClock(clockInfo, pendingIntent);
-            } else {
-                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStartTime, pendingIntent);
-            }
-        } else {
-            AlarmManager.AlarmClockInfo clockInfo = new AlarmManager.AlarmClockInfo(nextStartTime, null);
-            manager.setAlarmClock(clockInfo, pendingIntent);
-        }
+        ScheduleManager.schedule(this, taskId + actionId, getAlarmPendingIntent(taskId, actionId), nextStartTime);
     }
 
     private void cancelScheduleAlarm(String taskId, String actionId) {
-        PendingIntent intent = getAlarmPendingIntent(taskId, actionId);
-        if (intent == null) return;
-        AlarmManager manager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        manager.cancel(intent);
+        ScheduleManager.cancel(this, taskId + actionId);
     }
 
     // 倒计时：一次性，到点执行后不自动循环
@@ -918,6 +916,100 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 倒计时与日出日落 ----------------------------------------------------------------------------- end
+
+    // cron 触发（C7） ----------------------------------------------------------------------------- start
+
+    // 错过补一次的判定窗口：上次触发时间早于「现在 - 1 分钟」才补，避免补执行后的重排连续补
+    private final static long MISS_CATCH_UP_THRESHOLD_MS = 60_000;
+
+    // 与倒计时/日出日落共用 alarm 链：到点执行后在 doAction 里自动重排下一次
+    public void resetAllCron() {
+        for (Task task : TaskSaver.getInstance().getTasks(CronTriggerAction.class)) {
+            for (Action action : task.getActions(CronTriggerAction.class)) {
+                CronTriggerAction cronTriggerAction = (CronTriggerAction) action;
+                cancelAlarm(task, cronTriggerAction);
+                if (cronTriggerAction.isEnable()) {
+                    addAlarm(task, cronTriggerAction);
+                }
+            }
+        }
+    }
+
+    public void cancelAllCron() {
+        for (Task task : TaskSaver.getInstance().getTasks(CronTriggerAction.class)) {
+            for (Action action : task.getActions(CronTriggerAction.class)) {
+                cancelAlarm(task, (CronTriggerAction) action);
+            }
+        }
+    }
+
+    public void cancelAlarm(Task task, CronTriggerAction cronTriggerAction) {
+        if (task == null || cronTriggerAction == null) return;
+        cancelScheduleAlarm(task.getId(), cronTriggerAction.getId());
+    }
+
+    public void addAlarm(Task task, CronTriggerAction cronTriggerAction) {
+        if (task == null || cronTriggerAction == null) return;
+        if (!cronTriggerAction.isEnable()) return;
+        if (!isEnabled()) return;
+        if (!SettingSaver.PERMISSION_EXACT_ALARM.get()) return;
+
+        TimedTask timedTask = cronTriggerAction.buildTimedTask();
+        if (!timedTask.isValid()) {
+            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(getString(R.string.cron_trigger_action_invalid))), true);
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        long next = timedTask.nextFireAt(now);
+        // 错过只补一次：用「上次真实触发后的第一次期望时间」判定，重启后未到下一次触发点不误补
+        String key = task.getId() + cronTriggerAction.getId();
+        long lastFire = ScheduleManager.getLastFire(key);
+        if (cronTriggerAction.getMissPolicy() == TimedTask.MissPolicy.CATCH_UP
+                && timedTask.missedSince(lastFire, now, MISS_CATCH_UP_THRESHOLD_MS)) {
+            next = now + 1000;
+        }
+        if (next <= now) return;
+
+        cronTriggerAction.setNextFireAt(next);
+        scheduleAlarm(task.getId(), cronTriggerAction.getId(), next);
+
+        String timeTips = getString(R.string.cron_trigger_action_set_tips, AppUtil.formatDateTime(this, next, false, true));
+        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
+    }
+
+    public void replaceCron(Task task) {
+        if (task == null) return;
+        Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
+        List<Action> actions = task.getActions(CronTriggerAction.class);
+
+        if (originTask != null) {
+            originTask.getActions(CronTriggerAction.class).forEach(startAction -> {
+                CronTriggerAction cronTriggerAction = (CronTriggerAction) startAction;
+                if (!cronTriggerAction.isEnable()) return;
+                boolean isExist = false;
+                for (Action action : actions) {
+                    if (action.getId().equals(cronTriggerAction.getId())) {
+                        isExist = true;
+                        break;
+                    }
+                }
+                if (!isExist) cancelAlarm(task, cronTriggerAction);
+            });
+        }
+
+        actions.forEach(startAction -> {
+            CronTriggerAction cronTriggerAction = (CronTriggerAction) startAction;
+            if (cronTriggerAction.isEnable()) {
+                addAlarm(task, cronTriggerAction);
+            } else {
+                cancelAlarm(task, cronTriggerAction);
+            }
+        });
+    }
+
+    // cron 触发 ----------------------------------------------------------------------------- end
 
     // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- start
 

@@ -25,10 +25,14 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.HttpUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
 public class HttpRequestAction extends ExecuteAction implements SyncAction {
+    // 大响应自动落盘阈值（G1）：未填保存路径且响应超过 1MB 时自动写缓存目录，避免整块进内存
+    private final static long AUTO_SAVE_THRESHOLD = 1024 * 1024;
+
     private final transient Pin methodPin = new Pin(new PinSingleSelect(R.array.http_method), R.string.http_request_action_method);
     private final transient Pin urlPin = new Pin(new PinSingleLineString(), R.string.http_request_action_url);
     private final transient Pin bodyPin = new Pin(new PinString(), R.string.http_request_action_body);
@@ -97,6 +101,14 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         }
 
         boolean toFile = savePath != null && !savePath.isEmpty();
+        // 未填保存路径时给自动落盘准备目标文件（响应超阈值才真正写入，小响应仍走文本）
+        File autoSaveFile = null;
+        if (!toFile) {
+            File cacheDir = new File(MainApplication.getInstance().getCacheDir(), AppUtil.DOCUMENT_DIR_NAME);
+            if (!cacheDir.exists()) cacheDir.mkdirs();
+            autoSaveFile = new File(cacheDir, "http_download_" + System.currentTimeMillis());
+        }
+        File finalAutoSaveFile = autoSaveFile;
         AtomicReference<HttpUtil.HttpResponse> resultRef = new AtomicReference<>();
         AtomicBoolean pause = new AtomicBoolean(true);
         // 后台线程执行请求，避免阻塞任务线程
@@ -105,7 +117,8 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
                 // 响应体直接落盘，大文件不进内存
                 resultRef.set(HttpUtil.downloadToFile(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(), ignoreSsl.getValue(), followRedirect.getValue(), new File(savePath)));
             } else {
-                resultRef.set(HttpUtil.request(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(), ignoreSsl.getValue(), followRedirect.getValue(), files));
+                // G1：小响应走文本，超过 1MB 自动流式落盘到缓存目录
+                resultRef.set(HttpUtil.requestWithAutoSave(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(), ignoreSsl.getValue(), followRedirect.getValue(), files, AUTO_SAVE_THRESHOLD, finalAutoSaveFile));
             }
             pause.set(false);
             runnable.resume();
@@ -126,7 +139,12 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         respHeader.clear();
         response.headers.forEach((k, v) -> respHeader.put(new PinString(k), new PinString(v)));
         respBodyPin.getValue(PinString.class).setValue(response.body);
-        if (toFile && response.error == null) savedFilePin.getValue(PinString.class).setValue(savePath);
+        if (toFile && response.error == null) {
+            savedFilePin.getValue(PinString.class).setValue(savePath);
+        } else if (response.savedFilePath != null) {
+            // G1：自动落盘时同样输出「已保存文件」，响应体为「已保存到 …（N 字节）」摘要
+            savedFilePin.getValue(PinString.class).setValue(response.savedFilePath);
+        }
 
         // 有异常时记录错误信息，成功时记录状态码
         if (response.error != null && !response.error.isEmpty()) {

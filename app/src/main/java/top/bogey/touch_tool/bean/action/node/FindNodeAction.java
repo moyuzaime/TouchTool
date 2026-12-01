@@ -19,6 +19,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinNode;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
@@ -68,6 +69,8 @@ public class FindNodeAction extends FindExecuteAction {
     private final transient Pin filterChildCountPin = new ComboShowablePin(new PinInteger(0), R.string.find_node_filter_child_count, false, false, true);
     private final transient Pin searchOrderPin = new ComboShowablePin(new PinSingleSelect(R.array.node_search_order), R.string.find_node_filter_order, false, false, true);
     private final transient Pin maxCountPin = new ComboShowablePin(new PinInteger(NodeSearchUtil.DEFAULT_LIMIT), R.string.find_node_filter_limit, false, false, true);
+    // 附加条件列表（G7）：每行一个「类型=参数」，与固定针脚 AND 合并
+    private final transient Pin filterListPin = new ComboShowablePin(new PinNodeFilterList(), R.string.find_node_filter_list, false, false, true);
     // 先滚动查找（B7）：找不到时按方向滚动容器，每滚一次再搜一遍
     private final transient Pin scrollFindPin = new ComboShowablePin(new PinBoolean(false), R.string.find_node_scroll_find, false, false, true);
     private final transient Pin scrollDirectionPin = new ComboShowablePin(new PinSingleSelect(R.array.scroll_direction), R.string.find_node_scroll_direction, false, false, true);
@@ -77,7 +80,7 @@ public class FindNodeAction extends FindExecuteAction {
         super(ActionType.FIND_NODE);
         reAddPins(typePin, pathPin, fullPathPin, textPin, idPin, classPin, descPin, areaPin, pathTextPin, pointPin, nodePin, nodesPin,
                 filterTextPin, filterDescPin, filterIdPin, filterClassPin, filterFlagsPin, filterDepthMinPin, filterDepthMaxPin,
-                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin);
+                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin, filterListPin);
         initFlagSelection();
     }
 
@@ -85,7 +88,7 @@ public class FindNodeAction extends FindExecuteAction {
         super(jsonObject);
         reAddPins(typePin, pathPin, fullPathPin, textPin, idPin, classPin, descPin, areaPin, pathTextPin, pointPin, nodePin, nodesPin,
                 filterTextPin, filterDescPin, filterIdPin, filterClassPin, filterFlagsPin, filterDepthMinPin, filterDepthMaxPin,
-                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin);
+                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin, filterListPin);
         initFlagSelection();
     }
 
@@ -205,12 +208,16 @@ public class FindNodeAction extends FindExecuteAction {
             if (object instanceof PinNumber<?> number) flags.add(number.intValue());
         }
 
+        // 附加条件列表：连线进来的值可能是普通 PinList，类型不符时整体忽略
+        PinNodeFilterList filterList = getPinValue(runnable, filterListPin) instanceof PinNodeFilterList nodeFilterList ? nodeFilterList : null;
+
         NodeFilter filter = NodeFilters.and(
                 NodeFilters.text(textPattern),
                 NodeFilters.desc(descPattern),
                 NodeFilters.id(idPattern),
                 NodeFilters.clazz(classPattern),
                 NodeFilters.area(area.getValue()),
+                NodeFilters.fromList(filterList),
                 NodeFilters.flags(flags),
                 NodeFilters.depth(depthMin.intValue(), depthMax.intValue()),
                 NodeFilters.minChildCount(childCount.intValue())

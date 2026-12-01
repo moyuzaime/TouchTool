@@ -19,3 +19,11 @@ tasks.register<Exec>("recordDocs") {
     workingDir = rootDir
     commandLine("python", "tools/docs/docgen.py", "--record-sync")
 }
+
+// 按 doc_data.json + 模板重新生成 CHANGES.zh.md（G5）
+tasks.register<Exec>("generateDocs") {
+    group = "documentation"
+    description = "按模板与数据重新生成 CHANGES.zh.md"
+    workingDir = rootDir
+    commandLine("python", "tools/docs/docgen.py", "--generate")
+}

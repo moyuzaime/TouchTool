@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.utils.event.EventBus;
 
 // 传感器等待：按等待键登记一次监听，条件满足后置位；卡片轮询取值，用完必须注销
 public class SensorWaitManager {
@@ -46,6 +47,7 @@ public class SensorWaitManager {
     // 一次等待：类型、精度档、阈值，以及到达后的采样值
     public static class Waiter {
         private final String key;
+        private final int typeIndex;
         private final float threshold;
         private final SensorManager manager;
         private SensorEventListener listener;
@@ -57,9 +59,10 @@ public class SensorWaitManager {
         private volatile long timestamp = 0;
         private volatile String error;
 
-        Waiter(String key, SensorManager manager, float threshold) {
+        Waiter(String key, SensorManager manager, int typeIndex, float threshold) {
             this.key = key;
             this.manager = manager;
+            this.typeIndex = typeIndex;
             this.threshold = threshold;
         }
 
@@ -102,7 +105,7 @@ public class SensorWaitManager {
             manager = (SensorManager) MainApplication.getInstance().getSystemService(Context.SENSOR_SERVICE);
         } catch (Exception ignored) {
         }
-        Waiter waiter = new Waiter(key, manager, threshold);
+        Waiter waiter = new Waiter(key, manager, typeIndex, threshold);
         if (manager == null) {
             waiter.error = "传感器服务不可用";
             return waiter;
@@ -127,6 +130,9 @@ public class SensorWaitManager {
                 if (waiter.matches(eventValues)) {
                     waiter.values = eventValues.clone();
                     waiter.arrived = true;
+                    // 传感器事件上总线（G6）：等待器本身仍走直接置位快路径，
+                    // 总线供其它订阅者（多等待者解耦、未来按谓词过滤）复用
+                    EventBus.emit(EventBus.EVENT_SENSOR_CHANGED, waiter.typeIndex, eventValues.clone(), event.accuracy);
                 }
             }
 

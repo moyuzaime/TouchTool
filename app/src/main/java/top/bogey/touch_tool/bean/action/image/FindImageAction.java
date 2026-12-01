@@ -46,17 +46,19 @@ public class FindImageAction extends FindExecuteAction {
     private final transient Pin resultSimilarityPin = new Pin(new PinInteger(), R.string.find_image_action_result_similarity, true);
     // 金字塔加速（B10）：低分辨率粗搜候选后回原分辨率精化，坐标仍是像素级
     private final transient Pin pyramidPin = new Pin(new PinBoolean(false), R.string.image_action_pyramid, false, false, true);
+    // 金字塔层数档位（G9）：0 表示沿用开关自动档（开启=4 层），1–4 按给定层数；追加在末尾不抢占旧针脚
+    private final transient Pin pyramidLevelPin = new Pin(new PinInteger(0), R.string.image_action_pyramid_level, false, false, true);
 
     public FindImageAction() {
         super(ActionType.FIND_IMAGE);
         intervalPin.getValue(PinInteger.class).setValue(200);
-        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areaPin, resultSimilarityPin, pyramidPin);
+        addPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areaPin, resultSimilarityPin, pyramidPin, pyramidLevelPin);
         initScaleSelection();
     }
 
     public FindImageAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areaPin, resultSimilarityPin, pyramidPin);
+        reAddPins(sourcePin, templatePin, similarityPin, scalePin, scalesPin, cannyPin, areaPin, resultSimilarityPin, pyramidPin, pyramidLevelPin);
         initScaleSelection();
     }
 
@@ -89,9 +91,11 @@ public class FindImageAction extends FindExecuteAction {
 
         ImageMatchUtil.MatchScale matchScale = ImageMatchUtil.resolve(scale, scales);
         PinBoolean pyramid = getPinValue(runnable, pyramidPin);
-        // 金字塔模式只在开启时走，旧任务默认行为不变
-        MatchResult matchResult = pyramid.getValue()
-                ? DisplayUtil.matchTemplateResultPyramid(bitmap, template.getImage(), null, similarity.intValue(), matchScale.scales(), canny.getValue(), PYRAMID_LEVEL)
+        PinInteger pyramidLevel = getPinValue(runnable, pyramidLevelPin);
+        // 金字塔层数：0 且开关为真按自动 4 层；显式 1–4 直接按层数走（越界收敛到 0–4）
+        int maxLevel = ImageMatchUtil.resolvePyramidLevel(pyramid.getValue(), pyramidLevel.intValue(), PYRAMID_LEVEL, PYRAMID_LEVEL);
+        MatchResult matchResult = maxLevel > 0
+                ? DisplayUtil.matchTemplateResultPyramid(bitmap, template.getImage(), null, similarity.intValue(), matchScale.scales(), canny.getValue(), maxLevel)
                 : DisplayUtil.matchTemplateResult(bitmap, template.getImage(), null, similarity.intValue(), matchScale.downsample(), matchScale.scales(), canny.getValue());
         if (matchResult == null) {
             return false;

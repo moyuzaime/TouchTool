@@ -324,6 +324,7 @@ public class TaskSaver {
             service.replaceHttp(task);
             service.replaceCountdown(task);
             service.replaceSunriseSunset(task);
+            service.replaceCron(task);
             service.replaceMonitor(task);
             service.replaceLogcat(task);
         }
@@ -345,6 +346,7 @@ public class TaskSaver {
             service.replaceHttp(task);
             service.replaceCountdown(task);
             service.replaceSunriseSunset(task);
+            service.replaceCron(task);
             service.replaceMonitor(task);
             service.replaceLogcat(task);
         }

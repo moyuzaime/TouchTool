@@ -71,6 +71,7 @@ import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.SwitchAction;
 import top.bogey.touch_tool.bean.action.logic.WaitConditionAction;
 import top.bogey.touch_tool.bean.action.logic.WaitNodeAction;
+import top.bogey.touch_tool.bean.action.logic.ScriptAction;
 import top.bogey.touch_tool.bean.action.logic.WhileLoopAction;
 import top.bogey.touch_tool.bean.action.map.MakeMapAction;
 import top.bogey.touch_tool.bean.action.map.MapAppendAction;
@@ -159,11 +160,13 @@ import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
+import top.bogey.touch_tool.bean.action.start.CronTriggerAction;
 import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
 import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
 import top.bogey.touch_tool.bean.action.string.ParseJsonAction;
 import top.bogey.touch_tool.bean.action.string.ReadScreenTextAction;
+import top.bogey.touch_tool.bean.action.system.SpeechRecognizeAction;
 import top.bogey.touch_tool.bean.action.string.StringAppendAction;
 import top.bogey.touch_tool.bean.action.string.StringDecodeAction;
 import top.bogey.touch_tool.bean.action.string.StringEncodeAction;
@@ -268,6 +271,7 @@ public class ActionInfo {
     private final static ActionInfo MEDIA_BUTTON_START_INFO = new ActionInfo(ActionType.MEDIA_BUTTON_START, MediaButtonStartAction.class, R.drawable.icon_play_arrow, R.string.media_button_start_action, R.string.media_button_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo APPLICATION_INSTALLED_START_INFO = new ActionInfo(ActionType.APPLICATION_INSTALLED_START, ApplicationInstalledStartAction.class, R.drawable.icon_apps, R.string.application_installed_start_action, R.string.application_installed_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo LOGCAT_START_INFO = new ActionInfo(ActionType.LOGCAT_START, LogcatStartAction.class, R.drawable.icon_terminal, R.string.logcat_start_action, R.string.logcat_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo CRON_TRIGGER_INFO = new ActionInfo(ActionType.CRON_TRIGGER, CronTriggerAction.class, R.drawable.icon_schedule, R.string.cron_trigger_action, R.string.cron_trigger_action_desc, 0, NormalActionCard.class);
 
     // 自定义动作
     private final static ActionInfo CUSTOM_START_INFO = new ActionInfo(ActionType.CUSTOM_START, CustomStartAction.class, R.drawable.icon_output, R.string.custom_start_action, R.string.custom_start_action_desc, 0, CustomActionCard.class);
@@ -286,6 +290,7 @@ public class ActionInfo {
     private final static ActionInfo IF_LOGIC_INFO = new ActionInfo(ActionType.IF_LOGIC, IfConditionAction.class, R.drawable.icon_graph_1, R.string.if_action, R.string.if_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_IF_LOGIC_INFO = new ActionInfo(ActionType.WAIT_IF_LOGIC, WaitConditionAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_if_action, R.string.wait_if_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_NODE_INFO = new ActionInfo(ActionType.WAIT_NODE, WaitNodeAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_node_action, R.string.wait_node_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SCRIPT_INFO = new ActionInfo(ActionType.SCRIPT, ScriptAction.class, R.drawable.icon_function, R.string.script_action, R.string.script_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SWITCH_LOGIC_INFO = new ActionInfo(ActionType.SWITCH_LOGIC, SwitchAction.class, R.drawable.icon_live_help, R.string.switch_action, R.string.switch_action_desc, 0, DynamicPinsActionCard.class);
     private final static ActionInfo CHOICE_LOGIC_INFO = new ActionInfo(ActionType.CHOICE_LOGIC, ChoiceExecuteAction.class, R.drawable.icon_person_check, R.string.choice_action, R.string.choice_action_desc, 0, DynamicPinsActionCard.class);
     private final static ActionInfo LIST_CHOICE_LOGIC_INFO = new ActionInfo(ActionType.LIST_CHOICE, ListChoiceAction.class, R.drawable.icon_data_array, R.string.list_choice_action, R.string.list_choice_action_desc, 0, NormalActionCard.class);
@@ -407,6 +412,7 @@ public class ActionInfo {
     private final static ActionInfo PARSE_JSON_INFO = new ActionInfo(ActionType.PARSE_JSON, ParseJsonAction.class, R.drawable.icon_text_fields, R.string.parse_json_action, R.string.parse_json_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_TO_SINGLE_SELECT_INFO = new ActionInfo(ActionType.STRING_TO_SINGLE_SELECT, StringToSingleSelectAction.class, R.drawable.icon_text_fields, R.string.string_to_single_select_action, R.string.string_to_single_select_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo READ_SCREEN_TEXT_INFO = new ActionInfo(ActionType.READ_SCREEN_TEXT, ReadScreenTextAction.class, R.drawable.icon_text_fields, R.string.read_screen_text_action, R.string.read_screen_text_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SPEECH_RECOGNIZE_INFO = new ActionInfo(ActionType.SPEECH_RECOGNIZE, SpeechRecognizeAction.class, R.drawable.icon_text_to_speech, R.string.speech_recognize_action, R.string.speech_recognize_action_desc, 0, NormalActionCard.class);
 
 
     // 条件判断
@@ -551,6 +557,7 @@ public class ActionInfo {
             case MEDIA_BUTTON_START -> MEDIA_BUTTON_START_INFO;
             case APPLICATION_INSTALLED_START -> APPLICATION_INSTALLED_START_INFO;
             case LOGCAT_START -> LOGCAT_START_INFO;
+            case CRON_TRIGGER -> CRON_TRIGGER_INFO;
 
             case CUSTOM_START -> CUSTOM_START_INFO;
             case CUSTOM_END -> CUSTOM_END_INFO;
@@ -566,6 +573,7 @@ public class ActionInfo {
             case IF_LOGIC -> IF_LOGIC_INFO;
             case WAIT_IF_LOGIC -> WAIT_IF_LOGIC_INFO;
             case WAIT_NODE -> WAIT_NODE_INFO;
+            case SCRIPT -> SCRIPT_INFO;
             case SWITCH_LOGIC -> SWITCH_LOGIC_INFO;
             case CHOICE_LOGIC -> CHOICE_LOGIC_INFO;
             case LIST_CHOICE -> LIST_CHOICE_LOGIC_INFO;
@@ -683,6 +691,7 @@ public class ActionInfo {
             case PARSE_JSON -> PARSE_JSON_INFO;
             case STRING_TO_SINGLE_SELECT -> STRING_TO_SINGLE_SELECT_INFO;
             case READ_SCREEN_TEXT -> READ_SCREEN_TEXT_INFO;
+            case SPEECH_RECOGNIZE -> SPEECH_RECOGNIZE_INFO;
 
 
             case BOOLEAN_AND -> BOOLEAN_AND_INFO;

@@ -19,6 +19,8 @@ public enum PinSubType {
 
     // 多选
     MULTI_SELECT,
+    // 条件列表（组合条件的「类型=参数」行）
+    NODE_FILTER,
 
     // 其他：带图标，带文字
     WITH_ICON, WITH_STRING

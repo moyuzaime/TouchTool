@@ -18,6 +18,7 @@ public class ActionMap {
                     ActionType.APPLICATION_QUIT_START,
                     ActionType.TIME_START,
                     ActionType.COUNTDOWN_START,
+                    ActionType.CRON_TRIGGER,
                     ActionType.CUSTOM_START,
                     ActionType.CUSTOM_END
             ));
@@ -53,7 +54,8 @@ public class ActionMap {
                     ActionType.SWITCH_LOGIC,
                     ActionType.CHOICE_LOGIC,
                     ActionType.WAIT_NODE,
-                    ActionType.SELECTION_DIALOG
+                    ActionType.SELECTION_DIALOG,
+                    ActionType.SCRIPT
             ));
 
             case NORMAL -> list.addAll(Arrays.asList(
@@ -197,7 +199,8 @@ public class ActionMap {
                     ActionType.FIND_OCR_TEXT,
                     ActionType.IS_OCR_TEXT_EXIST,
                     ActionType.READ_SCREEN_TEXT,
-                    ActionType.PARSE_BARCODE
+                    ActionType.PARSE_BARCODE,
+                    ActionType.SPEECH_RECOGNIZE
             ));
 
              case BOOLEAN -> list.addAll(Arrays.asList(

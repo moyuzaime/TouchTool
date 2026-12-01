@@ -1,0 +1,180 @@
+{
+  "entries": [
+    {
+      "id": "113",
+      "title": "任务生命周期事件与订阅迁移（AutoJs6 移植补强 G4）",
+      "points": [
+        "- 位置：`service/TaskRunnable.java`（`getRunId`/`finishOnce`）、`service/MainAccessibilityService.java`（`runTask`）、`bean/action/network/WebSocketConnectAction.java`、`ui/MainActivity.java`、`utils/event/EventBus.java`。",
+        "- `EVENT_TASK_STARTED(taskId, runId)` 在任务提交成功后发射；`EVENT_TASK_FINISHED(taskId, runId, interrupted)` 在 `finishOnce` 末尾发射（正常跑完与被停止各一次，事件里不带 `TaskRunnable` 强引用）。",
+        "- `WebSocketConnectAction` 改为订阅 `FINISHED` 按 `runId` 过滤释放连接（删掉手工 `runnable.addListener`），命中后自摘除监听器；`MainActivity` 订阅 `EVENT_ACCESSIBILITY_DISCONNECTED` 置「待重绑」标记，`onResume` 按标记（保留当场检查兜底）重绑。",
+        "- 验证：`:app:assembleDebug` 通过；`TaskLifecycleEventTest` 4 项覆盖事件参数形态、按 runId 订阅释放、顺序与无订阅快路径（共 66 项单测）。"
+      ],
+      "verify": "`app:assembleDebug` 通过；TaskLifecycleEventTest 4 项通过",
+      "device": "停任务后 WebSocketUtil 连接数归零；无障碍断开重连后自动重绑"
+    },
+    {
+      "id": "114",
+      "title": "传感器事件上总线（AutoJs6 移植补强 G6）",
+      "points": [
+        "- 位置：`utils/sensor/SensorWaitManager.java`（`Waiter` 增加 `typeIndex`，命中时 `EventBus.emit(EVENT_SENSOR_CHANGED, typeIndex, values, accuracy)`）。",
+        "- 等待器自身保留直接置位快路径，总线供其它订阅者复用；同一传感器多个等待者各自收到事件并按自己的谓词过滤。",
+        "- 验证：`:app:assembleDebug` 通过；`TaskLifecycleEventTest.sensorEventsReachAllSubscribersWithOwnPredicates` 与无订阅者 emit 基准（<100µs/次，宽松断言）覆盖。"
+      ],
+      "verify": "`app:assembleDebug` 通过；传感器总线测试通过",
+      "device": "摇一摇/光照变化触发、任务停止后无监听残留"
+    },
+    {
+      "id": "115",
+      "title": "金字塔层数档位（AutoJs6 移植补强 G9）",
+      "points": [
+        "- 位置：`bean/action/image/FindImageAction.java`、`FindImagesAction.java`、`utils/ImageMatchUtil.java`（`resolvePyramidLevel`）、`task_strings.xml`。",
+        "- 两张找图卡在「金字塔加速」之后追加「金字塔层数」整数针脚（0–4，默认 0）：层数 0 且开关为真按自动 4 层，显式 1–4 直接按层数走，越界收敛到 0–4；`DisplayUtil` 的 `maxLevel` 透传，native 不改。",
+        "- 兼容：新针脚追加在末尾（该卡最后一个 `PinInteger`），旧任务针脚值按序恢复不受影响。",
+        "- 验证：`:app:assembleDebug` 通过；`PyramidLevelResolveTest` 5 项覆盖层数解析边界。"
+      ],
+      "verify": "`app:assembleDebug` 通过；PyramidLevelResolveTest 5 项通过",
+      "device": "小模板（<40px）各层命中率与耗时、坐标像素级"
+    },
+    {
+      "id": "116",
+      "title": "大响应自动落盘（AutoJs6 移植补强 G1）",
+      "points": [
+        "- 位置：`utils/HttpUtil.java`（`requestWithAutoSave`/`streamToFile`/`savedResponse`，`HttpResponse` 增加 `savedFilePath`）、`bean/action/network/HttpRequestAction.java`。",
+        "- 未填「保存响应到文件」且响应超过 1MB 时自动流式落盘到缓存目录（`cacheDir/document`，文件名 `http_download_<时间戳>`）：先看 `Content-Length`，声明超阈值直接流式写；未声明边读边计数、超阈值把已读部分与剩余续写。",
+        "- 「已保存文件」输出落盘路径，`响应体` 写「已保存到 …（N 字节）」摘要；普通 JSON 仍走文本分支，超时/SSL/重定向逻辑不变。",
+        "- 验证：`:app:assembleDebug` 通过（网络行为需真机）。"
+      ],
+      "verify": "`app:assembleDebug` 通过",
+      "device": "10MB 响应不 OOM 且文件与服务器一致；普通 JSON 仍回文本"
+    },
+    {
+      "id": "117",
+      "title": "真机实例化契约测试（AutoJs6 移植补强 G13）",
+      "points": [
+        "- 位置：`app/src/androidTest/java/top/bogey/touch_tool/bean/action/ActionInfoContractTest.java`、`app/build.gradle.kts`（`testInstrumentationRunner` + `androidx.test:runner/ext:junit`）、`gradle/libs.versions.toml`。",
+        "- 遍历 `ActionType.values()`：断言 `ActionInfo.getActionInfo(type)` 非空、实例类与注册类一致、卡片类非空、标题可取到；再做一次 JSON 往返（toJson → `(JsonObject)` 构造器重建，针脚数一致）；豁免表与 JVM 测试一致（`INNER_START` + 三个变量动作）。",
+        "- 执行方式：真机在线时 `:app:connectedDebugAndroidTest`；test 依赖只进 androidTest 源集，不影响 APK 运行时。首次真机跑通即抓到三个变量动作的豁免缺失（无参构造由父动作带参创建，真机实例化会失败），豁免表对齐后全部通过。"
+      ],
+      "verify": "`app:assembleDebug` 通过；真机 connectedDebugAndroidTest 2 项通过（Redmi K70）",
+      "device": "真机上每个可拖入动作都能经 ActionInfo 实例化；故意删一个注册字段时测试失败"
+    },
+    {
+      "id": "118",
+      "title": "文档模板生成 --generate（AutoJs6 移植补强 G5）",
+      "points": [
+        "- 位置：`tools/docs/docgen.py`、`tools/docs/doc_data.json`、`tools/docs/templates/changes.md.tpl`、根 `build.gradle.kts`（`generateDocs`）。",
+        "- `CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `doc_data.json` + `string.Template` 渲染生成；`--generate` 重新生成整份文档（旧条目原样作为归档段），`--check` 增「生成结果与工作区文件逐字节一致」，数据缺字段/重复 id 报错并指行号；结构 lint 与 SHA-256 基线保留。",
+        "- 本轮起的条目（113+）全部进数据文件。"
+      ],
+      "verify": "`python tools/docs/docgen.py --check` 通过（含生成一致性）",
+      "device": ""
+    },
+    {
+      "id": "119",
+      "title": "组合条件「条件列表」针脚（AutoJs6 移植补强 G7）",
+      "points": [
+        "- 位置：`bean/pin/pin_objects/pin_list/PinNodeFilterList.java`、`ui/blueprint/pin_widget/PinWidgetNodeFilterList.java`、`ui/blueprint/selecter/multi_select/NodeFilterListDialog.java`、`dialog_node_filter_list{,_item}.xml`、`utils/tree/NodeFilters.java`（`fromType`/`fromList`/`parseRectParams`）、`FindNodeAction.java`、`PinSubType`/`PinInfo`/`GsonUtil`。",
+        "- `PinNodeFilterList extends PinList`（元素 `PinMap(PinString, PinString)`：类型 + 参数），新 `PinSubType.NODE_FILTER` 与 `PinInfo` 注册、`PinWidget` 精确类型构造器齐备；`GsonUtil` 按 `PinMultiSelect` 同款模式补注册（子类不继承父类 serializer，不注册会被当裸数组序列化）。",
+        "- 条件类型 14 种：text/desc/id/class 正则、area「左,上,右,下」与 9 个状态标志；`NodeFilters.fromList` 与固定针脚构造的过滤器 AND 合并；列表为空/非法类型不生效。",
+        "- 兼容：新针脚追加在 `reAddPins` 末尾，老任务默认空列表；NodePicker 与组合针脚之间没有既有预填链路，未强行接入。",
+        "- 验证：`NodeFiltersFromTypeTest` 8 项覆盖非法类型/参数与 `parseRectParams` 边界。"
+      ],
+      "verify": "`app:assembleDebug` 通过；NodeFiltersFromTypeTest 8 项通过",
+      "device": "列表条件与等价固定针脚命中结果一致；对话框观感；正则文本 + 可点击 + 区域组合"
+    },
+    {
+      "id": "120",
+      "title": "事件驱动等待（AutoJs6 移植补强 G8）",
+      "points": [
+        "- 位置：`utils/tree/EventThrottle.java`、`utils/tree/EventWaiter.java`、`service/MainAccessibilityService.java`（`handleAccessibilityEvent` 节流后发射 `EVENT_A11Y_EVENT`）、`bean/action/logic/WaitNodeAction.java`。",
+        "- `onAccessibilityEvent` 按事件类型分桶节流（100ms，窗口内容变化最多 10 次/秒）后上总线；`EventWaiter` 有界信箱 256（溢出丢最旧）、回调线程只入队，谓词在独立单线程执行并带剩余时间上限，事件静默按 `interval` 兜底采样一次，超时/中断即时退出、`close()` 注销订阅。",
+        "- `WaitNodeAction` 三种模式全部改事件驱动：「稳定」继续用内容指纹但由事件触发采样；任务被停止仍直接返回不写结果（与旧轮询版一致）。",
+        "- 验证：`:app:assembleDebug` 通过；`EventThrottleTest` 4 项 + `EventWaiterTest` 5 项覆盖节流分桶、事件触发、兜底采样、超时、中断与订阅摘除。"
+      ],
+      "verify": "`app:assembleDebug` 通过；EventThrottleTest/EventWaiterTest 共 9 项通过",
+      "device": "弹窗出现后 <200ms 继续执行；无事件页面仍兜底；停止立即中断"
+    },
+    {
+      "id": "121",
+      "title": "MCP tools/call 结果回传（AutoJs6 移植补强 G11）",
+      "points": [
+        "- 位置：`service/McpEndpoint.java`、`utils/mcp/McpToolRegistry.java`、`service/TaskRunnable.java`（`isStopped`）。",
+        "- `arguments` 增加可选 `waitMs`（0–30000，默认 0）与 `resultVariable`（变量名或 id），坏参数在任务启动前返回 -32602；`waitMs > 0` 时主线程 `runTask` 拿 runnable，HTTP 线程 `getDoneOrStopped().get(waitMs)`，结束后从 `VariableSaver` 按 id/名字读变量作为 `structuredContent` 回传；超时回「仍在运行」（isError:false），被停止回「已停止」。",
+        "- `tools/list` 的入参 schema 同步声明 `waitMs`/`resultVariable`。",
+        "- 验证：`McpEndpointTest` 增加 3 项参数校验测试（共 9 项）。"
+      ],
+      "verify": "`app:assembleDebug` 通过；McpEndpointTest 9 项通过",
+      "device": "Claude Desktop 等客户端调用带等待的工具拿到变量结果"
+    },
+    {
+      "id": "122",
+      "title": "设置声明表元数据（AutoJs6 移植补强 G12）",
+      "points": [
+        "- 位置：`bean/save/setting/SettingDef.java`（新）、`SettingKeys.java`、`SettingSave.java`、`SettingSaver.java`、`special/` 7 个类、`app/src/test/.../SettingGuardTest.java`。",
+        "- `SettingDef<T>`（key、中文分类、默认值、`@StringRes` 标题、可选校验器）成为默认值单一事实源：61 个键全部转 def，`SettingSaver` 全部改 `new SettingSave<>(def)` / special 类增加 def 构造器，键名与 MMKV 落盘键全部不变。",
+        "- 守卫测试新增「def 完整可反射（key=字段名、分类非空、默认值非空）」与「SettingSaver 与 def 一一对应、构造不带第二参数」；为保证 `SettingKeys` 静态初始化里的 `Point` 默认值可在 JVM 反射，单测开启 `isReturnDefaultValues`（只影响 JVM 单测）。"
+      ],
+      "verify": "`app:assembleDebug` 通过；SettingGuardTest 5 项通过",
+      "device": "设置项读写行为与升级前一致（默认值未变）"
+    },
+    {
+      "id": "123",
+      "title": "任务执行注册表与观察者（P3 立项 C6）",
+      "points": [
+        "- 位置：`service/TaskExecutionRegistry.java`（新，`TaskExecution`：runId/taskId/来源/开始时间/RUNNING/STOPPING/FINISHED）、`service/ITaskExeObserver.java`（新）、`service/MainAccessibilityService.java`、`ui/play/PlayFloatView.java`（`refreshRunningState`）。",
+        "- 运行中任务迁入注册表：`runTask` 登记（来源=开始动作类型，分支带标记）、`finishOnce` 的 onFinish 回调出栈；`getTaskRunnable/getRunningTask/isTaskRunning/stopTask/stopAllTask/cleanInterruptTask` 全部改走注册表；统一停止入口 `stopRunnable` 先 `markStopping`（通知观察者）再 `stop()`。",
+        "- 观察者：服务进程内挂一次，任务停止/结束刷新手动执行悬浮窗运行状态；`debugSnapshot()` 可见每个运行的来源/状态/耗时与最近结束的 runId；「单任务最长运行」按方案标注不做。",
+        "- 验证：`:app:assembleDebug` 通过；`TaskExecutionRegistryTest` 8 项覆盖状态机、幂等、快照与观察者顺序。"
+      ],
+      "verify": "`app:assembleDebug` 通过；TaskExecutionRegistryTest 8 项通过",
+      "device": "任一入口停止后注册表与 isTaskRunning 一致；音量键/悬浮窗/开关任务不回归"
+    },
+    {
+      "id": "124",
+      "title": "Rhino 脚本卡（P3 立项 C2）",
+      "points": [
+        "- 位置：`utils/script/ScriptEngineHost.java`、`script/api/ScriptApi.java`、`bean/action/logic/ScriptAction.java`、`app/build.gradle.kts`（`implementation(files(\"libs/rhino-1.7.15.jar\"))`）、`app/libs/rhino-1.7.15.jar`。",
+        "- 沙箱：每次执行独立 `Context`；`observeInstructionCount` 阈值 1 万条 + 截止时间 + 停止标志三重中断；`ClassShutter` 只放行 `top.bogey.touch_tool.script.api.*`、java.lang 包装类型与 gson；`initSafeStandardObjects` 去掉 Packages/getClass/反射，java.io/java.net 不可达。",
+        "- 脚本 API（`api` 对象）：读写全局变量、按 id/标题执行任务（主线程启动）、写日志、HTTP GET/POST（包装 HttpUtil）、只读节点查询（包装 NodeSearchUtil）、可中断等待（受同一截止时间约束）；脚本不上主线程。",
+        "- `ScriptAction` 卡（逻辑组）：脚本文本、超时默认 3 秒、返回值、错误输出、「未达成」分支；失败/超时/停止给出可读错误。",
+        "- 依赖偏差：AGP 9.4 的文件型 `runtimeOnly(files(...))` 不会进 dex（多次验证），全量 jar 改走 `implementation`（约 1.4MB，满足 ≤1.5MB 增量）；`registerSlimJar`/`slimRhino` 保留为 A12 基础设施。",
+        "- 验证：`:app:assembleDebug` 通过；`ScriptEngineHostTest` 8 项覆盖死循环中止、时间/停止上限、八类逃逸被拒、绑定调用与语法错误。"
+      ],
+      "verify": "`app:assembleDebug` 通过；ScriptEngineHostTest 8 项通过；APK 增量待测（≤1.5MB 预期）",
+      "device": "简单脚本读变量/发 HTTP/写日志；死循环在超时后中止且任务线程恢复"
+    },
+    {
+      "id": "125",
+      "title": "语音识别卡（P3 立项 C5）",
+      "points": [
+        "- 位置：`bean/action/system/SpeechRecognizeAction.java`（识别组）、`ui/BaseActivity.java`（`launcherRecordAudio`）、manifest（`RECORD_AUDIO`）、`speech_language` 数组。",
+        "- 平台 `SpeechRecognizer` 主线程创建 + `RecognitionListener`，任务线程带超时等待（最长等待默认 10 秒、结果数 1–10）；参数：语言（跟随系统/中文/英文）；输出：文本、是否最终、错误码；超时/停止 `cancel()/destroy()` 并注销，失败走「未达成」；未授权先走运行时权限弹窗（拒绝/无界面走失败分支）；不引 vosk。"
+      ],
+      "verify": "`app:assembleDebug` 通过",
+      "device": "授权后识别短句输出文本；未授权/无网络/超时走失败分支；连续两次调用无崩溃或残留监听（部分机型依赖 Google 服务）"
+    },
+    {
+      "id": "126",
+      "title": "定时调度抽象与 cron 触发（P3 立项 C7）",
+      "points": [
+        "- 位置：`service/ScheduleManager.java`（新）、`utils/timing/CronExpression.java`（新）、`utils/timing/TimedTask.java`（新）、`bean/action/start/CronTriggerAction.java`（新）、`service/MainAccessibilityService.java`、`ui/InstantActivity.java`、`bean/save/task/TaskSaver.java`。",
+        "- 第一步：`ScheduleManager` 收拢 AlarmManager（`setAlarmClock` → 无精确权限回退 `setAndAllowWhileIdle`），`schedule(key, pi, atMillis)`/`cancel(key)`/`snapshot()`/`rescheduleAll()`（开机重建），时间/日出日落/倒计时/自动备份/延迟删除全部调用点迁入，`PendingIntent` key 规则不变。",
+        "- 第二步：`CronExpression` 五段式「分 时 日 月 周」支持 `*`、`?`、列表、范围、步长，日/周同时受限按标准 OR 语义，`nextAfter` 逐天扫描（上限 8 年）；`TimedTask` 持 cron 文本/时区/错过策略；`CronTriggerAction`（开始组）到点执行后经 doAction 记录真实触发时间（`ScheduleManager.recordLastFire`，MMKV 持久化）并重排下一次；错过策略「补一次」用「上次触发后的第一次期望时间 < now-1 分钟」判定（`TimedTask.missedSince`），重启后未到下一次触发点不误补、确实错过的立即补一次；缺精确闹钟权限时设计期报错、运行期降级。",
+        "- 验证：`:app:assembleDebug` 通过；`CronExpressionTest` 11 项覆盖跨天/跨月/闰年 2-29/周序号/周日 0 与 7/OR 语义/步长/非法输入、无触发日与错过判定。"
+      ],
+      "verify": "`app:assembleDebug` 通过；CronExpressionTest 10 项通过",
+      "device": "现有时间/日出日落/自动备份/延迟删除不回归；cron 到点执行并重排；重启后恢复、错过只补一次；dumpsys alarm 观察耗电"
+    },
+    {
+      "id": "127",
+      "title": "智能主题决策机（P3 立项 C11）",
+      "points": [
+        "- 位置：`utils/theme/ThemeScheduler.java`（新）、`ui/setting/theme/ThemeSchedulerDialog.java`（新）、`dialog_theme_scheduler.xml`、设置页两套 `view_setting.xml`、`service/receiver/SystemEventReceiver.java`、`SettingKeys`/`SettingSaver`（3 个新键）。",
+        "- 策略可组合：壁纸取色（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM)` API 27+ 主色写 `DynamicColorOption`，取不到回退固定主色，后台线程取色）；时段切换（复用 `ScheduleManager` 每天日间/夜间起点各排一次，到点切 `NIGHT_MODE` 并重排下一天）；设备状态（省电模式 → 夜间，监听 `ACTION_POWER_SAVE_MODE_CHANGED`）；手动夜间设置保留到下一个切换点。",
+        "- 设置页新增「智能主题」一行（两套布局同步，`SettingGuardTest` 兜底）+ 策略弹窗；服务重启自动重新取色/重排时段。"
+      ],
+      "verify": "`app:assembleDebug` 通过",
+      "device": "换壁纸后主题色跟随（关闭后不跟随）；时段切换与手动夜间设置不打架；取色主线程开销可忽略"
+    }
+  ]
+}

@@ -44,4 +44,11 @@ public class ImageMatchUtil {
             default -> new MatchScale(1, ORIGINAL);
         };
     }
+
+    // 金字塔层数解析（G9）：层数 0 且开关为真按自动档（autoLevel），显式 1–maxLevel 按层数，越界收敛
+    public static int resolvePyramidLevel(boolean pyramidEnabled, int level, int autoLevel, int maxLevel) {
+        int resolved = Math.max(0, Math.min(maxLevel, level));
+        if (resolved == 0 && pyramidEnabled) resolved = Math.max(0, Math.min(maxLevel, autoLevel));
+        return resolved;
+    }
 }

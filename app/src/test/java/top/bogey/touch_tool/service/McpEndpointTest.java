@@ -79,4 +79,37 @@ public class McpEndpointTest {
         assertTrue(new String(result.body().toString().getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)
                 .contains("\"id\":2"));
     }
+
+    // G11：waitMs/resultVariable 参数校验在任务启动前完成（不依赖 Android 的路径）
+    @Test
+    public void callToolRejectsNonIntegerWaitMs() {
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"task_x\",\"waitMs\":\"abc\"}}";
+
+        McpEndpoint.Result result = McpEndpoint.handle(body, "127.0.0.6");
+
+        assertEquals(200, result.code());
+        assertEquals(-32602, result.body().getAsJsonObject("error").get("code").getAsInt());
+        assertTrue(result.body().getAsJsonObject("error").get("data").getAsString().contains("waitMs"));
+    }
+
+    @Test
+    public void callToolRejectsWaitMsOutOfRange() {
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"task_x\",\"waitMs\":30001}}";
+
+        McpEndpoint.Result result = McpEndpoint.handle(body, "127.0.0.7");
+
+        assertEquals(200, result.code());
+        assertEquals(-32602, result.body().getAsJsonObject("error").get("code").getAsInt());
+    }
+
+    @Test
+    public void callToolRejectsNonStringResultVariable() {
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"task_x\",\"resultVariable\":123}}";
+
+        McpEndpoint.Result result = McpEndpoint.handle(body, "127.0.0.8");
+
+        assertEquals(200, result.code());
+        assertEquals(-32602, result.body().getAsJsonObject("error").get("code").getAsInt());
+        assertTrue(result.body().getAsJsonObject("error").get("data").getAsString().contains("resultVariable"));
+    }
 }

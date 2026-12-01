@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.DynamicColorsOptions;
 
+import top.bogey.touch_tool.bean.save.setting.SettingDef;
 import top.bogey.touch_tool.bean.save.setting.SettingSave;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
@@ -23,6 +24,11 @@ public class DynamicColor extends SettingSave<Boolean> {
 
     public DynamicColor(String key, Boolean defaultValue) {
         super(key, defaultValue);
+    }
+
+    // 用声明表里的定义构造：键与默认值都取自 SettingDef
+    public DynamicColor(SettingDef<Boolean> def) {
+        this(def.getKey(), def.getDefaultValue());
     }
 
     public void set(Activity activity, Boolean value) {

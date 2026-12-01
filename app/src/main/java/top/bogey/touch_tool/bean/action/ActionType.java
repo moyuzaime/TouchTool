@@ -26,6 +26,7 @@ public enum ActionType {
     MEDIA_BUTTON_START,
     APPLICATION_INSTALLED_START,
     LOGCAT_START,
+    CRON_TRIGGER,
 
     // 自定义相关
     CUSTOM_START,
@@ -48,6 +49,7 @@ public enum ActionType {
     RANDOM_LOGIC,
     PARALLEL_LOGIC,
     WAIT_NODE,
+    SCRIPT,
 
     // 通用任务
     DELAY,
@@ -167,6 +169,7 @@ public enum ActionType {
     CRYPTO,
     STRING_TO_SINGLE_SELECT,
     READ_SCREEN_TEXT,
+    SPEECH_RECOGNIZE,
 
     // 条件
     BOOLEAN_AND,

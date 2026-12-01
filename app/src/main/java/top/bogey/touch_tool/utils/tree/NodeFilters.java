@@ -2,11 +2,17 @@ package top.bogey.touch_tool.utils.tree;
 
 import android.graphics.Rect;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 import top.bogey.touch_tool.bean.other.NodeInfo;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 
 // 常用过滤条件：空条件返回 null，交给 and() 自动忽略
 public class NodeFilters {
@@ -103,6 +109,94 @@ public class NodeFilters {
             }
             return true;
         };
+    }
+
+    // 条件列表的类型内部名，与 R.array.node_filter_condition_types 逐位对应
+    public static NodeFilter fromType(String type, String param) {
+        if (type == null || type.isEmpty()) return null;
+        switch (type) {
+            case "text" -> {
+                return text(param);
+            }
+            case "desc" -> {
+                return desc(param);
+            }
+            case "id" -> {
+                return id(param);
+            }
+            case "class" -> {
+                return clazz(param);
+            }
+            case "area" -> {
+                int[] rect = parseRectParams(param);
+                if (rect == null) return null;
+                return area(new Rect(rect[0], rect[1], rect[2], rect[3]));
+            }
+            case "clickable" -> {
+                return flags(Set.of(FLAG_CLICKABLE));
+            }
+            case "long_clickable" -> {
+                return flags(Set.of(FLAG_LONG_CLICKABLE));
+            }
+            case "editable" -> {
+                return flags(Set.of(FLAG_EDITABLE));
+            }
+            case "enabled" -> {
+                return flags(Set.of(FLAG_ENABLED));
+            }
+            case "visible" -> {
+                return flags(Set.of(FLAG_VISIBLE));
+            }
+            case "focused" -> {
+                return flags(Set.of(FLAG_FOCUSED));
+            }
+            case "selected" -> {
+                return flags(Set.of(FLAG_SELECTED));
+            }
+            case "checkable" -> {
+                return flags(Set.of(FLAG_CHECKABLE));
+            }
+            case "checked" -> {
+                return flags(Set.of(FLAG_CHECKED));
+            }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    // 条件列表 → 过滤器：逐条 fromType 后 AND 组合；列表为空或全部无效返回 null
+    public static NodeFilter fromList(PinNodeFilterList list) {
+        if (list == null || list.isEmpty()) return null;
+        List<NodeFilter> filters = new ArrayList<>();
+        for (PinObject object : list) {
+            if (!(object instanceof PinMap map)) continue;
+            for (Map.Entry<PinObject, PinObject> entry : map.entrySet()) {
+                NodeFilter filter = fromType(entry.getKey().toString(), entry.getValue().toString());
+                if (filter != null) filters.add(filter);
+            }
+        }
+        if (filters.isEmpty()) return null;
+        return and(filters.toArray(new NodeFilter[0]));
+    }
+
+    // 解析「左,上,右,下」区域参数：四个非负整数，数量不对/解析失败/负值/越界返回 null（全角逗号按非法处理）
+    public static int[] parseRectParams(String param) {
+        if (param == null || param.isEmpty()) return null;
+        String[] parts = param.split(",");
+        if (parts.length != 4) return null;
+        int[] rect = new int[4];
+        for (int i = 0; i < 4; i++) {
+            String part = parts[i].trim();
+            if (part.isEmpty()) return null;
+            try {
+                rect[i] = Integer.parseInt(part);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            if (rect[i] < 0) return null;
+        }
+        return rect;
     }
 
     private interface ValueGetter {

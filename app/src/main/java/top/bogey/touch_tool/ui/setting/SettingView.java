@@ -73,6 +73,7 @@ import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.setting.llm.LlmConfigDialog;
+import top.bogey.touch_tool.ui.setting.theme.ThemeSchedulerDialog;
 import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -627,6 +628,10 @@ public class SettingView extends Fragment {
         binding.llmConfigSetting.setOnClickListener(v ->
                 LlmConfigDialog.show(requireContext(), this::updateLlmSummary));
         updateLlmSummary();
+
+        // 智能主题（C11）：策略弹窗，确认后立即应用并重排时段
+        binding.themeSchedulerSetting.setOnClickListener(v ->
+                ThemeSchedulerDialog.show(requireContext()));
 
 
         // 卡片默认展开状态

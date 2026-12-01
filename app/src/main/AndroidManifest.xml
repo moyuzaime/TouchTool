@@ -61,6 +61,9 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- 语音识别卡（C5） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

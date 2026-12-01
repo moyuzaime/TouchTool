@@ -32,6 +32,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinStringExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDate;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinFloat;
@@ -72,6 +73,7 @@ import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetColor;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetExecute;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetImage;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetList;
+import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetNodeFilterList;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetNumber;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetPoint;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetSelect;
@@ -92,6 +94,7 @@ public class PinInfo {
 
     private final static PinInfo LIST_INFO = new PinInfo(PinType.LIST, PinSubType.NORMAL, PinList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_list, null, false, false);
     private final static PinInfo MULTI_SELECT_INFO = new PinInfo(PinType.LIST, PinSubType.MULTI_SELECT, PinMultiSelect.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_multi_select, PinWidgetList.class, false, false);
+    private final static PinInfo NODE_FILTER_INFO = new PinInfo(PinType.LIST, PinSubType.NODE_FILTER, PinNodeFilterList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_node_filter_list, PinWidgetNodeFilterList.class, false, false);
 
     private final static PinInfo MAP_INFO = new PinInfo(PinType.MAP, PinSubType.NORMAL, PinMap.class, MapPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_map, null, false, false);
 
@@ -159,6 +162,7 @@ public class PinInfo {
                 switch (subType) {
                     case NORMAL -> info = LIST_INFO;
                     case MULTI_SELECT -> info = MULTI_SELECT_INFO;
+                    case NODE_FILTER -> info = NODE_FILTER_INFO;
                 }
             }
             case MAP -> info = MAP_INFO;

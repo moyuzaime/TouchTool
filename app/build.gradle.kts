@@ -39,6 +39,10 @@ fun registerSlimJar(
     }
 }
 
+// Rhino 脚本引擎（C2）：全量 jar 走 compileOnly（开发期引用），
+// runtimeOnly 引用 slim 派生（剔源码/元数据/module-info，APK 增量 ≤1.5MB）
+val slimRhino = registerSlimJar(file("libs/rhino-1.7.15.jar"), "slimRhino")
+
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
     compileSdk = common.versions.targetSdk.get().toInt()
@@ -51,6 +55,8 @@ configure<ApplicationExtension> {
         targetSdk = common.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = now
+        // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
@@ -97,6 +103,15 @@ configure<ApplicationExtension> {
         aidl = true
         resValues = true
     }
+
+    // JVM 单测里 android.jar 是桩，Android 类的方法调用默认直接抛「not mocked」。
+    // SettingGuardTest 反射初始化 SettingKeys 时静态字段会 new Point(0, 0)（默认值），
+    // 打开后桩方法返回默认值（构造器空转），声明表才能在 JVM 里反射读取
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 tasks.withType<PackageAndroidArtifact>().configureEach {
@@ -109,6 +124,11 @@ tasks.withType<PackageAndroidArtifact>().configureEach {
             apk.copyTo(target, true)
         }
     }
+}
+
+// slim jar 必须在打包前产出，否则 runtimeOnly 的 fileTree 会拿到空目录
+tasks.named("preBuild") {
+    dependsOn(slimRhino)
 }
 
 dependencies {
@@ -137,5 +157,15 @@ dependencies {
     implementation(libs.zip4j)
     implementation(libs.mlkit.barcode)
 
+    // Rhino 脚本引擎（C2）：AGP 9.4 的文件型 runtimeOnly 依赖不会进 dex，全量 jar 走 implementation
+    // （约 1.4MB，满足「APK 增量 ≤1.5MB」）；slimRhino 任务保留为 A12 基础设施，后续 vendored jar 可用
+    implementation(files("libs/rhino-1.7.15.jar"))
+
     testImplementation(libs.junit)
+    // 脚本沙箱的 JVM 单测直接引用 rhino（compileOnly 不进 test 编译类路径，这里显式补）
+    testImplementation(files("libs/rhino-1.7.15.jar"))
+
+    // 真机测试依赖（G13）：只进 androidTest 源集，不影响 APK 运行时
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

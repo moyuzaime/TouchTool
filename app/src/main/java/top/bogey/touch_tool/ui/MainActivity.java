@@ -26,16 +26,24 @@ import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
+import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
 import top.bogey.touch_tool.ui.task.TaskViewDirections;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.event.EventBus;
+import top.bogey.touch_tool.utils.event.EventEmitter;
 
 public class MainActivity extends FloatViewActivity {
     public static final String INTENT_KEY_OPEN_TASK = "INTENT_KEY_OPEN_TASK";
 
 
     private ActivityMainBinding binding;
+    // 无障碍断开事件置位的「待重绑」标记：回到前台时据此重绑（G4）
+    private boolean pendingRebind = false;
+    private final EventEmitter.Listener rebindListener = (event, args) -> {
+        if (SettingSaver.APP_AUTO_RESTART_SERVICE.get()) pendingRebind = true;
+    };
 
     public static Fragment getCurrentFragment() {
         MainActivity activity = MainApplication.getInstance().getActivity();
@@ -48,12 +56,15 @@ public class MainActivity extends FloatViewActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // 服务掉线且开了自动重启时，回到前台自动重绑一次
-        if (!top.bogey.touch_tool.bean.save.setting.SettingSaver.APP_AUTO_RESTART_SERVICE.get()) return;
-        top.bogey.touch_tool.service.MainAccessibilityService service = top.bogey.touch_tool.MainApplication.getInstance().getService();
-        if (service == null || !service.isConnected()) {
-            top.bogey.touch_tool.utils.AppUtil.restartAccessibilityService(this);
+        // 服务掉线且开了自动重启时，回到前台自动重绑一次：优先走断开事件置位的标记（G4），
+        // 事件漏接（断开发生在页面创建前）时保留原「当场检查」兜底
+        if (!SettingSaver.APP_AUTO_RESTART_SERVICE.get()) return;
+        if (!pendingRebind) {
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            if (service != null && service.isConnected()) return;
         }
+        pendingRebind = false;
+        AppUtil.restartAccessibilityService(this);
     }
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +76,16 @@ public class MainActivity extends FloatViewActivity {
         setContentView(binding.getRoot());
 
         SettingSaver.getInstance().init(this);
+
+        // 无障碍断开时置「待重绑」标记，等下次 onResume 重绑（G4）；监听器生命周期与页面一致
+        EventBus.get().on(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED, rebindListener);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // 断线事件监听器按页面实例注册：销毁时精确摘除，不影响总线上的其它订阅者
+        EventBus.get().off(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED, rebindListener);
     }
 
     @Override

@@ -4,6 +4,9 @@ import com.google.gson.JsonObject;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -24,6 +27,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.tree.EventWaiter;
 import top.bogey.touch_tool.utils.tree.NodeFilter;
 import top.bogey.touch_tool.utils.tree.NodeFilters;
 import top.bogey.touch_tool.utils.tree.NodeSearchUtil;
@@ -86,43 +90,46 @@ public class WaitNodeAction extends ExecuteAction {
 
         PinInteger timeout = getPinValue(runnable, timeoutPin);
         PinInteger interval = getPinValue(runnable, intervalPin);
-        long deadline = System.currentTimeMillis() + Math.max(timeout.intValue(), 0) * 1000L;
+        long timeoutMs = Math.max(timeout.intValue(), 0) * 1000L;
         int waitInterval = Math.max(interval.intValue(), 50);
 
-        NodeInfo found = null;
-        boolean result = false;
-        long lastFingerprint = NodeSearchUtil.fingerprint();
+        // 出现模式命中时把节点带出来；消失/稳定模式不需要
+        AtomicReference<NodeInfo> foundHolder = new AtomicReference<>(null);
+        // 稳定模式：内容指纹连续两次一致（跨线程采样，用原子引用保存上一次）
+        AtomicLong lastFingerprint = new AtomicLong(NodeSearchUtil.fingerprint());
 
-        while (true) {
-            if (runnable.isCurrentInterrupt()) return;
+        BooleanSupplier sample = () -> sample(mode.getIndex(), filter, foundHolder, lastFingerprint);
+        // 事件驱动等待（G8）：无障碍事件到达即采样判定；事件静默按间隔兜底采样；
+        // 谓词在 EventWaiter 的独立单线程执行，不在无障碍回调线程跑搜索
+        EventWaiter waiter = EventWaiter.subscribe(timeoutMs, waitInterval,
+                a11yEvent -> sample.getAsBoolean(), runnable::isCurrentInterrupt, sample);
+        boolean result = waiter.await();
+        waiter.close();
 
-            if (mode.getIndex() == 2) {
-                // 界面稳定：内容指纹连续两次一致
-                long current = NodeSearchUtil.fingerprint();
-                if (current == lastFingerprint) {
-                    result = true;
-                    break;
-                }
-                lastFingerprint = current;
-            } else {
-                found = NodeSearchUtil.findFirstVerified(filter, false, 0, 1);
-                if (mode.getIndex() == 0 && found != null) {
-                    result = true;
-                    break;
-                }
-                if (mode.getIndex() == 1 && found == null) {
-                    result = true;
-                    break;
-                }
-            }
-
-            if (System.currentTimeMillis() >= deadline) break;
-            runnable.sleep(waitInterval);
-        }
+        // 任务被停止时直接返回：不写结果针脚、不往下走（与旧轮询版行为一致）
+        if (runnable.isCurrentInterrupt()) return;
 
         // 稳定模式没有具体节点，只输出布尔
+        NodeInfo found = foundHolder.get();
         if (found != null) nodePin.setValue(new PinNode(found));
         resultPin.getValue(PinBoolean.class).setValue(result);
         executeNext(runnable, result ? outPin : elsePin);
+    }
+
+    // 一次采样：按模式判定是否达成；出现模式命中时把节点存进 holder
+    private static boolean sample(int mode, NodeFilter filter, AtomicReference<NodeInfo> foundHolder, AtomicLong lastFingerprint) {
+        if (mode == 2) {
+            // 界面稳定：内容指纹连续两次一致
+            long current = NodeSearchUtil.fingerprint();
+            long last = lastFingerprint.getAndSet(current);
+            return current == last;
+        }
+
+        NodeInfo found = NodeSearchUtil.findFirstVerified(filter, false, 0, 1);
+        if (mode == 0 && found != null) {
+            foundHolder.set(found);
+            return true;
+        }
+        return mode == 1 && found == null;
     }
 }

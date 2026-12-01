@@ -1,179 +1,194 @@
 package top.bogey.touch_tool.bean.save.setting;
 
-// 设置键的单一事实源：SettingSaver 里每个键都引用这里的常量，
-// 新增设置项必须在这里登记，键名与使用方不一致由 SettingGuardTest 拦下
+import android.graphics.Color;
+import android.graphics.Point;
+
+import top.bogey.touch_tool.R;
+
+// 设置键的类型化单一事实源：SettingSaver 里每个键都引用这里的 SettingDef，
+// 键名、分类、默认值与标题资源集中登记，新增设置项必须在这里登记；
+// 键名与使用方不一致由 SettingGuardTest 拦下
 public class SettingKeys {
     private SettingKeys() {
     }
 
     /// 运行次数
-    public final static String APP_RUN_TIMES = "APP_RUN_TIMES";
+    public final static SettingDef<Integer> APP_RUN_TIMES = new SettingDef<>("APP_RUN_TIMES", "自动记录", 0, 0);
 
     /// 运行错误
-    public final static String APP_RUNNING_ERROR = "APP_RUNNING_ERROR";
+    public final static SettingDef<String> APP_RUNNING_ERROR = new SettingDef<>("APP_RUNNING_ERROR", "自动记录", "", 0);
 
     /// 悬浮窗位置
-    public final static String FLOAT_VIEW_POS = "FLOAT_VIEW_POS";
+    public final static SettingDef<Point> FLOAT_VIEW_POS = new SettingDef<>("FLOAT_VIEW_POS", "自动记录", new Point(0, 0), 0);
 
     /// 控件选择器选择方式
-    public final static String NODE_PICKER_PICK_TYPE = "NODE_PICKER_PICK_TYPE";
+    public final static SettingDef<Integer> NODE_PICKER_PICK_TYPE = new SettingDef<>("NODE_PICKER_PICK_TYPE", "自动记录", 0, 0);
 
     /// 服务是否已启用
-    public final static String APP_SERVICE = "APP_SERVICE";
+    public final static SettingDef<Boolean> APP_SERVICE = new SettingDef<>("APP_SERVICE", "应用", false, R.string.app_setting_enable);
 
     /// 是否已显示服务开启提示
-    public final static String SHOW_APP_SERVICE_ENABLE_TIPS = "SHOW_APP_SERVICE_ENABLE_TIPS";
+    public final static SettingDef<Boolean> SHOW_APP_SERVICE_ENABLE_TIPS = new SettingDef<>("SHOW_APP_SERVICE_ENABLE_TIPS", "应用", false, 0);
 
     /// 隐藏应用后台
-    public final static String APP_HIDE_ACTIVITY_BACKGROUND = "APP_HIDE_ACTIVITY_BACKGROUND";
+    public final static SettingDef<Boolean> APP_HIDE_ACTIVITY_BACKGROUND = new SettingDef<>("APP_HIDE_ACTIVITY_BACKGROUND", "应用", false, R.string.app_setting_hide_back);
 
     /// 前台保活服务
-    public final static String APP_KEEP_ALIVE_SERVICE = "APP_KEEP_ALIVE_SERVICE";
+    public final static SettingDef<Boolean> APP_KEEP_ALIVE_SERVICE = new SettingDef<>("APP_KEEP_ALIVE_SERVICE", "应用", false, R.string.app_setting_forge_service);
 
     /// 超级用户权限
-    public final static String PERMISSION_SUPER_USER = "PERMISSION_SUPER_USER";
+    public final static SettingDef<Integer> PERMISSION_SUPER_USER = new SettingDef<>("PERMISSION_SUPER_USER", "权限", 0, R.string.permission_setting_super_user);
 
     /// 通知权限
-    public final static String PERMISSION_NOTIFICATION = "PERMISSION_NOTIFICATION";
+    public final static SettingDef<Integer> PERMISSION_NOTIFICATION = new SettingDef<>("PERMISSION_NOTIFICATION", "权限", 0, R.string.permission_setting_notification_type);
 
     /// 精确时间权限
-    public final static String PERMISSION_EXACT_ALARM = "PERMISSION_EXACT_ALARM";
+    public final static SettingDef<Boolean> PERMISSION_EXACT_ALARM = new SettingDef<>("PERMISSION_EXACT_ALARM", "权限", false, R.string.permission_setting_alarm);
 
     /// 蓝牙权限
-    public final static String PERMISSION_BLUETOOTH = "PERMISSION_BLUETOOTH";
+    public final static SettingDef<Boolean> PERMISSION_BLUETOOTH = new SettingDef<>("PERMISSION_BLUETOOTH", "权限", false, R.string.permission_setting_bluetooth);
 
     /// 定位权限
-    public final static String PERMISSION_LOCATION = "PERMISSION_LOCATION";
+    public final static SettingDef<Boolean> PERMISSION_LOCATION = new SettingDef<>("PERMISSION_LOCATION", "权限", false, R.string.permission_setting_location);
 
     /// 自动备份
-    public final static String TASK_AUTO_BACKUP = "AUTO_BACKUP";
+    public final static SettingDef<Integer> TASK_AUTO_BACKUP = new SettingDef<>("TASK_AUTO_BACKUP", "任务", 0, R.string.app_setting_auto_backup);
 
-    public final static String TASK_AUTO_BACKUP_TIMES = "AUTO_BACKUP_TIMES";
+    public final static SettingDef<Integer> TASK_AUTO_BACKUP_TIMES = new SettingDef<>("TASK_AUTO_BACKUP_TIMES", "任务", 0, 0);
 
     /// 是否手势轨迹
-    public final static String TASK_GESTURE_TRACE = "TASK_GESTURE_TRACE";
+    public final static SettingDef<Boolean> TASK_GESTURE_TRACE = new SettingDef<>("TASK_GESTURE_TRACE", "任务", false, R.string.task_setting_show_touch);
 
     /// 是否显示目标标记
-    public final static String TASK_TARGET_MARK = "TASK_TARGET_MARK";
+    public final static SettingDef<Boolean> TASK_TARGET_MARK = new SettingDef<>("TASK_TARGET_MARK", "任务", false, R.string.task_setting_show_target_area);
 
     /// 是否显示任务运行提示
-    public final static String TASK_RUNNING_TIPS = "TASK_RUNNING_TIPS";
+    public final static SettingDef<Boolean> TASK_RUNNING_TIPS = new SettingDef<>("TASK_RUNNING_TIPS", "任务", true, R.string.task_setting_start_tips);
 
     /// 是否记录任务详细日志
-    public final static String TASK_DETAIL_LOG = "TASK_DETAIL_LOG";
+    public final static SettingDef<Boolean> TASK_DETAIL_LOG = new SettingDef<>("TASK_DETAIL_LOG", "任务", true, R.string.task_setting_detail_log);
 
     /// 是否每次重置任务运行日志
-    public final static String TASK_RESET_DETAIL_LOG = "TASK_RESET_DETAIL_LOG";
+    public final static SettingDef<Boolean> TASK_RESET_DETAIL_LOG = new SettingDef<>("TASK_RESET_DETAIL_LOG", "任务", false, R.string.task_setting_log_reset_on_start);
 
     /// 是否启用音量键关闭任务
-    public final static String TASK_VOLUME_KEY_STOP = "TASK_VOLUME_KEY_STOP";
+    public final static SettingDef<Boolean> TASK_VOLUME_KEY_STOP = new SettingDef<>("TASK_VOLUME_KEY_STOP", "任务", false, R.string.task_setting_volume_button_exit);
 
-    public final static String LLM_BASE_URL = "LLM_BASE_URL";
+    public final static SettingDef<String> LLM_BASE_URL = new SettingDef<>("LLM_BASE_URL", "LLM", "https://api.openai.com/v1", R.string.llm_config_base_url);
 
-    public final static String LLM_MODEL = "LLM_MODEL";
+    public final static SettingDef<String> LLM_MODEL = new SettingDef<>("LLM_MODEL", "LLM", "gpt-4o-mini", R.string.llm_config_model);
 
-    public final static String LLM_API_KEY = "LLM_API_KEY";
+    public final static SettingDef<String> LLM_API_KEY = new SettingDef<>("LLM_API_KEY", "LLM", "", R.string.llm_config_api_key);
 
-    public final static String LLM_PROFILES_JSON = "LLM_PROFILES_JSON";
+    public final static SettingDef<String> LLM_PROFILES_JSON = new SettingDef<>("LLM_PROFILES_JSON", "LLM", "", 0);
 
-    public final static String LLM_ACTIVE_PROFILE_ID = "LLM_ACTIVE_PROFILE_ID";
+    public final static SettingDef<String> LLM_ACTIVE_PROFILE_ID = new SettingDef<>("LLM_ACTIVE_PROFILE_ID", "LLM", "", 0);
 
-    public final static String LLM_PROFILES_MIGRATED = "LLM_PROFILES_MIGRATED";
+    public final static SettingDef<Boolean> LLM_PROFILES_MIGRATED = new SettingDef<>("LLM_PROFILES_MIGRATED", "LLM", false, 0);
 
-    public final static String TASK_QUICK_TASK_ID = "TASK_TILE_TASK_ID";
+    public final static SettingDef<String> TASK_QUICK_TASK_ID = new SettingDef<>("TASK_QUICK_TASK_ID", "快捷", "", 0);
 
     /// 单次任务运行的并行分支上限（0 = 不限制）
-    public final static String TASK_BRANCH_LIMIT = "TASK_BRANCH_LIMIT";
+    public final static SettingDef<Integer> TASK_BRANCH_LIMIT = new SettingDef<>("TASK_BRANCH_LIMIT", "任务", 0, R.string.task_setting_branch_limit);
 
     /// 蓝图是否可编辑
-    public final static String BLUEPRINT_EDITABLE = "BLUEPRINT_EDITABLE";
+    public final static SettingDef<Boolean> BLUEPRINT_EDITABLE = new SettingDef<>("BLUEPRINT_EDITABLE", "蓝图", true, 0);
 
     /// 蓝图最后打开的分组
-    public final static String BLUEPRINT_LAST_GROUP = "BLUEPRINT_LAST_GROUP";
+    public final static SettingDef<String> BLUEPRINT_LAST_GROUP = new SettingDef<>("BLUEPRINT_LAST_GROUP", "蓝图", "", 0);
 
-    public final static String APP_AUTO_RESTART_SERVICE = "APP_AUTO_RESTART_SERVICE";
+    public final static SettingDef<Boolean> APP_AUTO_RESTART_SERVICE = new SettingDef<>("APP_AUTO_RESTART_SERVICE", "应用", false, 0);
 
-    public final static String APP_AUTO_START = "APP_AUTO_START";
+    public final static SettingDef<Boolean> APP_AUTO_START = new SettingDef<>("APP_AUTO_START", "应用", false, R.string.app_setting_auto_start);
 
-    public final static String APP_LOG_EVENT = "APP_LOG_EVENT";
+    public final static SettingDef<Boolean> APP_LOG_EVENT = new SettingDef<>("APP_LOG_EVENT", "应用", false, R.string.app_setting_log_event);
 
     /// 蓝图最后打开的子分组
-    public final static String BLUEPRINT_LAST_SUB_GROUP = "BLUEPRINT_LAST_SUB_GROUP";
+    public final static SettingDef<String> BLUEPRINT_LAST_SUB_GROUP = new SettingDef<>("BLUEPRINT_LAST_SUB_GROUP", "蓝图", "", 0);
 
     /// 蓝图卡片搜索展开状态
-    public final static String BLUEPRINT_CARD_SEARCH_EXPAND = "BLUEPRINT_CARD_SEARCH_EXPAND";
+    public final static SettingDef<Boolean> BLUEPRINT_CARD_SEARCH_EXPAND = new SettingDef<>("BLUEPRINT_CARD_SEARCH_EXPAND", "蓝图", false, 0);
 
     /// 蓝图卡片默认展开状态
-    public final static String BLUEPRINT_CARD_EXPAND_STATE = "BLUEPRINT_CARD_EXPAND_STATE";
+    public final static SettingDef<Integer> BLUEPRINT_CARD_EXPAND_STATE = new SettingDef<>("BLUEPRINT_CARD_EXPAND_STATE", "蓝图", 2, R.string.blueprint_setting_card_default);
 
     /// 蓝图卡片整理时默认间距
-    public final static String BLUEPRINT_CARD_ARRANGE_PADDING = "BLUEPRINT_CARD_ARRANGE_PADDING";
+    public final static SettingDef<Integer> BLUEPRINT_CARD_ARRANGE_PADDING = new SettingDef<>("BLUEPRINT_CARD_ARRANGE_PADDING", "蓝图", 2, R.string.blueprint_setting_arrange_card_offset);
 
     /// 蓝图搜索带拼音
-    public final static String BLUEPRINT_SEARCH_WITH_PINYIN = "BLUEPRINT_SEARCH_WITH_PINYIN";
+    public final static SettingDef<Boolean> BLUEPRINT_SEARCH_WITH_PINYIN = new SettingDef<>("BLUEPRINT_SEARCH_WITH_PINYIN", "蓝图", false, 0);
 
     /// 蓝图搜索带位置
-    public final static String BLUEPRINT_SEARCH_WITH_POSITION = "BLUEPRINT_SEARCH_WITH_POSITION";
+    public final static SettingDef<Boolean> BLUEPRINT_SEARCH_WITH_POSITION = new SettingDef<>("BLUEPRINT_SEARCH_WITH_POSITION", "蓝图", false, 0);
 
     /// 蓝图搜索带大小写
-    public final static String BLUEPRINT_SEARCH_WITH_CASE = "BLUEPRINT_SEARCH_WITH_CASE";
+    public final static SettingDef<Boolean> BLUEPRINT_SEARCH_WITH_CASE = new SettingDef<>("BLUEPRINT_SEARCH_WITH_CASE", "蓝图", false, 0);
 
     /// 蓝图搜索带正则
-    public final static String BLUEPRINT_SEARCH_WITH_REGEX = "BLUEPRINT_SEARCH_WITH_REGEX";
+    public final static SettingDef<Boolean> BLUEPRINT_SEARCH_WITH_REGEX = new SettingDef<>("BLUEPRINT_SEARCH_WITH_REGEX", "蓝图", false, 0);
 
     /// 小窗优化
-    public final static String FREE_FORM_OPTIMIZE = "FREE_FORM_OPTIMIZE";
+    public final static SettingDef<Boolean> FREE_FORM_OPTIMIZE = new SettingDef<>("FREE_FORM_OPTIMIZE", "偏好", false, R.string.preference_setting_support_free_form);
 
     /// 夜间模式
-    public final static String NIGHT_MODE = "NIGHT_MODE";
+    public final static SettingDef<Integer> NIGHT_MODE = new SettingDef<>("NIGHT_MODE", "偏好", 0, R.string.preference_setting_theme);
 
     /// 动态颜色
-    public final static String DYNAMIC_COLOR = "DYNAMIC_COLOR";
+    public final static SettingDef<Boolean> DYNAMIC_COLOR = new SettingDef<>("DYNAMIC_COLOR", "偏好", true, R.string.preference_setting_color);
 
-    public final static String DYNAMIC_COLOR_OPTIONS = "DYNAMIC_COLOR_OPTIONS";
+    public final static SettingDef<Integer> DYNAMIC_COLOR_OPTIONS = new SettingDef<>("DYNAMIC_COLOR_OPTIONS", "偏好", Color.BLACK, 0);
 
     /// 手动执行悬浮窗展开状态
-    public final static String MANUAL_PLAY_VIEW_EXPAND_STATE = "MANUAL_PLAY_VIEW_EXPAND_STATE";
+    public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_EXPAND_STATE = new SettingDef<>("MANUAL_PLAY_VIEW_EXPAND_STATE", "悬浮窗", false, 0);
 
     /// 手动执行悬浮窗位置
-    public final static String MANUAL_PLAY_VIEW_POS = "MANUAL_PLAY_VIEW_POS";
+    public final static SettingDef<Point> MANUAL_PLAY_VIEW_POS = new SettingDef<>("MANUAL_PLAY_VIEW_POS", "悬浮窗", new Point(0, 0), 0);
 
     /// 手动执行悬浮窗显示时机
-    public final static String MANUAL_PLAY_VIEW_SHOW_TYPE = "MANUAL_PLAY_VIEW_SHOW_TYPE";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_SHOW_TYPE = new SettingDef<>("MANUAL_PLAY_VIEW_SHOW_TYPE", "悬浮窗", 2, R.string.preference_setting_manual_play);
 
     /// 手动执行悬浮窗按钮暂停/停止
-    public final static String MANUAL_PLAY_VIEW_BUTTON_PAUSE_TYPE = "MANUAL_PLAY_VIEW_BUTTON_PAUSE_TYPE";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_BUTTON_PAUSE_TYPE = new SettingDef<>("MANUAL_PLAY_VIEW_BUTTON_PAUSE_TYPE", "悬浮窗", 0, R.string.preference_setting_manual_play_pause);
 
     /// 手动执行悬浮窗按钮长按跳转
-    public final static String MANUAL_PLAY_VIEW_BUTTON_LONG_PRESS_JUMP = "MANUAL_PLAY_VIEW_BUTTON_LONG_PRESS_JUMP";
+    public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_BUTTON_LONG_PRESS_JUMP = new SettingDef<>("MANUAL_PLAY_VIEW_BUTTON_LONG_PRESS_JUMP", "悬浮窗", false, R.string.preference_setting_manual_play_goto_task);
 
     /// 手动执行悬浮窗隐藏策略
-    public final static String MANUAL_PLAY_VIEW_HIDE_TYPE = "MANUAL_PLAY_VIEW_HIDE_TYPE";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_HIDE_TYPE = new SettingDef<>("MANUAL_PLAY_VIEW_HIDE_TYPE", "悬浮窗", 0, R.string.preference_setting_manual_play_hide);
 
     /// 手动执行悬浮窗是否截屏时隐藏
-    public final static String MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT = "MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT";
+    public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT = new SettingDef<>("MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT", "悬浮窗", false, R.string.preference_setting_manual_play_hide_when_screen_shot);
 
     /// 手动执行悬浮窗按钮是否执行时隐藏
-    public final static String MANUAL_PLAY_VIEW_BUTTON_HIDE_WHEN_EXECUTE = "MANUAL_PLAY_VIEW_HIDE_WHEN_EXECUTE";
+    public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_BUTTON_HIDE_WHEN_EXECUTE = new SettingDef<>("MANUAL_PLAY_VIEW_BUTTON_HIDE_WHEN_EXECUTE", "悬浮窗", false, R.string.preference_setting_manual_playing_hide);
 
     /// 手动执行悬浮窗是否未使用时淡化
-    public final static String MANUAL_PLAY_VIEW_NOT_USED_FADE = "MANUAL_PLAY_VIEW_NOT_USED_FADE";
+    public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_NOT_USED_FADE = new SettingDef<>("MANUAL_PLAY_VIEW_NOT_USED_FADE", "悬浮窗", true, R.string.preference_setting_manual_not_play_hide);
 
     /// 手动执行悬浮窗淡化程度
-    public final static String MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL = "MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL = new SettingDef<>("MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL", "悬浮窗", 50, R.string.preference_setting_manual_not_play_hide_alpha);
 
     /// 手动执行悬浮窗贴边距离
-    public final static String MANUAL_PLAY_VIEW_PADDING = "MANUAL_PLAY_VIEW_PADDING";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_PADDING = new SettingDef<>("MANUAL_PLAY_VIEW_PADDING", "悬浮窗", 0, R.string.preference_setting_manual_play_padding);
 
     /// 手动执行悬浮窗按钮宽度
-    public final static String MANUAL_PLAY_VIEW_BUTTON_WIDTH = "MANUAL_PLAY_VIEW_BUTTON_WIDTH";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_BUTTON_WIDTH = new SettingDef<>("MANUAL_PLAY_VIEW_BUTTON_WIDTH", "悬浮窗", 1, R.string.preference_setting_manual_play_size);
 
     /// 手动执行悬浮窗按钮高度
-    public final static String MANUAL_PLAY_VIEW_BUTTON_HEIGHT = "MANUAL_PLAY_VIEW_BUTTON_HEIGHT";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_BUTTON_HEIGHT = new SettingDef<>("MANUAL_PLAY_VIEW_BUTTON_HEIGHT", "悬浮窗", 1, R.string.preference_setting_manual_play_height);
 
     /// 手动执行悬浮窗独立按钮大小
-    public final static String MANUAL_PLAY_VIEW_SINGLE_BUTTON_SIZE = "MANUAL_PLAY_VIEW_SINGLE_BUTTON_SIZE";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_SINGLE_BUTTON_SIZE = new SettingDef<>("MANUAL_PLAY_VIEW_SINGLE_BUTTON_SIZE", "悬浮窗", 1, R.string.preference_setting_manual_play_single_size);
 
     /// 手动执行悬浮窗收起时宽度
-    public final static String MANUAL_PLAY_VIEW_ZOOM_SIZE = "MANUAL_PLAY_VIEW_ZOOM_SIZE";
+    public final static SettingDef<Integer> MANUAL_PLAY_VIEW_ZOOM_SIZE = new SettingDef<>("MANUAL_PLAY_VIEW_ZOOM_SIZE", "悬浮窗", 1, R.string.preference_setting_manual_play_close_size);
+
+    /// 智能主题策略位（C11）：0=关闭、1=壁纸取色、2=时段切换、4=设备状态
+    public final static SettingDef<Integer> THEME_SCHEDULER_STRATEGY = new SettingDef<>("THEME_SCHEDULER_STRATEGY", "偏好", 0, 0);
+
+    /// 智能主题时段：日间起点 HH:mm
+    public final static SettingDef<String> THEME_PERIOD_DAY_START = new SettingDef<>("THEME_PERIOD_DAY_START", "偏好", "07:00", 0);
+
+    /// 智能主题时段：夜间起点 HH:mm
+    public final static SettingDef<String> THEME_PERIOD_NIGHT_START = new SettingDef<>("THEME_PERIOD_NIGHT_START", "偏好", "18:00", 0);
 }

@@ -42,7 +42,7 @@ public class McpToolRegistry {
         return null;
     }
 
-    // tools/list 的 JSON：工具名 + 标题描述，入参留空（暂不映射任务入口变量）
+    // tools/list 的 JSON：工具名 + 标题描述 + 入参 schema（waitMs 等待结果、resultVariable 指定回传变量）
     public static JsonArray buildToolList() {
         JsonArray array = new JsonArray();
         for (ToolInfo info : tools()) {
@@ -55,9 +55,22 @@ public class McpToolRegistry {
             if (description != null && !description.isEmpty()) builder.append("：").append(description);
             tool.addProperty("description", builder.toString());
 
+            JsonObject waitMs = new JsonObject();
+            waitMs.addProperty("type", "integer");
+            waitMs.addProperty("minimum", 0);
+            waitMs.addProperty("maximum", 30000);
+            waitMs.addProperty("description", "等待任务结束的毫秒数（0 表示只启动不等结果）");
+            JsonObject resultVariable = new JsonObject();
+            resultVariable.addProperty("type", "string");
+            resultVariable.addProperty("description", "任务结束后回传的变量名或 id（配合 waitMs 使用）");
+
+            JsonObject properties = new JsonObject();
+            properties.add("waitMs", waitMs);
+            properties.add("resultVariable", resultVariable);
+
             JsonObject schema = new JsonObject();
             schema.addProperty("type", "object");
-            schema.add("properties", new JsonObject());
+            schema.add("properties", properties);
             schema.addProperty("additionalProperties", false);
             tool.add("inputSchema", schema);
             array.add(tool);

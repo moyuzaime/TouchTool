@@ -11,6 +11,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.PowerManager;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -27,6 +28,7 @@ import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.theme.ThemeScheduler;
 
 public class SystemEventReceiver extends BroadcastReceiver {
     private final Context context;
@@ -92,6 +94,16 @@ public class SystemEventReceiver extends BroadcastReceiver {
 
                 ExportTaskDialog.autoBackup(context);
             }
+
+            case ThemeScheduler.INTENT_KEY_THEME_PERIOD -> {
+                boolean day = intent.getBooleanExtra(ThemeScheduler.PERIOD_DAY, true);
+                ThemeScheduler.onPeriod(context, day);
+            }
+
+            case PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                PowerManager manager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                ThemeScheduler.onPowerSaveChanged(manager != null && manager.isPowerSaveMode());
+            }
         }
     }
 
@@ -110,6 +122,9 @@ public class SystemEventReceiver extends BroadcastReceiver {
         filter.addAction(InstantActivity.INTENT_KEY_DO_ACTION);
         filter.addAction(MainAccessibilityService.INTENT_KEY_DELETE_URI);
         filter.addAction(MainAccessibilityService.INTENT_KEY_AUTO_BACKUP);
+        // 智能主题（C11）：时段闹钟与省电模式变化
+        filter.addAction(ThemeScheduler.INTENT_KEY_THEME_PERIOD);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
 
         return filter;
     }

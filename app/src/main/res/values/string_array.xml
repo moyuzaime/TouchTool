@@ -97,6 +97,24 @@
         <item>已勾选</item>
     </string-array>
 
+    <!-- 条件列表的类型：与 NodeFilterListDialog.TYPE_NAMES / NodeFilters.fromType 内部名逐位对应 -->
+    <string-array name="node_filter_condition_types">
+        <item>文本（text）</item>
+        <item>描述（desc）</item>
+        <item>ID（id）</item>
+        <item>类名（class）</item>
+        <item>区域（area）</item>
+        <item>可点击（clickable）</item>
+        <item>可长按（long_clickable）</item>
+        <item>可编辑（editable）</item>
+        <item>可用（enabled）</item>
+        <item>可见（visible）</item>
+        <item>有焦点（focused）</item>
+        <item>已选中（selected）</item>
+        <item>可勾选（checkable）</item>
+        <item>已勾选（checked）</item>
+    </string-array>
+
     <string-array name="node_search_order">
         <item>深度优先</item>
         <item>广度优先</item>
@@ -671,5 +689,24 @@
         <item>标准</item>
         <item>更高</item>
         <item>最强</item>
+    </string-array>
+
+    <!-- cron 触发（C7）：与 CronTriggerAction.getZoneId 的取值约定一致 -->
+    <string-array name="cron_zone">
+        <item>系统时区</item>
+        <item>UTC</item>
+    </string-array>
+
+    <!-- cron 错过策略（C7）：与 CronTriggerAction.getMissPolicy 的取值约定一致 -->
+    <string-array name="cron_miss_policy">
+        <item>错过的跳过</item>
+        <item>错过补一次</item>
+    </string-array>
+
+    <!-- 语音识别语言（C5）：与 SpeechRecognizeAction.LANGUAGE_VALUES 逐位对应 -->
+    <string-array name="speech_language">
+        <item>跟随系统</item>
+        <item>中文（zh-CN）</item>
+        <item>英文（en-US）</item>
     </string-array>
 </resources>

@@ -19,9 +19,10 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.ITaskListener;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.WebSocketUtil;
+import top.bogey.touch_tool.utils.event.EventBus;
+import top.bogey.touch_tool.utils.event.EventEmitter;
 
 // WebSocket 连接：同名连接在该次任务运行内共用，任务结束时自动释放
 public class WebSocketConnectAction extends ExecuteAction {
@@ -66,14 +67,18 @@ public class WebSocketConnectAction extends ExecuteAction {
         }
 
         String key = WebSocketUtil.connectionKey(runnable, name.getValue());
-        // 任务结束（含被停止）时释放本次运行的全部连接
+        // 任务结束（含被停止）时释放本次运行的全部连接：订阅总线按 runId 过滤（G4），不再往 runnable 挂手工监听
         String runPrefix = WebSocketUtil.runPrefix(runnable);
-        runnable.addListener(new ITaskListener() {
-            @Override
-            public void onFinish(TaskRunnable r) {
+        String runId = runnable.getRunId();
+        // 监听器在自己的回调里摘除自己，用数组持有引用避开 lambda 自引用未初始化
+        EventEmitter.Listener[] holder = new EventEmitter.Listener[1];
+        holder[0] = (event, args) -> {
+            if (args.length >= 2 && runId.equals(args[1])) {
                 WebSocketUtil.closeByPrefix(runPrefix);
+                EventBus.get().off(EventBus.EVENT_TASK_FINISHED, holder[0]);
             }
-        });
+        };
+        EventBus.get().on(EventBus.EVENT_TASK_FINISHED, holder[0]);
 
         int maxRetry = Math.max(retry.intValue(), 0);
         long timeoutMs = Math.max(timeout.intValue(), 1) * 1000L;
