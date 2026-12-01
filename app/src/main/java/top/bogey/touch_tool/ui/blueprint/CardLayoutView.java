@@ -1475,11 +1475,24 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (cameraTransient) return;
         cards.values().forEach(card -> {
             updateCardPos(card);
-            // bringToFront 会 requestLayout + 重排子 View，已置顶时跳过，避免平移每帧都重排
-            if (card instanceof ShowTextActionCard && indexOfChild(card) != getChildCount() - 1) {
+            // ShowTextActionCard 的 bringToFront 语义是「挪到最底层」（removeView + addView(0)），
+            // 用「是不是最顶层」判断永远成立：捏合时每个缩放事件都会把这张卡摘下来再挂回去，
+            // 卡片因此逐帧重建显示列表、看起来在跳。只有确实还有普通卡排在它前面时才需要挪一次。
+            if (card instanceof ShowTextActionCard && !isBehindOtherCards(card)) {
                 card.bringToFront();
             }
         });
+    }
+
+    // 显示卡是否已经排在所有普通卡之后（即已经处于最底层，不需要再重排）
+    private boolean isBehindOtherCards(ActionCard card) {
+        int index = indexOfChild(card);
+        if (index <= 0) return true;
+        for (int i = 0; i < index; i++) {
+            View child = getChildAt(i);
+            if (child instanceof ActionCard && !(child instanceof ShowTextActionCard)) return false;
+        }
+        return true;
     }
 
     // 整图操作（截图/导出/全量物化）前强制刷新所有卡片坐标：

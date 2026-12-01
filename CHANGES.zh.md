@@ -1328,3 +1328,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `BlueprintCameraTest`：锚点缩放不跑偏、倍数边界、连续缩放无漂移）
 
 - 待真机验证：单指按住拖动后落第二指缩放，松手/继续平移时连线仍贴着针脚；两指缩放后抬起一根手指可继续平移且不跳；拖动卡片中途落第二指，撤销里只有一条移动记录；拖拽连线中途落第二指，断线可撤销
+
+## 135. 显示卡在缩放时被逐帧移除重加导致的跳动
+
+- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/card/ShowTextActionCard.java`。
+- 「显示到屏幕上」卡的 `bringToFront()` 被重写成「挪到最底层」（`removeView` + `addView(0)`），而 `updateCardsPos()` 用「是不是最顶层」判断要不要跳过重排——该条件对它永远成立。于是捏合/框选这类每次坐标更新都调 `updateCardsPos()` 的操作，会把这张卡每帧摘下再挂回（整棵子 View 重挂、显示列表重建、父层反复 requestLayout），看起来就是卡片在捏合时来回跳。
+- 改为只有确实还有普通卡排在它前面时才挪一次：卡片落到底层后不再重排，缩放期间不再有 View 树增删。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过
+
+- 待真机验证：双指捏合时「显示到屏幕上」卡不再跳动/闪烁，且仍在其它卡片下方；缩放条拖动同样不跳
