@@ -27,3 +27,19 @@ tasks.register<Exec>("generateDocs") {
     workingDir = rootDir
     commandLine("python", "tools/docs/docgen.py", "--generate")
 }
+
+// 方案文档的章节切分产物：docs/plan/ 由 docs/AutoJs6移植落地方案.md 自动切分生成
+tasks.register<Exec>("splitPlanDocs") {
+    group = "documentation"
+    description = "按章节切分 docs/AutoJs6移植落地方案.md 到 docs/plan/（需要 python）"
+    workingDir = rootDir
+    commandLine("python", "tools/docs/split_doc.py", "docs/AutoJs6移植落地方案.md", "--out", "docs/plan", "--prune")
+}
+
+// 校验切分产物与源文档同步（改了源文档没重新切分时报错）
+tasks.register<Exec>("checkPlanDocs") {
+    group = "verification"
+    description = "校验 docs/plan/ 与方案源文档是否同步（需要 python）"
+    workingDir = rootDir
+    commandLine("python", "tools/docs/split_doc.py", "docs/AutoJs6移植落地方案.md", "--out", "docs/plan", "--check")
+}

@@ -75,6 +75,8 @@
 
 - **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。
 
+- **方案文档的章节切分**：`docs/plan/` 由 `docs/AutoJs6移植落地方案.md` 自动切分生成（`tools/docs/split_doc.py`，按 `##` 切、章节内保留原层级与编号，README 为索引），源文档是唯一事实源，产物带自动生成标记不要手改；改完源文档跑 `splitPlanDocs`（带 `--prune` 清改名残留），`checkPlanDocs` 校验产物是否漂移。卡片说明的 `docs/parts/` 是早期拆分稿，与卡片说明主文档不同步，改说明时以 `docs/卡片使用说明.md` 为准。
+
 - **Rhino 脚本引擎依赖**：`app/libs/rhino-1.7.15.jar` vendored（约 1.4MB），`implementation(files("libs/rhino-1.7.15.jar"))` 引入；AGP 9.4 的文件型 `runtimeOnly(files(...))` 依赖不会进 dex（本地文件依赖只有 `implementation` 会参与 dex 打包），`registerSlimJar`/`slimRhino` 任务保留为 A12 基础设施（`preBuild.dependsOn(slimRhino)`），后续 vendored jar 用 `implementation(files("build/slim-jars/xxx-slim.jar"))` 接 slim 派生。测试源码要引 rhino 需额外 `testImplementation(files("libs/rhino-1.7.15.jar"))`（implementation 不进 test 编译类路径）。
 
 - **脚本沙箱**：`ScriptEngineHost` 每次执行独立 `Context`，`observeInstructionCount`（阈值 1 万条）+ 截止时间 + 停止标志三重上限，结束 `Context.exit()`；`ClassShutter` 只放行 `top.bogey.touch_tool.script.api.*`、java.lang 包装类型与 gson，`initSafeStandardObjects` 去掉 Packages/getClass/反射；绑定对象必须是白名单包内的类（否则方法调用被挡）。`ScriptApi` 只暴露基础类型方法（变量/任务/日志/HTTP/节点查询/可中断等待），改白名单或 API 需重新过安全评审，错误信息不回显宿主凭据。
