@@ -1338,3 +1338,14 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过
 
 - 待真机验证：双指捏合时「显示到屏幕上」卡不再跳动/闪烁，且仍在其它卡片下方；缩放条拖动同样不跳
+
+## 136. 传感器翻转支持方向选择
+
+- 位置：`bean/action/start/SensorStartAction.java`、`service/MonitorService.java`、`service/TaskInfoSummary.java`、`utils/sensor/FlipDetector.java`、`res/values/strings.xml`、`res/values/string_array.xml`、`docs/卡片使用说明.md`。
+- 「传感器」卡的「翻转」类型新增「翻转方向」下拉（默认「任意方向 → 屏幕朝下」）：屏幕朝上 → 屏幕朝下 / 屏幕朝下 → 屏幕朝上 / 任意方向 → 屏幕朝下；该针脚只在类型为翻转时显示，其余类型下隐藏但保留取值。
+- 判定改为朝向状态机 `FlipDetector`：z 轴 ≥ 3 m/s² 记朝上、≤ -3 m/s² 记朝下、中间为过渡带，只在朝向迁移时触发并保留 1.5 秒冷却；`MonitorService` 把方向掩码随事件带出，`SensorStartAction.ready()` 按所选方向过滤。
+- 旧任务没有「翻转方向」针脚时取默认值「任意方向 → 屏幕朝下」，即只在屏幕转为朝下时触发（此前朝下转朝上也会触发）；新针脚插在传感器类型之后，与旧任务的阈值针脚不同类，后续针脚值按序恢复不受影响。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `FlipDetectorTest`：三种方向、朝下→竖起→朝下只算任意方向、过渡带抖动不触发、冷却去抖）
+
+- 待真机验证：扣下手机触发「任意方向 → 屏幕朝下」；扣下后拿起只对「屏幕朝下 → 屏幕朝上」生效；类型切到摇一摇/接近/光线时「翻转方向」针脚隐藏，切回翻转仍保留原选择

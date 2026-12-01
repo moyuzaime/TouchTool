@@ -684,6 +684,7 @@
     <string name="sensor_start_action">传感器</string>
     <string name="sensor_start_action_desc">摇一摇、翻转、接近或光线强度满足条件时开始执行</string>
     <string name="sensor_start_action_type">传感器类型</string>
+    <string name="sensor_start_action_direction">翻转方向</string>
     <string name="sensor_start_action_threshold">阈值</string>
     <string name="sensor_start_action_value">传感器值</string>
 

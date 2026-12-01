@@ -344,7 +344,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/SensorStartAction.java" target="_blank" rel="noopener noreferrer">SensorStartAction.java</a>（卡片：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/SENSOR_START.png" alt="SENSOR_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：摇一摇、翻转、接近或光线强度满足条件时执行，输出当前传感器值；阈值为 0 时使用各类型默认值。</li>
+<li><strong>用途</strong>：摇一摇、翻转、接近或光线强度满足条件时执行，输出当前传感器值；翻转可按屏幕朝向变化的方向过滤，阈值为 0 时使用各类型默认值。</li>
 <li><strong>针脚</strong>：</li>
 <li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
 <li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
@@ -352,9 +352,10 @@
 <li>执行时显示（输入，布尔）：为真时，本次触发的运行会显示在运行列表悬浮窗中。默认关闭。</li>
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>传感器类型（输入，单选）：摇一摇 / 翻转 / 接近 / 光线。</li>
+<li>翻转方向（输入，单选，仅翻转时显示）：屏幕朝上 → 屏幕朝下 / 屏幕朝下 → 屏幕朝上 / 任意方向 → 屏幕朝下。默认「任意方向 → 屏幕朝下」；「屏幕朝上 → 屏幕朝下」要求变化前明确朝上，「任意方向 → 屏幕朝下」只要变化后朝下即可。</li>
 <li>阈值（输入，浮点，隐藏）：触发阈值，0 表示用默认值（摇一摇 20 / 翻转不校验 / 接近 1 / 光线 100），值大于等于阈值才触发。</li>
 <li>传感器值（输出，浮点）：触发时的传感器值。</li>
-<li><strong>示例</strong>：摇一摇手机触发「截屏并分享」任务。</li>
+<li><strong>示例</strong>：摇一摇手机触发「截屏并分享」任务；把手机扣在桌上（类型=翻转、翻转方向=任意方向 → 屏幕朝下）触发「锁屏」任务。</li>
 </ul>
 <h3 id="card-VOLUME_KEY_START" style="margin-top:2rem;">音量键（<code>ActionType.VOLUME_KEY_START</code>）</h3>
 <ul>

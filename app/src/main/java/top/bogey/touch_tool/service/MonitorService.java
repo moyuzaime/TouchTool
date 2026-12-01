@@ -32,6 +32,7 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.service.capture.CaptureService;
 import top.bogey.touch_tool.utils.AppLog;
+import top.bogey.touch_tool.utils.sensor.FlipDetector;
 
 /**
  * 传感器/媒体/电源类事件前台服务：托管传感器监听、媒体键回调、音量键长按（Android 15+）与安装卸载广播，
@@ -67,10 +68,11 @@ public class MonitorService extends Service {
     // 音量键长按由无障碍服务 onKeyEvent 兜底上报（SDK 无公开长按监听接口），本服务不监听按键
 
     private long lastShakeTime;
-    private long lastFlipTime;
     private long lastProximityTime;
     private long lastLightTime;
-    private float lastFlipZ;
+
+    // 翻转方向由朝向状态机判定：朝上/朝下/过渡带 + 冷却，结果以方向掩码随事件带出
+    private final FlipDetector flipDetector = new FlipDetector(FLIP_COOLDOWN);
 
     public static void ensureKey(String key) {
         activeKeys.add(key);
@@ -147,7 +149,7 @@ public class MonitorService extends Service {
         if (light != null) sensorManager.registerListener(sensorListener, light, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
-    // 摇一摇：加速度模长超过阈值；翻转：z 轴过零（朝向翻转）
+    // 摇一摇：加速度模长超过阈值；翻转：朝向迁移（朝上/朝下/过渡带之间）
     private void handleAccelerometer(SensorEvent event) {
         float x = event.values[0];
         float y = event.values[1];
@@ -160,12 +162,8 @@ public class MonitorService extends Service {
             postSensor(SENSOR_SHAKE, magnitude);
         }
 
-        // 翻转：z 由正变负或由负变正（跳过首次采样）
-        if (lastFlipZ != 0 && z != 0 && Math.signum(z) != Math.signum(lastFlipZ) && now - lastFlipTime >= FLIP_COOLDOWN) {
-            lastFlipTime = now;
-            postSensor(SENSOR_FLIP, z);
-        }
-        lastFlipZ = z;
+        int flipMask = flipDetector.update(z, now);
+        if (flipMask != 0) postSensor(SENSOR_FLIP, z, flipMask);
     }
 
     private void handleProximity(SensorEvent event) {
@@ -189,7 +187,12 @@ public class MonitorService extends Service {
     }
 
     private void postSensor(int type, float value) {
-        handler.post(() -> TaskInfoSummary.getInstance().setSensorInfo(type, value));
+        postSensor(type, value, 0);
+    }
+
+    // direction 仅翻转使用：FlipDetector 的方向掩码，其它类型传 0
+    private void postSensor(int type, float value, int direction) {
+        handler.post(() -> TaskInfoSummary.getInstance().setSensorInfo(type, value, direction));
     }
 
     private void startMediaSession() {

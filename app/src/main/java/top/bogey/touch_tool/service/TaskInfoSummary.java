@@ -593,7 +593,11 @@ public class TaskInfoSummary {
     }
 
     public void setSensorInfo(int type, float value) {
-        sensorInfo = new SensorInfo(type, value);
+        setSensorInfo(type, value, 0);
+    }
+
+    public void setSensorInfo(int type, float value, int direction) {
+        sensorInfo = new SensorInfo(type, value, direction);
         tryStartActions(SensorStartAction.class);
     }
 
@@ -700,7 +704,8 @@ public class TaskInfoSummary {
     public record VariableChangeInfo(String varId, String value) {
     }
 
-    public record SensorInfo(int type, float value) {
+    // direction 仅翻转使用：FlipDetector 的方向掩码，其它类型为 0
+    public record SensorInfo(int type, float value, int direction) {
     }
 
     public record AppInstallInfo(String action, String packageName) {

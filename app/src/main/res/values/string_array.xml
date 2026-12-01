@@ -638,6 +638,13 @@
         <item>光线</item>
     </string-array>
 
+    <!-- 翻转方向：与 FlipDetector 的方向掩码、SensorStartAction 的下拉索引逐位对应 -->
+    <string-array name="sensor_flip_direction">
+        <item>屏幕朝上 → 屏幕朝下</item>
+        <item>屏幕朝下 → 屏幕朝上</item>
+        <item>任意方向 → 屏幕朝下</item>
+    </string-array>
+
     <!-- 传感器监听：与 SensorWaitManager 的 SENSOR_TYPES 逐位对应 -->
     <string-array name="sensor_watch_type">
         <item>加速度</item>
