@@ -869,6 +869,8 @@
 
     <string name="node_touch_action_long_time">长按时长（毫秒）</string>
     <string name="touch_point_action_long_time">长按时长（毫秒）</string>
+    <string name="touch_image_action_long_time">长按时长（毫秒）</string>
+    <string name="touch_color_action_long_time">长按时长（毫秒）</string>
 
     <!-- 文本/ViewId 定位点击 -->
     <string name="touch_node_find_action">查找并点击</string>
