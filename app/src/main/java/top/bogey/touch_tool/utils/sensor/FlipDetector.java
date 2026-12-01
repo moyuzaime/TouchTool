@@ -1,8 +1,8 @@
 package top.bogey.touch_tool.utils.sensor;
 
 /**
- * 翻转判定：把加速度 z 轴采样归一成「屏幕朝上 / 屏幕朝下 / 过渡带」三种朝向，
- * 只在朝向发生迁移时给出方向掩码，供「传感器 / 翻转」按所选方向过滤。
+ * 翻转判定：把重力向量 z 轴归一成「屏幕朝上 / 屏幕朝下 / 过渡带」三种朝向，
+ * 新朝向要稳定一小段时间才认可，只在稳定迁移时给出方向掩码，供「传感器 / 翻转」按所选方向过滤。
  */
 public class FlipDetector {
     // 方向掩码：与「翻转方向」下拉的三项对应，一次迁移可以同时命中多项（朝上→朝下也算任意方向→朝下）
@@ -10,9 +10,12 @@ public class FlipDetector {
     public final static int DOWN_TO_UP = 1 << 1;  // 屏幕朝下 → 屏幕朝上
     public final static int ANY_TO_DOWN = 1 << 2; // 任意方向 → 屏幕朝下
 
-    // z 轴朝向阈值：约 ±3 m/s² 以外才认定朝上/朝下，中间 6 m/s² 的回差带留作过渡与抖动
-    private final static float UP_Z = 3f;
-    private final static float DOWN_Z = -3f;
+    // 朝向阈值：朝下要求接近平放（z ≤ -6 m/s²，即与水平面夹角 52° 以内），朝上只要屏幕不再朝下即可（z ≥ -2）；
+    // 手持竖直、走动、甩动都落在中间过渡带，不会被当成「扣下」
+    private final static float DOWN_Z = -6f;
+    private final static float UP_Z = -2f;
+    // 新朝向稳定这么久才认可：入袋、甩动这类瞬时过冲不触发
+    private final static long DWELL_MS = 250;
 
     private final static int ORIENT_UNKNOWN = 0;
     private final static int ORIENT_UP = 1;
@@ -22,8 +25,11 @@ public class FlipDetector {
     private final long cooldown;
     // 是否收到过采样：首次采样只定朝向不触发，避免服务刚起来时误报
     private boolean hasSample;
+    // 已确认朝向与待确认朝向：候选朝向连续保持 DWELL_MS 才提交
     private int currentOrient = ORIENT_UNKNOWN;
-    // 最近一次明确朝上/朝下：过渡带不更新它，所以「朝上 → 过渡带 → 朝下」仍算朝上→朝下
+    private int candidateOrient = ORIENT_UNKNOWN;
+    private long candidateSince;
+    // 最近一次确认的朝上/朝下：过渡带不更新它，所以「朝上 → 过渡带 → 朝下」仍算朝上→朝下
     private int lastStableOrient = ORIENT_UNKNOWN;
     private boolean hasEvent;
     private long lastEventTime;
@@ -32,27 +38,35 @@ public class FlipDetector {
         this.cooldown = Math.max(cooldown, 0);
     }
 
-    // 喂一次 z 轴采样，返回本次命中的方向掩码；0 表示不触发
+    // 喂一次重力 z 轴采样，返回本次命中的方向掩码；0 表示不触发
     public int update(float z, long now) {
         int orient = z >= UP_Z ? ORIENT_UP : (z <= DOWN_Z ? ORIENT_DOWN : ORIENT_OTHER);
         if (!hasSample) {
             hasSample = true;
             currentOrient = orient;
+            candidateOrient = orient;
+            candidateSince = now;
             if (orient != ORIENT_OTHER) lastStableOrient = orient;
             return 0;
         }
-        // 朝向没变：既有采样抖动不触发，也不会重复触发同一次朝下/朝上
-        if (orient == currentOrient) return 0;
+        // 候选朝向一变就重新计时：反复抖动时永远等不到稳定窗口
+        if (orient != candidateOrient) {
+            candidateOrient = orient;
+            candidateSince = now;
+            return 0;
+        }
+        if (candidateOrient == currentOrient) return 0;
+        if (now - candidateSince < DWELL_MS) return 0;
 
         int from = lastStableOrient;
-        currentOrient = orient;
-        if (orient == ORIENT_OTHER) return 0;
+        currentOrient = candidateOrient;
+        if (candidateOrient == ORIENT_OTHER) return 0; // 过渡带只用来隔开上下，本身不触发
 
-        lastStableOrient = orient;
+        lastStableOrient = candidateOrient;
         if (hasEvent && now - lastEventTime < cooldown) return 0;
 
         int mask = 0;
-        if (orient == ORIENT_DOWN) {
+        if (candidateOrient == ORIENT_DOWN) {
             if (from == ORIENT_UP) mask |= UP_TO_DOWN;
             mask |= ANY_TO_DOWN;
         } else if (from == ORIENT_DOWN) {

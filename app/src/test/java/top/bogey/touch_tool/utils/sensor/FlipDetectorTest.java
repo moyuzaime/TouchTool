@@ -4,92 +4,123 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-// 翻转判定：三种翻转方向、过渡带回差与冷却去抖
+// 翻转判定：三种方向、朝下要求接近平放、稳定窗口、过渡带与冷却去抖
 public class FlipDetectorTest {
     private final static float UP = 9.8f;
     private final static float DOWN = -9.8f;
-    private final static float OTHER = 0f;
+    // 过渡带：手持竖直、走动、屏幕朝下但没扣下都落在这里
+    private final static float MID = -3f;
+
+    // 先稳定在一个朝向：首次采样只定朝向，再喂一次同值确认（返回 0）
+    private static FlipDetector settled(float z) {
+        FlipDetector detector = new FlipDetector(1500);
+        assertEquals(0, detector.update(z, 0));
+        assertEquals(0, detector.update(z, 300));
+        return detector;
+    }
 
     // 首次采样只定朝向，不触发：服务刚起来时手机已经扣着，不算一次「扣下」
     @Test
     public void firstSampleOnlySetsOrientation() {
         assertEquals(0, new FlipDetector(0).update(DOWN, 0));
         assertEquals(0, new FlipDetector(0).update(UP, 0));
-        assertEquals(0, new FlipDetector(0).update(OTHER, 0));
-
-        // 后续朝向迁移照常触发，首条事件不被冷却挡住
-        FlipDetector detector = new FlipDetector(1500);
-        assertEquals(0, detector.update(UP, 0));
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 100));
+        assertEquals(0, new FlipDetector(0).update(MID, 0));
     }
 
     // 朝上 → 过渡带 → 朝下：同时命中「朝上→朝下」与「任意方向→朝下」
     @Test
     public void upToDownHitsUpToDownAndAnyToDown() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(UP, 0);
-        assertEquals(0, detector.update(OTHER, 100));
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 200));
+        FlipDetector detector = settled(UP);
+        assertEquals(0, detector.update(MID, 400));
+        assertEquals(0, detector.update(DOWN, 500));
+        assertEquals(0, detector.update(DOWN, 700));
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 800));
     }
 
-    // 朝下 → 朝上：只命中「朝下→朝上」，不命中朝下方向
+    // 朝下 → 朝上：只命中「朝下→朝上」
     @Test
     public void downToUpHitsDownToUpOnly() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(DOWN, 0);
-        assertEquals(0, detector.update(OTHER, 100));
-        assertEquals(FlipDetector.DOWN_TO_UP, detector.update(UP, 200));
+        FlipDetector detector = settled(DOWN);
+        assertEquals(0, detector.update(UP, 400));
+        assertEquals(FlipDetector.DOWN_TO_UP, detector.update(UP, 700));
+    }
 
-        // 再扣回去时上次明确朝向已是朝上，按「朝上→朝下」算
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 2000));
+    // 扣下后拿起：屏幕只要不再朝下（z ≥ -2）就算朝上，不需要真的平放朝上
+    @Test
+    public void downToUpTriggersOnceScreenLeavesDownBand() {
+        FlipDetector detector = settled(DOWN);
+        assertEquals(0, detector.update(-5f, 400));
+        assertEquals(0, detector.update(-1.5f, 500));
+        assertEquals(FlipDetector.DOWN_TO_UP, detector.update(-1.5f, 800));
+    }
+
+    // 手持竖直/走动（过渡带）永远不算朝下，也不会触发朝上
+    @Test
+    public void heldUprightOrWalkingStaysInDeadBand() {
+        FlipDetector detector = settled(UP);
+        for (int i = 0; i < 20; i++) {
+            assertEquals(0, detector.update(MID, 400 + i * 50L));
+        }
+        assertEquals(0, detector.update(UP, 1500));
     }
 
     // 从未明确过朝上（如一开始就竖着拿）直接扣下，只算「任意方向→朝下」
     @Test
     public void otherToDownHitsAnyToDownOnly() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(OTHER, 0);
-        assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 100));
+        FlipDetector detector = settled(MID);
+        assertEquals(0, detector.update(DOWN, 400));
+        assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 700));
     }
 
     // 朝下 → 竖起来 → 再朝下：上次明确朝向仍是朝下，不算「朝上→朝下」
     @Test
     public void downToOtherToDownHitsAnyToDownOnly() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(DOWN, 0);
-        assertEquals(0, detector.update(OTHER, 100));
-        assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 2000));
+        FlipDetector detector = settled(DOWN);
+        assertEquals(0, detector.update(MID, 400));
+        assertEquals(0, detector.update(MID, 700));
+        assertEquals(0, detector.update(DOWN, 800));
+        assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 1100));
     }
 
     // 一直朝下不重复触发
     @Test
     public void stayingDownDoesNotRepeat() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(UP, 0);
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 100));
+        FlipDetector detector = settled(UP);
+        assertEquals(0, detector.update(DOWN, 400));
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 700));
         assertEquals(0, detector.update(DOWN, 2000));
         assertEquals(0, detector.update(DOWN, 5000));
     }
 
-    // 回差带内的抖动不改变朝向，也不触发
+    // 不足稳定窗口的瞬时朝下不触发；围绕阈值的抖动也攒不满窗口
     @Test
-    public void jitterInsideBandDoesNotTrigger() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(UP, 0);
-        assertEquals(0, detector.update(2f, 100));
-        assertEquals(0, detector.update(-2.9f, 200));
-        assertEquals(0, detector.update(2.9f, 300));
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 400));
+    public void transientOrJitterDoesNotTrigger() {
+        FlipDetector detector = settled(UP);
+        assertEquals(0, detector.update(DOWN, 400));
+        assertEquals(0, detector.update(UP, 500));
+        assertEquals(0, detector.update(DOWN, 700));
+        assertEquals(0, detector.update(UP, 800));
+
+        for (int i = 0; i < 20; i++) {
+            assertEquals(0, detector.update(i % 2 == 0 ? -5.9f : -6.1f, 1000 + i * 50L));
+        }
     }
 
-    // 冷却窗口内的朝上/朝下都丢弃，冷却结束后按最后朝向判定
+    // 冷却窗口内的事件丢弃，冷却结束后按最后一次朝向判定
     @Test
     public void cooldownSuppressesRapidFlips() {
-        FlipDetector detector = new FlipDetector(1500);
-        detector.update(UP, 0);
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 100));
-        assertEquals(0, detector.update(UP, 500));
-        assertEquals(0, detector.update(DOWN, 900));
-        assertEquals(FlipDetector.DOWN_TO_UP, detector.update(UP, 2000));
+        FlipDetector detector = settled(UP);
+        assertEquals(0, detector.update(DOWN, 400));
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 700));
+
+        assertEquals(0, detector.update(UP, 800));
+        assertEquals(0, detector.update(UP, 1100));
+        assertEquals(0, detector.update(DOWN, 1200));
+        assertEquals(0, detector.update(DOWN, 1600));
+        assertEquals(0, detector.update(UP, 1700));
+        assertEquals(0, detector.update(UP, 2100));
+        assertEquals(0, detector.update(DOWN, 2200));
+
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 2600));
     }
 }

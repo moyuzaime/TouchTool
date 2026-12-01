@@ -71,8 +71,13 @@ public class MonitorService extends Service {
     private long lastProximityTime;
     private long lastLightTime;
 
-    // 翻转方向由朝向状态机判定：朝上/朝下/过渡带 + 冷却，结果以方向掩码随事件带出
+    // 翻转方向由朝向状态机判定：朝上/朝下/过渡带 + 稳定窗口 + 冷却，结果以方向掩码随事件带出
     private final FlipDetector flipDetector = new FlipDetector(FLIP_COOLDOWN);
+    // 翻转优先用平台融合的重力向量，原始加速度含运动分量（走动/甩动）会被误判成朝向
+    private boolean useGravitySensor;
+    private float filteredZ = Float.NaN;
+    // onStartCommand 每次 refresh 都会进来，事件源只注册一次
+    private boolean monitorStarted;
 
     public static void ensureKey(String key) {
         activeKeys.add(key);
@@ -117,6 +122,8 @@ public class MonitorService extends Service {
 
     // 注册全部事件源：传感器/媒体键/安装卸载广播（音量键由无障碍服务兜底）
     private void startMonitor() {
+        if (monitorStarted) return;
+        monitorStarted = true;
         startSensors();
         startMediaSession();
         startPackageReceiver();
@@ -131,6 +138,7 @@ public class MonitorService extends Service {
             public void onSensorChanged(SensorEvent event) {
                 switch (event.sensor.getType()) {
                     case Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event);
+                    case Sensor.TYPE_GRAVITY -> handleFlip(event.values[2], System.currentTimeMillis());
                     case Sensor.TYPE_PROXIMITY -> handleProximity(event);
                     case Sensor.TYPE_LIGHT -> handleLight(event);
                 }
@@ -143,13 +151,16 @@ public class MonitorService extends Service {
 
         Sensor accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (accelerometer != null) sensorManager.registerListener(sensorListener, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+        Sensor gravity = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY);
+        useGravitySensor = gravity != null;
+        if (useGravitySensor) sensorManager.registerListener(sensorListener, gravity, SensorManager.SENSOR_DELAY_GAME);
         Sensor proximity = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
         if (proximity != null) sensorManager.registerListener(sensorListener, proximity, SensorManager.SENSOR_DELAY_NORMAL);
         Sensor light = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (light != null) sensorManager.registerListener(sensorListener, light, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
-    // 摇一摇：加速度模长超过阈值；翻转：朝向迁移（朝上/朝下/过渡带之间）
+    // 摇一摇：加速度模长超过阈值；翻转走 handleFlip（优先取重力传感器）
     private void handleAccelerometer(SensorEvent event) {
         float x = event.values[0];
         float y = event.values[1];
@@ -162,8 +173,21 @@ public class MonitorService extends Service {
             postSensor(SENSOR_SHAKE, magnitude);
         }
 
+        // 没有重力传感器时才用加速度兜底：一阶低通滤掉运动分量
+        if (!useGravitySensor) handleFlip(filterZ(z), now);
+    }
+
+    // 翻转：喂一次重力 z 轴采样，命中方向时上报（值即触发时的 z 轴分量）
+    private void handleFlip(float z, long now) {
         int flipMask = flipDetector.update(z, now);
         if (flipMask != 0) postSensor(SENSOR_FLIP, z, flipMask);
+    }
+
+    // 加速度兜底滤波：时间常数约 80 毫秒，保留重力、压掉走动/甩动的短时抖动
+    private float filterZ(float z) {
+        if (Float.isNaN(filteredZ)) filteredZ = z;
+        else filteredZ += (z - filteredZ) * 0.25f;
+        return filteredZ;
     }
 
     private void handleProximity(SensorEvent event) {
@@ -235,6 +259,7 @@ public class MonitorService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        monitorStarted = false;
         if (sensorManager != null && sensorListener != null) {
             sensorManager.unregisterListener(sensorListener);
         }

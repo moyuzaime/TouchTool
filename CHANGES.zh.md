@@ -1349,3 +1349,14 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `FlipDetectorTest`：三种方向、朝下→竖起→朝下只算任意方向、过渡带抖动不触发、冷却去抖）
 
 - 待真机验证：扣下手机触发「任意方向 → 屏幕朝下」；扣下后拿起只对「屏幕朝下 → 屏幕朝上」生效；类型切到摇一摇/接近/光线时「翻转方向」针脚隐藏，切回翻转仍保留原选择
+
+## 137. 翻转误触发修复与传感器监听去重
+
+- 位置：`utils/sensor/FlipDetector.java`、`service/MonitorService.java`、`docs/卡片使用说明.md`。
+- 误触发的两个原因：朝下只按 z 轴 ≤ -3 m/s² 判定（屏幕偏离竖直仅 18° 就算扣下），且直接吃原始加速度采样，走动/甩动/入袋的运动分量会被当成朝向变化。
+- 判定收紧：朝下要求接近平放（z ≤ -6 m/s²，约与水平面夹角 52° 以内），朝上只要屏幕不再朝下（z ≥ -2）；新朝向需稳定 250 毫秒才提交，过渡带与瞬时过冲不再触发。翻转优先取平台融合的重力传感器（原始加速度留给摇一摇），缺少重力传感器时才对加速度 z 做一阶低通兜底。
+- `MonitorService.startMonitor` 增加一次性保护：`onStartCommand` 每次 refresh 都会执行，此前重复注册传感器监听与安装卸载广播（实机 dumpsys 中同一进程挂着 9 条加速度连接）；现在只在服务创建时注册一次，`onDestroy` 复位。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 10 项：朝下要求接近平放、朝上只要离开朝下区、稳定窗口、过渡带不触发、冷却去抖）
+
+- 待真机验证：正常手持/走动不触发翻转；扣在桌上触发「任意方向 → 屏幕朝下」；扣下后拿起触发「屏幕朝下 → 屏幕朝上」；dumpsys sensorservice 中 MonitorService 只剩一条加速度连接
