@@ -227,6 +227,18 @@
       ],
       "verify": "`app:assembleDebug` 通过",
       "device": "两张卡长按时长 0 与 1000 分别点击/长按同一按钮；点击所有时长按每个区域"
+    },
+    {
+      "id": "134",
+      "title": "蓝图双指缩放打断平移导致的画面错位",
+      "points": [
+        "- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintCamera.java`。",
+        "- 画布相机（offset/scale）改为事务式进出：`beginCameraTransient()`/`commitCameraTransient()` 成对持有临时态，背景拖动、平移动画、缩放条三个写者都先收尾再改；`updateCardsPos()` 在临时态期间直接返回，平移量不会再被「卡片坐标 + 画布 translate」叠加两次。双指缩放接管手势前先落定在途编辑手势（拖动补撤销记录、拽线把断线记账），「单指按住拖动后再落第二根手指」不再留下悬空连线与错位画面。",
+        "- 连线路径缓存改为「几何代际 + pinId」作键，卡片坐标/缩放一变就换代，不再依赖各处手动 `clear`。缩放与缩放条改完当帧 `updateCardsPos()`（连线用新 scale、卡片还是旧坐标会出现「一帧两套几何」，画面闪烁），只有边缘滚动仍合并到下一帧。",
+        "- `ACTION_POINTER_UP` 把平移基准交还给剩余手指，缩放后抬起一根手指可继续平移；`ACTION_DOWN`/`ACTION_UP`/`ACTION_CANCEL` 兜底提交临时态，状态不跨手势残留；边界自动滚动只在真正拖动的状态里执行。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `BlueprintCameraTest`：锚点缩放不跑偏、倍数边界、连续缩放无漂移）",
+      "device": "单指按住拖动后落第二指缩放，松手/继续平移时连线仍贴着针脚；两指缩放后抬起一根手指可继续平移且不跳；拖动卡片中途落第二指，撤销里只有一条移动记录；拖拽连线中途落第二指，断线可撤销"
     }
   ]
 }

@@ -196,12 +196,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final java.util.ArrayDeque<String> materializeQueue = new java.util.ArrayDeque<>();
     private boolean materializeScheduled = false;
     private final RectF lastRefreshVp = new RectF();        // 上次刷新窗口时的视口，用于去重
-    private boolean panUpdateScheduled = false;             // 平移/边缘滚动的卡片更新合并到下一帧
-    private boolean panning = false;                        // 背景拖拽中：只平移画布，不动子 View
-    private float panBaseOffsetX, panBaseOffsetY;           // 拖拽起始偏移，画布平移量 = 当前偏移 - 基线
+    private boolean panUpdateScheduled = false;             // 平移/缩放/边缘滚动的卡片更新合并到下一帧
+    // 相机临时态：手势/动画期间只改 offset、不搬子 View（dispatchDraw 整体 translate），一次临时态一对
+    // begin/commit；期间卡片坐标就是提交时的基准，谁也不能再 updateCardsPos，否则平移量会被叠两次
+    private boolean cameraTransient = false;
+    private float cameraBaseOffsetX, cameraBaseOffsetY;     // 临时态起点，画布平移量 = 当前偏移 - 基线
     private ValueAnimator offsetAnimator;                   // 当前平移动画，用于打断上一次
-    private final Map<String, Path> linkPathCache = new HashMap<>();   // 拖拽期间连线路径不变，缓存复用
-    private final Map<String, Shader> linkShaderCache = new HashMap<>();   // 拖拽期间混合色针脚的渐变也复用
+    // 连线几何代际：卡片坐标或缩放一变就 ++，缓存 key 带代际，即使漏清也拿不到过期路径
+    private int linkGeneration = 0;
+    private final Map<String, Path> linkPathCache = new HashMap<>();   // 临时态期间连线路径不变，缓存复用
+    private final Map<String, Shader> linkShaderCache = new HashMap<>();   // 临时态期间混合色针脚的渐变也复用
     private final RectF hotCardArea = new RectF();          // 平移路径复用，避免每卡每帧 new RectF
     private final RectF hotWindowArea = new RectF();
     private CornerPathEffect linkCornerEffect;               // 连线圆角缓存，随缩放重建
@@ -281,24 +285,27 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             @Override
             public boolean onScale(@NonNull ScaleGestureDetector detector) {
                 float oldScale = scale;
-                scale *= detector.getScaleFactor();
-                scale = Math.clamp(scale, 0.2f, 2f);
+                float newScale = BlueprintCamera.clampScale(scale * detector.getScaleFactor());
+                if (newScale == oldScale) return true;      // 已经到缩放边界，不必白刷一帧
 
-                float v = 1 - scale / oldScale;
-                float focusX = detector.getFocusX() - offsetX;
-                float focusY = detector.getFocusY() - offsetY;
+                // 以两指中点为锚点缩放：锚点下的内容保持不动
+                offsetX = BlueprintCamera.anchoredOffset(offsetX, detector.getFocusX(), oldScale, newScale);
+                offsetY = BlueprintCamera.anchoredOffset(offsetY, detector.getFocusY(), oldScale, newScale);
+                scale = newScale;
 
-                offsetX += focusX * v;
-                offsetY += focusY * v;
-
+                if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
+                // 缩放必须当帧落到实处：连线/网格用新 scale、卡片还是旧坐标的话，
+                // 一帧之内两套几何并存，画面就是闪的（拖到下一帧合并重排只适合边缘滚动）
                 updateCardsPos();
                 invalidate();
-                if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
                 return true;
             }
 
             @Override
             public boolean onScaleBegin(@NonNull ScaleGestureDetector detector) {
+                // 缩放接管前必须收尾：临时态（背景拖拽/平移动画）若还留着，缩放会把平移量在卡片上叠两次
+                settleTouchForScale();
+                commitCameraTransient();
                 touchState = TouchState.TOUCH_SCALE;
                 return true;
             }
@@ -336,10 +343,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // 导航缓存、静态监听）留住，一窗卡片（数百个 View）会整批存活，切几次大任务就能把 512MB 堆吃满
     public void releaseAllCards() {
         loader.cancel();
-        if (offsetAnimator != null) {
-            offsetAnimator.cancel();
-            offsetAnimator = null;
-        }
+        stopOffsetAnimation();                              // 先摘监听再取消，别在销毁路径上补画卡片
+        cameraTransient = false;
         for (ActionCard card : cards.values()) {
             if (card == null) continue;
             removeView(card);
@@ -388,16 +393,18 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 以视图中心为锚点缩放，供缩放条调用
     public void setScaleValue(float value) {
-        float newScale = Math.clamp(value, 0.2f, 2f);
-        float ratio = 1 - newScale / scale;
-        float centerX = getWidth() / 2f;
-        float centerY = getHeight() / 2f;
-        offsetX += (centerX - offsetX) * ratio;
-        offsetY += (centerY - offsetY) * ratio;
+        float newScale = BlueprintCamera.clampScale(value);
+        if (newScale == scale) return;
+        // 缩放条是相机的另一个写者：先把在途的平移/动画收尾，否则平移量会被叠加两次
+        stopOffsetAnimation();
+        commitCameraTransient();
+        offsetX = BlueprintCamera.anchoredOffset(offsetX, getWidth() / 2f, scale, newScale);
+        offsetY = BlueprintCamera.anchoredOffset(offsetY, getHeight() / 2f, scale, newScale);
         scale = newScale;
+        if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
+        // 与手势缩放一致：缩放条改完当帧就落到卡片上，否则连线和卡片会差一帧
         updateCardsPos();
         invalidate();
-        if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
     }
 
     public void setOnScaleChangedListener(OnScaleChangedListener listener) {
@@ -460,23 +467,15 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private void animateOffsetTo(float toX, float toY, Runnable endAction) {
         // 连续点击方向盘会叠加多个动画：先停掉上一个，避免偏移互相打架、收尾重复执行
-        if (offsetAnimator != null) {
-            offsetAnimator.removeAllListeners();
-            offsetAnimator.removeAllUpdateListeners();
-            offsetAnimator.cancel();
-            offsetAnimator = null;
-        }
+        stopOffsetAnimation();
+        // 上一段手势若还没收尾，先落到卡片上，动画的基线才不会串味
+        commitCameraTransient();
 
         float fromX = offsetX;
         float fromY = offsetY;
 
         // 动画期间同样只平移画布，不动子 View；结束后一次性把偏移落到卡片上
-        panning = true;
-        panBaseOffsetX = fromX;
-        panBaseOffsetY = fromY;
-        linkPathCache.clear();
-        linkShaderCache.clear();
-        setCardsShadowEnabled(false);   // 动画期间关阴影
+        beginCameraTransient();
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         offsetAnimator = animator;
@@ -491,13 +490,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             public void onAnimationEnd(Animator animation) {
                 if (animation != offsetAnimator) return;   // 已被新动画替换
                 offsetAnimator = null;
-                panning = false;
-                linkPathCache.clear();
-                linkShaderCache.clear();
-                setCardsShadowEnabled(true);
-                updateCardsPos();                        // 把最终偏移一次性写进卡片
-                loader.reorderRemaining();               // 平移结束重排未物化队列
-                refreshMaterializedWindow();             // 虚拟化：按新视口重算窗口
+                commitCameraTransient();                   // 把最终偏移一次性写进卡片并重建缓存
                 if (endAction != null) endAction.run();
             }
         });
@@ -1046,6 +1039,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         offsetX = layoutInfo.getOffsetX();
         offsetY = layoutInfo.getOffsetY();
         scale = layoutInfo.getScale();
+        // 切任务时相机重新起算：临时态与连线缓存都属于上一个场景
+        cameraTransient = false;
+        linkGeneration++;
+        linkPathCache.clear();
+        linkShaderCache.clear();
         dragStartPositions = null;
         pendingLinkBefore = null;
         cleanSelectedCards();
@@ -1409,6 +1407,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
         card.updateCardPos(pos.x * g + offsetX, pos.y * g + offsetY);
+        invalidateLinkCache();          // 卡片坐标变了，连线路径按代际失效
         card.setNeedDraw(visible);
     }
 
@@ -1416,9 +1415,52 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         updateCardsPos(cards);
     }
 
-    // 平移 / 边缘滚动的卡片更新合并到下一帧：高刷屏一次手势能产生上百个 MOVE 事件，
+    // ===== 相机事务 =====
+    // 相机的三件套（offset/scale）只允许经这一对方法进出临时态；平移动画、手势拖动、缩放条
+    // 都先 begin/commit 再改，这样「谁在临时态」「何时把偏移落到卡片」只有一个答案。
+
+    // 进入临时态：只累加 offset，不动子 View，由 dispatchDraw 整体 translate
+    private void beginCameraTransient() {
+        if (cameraTransient) return;
+        cameraTransient = true;
+        cameraBaseOffsetX = offsetX;
+        cameraBaseOffsetY = offsetY;
+        linkPathCache.clear();
+        linkShaderCache.clear();
+        setCardsShadowEnabled(false);   // 临时态期间关阴影
+    }
+
+    // 退出临时态：把临时平移量一次性落到卡片上（视觉上连续，不跳），并重建缓存基准
+    private void commitCameraTransient() {
+        if (!cameraTransient) return;
+        cameraTransient = false;
+        linkGeneration++;
+        linkPathCache.clear();
+        linkShaderCache.clear();
+        setCardsShadowEnabled(true);    // 松手恢复阴影
+        updateCardsPos();               // 此时已退出临时态，偏移会真正写进卡片
+        loader.reorderRemaining();      // 平移结束重排未物化队列
+        refreshMaterializedWindow();    // 虚拟化：按新视口重算窗口
+    }
+
+    // 相机只允许一个写者：新手势/缩放/缩放条开始时先停掉在途平移动画（收尾交给调用方决定）
+    private void stopOffsetAnimation() {
+        if (offsetAnimator == null) return;
+        offsetAnimator.removeAllListeners();
+        offsetAnimator.removeAllUpdateListeners();
+        offsetAnimator.cancel();
+        offsetAnimator = null;
+    }
+
+    // 连线路径的几何（卡片坐标 + 缩放）变了就换一代：缓存 key 带代际，漏调 clear 也拿不到过期路径
+    private void invalidateLinkCache() {
+        linkGeneration++;
+    }
+
+    // 边缘自动滚动的卡片更新合并到下一帧：高刷屏一次手势能产生上百个 MOVE 事件，
     // 每个事件都 O(N) 重排全部卡片是滑动卡顿的主因。偏移已在事件里累加，这里只按最新偏移刷一次。
-    private void schedulePanUpdate() {
+    // 注意：缩放不能走这里（连线用新 scale 算、卡片还是旧坐标会闪），它必须当帧 updateCardsPos。
+    private void scheduleCameraUpdate() {
         if (panUpdateScheduled) return;
         panUpdateScheduled = true;
         postOnAnimation(() -> {
@@ -1429,6 +1471,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     public void updateCardsPos(Map<String, ActionCard> cards) {
+        // 临时态期间卡片坐标就是「提交时的基准」，任何一处改动都会和 dispatchDraw 的平移叠两次
+        if (cameraTransient) return;
         cards.values().forEach(card -> {
             updateCardPos(card);
             // bringToFront 会 requestLayout + 重排子 View，已置顶时跳过，避免平移每帧都重排
@@ -1604,6 +1648,22 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
     }
 
+    // 缩放接管手势前把在途的编辑手势落定：拖动补一条撤销、拽线把已断开的连线记账，再清空手势上下文。
+    // 不落定就交给 ScaleGestureDetector 的话，这次拖动的位移/断线既不会进历史，也会留在半路状态里
+    private void settleTouchForScale() {
+        if (touchState == TouchState.TOUCH_DRAG_CARD) {
+            finishCardMove();                       // 位移已经写进动作坐标，补一条撤销记录
+        } else if (touchState == TouchState.TOUCH_DRAG_LINK && pendingLinkBefore != null && touchedPin != null) {
+            recordLinkChange(pendingLinkBefore, List.of(touchedPin.getPin()), "断开连线");
+        }
+        dragStartPositions = null;
+        pendingLinkBefore = null;
+        dragOnPin = null;
+        touchedPin = null;
+        longTouchHandler.removeCallbacksAndMessages(null);
+        doubleTouchHandler.removeCallbacksAndMessages(null);
+    }
+
     private Map<String, Map<String, String>> captureLinks(Collection<Pin> pins) {
         return PinLinkSnapshot.capture(task, pins);
     }
@@ -1650,6 +1710,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        // 新手势开始前先收尾上一次被打断的临时态/缩放态：这两类状态不能跨手势残留
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            stopOffsetAnimation();
+            commitCameraTransient();
+            if (touchState == TouchState.TOUCH_SCALE) touchState = TouchState.TOUCH_NONE;
+        }
         detector.onTouchEvent(event);
         if (touchState == TouchState.TOUCH_SCALE) {
             longTouchHandler.removeCallbacksAndMessages(null);
@@ -1665,14 +1731,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         // 被系统取消（来电/手势冲突）时画布还停在半路，必须把平移量归零并落到卡片上
         if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            if (panning) {
-                panning = false;
-                linkPathCache.clear();
-                linkShaderCache.clear();
-                setCardsShadowEnabled(true);
-                updateCardsPos();
-                invalidate();
-            }
+            commitCameraTransient();
             // 拖动/拽线被取消：已经发生的位移与断线也要进历史，否则状态永久丢失
             if (touchState == TouchState.TOUCH_DRAG_CARD) {
                 finishCardMove();
@@ -1791,21 +1850,17 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     }
                 }
 
-                // 边界移动
-                if (touchState != TouchState.TOUCH_DRAG_BACKGROUND) sideMove(x, y);
+                // 边界自动滚动只在真正拖动的状态里做：缩放/空态下会把画布无谓地滚走
+                if (touchState == TouchState.TOUCH_DRAG_CARD || touchState == TouchState.TOUCH_DRAG_PIN
+                        || touchState == TouchState.TOUCH_DRAG_LINK || touchState == TouchState.TOUCH_SELECT_AREA) {
+                    sideMove(x, y);
+                }
 
                 switch (touchState) {
                     case TOUCH_DRAG_BACKGROUND -> {
                         // 拖拽期间不搬任何子 View：只累加偏移，dispatchDraw 里整体 translate 画布，
                         // 抬手指时再一次性把偏移落到卡片上。子卡 display list 全程命中缓存。
-                        if (!panning) {
-                            panning = true;
-                            panBaseOffsetX = offsetX;
-                            panBaseOffsetY = offsetY;
-                            linkPathCache.clear();
-                            linkShaderCache.clear();
-                            setCardsShadowEnabled(false);   // 拖拽期间关阴影
-                        }
+                        beginCameraTransient();
                         offsetX += x - lastX;
                         offsetY += y - lastY;
                         lastX = x;
@@ -1865,6 +1920,26 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 }
             }
 
+            case MotionEvent.ACTION_POINTER_UP -> {
+                // 两指缩放到一指：把平移基准交还给剩下的那根手指，否则它会按缩放前的坐标算出一大段位移；
+                // 缩放结束后剩余手指继续平移画布，手感与地图一致
+                int remainIndex = -1;
+                for (int i = 0; i < event.getPointerCount(); i++) {
+                    if (i != event.getActionIndex()) {
+                        remainIndex = i;
+                        break;
+                    }
+                }
+                if (remainIndex >= 0 && touchState == TouchState.TOUCH_NONE) {
+                    startX = lastX = event.getX(remainIndex);
+                    startY = lastY = event.getY(remainIndex);
+                    realStartX = realLastX = lastX - offsetX;
+                    realStartY = realLastY = lastY - offsetY;
+                    movingTouch = false;
+                    touchState = TouchState.TOUCH_DRAG_BACKGROUND;
+                }
+            }
+
             case MotionEvent.ACTION_UP -> {
                 longTouchHandler.removeCallbacksAndMessages(null);
 
@@ -1873,26 +1948,18 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
                     case TOUCH_DRAG_BACKGROUND -> {
                         // 先把画布平移量归零，再把最终偏移一次性写进所有卡片（视觉上连续，不跳）
-                        if (panning) {
-                            panning = false;
-                            linkPathCache.clear();
-                            linkShaderCache.clear();
-                            setCardsShadowEnabled(true);    // 松手恢复阴影
-                            updateCardsPos();
-                            // 诊断：离屏卡必须 elevation=0，否则会在纸上留下「透明框」阴影
-                            int vis = 0, hidden = 0, hiddenWithShadow = 0;
-                            for (ActionCard c : cards.values()) {
-                                if (c.isNeedDraw()) vis++;
-                                else {
-                                    hidden++;
-                                    if (c.getElevation() != 0f) hiddenWithShadow++;
-                                }
+                        commitCameraTransient();
+                        // 诊断：离屏卡必须 elevation=0，否则会在纸上留下「透明框」阴影
+                        int vis = 0, hidden = 0, hiddenWithShadow = 0;
+                        for (ActionCard c : cards.values()) {
+                            if (c.isNeedDraw()) vis++;
+                            else {
+                                hidden++;
+                                if (c.getElevation() != 0f) hiddenWithShadow++;
                             }
-                            android.util.Log.d("BlueprintPerf", "afterPan vis=" + vis + " hidden=" + hidden
-                                    + " hiddenWithShadow=" + hiddenWithShadow);
                         }
-                        loader.reorderRemaining();
-                        refreshMaterializedWindow();    // 虚拟化：拖动结束按新视口重算窗口
+                        android.util.Log.d("BlueprintPerf", "afterPan vis=" + vis + " hidden=" + hidden
+                                + " hiddenWithShadow=" + hiddenWithShadow);
                     }
 
                     case TOUCH_CARD -> {
@@ -1976,6 +2043,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                         pendingLinkBefore = null;
                     }
                 }
+                // 兜底：缩放/空态收尾时若还留着临时态（例如先抬起的是第二根手指），这里统一提交
+                commitCameraTransient();
                 touchState = TouchState.TOUCH_NONE;
                 lastX = 0;
                 lastY = 0;
@@ -2002,7 +2071,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         offsetX += sideMoveX;
         offsetY += sideMoveY;
-        schedulePanUpdate();
+        scheduleCameraUpdate();
     }
 
     public boolean isTouchLinkablePin(TouchState touchState, Pin pin) {
@@ -2247,10 +2316,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float gridSize = getScaleGridSize();
         drawBackground(canvas, offsetX, offsetY, gridSize);
 
-        // 背景按屏幕坐标画完；连线与卡片都按「拖拽起始位置 + 画布平移量」绘制。
-        // 拖拽期间子 View 一个都不动，只有这个 translate 在变，父层不需要重录子卡 display list。
-        float panDx = panning ? offsetX - panBaseOffsetX : 0;
-        float panDy = panning ? offsetY - panBaseOffsetY : 0;
+        // 背景按屏幕坐标画完；连线与卡片都按「临时态起始位置 + 画布平移量」绘制。
+        // 临时态期间子 View 一个都不动，只有这个 translate 在变，父层不需要重录子卡 display list。
+        float panDx = cameraTransient ? offsetX - cameraBaseOffsetX : 0;
+        float panDy = cameraTransient ? offsetY - cameraBaseOffsetY : 0;
         canvas.save();
         if (panDx != 0 || panDy != 0) canvas.translate(panDx, panDy);
 
@@ -2397,7 +2466,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 area.right += gridSize;
                 area.bottom += gridSize;
             }
-            area.offset(offsetX, offsetY);
+            area.offset(offsetX + panDx, offsetY + panDy);   // 临时态期间卡片整体被 translate，框选线要跟上
             canvas.drawRect(area, linkPaint);
         }
         Trace.endSection();
@@ -2409,10 +2478,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return CardLayoutHelper.calculateLinkPath(getScaleGridSize(), startPoint, endPoint, start.getPin().isVertical());
     }
 
-    // 拖拽期间卡片位置不变、连线几何也就不变，直接复用缓存；非拖拽态仍按实时计算，避免缓存失效漏刷
+    // 临时态期间卡片位置不变、连线几何也就不变，直接复用缓存；非临时态仍按实时计算，避免缓存失效漏刷
     private Path cachedLinkPath(PinView start, PinView end) {
-        if (!panning) return calculateLinkPath(start, end);
-        String key = start.getPin().getId() + "|" + end.getPin().getId();
+        if (!cameraTransient) return calculateLinkPath(start, end);
+        String key = linkGeneration + "|" + start.getPin().getId() + "|" + end.getPin().getId();
         Path path = linkPathCache.get(key);
         if (path == null) {
             path = calculateLinkPath(start, end);
@@ -2421,15 +2490,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return path;
     }
 
-    // 混合色针脚的渐变：拖拽期间端点固定，按「两端 pinId + 两端颜色」缓存；非拖拽态照旧新建
+    // 混合色针脚的渐变：临时态期间端点固定，按「代际 + 两端 pinId + 两端颜色」缓存；非临时态照旧新建
     private Shader cachedLinkShader(String key, PointF start, PointF end, int startColor, int endColor) {
-        if (!panning) {
+        if (!cameraTransient) {
             return new LinearGradient(start.x, start.y, end.x, end.y, startColor, endColor, Shader.TileMode.CLAMP);
         }
-        Shader shader = linkShaderCache.get(key);
+        String cacheKey = linkGeneration + "|" + key;
+        Shader shader = linkShaderCache.get(cacheKey);
         if (shader == null) {
             shader = new LinearGradient(start.x, start.y, end.x, end.y, startColor, endColor, Shader.TileMode.CLAMP);
-            linkShaderCache.put(key, shader);
+            linkShaderCache.put(cacheKey, shader);
         }
         return shader;
     }
