@@ -317,7 +317,10 @@
 <li><strong>渲染图</strong>：<img src="../../cards/CRON_TRIGGER.png" alt="CRON_TRIGGER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：按五段式 cron 表达式（分 时 日 月 周）定时执行。保存或启用时按当前时间预约下一次触发，到点执行后自动重排；「错过策略」决定应用未运行期间错过的触发点是跳过还是补一次。使用前需授予精确闹钟权限，表达式非法时卡片检查报错。</li>
 <li><strong>针脚</strong>：</li>
-<li>启用 / 重入策略 / 中断条件 / 执行时显示（输入）：与本组其它开始动作含义一致。</li>
+<li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
+<li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
+<li>中断条件（输入，布尔）：为真时，任务运行每执行一步都会被打断并停止本次运行。默认关闭。</li>
+<li>执行时显示（输入，布尔）：为真时，本次触发的运行会显示在运行列表悬浮窗中。默认关闭。</li>
 <li>执行（输出，执行）：到点触发后任务从此针脚开始执行。</li>
 <li>cron 表达式（分 时 日 月 周）（输入，文本，不可连线）：支持 <code>*</code>、列表 <code>1,15</code>、范围 <code>1-5</code>、步长 <code>*/5</code> 与 <code>?</code>；如 <code>*/30 * * * *</code> 为每 30 分钟。</li>
 <li>时区（输入，单选，不可连线）：系统时区 / UTC，默认跟随系统。</li>
@@ -558,9 +561,9 @@
 <li>执行（输出，执行）：基类执行出口，也是第一个分支（选项可带图标）。</li>
 <li>超时(ms)（输入，整数，不可连线）：默认 0，表示不限时等待选择。</li>
 <li>位置（输入，单选，隐藏，不可连线）：悬浮窗位置模式（记忆位置/手动选择）。</li>
-<li>悬浮窗锚点（输入，单选，隐藏）：位置模式为「手动选择」时显示，默认「中」。</li>
-<li>屏幕锚点（输入，单选，隐藏）：位置模式为「手动选择」时显示，默认「中」。</li>
-<li>窗相对屏位置（输入，坐标，隐藏）：位置模式为「手动选择」时显示。</li>
+<li>悬浮窗锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：默认「中」。</li>
+<li>屏幕锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：默认「中」。</li>
+<li>窗相对屏位置（输入，坐标，隐藏；仅当 位置=手动选择 时显示）：面板在屏幕上的位置。</li>
 <li>执行（输出，执行，可增删）：默认第二个分支，可通过「添加执行」继续增加分支。</li>
 <li>添加执行（输出，执行）：为卡片添加分支针脚。</li>
 <li>默认（输出，执行）：超时或手动关闭悬浮窗时的出口。</li>
@@ -630,7 +633,10 @@
 <li>执行（输出，执行）：「出现」找到控件、「消失」确认消失、「界面稳定」内容不再变化时继续。</li>
 <li>未达成（输出，执行）：超时仍未达成时继续。</li>
 <li>等待模式（输入，单选，不可连线）：出现 / 消失 / 界面稳定，默认出现。</li>
-<li>文本（正则）/ 描述（正则）/ ID（正则）/ 类名（正则）（输入，文本，隐藏）：过滤条件，留空表示不限；按正则匹配，普通文本即包含匹配。</li>
+<li>文本（正则）（输入，文本，隐藏）：按控件文本正则过滤，留空表示不限；普通文本即包含匹配。</li>
+<li>描述（正则）（输入，文本，隐藏）：按控件描述（content-desc）正则过滤，留空表示不限。</li>
+<li>ID（正则）（输入，文本，隐藏）：按控件 ViewId 正则过滤，留空表示不限。</li>
+<li>类名（正则）（输入，文本，隐藏）：按控件类名正则过滤，留空表示不限。</li>
 <li>要求的状态（输入，多选，隐藏）：可点击/可长按/可编辑/可用/可见/有焦点/已选中/可勾选/已勾选，留空表示不限。</li>
 <li>区域（输入，区域，隐藏）：限定控件所在区域。</li>
 <li>超时（秒）（输入，整数，隐藏）：最长等待秒数，默认 10。</li>
@@ -679,9 +685,9 @@
 <li>执行（输入，执行）：触发本卡。</li>
 <li>执行（输出，执行）：确认后的出口。</li>
 <li>位置（输入，单选，隐藏，不可连线）：面板位置模式（记忆位置/手动选择）。</li>
-<li>悬浮窗锚点（输入，单选，隐藏）：位置模式为「手动选择」时显示，默认「中」。</li>
-<li>屏幕锚点（输入，单选，隐藏）：位置模式为「手动选择」时显示，默认「中」。</li>
-<li>窗相对屏位置（输入，坐标，隐藏）：位置模式为「手动选择」时显示。</li>
+<li>悬浮窗锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：默认「中」。</li>
+<li>屏幕锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：默认「中」。</li>
+<li>窗相对屏位置（输入，坐标，隐藏；仅当 位置=手动选择 时显示）：面板在屏幕上的位置。</li>
 <li>保存运行参数（输入，布尔，隐藏，不可连线）：默认开启，把本次输入保存回存档任务。</li>
 <li>自动确认等待(ms)（输入，整数，隐藏，不可连线）：默认 0。</li>
 <li>未达成（输出，执行）：超时或关闭面板时的出口。</li>
@@ -1169,7 +1175,7 @@
 <li>执行（输出，执行）：连接成功后继续。</li>
 <li>未达成（输出，执行）：地址为空、连接失败或超时时继续。</li>
 <li>连接名（输入，文本）：连接标识，默认 <code>default</code>；发送/接收/关闭卡用同名找到它。</li>
-<li>连接地址（输入，文本）：<code>ws://</code> 或 <code>wss://</code> 地址（针脚名即「连接地址（ws:// 或 wss://）」）；非 ws/wss 协议只在卡片检查时报错。</li>
+<li>连接地址（ws:// 或 wss://）（输入，文本）：非 ws/wss 协议只在卡片检查时报错。</li>
 <li>请求头（输入，字典，隐藏）：握手附加的请求头。</li>
 <li>超时（秒）（输入，整数，隐藏）：握手超时，默认 10。</li>
 <li>断线重连次数（输入，整数，隐藏）：建立连接失败时的重试次数，默认 0 不重试；连接建立后断线不会自动重连。</li>
@@ -1434,7 +1440,7 @@
 <li>数值（输入，浮点）×2：参与相加的数值，默认自带两个（默认 0）。</li>
 <li>添加针脚（输入，按钮）：点击新增一个「数值」输入针脚。</li>
 <li>数值（输入，浮点，动态可移除）：新增的参与相加的数值针脚。</li>
-<li>结果（输出，浮点）：所有数值相加的总和。</li>
+<li>数值（输出，浮点）：所有数值相加的总和。</li>
 <li><strong>示例</strong>：三个数值分别填 1、2、3（第三个用「添加针脚」加出），结果连到「写入剪贴板」，执行后剪贴板得到 6。</li>
 </ul>
 <h3 id="card-NUMBER_SUB" style="margin-top:2rem;">数值相减（<code>ActionType.NUMBER_SUB</code>）</h3>
@@ -1445,7 +1451,7 @@
 <li><strong>针脚</strong>：</li>
 <li>数值（输入，浮点）：被减数（默认 0）。</li>
 <li>数值（输入，浮点）：减数（默认 0）。</li>
-<li>结果（输出，浮点）：被减数减去减数的差。</li>
+<li>数值（输出，浮点）：被减数减去减数的差。</li>
 <li><strong>示例</strong>：第一个数值接「随机数」输出、第二个数值填 5，结果接「如果」，实现「随机数大于 5 时执行」。</li>
 </ul>
 <h3 id="card-NUMBER_MUL" style="margin-top:2rem;">数值相乘（<code>ActionType.NUMBER_MUL</code>）</h3>
@@ -1457,7 +1463,7 @@
 <li>数值（输入，浮点）×2：参与相乘的数值，默认自带两个（默认 0）。</li>
 <li>添加针脚（输入，按钮）：点击新增一个「数值」输入针脚。</li>
 <li>数值（输入，浮点，动态可移除）：新增的参与相乘的数值针脚。</li>
-<li>结果（输出，浮点）：所有数值相乘的积。</li>
+<li>数值（输出，浮点）：所有数值相乘的积。</li>
 <li><strong>示例</strong>：两个数值分别填 60 与 60，结果连到「写入剪贴板」，执行后剪贴板得到 3600。</li>
 </ul>
 <h3 id="card-NUMBER_DIV" style="margin-top:2rem;">数值相除（<code>ActionType.NUMBER_DIV</code>）</h3>
@@ -1468,7 +1474,7 @@
 <li><strong>针脚</strong>：</li>
 <li>数值（输入，浮点）：被除数（默认 0）。</li>
 <li>数值（输入，浮点）：除数（默认 0）。</li>
-<li>结果（输出，浮点）：被除数除以除数的商。</li>
+<li>数值（输出，浮点）：被除数除以除数的商。</li>
 <li><strong>示例</strong>：被除数填 100、除数填 3，结果连到「取整」，得到约 33.3333 再按规则取整。</li>
 </ul>
 <h3 id="card-NUMBER_MOD" style="margin-top:2rem;">取余数（<code>ActionType.NUMBER_MOD</code>）</h3>
@@ -1479,7 +1485,7 @@
 <li><strong>针脚</strong>：</li>
 <li>数值（输入，浮点）：被除数（默认 0）。</li>
 <li>数值（输入，浮点）：除数（默认 0）。</li>
-<li>结果（输出，浮点）：被除数除以除数得到的余数。</li>
+<li>数值（输出，浮点）：被除数除以除数得到的余数。</li>
 <li><strong>示例</strong>：被除数填 10、除数填 3，结果连到「写入剪贴板」，执行后剪贴板得到 1。</li>
 </ul>
 <h3 id="card-NUMBER_GREATER" style="margin-top:2rem;">数值比较（<code>ActionType.NUMBER_GREATER</code>）</h3>
@@ -1620,7 +1626,7 @@
 <li>分割符（输入，文本）：分割用的字符或正则；留空表示按字符逐个拆分。</li>
 <li>剔除空字符（输入，布尔）：为真时每段去除首尾空白并丢弃空段。默认开启。</li>
 <li>正则模式（输入，布尔）：为真时分割符按正则表达式处理，否则按普通文本。默认开启。</li>
-<li>结果（输出，文本列表）：分割出的各段文本列表。</li>
+<li>文本列表（输出，文本列表）：分割出的各段文本列表。</li>
 <li><strong>示例</strong>：文本「苹果,香蕉,橙子」分割符填 <code>,</code>，结果列表接「列表遍历」逐项处理。</li>
 </ul>
 <h3 id="card-STRING_EQUAL" style="margin-top:2rem;">文本比较（<code>ActionType.STRING_EQUAL</code>）</h3>
@@ -1629,7 +1635,8 @@
 <li><strong>渲染图</strong>：<img src="../../cards/STRING_EQUAL.png" alt="STRING_EQUAL" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：判断两个文本是否相等。普通模式直接比较（可忽略大小写）；开启正则模式时把第二个文本当正则对第一个文本做整体匹配；同时输出按字典序比较的结果值。</li>
 <li><strong>针脚</strong>：</li>
-<li>文本（输入，文本）×2：参与比较的两个文本。</li>
+<li>文本（输入，文本）：参与比较的文本（第一个）。</li>
+<li>文本（输入，文本）：参与比较的文本（第二个，正则模式下作为正则）。</li>
 <li>忽略大小写（输入，布尔）：为真时比较忽略大小写。默认关闭。</li>
 <li>结果（输出，布尔）：两个文本是否相等（正则模式下为整体匹配结果）。</li>
 <li>正则模式（输入，布尔）：为真时第二个文本作为正则对第一个文本做整体匹配。默认关闭。</li>
@@ -2356,7 +2363,8 @@
 <li><strong>渲染图</strong>：<img src="../../cards/COLOR_EQUAL.png" alt="COLOR_EQUAL" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：判断两个颜色是否相似。按所选「距离算法」计算两色距离，距离不超过「RGB偏移」时结果为真。</li>
 <li><strong>针脚</strong>：</li>
-<li>颜色（输入，颜色）×2：参与比较的两个颜色。</li>
+<li>颜色（输入，颜色）：参与比较的第一个颜色。</li>
+<li>颜色（输入，颜色）：参与比较的第二个颜色。</li>
 <li>RGB偏移（输入，整数）：允许的颜色距离上限（0–255），默认 5。</li>
 <li>距离算法（输入，单选，隐藏）：完全相同 / 通道差值 / RGB 距离 / RGB 加权 / 色相 / 色相+饱和度 / OkLab 感知，默认完全相同。</li>
 <li>结果（输出，布尔）：两个颜色是否相似。</li>
@@ -2373,11 +2381,11 @@
 <li><strong>渲染图</strong>：<img src="../../cards/AREA_TO_INT.png" alt="AREA_TO_INT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：提取区域的上下左右数值。把输入区域的左、上、右、下边界分别写入四个整数输出针脚。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：要提取边界的区域。</li>
-<li><code>左</code>（输出，整数）：区域左边界坐标。</li>
-<li><code>上</code>（输出，整数）：区域上边界坐标。</li>
-<li><code>右</code>（输出，整数）：区域右边界坐标。</li>
-<li><code>下</code>（输出，整数）：区域下边界坐标。</li>
+<li>区域（输入，区域）：要提取边界的区域。</li>
+<li>左（输出，整数）：区域左边界坐标。</li>
+<li>上（输出，整数）：区域上边界坐标。</li>
+<li>右（输出，整数）：区域右边界坐标。</li>
+<li>下（输出，整数）：区域下边界坐标。</li>
 <li><strong>示例</strong>：把「查找控件」输出的控件区域接进来，<code>左</code>、<code>上</code>接「数值转位置」，得到控件左上角位置后接「点击位置」。</li>
 </ul>
 <h3 id="card-AREA_FROM_INT" style="margin-top:2rem;">数值转区域（<code>ActionType.AREA_FROM_INT</code>）</h3>
@@ -2386,11 +2394,11 @@
 <li><strong>渲染图</strong>：<img src="../../cards/AREA_FROM_INT.png" alt="AREA_FROM_INT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将数值转换为区域。把左、上、右、下四个数值组合成区域写入输出针脚。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>左</code>（输入，整数）：区域左边界坐标。</li>
-<li><code>上</code>（输入，整数）：区域上边界坐标。</li>
-<li><code>右</code>（输入，整数）：区域右边界坐标。</li>
-<li><code>下</code>（输入，整数）：区域下边界坐标。</li>
-<li><code>区域</code>（输出，区域）：由四个数值组合出的区域。</li>
+<li>左（输入，整数）：区域左边界坐标。</li>
+<li>上（输入，整数）：区域上边界坐标。</li>
+<li>右（输入，整数）：区域右边界坐标。</li>
+<li>下（输入，整数）：区域下边界坐标。</li>
+<li>区域（输出，区域）：由四个数值组合出的区域。</li>
 <li><strong>示例</strong>：分别填 0、0、1080、1200，<code>区域</code>接「取区域随机位置」，在屏幕上半部分随机取点。</li>
 </ul>
 <h3 id="card-AREA_OFFSET" style="margin-top:2rem;">区域偏移（<code>ActionType.AREA_OFFSET</code>）</h3>
@@ -2399,9 +2407,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/AREA_OFFSET.png" alt="AREA_OFFSET" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将区域进行偏移。把输入区域整体平移（横向、纵向分别平移偏移坐标的 x、y 像素），结果写入结果针脚。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：要偏移的区域。</li>
-<li><code>偏移</code>（输入，坐标）：偏移量，x 为水平移动像素、y 为垂直移动像素。</li>
-<li><code>结果</code>（输出，区域）：偏移后的区域。</li>
+<li>区域（输入，区域）：要偏移的区域。</li>
+<li>偏移（输入，坐标）：偏移量，x 为水平移动像素、y 为垂直移动像素。</li>
+<li>结果（输出，区域）：偏移后的区域。</li>
 <li><strong>示例</strong>：<code>区域</code>接「查找控件」的控件区域，<code>偏移</code>填 (0, -200)，把区域上移 200 像素后再接「取区域中心」。</li>
 </ul>
 <h3 id="card-CHECK_AREA_CONTAIN_POS" style="margin-top:2rem;">位置是否在区域里（<code>ActionType.CHECK_AREA_CONTAIN_POS</code>）</h3>
@@ -2410,9 +2418,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/CHECK_AREA_CONTAIN_POS.png" alt="CHECK_AREA_CONTAIN_POS" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：判断一个位置是否在指定区域内。把位置坐标与区域做包含判断（含边界），结果写入布尔结果针脚。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：被判断的区域。</li>
-<li><code>位置</code>（输入，坐标）：要判断的位置坐标。</li>
-<li><code>结果</code>（输出，布尔）：位置是否在区域内。</li>
+<li>区域（输入，区域）：被判断的区域。</li>
+<li>位置（输入，坐标）：要判断的位置坐标。</li>
+<li>结果（输出，布尔）：位置是否在区域内。</li>
 <li><strong>示例</strong>：<code>区域</code>接「查找控件」输出的控件区域，<code>位置</code>填屏幕中心坐标 (540, 1200)，<code>结果</code>接「如果」，判断控件是否盖住屏幕中心。</li>
 </ul>
 <h3 id="card-CHECK_AREA_RELATION" style="margin-top:2rem;">区域关系（<code>ActionType.CHECK_AREA_RELATION</code>）</h3>
@@ -2421,9 +2429,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/CHECK_AREA_RELATION.png" alt="CHECK_AREA_RELATION" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：判断两个区域是否包含、相交、不相交。第一个区域完全包含第二个区域时输出「包含」；否则相交时输出「相交」，其余输出「不相交」。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：第一个区域。</li>
-<li><code>区域</code>（输入，区域）：第二个区域。</li>
-<li><code>关系</code>（输出，单选）：两区域的关系：包含/相交/不相交。</li>
+<li>区域（输入，区域）：第一个区域。</li>
+<li>区域（输入，区域）：第二个区域。</li>
+<li>关系（输出，单选）：两区域的关系：包含/相交/不相交。</li>
 <li><strong>示例</strong>：两个<code>区域</code>分别接两个「查找控件」的控件区域，<code>关系</code>接「如果」，判断两个控件是否重叠。</li>
 </ul>
 <h3 id="card-GET_AREA_INTERSECTION" style="margin-top:2rem;">取区域交集（<code>ActionType.GET_AREA_INTERSECTION</code>）</h3>
@@ -2432,9 +2440,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/GET_AREA_INTERSECTION.png" alt="GET_AREA_INTERSECTION" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：取两个区域相交的区域。计算两个区域的交集写入输出；两区域不相交时结果不更新（保持默认值，即全屏区域）。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：第一个区域。</li>
-<li><code>区域</code>（输入，区域）：第二个区域。</li>
-<li><code>区域</code>（输出，区域）：两区域相交出的区域。</li>
+<li>区域（输入，区域）：第一个区域。</li>
+<li>区域（输入，区域）：第二个区域。</li>
+<li>区域（输出，区域）：两区域相交出的区域。</li>
 <li><strong>示例</strong>：两个<code>区域</code>分别接两次「查找控件」得到的控件区域，输出的<code>区域</code>接「取区域中心」，得到稳定重叠部分的中心点。</li>
 </ul>
 <h3 id="card-GET_AREA_CENTER" style="margin-top:2rem;">取区域中心（<code>ActionType.GET_AREA_CENTER</code>）</h3>
@@ -2443,8 +2451,8 @@
 <li><strong>渲染图</strong>：<img src="../../cards/GET_AREA_CENTER.png" alt="GET_AREA_CENTER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：取指定区域的中心位置。按区域左、上边界各加宽高的一半计算中心坐标写入输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：要取中心的区域。</li>
-<li><code>位置</code>（输出，坐标）：区域的中心坐标。</li>
+<li>区域（输入，区域）：要取中心的区域。</li>
+<li>位置（输出，坐标）：区域的中心坐标。</li>
 <li><strong>示例</strong>：<code>区域</code>接「查找控件」的控件区域，<code>位置</code>接「点击位置」，实现点击控件中心。</li>
 </ul>
 <h3 id="card-GET_AREA_RANDOM" style="margin-top:2rem;">取区域随机位置（<code>ActionType.GET_AREA_RANDOM</code>）</h3>
@@ -2453,8 +2461,8 @@
 <li><strong>渲染图</strong>：<img src="../../cards/GET_AREA_RANDOM.png" alt="GET_AREA_RANDOM" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：取指定区域的随机位置。每次计算在区域内随机生成一个坐标写入输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>区域</code>（输入，区域）：要随机取点的区域。</li>
-<li><code>位置</code>（输出，坐标）：区域内的随机坐标。</li>
+<li>区域（输入，区域）：要随机取点的区域。</li>
+<li>位置（输出，坐标）：区域内的随机坐标。</li>
 <li><strong>示例</strong>：<code>区域</code>接「查找控件」的控件区域，<code>位置</code>接「点击位置」，每次点击控件内不同位置，模拟真人操作。</li>
 </ul>
 <h3 id="card-PICK_AREA" style="margin-top:2rem;">手动选择区域（<code>ActionType.PICK_AREA</code>）</h3>
@@ -2463,10 +2471,10 @@
 <li><strong>渲染图</strong>：<img src="../../cards/PICK_AREA.png" alt="PICK_AREA" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：选择一个区域。执行时暂停任务并弹出区域框选悬浮窗，等待用户手动框选；框选完成后把区域写入输出并走「执行」，未选择区域时走「未达成」。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>执行</code>（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
-<li><code>执行</code>（输出，执行）：用户框选完成后沿此针脚继续。</li>
-<li><code>未达成</code>（输出，执行）：用户未选择区域（取消）时沿此针脚继续。</li>
-<li><code>区域</code>（输出，区域）：用户手动框选的区域。</li>
+<li>执行（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
+<li>执行（输出，执行）：用户框选完成后沿此针脚继续。</li>
+<li>未达成（输出，执行）：用户未选择区域（取消）时沿此针脚继续。</li>
+<li>区域（输出，区域）：用户手动框选的区域。</li>
 <li><strong>示例</strong>：本卡放在任务开头，执行时手动框选要操作的目标，<code>区域</code>接「取区域随机位置」再点按；未框选时走<code>未达成</code>结束任务。</li>
 </ul>
 <h3 id="card-MARK_AREA" style="margin-top:2rem;">标记区域（<code>ActionType.MARK_AREA</code>）</h3>
@@ -2475,9 +2483,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/MARK_AREA.png" alt="MARK_AREA" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：手动标记目标区域。执行时在屏幕上以悬浮窗显示输入区域的边框标记，随后继续执行。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>执行</code>（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
-<li><code>执行</code>（输出，执行）：显示标记后沿此针脚继续。</li>
-<li><code>区域</code>（输入，区域）：要标记显示的区域。</li>
+<li>执行（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
+<li>执行（输出，执行）：显示标记后沿此针脚继续。</li>
+<li>区域（输入，区域）：要标记显示的区域。</li>
 <li><strong>示例</strong>：<code>区域</code>接「查找控件」的控件区域，执行到本卡时在屏幕上框出该控件，便于肉眼确认后再继续点击。</li>
 </ul>
 <h3 id="card-POINT_FROM_INT" style="margin-top:2rem;">数值转位置（<code>ActionType.POINT_FROM_INT</code>）</h3>
@@ -2486,9 +2494,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/POINT_FROM_INT.png" alt="POINT_FROM_INT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将数值转换为位置。把 X、Y 两个数值组合成位置写入输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>X</code>（输入，整数）：位置的横坐标。</li>
-<li><code>Y</code>（输入，整数）：位置的纵坐标。</li>
-<li><code>位置</code>（输出，坐标）：由 X、Y 组合出的位置。</li>
+<li>X（输入，整数）：位置的横坐标。</li>
+<li>Y（输入，整数）：位置的纵坐标。</li>
+<li>位置（输出，坐标）：由 X、Y 组合出的位置。</li>
 <li><strong>示例</strong>：<code>X</code>、<code>Y</code>分别接「位置转数值」的输出，把坐标改一改再转回位置，实现动态调整点击点。</li>
 </ul>
 <h3 id="card-POINT_TO_INT" style="margin-top:2rem;">位置转数值（<code>ActionType.POINT_TO_INT</code>）</h3>
@@ -2497,9 +2505,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/POINT_TO_INT.png" alt="POINT_TO_INT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：提取位置的横纵坐标。把输入位置的 X、Y 分别写入两个整数输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>位置</code>（输入，坐标）：要提取的位置。</li>
-<li><code>X</code>（输出，整数）：位置的横坐标。</li>
-<li><code>Y</code>（输出，整数）：位置的纵坐标。</li>
+<li>位置（输入，坐标）：要提取的位置。</li>
+<li>X（输出，整数）：位置的横坐标。</li>
+<li>Y（输出，整数）：位置的纵坐标。</li>
 <li><strong>示例</strong>：<code>位置</code>接「取区域中心」，<code>X</code>、<code>Y</code>接「日志」，运行时打印区域中心坐标。</li>
 </ul>
 <h3 id="card-POINT_OFFSET" style="margin-top:2rem;">位置偏移（<code>ActionType.POINT_OFFSET</code>）</h3>
@@ -2508,9 +2516,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/POINT_OFFSET.png" alt="POINT_OFFSET" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将位置进行偏移。把输入位置与偏移坐标逐轴相加，结果写入结果针脚。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>位置</code>（输入，坐标）：要偏移的位置。</li>
-<li><code>偏移</code>（输入，坐标）：偏移量，x 为水平移动像素、y 为垂直移动像素。</li>
-<li><code>结果</code>（输出，坐标）：偏移后的位置。</li>
+<li>位置（输入，坐标）：要偏移的位置。</li>
+<li>偏移（输入，坐标）：偏移量，x 为水平移动像素、y 为垂直移动像素。</li>
+<li>结果（输出，坐标）：偏移后的位置。</li>
 <li><strong>示例</strong>：<code>位置</code>接「取区域中心」，<code>偏移</code>填 (-50, 0)，把点击位置左移 50 像素避开遮挡。</li>
 </ul>
 <h3 id="card-POINT_TO_TOUCH" style="margin-top:2rem;">位置转为手势（<code>ActionType.POINT_TO_TOUCH</code>）</h3>
@@ -2519,10 +2527,10 @@
 <li><strong>渲染图</strong>：<img src="../../cards/POINT_TO_TOUCH.png" alt="POINT_TO_TOUCH" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将位置转换为手势。把全部「位置 + 触摸时间(ms)」对按顺序组合成手势路径（每段在对应位置停留对应时长），结果写入输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>位置</code>（输入，坐标）：手势路径中一段的停留位置，默认自带一个。</li>
-<li><code>触摸时间(ms)</code>（输入，整数）：对应位置段的停留时长，默认 100 毫秒。</li>
-<li><code>添加针脚</code>（输入，按钮）：点击新增一对「位置 + 触摸时间(ms)」，作为手势路径的下一段；动态针脚成对增删。</li>
-<li><code>手势</code>（输出，路径）：按顺序由全部「位置 + 时间」对组成的手势路径，可直接接「执行手势」。</li>
+<li>位置（输入，坐标）：手势路径中一段的停留位置，默认自带一个。</li>
+<li>触摸时间(ms)（输入，整数）：对应位置段的停留时长，默认 100 毫秒。</li>
+<li>添加针脚（输入，按钮）：点击新增一对「位置 + 触摸时间(ms)」，作为手势路径的下一段；动态针脚成对增删。</li>
+<li>手势（输出，路径）：按顺序由全部「位置 + 时间」对组成的手势路径，可直接接「执行手势」。</li>
 <li><strong>示例</strong>：第一对填 (540, 600)、100，点<code>添加针脚</code>加第二对填 (540, 1800)、800，<code>手势</code>接「执行手势」，实现按住起滑点后缓慢下滑。</li>
 </ul>
 <h3 id="card-POINTS_TO_TOUCH" style="margin-top:2rem;">位置列表转为手势（<code>ActionType.POINTS_TO_TOUCH</code>）</h3>
@@ -2531,9 +2539,9 @@
 <li><strong>渲染图</strong>：<img src="../../cards/POINTS_TO_TOUCH.png" alt="POINTS_TO_TOUCH" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：将位置列表转换为手势。把位置列表按顺序连成手势路径：第一个点立即到达，其余每段耗时 = 总时间 ÷（点数 - 1）；列表只有一个点时在该位置停留整个总时间，结果写入输出。</li>
 <li><strong>针脚</strong>：</li>
-<li><code>位置</code>（输入，坐标列表）：手势依次经过的位置列表。</li>
-<li><code>触摸总时间(ms)</code>（输入，整数）：整条手势的总耗时，默认 500 毫秒。</li>
-<li><code>手势</code>（输出，路径）：按列表顺序连成的手势路径，可直接接「执行手势」。</li>
+<li>位置（输入，坐标列表）：手势依次经过的位置列表。</li>
+<li>触摸总时间(ms)（输入，整数）：整条手势的总耗时，默认 500 毫秒。</li>
+<li>手势（输出，路径）：按列表顺序连成的手势路径，可直接接「执行手势」。</li>
 <li><strong>示例</strong>：用「新建列表」生成坐标列表接<code>位置</code>，<code>触摸总时间(ms)</code>填 1000，<code>手势</code>接「执行手势」，沿多点轨迹匀速滑动。</li>
 </ul>
 <h3 id="card-TOUCH" style="margin-top:2rem;">执行手势（<code>ActionType.TOUCH</code>）</h3>
@@ -2580,7 +2588,7 @@
 <li>执行（输入，执行）：触发添加。</li>
 <li>执行（输出，执行）：添加后的出口。</li>
 <li>列表（输入，列表）：目标列表（就地修改）。</li>
-<li>元素（输入，动态）：要添加的元素，类型与列表元素类型联动。</li>
+<li>对象（输入，动态）：要添加的元素，类型与列表元素类型联动。</li>
 <li>结果（输出，布尔）：是否成功添加。</li>
 <li>元素位置（输入，整数，隐藏）：插入位置，从 1 开始；填 0 按 1 处理，负数从末尾倒数，默认 -1（追加到末尾）；超出范围不添加。</li>
 <li><strong>示例</strong>：列表接「新建列表」、元素填文本「追加项」，元素位置留空（默认 -1），执行后列表末尾多一项，「结果」连「如果」判断是否添加成功。</li>
@@ -2608,9 +2616,9 @@
 <li>列表（输入，列表）：候选列表。</li>
 <li>超时(ms)（输入，整数，不可连线）：等待选择的时长，默认 0 表示一直等待。</li>
 <li>位置（输入，单选，隐藏）：选择窗口的定位方式：记忆位置 / 手动选择，默认记忆位置。</li>
-<li>悬浮窗锚点（输入，单选，隐藏）：选「手动选择」时显示，悬浮窗自身对齐的锚点（九宫格），默认「中」。</li>
-<li>屏幕锚点（输入，单选，隐藏）：选「手动选择」时显示，悬浮窗相对屏幕的锚点（九宫格），默认「中」。</li>
-<li>窗相对屏位置（输入，坐标，隐藏）：选「手动选择」时显示，悬浮窗在屏幕上的位置。</li>
+<li>悬浮窗锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：悬浮窗自身对齐的锚点（九宫格），默认「中」。</li>
+<li>屏幕锚点（输入，单选，隐藏；仅当 位置=手动选择 时显示）：悬浮窗相对屏幕的锚点（九宫格），默认「中」。</li>
+<li>窗相对屏位置（输入，坐标，隐藏；仅当 位置=手动选择 时显示）：悬浮窗在屏幕上的位置。</li>
 <li>对象（输出，动态）：用户选中的元素。</li>
 <li>默认（输出，执行）：超时未选或窗口被关闭时的出口。</li>
 <li><strong>示例</strong>：列表接「新建列表」（内容为「确认」「取消」）、超时填 3000，「对象」连「输出日志」，「默认」连「停止任务」，实现 3 秒内不选择就停止任务。</li>
@@ -2625,7 +2633,7 @@
 <li>执行（输出，执行）：替换后的出口。</li>
 <li>列表（输入，列表）：目标列表（就地修改）。</li>
 <li>索引（输入，整数）：要替换的元素位置，默认 -1（最后一个）。</li>
-<li>元素（输入，动态）：新的元素值，类型与列表元素类型联动。</li>
+<li>对象（输入，动态）：新的元素值，类型与列表元素类型联动。</li>
 <li>之前的对象（输出，对象）：被替换掉的旧元素。</li>
 <li><strong>示例</strong>：列表接「新建列表」、索引填 1、元素填文本「新值」，把「之前的对象」连到「输出日志」，打印被换掉的第一项。</li>
 </ul>
@@ -2656,7 +2664,7 @@
 <li><strong>用途</strong>：判断列表是否包含元素。检查列表中是否存在与「元素」相等的项，结果写入「结果」。</li>
 <li><strong>针脚</strong>：</li>
 <li>列表（输入，列表）：要检查的列表。</li>
-<li>元素（输入，动态）：要找的元素，类型与列表元素类型联动。</li>
+<li>对象（输入，动态）：要找的元素，类型与列表元素类型联动。</li>
 <li>结果（输出，布尔）：列表中是否存在相等的元素。</li>
 <li><strong>示例</strong>：列表接「新建列表」、元素填文本「目标」，「结果」连「如果」，存在时执行点击控件。</li>
 </ul>
@@ -2718,7 +2726,7 @@
 <li><strong>用途</strong>：获取元素在列表中的索引。返回第一个相等元素的序号（从 1 开始），不存在时输出 0。</li>
 <li><strong>针脚</strong>：</li>
 <li>列表（输入，列表）：要查找的列表。</li>
-<li>元素（输入，动态）：要找的元素，类型与列表元素类型联动。</li>
+<li>对象（输入，动态）：要找的元素，类型与列表元素类型联动。</li>
 <li>索引（输出，整数）：元素在列表中的序号，从 1 开始；不存在时为 0。</li>
 <li><strong>示例</strong>：列表接「新建列表」、元素填文本「签到」，「索引」连「数值比较」（比较方式大于、第二个数值填 0），结果连「如果」，大于 0 说明已经签过到。</li>
 </ul>
@@ -3107,6 +3115,8 @@
 <li><strong>渲染图</strong>：<img src="../../cards/ZIP_ARCHIVE.png" alt="ZIP_ARCHIVE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：用 zip4j 压缩或解压文件/目录，支持密码与压缩级别。压缩时「源路径」可以是文件或目录（目录递归打包）；解压时「目标路径」为输出目录。</li>
 <li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
+<li>执行（输出，执行）：压缩/解压完成后从此针脚继续下一张卡。</li>
 <li>模式（输入，单选）：压缩 / 解压，默认压缩。</li>
 <li>源路径（输入，文本）：要压缩的文件或目录；解压时为压缩包路径。</li>
 <li>目标路径（输入，文本）：压缩包输出路径；解压时为输出目录。</li>

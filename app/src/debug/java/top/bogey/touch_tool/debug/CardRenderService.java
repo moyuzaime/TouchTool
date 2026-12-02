@@ -45,6 +45,7 @@ import top.bogey.touch_tool.utils.AppLog;
 
 /**
  * debug 专用卡片渲染服务：前台服务里离屏渲染全部动作卡片（无 Activity 焦点，切后台也不中断）。
+ * 统一 2 倍密度（densityDpi=320）直渲、不做缩放，出图约 816px 宽。
  * 输出：getExternalFilesDir("cards")/TYPE.png（默认状态）+ TYPE_序号.png（「方式」状态图）
  *      + _pins.csv + _texts.txt + _DONE.txt。
  */
@@ -92,7 +93,6 @@ public class CardRenderService extends Service {
 
     private File outputDir;
     private ContextThemeWrapper themed;
-    private ContextThemeWrapper themedVariant;
     private List<RenderJob> jobs;
     private int renderIndex;
     private int success;
@@ -104,12 +104,11 @@ public class CardRenderService extends Service {
         if (outputDir == null) return;
         if (!outputDir.exists() && !outputDir.mkdirs()) return;
 
-        // 主题上下文：卡片颜色按应用主题解析，不依赖任何 Activity
-        themed = new ContextThemeWrapper(this, R.style.Theme_TouchTool_DayNight);
-        // 状态图用 2 倍密度上下文：直接画出约 960px 宽的位图，不再做下采样，避免边缘发虚
+        // 主题上下文：卡片颜色按应用主题解析，不依赖任何 Activity。
+        // 统一用 2 倍密度（densityDpi=320）直渲：出图约 816px 宽、不做任何缩放，站点页按 max-width:480px 显示即 2x 图
         android.content.res.Configuration configuration = new android.content.res.Configuration(getResources().getConfiguration());
         configuration.densityDpi = 320;
-        themedVariant = new ContextThemeWrapper(createConfigurationContext(configuration), R.style.Theme_TouchTool_DayNight);
+        themed = new ContextThemeWrapper(createConfigurationContext(configuration), R.style.Theme_TouchTool_DayNight);
 
         Set<ActionType> types = new LinkedHashSet<>();
         for (ActionMap.ActionGroupType group : ActionMap.ActionGroupType.values()) {
@@ -150,11 +149,11 @@ public class CardRenderService extends Service {
                 }
                 Task cardTask = new Task();
                 cardTask.addAction(action);
-                ActionCard card = createCard(job.isDefault() ? themed : themedVariant, cardTask, action);
+                ActionCard card = createCard(themed, cardTask, action);
                 if (job.isDefault()) recordPinColors(info, action, card);
 
                 // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
-                Bitmap bitmap = renderCard(card, job.isDefault() ? CARD_MAX_WIDTH : 0);
+                Bitmap bitmap = renderCard(card);
                 if (job.isDefault()) dumpTexts(job.type, card);
 
                 // 默认状态图已存在就跳过（便于补缺），方式状态图每次都覆盖重画
@@ -249,8 +248,8 @@ public class CardRenderService extends Service {
         return constructor.newInstance(context, task, action);
     }
 
-    // 离屏渲染：按卡片自然尺寸测量布局后画到 Bitmap，四周留白；maxWidth > 0 时缩到该宽度
-    private Bitmap renderCard(ActionCard card, int maxWidth) {
+    // 离屏渲染：按卡片自然尺寸测量布局后画到 Bitmap，四周留白，不做缩放
+    private Bitmap renderCard(ActionCard card) {
         View view = card;
         int widthSpec = View.MeasureSpec.makeMeasureSpec(CARD_MAX_WIDTH, View.MeasureSpec.AT_MOST);
         int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -274,17 +273,7 @@ public class CardRenderService extends Service {
         view.draw(canvas);
         // 兜底重绘文本：上下针脚（垂直针脚）的标题受容器裁剪时不会被卡片 draw 画出，这里按卡片坐标单独补画一遍
         redrawTexts(card, canvas, bitmap);
-        return maxWidth > 0 ? limitWidth(bitmap, maxWidth) : bitmap;
-    }
-
-    // 高密度设备上默认状态图按 dp 撑到两三倍像素宽，缩到 CARD_MAX_WIDTH，保证与既有渲染图尺寸一致
-    private Bitmap limitWidth(Bitmap bitmap, int maxWidth) {
-        int width = bitmap.getWidth();
-        if (width <= maxWidth) return bitmap;
-        int height = Math.max(1, Math.round(bitmap.getHeight() * maxWidth / (float) width));
-        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, maxWidth, height, true);
-        if (scaled != bitmap) bitmap.recycle();
-        return scaled;
+        return bitmap;
     }
 
     // 区域内是否已有墨迹（存在与空白背景不同的像素）
