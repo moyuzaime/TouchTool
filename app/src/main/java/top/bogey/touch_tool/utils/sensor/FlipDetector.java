@@ -10,9 +10,9 @@ public class FlipDetector {
     public final static int DOWN_TO_UP = 1 << 1;  // 屏幕朝下 → 屏幕朝上
     public final static int ANY_TO_DOWN = 1 << 2; // 任意方向 → 屏幕朝下
 
-    // 朝下判定收紧到「设备正面与水平面夹角 ≤ 20°」：平放朝下 z≈-9.8，20° 时 z≈-9.22；
-    // 23°≈-9.0、30°≈-8.5、52°≈-6.0 都落在过渡带，不再算扣下。
-    public final static float DOWN_MAX_TILT_DEG = 20f;
+    // 朝下判定收紧到「设备正面与水平面夹角 ≤ 15°」：平放朝下 z≈-9.8，15° 时 z≈-9.47；
+    // 16.6°≈-9.4、20°≈-9.2、30°≈-8.5、52°≈-6.0 都落在过渡带，不再算扣下。
+    public final static float DOWN_MAX_TILT_DEG = 15f;
     private final static float GRAVITY_EARTH = 9.80665f;
     private final static float DOWN_Z = -(float) (GRAVITY_EARTH * Math.cos(Math.toRadians(DOWN_MAX_TILT_DEG)));
     // 朝上只要屏幕不再朝下即可（z ≥ -2），用于「屏幕朝下 → 屏幕朝上」的拿起判定

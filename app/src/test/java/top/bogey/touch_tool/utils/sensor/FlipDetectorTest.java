@@ -4,13 +4,14 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-// 翻转判定：三种方向、朝下要求接近平放（≤20°）、稳定窗口、过渡带与冷却去抖
+// 翻转判定：三种方向、朝下要求接近平放（≤15°）、稳定窗口、过渡带与冷却去抖
 public class FlipDetectorTest {
     private final static float UP = 9.8f;
     private final static float DOWN = -9.8f;
-    // 20° 以内（约 18.6°）算扣下；23°/30° 都太斜，不能算
-    private final static float TILT_18 = -9.3f;
-    private final static float TILT_23 = -9.0f;
+    // 15° 以内（约 13.2°）算扣下；16.6°/20°/30° 都太斜，不能算
+    private final static float TILT_13 = -9.55f;
+    private final static float TILT_17 = -9.4f;
+    private final static float TILT_20 = -9.2f;
     private final static float TILT_30 = -8.5f;
     // 过渡带：手持竖直、走动、屏幕朝下但没扣下都落在这里
     private final static float MID = -3f;
@@ -68,27 +69,28 @@ public class FlipDetectorTest {
         assertEquals(0, detector.update(UP, 1500));
     }
 
-    // 只是把屏幕朝下倾斜 23°/30°，没有接近平放，不能算扣下
+    // 只是把屏幕朝下倾斜 16.6°/20°/30°，没有接近平放，不能算扣下
     @Test
     public void tiltedFaceDownDoesNotCountAsDown() {
         FlipDetector detector = settled(UP);
-        for (int i = 0; i < 20; i++) {
-            assertEquals(0, detector.update(TILT_30, 400 + i * 50L));
-            assertEquals(0, detector.update(TILT_23, 600 + i * 50L));
+        for (int i = 0; i < 12; i++) {
+            assertEquals(0, detector.update(TILT_30, 400 + i * 150L));
+            assertEquals(0, detector.update(TILT_20, 450 + i * 150L));
+            assertEquals(0, detector.update(TILT_17, 500 + i * 150L));
         }
-        assertEquals(0, detector.update(UP, 1800));
+        assertEquals(0, detector.update(UP, 2200));
     }
 
-    // 接近平放（约 18.6°）且稳定 300ms 后才算扣下；之前 23° 的候选要重新计时
+    // 接近平放（约 13.2°）且稳定 300ms 后才算扣下；之前 16.6° 的候选要重新计时
     @Test
     public void nearFlatFaceDownTriggersAfterDwell() {
         FlipDetector detector = settled(UP);
         for (int i = 0; i < 8; i++) {
-            assertEquals(0, detector.update(TILT_23, 400 + i * 50L));
+            assertEquals(0, detector.update(TILT_17, 400 + i * 50L));
         }
-        assertEquals(0, detector.update(TILT_18, 900));
-        assertEquals(0, detector.update(TILT_18, 1150));
-        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(TILT_18, 1200));
+        assertEquals(0, detector.update(TILT_13, 900));
+        assertEquals(0, detector.update(TILT_13, 1150));
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(TILT_13, 1200));
     }
 
     // 从未明确过朝上（如一开始就竖着拿）直接扣下，只算「任意方向→朝下」
@@ -140,7 +142,7 @@ public class FlipDetectorTest {
         assertEquals(0, detector.update(UP, 800));
 
         for (int i = 0; i < 20; i++) {
-            assertEquals(0, detector.update(i % 2 == 0 ? TILT_23 : TILT_18, 1000 + i * 50L));
+            assertEquals(0, detector.update(i % 2 == 0 ? TILT_17 : TILT_13, 1000 + i * 50L));
         }
     }
 
