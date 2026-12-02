@@ -1360,3 +1360,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 10 项：朝下要求接近平放、朝上只要离开朝下区、稳定窗口、过渡带不触发、冷却去抖）
 
 - 待真机验证：正常手持/走动不触发翻转；扣在桌上触发「任意方向 → 屏幕朝下」；扣下后拿起触发「屏幕朝下 → 屏幕朝上」；dumpsys sensorservice 中 MonitorService 只剩一条加速度连接
+
+## 138. 蓝图选中虚线框在画布平移时脱离卡片
+
+- 位置：`ui/blueprint/CardLayoutView.java` 的 `dispatchDraw()`。
+- 选中虚线框按内容坐标（`action.pos * 网格`）算出包围盒后只加一次相机 `offsetX/offsetY`；相机临时态（背景拖动、平移动画、方向盘）期间 `offset` 已包含整段平移、卡片由 `canvas.translate(panDx, panDy)` 呈现，框线再叠一次 `panDx/panDy` 就会比卡片多走一段——滑动时虚框逐渐偏离，离手后 commit 临时态才归位。
+- 框选（长按空白拖框）与已选中卡片的框线共用同一段屏幕偏移，修正后两条路径都按内容坐标 + 当前相机偏移绘制。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过
+
+- 待真机验证：选中卡片后按住空白处平移画布，虚线框全程贴着选中卡（含多选）；松手后不跳；长按空白拖框选择时虚框从起点跟随手指；方向盘/缩放条移动画布时虚框同步

@@ -2479,7 +2479,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 area.right += gridSize;
                 area.bottom += gridSize;
             }
-            area.offset(offsetX + panDx, offsetY + panDy);   // 临时态期间卡片整体被 translate，框选线要跟上
+            // 框选线的区域来自内容坐标（action.pos * 网格），offset 本身就是内容原点在屏幕上的位置；
+            // 临时态期间卡片由 dispatchDraw 的 translate 平移，这段平移已经包含在 offset 里，
+            // 再叠 panDx/panDy 会让虚框比卡片多走一段（滑动时虚框与卡片逐渐分离）
+            area.offset(offsetX, offsetY);
             canvas.drawRect(area, linkPaint);
         }
         Trace.endSection();
