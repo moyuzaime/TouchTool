@@ -5,7 +5,7 @@
 ## 项目概览
 
 - 技术栈：Android / Java、ViewBinding、Material3、RecyclerView + ItemTouchHelper、data-binding 布局。
-- 构建：`gradlew.bat :app:assembleDebug`。本机需先设置 `JAVA_HOME`（如 `D:\Android\Android Studio\jbr`）。
+- 构建：`gradlew.bat :app:assembleDebug`。本机需先设置 `JAVA_HOME`（本机实际路径 `C:\Program Files\Android\Android Studio\jbr`）。
 - 提交信息风格：`feat(scope): 中文标题` + 中文正文要点；默认**不推送**。
 - 功能与改动清单见 `CHANGES.zh.md`。
 - 远端：`origin` = 上游 `https://github.com/mr-bogey/TouchTool`，`fork` = 本项目 `https://github.com/moyuzaime/TouchTool`；取上游改动用 `git fetch origin`，推送只推 `fork`。
@@ -16,6 +16,8 @@
 2. 保持项目既有写法与风格，代码方法加简短中文注释。
 3. 提交保持未推送状态，除非明确要求推送。
 4. 真机行为（手势、布局观感）无法用构建验证，涉及这类改动需说明待验证项。
+5. **改动完成自动装机**：构建（含单测）通过后，直接把 debug APK 安装到已连接的真机——`adb devices` 取在线设备，`adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`，装完报告结果；设备没连时提示用户连接，不视为阻塞。安装前不用询问。
+6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
 
 ## 注意事项
 
