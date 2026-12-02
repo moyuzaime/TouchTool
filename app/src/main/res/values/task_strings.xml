@@ -82,7 +82,7 @@
     <string name="wait_if_action_desc">在一定时间内满足条件就执行，否则执行未达成节点</string>
     <string name="wait_if_action_timeout">超时(ms)</string>
 
-    <string name="find_execute_action_interval">检查间隔(ms)"</string>
+    <string name="find_execute_action_interval">检查间隔(ms)</string>
 
     <string name="switch_action">选择执行</string>
     <string name="switch_action_desc">根据文本值执行对应针脚</string>
