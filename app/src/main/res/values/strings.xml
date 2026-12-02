@@ -286,7 +286,7 @@
     <string name="picker_node_search_hint">长按列表项选中</string>
     <string name="picker_area_pos_change">位置微调区</string>
     <string name="picker_area_size_change">大小微调区</string>
-    <string name="log_position_picker_hint">拖动日志提示到目标位置</string>
+    <string name="log_position_picker_hint">拖动日志提示到目标位置（圆圈为对齐点）</string>
     <string name="log_position_preview_text">日志提示</string>
 
     <!-- 位置 -->

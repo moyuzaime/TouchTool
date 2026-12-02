@@ -37,6 +37,11 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         });
     }
 
+    // 按提示框上的锚点定位到屏幕绝对坐标（屏幕基准固定左上角，pos 直接就是锚点的屏幕坐标）
+    public static void showToastAt(String msg, EAnchor anchor, Point absoluteAnchorPoint) {
+        showToast(msg, anchor, EAnchor.TOP_LEFT, absoluteAnchorPoint);
+    }
+
     public static void showToast(String msg) {
         Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
         showToast(msg, EAnchor.BOTTOM_CENTER, EAnchor.BOTTOM_CENTER, new Point(0, -size.getHeight() / 5));

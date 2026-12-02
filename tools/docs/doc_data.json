@@ -297,6 +297,19 @@
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `LogPositionMathTest`：九宫格坐标、9x9 组合往返、默认底-底偏移、左上-左上偏移）",
       "device": "打开输出日志卡的位置定位，拖动预览框到不同位置保存后 X/Y 跟着变；运行任务，提示框出现在预览框锚点处；取消不改值；改不同悬浮窗/屏幕锚点后再选择仍一致；点选其他坐标卡仍打开旧选择器"
+    },
+    {
+      "id": "140",
+      "title": "输出日志位置改为绝对坐标并移除屏幕锚点",
+      "points": [
+        "- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/card/LoggerActionCard.java`、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/ActionInfo.java`、`res/values/task_strings.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
+        "- 屏幕锚点从 LOG 卡彻底移除：屏幕基准固定左上角，位置改存屏幕绝对坐标，不再有「相对屏幕锚点」这一层换算；其他卡片的屏幕锚点不受影响。",
+        "- 悬浮窗锚点保留为唯一的「对齐点」一行，默认「下」，决定提示框哪个点固定、文字变长时向哪边伸缩；它和「位置」只在「弹出提示」开启时显示，`LoggerActionCard` 监听开关变化重新评估两行可见性。",
+        "- 运行期新增 `ToastFloatView.showToastAt`，用「对齐点 + 绝对坐标」定位；选择器拖动后保存预览框对齐点的绝对坐标，并在预览框上画圆圈标出固定点。",
+        "- 按要求不做旧任务迁移：旧 LOG 卡片的屏幕锚点和相对 X/Y 不再有原解释，升级后按新默认值/新坐标语义处理。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`LogPositionMathTest` 改为覆盖 9 种对齐点的左上角↔绝对坐标往返，以及默认「下」/「左上」的取值）",
+      "device": "新 LOG 卡默认对齐点=下、位置为水平居中且屏幕 4/5 高处；拖动保存后 X/Y 变绝对坐标，运行任务提示框锚点落在预览圆圈处；对齐点改左上后重开预览，X/Y 变为左上角坐标；关闭弹出提示时对齐点/位置两行隐藏，重新打开恢复；取消不改值；其他带屏幕锚点的卡片保持原样"
     }
   ]
 }

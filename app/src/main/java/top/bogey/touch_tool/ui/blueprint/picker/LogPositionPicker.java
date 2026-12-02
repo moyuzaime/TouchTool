@@ -6,7 +6,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Point;
-import android.util.Size;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
@@ -23,9 +22,8 @@ import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
-// 输出日志卡片的位置选择：直接拖动预览提示框，保存后按「当前锚点」换算成相对偏移。
-// 旧的坐标选择器给的是绝对坐标，但卡片里存的是相对屏幕锚点的偏移，选完位置会对不上；
-// 这里以预览框的锚点做基准，锚点落在哪里，运行时提示框的锚点就落在哪里。
+// 输出日志卡片的位置选择：拖动预览提示框，保存「对齐点」的屏幕绝对坐标。
+// 屏幕基准固定左上角，位置不再相对某个屏幕锚点；对齐点决定提示框哪个点固定、文字变长时往哪边伸缩。
 @SuppressLint("ViewConstructor")
 public class LogPositionPicker extends FullScreenPicker<Point> {
     private static final int PREVIEW_TEXT_LIMIT = 30;
@@ -34,6 +32,7 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
     private final FloatPickerLogPositionBinding binding;
     private final FloatToastBinding toastBinding;
     private final Paint bitmapPaint;
+    private final Paint markerPaint;
 
     private int toastX, toastY;
     private float dragX, dragY;
@@ -61,9 +60,14 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         bitmapPaint.setFilterBitmap(true);
         bitmapPaint.setDither(true);
 
+        markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        markerPaint.setStyle(Paint.Style.STROKE);
+        markerPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant));
+        markerPaint.setStrokeWidth(DisplayUtil.dp2px(context, 2));
+
         binding.backButton.setOnClickListener(v -> dismiss());
         binding.saveButton.setOnClickListener(v -> {
-            if (callback != null) callback.onResult(calculateRelativePoint());
+            if (callback != null) callback.onResult(calculateAnchorPoint());
             dismiss();
         });
     }
@@ -103,18 +107,17 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         });
     }
 
-    // 按当前锚点把相对偏移还原成预览框左上角的屏幕坐标
+    // 按当前对齐点把绝对坐标还原成预览框左上角
     private void placeInitial() {
-        Point relative = action.getShowPos();
-        Size screenSize = DisplayUtil.getScreenSize(getContext());
+        Point anchorPoint = action.getShowPos();
+        int width = toastBinding.getRoot().getWidth();
+        int height = toastBinding.getRoot().getHeight();
         moveToast(
-                LogPositionMath.toastLeft(relative.x, toastBinding.getRoot().getWidth(),
-                        action.getAnchor(), action.getGravity(), screenSize.getWidth()),
-                LogPositionMath.toastTop(relative.y, toastBinding.getRoot().getHeight(),
-                        action.getAnchor(), action.getGravity(), screenSize.getHeight()));
+                LogPositionMath.toastLeft(anchorPoint.x, width, action.getAnchor()),
+                LogPositionMath.toastTop(anchorPoint.y, height, action.getAnchor()));
     }
 
-    // 拖动只改预览框位置，保存时再由锚点反推相对偏移，运行时会与预览的锚点重合
+    // 拖动只改预览框位置，保存时再由对齐点反推绝对坐标，运行时会与预览的锚点重合
     private void moveToast(int x, int y) {
         int width = toastBinding.getRoot().getWidth();
         int height = toastBinding.getRoot().getHeight();
@@ -128,16 +131,16 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         toastY = Math.clamp(y, minY, maxY);
         toastBinding.getRoot().setX(toastX - location[0]);
         toastBinding.getRoot().setY(toastY - location[1]);
+        invalidate();
     }
 
-    // 预览框锚点在屏幕上的位置 - 屏幕锚点位置 = 卡片里保存的相对偏移
-    private Point calculateRelativePoint() {
-        Size screenSize = DisplayUtil.getScreenSize(getContext());
+    // 预览框对齐点的屏幕绝对坐标，就是卡片里保存的位置
+    private Point calculateAnchorPoint() {
+        int width = toastBinding.getRoot().getWidth();
+        int height = toastBinding.getRoot().getHeight();
         return new Point(
-                LogPositionMath.relativeX(toastX, toastBinding.getRoot().getWidth(),
-                        action.getAnchor(), action.getGravity(), screenSize.getWidth()),
-                LogPositionMath.relativeY(toastY, toastBinding.getRoot().getHeight(),
-                        action.getAnchor(), action.getGravity(), screenSize.getHeight()));
+                LogPositionMath.anchorX(toastX, width, action.getAnchor()),
+                LogPositionMath.anchorY(toastY, height, action.getAnchor()));
     }
 
     private void tryPlaceInitial() {
@@ -171,6 +174,14 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         Bitmap screenShot = screenInfo == null ? null : screenInfo.getScreenShot();
         if (screenShot != null) canvas.drawBitmap(screenShot, 0, 0, bitmapPaint);
         super.dispatchDraw(canvas);
+
+        // 在预览框的对齐点上画一个圈，明确运行时哪个点固定
+        int width = toastBinding.getRoot().getWidth();
+        int height = toastBinding.getRoot().getHeight();
+        if (width <= 0 || height <= 0) return;
+        float x = toastX - location[0] + LogPositionMath.anchorOffsetX(width, action.getAnchor());
+        float y = toastY - location[1] + LogPositionMath.anchorOffsetY(height, action.getAnchor());
+        canvas.drawCircle(x, y, DisplayUtil.dp2px(getContext(), 5), markerPaint);
     }
 
     // 通用 FullScreenPicker 的回调会把应用压到后台（方便选别的应用里的坐标）；

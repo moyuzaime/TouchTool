@@ -579,7 +579,7 @@
 </ul>
 <h3 id="card-LOG" style="margin-top:2rem;">输出日志（<code>ActionType.LOG</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/normal/LoggerAction.java" target="_blank" rel="noopener noreferrer">LoggerAction.java</a>，卡片 NormalActionCard</li>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/normal/LoggerAction.java" target="_blank" rel="noopener noreferrer">LoggerAction.java</a>，卡片 LoggerActionCard</li>
 <li><strong>渲染图</strong>：<img src="../../cards/LOG.png" alt="LOG" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：把内容写入任务运行日志，并可同时用悬浮提示把它弹出来。</li>
 <li><strong>针脚</strong>：</li>
@@ -587,11 +587,10 @@
 <li>执行（输出，执行）：记录完成后的出口。</li>
 <li>日志（输入，文本）：要输出的内容，任意值针脚连入会自动转文本。</li>
 <li>弹出提示（输入，布尔，隐藏）：默认开启，用悬浮提示展示内容。</li>
-<li>悬浮窗锚点（输入，单选，隐藏）：提示位置的锚点，默认「下」。</li>
-<li>屏幕锚点（输入，单选，隐藏）：默认「下」。</li>
-<li>窗相对屏位置（输入，坐标，隐藏）：提示的偏移位置，默认屏幕底部往上 1/5 屏高处。</li>
+<li>对齐点（输入，单选，隐藏）：提示框自身的哪个点固定在「位置」上，默认「下」（底边中心）；只在开启「弹出提示」时显示。</li>
+<li>位置（输入，坐标，隐藏）：对齐点的屏幕绝对坐标（相对屏幕左上角），默认屏幕水平居中、底部往上 1/5 屏高处；只在开启「弹出提示」时显示。</li>
 <li>保存日志（输入，布尔，隐藏）：默认开启，写入任务日志界面。</li>
-<li><strong>位置选择</strong>：点「窗相对屏位置」旁的定位按钮打开拖动选择——预览提示框按当前「悬浮窗锚点」「屏幕锚点」摆在屏幕上，拖到目标位置后保存，按预览框锚点反推相对偏移；预览框的锚点在哪，运行时提示框的锚点就在哪，提示内容变长变短也不跑位。也可以直接改 X/Y 数值（相对屏幕锚点的偏移）。</li>
+<li><strong>位置选择</strong>：点「位置」旁的定位按钮打开拖动选择——预览提示框按当前「对齐点」摆在屏幕上，拖到目标位置后保存，保存的是预览框对齐点的屏幕绝对坐标；圆圈标出的就是运行时固定不动的点。对齐点为「下」时 X/Y 是提示框底边中心，为「左上」时 X/Y 就是提示框左上角。也可以直接改 X/Y 数值。</li>
 <li><strong>示例</strong>：每轮循环后输出「已完成第 X 次点击」（X 连循环的「当前值」），排查任务卡在哪一步。</li>
 </ul>
 <h3 id="card-STICK" style="margin-top:2rem;">贴图到屏幕上（<code>ActionType.STICK</code>）</h3>

@@ -2,37 +2,37 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import top.bogey.touch_tool.utils.EAnchor;
 
-// 浮窗锚点换算：九宫格锚点在矩形上的坐标、提示框左上角与相对屏幕锚点偏移的互换。
+// 浮窗对齐点换算：提示框左上角与「对齐点屏幕绝对坐标」的互换。
 // EAnchor 的枚举顺序是 3x3：ordinal % 3 为列（左/中/右），ordinal / 3 为行（上/中/下）。
-// 这里刻意只做整数运算，便于单测；与 EAnchor.getAnchorPoint/getAnchorOffset 的取整方式保持一致。
+// 屏幕基准固定为左上角，所以这里只有窗口锚点的偏移，不再有屏幕锚点参数。
 public final class LogPositionMath {
     private LogPositionMath() {
     }
 
-    // 锚点在 [left, left + width] x [top, top + height] 上的绝对坐标
-    public static int anchorX(int left, int width, EAnchor anchor) {
-        return left + width * (anchor.ordinal() % 3) / 2;
+    // 对齐点相对提示框左上角的偏移
+    public static int anchorOffsetX(int width, EAnchor anchor) {
+        return width * (anchor.ordinal() % 3) / 2;
     }
 
-    public static int anchorY(int top, int height, EAnchor anchor) {
-        return top + height * (anchor.ordinal() / 3) / 2;
+    public static int anchorOffsetY(int height, EAnchor anchor) {
+        return height * (anchor.ordinal() / 3) / 2;
     }
 
-    // 提示框左上角 -> 相对「屏幕锚点」的偏移
-    public static int relativeX(int toastLeft, int width, EAnchor anchor, EAnchor gravity, int screenWidth) {
-        return anchorX(toastLeft, width, anchor) - anchorX(0, screenWidth, gravity);
+    // 提示框左上角 -> 对齐点绝对坐标
+    public static int anchorX(int toastLeft, int width, EAnchor anchor) {
+        return toastLeft + anchorOffsetX(width, anchor);
     }
 
-    public static int relativeY(int toastTop, int height, EAnchor anchor, EAnchor gravity, int screenHeight) {
-        return anchorY(toastTop, height, anchor) - anchorY(0, screenHeight, gravity);
+    public static int anchorY(int toastTop, int height, EAnchor anchor) {
+        return toastTop + anchorOffsetY(height, anchor);
     }
 
-    // 相对「屏幕锚点」的偏移 -> 提示框左上角
-    public static int toastLeft(int relativeX, int width, EAnchor anchor, EAnchor gravity, int screenWidth) {
-        return anchorX(0, screenWidth, gravity) + relativeX - width * (anchor.ordinal() % 3) / 2;
+    // 对齐点绝对坐标 -> 提示框左上角
+    public static int toastLeft(int anchorX, int width, EAnchor anchor) {
+        return anchorX - anchorOffsetX(width, anchor);
     }
 
-    public static int toastTop(int relativeY, int height, EAnchor anchor, EAnchor gravity, int screenHeight) {
-        return anchorY(0, screenHeight, gravity) + relativeY - height * (anchor.ordinal() / 3) / 2;
+    public static int toastTop(int anchorY, int height, EAnchor anchor) {
+        return anchorY - anchorOffsetY(height, anchor);
     }
 }
