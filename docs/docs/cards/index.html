@@ -1891,13 +1891,12 @@
 <li>控件（输出，控件）：命中的第一个控件。</li>
 <li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
 <li><strong>示例</strong>：场景——进入页面后要点「确定」按钮，按钮可能晚于界面出现；配法——方式=文本、文本=「确定」，「控件」接「点击控件」；结果——等按钮出现后点击，超时没找到走「未达成」兜底。多条件定位可用「组合条件」，例如 文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2；大列表界面打开「先滚动查找」可边滚边找。</li>
-<li><strong>各方式的状态截图</strong>（真机离屏渲染；身份即卡片默认状态，与上方渲染图同一状态）：身份、文本、ID、正则路径、类名、描述六种；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
-<li>身份：<img src="../../cards/FIND_NODE_1.png" alt="FIND_NODE_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>文本：<img src="../../cards/FIND_NODE_2.png" alt="FIND_NODE_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>ID：<img src="../../cards/FIND_NODE_3.png" alt="FIND_NODE_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>正则路径：<img src="../../cards/FIND_NODE_4.png" alt="FIND_NODE_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>类名：<img src="../../cards/FIND_NODE_5.png" alt="FIND_NODE_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>描述：<img src="../../cards/FIND_NODE_6.png" alt="FIND_NODE_6" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>各方式的状态截图</strong>（真机离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
+<li>文本：<img src="../../cards/FIND_NODE_1.png" alt="FIND_NODE_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>ID：<img src="../../cards/FIND_NODE_2.png" alt="FIND_NODE_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>正则路径：<img src="../../cards/FIND_NODE_3.png" alt="FIND_NODE_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>类名：<img src="../../cards/FIND_NODE_4.png" alt="FIND_NODE_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>描述：<img src="../../cards/FIND_NODE_5.png" alt="FIND_NODE_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/FindNodeAction.java" target="_blank" rel="noopener noreferrer">FindNodeAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-IS_NODE_EXIST" style="margin-top:2rem;">控件是否存在（<code>ActionType.IS_NODE_EXIST</code>）</h3>
@@ -1921,13 +1920,12 @@
 <li>控件（输出，控件）：命中的第一个控件；未命中时为无效控件。</li>
 <li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
 <li><strong>示例</strong>：场景——不确定弹窗是否已经弹出时要走不同分支；配法——方式=文本、文本接变量「弹窗标题」，结果接「如果」；结果——弹窗出现时点掉，不出现时跳过。</li>
-<li><strong>各方式的状态截图</strong>（真机离屏渲染；身份即卡片默认状态，与上方渲染图同一状态）：身份、文本、ID、正则路径、类名、描述六种；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
-<li>身份：<img src="../../cards/IS_NODE_EXIST_1.png" alt="IS_NODE_EXIST_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>文本：<img src="../../cards/IS_NODE_EXIST_2.png" alt="IS_NODE_EXIST_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>ID：<img src="../../cards/IS_NODE_EXIST_3.png" alt="IS_NODE_EXIST_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>正则路径：<img src="../../cards/IS_NODE_EXIST_4.png" alt="IS_NODE_EXIST_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>类名：<img src="../../cards/IS_NODE_EXIST_5.png" alt="IS_NODE_EXIST_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li>描述：<img src="../../cards/IS_NODE_EXIST_6.png" alt="IS_NODE_EXIST_6" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>各方式的状态截图</strong>（真机离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
+<li>文本：<img src="../../cards/IS_NODE_EXIST_1.png" alt="IS_NODE_EXIST_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>ID：<img src="../../cards/IS_NODE_EXIST_2.png" alt="IS_NODE_EXIST_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>正则路径：<img src="../../cards/IS_NODE_EXIST_3.png" alt="IS_NODE_EXIST_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>类名：<img src="../../cards/IS_NODE_EXIST_4.png" alt="IS_NODE_EXIST_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>描述：<img src="../../cards/IS_NODE_EXIST_5.png" alt="IS_NODE_EXIST_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/IsNodeExistAction.java" target="_blank" rel="noopener noreferrer">IsNodeExistAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_NODE_INFO" style="margin-top:2rem;">获取控件信息（<code>ActionType.GET_NODE_INFO</code>）</h3>

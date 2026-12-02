@@ -53,7 +53,7 @@ public class CardRenderService extends Service {
     private final static int NOTIFICATION_ID = 10010;
     private final static int CARD_MAX_WIDTH = 480;
     private final static int PADDING = 24;
-    // 「方式」状态图的数量：身份 / 文本 / ID / 正则路径 / 类名 / 描述，序号与下拉项下标一一对应
+    // 「方式」选项数：0 身份 / 1 文本 / 2 ID / 3 正则路径 / 4 类名 / 5 描述；身份与默认状态图相同，不出状态图
     private final static int VARIANT_MODES = 6;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -92,6 +92,7 @@ public class CardRenderService extends Service {
 
     private File outputDir;
     private ContextThemeWrapper themed;
+    private ContextThemeWrapper themedVariant;
     private List<RenderJob> jobs;
     private int renderIndex;
     private int success;
@@ -105,6 +106,10 @@ public class CardRenderService extends Service {
 
         // 主题上下文：卡片颜色按应用主题解析，不依赖任何 Activity
         themed = new ContextThemeWrapper(this, R.style.Theme_TouchTool_DayNight);
+        // 状态图用 2 倍密度上下文：直接画出约 960px 宽的位图，不再做下采样，避免边缘发虚
+        android.content.res.Configuration configuration = new android.content.res.Configuration(getResources().getConfiguration());
+        configuration.densityDpi = 320;
+        themedVariant = new ContextThemeWrapper(createConfigurationContext(configuration), R.style.Theme_TouchTool_DayNight);
 
         Set<ActionType> types = new LinkedHashSet<>();
         for (ActionMap.ActionGroupType group : ActionMap.ActionGroupType.values()) {
@@ -113,7 +118,8 @@ public class CardRenderService extends Service {
         // 先排每张卡的默认状态图，再排「方式」状态图（同一张卡按不同方式各渲染一张）
         jobs = new java.util.ArrayList<>();
         for (ActionType type : types) jobs.add(new RenderJob(type, -1, 0));
-        for (int i = 0; i < VARIANT_MODES; i++) {
+        // 方式下标 0 是身份，与默认状态图同一状态，不重复出图，所以从 1 开始
+        for (int i = 1; i < VARIANT_MODES; i++) {
             jobs.add(new RenderJob(ActionType.FIND_NODE, i, R.string.find_node_action_type));
             jobs.add(new RenderJob(ActionType.IS_NODE_EXIST, i, R.string.is_node_exist_action_type));
         }
@@ -144,11 +150,11 @@ public class CardRenderService extends Service {
                 }
                 Task cardTask = new Task();
                 cardTask.addAction(action);
-                ActionCard card = createCard(themed, cardTask, action);
+                ActionCard card = createCard(job.isDefault() ? themed : themedVariant, cardTask, action);
                 if (job.isDefault()) recordPinColors(info, action, card);
 
                 // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
-                Bitmap bitmap = renderCard(card);
+                Bitmap bitmap = renderCard(card, job.isDefault() ? CARD_MAX_WIDTH : 0);
                 if (job.isDefault()) dumpTexts(job.type, card);
 
                 // 默认状态图已存在就跳过（便于补缺），方式状态图每次都覆盖重画
@@ -204,7 +210,8 @@ public class CardRenderService extends Service {
         }
 
         String fileName() {
-            return isDefault() ? type.name() + ".png" : type.name() + "_" + (modeIndex + 1) + ".png";
+            // 状态图文件名用「方式」下标：1 文本 / 2 ID / 3 正则路径 / 4 类名 / 5 描述
+            return isDefault() ? type.name() + ".png" : type.name() + "_" + modeIndex + ".png";
         }
     }
 
@@ -242,8 +249,8 @@ public class CardRenderService extends Service {
         return constructor.newInstance(context, task, action);
     }
 
-    // 离屏渲染：按卡片自然尺寸测量布局后画到 Bitmap，四周留白
-    private Bitmap renderCard(ActionCard card) {
+    // 离屏渲染：按卡片自然尺寸测量布局后画到 Bitmap，四周留白；maxWidth > 0 时缩到该宽度
+    private Bitmap renderCard(ActionCard card, int maxWidth) {
         View view = card;
         int widthSpec = View.MeasureSpec.makeMeasureSpec(CARD_MAX_WIDTH, View.MeasureSpec.AT_MOST);
         int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
@@ -267,15 +274,15 @@ public class CardRenderService extends Service {
         view.draw(canvas);
         // 兜底重绘文本：上下针脚（垂直针脚）的标题受容器裁剪时不会被卡片 draw 画出，这里按卡片坐标单独补画一遍
         redrawTexts(card, canvas, bitmap);
-        return limitWidth(bitmap);
+        return maxWidth > 0 ? limitWidth(bitmap, maxWidth) : bitmap;
     }
 
-    // 高密度设备上卡片按 dp 撑到两三倍像素宽，统一缩到 CARD_MAX_WIDTH，保证不同机器出图尺寸一致
-    private Bitmap limitWidth(Bitmap bitmap) {
+    // 高密度设备上默认状态图按 dp 撑到两三倍像素宽，缩到 CARD_MAX_WIDTH，保证与既有渲染图尺寸一致
+    private Bitmap limitWidth(Bitmap bitmap, int maxWidth) {
         int width = bitmap.getWidth();
-        if (width <= CARD_MAX_WIDTH) return bitmap;
-        int height = Math.max(1, Math.round(bitmap.getHeight() * CARD_MAX_WIDTH / (float) width));
-        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, CARD_MAX_WIDTH, height, true);
+        if (width <= maxWidth) return bitmap;
+        int height = Math.max(1, Math.round(bitmap.getHeight() * maxWidth / (float) width));
+        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, maxWidth, height, true);
         if (scaled != bitmap) bitmap.recycle();
         return scaled;
     }
