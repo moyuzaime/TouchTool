@@ -1849,70 +1849,93 @@
 <li><strong>示例</strong>：条件接「是否在应用内」的结果，输出取反后接「如果」，实现「不在应用内时执行」。</li>
 </ul>
 <h2 id="group-9" style="margin-top:2.5rem;">控件</h2>
+<blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
+本章定位：查找、读取、点击与输入界面控件，对应 ActionMap 的「查找控件」「控件操作」两个分组。<br />本章卡：查找控件 · 控件是否存在 · 获取控件信息 · 获取子控件 · 获取父控件 · 获取所有窗口 · 是有效控件? · 点击控件 · 输入框输入文本 · 输入框粘贴 · 手动选择控件 · 查找并点击 · 滚动容器 · 按 ViewId 取文本 · 导出 UI 树（共 15 张）<br />针脚记法：「展开后可见」指需要点开卡片眼睛按钮（全展开）才显示的针脚；「仅当 X=Y 时显示」指只在该选项下出现的针脚。<br />共用前提：这些卡通过无障碍服务读取与操作界面控件，服务未启用或未连接时取不到控件。
+</blockquote>
 <h3 id="card-FIND_NODE" style="margin-top:2rem;">查找控件（<code>ActionType.FIND_NODE</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/FindNodeAction.java" target="_blank" rel="noopener noreferrer">FindNodeAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：按「方式」在界面中查找控件，命中后框选标记目标区域：第一个命中写入「控件」，全部命中写入「控件列表」；按「检查间隔」轮询直到「超时」，仍未找到走「未达成」。「组合条件」方式把文本/描述/ID/类名的正则与状态、深度、子控件数等条件按 AND 合并，可配深度优先/广度优先、附加条件列表与「先滚动查找」。</li>
+<li><strong>何时用</strong>：要等按钮、输入框等界面元素出现后再操作时；要按文本、ID、类名、描述或组合条件定位时；列表较长需要边滚边找时；找不到时想走兜底分支时。</li>
+<li><strong>前提</strong>：「身份」「正则路径」方式查全部窗口，其余方式查当前活动窗口。</li>
 <li><strong>渲染图</strong>：<img src="../../cards/FIND_NODE.png" alt="FIND_NODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：根据条件获取控件。按「方式」在活动窗口（「身份」「正则路径」方式为全部窗口）中查找控件，命中后框选标记目标区域，首个命中写入「控件」、全部命中写入「控件列表」；按「检查间隔」轮询直到「超时」，超时未找到走「未达成」。「组合条件」方式把文本/描述/ID/类名的正则与状态、深度、子控件数等条件按 AND 合并，可选深度优先/广度优先、附加条件列表与「先滚动查找」。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后开始查找。</li>
 <li>执行（输出，执行）：找到控件后沿此针脚继续。</li>
 <li>未达成（输出，执行）：超时仍未找到时沿此针脚继续。</li>
-<li>超时(ms)（输入，整数，隐藏）：最长查找时间，默认 3000 毫秒。</li>
-<li>检查间隔(ms)（输入，整数，隐藏）：每次查找之间的间隔，默认 100 毫秒。</li>
-<li>方式（输入，单选，不可连线）：查找方式：身份/文本/ID/正则路径/类名/描述/坐标/区域/全部控件/可点击控件/可编辑控件/组合条件。</li>
-<li>身份（输入，控件身份，随「方式」显示）：「身份」方式下按控件身份路径查找。</li>
-<li>精确身份（输入，布尔，随「方式」显示）：「身份」方式下开启后按完整路径精确匹配，关闭时允许模糊匹配。</li>
-<li>文本（输入，文本，随「方式」显示）：「文本」方式下按控件文本查找。</li>
-<li>控件ID（输入，文本，随「方式」显示）：「ID」方式下按控件 ViewId 查找。</li>
-<li>类名（输入，文本，随「方式」显示）：「类名」方式下按控件类名查找。</li>
-<li>描述（输入，文本，随「方式」显示）：「描述」方式下按控件描述（content-desc）查找。</li>
-<li>区域（输入，区域，随「方式」显示）：除「身份」「正则路径」外的所有方式都显示；「文本」「ID」「类名」「描述」「区域」方式下限定查找区域，「组合条件」方式下作为 AND 条件之一参与过滤；「坐标」方式改用「位置」针脚，「全部控件/可点击控件/可编辑控件」方式按全屏查找，均不读取该针脚。</li>
-<li>正则路径（输入，控件路径，随「方式」显示）：「正则路径」方式下按控件路径正则表达式逐层查找。</li>
-<li>位置（输入，坐标，随「方式」显示）：「坐标」方式下查找该坐标处的可点击控件。</li>
-<li>文本（正则）（输入，文本，隐藏）：「组合条件」方式下按控件文本正则匹配。</li>
-<li>描述（正则）（输入，文本，隐藏）：「组合条件」方式下按 content-desc 正则匹配。</li>
-<li>ID（正则）（输入，文本，隐藏）：「组合条件」方式下按 ViewId 正则匹配；填写精确 id 时先走系统按 id 查找的快路径。</li>
-<li>类名（正则）（输入，文本，隐藏）：「组合条件」方式下按控件类名正则匹配。</li>
-<li>要求的状态（输入，多选，隐藏）：「组合条件」方式下要求控件具备的状态（可点击/可长按/可编辑/可用/可见/有焦点/已选中/可勾选/已勾选），多个状态为 AND。</li>
-<li>最小深度（-1 不限）/ 最大深度（-1 不限）（输入，整数，隐藏）：「组合条件」方式下限制节点在窗口树中的深度。</li>
-<li>最少子控件数（输入，整数，隐藏）：「组合条件」方式下要求节点的子控件数不少于该值。</li>
-<li>搜索顺序（输入，单选，隐藏）：深度优先 / 广度优先，默认深度优先。</li>
-<li>结果数量上限（输入，整数，隐藏）：最多收集的控件数量，默认 200。</li>
-<li>附加条件（类型=参数）（输入，条件列表，隐藏）：与上面固定条件 AND 合并的附加条件列表，空表示不生效。</li>
-<li>先滚动查找（输入，布尔，隐藏）：找不到时自动滚动容器继续找，默认关闭。</li>
-<li>滚动方向（输入，单选，隐藏）：向下 / 向上。</li>
-<li>最多滚动次数（输入，整数，隐藏）：先滚动查找的最大滚动次数，默认 10。</li>
+<li>超时(ms)（输入，整数，展开后可见）：最长查找时间，默认 3000 毫秒。</li>
+<li>检查间隔(ms)（输入，整数，展开后可见）：每次查找之间的间隔，默认 100 毫秒。</li>
+<li>方式（输入，单选，不可连线）：查找依据：身份 / 文本 / ID / 正则路径 / 类名 / 描述 / 坐标 / 区域 / 全部控件 / 可点击控件 / 可编辑控件 / 组合条件。</li>
+<li>身份（输入，控件身份；仅当 方式=身份 时显示）：按控件身份路径查找。</li>
+<li>精确身份（输入，布尔；仅当 方式=身份 时显示）：开启后按完整路径精确匹配，关闭时允许模糊匹配。</li>
+<li>文本（输入，文本；仅当 方式=文本 时显示）：按控件文本查找。</li>
+<li>控件ID（输入，文本；仅当 方式=ID 时显示）：按控件 ViewId 查找。</li>
+<li>类名（输入，文本；仅当 方式=类名 时显示）：按控件类名查找。</li>
+<li>描述（输入，文本；仅当 方式=描述 时显示）：按控件描述（content-desc）查找。</li>
+<li>区域（输入，区域；仅当 方式≠身份、正则路径 时显示）：除「身份」「正则路径」外的所有方式都显示；「文本」「ID」「类名」「描述」「区域」方式下限定查找区域，「组合条件」方式下作为 AND 条件之一参与过滤；「坐标」方式改用「位置」针脚，「全部控件」「可点击控件」「可编辑控件」方式按全屏查找，均不读取该针脚。</li>
+<li>正则路径（输入，控件路径；仅当 方式=正则路径 时显示）：按控件路径正则表达式逐层查找。</li>
+<li>位置（输入，坐标；仅当 方式=坐标 时显示）：查找该坐标处的可点击控件。</li>
+<li>文本（正则）（输入，文本，展开后可见；仅当 方式=组合条件 时显示）：按控件文本正则匹配。</li>
+<li>描述（正则）（输入，文本，展开后可见；仅当 方式=组合条件 时显示）：按控件描述（content-desc）正则匹配。</li>
+<li>ID（正则）（输入，文本，展开后可见；仅当 方式=组合条件 时显示）：按控件 ViewId 正则匹配；填写精确 id 时先走系统按 id 查找的快路径。</li>
+<li>类名（正则）（输入，文本，展开后可见；仅当 方式=组合条件 时显示）：按控件类名正则匹配。</li>
+<li>要求的状态（输入，多选，展开后可见；仅当 方式=组合条件 时显示）：要求控件具备的状态（可点击 / 可长按 / 可编辑 / 可用 / 可见 / 有焦点 / 已选中 / 可勾选 / 已勾选），多个状态为 AND。</li>
+<li>最小深度（-1 不限）（输入，整数，展开后可见；仅当 方式=组合条件 时显示）：限制节点在窗口树中的深度下限。</li>
+<li>最大深度（-1 不限）（输入，整数，展开后可见；仅当 方式=组合条件 时显示）：限制节点在窗口树中的深度上限。</li>
+<li>最少子控件数（输入，整数，展开后可见；仅当 方式=组合条件 时显示）：要求节点的子控件数不少于该值。</li>
+<li>搜索顺序（输入，单选，展开后可见；仅当 方式=组合条件 时显示）：深度优先 / 广度优先，默认深度优先。</li>
+<li>结果数量上限（输入，整数，展开后可见；仅当 方式=组合条件 时显示）：最多收集的控件数量，默认 200。</li>
+<li>附加条件（类型=参数）（输入，条件列表，展开后可见；仅当 方式=组合条件 时显示）：与固定条件 AND 合并的附加条件列表，空表示不生效。</li>
+<li>先滚动查找（输入，布尔，展开后可见；仅当 方式=组合条件 时显示）：找不到时自动滚动容器继续找，默认关闭。</li>
+<li>滚动方向（输入，单选，展开后可见；仅当 方式=组合条件 时显示）：向下 / 向上。</li>
+<li>最多滚动次数（输入，整数，展开后可见；仅当 方式=组合条件 时显示）：先滚动查找的最大滚动次数，默认 10。</li>
 <li>控件（输出，控件）：命中的第一个控件。</li>
-<li>控件列表（输出，控件列表，随「方式」显示）：命中的全部控件；「身份」「坐标」方式只命中单个控件，隐藏该针脚。</li>
-<li><strong>示例</strong>：方式选「文本」、文本填「确定」，输出的「控件」接「点击控件」自动点击；找不到时走「未达成」分支做兜底。组合条件适合多条件定位，例如「文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2」；大列表界面打开「先滚动查找」可边滚边找。</li>
+<li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
+<li><strong>示例</strong>：场景——进入页面后要点「确定」按钮，按钮可能晚于界面出现；配法——方式=文本、文本=「确定」，「控件」接「点击控件」；结果——等按钮出现后点击，超时没找到走「未达成」兜底。多条件定位可用「组合条件」，例如 文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2；大列表界面打开「先滚动查找」可边滚边找。</li>
+<li><strong>各方式的状态截图</strong>：参考文档的旧版界面，只覆盖身份、文本、ID、正则路径、类名、描述六种方式；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件无对应截图。</li>
+<li>身份：<img src="../../cards/FIND_NODE_1.png" alt="FIND_NODE_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>文本：<img src="../../cards/FIND_NODE_2.png" alt="FIND_NODE_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>ID：<img src="../../cards/FIND_NODE_3.png" alt="FIND_NODE_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>正则路径：<img src="../../cards/FIND_NODE_4.png" alt="FIND_NODE_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>类名：<img src="../../cards/FIND_NODE_5.png" alt="FIND_NODE_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>描述：<img src="../../cards/FIND_NODE_6.png" alt="FIND_NODE_6" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/FindNodeAction.java" target="_blank" rel="noopener noreferrer">FindNodeAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-IS_NODE_EXIST" style="margin-top:2rem;">控件是否存在（<code>ActionType.IS_NODE_EXIST</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/IsNodeExistAction.java" target="_blank" rel="noopener noreferrer">IsNodeExistAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/IS_NODE_EXIST.png" alt="IS_NODE_EXIST" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：判断控件是否存在。查找方式与「查找控件」一致，命中后框选标记目标区域，把是否命中写入「结果」，并把首个命中控件与命中列表写入输出针脚。</li>
+<li><strong>何时用</strong>：需要先判断界面有没有某个控件再分支时，例如弹窗出现就点掉、没出现就跳过。</li>
+<li><strong>前提</strong>：同「查找控件」——「身份」「正则路径」方式查全部窗口，其余方式查当前活动窗口。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/IS_NODE_EXIST.png" alt="IS_NODE_EXIST" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
-<li>方式（输入，单选，不可连线）：查找方式：身份/文本/ID/正则路径/类名/描述/坐标/区域/全部控件/可点击控件/可编辑控件。</li>
-<li>身份（输入，控件身份，随「方式」显示）：「身份」方式下按控件身份路径查找。</li>
-<li>精确身份（输入，布尔，随「方式」显示）：「身份」方式下开启后按完整路径精确匹配。</li>
-<li>文本（输入，文本，随「方式」显示）：「文本」方式下按控件文本查找。</li>
-<li>控件ID（输入，文本，随「方式」显示）：「ID」方式下按控件 ViewId 查找。</li>
-<li>类名（输入，文本，随「方式」显示）：「类名」方式下按控件类名查找。</li>
-<li>描述（输入，文本，随「方式」显示）：「描述」方式下按控件描述（content-desc）查找。</li>
-<li>区域（输入，区域，随「方式」显示）：除「身份」「正则路径」外的所有方式都显示；「文本」「ID」「类名」「描述」「区域」方式下限定查找区域；「坐标」方式改用「位置」针脚，「全部控件/可点击控件/可编辑控件」方式按全屏查找，均不读取该针脚。</li>
-<li>正则路径（输入，控件路径，随「方式」显示）：「正则路径」方式下按控件路径正则表达式逐层查找。</li>
-<li>位置（输入，坐标，随「方式」显示）：「坐标」方式下查找该坐标处的可点击控件。</li>
+<li>方式（输入，单选，不可连线）：查找依据：身份 / 文本 / ID / 正则路径 / 类名 / 描述 / 坐标 / 区域 / 全部控件 / 可点击控件 / 可编辑控件。</li>
+<li>身份（输入，控件身份；仅当 方式=身份 时显示）：按控件身份路径查找。</li>
+<li>精确身份（输入，布尔；仅当 方式=身份 时显示）：开启后按完整路径精确匹配。</li>
+<li>文本（输入，文本；仅当 方式=文本 时显示）：按控件文本查找。</li>
+<li>控件ID（输入，文本；仅当 方式=ID 时显示）：按控件 ViewId 查找。</li>
+<li>类名（输入，文本；仅当 方式=类名 时显示）：按控件类名查找。</li>
+<li>描述（输入，文本；仅当 方式=描述 时显示）：按控件描述（content-desc）查找。</li>
+<li>区域（输入，区域；仅当 方式≠身份、正则路径 时显示）：除「身份」「正则路径」外的所有方式都显示；「文本」「ID」「类名」「描述」「区域」方式下限定查找区域；「坐标」方式改用「位置」针脚，「全部控件」「可点击控件」「可编辑控件」方式按全屏查找，均不读取该针脚。</li>
+<li>正则路径（输入，控件路径；仅当 方式=正则路径 时显示）：按控件路径正则表达式逐层查找。</li>
+<li>位置（输入，坐标；仅当 方式=坐标 时显示）：查找该坐标处的可点击控件。</li>
 <li>结果（输出，布尔）：是否存在匹配控件。</li>
 <li>控件（输出，控件）：命中的第一个控件；未命中时为无效控件。</li>
-<li>控件列表（输出，控件列表，随「方式」显示）：命中的全部控件；「身份」「坐标」方式只命中单个控件，隐藏该针脚。</li>
-<li><strong>示例</strong>：方式选「文本」、文本接变量「弹窗标题」，结果接「如果」，弹窗出现时点掉、不出现时跳过。</li>
+<li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
+<li><strong>示例</strong>：场景——不确定弹窗是否已经弹出时要走不同分支；配法——方式=文本、文本接变量「弹窗标题」，结果接「如果」；结果——弹窗出现时点掉，不出现时跳过。</li>
+<li><strong>各方式的状态截图</strong>：参考文档的旧版界面，只覆盖身份、文本、ID、正则路径、类名、描述六种方式；坐标、区域、全部控件、可点击控件、可编辑控件无对应截图。</li>
+<li>身份：<img src="../../cards/IS_NODE_EXIST_1.png" alt="IS_NODE_EXIST_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>文本：<img src="../../cards/IS_NODE_EXIST_2.png" alt="IS_NODE_EXIST_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>ID：<img src="../../cards/IS_NODE_EXIST_3.png" alt="IS_NODE_EXIST_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>正则路径：<img src="../../cards/IS_NODE_EXIST_4.png" alt="IS_NODE_EXIST_4" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>类名：<img src="../../cards/IS_NODE_EXIST_5.png" alt="IS_NODE_EXIST_5" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li>描述：<img src="../../cards/IS_NODE_EXIST_6.png" alt="IS_NODE_EXIST_6" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/IsNodeExistAction.java" target="_blank" rel="noopener noreferrer">IsNodeExistAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_NODE_INFO" style="margin-top:2rem;">获取控件信息（<code>ActionType.GET_NODE_INFO</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeInfoAction.java" target="_blank" rel="noopener noreferrer">GetNodeInfoAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：读取传入控件的类名、ID、文本、描述、区域、可用/可见状态与身份路径，并从无障碍节点输出包名、可点击、输入类型等高级属性。</li>
+<li><strong>何时用</strong>：需要读控件属性做判断或拼数据时，例如取列表项的文本、判断按钮是否可用。</li>
+<li><strong>前提</strong>：「提示文本」需 Android 8.0+，低版本输出空文本。</li>
 <li><strong>渲染图</strong>：<img src="../../cards/GET_NODE_INFO.png" alt="GET_NODE_INFO" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：获取控件详细信息。读取传入控件的类名、ID、文本、描述、区域、可用/可见状态与身份路径，并从无障碍节点输出包名、可点击、输入类型等高级属性。</li>
 <li><strong>针脚</strong>：</li>
 <li>控件（输入，控件）：要读取信息的控件。</li>
 <li>类名（输出，文本）：控件的类名。</li>
@@ -1923,162 +1946,178 @@
 <li>是否可用（输出，布尔）：控件是否可用。</li>
 <li>是否可见（输出，布尔）：控件是否可见。</li>
 <li>控件身份（输出，控件身份）：控件的身份路径，可直接接给「查找控件」的身份针脚。</li>
-<li>包名（输出，文本，隐藏）：控件所属应用的包名。</li>
-<li>可长按（输出，布尔，隐藏）：控件是否支持长按。</li>
-<li>可滚动（输出，布尔，隐藏）：控件是否可滚动。</li>
-<li>可获得焦点（输出，布尔，隐藏）：控件是否可获得焦点。</li>
-<li>可编辑（输出，布尔，隐藏）：控件是否可编辑。</li>
-<li>已选中（输出，布尔，隐藏）：控件是否处于选中状态。</li>
-<li>已勾选（输出，布尔，隐藏）：控件是否处于勾选状态。</li>
-<li>已聚焦（输出，布尔，隐藏）：控件是否处于聚焦状态。</li>
-<li>是否启用（输出，布尔，隐藏）：控件是否启用。</li>
-<li>提示文本（输出，文本，隐藏）：控件的提示文本（hint），需 Android 8.0+，低版本输出空文本。</li>
-<li>层级深度（输出，整数，隐藏）：控件在树中的层级深度（沿父链向上计数）。</li>
-<li>支持操作数（输出，整数，隐藏）：控件支持的 AccessibilityAction 数量。</li>
-<li>窗口ID（输出，整数，隐藏）：控件所在窗口的 ID。</li>
-<li>输入类型（输出，整数，隐藏）：控件的输入类型（inputType）标志值。</li>
-<li>同级序号（输出，整数，隐藏）：控件在兄弟节点中的序号。</li>
-<li>子节点数（输出，整数，隐藏）：控件的直接子节点数量。</li>
-<li><strong>示例</strong>：「查找控件」输出的「控件」接本卡，把「文本」接到「日志」输出，运行时打印所点控件的文本。</li>
+<li>包名（输出，文本，展开后可见）：控件所属应用的包名。</li>
+<li>可长按（输出，布尔，展开后可见）：控件是否支持长按。</li>
+<li>可滚动（输出，布尔，展开后可见）：控件是否可滚动。</li>
+<li>可获得焦点（输出，布尔，展开后可见）：控件是否可获得焦点。</li>
+<li>可编辑（输出，布尔，展开后可见）：控件是否可编辑。</li>
+<li>已选中（输出，布尔，展开后可见）：控件是否处于选中状态。</li>
+<li>已勾选（输出，布尔，展开后可见）：控件是否处于勾选状态。</li>
+<li>已聚焦（输出，布尔，展开后可见）：控件是否处于聚焦状态。</li>
+<li>是否启用（输出，布尔，展开后可见）：控件是否启用。</li>
+<li>提示文本（输出，文本，展开后可见）：控件的提示文本（hint），需 Android 8.0+，低版本输出空文本。</li>
+<li>层级深度（输出，整数，展开后可见）：控件在树中的层级深度（沿父链向上计数）。</li>
+<li>支持操作数（输出，整数，展开后可见）：控件支持的 AccessibilityAction 数量。</li>
+<li>窗口ID（输出，整数，展开后可见）：控件所在窗口的 ID。</li>
+<li>输入类型（输出，整数，展开后可见）：控件的输入类型（inputType）标志值。</li>
+<li>同级序号（输出，整数，展开后可见）：控件在兄弟节点中的序号。</li>
+<li>子节点数（输出，整数，展开后可见）：控件的直接子节点数量。</li>
+<li><strong>示例</strong>：场景——想知道「查找控件」到底命中了哪个控件；配法——「查找控件」输出的「控件」接本卡，把「文本」接到「输出日志」；结果——运行时打印所点控件的文本。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeInfoAction.java" target="_blank" rel="noopener noreferrer">GetNodeInfoAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_NODE_CHILDREN" style="margin-top:2rem;">获取子控件（<code>ActionType.GET_NODE_CHILDREN</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeChildrenAction.java" target="_blank" rel="noopener noreferrer">GetNodeChildrenAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/GET_NODE_CHILDREN.png" alt="GET_NODE_CHILDREN" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：获取控件所有子控件。把传入控件的直接子控件写入控件列表，开启「包括子孙」时按层序遍历输出全部后代控件。</li>
+<li><strong>何时用</strong>：要遍历控件树、批量处理同一容器内的子控件时。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/GET_NODE_CHILDREN.png" alt="GET_NODE_CHILDREN" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>控件（输入，控件）：要取子控件的控件。</li>
-<li>控件列表（输出，控件列表）：控件的子控件；开启「包括子孙」时为全部后代控件。</li>
 <li>包括子孙（输入，布尔）：开启后输出全部后代控件，默认关闭只输出直接子控件。</li>
-<li><strong>示例</strong>：把「获取所有窗口」的窗口控件接进来，开启「包括子孙」得到整棵控件树，再接「列表遍历」统计控件数量。</li>
+<li>控件列表（输出，控件列表）：控件的子控件；开启「包括子孙」时为全部后代控件。</li>
+<li><strong>示例</strong>：场景——要清点某个窗口里的全部控件；配法——把「获取所有窗口」的窗口控件接进来，开启「包括子孙」得到整棵控件树，再接「遍历列表」；结果——逐个处理或统计控件。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeChildrenAction.java" target="_blank" rel="noopener noreferrer">GetNodeChildrenAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_NODE_PARENT" style="margin-top:2rem;">获取父控件（<code>ActionType.GET_NODE_PARENT</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeParentAction.java" target="_blank" rel="noopener noreferrer">GetNodeParentAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/GET_NODE_PARENT.png" alt="GET_NODE_PARENT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：获取控件的父控件。把传入控件的父控件写入输出控件针脚，无父控件时输出无效控件。</li>
+<li><strong>何时用</strong>：需要向上找容器或同一行的兄弟控件时，例如从文字反推到可点击的整行。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/GET_NODE_PARENT.png" alt="GET_NODE_PARENT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>控件（输入，控件）：要取父控件的控件。</li>
 <li>控件（输出，控件）：传入控件的父控件。</li>
-<li><strong>示例</strong>：找到文本「提交」的按钮控件后接本卡，再对输出的父控件接「获取子控件」，定位同一行的其他控件。</li>
+<li><strong>示例</strong>：场景——找到文本「提交」的按钮后要定位同一行其它控件；配法——先「查找控件」找到按钮，接本卡取父控件，再对父控件接「获取子控件」；结果——拿到同一行的其它按钮。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetNodeParentAction.java" target="_blank" rel="noopener noreferrer">GetNodeParentAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_WINDOWS" style="margin-top:2rem;">获取所有窗口（<code>ActionType.GET_WINDOWS</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetWindowsAction.java" target="_blank" rel="noopener noreferrer">GetWindowsAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/GET_WINDOWS.png" alt="GET_WINDOWS" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：获取界面上所有窗口。把当前无障碍服务可见的所有窗口根控件写入控件列表，供后续查找与遍历。</li>
+<li><strong>何时用</strong>：多窗口场景（悬浮窗、弹窗、输入法）下需要逐个窗口找控件时。</li>
+<li><strong>前提</strong>：只包含无障碍服务当前可见的窗口。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/GET_WINDOWS.png" alt="GET_WINDOWS" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>控件列表（输出，控件列表）：当前界面上的所有窗口根控件。</li>
-<li><strong>示例</strong>：输出的控件列表接「列表遍历」，对每个窗口执行「获取子控件」检查弹窗。</li>
+<li><strong>示例</strong>：场景——弹窗可能落在独立窗口里；配法——输出的控件列表接「遍历列表」，对每个窗口执行「获取子控件」；结果——逐个窗口检查弹窗。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetWindowsAction.java" target="_blank" rel="noopener noreferrer">GetWindowsAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-CHECK_NODE_VALID" style="margin-top:2rem;">是有效控件?（<code>ActionType.CHECK_NODE_VALID</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/CheckNodeValidAction.java" target="_blank" rel="noopener noreferrer">CheckNodeValidAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/CHECK_NODE_VALID.png" alt="CHECK_NODE_VALID" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：检查控件是否有效。传入控件本身非空（存在 NodeInfo）即为有效，判断结果写入结果针脚。</li>
+<li><strong>何时用</strong>：操作前先验证控件是否还有效，避免对已销毁的控件继续操作。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/CHECK_NODE_VALID.png" alt="CHECK_NODE_VALID" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>控件（输入，控件）：要检查的控件。</li>
 <li>结果（输出，布尔）：控件是否有效。</li>
-<li><strong>示例</strong>：「查找控件」输出的「控件」接本卡，结果接「如果」，没找到控件时走提示分支，避免对无效控件继续操作。</li>
+<li><strong>示例</strong>：场景——「查找控件」没找到时拿到的是无效控件；配法——输出的「控件」接本卡，结果接「如果」；结果——无效时走提示分支，避免继续操作。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/CheckNodeValidAction.java" target="_blank" rel="noopener noreferrer">CheckNodeValidAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-NODE_TOUCH" style="margin-top:2rem;">点击控件（<code>ActionType.NODE_TOUCH</code>）</h3>
 <ul>
-<li>本卡同时属于「点击」与「控件操作」两个分组，说明见「点击」章的 <a href="#card-NODE_TOUCH">点击控件</a>。</li>
+<li>本卡同时属于「点击」与「控件操作」两个分组；针脚、示例与渲染图见「点击」章的 <a href="#card-NODE_TOUCH">点击控件</a>。</li>
 </ul>
 <h3 id="card-EDITTEXT_INPUT" style="margin-top:2rem;">输入框输入文本（<code>ActionType.EDITTEXT_INPUT</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/EditTextInputAction.java" target="_blank" rel="noopener noreferrer">EditTextInputAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/EDITTEXT_INPUT.png" alt="EDITTEXT_INPUT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：对文本输入框输入文本。给输入框控件聚焦后设置文本，可先追加到已有文本、输入完成后可模拟回车；输入失败走「未达成」。</li>
+<li><strong>何时用</strong>：往搜索框、表单输入框里写文本时。</li>
+<li><strong>前提</strong>：「尝试模拟回车」只在 Android 11+ 显示；「校验输入结果」在密码框读不到明文时自动跳过校验。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/EDITTEXT_INPUT.png" alt="EDITTEXT_INPUT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后执行输入。</li>
 <li>执行（输出，执行）：输入成功后沿此针脚继续。</li>
-<li>输入框(默认首个)（输入，控件，隐藏）：要输入的输入框控件；不连线时自动取当前界面的第一个 EditText。</li>
+<li>输入框(默认首个)（输入，控件，展开后可见）：要输入的输入框控件；不连线时自动取当前界面的第一个 EditText。</li>
 <li>文本（输入，文本）：要输入的文本。</li>
-<li>追加（输入，布尔，隐藏）：开启后把文本追加到输入框已有文本后面，默认关闭直接替换原内容。</li>
-<li>尝试模拟回车（输入，布尔，隐藏）：开启且系统为 Android 11+ 时，输入完成后模拟键盘回车（IME_ENTER）；仅 Android 11+ 显示该针脚。</li>
-<li>校验输入结果（输入，布尔，隐藏）：输入后重读输入框文本校验，不一致走「未达成」；密码框读不到明文时自动跳过校验，默认开启。</li>
+<li>追加（输入，布尔，展开后可见）：开启后把文本追加到输入框已有文本后面，默认关闭直接替换原内容。</li>
+<li>尝试模拟回车（输入，布尔，展开后可见）：开启且系统为 Android 11+ 时，输入完成后模拟键盘回车（IME_ENTER）。</li>
+<li>校验输入结果（输入，布尔，展开后可见）：输入后重读输入框文本校验，不一致走「未达成」；密码框读不到明文时自动跳过校验，默认开启。</li>
 <li>未达成（输出，执行）：输入失败时沿此针脚继续。</li>
-<li><strong>示例</strong>：不连「输入框」针脚、文本填「hello」并开启「尝试模拟回车」，进入搜索页后自动在第一个输入框输入并提交。</li>
+<li><strong>示例</strong>：场景——进入搜索页后直接搜关键词；配法——不连「输入框」针脚、文本填「hello」并开启「尝试模拟回车」；结果——自动在第一个输入框输入并提交。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/EditTextInputAction.java" target="_blank" rel="noopener noreferrer">EditTextInputAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-EDITTEXT_PASTE" style="margin-top:2rem;">输入框粘贴（<code>ActionType.EDITTEXT_PASTE</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/EditTextPasteAction.java" target="_blank" rel="noopener noreferrer">EditTextPasteAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/EDITTEXT_PASTE.png" alt="EDITTEXT_PASTE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：对文本输入框粘贴文本。聚焦输入框后执行系统粘贴（ACTION_PASTE），粘贴完成后可模拟回车；界面没有输入框或输入框不可聚焦时静默沿「执行」继续，只有系统粘贴本身失败才走「未达成」。</li>
+<li><strong>何时用</strong>：要把剪贴板里已有的文本粘进输入框时，例如从别处复制内容再填入。</li>
+<li><strong>前提</strong>：「尝试模拟回车」只在 Android 11+ 显示。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/EDITTEXT_PASTE.png" alt="EDITTEXT_PASTE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后执行粘贴。</li>
 <li>执行（输出，执行）：粘贴成功后沿此针脚继续。</li>
-<li>输入框(默认首个)（输入，控件，隐藏）：要粘贴的输入框控件；不连线时自动取当前界面的第一个 EditText。</li>
-<li>尝试模拟回车（输入，布尔，隐藏）：开启且系统为 Android 11+ 时，粘贴完成后模拟键盘回车（IME_ENTER）；仅 Android 11+ 显示该针脚。</li>
+<li>输入框(默认首个)（输入，控件，展开后可见）：要粘贴的输入框控件；不连线时自动取当前界面的第一个 EditText。</li>
+<li>尝试模拟回车（输入，布尔，展开后可见）：开启且系统为 Android 11+ 时，粘贴完成后模拟键盘回车（IME_ENTER）。</li>
 <li>未达成（输出，执行）：系统粘贴（ACTION_PASTE）失败时沿此针脚继续。</li>
-<li><strong>示例</strong>：先用「写入剪贴板」把文本放进剪贴板，再执行本卡把内容粘贴进输入框，实现跨应用传文本。</li>
+<li><strong>示例</strong>：场景——跨应用传一段文本；配法——先用「复制到剪贴板」把文本放进剪贴板，再执行本卡；结果——内容被粘进输入框。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/EditTextPasteAction.java" target="_blank" rel="noopener noreferrer">EditTextPasteAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-PICK_NODE" style="margin-top:2rem;">手动选择控件（<code>ActionType.PICK_NODE</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/PickNodeAction.java" target="_blank" rel="noopener noreferrer">PickNodeAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/PICK_NODE.png" alt="PICK_NODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：选择一个控件。执行时弹出控件选择器（NodePicker）并等待，由用户手动点选控件，选中写入「控件」走「执行」，取消走「未达成」。</li>
+<li><strong>何时用</strong>：运行时需要由用户当场指定操作目标，而不是用固定条件查找时。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/PICK_NODE.png" alt="PICK_NODE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后弹出控件选择器。</li>
 <li>执行（输出，执行）：用户选中控件后沿此针脚继续。</li>
 <li>控件（输出，控件）：用户选中的控件。</li>
 <li>未达成（输出，执行）：用户取消选择时沿此针脚继续。</li>
-<li><strong>示例</strong>：手动执行任务时弹出选择器让用户点选一个按钮，选中的「控件」接「点击控件」，实现「选哪点哪」。</li>
+<li><strong>示例</strong>：场景——让用户自己指定要点哪个按钮；配法——手动执行任务时本卡弹出选择器，选中的「控件」接「点击控件」；结果——实现「选哪点哪」。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/PickNodeAction.java" target="_blank" rel="noopener noreferrer">PickNodeAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-TOUCH_NODE_FIND" style="margin-top:2rem;">查找并点击（<code>ActionType.TOUCH_NODE_FIND</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/TouchNodeFindAction.java" target="_blank" rel="noopener noreferrer">TouchNodeFindAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/TOUCH_NODE_FIND.png" alt="TOUCH_NODE_FIND" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：按文本、ViewId、当前焦点或坐标定位控件并点击，失败走「未达成」。控件方式命中后框选标记目标区域并取最近「可用」父控件执行点击/长按（可用 = 已启用且可点击/可长按/可编辑任一）；坐标方式不查控件，直接用无障碍手势按下或长按 1000 毫秒。</li>
+<li><strong>何时用</strong>：只想「找到就点」、不需要拿到控件对象时，用一张卡完成查找与点击；页面没加载出来时走「未达成」重试。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/TOUCH_NODE_FIND.png" alt="TOUCH_NODE_FIND" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后开始查找并点击。</li>
 <li>执行（输出，执行）：点击成功后沿此针脚继续。</li>
-<li>定位方式（输入，单选，不可连线）：文本包含/文本精确/ViewId/当前焦点/坐标。</li>
-<li>查找文本（输入，文本，随「方式」显示）：「文本包含」「文本精确」方式下要匹配的控件文本。</li>
-<li>ViewId（输入，文本，随「方式」显示）：「ViewId」方式下要匹配的控件 ViewId。</li>
-<li>坐标（输入，坐标，随「方式」显示）：「坐标」方式下要点击的屏幕坐标。</li>
+<li>定位方式（输入，单选，不可连线）：文本包含 / 文本精确 / ViewId / 当前焦点 / 坐标。</li>
+<li>查找文本（输入，文本；仅当 定位方式=文本包含、文本精确 时显示）：要匹配的控件文本。</li>
+<li>ViewId（输入，文本；仅当 定位方式=ViewId 时显示）：要匹配的控件 ViewId。</li>
+<li>坐标（输入，坐标；仅当 定位方式=坐标 时显示）：要点击的屏幕坐标。</li>
 <li>长按（输入，布尔）：开启后执行长按（坐标方式按住 1000 毫秒，控件方式用系统长按动作）。</li>
 <li>未达成（输出，执行）：未找到匹配控件时记日志「未找到匹配控件」并沿此针脚继续。</li>
-<li><strong>示例</strong>：定位方式选「文本包含」、查找文本填「登录」，执行后自动点击登录按钮；页面未加载出来时走「未达成」分支等待重试。</li>
+<li><strong>示例</strong>：场景——登录页加载后点「登录」按钮；配法——定位方式选「文本包含」、查找文本填「登录」；结果——自动点击登录按钮，页面没加载出来时走「未达成」分支等待重试。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/TouchNodeFindAction.java" target="_blank" rel="noopener noreferrer">TouchNodeFindAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-SCROLL_CONTAINER" style="margin-top:2rem;">滚动容器（<code>ActionType.SCROLL_CONTAINER</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/ScrollContainerAction.java" target="_blank" rel="noopener noreferrer">ScrollContainerAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/SCROLL_CONTAINER.png" alt="SCROLL_CONTAINER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：滚动指定容器（留空时自动找当前界面的可滚动控件）。优先用无障碍滚动动作，目标不支持滚动时退化为区域内滑动（80%→20%）；次数填 0 表示一直滚到内容不再变化（连续两次子控件指纹一致即判到底，最多滚 30 次）。</li>
+<li><strong>何时用</strong>：列表、信息流需要滚到底再取内容时；也可与「查找控件」的「先滚动查找」配合。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SCROLL_CONTAINER.png" alt="SCROLL_CONTAINER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：收到后开始滚动。</li>
 <li>执行（输出，执行）：滚动结束后继续。</li>
-<li>容器（留空自动查找）（输入，控件，隐藏）：要滚动的容器。</li>
+<li>容器（留空自动查找）（输入，控件，展开后可见）：要滚动的容器。</li>
 <li>方向（输入，单选）：向下 / 向上，默认向下。</li>
 <li>滚动次数（0 为滚到底）（输入，整数）：默认 0。</li>
-<li>间隔（毫秒）（输入，整数，隐藏）：每次滚动之间的等待，默认 400。</li>
+<li>间隔（毫秒）（输入，整数，展开后可见）：每次滚动之间的等待，默认 400。</li>
 <li>已滚动（输出，布尔）：是否至少成功滚动过一次；一开始就滚不动（已在顶/底）时为 false。</li>
-<li><strong>示例</strong>：接在「查找控件」之后把列表滚到底再取内容；配合「查找控件」的「先滚动查找」可以边滚边找。</li>
+<li><strong>示例</strong>：场景——把列表滚到底再取内容；配法——接在「查找控件」之后执行本卡；结果——逐屏滚动到底，之后继续取内容。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/ScrollContainerAction.java" target="_blank" rel="noopener noreferrer">ScrollContainerAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-GET_VIEW_TEXT" style="margin-top:2rem;">按 ViewId 取文本（<code>ActionType.GET_VIEW_TEXT</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetViewTextAction.java" target="_blank" rel="noopener noreferrer">GetViewTextAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/GET_VIEW_TEXT.png" alt="GET_VIEW_TEXT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>用途</strong>：在界面控件树中按 ViewId 查找控件并输出其文本。在活动窗口全屏范围内按 ViewId 查找，优先取控件 text，没有时取 content-desc，未找到输出空文本。</li>
+<li><strong>何时用</strong>：只想读某个固定 ViewId 控件的文本、不需要处理控件对象时。</li>
+<li><strong>渲染图</strong>：<img src="../../cards/GET_VIEW_TEXT.png" alt="GET_VIEW_TEXT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后执行查找。</li>
 <li>执行（输出，执行）：查找完成后沿此针脚继续。</li>
 <li>ViewId（输入，文本）：要查找控件的 ViewId。</li>
 <li>控件文本（输出，文本）：命中的第一个控件的文本（无文本时为描述）。</li>
-<li><strong>示例</strong>：ViewId 填 <code>com.example:id/title</code>，输出的「控件文本」接「文字相等」判断当前页面标题是否正确。</li>
+<li><strong>示例</strong>：场景——判断当前页面标题对不对；配法——ViewId 填 <code>com.example:id/title</code>，输出的「控件文本」接「文本比较」；结果——文本不符时走分支处理。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/GetViewTextAction.java" target="_blank" rel="noopener noreferrer">GetViewTextAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h3 id="card-EXPORT_UI_TREE" style="margin-top:2rem;">导出 UI 树（<code>ActionType.EXPORT_UI_TREE</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/ExportUiTreeAction.java" target="_blank" rel="noopener noreferrer">ExportUiTreeAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：把当前界面的无障碍控件树导出为 XML 文本。自行序列化活动窗口的控件树为 uiautomator 风格 XML（含 index、text、resource-id、class、bounds 等属性）。</li>
+<li><strong>何时用</strong>：需要离线分析页面结构、或把控件树交给外部工具处理时。</li>
+<li><strong>前提</strong>：无障碍服务不可用或取不到根节点时输出空文本。</li>
 <li><strong>渲染图</strong>：<img src="../../cards/EXPORT_UI_TREE.png" alt="EXPORT_UI_TREE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：把当前界面的无障碍控件树导出为 XML 文本。自行序列化活动窗口的控件树为 uiautomator 风格 XML（含 index、text、resource-id、class、bounds 等属性），服务不可用或取不到根节点时输出空文本。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后执行导出。</li>
 <li>执行（输出，执行）：导出完成后沿此针脚继续。</li>
 <li>UI 树 XML（输出，文本）：当前活动窗口控件树的 XML 文本。</li>
-<li><strong>示例</strong>：把「UI 树 XML」接到「写入文件」保存为 dump.xml，便于离线分析页面结构。</li>
+<li><strong>示例</strong>：场景——要保存一份页面结构做离线分析；配法——把「UI 树 XML」接到「写入文件」保存为 dump.xml；结果——得到可离线查看的控件树 XML。</li>
+<li><strong>源码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/ExportUiTreeAction.java" target="_blank" rel="noopener noreferrer">ExportUiTreeAction.java</a>（卡片类型：NormalActionCard）</li>
 </ul>
 <h2 id="group-10" style="margin-top:2.5rem;">图片</h2>
 <h3 id="card-GET_IMAGE" style="margin-top:2rem;">获取屏幕界面（<code>ActionType.GET_IMAGE</code>）</h3>
