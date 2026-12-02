@@ -10,12 +10,15 @@ public class FlipDetector {
     public final static int DOWN_TO_UP = 1 << 1;  // 屏幕朝下 → 屏幕朝上
     public final static int ANY_TO_DOWN = 1 << 2; // 任意方向 → 屏幕朝下
 
-    // 朝向阈值：朝下要求接近平放（z ≤ -6 m/s²，即与水平面夹角 52° 以内），朝上只要屏幕不再朝下即可（z ≥ -2）；
-    // 手持竖直、走动、甩动都落在中间过渡带，不会被当成「扣下」
-    private final static float DOWN_Z = -6f;
+    // 朝下判定收紧到「设备正面与水平面夹角 ≤ 20°」：平放朝下 z≈-9.8，20° 时 z≈-9.22；
+    // 23°≈-9.0、30°≈-8.5、52°≈-6.0 都落在过渡带，不再算扣下。
+    public final static float DOWN_MAX_TILT_DEG = 20f;
+    private final static float GRAVITY_EARTH = 9.80665f;
+    private final static float DOWN_Z = -(float) (GRAVITY_EARTH * Math.cos(Math.toRadians(DOWN_MAX_TILT_DEG)));
+    // 朝上只要屏幕不再朝下即可（z ≥ -2），用于「屏幕朝下 → 屏幕朝上」的拿起判定
     private final static float UP_Z = -2f;
     // 新朝向稳定这么久才认可：入袋、甩动这类瞬时过冲不触发
-    private final static long DWELL_MS = 250;
+    private final static long DWELL_MS = 300;
 
     private final static int ORIENT_UNKNOWN = 0;
     private final static int ORIENT_UP = 1;

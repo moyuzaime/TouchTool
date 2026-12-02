@@ -4,10 +4,14 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-// 翻转判定：三种方向、朝下要求接近平放、稳定窗口、过渡带与冷却去抖
+// 翻转判定：三种方向、朝下要求接近平放（≤20°）、稳定窗口、过渡带与冷却去抖
 public class FlipDetectorTest {
     private final static float UP = 9.8f;
     private final static float DOWN = -9.8f;
+    // 20° 以内（约 18.6°）算扣下；23°/30° 都太斜，不能算
+    private final static float TILT_18 = -9.3f;
+    private final static float TILT_23 = -9.0f;
+    private final static float TILT_30 = -8.5f;
     // 过渡带：手持竖直、走动、屏幕朝下但没扣下都落在这里
     private final static float MID = -3f;
 
@@ -64,12 +68,46 @@ public class FlipDetectorTest {
         assertEquals(0, detector.update(UP, 1500));
     }
 
+    // 只是把屏幕朝下倾斜 23°/30°，没有接近平放，不能算扣下
+    @Test
+    public void tiltedFaceDownDoesNotCountAsDown() {
+        FlipDetector detector = settled(UP);
+        for (int i = 0; i < 20; i++) {
+            assertEquals(0, detector.update(TILT_30, 400 + i * 50L));
+            assertEquals(0, detector.update(TILT_23, 600 + i * 50L));
+        }
+        assertEquals(0, detector.update(UP, 1800));
+    }
+
+    // 接近平放（约 18.6°）且稳定 300ms 后才算扣下；之前 23° 的候选要重新计时
+    @Test
+    public void nearFlatFaceDownTriggersAfterDwell() {
+        FlipDetector detector = settled(UP);
+        for (int i = 0; i < 8; i++) {
+            assertEquals(0, detector.update(TILT_23, 400 + i * 50L));
+        }
+        assertEquals(0, detector.update(TILT_18, 900));
+        assertEquals(0, detector.update(TILT_18, 1150));
+        assertEquals(FlipDetector.UP_TO_DOWN | FlipDetector.ANY_TO_DOWN, detector.update(TILT_18, 1200));
+    }
+
     // 从未明确过朝上（如一开始就竖着拿）直接扣下，只算「任意方向→朝下」
     @Test
     public void otherToDownHitsAnyToDownOnly() {
         FlipDetector detector = settled(MID);
         assertEquals(0, detector.update(DOWN, 400));
         assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 700));
+    }
+
+    // 任意方向→朝下同样要求接近平放：30° 倾斜不触发，真正扣平后才触发
+    @Test
+    public void anyToDownAlsoRequiresNearlyFlat() {
+        FlipDetector detector = settled(MID);
+        for (int i = 0; i < 12; i++) {
+            assertEquals(0, detector.update(TILT_30, 400 + i * 50L));
+        }
+        assertEquals(0, detector.update(DOWN, 1100));
+        assertEquals(FlipDetector.ANY_TO_DOWN, detector.update(DOWN, 1400));
     }
 
     // 朝下 → 竖起来 → 再朝下：上次明确朝向仍是朝下，不算「朝上→朝下」
@@ -92,7 +130,7 @@ public class FlipDetectorTest {
         assertEquals(0, detector.update(DOWN, 5000));
     }
 
-    // 不足稳定窗口的瞬时朝下不触发；围绕阈值的抖动也攒不满窗口
+    // 不足稳定窗口的瞬时朝下不触发；围绕新阈值的抖动也攒不满窗口
     @Test
     public void transientOrJitterDoesNotTrigger() {
         FlipDetector detector = settled(UP);
@@ -102,7 +140,7 @@ public class FlipDetectorTest {
         assertEquals(0, detector.update(UP, 800));
 
         for (int i = 0; i < 20; i++) {
-            assertEquals(0, detector.update(i % 2 == 0 ? -5.9f : -6.1f, 1000 + i * 50L));
+            assertEquals(0, detector.update(i % 2 == 0 ? TILT_23 : TILT_18, 1000 + i * 50L));
         }
     }
 
