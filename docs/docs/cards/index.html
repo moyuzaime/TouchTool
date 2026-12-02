@@ -1891,7 +1891,7 @@
 <li>控件（输出，控件）：命中的第一个控件。</li>
 <li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
 <li><strong>示例</strong>：场景——进入页面后要点「确定」按钮，按钮可能晚于界面出现；配法——方式=文本、文本=「确定」，「控件」接「点击控件」；结果——等按钮出现后点击，超时没找到走「未达成」兜底。多条件定位可用「组合条件」，例如 文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2；大列表界面打开「先滚动查找」可边滚边找。</li>
-<li><strong>各方式的状态截图</strong>：参考文档的旧版界面，只覆盖身份、文本、ID、正则路径、类名、描述六种方式；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件无对应截图。</li>
+<li><strong>各方式的状态截图</strong>（真机离屏渲染；身份即卡片默认状态，与上方渲染图同一状态）：身份、文本、ID、正则路径、类名、描述六种；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
 <li>身份：<img src="../../cards/FIND_NODE_1.png" alt="FIND_NODE_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li>文本：<img src="../../cards/FIND_NODE_2.png" alt="FIND_NODE_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li>ID：<img src="../../cards/FIND_NODE_3.png" alt="FIND_NODE_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
@@ -1907,7 +1907,7 @@
 <li><strong>前提</strong>：同「查找控件」——「身份」「正则路径」方式查全部窗口，其余方式查当前活动窗口。</li>
 <li><strong>渲染图</strong>：<img src="../../cards/IS_NODE_EXIST.png" alt="IS_NODE_EXIST" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li><strong>针脚</strong>：</li>
-<li>方式（输入，单选，不可连线）：查找依据：身份 / 文本 / ID / 正则路径 / 类名 / 描述 / 坐标 / 区域 / 全部控件 / 可点击控件 / 可编辑控件。</li>
+<li>方式（输入，单选，不可连线）：查找依据：身份 / 文本 / ID / 正则路径 / 类名 / 描述 / 坐标 / 区域 / 全部控件 / 可点击控件 / 可编辑控件 / 组合条件（与「查找控件」共用同一份选项；选「组合条件」时本卡不做查找，结果恒为否）。</li>
 <li>身份（输入，控件身份；仅当 方式=身份 时显示）：按控件身份路径查找。</li>
 <li>精确身份（输入，布尔；仅当 方式=身份 时显示）：开启后按完整路径精确匹配。</li>
 <li>文本（输入，文本；仅当 方式=文本 时显示）：按控件文本查找。</li>
@@ -1921,7 +1921,7 @@
 <li>控件（输出，控件）：命中的第一个控件；未命中时为无效控件。</li>
 <li>控件列表（输出，控件列表；仅当 方式≠身份、坐标 时显示）：命中的全部控件。</li>
 <li><strong>示例</strong>：场景——不确定弹窗是否已经弹出时要走不同分支；配法——方式=文本、文本接变量「弹窗标题」，结果接「如果」；结果——弹窗出现时点掉，不出现时跳过。</li>
-<li><strong>各方式的状态截图</strong>：参考文档的旧版界面，只覆盖身份、文本、ID、正则路径、类名、描述六种方式；坐标、区域、全部控件、可点击控件、可编辑控件无对应截图。</li>
+<li><strong>各方式的状态截图</strong>（真机离屏渲染；身份即卡片默认状态，与上方渲染图同一状态）：身份、文本、ID、正则路径、类名、描述六种；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。</li>
 <li>身份：<img src="../../cards/IS_NODE_EXIST_1.png" alt="IS_NODE_EXIST_1" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li>文本：<img src="../../cards/IS_NODE_EXIST_2.png" alt="IS_NODE_EXIST_2" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
 <li>ID：<img src="../../cards/IS_NODE_EXIST_3.png" alt="IS_NODE_EXIST_3" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>

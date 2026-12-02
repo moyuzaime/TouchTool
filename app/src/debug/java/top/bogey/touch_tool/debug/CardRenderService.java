@@ -37,6 +37,7 @@ import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -44,13 +45,16 @@ import top.bogey.touch_tool.utils.AppLog;
 
 /**
  * debug 专用卡片渲染服务：前台服务里离屏渲染全部动作卡片（无 Activity 焦点，切后台也不中断）。
- * 输出：getExternalFilesDir("cards")/TYPE.png + _pins.csv + _DONE.txt。
+ * 输出：getExternalFilesDir("cards")/TYPE.png（默认状态）+ TYPE_序号.png（「方式」状态图）
+ *      + _pins.csv + _texts.txt + _DONE.txt。
  */
 public class CardRenderService extends Service {
     private final static String CHANNEL = "card_gallery";
     private final static int NOTIFICATION_ID = 10010;
     private final static int CARD_MAX_WIDTH = 480;
     private final static int PADDING = 24;
+    // 「方式」状态图的数量：身份 / 文本 / ID / 正则路径 / 类名 / 描述，序号与下拉项下标一一对应
+    private final static int VARIANT_MODES = 6;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<String> pinColorLines = new CopyOnWriteArrayList<>();
@@ -88,7 +92,7 @@ public class CardRenderService extends Service {
 
     private File outputDir;
     private ContextThemeWrapper themed;
-    private List<ActionType> renderTypes;
+    private List<RenderJob> jobs;
     private int renderIndex;
     private int success;
     private int failed;
@@ -106,7 +110,13 @@ public class CardRenderService extends Service {
         for (ActionMap.ActionGroupType group : ActionMap.ActionGroupType.values()) {
             types.addAll(ActionMap.getTypes(group));
         }
-        renderTypes = new java.util.ArrayList<>(types);
+        // 先排每张卡的默认状态图，再排「方式」状态图（同一张卡按不同方式各渲染一张）
+        jobs = new java.util.ArrayList<>();
+        for (ActionType type : types) jobs.add(new RenderJob(type, -1, 0));
+        for (int i = 0; i < VARIANT_MODES; i++) {
+            jobs.add(new RenderJob(ActionType.FIND_NODE, i, R.string.find_node_action_type));
+            jobs.add(new RenderJob(ActionType.IS_NODE_EXIST, i, R.string.is_node_exist_action_type));
+        }
         renderIndex = 0;
         success = 0;
         failed = 0;
@@ -115,51 +125,87 @@ public class CardRenderService extends Service {
     }
 
     private void renderNext() {
-        if (renderIndex >= renderTypes.size()) {
+        if (renderIndex >= jobs.size()) {
             finishRender();
             return;
         }
-        ActionType type = renderTypes.get(renderIndex++);
-        File file = new File(outputDir, type.name() + ".png");
-        ActionInfo info = ActionInfo.getActionInfo(type);
+        RenderJob job = jobs.get(renderIndex++);
+        File file = new File(outputDir, job.fileName());
+        ActionInfo info = ActionInfo.getActionInfo(job.type);
         Action action = info == null ? null : info.newInstance();
         if (action == null) {
             failed++;
-            failLog.append(type).append(": 无法实例化\n");
+            failLog.append(job.fileName()).append(": 无法实例化\n");
         } else {
             try {
+                // 先切方式再建卡片：针脚的显隐在创建视图时按当前取值判定
+                if (!job.isDefault() && !applyMode(action, job.titleId, job.modeIndex)) {
+                    throw new IllegalStateException("找不到方式针脚");
+                }
                 Task cardTask = new Task();
                 cardTask.addAction(action);
                 ActionCard card = createCard(themed, cardTask, action);
-                recordPinColors(info, action, card);
+                if (job.isDefault()) recordPinColors(info, action, card);
 
                 // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
                 Bitmap bitmap = renderCard(card);
-                dumpTexts(type, card);
+                if (job.isDefault()) dumpTexts(job.type, card);
 
-                if (file.exists()) {
+                // 默认状态图已存在就跳过（便于补缺），方式状态图每次都覆盖重画
+                if (job.isDefault() && file.exists()) {
                     success++;
+                    if (bitmap != null) bitmap.recycle();
+                } else if (bitmap == null) {
+                    failed++;
+                    failLog.append(job.fileName()).append(": empty bitmap\n");
                 } else {
-                    if (bitmap == null) {
-                        failed++;
-                        failLog.append(type).append(": empty bitmap\n");
-                    } else {
-                        try (FileOutputStream stream = new FileOutputStream(file)) {
-                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
-                        }
-                        bitmap.recycle();
-                        success++;
+                    try (FileOutputStream stream = new FileOutputStream(file)) {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
                     }
+                    bitmap.recycle();
+                    success++;
                 }
             } catch (Throwable e) {
                 failed++;
                 Throwable root = e;
                 while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-                failLog.append(type).append(": ").append(root.getClass().getSimpleName()).append(": ").append(root.getMessage()).append("\n");
-                AppLog.e("卡片渲染", "渲染失败 " + type + " -> " + root, e);
+                failLog.append(job.fileName()).append(": ").append(root.getClass().getSimpleName()).append(": ").append(root.getMessage()).append("\n");
+                AppLog.e("卡片渲染", "渲染失败 " + job.fileName() + " -> " + root, e);
             }
         }
         handler.post(this::renderNext);
+    }
+
+    // 把卡片的「方式」下拉切到指定序号
+    private boolean applyMode(Action action, int titleId, int index) {
+        for (Pin pin : action.getPins()) {
+            if (pin.getTitleId() == titleId && pin.getValue() instanceof PinSingleSelect select) {
+                select.setIndex(index);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 一张待渲染的图：modeIndex < 0 是默认状态，否则是「方式」状态图
+    private static class RenderJob {
+        final ActionType type;
+        final int modeIndex;
+        final int titleId;
+
+        RenderJob(ActionType type, int modeIndex, int titleId) {
+            this.type = type;
+            this.modeIndex = modeIndex;
+            this.titleId = titleId;
+        }
+
+        boolean isDefault() {
+            return modeIndex < 0;
+        }
+
+        String fileName() {
+            return isDefault() ? type.name() + ".png" : type.name() + "_" + (modeIndex + 1) + ".png";
+        }
     }
 
     private void finishRender() {
@@ -221,7 +267,17 @@ public class CardRenderService extends Service {
         view.draw(canvas);
         // 兜底重绘文本：上下针脚（垂直针脚）的标题受容器裁剪时不会被卡片 draw 画出，这里按卡片坐标单独补画一遍
         redrawTexts(card, canvas, bitmap);
-        return bitmap;
+        return limitWidth(bitmap);
+    }
+
+    // 高密度设备上卡片按 dp 撑到两三倍像素宽，统一缩到 CARD_MAX_WIDTH，保证不同机器出图尺寸一致
+    private Bitmap limitWidth(Bitmap bitmap) {
+        int width = bitmap.getWidth();
+        if (width <= CARD_MAX_WIDTH) return bitmap;
+        int height = Math.max(1, Math.round(bitmap.getHeight() * CARD_MAX_WIDTH / (float) width));
+        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, CARD_MAX_WIDTH, height, true);
+        if (scaled != bitmap) bitmap.recycle();
+        return scaled;
     }
 
     // 区域内是否已有墨迹（存在与空白背景不同的像素）

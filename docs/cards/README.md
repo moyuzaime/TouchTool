@@ -2,11 +2,11 @@
 
 这些 PNG 是各动作卡片在真机上的实际渲染结果，供 [卡片使用说明](../卡片使用说明.md) 与文档站 [卡片说明](../docs/cards/index.html) 引用。文件名 = `ActionType` 名（如 `MANUAL_START.png`），一张卡片一张图；统一缩放到**最大 480 px 宽**（`CardRenderService` 的 `CARD_MAX_WIDTH=480`，位图另加 24px 留白，窄卡按自然宽度，实测 426–480px 不等）。
 
-另有少量**选项状态截图**，命名为 `<ActionType>_<序号>.png`（如 `FIND_NODE_1.png`），用来展示同一张卡在不同选项下的针脚形态：序号 1–6 依次对应 身份 / 文本 / ID / 正则路径 / 类名 / 描述。它们不是真机渲染图，而是早期文档站的既有截图（旧版界面），按 **640 px 宽**保存，只在卡片说明的「各方式的状态截图」里引用。
+另有**选项状态图**，命名 `<ActionType>_<序号>.png`（如 `FIND_NODE_1.png`），展示同一张卡在不同「方式」下的针脚显隐：序号 1–6 依次对应 身份 / 文本 / ID / 正则路径 / 类名 / 描述。它们同样由渲染服务真机离屏生成（先把「方式」针脚切到对应下标再建卡片视图），宽度同为 480 px，只在卡片说明的「各方式的状态截图」里引用。
 
 ## 重新生成
 
-渲染器是 **debug 专用**（`app/src/debug`，不进 release 包）：它把 `ActionMap` 里的全部动作卡片离屏渲染成 PNG，存到应用外部目录 `cards/`。
+渲染器是 **debug 专用**（`app/src/debug`，不进 release 包）：它把 `ActionMap` 里的全部动作卡片离屏渲染成 PNG（`TYPE.png`），并为「查找控件」「控件是否存在」各渲染 6 张「方式」状态图（`TYPE_1..6.png`），存到应用外部目录 `cards/`。
 
 1. 连接真机并安装 debug 包：
 
@@ -28,7 +28,7 @@
    adb pull /sdcard/Android/data/top.bogey.touch_tool.debug/files/cards/ docs/cards/
    ```
 
-   已有同名图会跳过，失败项会写进 `_DONE.txt`，可单独重跑补齐。渲染在前台服务里用应用主题上下文离屏完成（不依赖 MainActivity），针脚颜色按 `PinInfo` 定义色描边。
+   已有同名的默认状态图会跳过，方式状态图每次覆盖重画；失败项会写进 `_DONE.txt`，可单独重跑补齐。渲染在前台服务里用应用主题上下文离屏完成（不依赖 MainActivity），针脚颜色按 `PinInfo` 定义色描边；高密度设备上的渲染像素偏大，出图前统一缩到 `CARD_MAX_WIDTH`（480 px）。
 
 ## 已知边界
 
