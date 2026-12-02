@@ -8,9 +8,11 @@ import android.view.LayoutInflater;
 
 import androidx.annotation.NonNull;
 
+import top.bogey.touch_tool.bean.action.normal.LoggerAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.databinding.PinWidgetPointBinding;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.picker.LogPositionPicker;
 import top.bogey.touch_tool.ui.blueprint.picker.PointPickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.utils.AppLog;
@@ -49,12 +51,27 @@ public class PinWidgetPoint extends PinWidget<PinPoint> {
             }
         });
 
-        binding.pickButton.setOnClickListener(v -> new PointPickerPreview(getContext(), result -> {
-            point.set(result.x, result.y);
-            pinView.getPin().notifyValueUpdated(card.getTask());
-            binding.xEdit.setText(String.valueOf(point.x));
-            binding.yEdit.setText(String.valueOf(point.y));
-        }, point).show());
+        binding.pickButton.setOnClickListener(v -> {
+            // 输出日志的位置是「相对屏幕锚点」的偏移，旧的绝对坐标选择器选完会对不上；
+            // 这张卡改用拖动预览框的方式选择，保存时由锚点反推偏移
+            if (card.getAction() instanceof LoggerAction loggerAction
+                    && loggerAction.getShowPosPin() == pinView.getPin()) {
+                new LogPositionPicker(getContext(), loggerAction, result -> {
+                    point.set(result.x, result.y);
+                    pinView.getPin().notifyValueUpdated(card.getTask());
+                    binding.xEdit.setText(String.valueOf(point.x));
+                    binding.yEdit.setText(String.valueOf(point.y));
+                }).show();
+                return;
+            }
+
+            new PointPickerPreview(getContext(), result -> {
+                point.set(result.x, result.y);
+                pinView.getPin().notifyValueUpdated(card.getTask());
+                binding.xEdit.setText(String.valueOf(point.x));
+                binding.yEdit.setText(String.valueOf(point.y));
+            }, point).show();
+        });
     }
 
     @Override

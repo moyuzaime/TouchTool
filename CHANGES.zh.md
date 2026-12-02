@@ -1370,3 +1370,14 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过
 
 - 待真机验证：选中卡片后按住空白处平移画布，虚线框全程贴着选中卡（含多选）；松手后不跳；长按空白拖框选择时虚框从起点跟随手指；方向盘/缩放条移动画布时虚框同步
+
+## 139. 输出日志卡片的位置选择改为拖动预览
+
+- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`res/layout/float_picker_log_position.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。
+- 输出日志卡片的「窗相对屏位置」存的是相对「屏幕锚点」的偏移，原定位按钮打开的却是绝对坐标选择器（还带一个按该坐标点击屏幕的「播放」按钮），选到的坐标与实际提示框落点对不上，也看不到提示框最终会出现在哪。
+- 现在点定位按钮直接进入全屏拖动选择：按当前「悬浮窗锚点」「屏幕锚点」把提示框预览摆到屏幕截图对应的位置，拖动预览框后保存，用预览框的锚点反推相对偏移；锚点不变，旧任务数据不变。
+- 换算抽到 `LogPositionMath`（纯整数运算），覆盖 9x9 锚点组合的往返单测；其他坐标针脚仍走原选择器。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `LogPositionMathTest`：九宫格坐标、9x9 组合往返、默认底-底偏移、左上-左上偏移）
+
+- 待真机验证：打开输出日志卡的位置定位，拖动预览框到不同位置保存后 X/Y 跟着变；运行任务，提示框出现在预览框锚点处；取消不改值；改不同悬浮窗/屏幕锚点后再选择仍一致；点选其他坐标卡仍打开旧选择器

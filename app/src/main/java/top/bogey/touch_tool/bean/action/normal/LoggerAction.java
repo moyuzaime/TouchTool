@@ -66,6 +66,31 @@ public class LoggerAction extends ExecuteAction {
         return logPin;
     }
 
+    public Pin getAnchorPin() {
+        return anchorPin;
+    }
+
+    public Pin getGravityPin() {
+        return gravityPin;
+    }
+
+    public Pin getShowPosPin() {
+        return showPosPin;
+    }
+
+    // 位置选择器按当前锚点还原/保存提示框位置
+    public EAnchor getAnchor() {
+        return EAnchor.values()[anchorPin.getValue(PinSingleSelect.class).getIndex()];
+    }
+
+    public EAnchor getGravity() {
+        return EAnchor.values()[gravityPin.getValue(PinSingleSelect.class).getIndex()];
+    }
+
+    public Point getShowPos() {
+        return showPosPin.getValue(PinPoint.class).getValue();
+    }
+
     public boolean switchLog() {
         boolean show = showPin.getValue(PinBoolean.class).getValue();
         show = !show;
