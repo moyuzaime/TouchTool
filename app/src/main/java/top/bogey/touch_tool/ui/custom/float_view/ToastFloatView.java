@@ -3,18 +3,22 @@ package top.bogey.touch_tool.ui.custom.float_view;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Size;
 import android.view.LayoutInflater;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.databinding.FloatToastBinding;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
+import top.bogey.touch_tool.utils.FloatPositionMath;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
@@ -23,6 +27,8 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 public class ToastFloatView extends FrameLayout implements FloatInterface {
     private final FloatToastBinding binding;
     private final Handler handler;
+    // 等待「本次文本」完成布局后再夹取定位；复用时要把上一次未执行的监听换掉
+    private ViewTreeObserver.OnPreDrawListener pendingLayoutListener;
 
     public static void showToast(String msg, EAnchor anchor, EAnchor gravity, Point pos) {
         showToast(msg, anchor, gravity, pos, 1500);
@@ -67,9 +73,54 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
 
     private void innerShowToast(String msg, EAnchor anchor, EAnchor gravity, Point pos, long durationMs) {
         binding.title.setText(msg);
-        post(() -> FloatWindow.setLocation(ToastFloatView.class.getName(), anchor, gravity, pos));
+        // 复用 Toast 时宽高还是上一条文本的旧值（非 0），不能只看宽高判断布局完成；
+        // 用 OnPreDraw 等「本次文本」布局完成后再夹取，尺寸仍为 0 时下一帧重试
+        applyLocationWhenLaidOut(anchor, gravity, pos);
         handler.removeCallbacksAndMessages(null);
         handler.postDelayed(this::dismiss, durationMs);
+    }
+
+    // 等本次文本布局完成后再按系统栏安全区夹取并设置位置；夹取确实改变位置时打 debug 日志
+    private void applyLocationWhenLaidOut(EAnchor anchor, EAnchor gravity, Point pos) {
+        removePendingLayoutListener();
+        ViewTreeObserver observer = getViewTreeObserver();
+        pendingLayoutListener = new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                // 还没量出本次文本的宽高，等下一帧；宁可晚一帧也不能用上一条的旧尺寸夹取
+                if (getWidth() <= 0 || getHeight() <= 0) return true;
+                if (observer.isAlive()) observer.removeOnPreDrawListener(this);
+                pendingLayoutListener = null;
+
+                Point target = clampToSafeArea(anchor, gravity, pos);
+                // 传入点已在安全区内时，FloatWindowHelper 里旧的 getShowArea 夹取不会再把它拉到底部
+                FloatWindow.setLocation(ToastFloatView.class.getName(), anchor, gravity, target);
+                return true;
+            }
+        };
+        observer.addOnPreDrawListener(pendingLayoutListener);
+        requestLayout();
+        invalidate();
+    }
+
+    // 与 LogPositionPicker 共用 FloatPositionMath.clampAnchor；pos 是相对 gravity 的偏移，先换算成屏幕绝对锚点
+    private Point clampToSafeArea(EAnchor anchor, EAnchor gravity, Point pos) {
+        Rect safe = DisplayUtil.getSafeArea(getContext());
+        Point gravityPoint = gravity.getAnchorPoint();
+        Point absolute = new Point(gravityPoint.x + pos.x, gravityPoint.y + pos.y);
+        Point clamped = FloatPositionMath.clampAnchor(anchor, absolute, getWidth(), getHeight(), safe);
+        if (clamped == null) return new Point(pos);
+        if (!clamped.equals(absolute)) {
+            AppLog.d("悬浮窗", "提示框按安全区夹取: 锚点(" + absolute.x + "," + absolute.y + ") -> (" + clamped.x + "," + clamped.y + ")");
+        }
+        return new Point(clamped.x - gravityPoint.x, clamped.y - gravityPoint.y);
+    }
+
+    private void removePendingLayoutListener() {
+        if (pendingLayoutListener == null) return;
+        ViewTreeObserver observer = getViewTreeObserver();
+        if (observer.isAlive()) observer.removeOnPreDrawListener(pendingLayoutListener);
+        pendingLayoutListener = null;
     }
 
     @Override
@@ -86,8 +137,9 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
 
     @Override
     public void dismiss() {
-        // 先停掉延时任务，避免窗口关闭后回调仍在跑
+        // 先停掉延时任务与未执行的定位监听，避免窗口关闭后回调仍在跑
         handler.removeCallbacksAndMessages(null);
+        removePendingLayoutListener();
         FloatWindow.dismiss(ToastFloatView.class.getName());
     }
 }

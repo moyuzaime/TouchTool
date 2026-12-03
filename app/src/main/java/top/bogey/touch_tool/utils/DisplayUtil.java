@@ -15,11 +15,13 @@ import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.Size;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
@@ -34,6 +36,10 @@ import java.util.List;
 
 public class DisplayUtil {
     private static int statusHeight = -1;
+
+    // 系统栏边距按「屏幕尺寸」缓存：旋转/分辨率变化时尺寸会变，自动失效
+    private static Size insetsCacheSize;
+    private static Rect insetsCache;
 
     @ColorInt
     public static int getAttrColor(Context context, int id) {
@@ -100,6 +106,66 @@ public class DisplayUtil {
     public static int getScreenWidth(Context context) {
         Size size = getScreenSize(context);
         return Math.min(size.getWidth(), size.getHeight());
+    }
+
+    // 系统栏（状态栏/导航栏/刘海）占用的边距：left/top/right/bottom，供浮窗按安全区夹取
+    @SuppressLint({"DiscouragedApi", "InternalInsetResource"})
+    public static Rect getSystemBarInsets(Context context) {
+        return getSystemBarInsets(context, getScreenSize(context));
+    }
+
+    private static Rect getSystemBarInsets(Context context, Size size) {
+        synchronized (DisplayUtil.class) {
+            if (insetsCacheSize != null && insetsCache != null && insetsCacheSize.equals(size)) {
+                return new Rect(insetsCache);
+            }
+        }
+        Rect insets = readSystemBarInsets(context);
+        synchronized (DisplayUtil.class) {
+            insetsCacheSize = size;
+            insetsCache = new Rect(insets);
+        }
+        return insets;
+    }
+
+    private static Rect readSystemBarInsets(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                WindowManager manager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+                if (manager != null) {
+                    // 用 maximumWindowMetrics 与 getRealSize 保持整屏基准，分屏/自由窗口下不缩成应用窗口；
+                    // getInsetsIgnoringVisibility 在导航栏临时隐藏时仍按「存在」预留，提示框不会跳变
+                    WindowInsets insets = manager.getMaximumWindowMetrics().getWindowInsets();
+                    android.graphics.Insets barInsets = insets.getInsetsIgnoringVisibility(
+                            WindowInsets.Type.statusBars()
+                                    | WindowInsets.Type.displayCutout()
+                                    | WindowInsets.Type.navigationBars());
+                    return new Rect(barInsets.left, barInsets.top, barInsets.right, barInsets.bottom);
+                }
+            } catch (Exception e) {
+                AppLog.e("显示", "读取系统栏失败", e);
+            }
+        }
+        // API < 30 回退：status_bar_height / navigation_bar_height 资源值；
+        // navigation_bar_height 在部分手势导航设备上是三键高度，偏保守但安全
+        return new Rect(0, getStatusBarHeight(context), 0, getNavigationBarHeight(context));
+    }
+
+    // 浮窗安全区：整块屏幕去掉系统栏，基准与 getScreenSize 一致
+    public static Rect getSafeArea(Context context) {
+        Size size = getScreenSize(context);
+        Rect insets = getSystemBarInsets(context, size);
+        FloatPositionMath.SafeBounds bounds = FloatPositionMath.safeBounds(size.getWidth(), size.getHeight(),
+                insets.left, insets.top, insets.right, insets.bottom);
+        return new Rect(bounds.left(), bounds.top(), bounds.right(), bounds.bottom());
+    }
+
+    @SuppressLint({"DiscouragedApi", "InternalInsetResource"})
+    public static int getNavigationBarHeight(Context context) {
+        int navigationBarHeight = 0;
+        int resourceId = context.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        if (resourceId > 0) navigationBarHeight = context.getResources().getDimensionPixelSize(resourceId);
+        return navigationBarHeight;
     }
 
     @SuppressLint({"DiscouragedApi", "InternalInsetResource"})

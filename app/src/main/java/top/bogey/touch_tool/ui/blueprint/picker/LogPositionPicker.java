@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
@@ -19,6 +20,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.databinding.FloatPickerLogPositionBinding;
 import top.bogey.touch_tool.databinding.FloatToastBinding;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.FloatPositionMath;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
@@ -113,8 +115,8 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         int width = toastBinding.getRoot().getWidth();
         int height = toastBinding.getRoot().getHeight();
         moveToast(
-                LogPositionMath.toastLeft(anchorPoint.x, width, action.getAnchor()),
-                LogPositionMath.toastTop(anchorPoint.y, height, action.getAnchor()));
+                FloatPositionMath.toastLeft(anchorPoint.x, width, action.getAnchor()),
+                FloatPositionMath.toastTop(anchorPoint.y, height, action.getAnchor()));
     }
 
     // 拖动只改预览框位置，保存时再由对齐点反推绝对坐标，运行时会与预览的锚点重合
@@ -123,12 +125,17 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         int height = toastBinding.getRoot().getHeight();
         if (width <= 0 || height <= 0) return;
 
-        int minX = location[0];
-        int minY = location[1];
-        int maxX = Math.max(minX, location[0] + getWidth() - width);
-        int maxY = Math.max(minY, location[1] + getHeight() - height);
-        toastX = Math.clamp(x, minX, maxX);
-        toastY = Math.clamp(y, minY, maxY);
+        // 与运行时 ToastFloatView 共用同一套夹取：先把左上角换成对齐点，夹进安全区后再换回左上角，
+        // 预览就不会被拖进状态栏/导航栏，保存的坐标与运行时落点一致
+        Point anchorPoint = new Point(
+                FloatPositionMath.anchorX(x, width, action.getAnchor()),
+                FloatPositionMath.anchorY(y, height, action.getAnchor()));
+        Rect safe = DisplayUtil.getSafeArea(getContext());
+        // location 是选择器窗口在屏幕上的偏移；全屏选择器通常为 0，这里按文档公式换算到同一坐标系
+        safe.offset(location[0], location[1]);
+        Point clamped = FloatPositionMath.clampAnchor(action.getAnchor(), anchorPoint, width, height, safe);
+        toastX = FloatPositionMath.toastLeft(clamped.x, width, action.getAnchor());
+        toastY = FloatPositionMath.toastTop(clamped.y, height, action.getAnchor());
         toastBinding.getRoot().setX(toastX - location[0]);
         toastBinding.getRoot().setY(toastY - location[1]);
         invalidate();
@@ -139,8 +146,8 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         int width = toastBinding.getRoot().getWidth();
         int height = toastBinding.getRoot().getHeight();
         return new Point(
-                LogPositionMath.anchorX(toastX, width, action.getAnchor()),
-                LogPositionMath.anchorY(toastY, height, action.getAnchor()));
+                FloatPositionMath.anchorX(toastX, width, action.getAnchor()),
+                FloatPositionMath.anchorY(toastY, height, action.getAnchor()));
     }
 
     private void tryPlaceInitial() {
@@ -179,8 +186,8 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         int width = toastBinding.getRoot().getWidth();
         int height = toastBinding.getRoot().getHeight();
         if (width <= 0 || height <= 0) return;
-        float x = toastX - location[0] + LogPositionMath.anchorOffsetX(width, action.getAnchor());
-        float y = toastY - location[1] + LogPositionMath.anchorOffsetY(height, action.getAnchor());
+        float x = toastX - location[0] + FloatPositionMath.anchorOffsetX(width, action.getAnchor());
+        float y = toastY - location[1] + FloatPositionMath.anchorOffsetY(height, action.getAnchor());
         canvas.drawCircle(x, y, DisplayUtil.dp2px(getContext(), 5), markerPaint);
     }
 
