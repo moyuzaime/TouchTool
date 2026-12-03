@@ -13,4 +13,9 @@ interface IShizukuService {
     int startStream(String cmd, IStreamCallback callback) = 3;
     void stopStream(int id) = 4;
     boolean writeStream(int id, String text) = 5;
+
+    // 连接已配对的蓝牙设备（A2DP/HFP），返回是否已连接
+    CmdResult connectBluetooth(String target, int timeoutSeconds) = 6;
+    // 连接 WiFi：securityIndex 对应客户端 R.array.connect_wifi_security
+    CmdResult connectWifi(String ssid, String password, int securityIndex, int timeoutSeconds) = 7;
 }

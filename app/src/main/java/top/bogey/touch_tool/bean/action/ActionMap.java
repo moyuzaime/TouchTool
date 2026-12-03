@@ -108,6 +108,7 @@ public class ActionMap {
 
                     ActionType.SWITCH_SCREEN,
                     ActionType.GET_SCREEN_STATUS,
+                    ActionType.INVERT_SLEEP,
 
                     ActionType.SWITCH_CAPTURE,
                     ActionType.CHECK_CAPTURE_READY,
@@ -152,7 +153,9 @@ public class ActionMap {
 
                     ActionType.GET_NETWORK_STATUS,
                     ActionType.GET_WIFI_INFO,
-                    ActionType.GET_BLUETOOTH_DEVICES
+                    ActionType.GET_BLUETOOTH_DEVICES,
+                    ActionType.CONNECT_WIFI,
+                    ActionType.CONNECT_BLUETOOTH
             ));
 
             case CLIPBOARD -> list.addAll(Arrays.asList(

@@ -194,4 +194,16 @@ public class SettingKeys {
 
     /// 智能主题时段：夜间起点 HH:mm
     public final static SettingDef<String> THEME_PERIOD_NIGHT_START = new SettingDef<>("THEME_PERIOD_NIGHT_START", "偏好", "18:00", 0);
+
+    /// 倒立息屏：功能开关（只由「倒立息屏」功能卡片写入）
+    public final static SettingDef<Boolean> INVERT_SLEEP_ENABLED = new SettingDef<>("INVERT_SLEEP_ENABLED", "应用", false, 0);
+
+    /// 倒立息屏：允许偏离完全倒立的角度档位（0=严格 20°、1=适中 30°、2=宽松 45°，只由功能卡片写入）
+    public final static SettingDef<Integer> INVERT_SLEEP_ANGLE = new SettingDef<>("INVERT_SLEEP_ANGLE", "应用", 1, 0);
+
+    /// 倒立息屏：倒立需保持的额外秒数（0=立即，基础 400ms 去抖始终生效，只由功能卡片写入）
+    public final static SettingDef<Integer> INVERT_SLEEP_DWELL = new SettingDef<>("INVERT_SLEEP_DWELL", "应用", 0, 0);
+
+    /// 倒立息屏：只在桌面与锁屏界面生效（只由功能卡片写入）
+    public final static SettingDef<Boolean> INVERT_SLEEP_SCOPE = new SettingDef<>("INVERT_SLEEP_SCOPE", "应用", true, 0);
 }

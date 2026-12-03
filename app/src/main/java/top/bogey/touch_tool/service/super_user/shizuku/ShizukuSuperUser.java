@@ -118,6 +118,28 @@ public class ShizukuSuperUser implements ISuperUser {
     }
 
     @Override
+    public CmdResult connectBluetooth(String target, int timeoutSeconds) {
+        if (shizukuService == null) return null;
+        try {
+            return shizukuService.connectBluetooth(target, timeoutSeconds);
+        } catch (RemoteException e) {
+            AppLog.e(e);
+            return new CmdResult(false, "Shizuku 服务连接中断");
+        }
+    }
+
+    @Override
+    public CmdResult connectWifi(String ssid, String password, int securityIndex, int timeoutSeconds) {
+        if (shizukuService == null) return null;
+        try {
+            return shizukuService.connectWifi(ssid, password, securityIndex, timeoutSeconds);
+        } catch (RemoteException e) {
+            AppLog.e(e);
+            return new CmdResult(false, "Shizuku 服务连接中断");
+        }
+    }
+
+    @Override
     public ShellStream runStream(String cmd, ShellStream.Listener listener) {
         if (shizukuService == null) return null;
 

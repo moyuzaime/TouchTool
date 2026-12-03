@@ -382,6 +382,71 @@
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（该问题只在真机无保活悬浮窗时触发，JVM 单测无法覆盖 inflate 主题）",
       "device": "无障碍服务已连接但保活悬浮窗未建立（如开机/服务重连后未打开主页）时运行带「输出日志」的任务或打开任务录制，提示框能正常弹出且不再崩溃"
+    },
+    {
+      "id": "147",
+      "title": "WiFi 与蓝牙双向自动连接",
+      "points": [
+        "- 位置：`bean/action/start/NetworkStartAction.java`（指定 WiFi 过滤）、`bean/action/start/BluetoothStartAction.java`（指定设备与仅连接时触发）、`bean/action/system/ConnectWifiAction.java`、`ConnectBluetoothAction.java`。",
+        "- 新增「连接 WiFi」「连接蓝牙设备」两张动作卡：只发起一次连接并在超时内等待结果，成功/超时分别走「执行」与「未达成」；WiFi 卡对已保存网络免密码，新网络需密码与安全类型。",
+        "- 连接能力由 Root 或 Shizuku 通道以 shell 身份完成：蓝牙用 A2DP/HFP 隐藏接口，WiFi 优先按 netId 连接已保存网络，未保存时回退 `cmd wifi connect-network`；设置页需选择 Root 或 Shizuku 超级用户通道。",
+        "- 触发器新增过滤针脚：网络触发器的「指定WiFi」为空时保持原行为，填写后同一段连接只触发一次；蓝牙触发器支持按设备名/MAC 筛选，并可只响应连接事件。",
+        "- 附带可导入任务包 `docs/examples/wifi-bluetooth-auto.tt`：正向/反向各一个任务，SSID 与蓝牙设备用 `WIFI_SSID_HERE`/`BT_DEVICE_HERE` 占位，导入后在卡片上替换即可。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（含 ActionContractTest 的动作注册/构造器校验）；生成的任务包已在真机完成导入，两个任务与连线/占位符正常显示",
+      "device": "启用 Root 或 Shizuku 后连上指定 WiFi 能自动连接已配对的蓝牙音频设备；蓝牙设备连上后能自动连接指定 WiFi；未启用超级用户时两张卡走「未达成」并给出提示"
+    },
+    {
+      "id": "148",
+      "title": "Root 模式下连接 WiFi/蓝牙不再误报 Shizuku",
+      "points": [
+        "- 现象：设置里已选 Root 模式，任务列表仍显示「需要开启并授权 Shizuku」。",
+        "- 根因：`ConnectWifiAction.check()` 与 `ConnectBluetoothAction.check()` 把 `PERMISSION_SUPER_USER` 硬编码为只接受 `1`（Shizuku），`2`（Root）被当成未授权；同时 `RootSuperUser` 没有连接实现，`ISuperUser` 的默认方法仍返回「请启用 Shizuku」。",
+        "- 修复：`RootSuperUser` 新增 `connectBluetooth`/`connectWifi`，通过 `su` 启动 `app_process` 辅助进程，先降权到 shell UID，再用隐藏 Binder 调 `IBluetooth.connectAllEnabledProfiles` 与 `IWifiManager.connect`；未保存的 WiFi 走 `cmd wifi connect-network`。",
+        "- 两张卡的检查改为只拦 `PERMISSION_SUPER_USER == 0`（未启用），错误文案统一为「需要 Root 或 Shizuku 超级用户权限」；删除只在 Shizuku 场景成立的 `check_need_shizuku_error`。",
+        "- 同步审计其余卡：`ExecuteShellAction`、`SystemSettingAction`、`TouchPointAction`、`LogcatStartAction`/`LogcatService` 用 `SuperUser.isValid()` 或「非 0」判断，Root 模式可通过，没有同类误报。"
+      ],
+      "verify": "`app:assembleDebug` 通过；辅助进程已在真机上以 shell 身份执行，蓝牙已配对设备列表和 WiFi 列表读取正常；Root 授权有效时走 `RootSuperUser` 辅助进程",
+      "device": "Root 模式下两张连接卡不再出现 Shizuku 文案；已配对的蓝牙设备可连接，已保存 WiFi 可免密码连接"
+    },
+    {
+      "id": "149",
+      "title": "倒立息屏防误触",
+      "points": [
+        "- 位置：`utils/sensor/InvertDetector.java`（姿态判定）、`service/InvertSleepController.java`（生命周期/亮屏快判/持续监听/熔断/取消浮层）、`service/MainAccessibilityService.java`、`service/receiver/SystemEventReceiver.java`、`ui/setting/InvertSleepDialog.java`、`res/layout/dialog_invert_sleep.xml`、`res/layout/view_invert_sleep_cancel.xml`、两套 `view_setting.xml`。",
+        "- 判据：重力向量归一化后 `u = -ay/|g|`，`u ≥ cosθ` 视为倒立（θ 默认 30°，可选 20°/45°），带 15° 释放滞回与 400ms 基础去抖；平放与横屏时 `ay≈0`，天然不触发。",
+        "- 亮屏快判：`ACTION_SCREEN_ON` 后 400ms 内连续两帧命中立即锁屏；判不出来放行，由持续监听兜底。灭屏立即注销传感器，不使用 wake-up 传感器。",
+        "- 设置页新增「防误触」分组：开关、角度、保持时长（0–3 秒）、上划取消（延迟 2 秒，上划放行）、仅桌面与锁屏生效；设置键登记在 `SettingKeys`/`SettingSaver`，竖屏与横屏布局同步。",
+        "- 防锁死与熔断：本功能息屏后 1.5 秒内再次亮屏视为主动唤醒，放行到姿态恢复；10 秒内触发 3 次暂停 30 秒；来电响铃时不判定。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest 8 项、SettingGuardTest 5 项）；真机确认设置页「防误触」分组与弹窗渲染、开关可打开、亮屏后出现「开始亮屏快判」日志",
+      "device": "倒着拿手机约 1 秒息屏；息屏后仍倒着按电源键，亮屏后立即再次息屏；紧接着再按一次放行；转正后功能恢复"
+    },
+    {
+      "id": "150",
+      "title": "倒立息屏功能卡片",
+      "points": [
+        "- 位置：`bean/action/system/InvertSleepAction.java`（新卡）、`ActionType.INVERT_SLEEP`、`ActionInfo`、`ActionMap`（系统分组）、`task_strings.xml`、`service/InvertSleepController.java`（`refresh` 改为按新参数重建判定）。",
+        "- 卡片针脚：开关（布尔，默认 true）、翻转角度（单选 20°/30°/45°，默认适中）、去抖时长（单选 立即/1/2/3 秒）、仅桌面与锁屏（布尔，默认 true）。",
+        "- 衔接方式：执行时把四个值写入 `SettingSaver` 的同一组设置键，再调 `InvertSleepController.refresh()`；服务在连且亮屏则重建检测器，服务未连只落库、连上后 `attach` 自动生效；卡片与内部设置键同源（设置页入口已由后续条目移除）。",
+        "- 默认沿用原判定：重力向量 `u = -ay/|g| ≥ cosθ`、15° 释放滞回、400ms 基础去抖 + 额外保持、亮屏快判与持续监听逻辑不变。",
+        "- 文案与说明：卡片标题/描述/针脚文案进 `task_strings.xml`，`docs/卡片使用说明.md` 增加该卡条目与真机渲染图 `docs/cards/INVERT_SLEEP.png`，文档站页面已重生成。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（ActionContractTest 覆盖新卡构造器与注册、SettingGuardTest 通过）；真机卡片渲染器生成 INVERT_SLEEP.png，卡片显示 4 个针脚与默认值",
+      "device": "任务里拖入「倒立息屏」并执行后，内部设置键更新；开关置 false 后倒立不再息屏"
+    },
+    {
+      "id": "151",
+      "title": "倒立息屏收敛为功能卡片并补强亮屏复判",
+      "points": [
+        "- 位置：`bean/action/system/InvertSleepAction.java`、`service/InvertSleepController.java`、`SettingKeys`/`SettingSaver`、两套 `view_setting.xml` 与 `ui/setting/SettingView.java`。",
+        "- 设置页移除「防误触」分组（开关、设置弹窗与摘要一并删除，`InvertSleepDialog.java`/`dialog_invert_sleep.xml` 删除），倒立息屏只保留系统分组的功能卡片作为唯一配置入口。",
+        "- 卡片保留四个针脚：开关、翻转角度（20/30/45°）、去抖时长（立即/1/2/3 秒）、仅桌面与锁屏；执行时写入 4 个内部设置键并调用 `InvertSleepController.refresh()`。",
+        "- 移除「连续唤醒放行」与「上划取消」：每次亮屏都执行快判，仍倒立即刻再次锁屏，避免息屏后在口袋中误亮屏；`INVERT_SLEEP_SLIDE_CANCEL` 键、取消浮层与 `view_invert_sleep_cancel.xml` 一并删除。",
+        "- 熔断、场景过滤、来电过滤、基础 400ms 去抖与持续监听判定逻辑保持不变。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest、SettingGuardTest、ActionContractTest）；真机确认设置页不再出现「防误触」、卡片仍在系统分组、连续两次亮屏日志都出现「开始亮屏快判」",
+      "device": "倒立息屏后在口袋/锁屏再次亮屏，仍倒立会再次息屏；把手机转正后正常使用；卡片开关置 false 后不再息屏"
     }
   ]
 }

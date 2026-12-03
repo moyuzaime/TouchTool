@@ -55,6 +55,14 @@
         <item>右下</item>
     </string-array>
 
+    <!-- 连接 WiFi 的安全类型：与 ConnectWifiAction 的安全类型映射逐位对应 -->
+    <string-array name="connect_wifi_security">
+        <item>开放</item>
+        <item>WPA2</item>
+        <item>WPA3</item>
+        <item>WEP</item>
+    </string-array>
+
     <string-array name="charging_state">
         <item>未知</item>
         <item>充电中</item>
@@ -715,5 +723,20 @@
         <item>跟随系统</item>
         <item>中文（zh-CN）</item>
         <item>英文（en-US）</item>
+    </string-array>
+
+    <!-- 倒立息屏角度档位：与 INVERT_SLEEP_ANGLE 的下标对应（0=严格 20°、1=适中 30°、2=宽松 45°） -->
+    <string-array name="invert_sleep_angle">
+        <item>严格（20°）</item>
+        <item>适中（30°）</item>
+        <item>宽松（45°）</item>
+    </string-array>
+
+    <!-- 倒立息屏保持时长：与 INVERT_SLEEP_DWELL 的下标对应（0=基础 400ms 去抖，其余为额外秒数） -->
+    <string-array name="invert_sleep_dwell">
+        <item>立即（400 毫秒）</item>
+        <item>1 秒</item>
+        <item>2 秒</item>
+        <item>3 秒</item>
     </string-array>
 </resources>

@@ -225,6 +225,16 @@ public class AppUtil {
         return new TaskInfoSummary.WifiInfo(wifiName, gatewayIp, ip);
     }
 
+    // 系统返回的 SSID 通常带双引号，比较和填写时统一去掉首尾引号
+    public static String normalizeSsid(String ssid) {
+        if (ssid == null) return "";
+        String value = ssid.trim();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
     public static void wakePhone(Context context) {
         PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock wakeLock = powerManager.newWakeLock(PowerManager.FULL_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, context.getPackageName());

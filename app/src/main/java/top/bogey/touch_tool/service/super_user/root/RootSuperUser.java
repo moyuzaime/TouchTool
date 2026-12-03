@@ -1,9 +1,13 @@
 package top.bogey.touch_tool.service.super_user.root;
 
+import android.util.Base64;
+
 import androidx.annotation.Keep;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
@@ -54,6 +58,57 @@ public class RootSuperUser implements ISuperUser {
         if (!isValid()) openRootSession();
         if (!isValid()) return null;
         return commandShellSession.runCommand(cmd, timeoutSeconds);
+    }
+
+    @Override
+    public CmdResult connectBluetooth(String target, int timeoutSeconds) {
+        return runConnectHelper(timeoutSeconds, "bt", encode(target), String.valueOf(timeoutSeconds));
+    }
+
+    @Override
+    public CmdResult connectWifi(String ssid, String password, int securityIndex, int timeoutSeconds) {
+        return runConnectHelper(timeoutSeconds, "wifi", encode(ssid), encode(password),
+                String.valueOf(securityIndex), String.valueOf(timeoutSeconds));
+    }
+
+    // Root 连接跑在独立 app_process 辅助进程里：root 进程先降权到 shell，再走系统隐藏 Binder
+    private CmdResult runConnectHelper(int timeoutSeconds, String... args) {
+        if (!isValid()) return null;
+        try {
+            String codePath = MainApplication.getInstance().getPackageCodePath();
+            // 命令会被 CommandShellSession 再包一层 sh -c '…'，这里不能出现单引号；
+            // APK 路径和 Base64 参数都不含空格/引号，直接拼接即可
+            StringBuilder command = new StringBuilder("CLASSPATH=")
+                    .append(codePath)
+                    .append(" /system/bin/app_process /system/bin ")
+                    .append(RootConnectHelper.class.getName());
+            for (String arg : args) {
+                command.append(' ').append(arg);
+            }
+            CmdResult result = runCommand(command.toString(), Math.min(timeoutSeconds + 15, 90));
+            if (result == null) return new CmdResult(false, "Root 通道无响应");
+            String output = result.getOutput();
+            if (output != null) {
+                for (String line : output.split("\n")) {
+                    if (line.startsWith("RESULT:OK:")) {
+                        return new CmdResult(true, line.substring("RESULT:OK:".length()).trim());
+                    }
+                    if (line.startsWith("RESULT:ERR:")) {
+                        return new CmdResult(false, line.substring("RESULT:ERR:".length()).trim());
+                    }
+                }
+            }
+            String detail = output == null || output.trim().isEmpty() ? "辅助进程没有返回结果" : output.trim();
+            return new CmdResult(false, detail.length() > 300 ? detail.substring(0, 300) : detail);
+        } catch (Throwable e) {
+            AppLog.e(e);
+            return new CmdResult(false, "Root 连接辅助进程异常：" + e);
+        }
+    }
+
+    private String encode(String value) {
+        if (value == null || value.isEmpty()) return "-";
+        return Base64.encodeToString(value.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
     }
 
     @Override

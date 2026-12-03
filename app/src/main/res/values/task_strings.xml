@@ -45,6 +45,7 @@
     <string name="network_start_action">网络状态变更时执行</string>
     <string name="network_start_action_desc">WIFI、数据、VPN变更时执行</string>
     <string name="network_start_action_state">网络</string>
+    <string name="network_start_action_wifi_filter">指定WiFi（留空不限）</string>
 
     <string name="battery_start_action">电池状态变更时执行</string>
     <string name="battery_start_action_desc">电量变更或充电变更时执行</string>
@@ -59,6 +60,8 @@
     <string name="bluetooth_start_action_desc">蓝牙设备连接或断开时执行</string>
     <string name="bluetooth_start_action_device">设备名</string>
     <string name="bluetooth_start_action_state">连接或断开</string>
+    <string name="bluetooth_start_action_device_filter">指定设备（留空不限）</string>
+    <string name="bluetooth_start_action_only_connected">仅连接时触发</string>
 
     <string name="received_share_start_action">收到分享时执行</string>
     <string name="received_share_start_action_desc">接受分享行为，分享的内容将自动转换为对应参数</string>
@@ -394,6 +397,18 @@
     <string name="switch_screen_action_desc">打开或关闭屏幕</string>
     <string name="switch_screen_action_switch">开关</string>
 
+    <string name="invert_sleep_action">倒立息屏</string>
+    <string name="invert_sleep_action_desc">倒立时自动息屏；亮屏后仍倒立会继续息屏</string>
+    <string name="invert_sleep_action_help">执行时把开关、翻转角度、去抖时长与生效范围写入功能设置，并通知倒立息屏控制器按新参数重建判定；该功能只在这里配置。每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏；无障碍服务未启用时只保存设置，服务可用后自动生效。</string>
+    <string name="invert_sleep_action_enable">开关</string>
+    <string name="invert_sleep_action_angle">翻转角度</string>
+    <string name="invert_sleep_action_dwell">去抖时长</string>
+    <string name="invert_sleep_action_scope">仅桌面与锁屏</string>
+    <string name="invert_sleep_action_on">开启</string>
+    <string name="invert_sleep_action_off">关闭</string>
+    <string name="invert_sleep_action_applied">倒立息屏：%1$s · 角度 %2$d° · 去抖 %3$s · %4$s</string>
+    <string name="invert_sleep_action_no_service">倒立息屏：无障碍服务未启用，设置已保存，服务可用后生效</string>
+
     <string name="get_screen_status_action">获取屏幕状态</string>
     <string name="get_screen_status_action_desc">获取屏幕当前开关或锁定状态</string>
     <string name="get_screen_status_action_state">锁屏状态</string>
@@ -418,6 +433,24 @@
     <string name="get_bluetooth_devices_action">获取蓝牙设备</string>
     <string name="get_bluetooth_devices_action_desc">获取当前已连接的蓝牙设备列表</string>
     <string name="get_bluetooth_devices_action_result">设备列表</string>
+
+    <string name="connect_bluetooth_action">连接蓝牙设备</string>
+    <string name="connect_bluetooth_action_desc">尝试连接已配对的指定蓝牙设备，仅尝试一次；需 Root 或 Shizuku</string>
+    <string name="connect_bluetooth_action_target">设备名称或地址</string>
+    <string name="connect_bluetooth_action_timeout">超时(秒)</string>
+    <string name="connect_bluetooth_action_success">已连接蓝牙设备：%s</string>
+    <string name="connect_bluetooth_action_fail">连接蓝牙设备失败：%s</string>
+    <string name="connect_bluetooth_action_empty">设备名称或地址为空</string>
+
+    <string name="connect_wifi_action">连接 WiFi</string>
+    <string name="connect_wifi_action_desc">尝试连接指定 WiFi，仅尝试一次；已保存网络可免密码；需 Root 或 Shizuku</string>
+    <string name="connect_wifi_action_ssid">WiFi名称</string>
+    <string name="connect_wifi_action_password">密码</string>
+    <string name="connect_wifi_action_security">安全类型</string>
+    <string name="connect_wifi_action_timeout">超时(秒)</string>
+    <string name="connect_wifi_action_success">已连接 WiFi：%s</string>
+    <string name="connect_wifi_action_fail">连接 WiFi 失败：%s</string>
+    <string name="connect_wifi_action_empty">WiFi名称为空</string>
 
     <!-- 动作-Number -->
     <string name="math_expression_action">数学公式</string>

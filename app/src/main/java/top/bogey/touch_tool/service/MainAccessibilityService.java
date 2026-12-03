@@ -240,6 +240,8 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         connected.setValue(false);
+        // 解绑后传感器与浮层都要停，避免拿着失效的服务实例继续判定
+        InvertSleepController.detach();
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
         EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
@@ -325,6 +327,8 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllLogcat();
             // 智能主题（C11）：服务重启后重新取色/重排时段
             ThemeScheduler.apply();
+            // 倒立息屏：随服务启停挂载/卸载
+            InvertSleepController.attach(this);
             initTTS();
             SuperUser.getInstance().init(result -> {
             });
@@ -332,6 +336,8 @@ public class MainAccessibilityService extends AccessibilityService {
         } else {
             if (systemEventReceiver != null) systemEventReceiver.unregister();
             systemEventReceiver = null;
+
+            InvertSleepController.detach();
 
             if (tts != null) tts.shutdown();
             tts = null;

@@ -146,7 +146,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/NetworkStartAction.java" target="_blank" rel="noopener noreferrer">NetworkStartAction.java</a>（卡片：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/NETWORK_START.png" alt="NETWORK_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：WIFI、移动数据、VPN 等网络状态发生变化时执行，输出当前生效的网络状态列表。</li>
+<li><strong>用途</strong>：WIFI、移动数据、VPN 等网络状态发生变化时执行，输出当前生效的网络状态列表；填写「指定WiFi」后只在该 WiFi 已连接时触发。</li>
 <li><strong>针脚</strong>：</li>
 <li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
 <li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
@@ -154,7 +154,8 @@
 <li>执行时显示（输入，布尔）：为真时，本次触发的运行会显示在运行列表悬浮窗中。默认关闭。</li>
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>网络（输出，列表）：当前网络状态列表，对应无网络 / 移动网络 / WIFI / VPN，可同时存在多项。</li>
-<li><strong>示例</strong>：连上家里 WiFi 后自动执行「关闭媒体音量并静音通知」任务。</li>
+<li>指定WiFi（输入，文本）：只在该 SSID 已连接时触发，比较时忽略系统 SSID 自带的首尾引号；同一段连接只触发一次，断开或切到别的 WiFi 后再连回可再次触发。留空时任意网络变化都触发。</li>
+<li><strong>示例</strong>：指定WiFi 填家里 SSID，连上后自动执行「连接蓝牙设备」；也可做「关闭媒体音量并静音通知」。</li>
 </ul>
 <h3 id="card-BATTERY_START" style="margin-top:2rem;">电池状态变更时执行（<code>ActionType.BATTERY_START</code>）</h3>
 <ul>
@@ -189,7 +190,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/BluetoothStartAction.java" target="_blank" rel="noopener noreferrer">BluetoothStartAction.java</a>（卡片：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/BLUETOOTH_START.png" alt="BLUETOOTH_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：蓝牙设备连接或断开时执行，输出设备名与连接状态；使用前需授予蓝牙权限。</li>
+<li><strong>用途</strong>：蓝牙设备连接或断开时执行，输出设备名与连接状态；可按设备筛选，并只响应连接事件。使用前需授予蓝牙权限。</li>
 <li><strong>针脚</strong>：</li>
 <li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
 <li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
@@ -198,7 +199,9 @@
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>设备名（输出，文本）：发生连接/断开事件的蓝牙设备名。</li>
 <li>连接或断开（输出，布尔）：真=已连接，假=已断开。</li>
-<li><strong>示例</strong>：连接车载蓝牙后自动打开音乐应用并调大媒体音量。</li>
+<li>指定设备（输入，文本）：填设备名或 MAC 地址时只响应该设备；留空不限。</li>
+<li>仅连接时触发（输入，布尔）：打开后断开事件不触发，默认关闭。</li>
+<li><strong>示例</strong>：指定设备填车载蓝牙并打开「仅连接时触发」，连接后自动执行「连接 WiFi」。</li>
 </ul>
 <h3 id="card-RECEIVED_SHARE_START" style="margin-top:2rem;">收到分享时执行（<code>ActionType.RECEIVED_SHARE_START</code>）</h3>
 <ul>
@@ -1135,6 +1138,20 @@
 <li>是否竖屏（输出，布尔）：当前是否为竖屏。</li>
 <li><strong>示例</strong>：锁屏状态接「如果」判断，等于「息屏」时先执行「开关屏幕」唤醒再继续。</li>
 </ul>
+<h3 id="card-INVERT_SLEEP" style="margin-top:2rem;">倒立息屏（<code>ActionType.INVERT_SLEEP</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/InvertSleepAction.java" target="_blank" rel="noopener noreferrer">InvertSleepAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/INVERT_SLEEP.png" alt="INVERT_SLEEP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：把「倒立息屏」功能的开关、翻转角度、去抖时长与生效范围写入功能设置（该功能唯一的配置入口，设置页已不再提供），并通知 <code>InvertSleepController</code> 按新参数重建判定。功能由无障碍服务托管：每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏（口袋中误亮屏同样处理）；无障碍未启用时卡片只保存设置，服务可用后自动生效。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
+<li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
+<li>开关（输入，布尔）：true 开启倒立息屏，false 关闭，默认 true。</li>
+<li>翻转角度（输入，单选，不可连线）：允许偏离完全倒立的角度，严格 20° / 适中 30° / 宽松 45°，默认适中。</li>
+<li>去抖时长（输入，单选，不可连线）：在基础 400 毫秒去抖之上额外保持的时间，立即（400 毫秒）/ 1 秒 / 2 秒 / 3 秒，默认立即。</li>
+<li>仅桌面与锁屏（输入，布尔）：true 时只在桌面与锁屏界面生效，应用内不触发，默认 true。</li>
+<li><strong>示例</strong>：在「回到家」任务里执行本卡（开关 true、角度适中、去抖立即），离家时再执行一次并把开关设为 false；想让视频、导航界面同样生效时，把「仅桌面与锁屏」设为 false。</li>
+</ul>
 <h3 id="card-SWITCH_CAPTURE" style="margin-top:2rem;">屏幕录制开关（<code>ActionType.SWITCH_CAPTURE</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/SwitchCaptureAction.java" target="_blank" rel="noopener noreferrer">SwitchCaptureAction.java</a>（卡片类型：NormalActionCard）</li>
@@ -1253,6 +1270,32 @@
 <li><strong>针脚</strong>：</li>
 <li>设备列表（输出，列表）：当前已连接的蓝牙设备名称列表。</li>
 <li><strong>示例</strong>：设备列表接「列表包含」，判断耳机是否已连接。</li>
+</ul>
+<h3 id="card-CONNECT_WIFI" style="margin-top:2rem;">连接 WiFi（<code>ActionType.CONNECT_WIFI</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/ConnectWifiAction.java" target="_blank" rel="noopener noreferrer">ConnectWifiAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：尝试连接指定 WiFi，只发起一次连接并在超时内等待结果；已保存的网络不用填密码，新网络需要密码和安全类型。需要在设置中启用 Root 或 Shizuku 超级用户通道（以 shell 身份调用系统隐藏接口）。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始连接。</li>
+<li>执行（输出，执行）：连接成功或已在目标 WiFi 上时继续。</li>
+<li>未达成（输出，执行）：目标为空、缺少密码、超时或系统拒绝时走这里。</li>
+<li>WiFi名称（输入，文本）：目标 SSID；与系统 SSID 比较时忽略首尾引号。</li>
+<li>密码（输入，文本，隐藏）：新网络的密码；已保存网络可留空。留空且网络未保存时会直接失败。</li>
+<li>安全类型（输入，单选，隐藏）：开放 / WPA2 / WPA3 / WEP，默认 WPA2。</li>
+<li>超时(秒)（输入，整数，隐藏）：等待连接成功的上限，默认 20 秒，范围按 1–60 秒处理。</li>
+<li><strong>示例</strong>：蓝牙连接到车载设备后执行本卡，自动切回车机的 WiFi。</li>
+</ul>
+<h3 id="card-CONNECT_BLUETOOTH" style="margin-top:2rem;">连接蓝牙设备（<code>ActionType.CONNECT_BLUETOOTH</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/ConnectBluetoothAction.java" target="_blank" rel="noopener noreferrer">ConnectBluetoothAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>用途</strong>：尝试连接一个已配对的蓝牙设备，只发起一次连接并在超时内等待结果；音频设备优先走 A2DP/HFP。需要在设置中启用 Root 或 Shizuku 超级用户通道（以 shell 身份调用系统隐藏接口）。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：收到后开始连接。</li>
+<li>执行（输出，执行）：连接成功或设备已经连接时继续。</li>
+<li>未达成（输出，执行）：目标为空、蓝牙未开启、设备未配对、系统拒绝或超时走这里。</li>
+<li>设备名称或地址（输入，文本）：已配对设备名或 MAC 地址；可直接连接「蓝牙连接变更时执行」输出的设备名。</li>
+<li>超时(秒)（输入，整数，隐藏）：等待连接成功的上限，默认 15 秒，范围按 1–60 秒处理。</li>
+<li><strong>示例</strong>：连上家里 WiFi 后执行本卡，自动连接指定耳机；目标设备名可直接从触发器的「设备名」输出连线。</li>
 </ul>
 <h3 id="card-GET_CURRENT_DATE" style="margin-top:2rem;">获取日期（<code>ActionType.GET_CURRENT_DATE</code>）</h3>
 <ul>

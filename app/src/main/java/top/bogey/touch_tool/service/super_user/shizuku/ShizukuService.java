@@ -86,6 +86,26 @@ public class ShizukuService extends IShizukuService.Stub {
     }
 
     @Override
+    public CmdResult connectBluetooth(String target, int timeoutSeconds) {
+        try {
+            return ShellConnector.connectBluetooth(target, timeoutSeconds);
+        } catch (Throwable e) {
+            AppLog.e(e);
+            return new CmdResult(false, "蓝牙连接异常：" + e);
+        }
+    }
+
+    @Override
+    public CmdResult connectWifi(String ssid, String password, int securityIndex, int timeoutSeconds) {
+        try {
+            return ShellConnector.connectWifi(ssid, password, securityIndex, timeoutSeconds);
+        } catch (Throwable e) {
+            AppLog.e(e);
+            return new CmdResult(false, "WiFi 连接异常：" + e);
+        }
+    }
+
+    @Override
     public CmdResult runCommand(String cmd) {
         return runCommandWithTimeout(cmd, CommandShellSession.DEFAULT_TIMEOUT_SECONDS);
     }

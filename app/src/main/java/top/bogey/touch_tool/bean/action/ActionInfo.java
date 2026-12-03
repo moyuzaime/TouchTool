@@ -181,6 +181,8 @@ import top.bogey.touch_tool.bean.action.string.StringSubStringAction;
 import top.bogey.touch_tool.bean.action.string.StringToNumberAction;
 import top.bogey.touch_tool.bean.action.string.StringToSingleSelectAction;
 import top.bogey.touch_tool.bean.action.system.CheckCaptureReadyAction;
+import top.bogey.touch_tool.bean.action.system.ConnectBluetoothAction;
+import top.bogey.touch_tool.bean.action.system.ConnectWifiAction;
 import top.bogey.touch_tool.bean.action.system.ExecuteShellAction;
 import top.bogey.touch_tool.bean.action.system.GetBatteryStatusAction;
 import top.bogey.touch_tool.bean.action.system.GetBluetoothDevicesAction;
@@ -190,6 +192,7 @@ import top.bogey.touch_tool.bean.action.system.GetScreenStatusAction;
 import top.bogey.touch_tool.bean.action.system.GetTimeAction;
 import top.bogey.touch_tool.bean.action.system.GetVolumeAction;
 import top.bogey.touch_tool.bean.action.system.GetWifiInfoAction;
+import top.bogey.touch_tool.bean.action.system.InvertSleepAction;
 import top.bogey.touch_tool.bean.action.system.PlayRingtoneAction;
 import top.bogey.touch_tool.bean.action.system.ReadFromClipboardAction;
 import top.bogey.touch_tool.bean.action.system.SendNotificationAction;
@@ -348,6 +351,7 @@ public class ActionInfo {
 
     private final static ActionInfo SWITCH_SCREEN_INFO = new ActionInfo(ActionType.SWITCH_SCREEN, SwitchScreenAction.class, R.drawable.icon_mobile, R.string.switch_screen_action, R.string.switch_screen_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_SCREEN_STATUS_INFO = new ActionInfo(ActionType.GET_SCREEN_STATUS, GetScreenStatusAction.class, R.drawable.icon_mobile, R.string.get_screen_status_action, R.string.get_screen_status_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo INVERT_SLEEP_INFO = new ActionInfo(ActionType.INVERT_SLEEP, InvertSleepAction.class, R.drawable.icon_lock, R.string.invert_sleep_action, R.string.invert_sleep_action_desc, R.string.invert_sleep_action_help, NormalActionCard.class);
 
     private final static ActionInfo SWITCH_CAPTURE_INFO = new ActionInfo(ActionType.SWITCH_CAPTURE, SwitchCaptureAction.class, R.drawable.icon_screen_record, R.string.capture_switch_action, R.string.capture_switch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CHECK_CAPTURE_READY_INFO = new ActionInfo(ActionType.CHECK_CAPTURE_READY, CheckCaptureReadyAction.class, R.drawable.icon_screen_record, R.string.check_capture_ready_action, R.string.check_capture_ready_action_desc, 0, NormalActionCard.class);
@@ -360,6 +364,9 @@ public class ActionInfo {
     private final static ActionInfo GET_WIFI_INFO_INFO = new ActionInfo(ActionType.GET_WIFI_INFO, GetWifiInfoAction.class, R.drawable.icon_globe, R.string.get_wifi_info_action, R.string.get_wifi_info_action_desc, 0, NormalActionCard.class);
 
     private final static ActionInfo GET_BLUETOOTH_DEVICES_INFO = new ActionInfo(ActionType.GET_BLUETOOTH_DEVICES, GetBluetoothDevicesAction.class, R.drawable.icon_bluetooth, R.string.get_bluetooth_devices_action, R.string.get_bluetooth_devices_action_desc, 0, NormalActionCard.class);
+
+    private final static ActionInfo CONNECT_WIFI_INFO = new ActionInfo(ActionType.CONNECT_WIFI, ConnectWifiAction.class, R.drawable.icon_globe, R.string.connect_wifi_action, R.string.connect_wifi_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo CONNECT_BLUETOOTH_INFO = new ActionInfo(ActionType.CONNECT_BLUETOOTH, ConnectBluetoothAction.class, R.drawable.icon_bluetooth, R.string.connect_bluetooth_action, R.string.connect_bluetooth_action_desc, 0, NormalActionCard.class);
 
     private final static ActionInfo GET_CURRENT_DATE_INFO = new ActionInfo(ActionType.GET_CURRENT_DATE, GetDateAction.class, R.drawable.icon_calendar_month, R.string.get_date_action, R.string.get_date_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_CURRENT_TIME_INFO = new ActionInfo(ActionType.GET_CURRENT_TIME, GetTimeAction.class, R.drawable.icon_schedule, R.string.get_time_action, R.string.get_time_action_desc, 0, NormalActionCard.class);
@@ -626,6 +633,7 @@ public class ActionInfo {
 
             case SWITCH_SCREEN -> SWITCH_SCREEN_INFO;
             case GET_SCREEN_STATUS -> GET_SCREEN_STATUS_INFO;
+            case INVERT_SLEEP -> INVERT_SLEEP_INFO;
 
             case SWITCH_CAPTURE -> SWITCH_CAPTURE_INFO;
             case CHECK_CAPTURE_READY -> CHECK_CAPTURE_READY_INFO;
@@ -635,8 +643,10 @@ public class ActionInfo {
 
             case GET_NETWORK_STATUS -> GET_NETWORK_STATUS_INFO;
             case GET_WIFI_INFO -> GET_WIFI_INFO_INFO;
+            case CONNECT_WIFI -> CONNECT_WIFI_INFO;
 
             case GET_BLUETOOTH_DEVICES -> GET_BLUETOOTH_DEVICES_INFO;
+            case CONNECT_BLUETOOTH -> CONNECT_BLUETOOTH_INFO;
 
             case GET_CURRENT_DATE -> GET_CURRENT_DATE_INFO;
             case GET_CURRENT_TIME -> GET_CURRENT_TIME_INFO;
