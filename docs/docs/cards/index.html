@@ -1081,12 +1081,12 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/SendToastAction.java" target="_blank" rel="noopener noreferrer">SendToastAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/SEND_TOAST.png" alt="SEND_TOAST" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：弹出自定义提示文本。文本支持「魔法文本」：<code>{变量名}</code> 会在运行时替换为变量当前值；Android 13+ 需要通知权限。</li>
+<li><strong>用途</strong>：用系统 Toast 弹出自定义提示文本，前台或后台运行都会弹出，不依赖无障碍悬浮窗。文本支持「魔法文本」：<code>{变量名}</code> 会在运行时替换为变量当前值。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
 <li>内容（输入，文本）：要弹出的提示文本，支持 <code>{变量名}</code> 替换为变量当前值。</li>
-<li>时长（输入，单选，隐藏）：提示时长，可选「短」或「长」。</li>
+<li>时长（输入，单选，隐藏）：提示时长，可选「短」或「长」，对应系统 Toast 的 LENGTH_SHORT / LENGTH_LONG（约 2 秒 / 3.5 秒）。</li>
 <li><strong>示例</strong>：内容填「电量剩余 {电量}%」，执行后弹出替换了变量值的提示。</li>
 </ul>
 <h3 id="card-WRITE_TO_CLIPBOARD" style="margin-top:2rem;">复制到剪贴板（<code>ActionType.WRITE_TO_CLIPBOARD</code>）</h3>

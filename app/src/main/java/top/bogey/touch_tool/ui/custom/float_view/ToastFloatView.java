@@ -28,7 +28,7 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         showToast(msg, anchor, gravity, pos, 1500);
     }
 
-    // 供「弹出提示」等卡使用：底部居中的浮窗 Toast，带时长（毫秒）
+    // 底部居中的浮窗 Toast，带时长（毫秒）；默认 2 秒，供日志/提示类浮窗复用
     public static void showToast(String msg, long durationMs) {
         Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
         showToast(msg, EAnchor.BOTTOM_CENTER, EAnchor.BOTTOM_CENTER, new Point(0, -size.getHeight() / 5), durationMs);
