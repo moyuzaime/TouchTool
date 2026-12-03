@@ -1415,3 +1415,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 13 项：13.2° 触发、16.6°/20°/30° 不触发、任意→朝下、抖动与冷却）
 
 - 待真机验证：把手机平放扣在桌面触发「任意方向 → 屏幕朝下」；手持倾斜 16° 以上或竖着晃动不触发；扣平后拿起触发「屏幕朝下 → 屏幕朝上」；连续快速翻转仍按 1.5 秒冷却计一次
+
+## 143. 针脚值复制粘贴后不刷新显示
+
+- 位置：`ui/blueprint/pin/PinView.java`。
+- 针脚复制/粘贴按钮的粘贴分支用 `pin.getValue().sync(copyValue)` 就地改值、不换值对象；`refreshPin()` 自引入值控件缓存后只在值类型或值对象变化时重建，粘贴后输入框/开关仍显示旧值，退出重进任务才看到新值（值已写入并会保存）。
+- 粘贴分支改为调用新增的 `rebuildWidget()`：清空控件缓存后重建值控件，立即显示同步后的值；撤销仍由 `beginValueEdit()`/`commitValueEdit()` 记一条 `PinValueCommand`。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（针脚粘贴属 UI 行为，没有单测覆盖）
+
+- 待真机验证：两张「弹出提示」卡：A 的「内容」填 AAA 后点复制，B 的「内容」点粘贴立即显示 AAA（修复前 B 仍为空、退出重进任务后才显示）；复制后同类型针脚图标变粘贴、粘贴后恢复为复制

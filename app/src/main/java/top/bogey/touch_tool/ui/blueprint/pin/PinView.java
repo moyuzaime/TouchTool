@@ -137,8 +137,9 @@ public abstract class PinView extends FrameLayout implements PinListener {
                 } else {
                     beginValueEdit();
                     pin.getValue().sync(copyValue);
-                    refreshPin();
                     copyValue = null;
+                    // 同步是就地改值、不换值对象，控件缓存不会重建，必须强制重建才能显示新值
+                    rebuildWidget();
                     commitValueEdit();
                     BlueprintView.tryRefreshPinView();
                 }
@@ -311,6 +312,14 @@ public abstract class PinView extends FrameLayout implements PinListener {
             }
             // 否则复用 widget，不重建；slot 的 setLinked 已在上面单独处理
         }
+    }
+
+    // 就地改值（如粘贴）后强制重建值控件：控件缓存按值对象身份复用，不换对象就不会重建
+    private void rebuildWidget() {
+        widget = null;
+        widgetInfo = null;
+        widgetValue = null;
+        refreshPin();
     }
 
     public void refreshCopyButton() {
