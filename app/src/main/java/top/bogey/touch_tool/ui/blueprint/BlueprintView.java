@@ -423,6 +423,8 @@ public class BlueprintView extends Fragment {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         refreshUI();
+        // 旋转不重建页面：点位针脚输入框仍显示旧屏幕的像素，需要按新屏幕重新解析
+        if (binding != null) binding.cardLayout.refreshPinView();
     }
 
     // 顶部三栏统一由 topBar 承担状态栏 margin，避免各控件各算一套

@@ -1,11 +1,9 @@
 package top.bogey.touch_tool.bean.action.normal;
 
 import android.graphics.Point;
-import android.util.Size;
 
 import com.google.gson.JsonObject;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
@@ -22,7 +20,6 @@ import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.ui.custom.float_view.ToastFloatView;
-import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 
 public class LoggerAction extends ExecuteAction {
@@ -35,9 +32,8 @@ public class LoggerAction extends ExecuteAction {
 
     public LoggerAction() {
         super(ActionType.LOG);
-        Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
-        // 绝对锚点位置：水平居中、屏幕底部往上 1/5，配合默认「下」对齐点与旧观感一致
-        showPosPin.getValue(PinPoint.class).setValue(new Point(size.getWidth() / 2, size.getHeight() * 4 / 5));
+        // 屏幕比例：水平居中、屏幕高度 80% 处，配合默认「下」对齐点；换设备/横竖屏由当前屏幕重新解析
+        showPosPin.getValue(PinPoint.class).setRatio(0.5f, 0.8f);
         addPins(logPin, showPin, anchorPin, showPosPin, savePin);
     }
 

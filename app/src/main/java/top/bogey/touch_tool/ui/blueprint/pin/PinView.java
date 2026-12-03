@@ -336,6 +336,11 @@ public abstract class PinView extends FrameLayout implements PinListener {
         }
     }
 
+    // 旋转/屏幕尺寸变化后刷新值控件：坐标针脚要按新屏幕重新解析像素
+    public void refreshWidgetValue() {
+        if (widget != null) widget.refreshValue();
+    }
+
     public void expand(Action.ExpandType expandType) {
         if (pin instanceof AlwaysShowPin) return;
         if (pin instanceof NotShowPin) {

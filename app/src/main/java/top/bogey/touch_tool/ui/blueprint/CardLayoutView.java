@@ -1604,7 +1604,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     public void refreshPinView() {
-        cards.forEach((id, card) -> card.getPinViews().forEach((pinId, pinView) -> pinView.refreshCopyButton()));
+        cards.forEach((id, card) -> card.getPinViews().forEach((pinId, pinView) -> {
+            pinView.refreshCopyButton();
+            // 坐标控件按当前屏幕重新解析像素（旋转后不能继续显示旧屏幕的值）
+            pinView.refreshWidgetValue();
+        }));
     }
 
     private RectF getCardArea(ActionCard card) {

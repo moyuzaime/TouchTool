@@ -28,6 +28,10 @@ public abstract class PinWidget<T extends PinBase> extends FrameLayout {
         if (custom) initCustom();
     }
 
+    // 屏幕尺寸/方向变化后刷新值控件显示；默认没有需要重算的值
+    public void refreshValue() {
+    }
+
     protected abstract void initBase();
 
     protected abstract void initCustom();
