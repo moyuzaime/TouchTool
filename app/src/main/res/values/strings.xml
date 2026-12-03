@@ -337,8 +337,8 @@
     <string name="setting_copy_shell">复制指令</string>
     <string name="setting_execute_shell">执行指令</string>
 
-    <string name="setting_help_doc">帮助文档</string>
-    <string name="setting_help_doc_url">https://mr-bogey.github.io/TouchTool/</string>
+    <string name="setting_help_doc">卡片说明</string>
+    <string name="setting_help_doc_url">https://github.com/moyuzaime/TouchTool/blob/test/docs/%E5%8D%A1%E7%89%87%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md</string>
     <string name="setting_help_video">视频教程</string>
     <string name="setting_help_video_url">https://space.bilibili.com/114428414/lists/8647316</string>
     <string name="setting_qq_group_url">https://pd.qq.com/s/379om0lhx?b=9</string>
