@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.bean.action.system;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
@@ -45,10 +46,14 @@ public class SendToastAction extends ExecuteAction {
 
         // 魔法文本试点：Toast 文本里的 {变量名} 替换为变量当前值
         String text = MagicText.resolve(runnable.getTask(), content.toString());
-        KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
-        if (keepView != null) {
-            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(keepView.getThemeContext(), text, length.getIndex()).show());
-        }
+        int duration = length.getIndex();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            // 优先用保活悬浮窗的主题上下文（颜色跟随应用主题），悬浮窗不存在时退回应用上下文；
+            // 不能因为悬浮窗不在而吞掉提示（此前 keepView 为空时该卡静默失效）
+            KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
+            Context context = keepView != null ? keepView.getThemeContext() : MainApplication.getInstance();
+            Toast.makeText(context, text, duration).show();
+        });
         executeNext(runnable, outPin);
     }
 
