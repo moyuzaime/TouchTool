@@ -404,6 +404,9 @@
     <string name="invert_sleep_action_angle">翻转角度</string>
     <string name="invert_sleep_action_dwell">去抖时长</string>
     <string name="invert_sleep_action_scope">仅桌面与锁屏</string>
+    <string name="invert_sleep_action_on">开启</string>
+    <string name="invert_sleep_action_off">关闭</string>
+    <string name="invert_sleep_action_applied">倒立息屏：%1$s · 角度 %2$d° · 去抖 %3$s · %4$s</string>
     <string name="invert_sleep_action_no_service">倒立息屏：无障碍服务未启用，设置已保存，服务可用后生效</string>
 
     <string name="get_screen_status_action">获取屏幕状态</string>

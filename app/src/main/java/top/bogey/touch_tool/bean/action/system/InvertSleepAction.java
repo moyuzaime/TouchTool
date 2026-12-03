@@ -67,11 +67,19 @@ public class InvertSleepAction extends ExecuteAction {
         // 控制器按新参数重建判定；服务未连接时这里直接返回，设置已落库
         InvertSleepController.refresh();
 
-        // 无障碍没连时功能不会运行，保留一条告警日志（正常执行不写任务日志）
+        // 无障碍没连时功能不会运行，记一条日志方便排查（设置已经保存）
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null || !service.isEnabled()) {
             runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_no_service));
         }
+
+        String dwellText = MainApplication.getInstance().getResources().getStringArray(R.array.invert_sleep_dwell)[dwell];
+        String scopeText = MainApplication.getInstance().getString(scope ? R.string.invert_sleep_scope_on : R.string.invert_sleep_scope_off);
+        // refresh 里的归属校验可能把开关关掉，按最终生效状态写日志
+        boolean applied = SettingSaver.INVERT_SLEEP_ENABLED.get();
+        runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_applied,
+                MainApplication.getInstance().getString(applied ? R.string.invert_sleep_action_on : R.string.invert_sleep_action_off),
+                ANGLE_DEGREES[angle], dwellText, scopeText));
 
         executeNext(runnable, outPin);
     }
