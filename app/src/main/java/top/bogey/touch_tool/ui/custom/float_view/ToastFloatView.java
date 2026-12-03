@@ -25,16 +25,17 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
     private final Handler handler;
 
     public static void showToast(String msg, EAnchor anchor, EAnchor gravity, Point pos) {
-        KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
-        if (keepView == null) return;
-        new Handler(Looper.getMainLooper()).post(() -> {
-            ToastFloatView toastView = (ToastFloatView) FloatWindow.getView(ToastFloatView.class.getName());
-            if (toastView == null) {
-                toastView = new ToastFloatView(keepView.getThemeContext());
-                toastView.show();
-            }
-            toastView.innerShowToast(msg, anchor, gravity, pos);
-        });
+        showToast(msg, anchor, gravity, pos, 1500);
+    }
+
+    // 供「弹出提示」等卡使用：底部居中的浮窗 Toast，带时长（毫秒）
+    public static void showToast(String msg, long durationMs) {
+        Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
+        showToast(msg, EAnchor.BOTTOM_CENTER, EAnchor.BOTTOM_CENTER, new Point(0, -size.getHeight() / 5), durationMs);
+    }
+
+    public static void showToast(String msg) {
+        showToast(msg, 2000);
     }
 
     // 按提示框上的锚点定位到屏幕绝对坐标（屏幕基准固定左上角，pos 直接就是锚点的屏幕坐标）
@@ -42,9 +43,20 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         showToast(msg, anchor, EAnchor.TOP_LEFT, absoluteAnchorPoint);
     }
 
-    public static void showToast(String msg) {
-        Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
-        showToast(msg, EAnchor.BOTTOM_CENTER, EAnchor.BOTTOM_CENTER, new Point(0, -size.getHeight() / 5));
+    private static void showToast(String msg, EAnchor anchor, EAnchor gravity, Point pos, long durationMs) {
+        // 悬浮窗体系依赖无障碍服务；服务不在时直接返回，由调用方退化到系统 Toast
+        if (MainApplication.getInstance().getService() == null) return;
+        KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
+        // 主题上下文优先取保活悬浮窗，不存在时退回应用上下文，不能因此吞掉提示
+        Context context = keepView != null ? keepView.getThemeContext() : MainApplication.getInstance();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            ToastFloatView toastView = (ToastFloatView) FloatWindow.getView(ToastFloatView.class.getName());
+            if (toastView == null) {
+                toastView = new ToastFloatView(context);
+                toastView.show();
+            }
+            toastView.innerShowToast(msg, anchor, gravity, pos, durationMs);
+        });
     }
 
     private ToastFloatView(@NonNull Context context) {
@@ -53,11 +65,11 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         handler = new Handler(Looper.getMainLooper());
     }
 
-    private void innerShowToast(String msg, EAnchor anchor, EAnchor gravity, Point pos) {
+    private void innerShowToast(String msg, EAnchor anchor, EAnchor gravity, Point pos, long durationMs) {
         binding.title.setText(msg);
         post(() -> FloatWindow.setLocation(ToastFloatView.class.getName(), anchor, gravity, pos));
         handler.removeCallbacksAndMessages(null);
-        handler.postDelayed(this::dismiss, 1500);
+        handler.postDelayed(this::dismiss, durationMs);
     }
 
     @Override
