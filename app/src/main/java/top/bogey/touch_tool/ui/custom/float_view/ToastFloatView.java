@@ -12,8 +12,10 @@ import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.view.ContextThemeWrapper;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.FloatToastBinding;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -53,8 +55,10 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         // 悬浮窗体系依赖无障碍服务；服务不在时直接返回，由调用方退化到系统 Toast
         if (MainApplication.getInstance().getService() == null) return;
         KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
-        // 主题上下文优先取保活悬浮窗，不存在时退回应用上下文，不能因此吞掉提示
-        Context context = keepView != null ? keepView.getThemeContext() : MainApplication.getInstance();
+        // 主题上下文优先取保活悬浮窗（保留 Activity 上的动态颜色）；不存在时用应用主题包一层，
+        // 应用上下文不是 Material 主题，MaterialCardView 直接 inflate 会抛 InflateException
+        Context context = keepView != null ? keepView.getThemeContext()
+                : new ContextThemeWrapper(MainApplication.getInstance(), R.style.Theme_TouchTool);
         new Handler(Looper.getMainLooper()).post(() -> {
             ToastFloatView toastView = (ToastFloatView) FloatWindow.getView(ToastFloatView.class.getName());
             if (toastView == null) {

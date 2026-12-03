@@ -1449,3 +1449,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`PinPointTest` 10 项：比例读写、负/大于 1、副本、reset/sync、新旧 JSON、copy/newCopy、equals/hashCode；`PinPointMathTest` 6 项：比例换算、越界、零尺寸、往返误差 ≤1px）
 
 - 待真机验证：新 LOG 卡在 20:9、16:9、平板、横屏下默认位置都在当前屏幕约 80% 且不贴底；点位卡点击误差 ≤1px；旋转后输入框刷新，只改 X/Y 一轴另一轴不变；负偏移/超大偏移运算正确；旧 screen 格式点加载后为 (0,0)；复制粘贴、撤销/重做、任务代码 dump/apply、变量里存点、浮窗位置卡（手动执行/贴图/输入面板/列表选择/选择执行）默认值与拖动保存正常；连续编辑点位输入与打开含点卡的耗时无明显上升
+
+## 146. 浮窗提示框在无保活悬浮窗时 inflate 崩溃
+
+- 位置：`ui/custom/float_view/ToastFloatView.java`。
+- 保活悬浮窗不存在时 `ToastFloatView.showToast` 退回应用上下文，而 `float_toast.xml` 的 `MaterialCardView` 要求 Material 主题，构造时 inflate 抛 `InflateException: The style on this component requires your app theme to be Theme.MaterialComponents`。
+- 主题上下文取不到保活悬浮窗时，用 `ContextThemeWrapper(Application, Theme_TouchTool)` 包一层再 inflate；存在保活悬浮窗时仍用其主题上下文，保留 Activity 上的动态颜色。输出日志、任务录制提示等复用入口一并修复。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（该问题只在真机无保活悬浮窗时触发，JVM 单测无法覆盖 inflate 主题）
+
+- 待真机验证：无障碍服务已连接但保活悬浮窗未建立（如开机/服务重连后未打开主页）时运行带「输出日志」的任务或打开任务录制，提示框能正常弹出且不再崩溃
