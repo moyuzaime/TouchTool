@@ -345,6 +345,32 @@
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（针脚粘贴属 UI 行为，没有单测覆盖）",
       "device": "两张「弹出提示」卡：A 的「内容」填 AAA 后点复制，B 的「内容」点粘贴立即显示 AAA（修复前 B 仍为空、退出重进任务后才显示）；复制后同类型针脚图标变粘贴、粘贴后恢复为复制"
+    },
+    {
+      "id": "144",
+      "title": "浮窗提示框按系统栏安全区夹取",
+      "points": [
+        "- 位置：`utils/DisplayUtil.java`（`getSafeArea`/`getSystemBarInsets`）、`utils/FloatPositionMath.java`（由 `ui/blueprint/picker/LogPositionMath.java` 迁入并扩展）、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`test/.../utils/FloatPositionMathTest.java`。",
+        "- `DisplayUtil` 新增安全区工具：API 30+ 用 `getMaximumWindowMetrics()` + `getInsetsIgnoringVisibility(statusBars|displayCutout|navigationBars)`，与 `getRealSize()` 同用整屏基准；API 30 以下回退 `status_bar_height`/`navigation_bar_height` 资源；系统栏边距按当前屏幕尺寸缓存。",
+        "- 对齐点换算迁到 `utils/FloatPositionMath`，新增 `safeBounds`/`clampAnchor`/`clampAnchorX/Y`：锚点 → 提示框左上角 → 夹进安全区 → 反算锚点，纯整数；提示框比安全区还大时贴安全区左/上边界。",
+        "- `ToastFloatView` 在 `OnPreDraw` 等「本次文本」布局完成后再夹取（复用 Toast 时旧宽高不参与计算，尺寸为 0 时下一帧重试），与选择器共用同一函数，夹取确实改变位置时打 debug 日志；`LogPositionPicker` 预览拖动边界从选择器窗口改为安全区，保存坐标与运行时落点一致。",
+        "- 本次只做局部（Toast + 位置选择器）；`FloatWindowHelper.getShowArea()` 的全局夹取不动，其它浮窗位置卡行为不变。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FloatPositionMathTest` 11 项：9 宫格对齐点、左上角↔绝对坐标往返、安全区计算、左/右/上/下越界、超尺寸提示框；原 `LogPositionMathTest` 迁入该文件）",
+      "device": "3 键/手势导航、刘海/挖孔、沉浸式、横屏、分屏下：LOG 提示框与位置选择器预览都不压状态栏/导航栏；选择器把提示框拖到最底，保存后运行任务落点与预览圆圈一致；复用 Toast 先短后长时，长文本完整可见；录制提示等 ToastFloatView 复用入口位置正常；其它浮窗默认位置与拖动保存不变"
+    },
+    {
+      "id": "145",
+      "title": "坐标针脚改为整屏比例保存",
+      "points": [
+        "- 位置：`bean/pin/pin_objects/pin_scale_able/PinPoint.java`、`PinPointMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/normal/LoggerAction.java`、`ui/blueprint/pin/PinView.java`、`ui/blueprint/pin_widget/PinWidget.java`、`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintView.java`、`test/.../PinPointTest.java`、`PinPointMathTest.java`。",
+        "- `PinPoint` 不再继承 `PinScaleAble`，内部由绝对像素 + 短边缩放改为整块屏幕比例：`getValue()` 按当前屏幕宽高解析像素、`setValue()` 反算比例，`getRatio()/setRatio()` 直接读写比例；`LoggerAction` 默认位置改用 `setRatio(0.5f, 0.8f)`，换设备/横竖屏/16:9/平板都由当前屏幕重新解析。",
+        "- 比例不做 [0,1] 夹取：`PointOffsetAction`、`CropImageAction` 偏移等仍可用负数/大于 1；屏幕宽高为 0 时保持原值/返回 (0,0) 防除零；`getValue()` 返回新对象，`sync`、`reset`、`cast`、`equals/hashCode`、JSON 往返按比例实现，删除无调用方的 `getValue(EAnchor)/setValue(EAnchor, Point)`。",
+        "- 旧任务不做迁移：`PinPoint(JsonObject)` 识别旧格式专有的 `screen` 字段后重置为 `(0,0)`，不做「>1 按当前屏幕归一化」的启发式。",
+        "- `PinWidgetPoint` 不再在 init 写回，输入/定位按钮都先 `pinBase.getValue()` 再逐轴写回，`updating` 标志抑制程序化 setText 递归；屏幕尺寸变化（`OnLayoutChange`）与 `BlueprintView.onConfigurationChanged` → `CardLayoutView.refreshPinView()` 两条路径刷新输入框，旋转后只改一轴不会写坏另一轴。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`PinPointTest` 10 项：比例读写、负/大于 1、副本、reset/sync、新旧 JSON、copy/newCopy、equals/hashCode；`PinPointMathTest` 6 项：比例换算、越界、零尺寸、往返误差 ≤1px）",
+      "device": "新 LOG 卡在 20:9、16:9、平板、横屏下默认位置都在当前屏幕约 80% 且不贴底；点位卡点击误差 ≤1px；旋转后输入框刷新，只改 X/Y 一轴另一轴不变；负偏移/超大偏移运算正确；旧 screen 格式点加载后为 (0,0)；复制粘贴、撤销/重做、任务代码 dump/apply、变量里存点、浮窗位置卡（手动执行/贴图/输入面板/列表选择/选择执行）默认值与拖动保存正常；连续编辑点位输入与打开含点卡的耗时无明显上升"
     }
   ]
 }
