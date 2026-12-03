@@ -14,8 +14,15 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
+import top.bogey.touch_tool.bean.action.start.StartAction;
+import top.bogey.touch_tool.bean.action.system.InvertSleepAction;
+import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -98,21 +105,61 @@ public class InvertSleepController implements SensorEventListener {
     }
 
     /**
-     * 校验功能归属：卡片最后一次开启它时记录了顶层任务 id；该任务被关闭或删除后，功能随之关闭。
-     * 旧版本没有归属信息（owner 为空）时同样关闭，避免功能在任务关了以后继续生效；下次卡片执行会重新绑定。
+     * 校验功能归属：卡片最后一次开启它时记录了顶层任务 id；该任务被关闭、删除，
+     * 或任务里的卡片被删掉/开关关闭/不再连接启用的开始卡时，功能随之关闭。
+     * 旧版本没有归属信息（owner 为空）时同样关闭，避免功能脱离任务继续生效；下次执行卡片会重新绑定。
      * 任务保存、删除与服务重新挂载时调用。
      */
     public static void validateOwner() {
         if (!SettingSaver.INVERT_SLEEP_ENABLED.get()) return;
         String ownerId = SettingSaver.INVERT_SLEEP_OWNER.get();
         Task owner = (ownerId == null || ownerId.isEmpty()) ? null : TaskSaver.getInstance().getTask(ownerId);
-        if (owner != null && owner.isEnable()) return;
+        if (owner != null && owner.isEnable() && hasActiveCard(owner)) return;
 
         SettingSaver.INVERT_SLEEP_ENABLED.set(false);
         SettingSaver.INVERT_SLEEP_OWNER.set("");
         InvertSleepController controller = instance;
         if (controller != null) controller.stopSensors();
-        AppLog.d(TAG, "归属任务已关闭或删除，停止倒立息屏");
+        AppLog.d(TAG, "归属任务已关闭或卡片已失效，停止倒立息屏");
+    }
+
+    // 任务里必须还有一张「开关打开 + 挂在启用的开始卡下」的卡片
+    private static boolean hasActiveCard(Task task) {
+        List<Action> cards = task.getActions(InvertSleepAction.class);
+        if (cards.isEmpty()) {
+            // 卡片可能在工作子任务里：子任务连线跨任务不易回溯，维持任务级校验
+            return hasSubtaskCard(task);
+        }
+        for (Action action : cards) {
+            InvertSleepAction card = (InvertSleepAction) action;
+            if (card.isCardEnabled() && linkedFromEnabledStart(card, task)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasSubtaskCard(Task task) {
+        for (Task sub : task.getTasks()) {
+            if (!sub.getActions(InvertSleepAction.class).isEmpty()) return true;
+            if (hasSubtaskCard(sub)) return true;
+        }
+        return false;
+    }
+
+    // 从卡片沿「执行」输入向上回溯：挂在启用的开始卡下才算生效
+    private static boolean linkedFromEnabledStart(Action action, Task task) {
+        Set<String> visited = new HashSet<>();
+        while (action != null && visited.add(action.getId())) {
+            if (action instanceof StartAction start) return start.isEnable();
+            if (action instanceof ExecuteAction execute) {
+                Pin from = execute.getInPin().getLinkedPin(task);
+                if (from == null) return false;
+                action = task.getAction(from.getOwnerId());
+                continue;
+            }
+            // 中间夹着条件/循环等非执行链动作，无法简单回溯，按已连接处理，避免误关
+            return true;
+        }
+        return false;
     }
 
     // 参数变更后调用：关闭就停监听；开启且亮屏就按新参数重建判定

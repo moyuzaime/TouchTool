@@ -42,6 +42,11 @@ public class InvertSleepAction extends ExecuteAction {
         reAddPins(enablePin, anglePin, dwellPin, scopePin);
     }
 
+    // 供控制器做归属校验：卡片保存的开关值（不等于运行期最终状态）
+    public boolean isCardEnabled() {
+        return enablePin.getValue(PinBoolean.class).getValue();
+    }
+
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         PinBoolean enableValue = getPinValue(runnable, enablePin);
