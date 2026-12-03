@@ -170,6 +170,7 @@ public class SettingSaver {
     public final static SettingSave<Integer> INVERT_SLEEP_ANGLE = new SettingSave<>(SettingKeys.INVERT_SLEEP_ANGLE);
     public final static SettingSave<Integer> INVERT_SLEEP_DWELL = new SettingSave<>(SettingKeys.INVERT_SLEEP_DWELL);
     public final static SettingSave<Boolean> INVERT_SLEEP_SCOPE = new SettingSave<>(SettingKeys.INVERT_SLEEP_SCOPE);
+    public final static SettingSave<String> INVERT_SLEEP_OWNER = new SettingSave<>(SettingKeys.INVERT_SLEEP_OWNER);
 
     public void init(Activity activity) {
         APP_HIDE_ACTIVITY_BACKGROUND.handle(activity);

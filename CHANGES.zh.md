@@ -1519,3 +1519,14 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest、SettingGuardTest、ActionContractTest）；真机确认设置页不再出现「防误触」、卡片仍在系统分组、连续两次亮屏日志都出现「开始亮屏快判」
 
 - 待真机验证：倒立息屏后在口袋/锁屏再次亮屏，仍倒立会再次息屏；把手机转正后正常使用；卡片开关置 false 后不再息屏
+
+## 152. 倒立息屏随归属任务关闭而停止
+
+- 现象：卡片开启倒立息屏后把任务关掉，功能仍继续生效——卡片写的是持久设置，与任务状态没有关联。
+- 修复：卡片开启时把顶层任务 id 写入 `INVERT_SLEEP_OWNER`；`TaskSaver` 保存/删除任务、服务重新挂载时调用 `InvertSleepController.validateOwner()`，归属任务被关闭或删除就把 `INVERT_SLEEP_ENABLED` 置 false 并停止监听。
+- 旧版本没有归属信息（owner 为空）时按同一规则关闭，避免升级后继续残留；下次执行卡片会重新绑定。
+- 卡片执行后的 `refresh` 也会校验归属，在被关闭的任务里手动跑卡片不会让功能常驻。
+
+- 验证：`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或删除，停止倒立息屏」，旧状态被清掉
+
+- 待真机验证：卡片开启后关闭任务，倒立不再息屏；重新执行卡片恢复；删除任务同样停止

@@ -1142,7 +1142,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/InvertSleepAction.java" target="_blank" rel="noopener noreferrer">InvertSleepAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/INVERT_SLEEP.png" alt="INVERT_SLEEP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：把「倒立息屏」功能的开关、翻转角度、去抖时长与生效范围写入功能设置（该功能唯一的配置入口，设置页已不再提供），并通知 <code>InvertSleepController</code> 按新参数重建判定。功能由无障碍服务托管：每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏（口袋中误亮屏同样处理）；无障碍未启用时卡片只保存设置，服务可用后自动生效。</li>
+<li><strong>用途</strong>：把「倒立息屏」功能的开关、翻转角度、去抖时长与生效范围写入功能设置（该功能唯一的配置入口，设置页已不再提供），并通知 <code>InvertSleepController</code> 按新参数重建判定。功能由无障碍服务托管：每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏（口袋中误亮屏同样处理）；无障碍未启用时卡片只保存设置，服务可用后自动生效。卡片会把功能归属到当前顶层任务，该任务被关闭或删除后功能自动关闭；要临时停用，把开关设为 false 再执行一次即可。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>

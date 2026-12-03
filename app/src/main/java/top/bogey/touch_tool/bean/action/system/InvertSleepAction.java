@@ -11,6 +11,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.InvertSleepController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
@@ -54,6 +55,11 @@ public class InvertSleepAction extends ExecuteAction {
         boolean scope = scopeValue.getValue();
 
         // 写入内部设置键：设置页已移除，卡片是该功能唯一的配置入口
+        // 归属任务用于「任务关闭/删除后自动关闭功能」：记录最后一次开启它的顶层任务
+        Task runningTask = runnable.getTask();
+        Task topTask = runningTask.getTopParent();
+        String ownerId = (topTask != null ? topTask : runningTask).getId();
+        SettingSaver.INVERT_SLEEP_OWNER.set(enable ? ownerId : "");
         SettingSaver.INVERT_SLEEP_ENABLED.set(enable);
         SettingSaver.INVERT_SLEEP_ANGLE.set(angle);
         SettingSaver.INVERT_SLEEP_DWELL.set(dwell);

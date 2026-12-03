@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.sensor.InvertDetector;
 
@@ -79,6 +81,8 @@ public class InvertSleepController implements SensorEventListener {
     public static void attach(MainAccessibilityService service) {
         if (service == null) return;
         detach();
+        // 归属任务已关闭/删除时不再启动；旧版本没有归属信息也在这里关掉，等下次卡片执行重新绑定
+        validateOwner();
         InvertSleepController controller = new InvertSleepController(service);
         instance = controller;
         if (SettingSaver.INVERT_SLEEP_ENABLED.get() && service.isEnabled() && isInteractive(service)) {
@@ -93,10 +97,30 @@ public class InvertSleepController implements SensorEventListener {
         if (controller != null) controller.release();
     }
 
-    // 设置项变更后调用：关闭就停监听；开启且亮屏就按新参数重建判定
+    /**
+     * 校验功能归属：卡片最后一次开启它时记录了顶层任务 id；该任务被关闭或删除后，功能随之关闭。
+     * 旧版本没有归属信息（owner 为空）时同样关闭，避免功能在任务关了以后继续生效；下次卡片执行会重新绑定。
+     * 任务保存、删除与服务重新挂载时调用。
+     */
+    public static void validateOwner() {
+        if (!SettingSaver.INVERT_SLEEP_ENABLED.get()) return;
+        String ownerId = SettingSaver.INVERT_SLEEP_OWNER.get();
+        Task owner = (ownerId == null || ownerId.isEmpty()) ? null : TaskSaver.getInstance().getTask(ownerId);
+        if (owner != null && owner.isEnable()) return;
+
+        SettingSaver.INVERT_SLEEP_ENABLED.set(false);
+        SettingSaver.INVERT_SLEEP_OWNER.set("");
+        InvertSleepController controller = instance;
+        if (controller != null) controller.stopSensors();
+        AppLog.d(TAG, "归属任务已关闭或删除，停止倒立息屏");
+    }
+
+    // 参数变更后调用：关闭就停监听；开启且亮屏就按新参数重建判定
     public static void refresh() {
         InvertSleepController controller = instance;
         if (controller == null) return;
+        // 卡片执行后也要校验归属：被关闭的任务里手动跑卡片不应让功能常驻
+        validateOwner();
         if (!SettingSaver.INVERT_SLEEP_ENABLED.get()) {
             controller.stopSensors();
             return;
