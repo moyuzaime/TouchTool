@@ -7,6 +7,11 @@
             android:exported="true"
             android:theme="@style/Theme.TouchTool.DayNight" />
 
+        <activity
+            android:name=".debug.ToastDebugActivity"
+            android:exported="true"
+            android:theme="@style/Theme.TouchTool.DayNight" />
+
         <service
             android:name=".debug.CardRenderService"
             android:enabled="true"

@@ -15,28 +15,40 @@ import top.bogey.touch_tool.bean.task.Variable;
  * 目前仅在展示类动作试点接入（钉屏、发送通知文本），全量放开到取值层前需真机试点回归。
  */
 public class MagicText {
-    private static final Pattern PATTERN = Pattern.compile("\\{([^{}]+)}");
+    // 懒加载 + 闭括号转义：Android 的 ICU 正则不接受未转义的 `}`，类初始化阶段抛异常会直接带崩使用它的卡片
+    private static Pattern pattern;
+
+    private static Pattern pattern() {
+        if (pattern == null) pattern = Pattern.compile("\\{([^{}]+)\\}");
+        return pattern;
+    }
 
     public static String resolve(Task context, String value) {
         if (value == null || value.isEmpty()) return value;
 
-        Matcher matcher = PATTERN.matcher(value);
-        StringBuffer buffer = new StringBuffer();
-        while (matcher.find()) {
-            String name = matcher.group(1).trim();
-            Variable variable = findVariable(context, name);
-            String replacement;
-            if (variable == null) {
-                AppLog.d("魔法文本", "未找到变量：" + name);
-                replacement = matcher.group(0);
-            } else {
-                PinObject saveValue = variable.getSaveValue();
-                replacement = saveValue == null ? "" : saveValue.toString();
+        try {
+            Matcher matcher = pattern().matcher(value);
+            StringBuffer buffer = new StringBuffer();
+            while (matcher.find()) {
+                String name = matcher.group(1).trim();
+                Variable variable = findVariable(context, name);
+                String replacement;
+                if (variable == null) {
+                    AppLog.d("魔法文本", "未找到变量：" + name);
+                    replacement = matcher.group(0);
+                } else {
+                    PinObject saveValue = variable.getSaveValue();
+                    replacement = saveValue == null ? "" : saveValue.toString();
+                }
+                matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
             }
-            matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
+            matcher.appendTail(buffer);
+            return buffer.toString();
+        } catch (Throwable e) {
+            // 替换失败不能带崩动作，按原文输出
+            AppLog.e("魔法文本", "变量替换失败，按原文输出", e);
+            return value;
         }
-        matcher.appendTail(buffer);
-        return buffer.toString();
     }
 
     // 先任务树上溯再下溯，最后全局变量
