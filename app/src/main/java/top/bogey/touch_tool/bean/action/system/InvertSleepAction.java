@@ -53,7 +53,7 @@ public class InvertSleepAction extends ExecuteAction {
         int dwell = Math.clamp(dwellValue.getIndex(), 0, DWELL_MAX_INDEX);
         boolean scope = scopeValue.getValue();
 
-        // 与设置页共用同一组设置键：卡片执行后设置页同步显示新值
+        // 写入内部设置键：设置页已移除，卡片是该功能唯一的配置入口
         SettingSaver.INVERT_SLEEP_ENABLED.set(enable);
         SettingSaver.INVERT_SLEEP_ANGLE.set(angle);
         SettingSaver.INVERT_SLEEP_DWELL.set(dwell);
@@ -61,17 +61,12 @@ public class InvertSleepAction extends ExecuteAction {
         // 控制器按新参数重建判定；服务未连接时这里直接返回，设置已落库
         InvertSleepController.refresh();
 
-        // 无障碍没连时功能不会运行，记一条日志方便排查（设置已经保存）
+        // 无障碍没连时功能不会运行，保留一条告警日志（正常执行不写任务日志）
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null || !service.isEnabled()) {
             runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_no_service));
         }
 
-        String dwellText = MainApplication.getInstance().getResources().getStringArray(R.array.invert_sleep_dwell)[dwell];
-        String scopeText = MainApplication.getInstance().getString(scope ? R.string.invert_sleep_scope_on : R.string.invert_sleep_scope_off);
-        runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_applied,
-                MainApplication.getInstance().getString(enable ? R.string.invert_sleep_action_on : R.string.invert_sleep_action_off),
-                ANGLE_DEGREES[angle], dwellText, scopeText));
         executeNext(runnable, outPin);
     }
 }
