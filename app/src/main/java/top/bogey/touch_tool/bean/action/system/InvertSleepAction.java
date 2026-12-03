@@ -78,14 +78,6 @@ public class InvertSleepAction extends ExecuteAction {
             runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_no_service));
         }
 
-        String dwellText = MainApplication.getInstance().getResources().getStringArray(R.array.invert_sleep_dwell)[dwell];
-        String scopeText = MainApplication.getInstance().getString(scope ? R.string.invert_sleep_scope_on : R.string.invert_sleep_scope_off);
-        // refresh 里的归属校验可能把开关关掉，按最终生效状态写日志
-        boolean applied = SettingSaver.INVERT_SLEEP_ENABLED.get();
-        runnable.addLog(MainApplication.getInstance().getString(R.string.invert_sleep_action_applied,
-                MainApplication.getInstance().getString(applied ? R.string.invert_sleep_action_on : R.string.invert_sleep_action_off),
-                ANGLE_DEGREES[angle], dwellText, scopeText));
-
         executeNext(runnable, outPin);
     }
 }

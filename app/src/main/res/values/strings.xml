@@ -408,10 +408,6 @@
     <string name="app_setting_clean_cache_desc">点击清理任务日志、分享任务、分享文件产生的缓存。\n当前: %s</string>
     <string name="app_setting_clean_cache_button_text">清理</string>
 
-    <!-- 倒立息屏卡片日志：生效范围 -->
-    <string name="invert_sleep_scope_on">仅桌面/锁屏</string>
-    <string name="invert_sleep_scope_off">全局</string>
-
     <string name="developer_setting">系统辅助</string>
     <string name="developer_setting_show_touches">显示点按操作反馈</string>
     <string name="developer_setting_show_touches_desc">显示点按操作的视觉反馈（系统「开发者选项」里的开关）</string>
