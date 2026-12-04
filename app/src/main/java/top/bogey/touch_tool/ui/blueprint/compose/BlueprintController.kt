@@ -2,6 +2,9 @@ package top.bogey.touch_tool.ui.blueprint.compose
 
 import android.graphics.Point
 import android.graphics.RectF
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.pin.Pin
@@ -35,6 +38,11 @@ class BlueprintController(
     private val undo: ComposeUndoManager,
 ) : TaskSaveListener, VariableSaveListener {
 
+    // 页面内复制缓冲：存 newCopy 出来的动作（已断外部连线），粘贴时再 newCopy 取新 id
+    private var clipboard: List<Action> = emptyList()
+    var clipboardSize by mutableStateOf(0)
+        private set
+
     var task: Task? = null
         private set
 
@@ -62,6 +70,8 @@ class BlueprintController(
         state.selection = emptySet()
         state.cardMenuActionId = null
         state.pinMenuKey = null
+        clipboard = emptyList()
+        clipboardSize = 0
         state.clearLayout()
         state.syncPositions(task)
         state.revision++
@@ -235,6 +245,52 @@ class BlueprintController(
         record(AddActionsCommand(t, copies, "复制卡片"))
         state.selection = copies.map { it.id }.toSet()
         bump(save = true)
+    }
+
+    // 复制选中卡到页面内剪贴板；只保动作/值，不保原卡外部连线
+    fun copySelection(): Int {
+        val t = task ?: return 0
+        val selected = t.getActions().filter { it.id in state.selection }
+        if (selected.isEmpty()) return 0
+        clipboard = selected.map { it.newCopy() }
+        clipboardSize = clipboard.size
+        return clipboardSize
+    }
+
+    // 粘贴到视口中心：整组按包围盒居中，一条 AddActions 命令撤销
+    fun pasteClipboard(gridPx: Float, density: Float): Int {
+        val t = task ?: return 0
+        if (clipboard.isEmpty()) return 0
+        val viewport = state.viewport
+        if (viewport.width <= 0 || viewport.height <= 0) return 0
+        val copies = clipboard.map { it.newCopy() }
+        var left = Float.MAX_VALUE
+        var top = Float.MAX_VALUE
+        var right = -Float.MAX_VALUE
+        var bottom = -Float.MAX_VALUE
+        for (copy in copies) {
+            val size = CardGeometry.estimateSize(t, copy, density)
+            val x = copy.pos.x * gridPx
+            val y = copy.pos.y * gridPx
+            left = minOf(left, x)
+            top = minOf(top, y)
+            right = maxOf(right, x + size.width)
+            bottom = maxOf(bottom, y + size.height)
+        }
+        val center = state.camera.screenToContent(
+            Offset(viewport.width / 2f, viewport.height / 2f)
+        )
+        val dx = ((center.x - (right - left) / 2f - left) / gridPx).roundToInt()
+        val dy = ((center.y - (bottom - top) / 2f - top) / gridPx).roundToInt()
+        for (copy in copies) {
+            copy.getPos().offset(dx, dy)
+            t.addAction(copy)
+        }
+        state.syncPositions(t)
+        record(AddActionsCommand(t, copies, "粘贴卡片"))
+        state.selection = copies.map { it.id }.toSet()
+        bump(save = true)
+        return copies.size
     }
 
     // ===== 拖动 =====

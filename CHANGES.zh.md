@@ -1553,7 +1553,8 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 边缘自动滚动：拖卡/连线/框选时指针进入 56dp 边缘带，`withFrameNanos` 按 360dp/s 平移相机；拖卡反向补 pending 保持跟手，连线每帧重算目标，框选更新 currentContent；方向系数抽成 `util/EdgeScroll.kt` 并有 JVM 单测。
 - 签名：新增 `keystore/keystore.properties`（不入库）与 `newSigning` signingConfig，debug/release 均使用新签名；从旧签名应用升级需先卸载（签名不匹配）。
 - 阶段边界：搜索、截图导出、动态针脚排序、内联 BasicTextField、任务代码入口属文档阶段 3–4，本次未实现；日期/时间/周期针脚暂时只读，复杂列表/变量/节点等编辑保留摘要行；粘贴与双击缩放/适配待补。
+- 复制/粘贴：顶栏「更多」提供「复制选中(n)」→页面内剪贴板→「粘贴(n)」按包围盒居中到视口；一次粘贴一条 AddActionsCommand，撤销整组移除；剪贴板按页面隔离，组内连线不重建。
 
-- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移、缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关；新签名 APK 已安装到设备（旧签名需卸载）。
+- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移、缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销。
 
-- 待真机验证：LinkTest 任务验证手动执行→延时的执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、长按空白框选三张卡、多选拖动与一次撤销全部回位均已验证；边缘自动滚动方向系数有单测，但 adb 长按拖拽会误触卡片菜单，需人工回归；粘贴/双指缩放/搜索/截图导出仍待回归。
+- 待真机验证：LinkTest 任务验证手动执行→延时的执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、复制选中→粘贴→撤销、长按空白框选三张卡、多选拖动与一次撤销全部回位均已验证；边缘自动滚动方向系数有单测，但 adb 长按拖拽会误触卡片菜单，需人工回归；双指缩放/跨任务粘贴/搜索/截图导出仍待回归。

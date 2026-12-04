@@ -363,6 +363,28 @@ private fun BlueprintTopBar(
                         controller.save()
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text("复制选中（${state.selection.size}）") },
+                    enabled = state.selection.isNotEmpty(),
+                    onClick = {
+                        moreMenu = false
+                        val count = controller.copySelection()
+                        if (count > 0) {
+                            Toast.makeText(context, "已复制 $count 张卡片", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("粘贴（${controller.clipboardSize}）") },
+                    enabled = controller.clipboardSize > 0,
+                    onClick = {
+                        moreMenu = false
+                        val count = controller.pasteClipboard(gridPx, density.density)
+                        if (count > 0) {
+                            Toast.makeText(context, "已粘贴 $count 张卡片", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
             }
         }
     }
