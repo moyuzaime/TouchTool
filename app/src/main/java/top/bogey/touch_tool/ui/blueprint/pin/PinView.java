@@ -98,6 +98,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     protected void init() {
+        invalidateSlotBase();           // 槽位控件重建后坐标缓存作废
         ViewGroup slotBox = getSlotBox();
         if (slotBox != null) {
             slotBox.removeAllViews();
@@ -267,6 +268,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     public abstract Button getCopyAndPasteButton();
 
     public void refreshPin() {
+        invalidateSlotBase();           // 值控件可能换了尺寸，槽位坐标重新取一次
         if (slotView != null) slotView.setLinked(pin.isLinked());
 
         TextView textView = getTitleView();
@@ -369,24 +371,54 @@ public abstract class PinView extends FrameLayout implements PinListener {
         }
     }
 
+    // 槽位相对卡片的「布局坐标」缓存：父链回溯 + 宽高换算只在布局变化后做一次，
+    // 平移/缩放每帧只做乘法（此前每条连线每帧要 2~4 次 getLocationRelativeToView）
+    private float slotBaseX, slotBaseY;
+    private boolean slotBaseValid = false;
+
+    public void invalidateSlotBase() {
+        slotBaseValid = false;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // 卡片内换行、改宽、重排都会走到这里，坐标缓存随之失效
+        slotBaseValid = false;
+    }
+
     public PointF getSlotPosInLayout(float scale) {
+        return getSlotPosInLayout(scale, new PointF());
+    }
+
+    // 复用调用方传入的 PointF，画布每帧批量算端点时不再逐条 new
+    public PointF getSlotPosInLayout(float scale, PointF out) {
+        if (!slotBaseValid) computeSlotBase();
+        out.set(slotBaseX * scale + card.getX(), slotBaseY * scale + card.getY());
+        return out;
+    }
+
+    private void computeSlotBase() {
         View view = getSlotBox();
-        PointF pos = DisplayUtil.getLocationRelativeToView(view, card);
-        pos.x *= scale;
-        pos.y *= scale;
-        if (pin.isVertical()) {
-            pos.x += view.getWidth() * scale / 2;
-            if (pin.isOut()) {
-                pos.y += view.getHeight() * scale;
-            }
-        } else {
-            pos.y += view.getHeight() * scale / 2;
-            if (pin.isOut()) {
-                pos.x += view.getWidth() * scale;
-            }
+        if (view == null) {
+            slotBaseX = 0;
+            slotBaseY = 0;
+            slotBaseValid = true;
+            return;
         }
-        pos.offset(card.getX(), card.getY());
-        return pos;
+        PointF pos = DisplayUtil.getLocationRelativeToView(view, card);
+        float x = pos.x;
+        float y = pos.y;
+        if (pin.isVertical()) {
+            x += view.getWidth() / 2f;
+            if (pin.isOut()) y += view.getHeight();
+        } else {
+            y += view.getHeight() / 2f;
+            if (pin.isOut()) x += view.getWidth();
+        }
+        slotBaseX = x;
+        slotBaseY = y;
+        slotBaseValid = true;
     }
 
     public ActionCard getCard() {

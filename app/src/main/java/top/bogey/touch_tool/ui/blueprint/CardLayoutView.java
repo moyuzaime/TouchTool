@@ -113,6 +113,19 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private static final long LONG_TOUCH_TIME = 300L;
 
+    // 单条连线的路径缓存：端点坐标与网格尺寸全部一致才算命中
+    private static final class LinkPathEntry {
+        Path path;
+        float x1, y1, x2, y2, grid;
+    }
+
+    // 单条连线的渐变缓存：端点坐标与两端颜色一致才算命中
+    private static final class LinkShaderEntry {
+        Shader shader;
+        float x1, y1, x2, y2;
+        int startColor, endColor;
+    }
+
     public interface OnScaleChangedListener {
         void onScaleChanged(float scale);
     }
@@ -202,14 +215,29 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private boolean cameraTransient = false;
     private float cameraBaseOffsetX, cameraBaseOffsetY;     // 临时态起点，画布平移量 = 当前偏移 - 基线
     private ValueAnimator offsetAnimator;                   // 当前平移动画，用于打断上一次
-    // 连线几何代际：卡片坐标或缩放一变就 ++，缓存 key 带代际，即使漏清也拿不到过期路径
-    private int linkGeneration = 0;
-    private final Map<String, Path> linkPathCache = new HashMap<>();   // 临时态期间连线路径不变，缓存复用
-    private final Map<String, Shader> linkShaderCache = new HashMap<>();   // 临时态期间混合色针脚的渐变也复用
+    // 连线缓存：条目自带端点坐标，命中时校验坐标而不是靠「代际」整表失效——
+    // 平移时坐标不变（缓存命中），提交/编辑后坐标变了自然重建（对应 APK 的 row.linkPaths 做法）
+    private final Map<String, LinkPathEntry> linkPathCache = new HashMap<>();
+    private final Map<String, LinkShaderEntry> linkShaderCache = new HashMap<>();
+    private static final int LINK_CACHE_LIMIT = 1024;       // 超过上限整表清空，避免长时间编辑后无限增长
     private final RectF hotCardArea = new RectF();          // 平移路径复用，避免每卡每帧 new RectF
     private final RectF hotWindowArea = new RectF();
     private CornerPathEffect linkCornerEffect;               // 连线圆角缓存，随缩放重建
     private float linkCornerEffectGridSize = -1;
+
+    // 画线时的复用对象：每条连线不再各 new 两个 PointF
+    private final PointF linkStartPoint = new PointF();
+    private final PointF linkEndPoint = new PointF();
+    private final RectF linkVisibleBounds = new RectF();
+    // 选中连线的滤镜/虚线只随缩放和主题变，缓存后不再每帧 new
+    private LightingColorFilter selectedLinkFilter;
+    private ComposePathEffect selectedLinkDashEffect;
+    private float selectedLinkDashGrid = -1;
+
+    // 网格线批量绘制用的缓冲：thin/big/center 三档各一组 float[]
+    private float[] gridThinLines = new float[0];
+    private float[] gridBigLines = new float[0];
+    private float[] gridCenterLines = new float[0];
 
     private boolean editable = true;
 
@@ -1041,7 +1069,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         scale = layoutInfo.getScale();
         // 切任务时相机重新起算：临时态与连线缓存都属于上一个场景
         cameraTransient = false;
-        linkGeneration++;
         linkPathCache.clear();
         linkShaderCache.clear();
         dragStartPositions = null;
@@ -1407,7 +1434,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
         card.updateCardPos(pos.x * g + offsetX, pos.y * g + offsetY);
-        invalidateLinkCache();          // 卡片坐标变了，连线路径按代际失效
         card.setNeedDraw(visible);
     }
 
@@ -1434,7 +1460,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void commitCameraTransient() {
         if (!cameraTransient) return;
         cameraTransient = false;
-        linkGeneration++;
         linkPathCache.clear();
         linkShaderCache.clear();
         setCardsShadowEnabled(true);    // 松手恢复阴影
@@ -1450,11 +1475,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         offsetAnimator.removeAllUpdateListeners();
         offsetAnimator.cancel();
         offsetAnimator = null;
-    }
-
-    // 连线路径的几何（卡片坐标 + 缩放）变了就换一代：缓存 key 带代际，漏调 clear 也拿不到过期路径
-    private void invalidateLinkCache() {
-        linkGeneration++;
     }
 
     // 边缘自动滚动的卡片更新合并到下一帧：高刷屏一次手势能产生上百个 MOVE 事件，
@@ -2281,6 +2301,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     /**
      * 绘制背景网格
+     * <p>
+     * 线按「中心线 / 10 格粗线 / 细线」分成三组 float[]，各一次 drawLines 提交，
+     * 不再逐条 drawLine（缩到很小时逐条画会有几百次调用）。
+     * 屏幕间距不足 4dp 时按 10 倍逐级降采样，避免 0.2 倍缩放时线密到糊成一片。
      *
      * @param canvas   画布
      * @param startX   绝对起始位置
@@ -2288,43 +2312,72 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
      * @param gridSize 网格大小
      */
     private void drawBackground(Canvas canvas, float startX, float startY, float gridSize) {
-        canvas.save();
-        float offsetX = startX % gridSize;
-        float offsetY = startY % gridSize;
-        canvas.translate(offsetX, offsetY);
+        // LOD：屏幕上一格的像素小于 4dp 就放大步长，保持视觉密度而不是无限加密
+        float step = gridSize;
+        if (step <= 0f) return;                  // 缩放值异常（如存档里 scale=0）时不画，避免除零/死循环
+        float minStep = DisplayUtil.dp2px(getContext(), 4f);
+        while (step < minStep) step *= 10f;
 
-        startX = startX - offsetX;
-        startY = startY - offsetY;
+        if (step <= 0f) return;
 
-        float row = canvas.getHeight() / gridSize;
-        float col = canvas.getWidth() / gridSize;
+        // 线按世界坐标索引 n 生成：屏幕位置 = 画布偏移 + n * 步长。
+        // n == 0 是内容原点（粗 5px），n % 10 == 0 是十格粗线；分组锚在世界坐标上，
+        // 平移时不会像「相对首个可见线分组」那样每跨一格就整体抖一格。
+        long colFrom = (long) Math.floor((0 - startX) / step) - 1;
+        long colTo = (long) Math.ceil((canvas.getWidth() - startX) / step) + 1;
+        long rowFrom = (long) Math.floor((0 - startY) / step) - 1;
+        long rowTo = (long) Math.ceil((canvas.getHeight() - startY) / step) + 1;
 
-        float bigGridSize = gridSize * 10;
-        for (int i = 0; i < row; i++) {
-            float y = i * gridSize;
-            if (startY == y) {
-                gridPaint.setStrokeWidth(5);
-            } else {
-                float offset = Math.abs((startY - y) % bigGridSize);
-                boolean isBig = offset < 1 || offset > bigGridSize - 1;
-                gridPaint.setStrokeWidth(isBig ? 2 : 0.5f);
-            }
-            canvas.drawLine(-gridSize, y, canvas.getWidth() + gridSize, y, gridPaint);
+        int capacity = (int) Math.max(colTo - colFrom + 1, rowTo - rowFrom + 1) * 4;
+        if (gridThinLines.length < capacity) {
+            gridThinLines = new float[capacity];
+            gridBigLines = new float[capacity];
+            gridCenterLines = new float[capacity];
         }
 
-        for (int i = 0; i < col; i++) {
-            float x = i * gridSize;
-            if (startX == x) {
-                gridPaint.setStrokeWidth(5);
+        int thin = 0, big = 0, center = 0;
+        for (long n = rowFrom; n <= rowTo; n++) {
+            float y = startY + n * step;
+            if (n == 0) {
+                center = putGridLine(gridCenterLines, center, -step, y, canvas.getWidth() + step, y);
+            } else if (n % 10 == 0) {
+                big = putGridLine(gridBigLines, big, -step, y, canvas.getWidth() + step, y);
             } else {
-                float offset = Math.abs((startX - x) % bigGridSize);
-                boolean isBig = offset < 1 || offset > bigGridSize - 1;
-                gridPaint.setStrokeWidth(isBig ? 2 : 0.5f);
+                thin = putGridLine(gridThinLines, thin, -step, y, canvas.getWidth() + step, y);
             }
-            canvas.drawLine(x, -gridSize, x, canvas.getHeight() + gridSize, gridPaint);
+        }
+        for (long n = colFrom; n <= colTo; n++) {
+            float x = startX + n * step;
+            if (n == 0) {
+                center = putGridLine(gridCenterLines, center, x, -step, x, canvas.getHeight() + step);
+            } else if (n % 10 == 0) {
+                big = putGridLine(gridBigLines, big, x, -step, x, canvas.getHeight() + step);
+            } else {
+                thin = putGridLine(gridThinLines, thin, x, -step, x, canvas.getHeight() + step);
+            }
         }
 
-        canvas.restore();
+        if (thin > 0) {
+            gridPaint.setStrokeWidth(0.5f);
+            canvas.drawLines(gridThinLines, 0, thin, gridPaint);
+        }
+        if (big > 0) {
+            gridPaint.setStrokeWidth(2);
+            canvas.drawLines(gridBigLines, 0, big, gridPaint);
+        }
+        if (center > 0) {
+            gridPaint.setStrokeWidth(5);
+            canvas.drawLines(gridCenterLines, 0, center, gridPaint);
+        }
+    }
+
+    // 往网格缓冲里追加一条线段，返回新的写入位置
+    private static int putGridLine(float[] array, int offset, float x1, float y1, float x2, float y2) {
+        array[offset] = x1;
+        array[offset + 1] = y1;
+        array[offset + 2] = x2;
+        array[offset + 3] = y2;
+        return offset + 4;
     }
 
     @Override
@@ -2351,8 +2404,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         // 所有卡片的连线，不包括选中的卡，因为选中的卡的连线要置顶
         cards.values().forEach(card -> {
             if (selectedCards.contains(card)) return;
-            if (!card.isNeedDraw()) return;   // 视口外卡片不画连线：离屏连线在屏幕外叠加会形成大片黑色网格
-
             Action action = card.getAction();
             action.getPins().forEach(pin -> {
                 // 输出针脚才需要画线
@@ -2364,31 +2415,32 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     ActionCard actionCard = cards.get(value);
 
                     if (actionCard == null) return;
-                    if (!actionCard.isNeedDraw()) return;   // 对端也在视口外，跳过
-
                     if (selectedCards.contains(actionCard)) return;
 
                     PinView pinView = actionCard.getPinView(key);
                     if (pinView == null) return;
 
+                    // 逐连线裁剪：两端卡片都在屏外、但连线横穿屏幕时仍要画（旧实现按卡片可见性整条丢弃）
+                    PointF startPoint = cardPinView.getSlotPosInLayout(scale, linkStartPoint);
+                    PointF endPoint = pinView.getSlotPosInLayout(scale, linkEndPoint);
+                    if (!isLinkVisible(startPoint, endPoint, panDx, panDy)) return;
+
                     if (pinView.getPin().isSameClass(pin)) {
                         linkPaint.setShader(null);
                         linkPaint.setColor(pinView.getPinColor());
                     } else {
-                        PointF startPoint = cardPinView.getSlotPosInLayout(scale);
-                        PointF endPoint = pinView.getSlotPosInLayout(scale);
                         int c1 = cardPinView.getPinColor(), c2 = pinView.getPinColor();
                         linkPaint.setShader(cachedLinkShader(cardPinView.getPin().getId() + "|" + pinView.getPin().getId() + "|" + c1 + "|" + c2, startPoint, endPoint, c1, c2));
                         linkPaint.setColor(Color.WHITE);
                     }
 
-                    canvas.drawPath(cachedLinkPath(cardPinView, pinView), linkPaint);
+                    canvas.drawPath(cachedLinkPath(cardPinView, pinView, startPoint, endPoint), linkPaint);
                 });
             });
         });
 
         linkPaint.setStrokeWidth(gridSize / 2);
-        linkPaint.setColorFilter(new LightingColorFilter(getResources().getColor(R.color.SelectedPinMul, null), getResources().getColor(R.color.SelectedPinAdd, null)));
+        linkPaint.setColorFilter(selectedLinkFilter());
         // 选中的卡片
         selectedCards.forEach(card -> {
             Action action = card.getAction();
@@ -2400,10 +2452,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     ActionCard actionCard = cards.get(value);
 
                     if (actionCard == null) return;
-                    if (!actionCard.isNeedDraw()) return;   // 对端在视口外，跳过
 
                     PinView pinView = actionCard.getPinView(key);
                     if (pinView == null) return;
+
+                    PointF startPoint = cardPinView.getSlotPosInLayout(scale, linkStartPoint);
+                    PointF endPoint = pinView.getSlotPosInLayout(scale, linkEndPoint);
+                    if (!isLinkVisible(startPoint, endPoint, panDx, panDy)) return;
 
                     linkPaint.setColor(pinView.getPinColor());
 
@@ -2411,17 +2466,15 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                         linkPaint.setShader(null);
                         linkPaint.setColor(pinView.getPinColor());
                     } else {
-                        PointF startPoint = cardPinView.getSlotPosInLayout(scale);
-                        PointF endPoint = pinView.getSlotPosInLayout(scale);
                         int c1 = cardPinView.getPinColor(), c2 = pinView.getPinColor();
                         linkPaint.setShader(cachedLinkShader(cardPinView.getPin().getId() + "|" + pinView.getPin().getId() + "|" + c1 + "|" + c2, startPoint, endPoint, c1, c2));
                         linkPaint.setColor(Color.WHITE);
                     }
 
                     if (pinView.getPin().isOut()) {
-                        canvas.drawPath(cachedLinkPath(pinView, cardPinView), linkPaint);
+                        canvas.drawPath(cachedLinkPath(pinView, cardPinView, endPoint, startPoint), linkPaint);
                     } else {
-                        canvas.drawPath(cachedLinkPath(cardPinView, pinView), linkPaint);
+                        canvas.drawPath(cachedLinkPath(cardPinView, pinView, startPoint, endPoint), linkPaint);
                     }
                 });
             });
@@ -2470,8 +2523,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         // 框选
         if (touchState == TouchState.TOUCH_SELECT_AREA || !selectedCards.isEmpty()) {
-            DashPathEffect dashPathEffect = new DashPathEffect(new float[]{gridSize, gridSize}, 0);
-            linkPaint.setPathEffect(new ComposePathEffect(linkCornerEffect, dashPathEffect));
+            linkPaint.setPathEffect(selectedLinkDashEffect(gridSize));
             linkPaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorPrimaryVariant));
             RectF area = new RectF();
             if (touchState == TouchState.TOUCH_SELECT_AREA) {
@@ -2498,30 +2550,82 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return CardLayoutHelper.calculateLinkPath(getScaleGridSize(), startPoint, endPoint, start.getPin().isVertical());
     }
 
-    // 临时态期间卡片位置不变、连线几何也就不变，直接复用缓存；非临时态仍按实时计算，避免缓存失效漏刷
-    private Path cachedLinkPath(PinView start, PinView end) {
-        if (!cameraTransient) return calculateLinkPath(start, end);
-        String key = linkGeneration + "|" + start.getPin().getId() + "|" + end.getPin().getId();
-        Path path = linkPathCache.get(key);
-        if (path == null) {
-            path = calculateLinkPath(start, end);
-            linkPathCache.put(key, path);
+    // 连线路径缓存：端点坐标 + 网格尺寸全部一致才复用，否则就地重建。
+    // 坐标本身就是版本：平移时端点不变（命中），提交/编辑后端点变了自然重建，不再需要全局代际失效。
+    private Path cachedLinkPath(PinView start, PinView end, PointF startPoint, PointF endPoint) {
+        String key = start.getPin().getId() + "|" + end.getPin().getId();
+        float grid = getScaleGridSize();
+        LinkPathEntry entry = linkPathCache.get(key);
+        if (entry != null && entry.grid == grid
+                && entry.x1 == startPoint.x && entry.y1 == startPoint.y
+                && entry.x2 == endPoint.x && entry.y2 == endPoint.y) {
+            return entry.path;
         }
-        return path;
+        if (entry == null) {
+            entry = new LinkPathEntry();
+            linkPathCache.put(key, entry);
+        }
+        entry.path = CardLayoutHelper.calculateLinkPath(grid, startPoint, endPoint, start.getPin().isVertical());
+        entry.x1 = startPoint.x;
+        entry.y1 = startPoint.y;
+        entry.x2 = endPoint.x;
+        entry.y2 = endPoint.y;
+        entry.grid = grid;
+        if (linkPathCache.size() > LINK_CACHE_LIMIT) linkPathCache.clear();
+        return entry.path;
     }
 
-    // 混合色针脚的渐变：临时态期间端点固定，按「代际 + 两端 pinId + 两端颜色」缓存；非临时态照旧新建
+    // 混合色针脚的渐变：同样按端点坐标 + 两端颜色命中，避免每帧 new LinearGradient
     private Shader cachedLinkShader(String key, PointF start, PointF end, int startColor, int endColor) {
-        if (!cameraTransient) {
-            return new LinearGradient(start.x, start.y, end.x, end.y, startColor, endColor, Shader.TileMode.CLAMP);
+        LinkShaderEntry entry = linkShaderCache.get(key);
+        if (entry != null && entry.startColor == startColor && entry.endColor == endColor
+                && entry.x1 == start.x && entry.y1 == start.y
+                && entry.x2 == end.x && entry.y2 == end.y) {
+            return entry.shader;
         }
-        String cacheKey = linkGeneration + "|" + key;
-        Shader shader = linkShaderCache.get(cacheKey);
-        if (shader == null) {
-            shader = new LinearGradient(start.x, start.y, end.x, end.y, startColor, endColor, Shader.TileMode.CLAMP);
-            linkShaderCache.put(cacheKey, shader);
+        if (entry == null) {
+            entry = new LinkShaderEntry();
+            linkShaderCache.put(key, entry);
         }
-        return shader;
+        entry.shader = new LinearGradient(start.x, start.y, end.x, end.y, startColor, endColor, Shader.TileMode.CLAMP);
+        entry.x1 = start.x;
+        entry.y1 = start.y;
+        entry.x2 = end.x;
+        entry.y2 = end.y;
+        entry.startColor = startColor;
+        entry.endColor = endColor;
+        if (linkShaderCache.size() > LINK_CACHE_LIMIT) linkShaderCache.clear();
+        return entry.shader;
+    }
+
+    // 逐连线裁剪：外扩两格再和屏幕相交，避免「两端卡片都在屏外 → 连线整条消失」
+    private boolean isLinkVisible(PointF start, PointF end, float panX, float panY) {
+        float pad = getScaleGridSize() * 2f;
+        linkVisibleBounds.set(Math.min(start.x, end.x) - pad, Math.min(start.y, end.y) - pad,
+                Math.max(start.x, end.x) + pad, Math.max(start.y, end.y) + pad);
+        linkVisibleBounds.offset(panX, panY);
+        return linkVisibleBounds.right >= 0 && linkVisibleBounds.bottom >= 0
+                && linkVisibleBounds.left <= getWidth() && linkVisibleBounds.top <= getHeight();
+    }
+
+    // 选中连线的滤镜只建一次（颜色是固定资源；主题切换会重建 View）
+    private LightingColorFilter selectedLinkFilter() {
+        if (selectedLinkFilter == null) {
+            selectedLinkFilter = new LightingColorFilter(
+                    getResources().getColor(R.color.SelectedPinMul, null),
+                    getResources().getColor(R.color.SelectedPinAdd, null));
+        }
+        return selectedLinkFilter;
+    }
+
+    // 框选虚线随缩放变化，按网格尺寸缓存组合效果器
+    private ComposePathEffect selectedLinkDashEffect(float gridSize) {
+        if (selectedLinkDashEffect == null || selectedLinkDashGrid != gridSize) {
+            selectedLinkDashGrid = gridSize;
+            selectedLinkDashEffect = new ComposePathEffect(linkCornerEffect,
+                    new DashPathEffect(new float[]{gridSize, gridSize}, 0));
+        }
+        return selectedLinkDashEffect;
     }
 
     // 平移期间关闭可见卡片的硬件阴影，松手恢复；离屏卡本来就是透明且不绘制，直接跳过
