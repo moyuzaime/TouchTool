@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -60,6 +61,23 @@ fun OverlayLayer(
                     size = Size(size.width + gridPx * 2, size.height + gridPx * 2),
                     style = Stroke(width = 1.5f, pathEffect = dash),
                 )
+            }
+
+            // 搜索命中卡片的高亮框
+            val searchHit = state.search.current
+            if (searchHit != null) {
+                val action = task.getAction(searchHit.actionId)
+                if (action != null) {
+                    val size = state.cardSizes[action.id]
+                        ?: CardGeometry.estimateSize(task, action, density)
+                    val pos = state.positionOf(action)
+                    drawRect(
+                        color = Color(0xFFFFB300),
+                        topLeft = Offset(pos.x * gridPx, pos.y * gridPx),
+                        size = Size(size.width.toFloat(), size.height.toFloat()),
+                        style = Stroke(width = 3f, pathEffect = dash),
+                    )
+                }
             }
 
             // 框选

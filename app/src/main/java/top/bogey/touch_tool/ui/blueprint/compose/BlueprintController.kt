@@ -293,6 +293,81 @@ class BlueprintController(
         return copies.size
     }
 
+    // ===== 搜索/定位 =====
+
+    fun openSearch() {
+        state.search = SearchState(active = true)
+    }
+
+    fun closeSearch() {
+        state.search = SearchState()
+    }
+
+    fun updateSearch(query: String) {
+        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query)
+        state.search = state.search.copy(
+            query = query,
+            hits = hits,
+            index = 0,
+            resultsVisible = hits.isNotEmpty(),
+        )
+    }
+
+    fun showSearchResults() {
+        if (state.search.hits.isEmpty()) return
+        state.search = state.search.copy(resultsVisible = true)
+    }
+
+    fun selectSearchHit(index: Int) {
+        val search = state.search
+        val hit = search.hits.getOrNull(index) ?: return
+        state.search = search.copy(index = index, resultsVisible = false)
+        state.selection = setOf(hit.actionId)
+        focusAction(hit.actionId)
+    }
+
+    fun stepSearch(delta: Int) {
+        val search = state.search
+        if (search.hits.isEmpty()) return
+        selectSearchHit((search.index + delta).coerceIn(0, search.hits.lastIndex))
+    }
+
+    fun focusAction(actionId: String) {
+        state.focusActionId = actionId
+        state.focusToken++
+    }
+
+    private fun collectSearchHits(query: String): List<SearchHit> {
+        val t = task ?: return emptyList()
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val result = ArrayList<SearchHit>()
+        for (action in t.getActions()) {
+            if (action == null) continue
+            val actionTitle = action.title.orEmpty()
+            val desc = action.description.orEmpty()
+            if (actionTitle.contains(q, true) || desc.contains(q, true)) {
+                result.add(SearchHit(action.id, null, actionTitle, desc))
+            }
+            for (pin in action.getPins()) {
+                val pinTitle = pin.title.orEmpty()
+                val value = pin.pinValue()?.toString().orEmpty().take(120)
+                if (pinTitle.contains(q, true) || value.contains(q, true)) {
+                    result.add(
+                        SearchHit(
+                            actionId = action.id,
+                            pinId = pin.id,
+                            title = "$actionTitle · $pinTitle",
+                            detail = value,
+                        )
+                    )
+                }
+            }
+            if (result.size >= 300) break
+        }
+        return result
+    }
+
     // ===== 拖动 =====
 
     fun beginDrag(actionIds: Set<String>, actionList: List<Action>) {

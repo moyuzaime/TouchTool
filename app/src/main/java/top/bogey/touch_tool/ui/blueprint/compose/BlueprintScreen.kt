@@ -1,7 +1,11 @@
 package top.bogey.touch_tool.ui.blueprint.compose
 
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,10 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,15 +46,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import top.bogey.touch_tool.MainApplication
@@ -78,6 +100,29 @@ fun BlueprintScreen(
     val controller = viewModel.controller
     val density = LocalDensity.current
     val gridPx = with(density) { CardGeometry.GRID_DP.dp.toPx() }
+
+    // 搜索命中/定位：相机 220ms 动画到卡片中心
+    LaunchedEffect(state.focusToken) {
+        val actionId = state.focusActionId ?: return@LaunchedEffect
+        val task = controller.task ?: return@LaunchedEffect
+        val action = task.getAction(actionId) ?: return@LaunchedEffect
+        if (state.viewport.width <= 0 || state.viewport.height <= 0) return@LaunchedEffect
+        val size = state.cardSizes[actionId]
+            ?: CardGeometry.estimateSize(task, action, density.density)
+        val pos = state.positionOf(action)
+        val centerX = pos.x * gridPx + size.width / 2f
+        val centerY = pos.y * gridPx + size.height / 2f
+        val scale = state.camera.scale
+        val targetX = state.viewport.width / 2f - centerX * scale
+        val targetY = state.viewport.height / 2f - centerY * scale
+        val startX = state.camera.offset.x
+        val startY = state.camera.offset.y
+        animate(0f, 1f, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ ->
+            state.camera = state.camera.copy(
+                offset = Offset(startX + (targetX - startX) * v, startY + (targetY - startY) * v)
+            )
+        }
+    }
     val gridColor = MaterialTheme.colorScheme.primary
 
     Box(
@@ -130,6 +175,14 @@ fun BlueprintScreen(
             onBack = onBack,
             onClassicEditor = onClassicEditor,
             modifier = Modifier.align(Alignment.TopCenter),
+        )
+        SearchResultsPanel(
+            state = state,
+            controller = controller,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 52.dp, start = 8.dp, end = 8.dp),
         )
 
         if (!state.loaded) {
@@ -300,6 +353,7 @@ private fun BlueprintTopBar(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val task = controller.task
     var moreMenu by remember { mutableStateOf(false) }
 
@@ -311,37 +365,81 @@ private fun BlueprintTopBar(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "返回")
-        }
-        Text(
-            text = state.title,
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-        )
-        IconButton(onClick = { controller.undo() }, enabled = canUndo) {
-            Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
-        }
-        IconButton(onClick = { controller.redo() }, enabled = canRedo) {
-            Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
-        }
-        IconButton(onClick = { task?.let { runTask(context, it) } }) {
-            Icon(painterResource(R.drawable.icon_play_arrow), contentDescription = "运行")
-        }
-        IconButton(onClick = {
-            if (task != null) {
-                SelectActionDialog(context, task, ResultCallback { action ->
-                    if (action != null) {
-                        controller.addActionAtViewportCenter(action, gridPx, density.density)
-                    }
-                }).show()
+        if (state.search.active) {
+            IconButton(onClick = {
+                controller.closeSearch()
+                keyboard?.hide()
+            }) {
+                Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "关闭搜索")
             }
-        }) {
-            Icon(painterResource(R.drawable.icon_add), contentDescription = "加卡")
-        }
-        IconButton(onClick = { controller.save() }) {
-            Icon(painterResource(R.drawable.icon_save), contentDescription = "保存")
+            SearchField(
+                state = state,
+                controller = controller,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
+            val hits = state.search.hits
+            Text(
+                text = if (hits.isEmpty()) "0/0" else "${state.search.index + 1}/${hits.size}",
+                modifier = Modifier
+                    .clickable(enabled = hits.isNotEmpty()) { controller.showSearchResults() }
+                    .padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+            IconButton(
+                onClick = { controller.stepSearch(-1) },
+                enabled = state.search.index > 0,
+            ) {
+                Icon(painterResource(R.drawable.icon_keyboard_arrow_up), contentDescription = "上一个")
+            }
+            IconButton(
+                onClick = { controller.stepSearch(1) },
+                enabled = state.search.index < hits.lastIndex,
+            ) {
+                Icon(painterResource(R.drawable.icon_keyboard_arrow_down), contentDescription = "下一个")
+            }
+            IconButton(onClick = {
+                controller.closeSearch()
+                keyboard?.hide()
+            }) {
+                Icon(painterResource(R.drawable.icon_close), contentDescription = "关闭")
+            }
+        } else {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "返回")
+            }
+            Text(
+                text = state.title,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+            )
+            IconButton(onClick = { controller.openSearch() }) {
+                Icon(painterResource(R.drawable.icon_search), contentDescription = "搜索")
+            }
+            IconButton(onClick = { controller.undo() }, enabled = canUndo) {
+                Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
+            }
+            IconButton(onClick = { controller.redo() }, enabled = canRedo) {
+                Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
+            }
+            IconButton(onClick = { task?.let { runTask(context, it) } }) {
+                Icon(painterResource(R.drawable.icon_play_arrow), contentDescription = "运行")
+            }
+            IconButton(onClick = {
+                if (task != null) {
+                    SelectActionDialog(context, task, ResultCallback { action ->
+                        if (action != null) {
+                            controller.addActionAtViewportCenter(action, gridPx, density.density)
+                        }
+                    }).show()
+                }
+            }) {
+                Icon(painterResource(R.drawable.icon_add), contentDescription = "加卡")
+            }
+            IconButton(onClick = { controller.save() }) {
+                Icon(painterResource(R.drawable.icon_save), contentDescription = "保存")
+            }
         }
         Box {
             IconButton(onClick = { moreMenu = true }) {
@@ -426,6 +524,124 @@ private fun CardMenuDialog(
             TextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
+}
+
+@Composable
+private fun SearchField(
+    state: BlueprintUiState,
+    controller: BlueprintController,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    var text by remember { mutableStateOf(state.search.query) }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    BasicTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            controller.updateSearch(it)
+        },
+        modifier = modifier
+            .height(38.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(19.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusRequester(focusRequester),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { controller.stepSearch(0) }),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (text.isEmpty()) {
+                    Text(
+                        text = "搜索卡片/针脚",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun SearchResultsPanel(
+    state: BlueprintUiState,
+    controller: BlueprintController,
+    modifier: Modifier = Modifier,
+) {
+    val search = state.search
+    if (!search.active || !search.resultsVisible || search.hits.isEmpty()) return
+    Surface(
+        modifier = modifier.fillMaxWidth().heightIn(max = 280.dp),
+        shape = RoundedCornerShape(12.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+    ) {
+        LazyColumn {
+            itemsIndexed(search.hits) { index, hit ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (index == search.index) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .clickable { controller.selectSearchHit(index) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = highlightText(hit.title, search.query),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (hit.detail.isNotBlank()) {
+                            Text(
+                                text = highlightText(hit.detail, search.query),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (hit.pinId != null) {
+                        Text(
+                            text = "针脚",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun highlightText(text: String, query: String): AnnotatedString {
+    val q = query.trim()
+    if (q.isEmpty()) return AnnotatedString(text)
+    val start = text.indexOf(q, ignoreCase = true)
+    if (start < 0) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        addStyle(
+            SpanStyle(background = Color(0xFFFFE082), color = Color.Black),
+            start,
+            start + q.length,
+        )
+    }
 }
 
 @Composable

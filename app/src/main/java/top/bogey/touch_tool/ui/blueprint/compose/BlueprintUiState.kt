@@ -48,12 +48,23 @@ data class MarqueeSession(
         )
 }
 
+data class SearchHit(
+    val actionId: String,
+    val pinId: String?,
+    val title: String,
+    val detail: String,
+)
+
 data class SearchState(
     val active: Boolean = false,
     val query: String = "",
-    val resultIds: List<String> = emptyList(),
+    val hits: List<SearchHit> = emptyList(),
     val index: Int = 0,
-)
+    // 结果面板是否展开；点结果/上一个/下一个后收起，避免挡住刚居中的卡片
+    val resultsVisible: Boolean = false,
+) {
+    val current: SearchHit? get() = hits.getOrNull(index)
+}
 
 /**
  * 画布的所有 UI 中间态。任务模型本身可变，但 Compose 只观察这里；
@@ -72,6 +83,9 @@ class BlueprintUiState {
     var linkPreview by mutableStateOf<LinkPreview?>(null)
     var editingPinId by mutableStateOf<String?>(null)
     var search by mutableStateOf(SearchState())
+    // 搜索/定位请求：token 变化时由 Screen 做一次相机动画
+    var focusActionId by mutableStateOf<String?>(null)
+    var focusToken by mutableIntStateOf(0)
     var showEditTools by mutableStateOf(false)
     var viewport by mutableStateOf(IntSize.Zero)
     var loaded by mutableStateOf(false)
