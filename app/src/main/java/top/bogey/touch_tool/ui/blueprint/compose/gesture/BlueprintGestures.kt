@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputScope
 import kotlinx.coroutines.withTimeoutOrNull
+import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintController
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState
 import top.bogey.touch_tool.ui.blueprint.compose.MarqueeSession
@@ -40,6 +41,7 @@ suspend fun PointerInputScope.blueprintGestures(
         var cardPending = false
         var blankPending = false
         var targetPinId: String? = null
+        var sourcePin: Pin? = null
         var lastPosition = down.position
         var total = Offset.Zero
         var longPressHandled = false
@@ -51,6 +53,7 @@ suspend fun PointerInputScope.blueprintGestures(
                 val action = task.getAction(pinHit.actionId)
                 val pin = action?.getPinById(pinHit.pinId)
                 if (pin != null) {
+                    sourcePin = pin
                     controller.beginLink(pin, pinHit.bounds.center)
                 } else {
                     mode = GestureState.IDLE
@@ -119,7 +122,20 @@ suspend fun PointerInputScope.blueprintGestures(
                 // 抬手指：结束当前手势
                 when (mode) {
                     GestureState.DRAG_CARDS -> controller.commitDrag(gridPx)
-                    GestureState.DRAG_LINK -> controller.finishLink(targetPinId)
+                    GestureState.DRAG_LINK -> {
+                        if (targetPinId != null) {
+                            controller.finishLink(targetPinId)
+                        } else {
+                            controller.cancelLink()
+                            // 点按已连接针脚：弹确认菜单，不直接断线
+                            if (sourcePin != null &&
+                                total.getDistance() <= viewConfiguration.touchSlop
+                            ) {
+                                controller.showPinMenu(sourcePin)
+                            }
+                        }
+                    }
+
                     GestureState.MARQUEE -> {
                         val marquee = state.marquee
                         state.marquee = null

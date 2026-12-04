@@ -144,6 +144,25 @@ fun BlueprintScreen(
                 onDismiss = { state.cardMenuActionId = null },
             )
         }
+
+        val pinKey = state.pinMenuKey
+        if (pinKey != null) {
+            val pin = task?.let {
+                top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
+                    .resolve(it, pinKey)
+            }
+            AlertDialog(
+                onDismissRequest = { controller.dismissPinMenu() },
+                title = { Text(pin?.title.orEmpty().ifEmpty { "针脚" }) },
+                text = { Text("断开这条连线吗？") },
+                confirmButton = {
+                    TextButton(onClick = { controller.disconnectFromMenu() }) { Text("断开") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { controller.dismissPinMenu() }) { Text("取消") }
+                },
+            )
+        }
     }
 }
 

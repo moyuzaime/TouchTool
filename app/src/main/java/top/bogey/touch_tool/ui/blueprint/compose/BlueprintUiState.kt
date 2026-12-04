@@ -76,6 +76,8 @@ class BlueprintUiState {
     var loadFailed by mutableStateOf(false)
     var marquee by mutableStateOf<MarqueeSession?>(null)
     var cardMenuActionId by mutableStateOf<String?>(null)
+    // 点按已连接针脚时弹出的「断开连接」菜单；存 ownerId|pinId
+    var pinMenuKey by mutableStateOf<String?>(null)
     var captureRect by mutableStateOf<RectF?>(null)
 
     // 尺寸/槽位变化只 bump 几何代际，连线缓存据此失效；不参与卡片的粗粒度重组

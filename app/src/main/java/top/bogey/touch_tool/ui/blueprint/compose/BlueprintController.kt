@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.blueprint.compose
 
 import android.graphics.Point
+import android.graphics.RectF
 import androidx.compose.ui.geometry.Offset
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.pin.Pin
@@ -59,6 +60,8 @@ class BlueprintController(
         state.loaded = true
         state.loadFailed = false
         state.selection = emptySet()
+        state.cardMenuActionId = null
+        state.pinMenuKey = null
         state.clearLayout()
         state.syncPositions(task)
         state.revision++
@@ -143,11 +146,64 @@ class BlueprintController(
         // 按估算卡片尺寸居中摆放，避免新卡大半截落在屏幕外（宽卡在窄屏上也能完整落位）
         val widthPx = CardGeometry.cardWidthDp(t, action) * density
         val heightPx = CardGeometry.estimateSize(t, action, density).height.toFloat()
-        val point = Point(
+        val start = Point(
             ((center.x - widthPx / 2f) / gridPx).roundToInt().coerceAtLeast(1),
             ((center.y - heightPx / 2f) / gridPx).roundToInt().coerceAtLeast(1),
         )
-        addAction(action, point)
+        val free = findFreePosition(t, start, widthPx, heightPx, gridPx, density)
+        // 阶梯搜索可能把卡推到屏幕外：夹回可见区域（实在放不下时允许重叠）
+        val bottomRight = state.camera.screenToContent(
+            Offset(viewport.width.toFloat(), viewport.height.toFloat())
+        )
+        val maxX = ((bottomRight.x - widthPx) / gridPx).roundToInt().coerceAtLeast(1)
+        val maxY = ((bottomRight.y - heightPx) / gridPx).roundToInt().coerceAtLeast(1)
+        addAction(
+            action,
+            Point(
+                free.x.coerceIn(1, maxX),
+                free.y.coerceIn(1, maxY),
+            ),
+        )
+    }
+
+    // 新卡按阶梯偏移找空位，避免连续加卡完全重叠（找不到时返回最后一个候选）
+    private fun findFreePosition(
+        task: Task,
+        start: Point,
+        widthPx: Float,
+        heightPx: Float,
+        gridPx: Float,
+        density: Float,
+    ): Point {
+        var x = start.x
+        var y = start.y
+        repeat(24) {
+            val candidate = RectF(
+                x * gridPx,
+                y * gridPx,
+                x * gridPx + widthPx,
+                y * gridPx + heightPx,
+            )
+            val conflict = task.getActions().any { other ->
+                if (other == null) return@any false
+                val size = state.cardSizes[other.id]
+                    ?: CardGeometry.estimateSize(task, other, density)
+                val pos = state.positionOf(other)
+                RectF.intersects(
+                    candidate,
+                    RectF(
+                        pos.x * gridPx,
+                        pos.y * gridPx,
+                        pos.x * gridPx + size.width,
+                        pos.y * gridPx + size.height,
+                    ),
+                )
+            }
+            if (!conflict) return Point(x, y)
+            x += 2
+            y += 2
+        }
+        return Point(x, y)
     }
 
     fun removeActions(actions: Collection<Action>) {
@@ -282,6 +338,24 @@ class BlueprintController(
         record(LinkChangeCommand(t, before, after, "断开针脚"))
         state.bumpGeometry()
         bump(save = true)
+    }
+
+    // 点按已连接针脚：不立即断线，先给一个确认菜单，避免误触
+    fun showPinMenu(pin: Pin) {
+        if (!pin.isLinked) return
+        state.pinMenuKey = PinSnapshot.key(pin)
+    }
+
+    fun dismissPinMenu() {
+        state.pinMenuKey = null
+    }
+
+    fun disconnectFromMenu() {
+        val key = state.pinMenuKey ?: return
+        state.pinMenuKey = null
+        val t = task ?: return
+        val pin = PinSnapshot.resolve(t, key) ?: return
+        disconnect(pin)
     }
 
     private fun capturePinAndLinked(t: Task, pin: Pin): LinkedHashMap<String, HashMap<String, String>> {
