@@ -25,13 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,8 +57,10 @@ import top.bogey.touch_tool.ui.blueprint.compose.canvas.LinkLayer
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.OverlayLayer
 import top.bogey.touch_tool.ui.blueprint.compose.card.BlueprintCard
 import top.bogey.touch_tool.ui.blueprint.compose.card.LocalBlueprintController
+import top.bogey.touch_tool.ui.blueprint.compose.gesture.CanvasHitTester
 import top.bogey.touch_tool.ui.blueprint.compose.gesture.blueprintGestures
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import top.bogey.touch_tool.ui.blueprint.compose.util.edgeScrollFactor
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog
 import top.bogey.touch_tool.utils.callback.ResultCallback
 
@@ -108,6 +113,13 @@ fun BlueprintScreen(
                 density = density.density,
             )
         }
+
+        EdgeAutoScrollEffect(
+            state = state,
+            controller = controller,
+            gridPx = gridPx,
+            density = density.density,
+        )
 
         BlueprintTopBar(
             state = state,
@@ -162,6 +174,51 @@ fun BlueprintScreen(
                     TextButton(onClick = { controller.dismissPinMenu() }) { Text("取消") }
                 },
             )
+        }
+    }
+}
+
+// 拖动/连线/框选时靠近视口边缘自动平移相机；拖卡时同步补 pending 偏移，让卡片跟住手指
+@Composable
+private fun EdgeAutoScrollEffect(
+    state: BlueprintUiState,
+    controller: BlueprintController,
+    gridPx: Float,
+    density: Float,
+) {
+    val active = state.drag != null || state.linkPreview != null || state.marquee != null
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        var lastNanos = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastNanos = now
+            val pointer = state.pointerScreen ?: continue
+            val width = state.viewport.width.toFloat()
+            val height = state.viewport.height.toFloat()
+            if (width <= 0f || height <= 0f) continue
+            val direction = edgeScrollFactor(pointer, width, height, 56f * density)
+            if (direction == Offset.Zero) continue
+
+            val step = Offset(
+                direction.x * 360f * density * dt,
+                direction.y * 360f * density * dt,
+            )
+            state.camera = state.camera.panBy(step)
+            // 卡片跟手：相机平移让内容在屏幕上移动 step，pending 要反向补 -step 才能留在指针下
+            if (state.drag != null) controller.updateDrag(-step / state.camera.scale)
+            val content = state.camera.screenToContent(pointer)
+            state.marquee = state.marquee?.copy(currentContent = content)
+            if (state.linkPreview != null) {
+                val task = controller.task
+                if (task != null) {
+                    val hits = CanvasHitTester.buildPinHits(task, state, gridPx, density)
+                    controller.updateLink(content, CanvasHitTester.hitPin(hits, content)?.pinId)
+                } else {
+                    controller.updateLink(content, null)
+                }
+            }
         }
     }
 }

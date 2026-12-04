@@ -28,8 +28,10 @@ suspend fun PointerInputScope.blueprintGestures(
         if (state.drag != null) controller.cancelDrag()
         if (state.linkPreview != null) controller.cancelLink()
         state.marquee = null
+        state.pointerScreen = null
 
         val down = awaitFirstDown(requireUnconsumed = true)
+        state.pointerScreen = down.position
         val task = controller.task ?: return@awaitEachGesture
         val downContent = state.camera.screenToContent(down.position)
         val pinHits = CanvasHitTester.buildPinHits(task, state, gridPx, density)
@@ -118,6 +120,7 @@ suspend fun PointerInputScope.blueprintGestures(
             }
 
             val change = changes.firstOrNull { it.id == down.id } ?: changes.first()
+            state.pointerScreen = change.position
             if (!change.pressed) {
                 // 抬手指：结束当前手势
                 when (mode) {
@@ -214,5 +217,6 @@ suspend fun PointerInputScope.blueprintGestures(
         if (state.drag != null && mode != GestureState.DRAG_CARDS) controller.cancelDrag()
         if (state.linkPreview != null && mode != GestureState.DRAG_LINK) controller.cancelLink()
         if (state.marquee != null && mode != GestureState.MARQUEE) state.marquee = null
+        state.pointerScreen = null
     }
 }

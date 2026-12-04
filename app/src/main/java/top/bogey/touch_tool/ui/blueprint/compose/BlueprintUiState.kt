@@ -67,6 +67,8 @@ class BlueprintUiState {
     var selection by mutableStateOf<Set<String>>(emptySet())
     var revision by mutableIntStateOf(0)
     var drag by mutableStateOf<DragSession?>(null)
+    // 当前指针屏幕位置；边缘自动滚动用它判断靠近哪条边
+    var pointerScreen by mutableStateOf<Offset?>(null)
     var linkPreview by mutableStateOf<LinkPreview?>(null)
     var editingPinId by mutableStateOf<String?>(null)
     var search by mutableStateOf(SearchState())
