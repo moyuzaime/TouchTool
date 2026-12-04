@@ -12,12 +12,14 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -40,7 +42,11 @@ import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
+import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
+import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.BlueprintGrid;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutHelper;
@@ -119,6 +125,7 @@ public class BlueprintCanvasView extends View {
     private final Map<String, CanvasCard> cardCache = new HashMap<>();
     private final Map<String, CanvasPinRow> rowCache = new HashMap<>();
     private final Map<String, Object[]> linkCache = new HashMap<>();
+    private final Map<Integer, Drawable> iconCache = new HashMap<>();
     private final List<CanvasCard> ordered = new ArrayList<>();
 
     private final Set<String> selected = new LinkedHashSet<>();
@@ -309,7 +316,7 @@ public class BlueprintCanvasView extends View {
         List<Pin> horizontalIn = new ArrayList<>();
         List<Pin> horizontalOut = new ArrayList<>();
         for (Pin pin : action.getPins()) {
-            if (!pin.showAble(task)) continue;
+            if (!visiblePin(pin, action)) continue;
             if (pin.isVertical()) {
                 (pin.isOut() ? verticalOut : verticalIn).add(pin);
             } else {
@@ -317,9 +324,12 @@ public class BlueprintCanvasView extends View {
             }
         }
 
+        float buttonArea = dp(26f) * 4f + dp(4f);
         float titleWidth = 0f;
         if (!TextUtils.isEmpty(card.titleText)) {
-            titleWidth = titlePaint.measureText(card.titleText) + dp(ICON_SIZE) + dp(PAD);
+            titleWidth = titlePaint.measureText(card.titleText) + dp(ICON_SIZE) + dp(PAD) + buttonArea;
+        } else {
+            titleWidth = buttonArea + dp(PAD);
         }
         float descWidth = TextUtils.isEmpty(card.descText) ? 0f : descPaint.measureText(card.descText);
 
@@ -347,6 +357,7 @@ public class BlueprintCanvasView extends View {
         float y = dp(PAD);
         if (!verticalIn.isEmpty()) {
             layoutStrip(card, verticalIn, true, y);
+            card.hasTopStrip = true;
             y += dp(STRIP_H);
         }
         if (!TextUtils.isEmpty(card.titleText)) {
@@ -374,6 +385,8 @@ public class BlueprintCanvasView extends View {
             y += dp(STRIP_H);
         }
         card.height = (float) (Math.ceil((y + dp(PAD)) / gridSize) * gridSize);
+
+        layoutCardButtons(card);
 
         for (Pin pin : horizontalIn) registerRow(card, pin);
         for (Pin pin : horizontalOut) registerRow(card, pin);
@@ -441,9 +454,42 @@ public class BlueprintCanvasView extends View {
                 hit.rect.set(row.slot);
                 hit.rect.inset(-dp(PIN_HIT_DP), -dp(PIN_HIT_DP));
                 card.hits.add(hit);
+                if (!row.vertical && !row.value.isEmpty()) {
+                    CanvasHit valueHit = new CanvasHit(CanvasHit.KIND_VALUE, pin);
+                    valueHit.rect.set(row.value);
+                    valueHit.rect.inset(-dp(4f), -dp(8f));
+                    card.hits.add(valueHit);
+                }
                 return;
             }
         }
+    }
+
+    // 卡片右上角四个控制按钮：删除 / 复制 / 锁定 / 展开（与 APK 一致，画在卡面上而不是菜单里）
+    private void layoutCardButtons(CanvasCard card) {
+        float size = dp(26f);
+        float top = dp(PAD) + (card.hasTopStrip ? dp(STRIP_H) : 0f);
+        float right = card.width - dp(PAD);
+        int[] kinds = {CanvasHit.KIND_DELETE, CanvasHit.KIND_COPY, CanvasHit.KIND_LOCK, CanvasHit.KIND_EXPAND};
+        for (int kind : kinds) {
+            CanvasHit hit = new CanvasHit(kind, null);
+            hit.rect.set(right - size, top, right, top + size);
+            right -= size + dp(2f);
+            card.hits.add(hit);
+        }
+    }
+
+    // 展开态过滤：已连线必显，FULL 全显，HALF 隐藏 hide 针脚，NONE 只留已连线
+    private boolean visiblePin(Pin pin, Action action) {
+        if (!pin.showAble(task)) return false;
+        if (pin instanceof AlwaysShowPin) return true;
+        if (pin instanceof NotShowPin) return false;
+        if (pin.isLinked()) return true;
+        return switch (action.getExpandType()) {
+            case FULL -> true;
+            case HALF -> !pin.isHide();
+            case NONE -> false;
+        };
     }
 
     private float measureRow(Pin pin) {
@@ -687,6 +733,7 @@ public class BlueprintCanvasView extends View {
         for (CanvasPinRow row : card.rows) {
             drawRow(canvas, card, row, left, top);
         }
+        drawCardButtons(canvas, card, left, top);
         canvas.restore();
 
         if (isSelected) {
@@ -733,6 +780,35 @@ public class BlueprintCanvasView extends View {
             float x = row.pin.isOut() ? left + row.value.right - valuePaint.measureText(text) : left + row.value.left;
             canvas.drawText(text, x, top + row.row.centerY() + valuePaint.getTextSize() * 0.35f, valuePaint);
         }
+    }
+
+    private void drawCardButtons(Canvas canvas, CanvasCard card, float left, float top) {
+        for (CanvasHit hit : card.hits) {
+            if (hit.kind < CanvasHit.KIND_EXPAND) continue;
+            int res = switch (hit.kind) {
+                case CanvasHit.KIND_EXPAND -> switch (card.action.getExpandType()) {
+                    case NONE -> R.drawable.icon_visibility_off;
+                    case HALF -> R.drawable.icon_symptoms;
+                    case FULL -> R.drawable.icon_visibility;
+                };
+                case CanvasHit.KIND_LOCK -> card.action.isLocked() ? R.drawable.icon_lock : R.drawable.icon_lock_open;
+                case CanvasHit.KIND_COPY -> R.drawable.icon_copy;
+                default -> R.drawable.icon_delete;
+            };
+            drawIcon(canvas, res, left + hit.rect.left, top + hit.rect.top, hit.rect.width());
+        }
+    }
+
+    private void drawIcon(Canvas canvas, int res, float left, float top, float size) {
+        Drawable drawable = iconCache.get(res);
+        if (drawable == null) {
+            drawable = getContext().getDrawable(res);
+            if (drawable == null) return;
+            iconCache.put(res, drawable);
+        }
+        drawable.setTint(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurfaceVariant));
+        drawable.setBounds((int) left, (int) top, (int) (left + size), (int) (top + size));
+        drawable.draw(canvas);
     }
 
     private String ellipsize(String text, Paint paint, float width) {
@@ -1026,11 +1102,122 @@ public class BlueprintCanvasView extends View {
             invalidate();
             return;
         }
+        CanvasHit hit = hitInCard(card, cx, cy);
+        if (hit != null) {
+            switch (hit.kind) {
+                case CanvasHit.KIND_VALUE -> {
+                    editValue(hit.pin);
+                    return;
+                }
+                case CanvasHit.KIND_EXPAND -> {
+                    cycleExpand(card.action);
+                    return;
+                }
+                case CanvasHit.KIND_LOCK -> {
+                    card.action.setLocked(!card.action.isLocked());
+                    saveAndRefresh();
+                    return;
+                }
+                case CanvasHit.KIND_COPY -> {
+                    copyCard(card.action);
+                    return;
+                }
+                case CanvasHit.KIND_DELETE -> {
+                    deleteCard(card.action);
+                    return;
+                }
+                default -> {
+                }
+            }
+        }
         if (!selected.contains(card.action.getId())) {
             selected.clear();
             selected.add(card.action.getId());
         }
         invalidate();
+    }
+
+    private CanvasHit hitInCard(CanvasCard card, float cx, float cy) {
+        float lx = cx - originX(card);
+        float ly = cy - originY(card);
+        for (int i = card.hits.size() - 1; i >= 0; i--) {
+            CanvasHit hit = card.hits.get(i);
+            if (hit.rect.contains(lx, ly)) return hit;
+        }
+        return null;
+    }
+
+    // 展开三态循环：FULL → HALF → NONE → FULL（与经典卡片眼睛按钮一致）
+    private void cycleExpand(Action action) {
+        action.setExpandType(switch (action.getExpandType()) {
+            case FULL -> Action.ExpandType.HALF;
+            case HALF -> Action.ExpandType.NONE;
+            case NONE -> Action.ExpandType.FULL;
+        });
+        saveAndRefresh();
+    }
+
+    private void copyCard(Action action) {
+        if (task == null) return;
+        Action copy = action.newCopy();
+        Point pos = action.getPos();
+        if (pos != null) copy.setPos(pos.x + 2, pos.y + 2);
+        task.addAction(copy);
+        task.save();
+        refresh();
+        Toast.makeText(getContext(), "已复制卡片", Toast.LENGTH_SHORT).show();
+    }
+
+    private void deleteCard(Action action) {
+        if (task == null) return;
+        task.removeAction(action.getId());
+        selected.remove(action.getId());
+        task.save();
+        refresh();
+    }
+
+    private void saveAndRefresh() {
+        if (task != null) task.save();
+        refresh();
+    }
+
+    // 值编辑：字符串/数字走同一个输入框（cast 失败回退经典），布尔直接翻转
+    private void editValue(Pin pin) {
+        PinBase value = pin.getValue();
+        if (value == null) return;
+        if (value instanceof PinBoolean bool) {
+            bool.setValue(!bool.getValue());
+            notifyValue(pin);
+            return;
+        }
+        PinType type = value.getType();
+        if (type != PinType.STRING && type != PinType.NUMBER) {
+            Toast.makeText(getContext(), "该类型请在经典编辑器中修改", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        EditText edit = new EditText(getContext());
+        edit.setInputType(type == PinType.NUMBER
+                ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED
+                : InputType.TYPE_CLASS_TEXT);
+        edit.setText(value.toString());
+        edit.setSelection(edit.getText().length());
+        new MaterialAlertDialogBuilder(getContext())
+                .setTitle(pinTitle(pin))
+                .setView(edit)
+                .setPositiveButton("确定", (dialog, which) -> {
+                    if (value instanceof PinObject object && object.cast(edit.getText().toString())) {
+                        notifyValue(pin);
+                    } else {
+                        Toast.makeText(getContext(), "值不合法，未修改", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void notifyValue(Pin pin) {
+        if (task != null) pin.notifyValueUpdated(task);
+        saveAndRefresh();
     }
 
     // ===== 长按菜单（卡片操作先走菜单，值编辑跳经典编辑器） =====

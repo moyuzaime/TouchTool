@@ -11,6 +11,11 @@ import top.bogey.touch_tool.bean.pin.Pin;
 final class CanvasHit {
     static final int KIND_NONE = 0;
     static final int KIND_PIN = 1;
+    static final int KIND_VALUE = 2;
+    static final int KIND_EXPAND = 3;
+    static final int KIND_LOCK = 4;
+    static final int KIND_COPY = 5;
+    static final int KIND_DELETE = 6;
 
     final int kind;
     final RectF rect = new RectF();

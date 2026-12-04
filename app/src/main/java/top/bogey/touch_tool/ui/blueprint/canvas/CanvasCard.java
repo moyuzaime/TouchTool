@@ -22,6 +22,7 @@ final class CanvasCard {
     final RectF footer = new RectF();
 
     float width, height;
+    boolean hasTopStrip;
     Drawable icon;
     String titleText;
     String descText;
