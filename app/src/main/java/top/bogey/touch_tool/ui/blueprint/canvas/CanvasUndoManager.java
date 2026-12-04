@@ -352,6 +352,49 @@ public final class CanvasUndoManager {
         }
     }
 
+    // 针脚排序：只存 id 顺序，恢复时按 id 重建列表再 reorderPins
+    public static final class OrderCommand implements Command {
+        private final Task task;
+        private final Action action;
+        private final List<String> before;
+        private final List<String> after;
+        private final Runnable refresh;
+
+        public OrderCommand(Task task, Action action, List<String> before, List<String> after, Runnable refresh) {
+            this.task = task;
+            this.action = action;
+            this.before = new ArrayList<>(before);
+            this.after = new ArrayList<>(after);
+            this.refresh = refresh;
+        }
+
+        @Override
+        public String label() {
+            return "针脚排序";
+        }
+
+        @Override
+        public void undo() {
+            apply(before);
+        }
+
+        @Override
+        public void redo() {
+            apply(after);
+        }
+
+        private void apply(List<String> ids) {
+            List<Pin> order = new ArrayList<>();
+            for (String id : ids) {
+                Pin pin = action.getPinById(id);
+                if (pin != null) order.add(pin);
+            }
+            action.reorderPins(order);
+            task.save();
+            refresh.run();
+        }
+    }
+
     // 组合命令：拖针脚到空白建卡 = 加卡 + 连线，撤销要作为一个整体
     public static final class CompositeCommand implements Command {
         private final String label;

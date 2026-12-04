@@ -126,6 +126,8 @@ public class BlueprintCanvasView extends View {
     private final Map<String, CanvasPinRow> rowCache = new HashMap<>();
     private final Map<String, Object[]> linkCache = new HashMap<>();
     private final Map<Integer, Drawable> iconCache = new HashMap<>();
+    private final Map<String, String> ellipsizeCache = new HashMap<>();
+    private final android.text.TextPaint ellipsizePaint = new android.text.TextPaint();
     private final List<CanvasCard> ordered = new ArrayList<>();
 
     private final Set<String> selected = new LinkedHashSet<>();
@@ -152,6 +154,12 @@ public class BlueprintCanvasView extends View {
     private CanvasPinRow dragTargetRow;
     private final Map<String, Point> dragStartPositions = new HashMap<>();
     private int appliedCellsX, appliedCellsY;
+
+    // 针脚长按排序
+    private boolean pressedSlot;
+    private boolean reordering;
+    private Pin reorderPin;
+    private List<String> reorderBeforeIds;
     private boolean marquee;
     private final RectF marqueeRect = new RectF();
 
@@ -160,8 +168,10 @@ public class BlueprintCanvasView extends View {
         public void run() {
             if (moved) return;
             longPressFired = true;
-            if (pressedRow != null) {
+            if (pressedSlot && pressedRow != null) {
                 showPinMenu(pressedRow);
+            } else if (pressedRow != null && pressedCard != null) {
+                startReorder(pressedCard, pressedRow);
             } else if (pressedCard != null) {
                 showCardMenu(pressedCard);
             } else {
@@ -342,6 +352,7 @@ public class BlueprintCanvasView extends View {
         cardCache.clear();
         rowCache.clear();
         linkCache.clear();
+        ellipsizeCache.clear();
         ordered.clear();
         if (task != null) {
             for (Action action : task.getActions()) {
@@ -718,8 +729,14 @@ public class BlueprintCanvasView extends View {
                     if (!isLinkVisible(sx, sy, ex, ey)) continue;
                     Path path = cachedPath(row, entry.getKey(), gridSize, tmpStart, tmpEnd);
                     boolean sameClass = targetRow.pin.isSameClass(pin);
-                    linkPaint.setShader(null);
-                    linkPaint.setColor(sameClass ? row.color : Color.GRAY);
+                    if (sameClass) {
+                        linkPaint.setShader(null);
+                        linkPaint.setColor(row.color);
+                    } else {
+                        // 异类针脚用两色渐变，和经典画布观感一致
+                        linkPaint.setShader(new android.graphics.LinearGradient(sx, sy, ex, ey,
+                                row.color, targetRow.color, android.graphics.Shader.TileMode.CLAMP));
+                    }
                     canvas.drawPath(path, linkPaint);
                 }
             }
@@ -876,7 +893,15 @@ public class BlueprintCanvasView extends View {
 
     private String ellipsize(String text, Paint paint, float width) {
         if (width <= 0) return "";
-        return TextUtils.ellipsize(text, new android.text.TextPaint(paint), width, TextUtils.TruncateAt.END).toString();
+        // 文本测量缓存：滚动/平移时同一段文字不重复做 ellipsize
+        String key = ((int) width) + "|" + paint.getTextSize() + "|" + text;
+        String cached = ellipsizeCache.get(key);
+        if (cached != null) return cached;
+        ellipsizePaint.set(paint);
+        String result = TextUtils.ellipsize(text, ellipsizePaint, width, TextUtils.TruncateAt.END).toString();
+        if (ellipsizeCache.size() > 2048) ellipsizeCache.clear();
+        ellipsizeCache.put(key, result);
+        return result;
     }
 
     private void drawSelection(Canvas canvas) {
@@ -936,21 +961,38 @@ public class BlueprintCanvasView extends View {
                 float cx = toContentX(x);
                 float cy = toContentY(y);
                 pressedCard = hitCard(cx, cy);
-                pressedRow = pressedCard == null ? null : hitRow(pressedCard, cx, cy);
-                if (pressedRow != null && pressedRow.pin.isOut()) {
-                    dragPin = pressedRow.pin;
+                pressedSlot = false;
+                pressedRow = pressedCard == null ? null : rowAt(pressedCard, cx, cy);
+                if (pressedRow != null) {
+                    pressedSlot = slotHit(pressedCard, pressedRow, cx, cy);
+                    if (pressedSlot && pressedRow.pin.isOut()) {
+                        dragPin = pressedRow.pin;
+                    }
                 }
+                reordering = false;
+                reorderPin = null;
+                reorderBeforeIds = null;
                 touchState = TOUCH_NONE;
                 handler.postDelayed(longPressRunnable, LONG_PRESS_MS);
             }
             case MotionEvent.ACTION_MOVE -> {
-                if (Math.abs(x - downX) + Math.abs(y - downY) > dp(TOUCH_SLOP_DP) && !moved) {
+                if (reordering) {
+                    // 排序中：指针移动只重排针脚，不移动卡片
+                    updateReorder(toContentX(x), toContentY(y));
+                    lastX = x;
+                    lastY = y;
+                    invalidate();
+                    break;
+                }
+                // 按在针脚行上时给长按排序留更大容差：小幅抖动不取消长按
+                float threshold = (pressedRow != null && !pressedSlot) ? dp(16f) : dp(TOUCH_SLOP_DP);
+                if (Math.abs(x - downX) + Math.abs(y - downY) > threshold && !moved) {
                     moved = true;
                     handler.removeCallbacks(longPressRunnable);
                     if (marquee) {
                         touchState = TOUCH_SELECT;
                         marqueeRect.set(Math.min(downX, x), Math.min(downY, y), Math.max(downX, x), Math.max(downY, y));
-                    } else if (pressedRow != null && !longPressFired) {
+                    } else if (pressedSlot && pressedRow != null && !longPressFired) {
                         touchState = TOUCH_PIN;
                     } else if (pressedCard != null && !longPressFired) {
                         touchState = TOUCH_CARD;
@@ -988,7 +1030,9 @@ public class BlueprintCanvasView extends View {
             }
             case MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPressRunnable);
-                if (touchState == TOUCH_PIN && dragPin != null) {
+                if (reordering) {
+                    finishReorder();
+                } else if (touchState == TOUCH_PIN && dragPin != null) {
                     finishLink(dragPin, dragTargetRow, toContentX(x), toContentY(y));
                 } else if (touchState == TOUCH_CARD) {
                     recordMoveIfChanged();
@@ -1016,9 +1060,13 @@ public class BlueprintCanvasView extends View {
         touchState = TOUCH_NONE;
         pressedRow = null;
         pressedCard = null;
+        pressedSlot = false;
         dragPin = null;
         dragTargetRow = null;
         dragCardId = null;
+        reordering = false;
+        reorderPin = null;
+        reorderBeforeIds = null;
         marquee = false;
         marqueeRect.setEmpty();
         invalidate();
@@ -1054,16 +1102,90 @@ public class BlueprintCanvasView extends View {
         return null;
     }
 
-    private CanvasPinRow hitRow(CanvasCard card, float cx, float cy) {
-        float left = originX(card);
-        float top = originY(card);
-        for (int i = card.hits.size() - 1; i >= 0; i--) {
-            CanvasHit hit = card.hits.get(i);
-            if (hit.kind != CanvasHit.KIND_PIN || hit.pin == null) continue;
-            tmpRect.set(left + hit.rect.left, top + hit.rect.top, left + hit.rect.right, top + hit.rect.bottom);
-            if (tmpRect.contains(cx, cy)) return rowCache.get(hit.pin.getId());
+    // 指针落在卡片哪个针脚行（行本身，不含按钮）
+    private CanvasPinRow rowAt(CanvasCard card, float cx, float cy) {
+        float lx = cx - originX(card);
+        float ly = cy - originY(card);
+        for (CanvasPinRow row : card.rows) {
+            if (row.row.contains(lx, ly)) return row;
         }
         return null;
+    }
+
+    // 是否按在槽位上（拖连线用）
+    private boolean slotHit(CanvasCard card, CanvasPinRow row, float cx, float cy) {
+        float lx = cx - originX(card);
+        float ly = cy - originY(card);
+        tmpRect.set(row.slot);
+        tmpRect.inset(-dp(PIN_HIT_DP), -dp(PIN_HIT_DP));
+        return tmpRect.contains(lx, ly);
+    }
+
+    // 长按针脚行：进入排序；只允许同方位、同进出方向的针脚换位
+    private void startReorder(CanvasCard card, CanvasPinRow row) {
+        if (task == null || card.action.isLocked()) return;
+        reordering = true;
+        reorderPin = row.pin;
+        reorderBeforeIds = pinIds(card.action);
+    }
+
+    private List<String> pinIds(Action action) {
+        List<String> ids = new ArrayList<>();
+        for (Pin pin : action.getPins()) ids.add(pin.getId());
+        return ids;
+    }
+
+    private void updateReorder(float cx, float cy) {
+        if (reorderPin == null || task == null) return;
+        String ownerId = reorderPin.getOwnerId();
+        Action action = ownerId == null ? null : task.getAction(ownerId);
+        if (action == null) return;
+        CanvasCard card = getCard(action);
+        CanvasPinRow dragged = null;
+        for (CanvasPinRow row : card.rows) {
+            if (row.pin == reorderPin) {
+                dragged = row;
+                break;
+            }
+        }
+        if (dragged == null) return;
+        float lx = cx - originX(card);
+        float ly = cy - originY(card);
+        CanvasPinRow target = null;
+        for (CanvasPinRow row : card.rows) {
+            if (row == dragged) continue;
+            if (row.vertical != dragged.vertical || row.pin.isOut() != reorderPin.isOut()) continue;
+            if (row.row.contains(lx, ly)) {
+                target = row;
+                break;
+            }
+        }
+        if (target == null) return;
+        List<Pin> order = new ArrayList<>(action.getPins());
+        int from = order.indexOf(reorderPin);
+        int to = order.indexOf(target.pin);
+        if (from < 0 || to < 0 || from == to) return;
+        order.remove(from);
+        order.add(to, reorderPin);
+        action.reorderPins(order);
+        refresh();
+    }
+
+    private void finishReorder() {
+        reordering = false;
+        Pin pin = reorderPin;
+        reorderPin = null;
+        List<String> before = reorderBeforeIds;
+        reorderBeforeIds = null;
+        if (pin == null || task == null || before == null) return;
+        String ownerId = pin.getOwnerId();
+        Action action = ownerId == null ? null : task.getAction(ownerId);
+        if (action == null) return;
+        List<String> after = pinIds(action);
+        if (after.equals(before)) return;
+        undoManager.record(new CanvasUndoManager.OrderCommand(task, action, before, after, this::refresh));
+        task.save();
+        refresh();
     }
 
     private CanvasPinRow findLinkTarget(Pin source, float cx, float cy) {
