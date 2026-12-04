@@ -31,7 +31,7 @@
 | `canvas/OverlayLayer.kt` | 选中框/框选/连线吸附高亮 |
 | `card/BlueprintCard.kt` | Compose 卡片壳、标题/描述/四向针脚/动作按钮 |
 | `card/PinEditorRegistry.kt` | Compose 类型分派（替代 `PinInfo.getWidget()` 反射） |
-| `card/editors/PinEditors.kt` | 字符串/数字/布尔/下拉/颜色/应用/坐标/区域/触摸/图片编辑器 |
+| `card/editors/PinEditors.kt` | 字符串/数字/布尔/下拉/颜色/应用/坐标/区域/触摸/图片/值区域编辑器 |
 | `card/editors/PinEditorCommon.kt` | 摘要行、文本/数字/下拉 Dialog |
 | `gesture/BlueprintGestures.kt` | 平移/缩放/拖卡/拖针脚/框选/长按菜单 |
 | `gesture/CanvasHitTester.kt` | 卡片/针脚命中与框选（纯逻辑） |
@@ -49,7 +49,9 @@
 - 卡片位置不直接依赖可变 `Point`：`state.cardPositions` 是 `mutableStateMapOf<String, IntOffset>`，卡片 `Modifier.offset { state.positionOf(action) }` 读快照状态，拖动提交/撤销后能真正重新布局。
 - 槽位用 `LayoutCoordinates.localBoundingBoxOf` 相对卡片计算，避免 `positionInParent` 逐级累加在 Compose 图层下的偏差；写入前判重，避免布局循环。
 - 撤销命令只存 ID / 值 / 坐标快照，不持 View；连线恢复先 `clearLinks` 再 `mutualAddLink`。
+- 值控件外层用 `key(revision)` 重建：`PinValueArea` 等值对象是原地修改，Compose 强跳过会按实例相同跳过子组合，撤销后摘要会留在旧值；revision 变化强制重建编辑区后，撤销/重做能同步刷新。
 - 卡片只在视口内组合（带 200px 余量）；未测量卡用 `CardGeometry.estimateSize` 估算，保证跨屏连线仍有端点。
+- 新建卡估尺寸前尚未 `addAction`，`Pin.showAble(task)` 可能按 owner 取不到动作而 NPE；`CardGeometry.isPinVisible` 在 owner 不在任务里时按可见处理，入任务后靠 revision 重算。
 
 ## 2. 构建、测试、签名
 
@@ -87,19 +89,20 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 经典页 → 任务菜单 → Compose 画布 → 返回经典页；
 - 网格、平移、点选卡片、拖卡（位置提交后刷新）、撤销/重做；
 - 顶栏加卡（SelectActionDialog）后卡片出现并可拖动；
-- 保存；新签名 APK 安装。
+- 干净任务 `LinkTest`：手动执行输出槽拖到延时输入槽后两端槽点变实心，移动卡片后连线路径可见；经典页同样显示该连线；
+- 值区域（延时 300~300 → 600~900）编辑、确定后摘要刷新、撤销后摘要回到 300~300（模型与保存一致）；
+- 布尔开关可切换；卡片展开/半展开按钮正常；保存；新签名 APK 安装。
 
 尚未验证 / 需继续回归：
 
-- **连线拖拽**：槽位坐标已用 `localBoundingBoxOf` 修正并在真机对齐；但一次端到端"从输出槽拖到输入槽并画出连线"的验证尚未成功完成（多张测试卡重叠，命中目标不确定），需要一张干净任务重测。
-- 框选（长按空白）、长按卡片菜单、值编辑 Dialog 各类型、图片/区域/触摸 Picker、日期时间只读摘要；
+- 框选（长按空白拖拽）、长按卡片菜单、文本/数字/下拉/颜色/应用/坐标/区域/触摸/图片各 Dialog 与 Picker；
 - 双指缩放、边缘自动滚动（未实现边缘滚动，方案 §5.6 要求）；
+- 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
 - 100/300 卡性能、首帧、内存、TalkBack、字体缩放、IME（阶段 1–3 指标）；
 - 搜索、截图导出、任务代码（阶段 3–4）。
 
 ## 5. 后续建议
 
-1. 用一张只含 `手动执行 → 延时 → 输出日志` 的任务重测连线与撤销，确认 `state.pinSlots`/`CanvasHitTester`/`LinkChangeCommand` 全链路。
-2. 给新增卡片做级联偏移，避免多次加卡完全重叠（当前 `addActionAtViewportCenter` 已按估算尺寸居中，但连续添加仍会重叠）。
-3. 阶段 3 前先补卡片宽度上限与窄屏降级、边缘自动滚动、值编辑回归矩阵。
-4. 阶段 4 再处理搜索/截图/任务代码/设置开关/顶栏自适应，并评估 R8 与 APK 体积。
+1. 给新增卡片做级联偏移，避免多次加卡完全重叠（当前 `addActionAtViewportCenter` 已按估算尺寸居中，但连续添加仍会重叠）；重叠时连线会被卡片遮挡。
+2. 阶段 3 前先补卡片宽度上限与窄屏降级、边缘自动滚动、框选/长按菜单与值编辑回归矩阵。
+3. 阶段 4 再处理搜索/截图/任务代码/设置开关/顶栏自适应，并评估 R8 与 APK 体积。

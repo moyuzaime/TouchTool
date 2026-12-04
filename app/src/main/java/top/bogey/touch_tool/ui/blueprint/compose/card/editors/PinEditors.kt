@@ -21,6 +21,7 @@ import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType
+import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications
@@ -270,6 +271,40 @@ fun SelectEditor(
             },
             onSelect = { option ->
                 value.setValue(option)
+                dialog = false
+                onChanged()
+            },
+        )
+    }
+}
+
+// ===== 值区域（最小~最大） =====
+
+@Composable
+fun ValueAreaEditor(
+    pin: Pin,
+    value: PinValueArea,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val controller = LocalBlueprintController.current
+    var dialog by remember(pin.id) { mutableStateOf(false) }
+    PinValueRow("(${value.min}~${value.max})", enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        dialog = true
+    }
+    if (dialog) {
+        ValueAreaDialog(
+            title = "编辑 ${pin.title.orEmpty()}",
+            minValue = value.min,
+            maxValue = value.max,
+            onDismiss = {
+                dialog = false
+                controller?.cancelValueEdit()
+            },
+            onConfirm = { minValue, maxValue ->
+                value.setMin(minValue)
+                value.setMax(maxValue)
                 dialog = false
                 onChanged()
             },

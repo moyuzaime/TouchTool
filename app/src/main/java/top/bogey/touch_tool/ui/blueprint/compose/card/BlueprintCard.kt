@@ -301,6 +301,7 @@ private fun ValuePinRow(
             pin = pin,
             task = task,
             enabled = enabled,
+            revision = state.revision,
             onChanged = { controller.onPinValueChanged(pin) },
         )
         if (!left) PinSlot(pin, state, accentColor, cardCoordinates, baseX, baseY)

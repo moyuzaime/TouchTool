@@ -111,6 +111,54 @@ fun parseNumberOrNull(text: String): Number? {
     return trimmed.toDoubleOrNull()
 }
 
+// 值区域针脚（最小~最大）：两个整数输入框
+@Composable
+fun ValueAreaDialog(
+    title: String,
+    minValue: Int,
+    maxValue: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+) {
+    var minText by remember(minValue) { mutableStateOf(minValue.toString()) }
+    var maxText by remember(maxValue) { mutableStateOf(maxValue.toString()) }
+    val minInt = minText.trim().toIntOrNull()
+    val maxInt = maxText.trim().toIntOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = minText,
+                    onValueChange = { minText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("最小") },
+                    isError = minText.isNotEmpty() && minInt == null,
+                )
+                OutlinedTextField(
+                    value = maxText,
+                    onValueChange = { maxText = it },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    singleLine = true,
+                    label = { Text("最大") },
+                    isError = maxText.isNotEmpty() && maxInt == null,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(minInt ?: 0, maxInt ?: 0) },
+                enabled = minInt != null && maxInt != null,
+            ) { Text("确定") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
 // 下拉针脚：单选列表对话框
 @Composable
 fun SelectOptionDialog(

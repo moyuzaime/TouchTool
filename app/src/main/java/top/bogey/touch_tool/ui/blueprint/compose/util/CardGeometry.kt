@@ -50,7 +50,13 @@ object CardGeometry {
     fun isPinVisible(expandType: Action.ExpandType, pin: Pin, task: Task?): Boolean {
         if (pin is NotShowPin) return false
         if (pin is AlwaysShowPin) return true
-        if (task != null && !pin.showAble(task)) return false
+        if (task != null) {
+            // 新卡尚未 addAction 时 owner 不在任务里，showAble 可能按 owner 取动作而 NPE；
+            // 这种暂时状态按"可见"处理，等真正入任务后由 revision 重算。
+            val ownerId = pin.ownerId
+            val owner = if (ownerId == null) null else task.getAction(ownerId)
+            if (owner != null && !pin.showAble(task)) return false
+        }
         if (expandType == Action.ExpandType.FULL) return true
         if (pin.isLinked) return true
         return expandType == Action.ExpandType.HALF && !pin.isHide

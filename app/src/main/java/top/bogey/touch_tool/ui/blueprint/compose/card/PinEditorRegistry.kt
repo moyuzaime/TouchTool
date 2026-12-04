@@ -1,10 +1,12 @@
 package top.bogey.touch_tool.ui.blueprint.compose.card
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean
+import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber
@@ -25,6 +27,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.card.editors.ColorEditor
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.ComplexRow
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.ExecuteEditor
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.ImageEditor
+import top.bogey.touch_tool.ui.blueprint.compose.card.editors.ValueAreaEditor
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.NumberEditor
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.PointEditor
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.SelectEditor
@@ -45,21 +48,26 @@ fun PinEditor(
     pin: Pin,
     task: Task,
     enabled: Boolean,
+    revision: Int,
     onChanged: () -> Unit,
 ) {
-    when (val value = pin.pinValue()) {
-        is PinBoolean -> BooleanEditor(pin, value, enabled, onChanged)
-        is PinSingleSelect -> SelectEditor(pin, value, task, enabled, onChanged)
-        is PinString -> StringEditor(pin, value, task, enabled, onChanged)
-        is PinNumber<*> -> NumberEditor(pin, value, task, enabled, onChanged)
-        is PinColor -> ColorEditor(pin, value, enabled, onChanged)
-        is PinApplication -> AppEditor(pin, value, enabled, onChanged)
-        is PinPoint -> PointEditor(pin, value, enabled, onChanged)
-        is PinArea -> AreaEditor(pin, value, enabled, onChanged)
-        is PinTouchPath -> TouchEditor(pin, value, enabled, onChanged)
-        is PinImage -> ImageEditor(pin, value, enabled, onChanged)
-        is PinExecute -> ExecuteEditor(pin, value)
-        is PinAdd -> AddPinRow()
-        else -> ComplexRow(pin, value)
+    // 值的可变对象被原地修改：revision 变化时强制重建编辑区，避免强跳过留下旧摘要
+    key(revision) {
+        when (val value = pin.pinValue()) {
+            is PinBoolean -> BooleanEditor(pin, value, enabled, onChanged)
+            is PinSingleSelect -> SelectEditor(pin, value, task, enabled, onChanged)
+            is PinString -> StringEditor(pin, value, task, enabled, onChanged)
+            is PinNumber<*> -> NumberEditor(pin, value, task, enabled, onChanged)
+            is PinValueArea -> ValueAreaEditor(pin, value, enabled, onChanged)
+            is PinColor -> ColorEditor(pin, value, enabled, onChanged)
+            is PinApplication -> AppEditor(pin, value, enabled, onChanged)
+            is PinPoint -> PointEditor(pin, value, enabled, onChanged)
+            is PinArea -> AreaEditor(pin, value, enabled, onChanged)
+            is PinTouchPath -> TouchEditor(pin, value, enabled, onChanged)
+            is PinImage -> ImageEditor(pin, value, enabled, onChanged)
+            is PinExecute -> ExecuteEditor(pin, value)
+            is PinAdd -> AddPinRow()
+            else -> ComplexRow(pin, value)
+        }
     }
 }
