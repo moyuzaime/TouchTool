@@ -2314,11 +2314,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void drawBackground(Canvas canvas, float startX, float startY, float gridSize) {
         // LOD：屏幕上一格的像素小于 4dp 就放大步长，保持视觉密度而不是无限加密
         float step = gridSize;
-        if (step <= 0f) return;                  // 缩放值异常（如存档里 scale=0）时不画，避免除零/死循环
+        if (!(step > 0f)) return;                // 0/负数/NaN（如存档里 scale 异常）时不画，避免除零
         float minStep = DisplayUtil.dp2px(getContext(), 4f);
         while (step < minStep) step *= 10f;
-
-        if (step <= 0f) return;
 
         // 线按世界坐标索引 n 生成：屏幕位置 = 画布偏移 + n * 步长。
         // n == 0 是内容原点（粗 5px），n % 10 == 0 是十格粗线；分组锚在世界坐标上，
@@ -2327,8 +2325,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         long colTo = (long) Math.ceil((canvas.getWidth() - startX) / step) + 1;
         long rowFrom = (long) Math.floor((0 - startY) / step) - 1;
         long rowTo = (long) Math.ceil((canvas.getHeight() - startY) / step) + 1;
+        int rowCount = (int) (rowTo - rowFrom + 1);
+        int colCount = (int) (colTo - colFrom + 1);
 
-        int capacity = (int) Math.max(colTo - colFrom + 1, rowTo - rowFrom + 1) * 4;
+        // 三组数组里任何一组都可能装下「全部行线 + 全部列线」，容量必须按两者之和算
+        int capacity = BlueprintGrid.capacity(rowCount, colCount);
         if (gridThinLines.length < capacity) {
             gridThinLines = new float[capacity];
             gridBigLines = new float[capacity];
@@ -2338,22 +2339,22 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         int thin = 0, big = 0, center = 0;
         for (long n = rowFrom; n <= rowTo; n++) {
             float y = startY + n * step;
-            if (n == 0) {
-                center = putGridLine(gridCenterLines, center, -step, y, canvas.getWidth() + step, y);
-            } else if (n % 10 == 0) {
-                big = putGridLine(gridBigLines, big, -step, y, canvas.getWidth() + step, y);
-            } else {
-                thin = putGridLine(gridThinLines, thin, -step, y, canvas.getWidth() + step, y);
+            switch (BlueprintGrid.bucket(n)) {
+                case BlueprintGrid.BUCKET_CENTER ->
+                        center = putGridLine(gridCenterLines, center, -step, y, canvas.getWidth() + step, y);
+                case BlueprintGrid.BUCKET_BIG ->
+                        big = putGridLine(gridBigLines, big, -step, y, canvas.getWidth() + step, y);
+                default -> thin = putGridLine(gridThinLines, thin, -step, y, canvas.getWidth() + step, y);
             }
         }
         for (long n = colFrom; n <= colTo; n++) {
             float x = startX + n * step;
-            if (n == 0) {
-                center = putGridLine(gridCenterLines, center, x, -step, x, canvas.getHeight() + step);
-            } else if (n % 10 == 0) {
-                big = putGridLine(gridBigLines, big, x, -step, x, canvas.getHeight() + step);
-            } else {
-                thin = putGridLine(gridThinLines, thin, x, -step, x, canvas.getHeight() + step);
+            switch (BlueprintGrid.bucket(n)) {
+                case BlueprintGrid.BUCKET_CENTER ->
+                        center = putGridLine(gridCenterLines, center, x, -step, x, canvas.getHeight() + step);
+                case BlueprintGrid.BUCKET_BIG ->
+                        big = putGridLine(gridBigLines, big, x, -step, x, canvas.getHeight() + step);
+                default -> thin = putGridLine(gridThinLines, thin, x, -step, x, canvas.getHeight() + step);
             }
         }
 
