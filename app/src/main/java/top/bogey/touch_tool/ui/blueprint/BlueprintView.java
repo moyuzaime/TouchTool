@@ -1009,9 +1009,6 @@ public class BlueprintView extends Fragment {
                             () -> reloadTaskAfterCode(task)));
                 }
             }
-            if (isAdded()) {
-                Toast.makeText(requireContext(), R.string.task_code_applied, Toast.LENGTH_SHORT).show();
-            }
         };
     }
 
