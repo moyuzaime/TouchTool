@@ -1,0 +1,441 @@
+package top.bogey.touch_tool.ui.blueprint.compose.card.editors
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import top.bogey.touch_tool.bean.action.Action
+import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction
+import top.bogey.touch_tool.bean.action.variable.GetOrSetVariableAction
+import top.bogey.touch_tool.bean.pin.Pin
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean
+import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDate
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinFloat
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinLong
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinPeriodic
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinTime
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathString
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinTaskString
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinVariableString
+import top.bogey.touch_tool.bean.save.task.TaskSaver
+import top.bogey.touch_tool.bean.save.variable.VariableSaver
+import top.bogey.touch_tool.bean.task.Task
+import top.bogey.touch_tool.ui.blueprint.compose.card.LocalBlueprintController
+import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
+import top.bogey.touch_tool.ui.blueprint.picker.AreaPickerPreview
+import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview
+import top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreview
+import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview
+import top.bogey.touch_tool.ui.blueprint.picker.PointPickerPreview
+import top.bogey.touch_tool.ui.blueprint.picker.TouchPickerPreview
+import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByAllActionDialog
+import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByCustomActionDialog
+import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByVariableDialog
+import top.bogey.touch_tool.ui.blueprint.selecter.select_app.SelectAppDialog
+import top.bogey.touch_tool.utils.AppUtil
+import top.bogey.touch_tool.utils.callback.ResultCallback
+import top.bogey.touch_tool.utils.callback.StringResultCallback
+
+// ===== 字符串 =====
+
+@Composable
+fun StringEditor(
+    pin: Pin,
+    value: PinString,
+    task: Task,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    var textDialog by remember(pin.id) { mutableStateOf(false) }
+
+    when (value.subType) {
+        PinSubType.TASK_ID, PinSubType.ALL_TASK_ID -> {
+            val taskId = value.value.orEmpty()
+            val title = TaskSaver.getInstance().upFindTask(task, taskId)?.title ?: taskId
+            PinValueRow(title, enabled && !pin.isLinked) {
+                controller?.beginValueEdit(pin)
+                val callback = ResultCallback<Action> { action ->
+                    if (action is ExecuteTaskAction) {
+                        val executeTask = action.getTask(task)
+                        value.setValue(executeTask.id)
+                        (controller?.findAction(pin.ownerId.orEmpty()) as? ExecuteTaskAction)
+                            ?.sync(task, executeTask)
+                        onChanged()
+                    }
+                }
+                if (value.subType == PinSubType.TASK_ID) {
+                    SelectActionByCustomActionDialog(context, task, callback).show()
+                } else {
+                    SelectActionByAllActionDialog(context, task, callback).show()
+                }
+            }
+        }
+
+        PinSubType.VARIABLE_ID, PinSubType.ALL_VARIABLE_ID -> {
+            val varId = value.value.orEmpty()
+            val title = task.upFindVariable(varId)?.title
+                ?: VariableSaver.getInstance().getVar(varId)?.title
+                ?: varId
+            PinValueRow(title, enabled && !pin.isLinked) {
+                controller?.beginValueEdit(pin)
+                SelectActionByVariableDialog(context, task) { action ->
+                    if (action is GetOrSetVariableAction) {
+                        value.setValue(action.varId)
+                        onChanged()
+                    }
+                }.show()
+            }
+        }
+
+        PinSubType.NODE_PATH -> {
+            val nodePath = value as? PinNodePathString
+            PinValueRow(nodePath?.simpleValue ?: value.value.orEmpty(), enabled && !pin.isLinked) {
+                controller?.beginValueEdit(pin)
+                NodePickerPreview(context, StringResultCallback { result ->
+                    nodePath?.setValue(result)
+                    onChanged()
+                }, nodePath?.value).show()
+            }
+        }
+
+        PinSubType.NORMAL, PinSubType.SINGLE_LINE, PinSubType.AUTO_PIN,
+        PinSubType.NODE_PATH_TEXT, PinSubType.FILE_CONTENT,
+        -> {
+            PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
+                if (!enabled || pin.isLinked) return@PinValueRow
+                controller?.beginValueEdit(pin)
+                textDialog = true
+            }
+            if (textDialog) {
+                TextEditDialog(
+                    title = "编辑 ${pin.title.orEmpty()}",
+                    initial = value.value.orEmpty(),
+                    numeric = false,
+                    multiline = value.subType == PinSubType.NODE_PATH_TEXT ||
+                        value.subType == PinSubType.FILE_CONTENT,
+                    onDismiss = {
+                        textDialog = false
+                        controller?.cancelValueEdit()
+                    },
+                    onConfirm = { text ->
+                        value.setValue(text)
+                        textDialog = false
+                        onChanged()
+                    },
+                )
+            }
+        }
+
+        else -> {
+            // URL / 快捷方式 / 铃声 / UI 录制：阶段 2 只出摘要行，专用 Picker 见方案 §6 阶段 4
+            PinValueRow(value.value.orEmpty(), enabled = false)
+        }
+    }
+}
+
+// ===== 数字 =====
+
+@Composable
+fun NumberEditor(
+    pin: Pin,
+    value: PinNumber<*>,
+    task: Task,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    var textDialog by remember(pin.id) { mutableStateOf(false) }
+
+    val readOnlySubType = value.subType == PinSubType.DATE ||
+        value.subType == PinSubType.TIME ||
+        value.subType == PinSubType.PERIODIC
+    val summary = when (value) {
+        is PinDate -> AppUtil.formatDate(context, value.value, true)
+        is PinTime -> AppUtil.formatTime(context, value.value, true)
+        is PinPeriodic -> AppUtil.formatDuration(context, value.value)
+        else -> value.toString()
+    }
+    PinValueRow(summary, enabled && !pin.isLinked && !readOnlySubType) {
+        controller?.beginValueEdit(pin)
+        textDialog = true
+    }
+    if (textDialog) {
+        TextEditDialog(
+            title = "编辑 ${pin.title.orEmpty()}",
+            initial = value.toString(),
+            numeric = true,
+            multiline = false,
+            onDismiss = {
+                textDialog = false
+                controller?.cancelValueEdit()
+            },
+            onConfirm = { text ->
+                if (applyNumberValue(value, text)) {
+                    textDialog = false
+                    onChanged()
+                }
+            },
+        )
+    }
+}
+
+private fun applyNumberValue(value: PinNumber<*>, text: String): Boolean {
+    return when (value) {
+        is PinInteger -> text.trim().toIntOrNull()?.let { value.setValue(it); true } ?: false
+        is PinFloat -> text.trim().toFloatOrNull()?.let { value.setValue(it); true } ?: false
+        is PinDouble -> text.trim().toDoubleOrNull()?.let { value.setValue(it); true } ?: false
+        is PinLong -> text.trim().toLongOrNull()?.let { value.setValue(it); true } ?: false
+        else -> false
+    }
+}
+
+// ===== 布尔 =====
+
+@Composable
+fun BooleanEditor(
+    pin: Pin,
+    value: PinBoolean,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val controller = LocalBlueprintController.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(2.dp))
+        Switch(
+            checked = value.value,
+            enabled = enabled && !pin.isLinked,
+            onCheckedChange = { checked ->
+                controller?.beginValueEdit(pin)
+                value.setValue(checked)
+                onChanged()
+            },
+            modifier = Modifier.scale(0.7f),
+        )
+    }
+}
+
+// ===== 下拉 =====
+
+@Composable
+fun SelectEditor(
+    pin: Pin,
+    value: PinSingleSelect,
+    task: Task,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val controller = LocalBlueprintController.current
+    var dialog by remember(pin.id) { mutableStateOf(false) }
+    PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        dialog = true
+    }
+    if (dialog) {
+        SelectOptionDialog(
+            title = pin.title.orEmpty().ifEmpty { "选择" },
+            options = value.options,
+            current = value.value,
+            onDismiss = {
+                dialog = false
+                controller?.cancelValueEdit()
+            },
+            onSelect = { option ->
+                value.setValue(option)
+                dialog = false
+                onChanged()
+            },
+        )
+    }
+}
+
+// ===== 颜色 =====
+
+@Composable
+fun ColorEditor(
+    pin: Pin,
+    value: PinColor,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    val info = value.value
+    PinValueRow(info.colorString, enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        ColorPickerPreview(context, ResultCallback { result ->
+            if (result != null) {
+                value.setValue(result)
+                onChanged()
+            }
+        }, info).show()
+    }
+}
+
+// ===== 应用 =====
+
+@Composable
+fun AppEditor(
+    pin: Pin,
+    value: PinApplication,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    val subType = if (value.subType == PinSubType.NORMAL) PinSubType.SINGLE_APP_WITH_ACTIVITY else value.subType
+    val applications = PinApplications(subType)
+    if (!value.packageName.isNullOrEmpty()) applications.add(value)
+    PinValueRow(value.packageName.orEmpty(), enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        SelectAppDialog(context, applications) {
+            val app = applications.firstOrNull() as? PinApplication
+            if (app != null) {
+                value.setPackageName(app.packageName)
+                value.setActivityClasses(app.activityClasses)
+            }
+            onChanged()
+        }.show()
+    }
+}
+
+// ===== 坐标/区域/触摸/图片/节点 =====
+
+@Composable
+fun PointEditor(
+    pin: Pin,
+    value: PinPoint,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    val point = value.value
+    PinValueRow("(${point.x},${point.y})", enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        PointPickerPreview(context, ResultCallback { result ->
+            if (result != null) {
+                value.setValue(result)
+                onChanged()
+            }
+        }, point).show()
+    }
+}
+
+@Composable
+fun AreaEditor(
+    pin: Pin,
+    value: PinArea,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    val area = value.value
+    PinValueRow("(${area.left},${area.top},${area.right},${area.bottom})", enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        AreaPickerPreview(context, ResultCallback { result ->
+            if (result != null) {
+                value.setValue(result)
+                onChanged()
+            }
+        }, area).show()
+    }
+}
+
+@Composable
+fun TouchEditor(
+    pin: Pin,
+    value: PinTouchPath,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    PinValueRow("触摸路径", enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        TouchPickerPreview(context, ResultCallback { result ->
+            if (result != null) {
+                value.setValue(result.value)
+                value.setAnchor(result.anchor)
+                onChanged()
+            }
+        }, value).show()
+    }
+}
+
+@Composable
+fun ImageEditor(
+    pin: Pin,
+    value: PinImage,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    val bitmap = value.image
+    PinValueRow(if (bitmap == null) "未选择图片" else "图片 ${bitmap.width}x${bitmap.height}", enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        ImagePickerPreview(context, ResultCallback { result ->
+            if (result != null) {
+                value.setImage(result)
+                onChanged()
+            }
+        }, bitmap).show()
+    }
+}
+
+// ===== 执行/添加/复杂类型 =====
+
+@Composable
+fun ExecuteEditor(pin: Pin, value: PinBase) {
+    val text = when (value) {
+        is top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinStringExecute -> value.value.orEmpty()
+        is top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinIconExecute -> value.value.orEmpty()
+        else -> "执行"
+    }
+    PinValueRow(text.ifEmpty { "执行" }, enabled = false)
+}
+
+@Composable
+fun ComplexRow(pin: Pin, value: PinBase?) {
+    val text = when (value) {
+        is PinList -> "列表 (${value.size})"
+        null -> "—"
+        else -> value.toString()
+    }
+    PinValueRow(text, enabled = false)
+}
+
+@Composable
+fun AddPinRow() {
+    PinValueRow("＋ 添加针脚", enabled = false)
+}

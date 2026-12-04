@@ -47,6 +47,24 @@
         <argument
             android:name="taskId"
             app:argType="string" />
+
+        <action
+            android:id="@+id/action_blueprint_to_compose"
+            app:destination="@id/composeBlueprint" />
+    </fragment>
+
+    <!-- Compose 蓝图画布（docs/Compose蓝图画布方案.md）：与经典页并存，可返回 -->
+    <fragment
+        android:id="@+id/composeBlueprint"
+        android:name="top.bogey.touch_tool.ui.blueprint.compose.ComposeBlueprintView">
+
+        <argument
+            android:name="taskId"
+            app:argType="string" />
+
+        <action
+            android:id="@+id/action_compose_to_blueprint"
+            app:destination="@id/blueprint" />
     </fragment>
     <fragment
         android:id="@+id/setting_play_view"

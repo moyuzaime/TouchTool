@@ -1,0 +1,105 @@
+# Compose 蓝图画布实施说明
+
+> 对应方案：[Compose蓝图画布方案.md](Compose蓝图画布方案.md)
+> 实施范围：按约定落到**阶段 0–2 的常用功能**；经典 `BlueprintView` 保留不动。
+> 签名：按用户要求新建 APK 签名密钥，`debug`/`release` 都使用该密钥构建。
+
+## 1. 已完成范围
+
+### 1.1 工程与入口
+
+- `gradle/libs.versions.toml`：新增 Compose BOM、`activity-compose`、`lifecycle-viewmodel-compose` 与 `org.jetbrains.kotlin.plugin.compose`。
+- Kotlin 编译由 **AGP 9.4.1 内置 Kotlin** 提供（`android.builtInKotlin`），未重复应用 `org.jetbrains.kotlin.android`，避免与内置支持冲突。
+- `app/build.gradle.kts`：`buildFeatures.compose = true`、Compose 依赖、`compileSdkMinor = 1`；新增 `newSigning` signingConfig，`debug`/`release` 共用。
+- `BuildConfig` 重新开启（`buildFeatures.buildConfig = true`），用于阶段 0–3 的 DEBUG 菜单入口。
+- `nav_main.xml`：新增 `composeBlueprint` destination（`taskId` 参数）、`action_blueprint_to_compose` 与 `action_compose_to_blueprint`。
+- `popup_blueprint_menu.xml` + `BlueprintView.showTaskMenu()`：新增「Compose 画布（实验）」，仅在 `BuildConfig.DEBUG` 显示；Release 隐藏。
+- `strings.xml`：`compose_blueprint_canvas`。
+
+### 1.2 代码结构（`ui/blueprint/compose/`）
+
+| 文件 | 职责 |
+|---|---|
+| `ComposeBlueprintView.kt` | Fragment + ComposeView + 导航参数 |
+| `BlueprintViewModel.kt` | Task 加载、pin/unpin、Controller/Undo 生命周期 |
+| `BlueprintUiState.kt` | camera/selection/revision/drag/linkPreview/marquee/cardPositions/pinSlots |
+| `BlueprintController.kt` | 所有写操作唯一入口：增删改、移动、连线、值编辑、撤销、save |
+| `BlueprintScreen.kt` | Grid/Link/Card/Overlay 图层、顶栏、卡片菜单、加卡/运行 |
+| `canvas/CameraState.kt` | 相机纯数学（复用 `BlueprintCamera`） |
+| `canvas/GridLayer.kt` | 屏幕坐标网格 |
+| `canvas/LinkLayer.kt` | 内容坐标 Path + `drawWithCache` 思想、相机变换绘制 |
+| `canvas/OverlayLayer.kt` | 选中框/框选/连线吸附高亮 |
+| `card/BlueprintCard.kt` | Compose 卡片壳、标题/描述/四向针脚/动作按钮 |
+| `card/PinEditorRegistry.kt` | Compose 类型分派（替代 `PinInfo.getWidget()` 反射） |
+| `card/editors/PinEditors.kt` | 字符串/数字/布尔/下拉/颜色/应用/坐标/区域/触摸/图片编辑器 |
+| `card/editors/PinEditorCommon.kt` | 摘要行、文本/数字/下拉 Dialog |
+| `gesture/BlueprintGestures.kt` | 平移/缩放/拖卡/拖针脚/框选/长按菜单 |
+| `gesture/CanvasHitTester.kt` | 卡片/针脚命中与框选（纯逻辑） |
+| `gesture/GestureState.kt` | 手势状态机枚举 |
+| `undo/ComposeUndoManager.kt` | 双栈、上限 50、合并、`isApplying` |
+| `undo/commands/Commands.kt` | Add/Remove/Move/Link/PinValue/Property/Composite |
+| `util/CardGeometry.kt` | 估尺寸、四向分区、槽中心（含纯函数供单测） |
+| `util/Geometry.kt` | Rect/Offset/网格坐标小工具 |
+| `theme/BlueprintTheme.kt` | 从现有 Material attr / 动态取色映射 Compose 主题 |
+
+### 1.3 交互与数据流
+
+- 写操作统一走 `BlueprintController`：改模型 → 记录撤销 → `revision++` → 按需 `task.save()`；任务/变量外部变化通过 `TaskSaveListener`/`VariableSaveListener` 刷新。
+- 中间态（拖动偏移、连线预览、框选、值编辑）只进 `BlueprintUiState`；拖动结束才写 `action.pos`。
+- 卡片位置不直接依赖可变 `Point`：`state.cardPositions` 是 `mutableStateMapOf<String, IntOffset>`，卡片 `Modifier.offset { state.positionOf(action) }` 读快照状态，拖动提交/撤销后能真正重新布局。
+- 槽位用 `LayoutCoordinates.localBoundingBoxOf` 相对卡片计算，避免 `positionInParent` 逐级累加在 Compose 图层下的偏差；写入前判重，避免布局循环。
+- 撤销命令只存 ID / 值 / 坐标快照，不持 View；连线恢复先 `clearLinks` 再 `mutualAddLink`。
+- 卡片只在视口内组合（带 200px 余量）；未测量卡用 `CardGeometry.estimateSize` 估算，保证跨屏连线仍有端点。
+
+## 2. 构建、测试、签名
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
+adb devices
+adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+- 本机已验证 `assembleDebug` 与 `testDebugUnitTest` 通过；新增单测覆盖 `CameraState`、`CanvasHitTester`、`CardGeometry`、`ComposeUndoManager`。
+- 新签名密钥在 `keystore/touchtool-release.jks`，口令在 `keystore/keystore.properties`；两者都不入库（`.gitignore`）。
+- 重新生成方式见 [keystore/README.md](../keystore/README.md)。
+- 旧签名应用升级会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；已验证需先卸载旧签名包（`adb shell pm uninstall <包名>`），仅 `uninstall -k` 仍会因保留数据签名校验失败。
+
+## 3. 与方案的差异 / [待补充]
+
+以下为方案未明确、或与本机/本次范围不一致的地方，均按最小改动处理：
+
+1. **[待补充：版本矩阵]** 方案 §4.1 写 Kotlin `2.2.20`、Compose BOM `2026.11.00`。本机 AGP 9.4.1 内置 Kotlin 为 `2.4.10`；`2026.11.00` 在 Google Maven 不存在，取同月补丁版 `2026.11.01`（Compose 1.13）。Compose 1.13 要求 `compileSdk >= 37.1`，故 `compileSdkMinor = 1`，`targetSdk` 仍为 37。
+2. **[待补充：新签名规范]** 方案未定义 keystore 路径、别名、口令与 CI 注入方式。本次生成 `CN=TouchTool` 的 RSA-4096、10000 天密钥，口令随机写在未入库的 `keystore/keystore.properties`；发布流水线如何注入未定。
+3. **[待补充：阶段 3–4 功能]** 搜索/高亮/定位、任务截图导出、动态针脚拖动排序、内联 `BasicTextField`、任务代码入口、设置页 `COMPOSE_BLUEPRINT` 开关、顶栏自适应四档与辅助工具均未实现（对应方案阶段 3–4）。
+4. **[待补充：值控件边界]** 日期/时间/周期针脚阶段 2 按方案"阶段 3 复用 MaterialDatePicker/TimePicker"暂只出只读摘要；复杂列表/变量/节点/区域等仍只出摘要行。字符串子类型中 URL/快捷方式/铃声/UI 录制未接专用 Picker。
+5. **[待补充：长按菜单/框选交互细节]** 方案只给出状态机，未规定长按阈值、框选与平移的判定先后；实现为"按下后移动超过 touchSlop 即平移/拖卡，按住不动到系统长按阈值则框选或弹卡片菜单"。
+6. **[待补充：APK 增量]** 方案 §8/DoD 要求 APK 增量 ≤4MB；当前 debug APK 约 45.6MB，基线 33.8MB，增量约 11.8MB（Compose + Material3 + tooling 依赖），未达标。release 未开 R8；是否用 R8/baseline profile 压缩需在阶段 4 评估。
+7. **[待补充：跨屏连线裁剪]** 方案 §5.5 说按连线包围盒裁剪；当前实现使用任意尺寸 Canvas，不做显式裁剪（Compose 只在根节点裁剪），跨屏连线可以画出来，但"按包围盒裁剪"未单独做。
+8. **[待补充：卡片宽度]** 卡片宽度由 `CardGeometry.cardWidthDp` 估算并网格对齐，最宽 720dp；在窄屏上宽卡需要横向平移查看。方案未给出"卡片宽度超过视口"时的降级规则。
+9. **[待补充：值编辑语义]** 数字非法输入按方案建议"不写模型、保持旧值"，未保留经典页的"非法 reset"；对话框取消不记撤销。
+10. **[待补充：任务代码/转自定义任务]** 未接入顶栏与更多菜单（方案阶段 4）。
+
+## 4. 真机验证与待回归
+
+已在 Redmi K70（Android）上验证：
+
+- 经典页 → 任务菜单 → Compose 画布 → 返回经典页；
+- 网格、平移、点选卡片、拖卡（位置提交后刷新）、撤销/重做；
+- 顶栏加卡（SelectActionDialog）后卡片出现并可拖动；
+- 保存；新签名 APK 安装。
+
+尚未验证 / 需继续回归：
+
+- **连线拖拽**：槽位坐标已用 `localBoundingBoxOf` 修正并在真机对齐；但一次端到端"从输出槽拖到输入槽并画出连线"的验证尚未成功完成（多张测试卡重叠，命中目标不确定），需要一张干净任务重测。
+- 框选（长按空白）、长按卡片菜单、值编辑 Dialog 各类型、图片/区域/触摸 Picker、日期时间只读摘要；
+- 双指缩放、边缘自动滚动（未实现边缘滚动，方案 §5.6 要求）；
+- 100/300 卡性能、首帧、内存、TalkBack、字体缩放、IME（阶段 1–3 指标）；
+- 搜索、截图导出、任务代码（阶段 3–4）。
+
+## 5. 后续建议
+
+1. 用一张只含 `手动执行 → 延时 → 输出日志` 的任务重测连线与撤销，确认 `state.pinSlots`/`CanvasHitTester`/`LinkChangeCommand` 全链路。
+2. 给新增卡片做级联偏移，避免多次加卡完全重叠（当前 `addActionAtViewportCenter` 已按估算尺寸居中，但连续添加仍会重叠）。
+3. 阶段 3 前先补卡片宽度上限与窄屏降级、边缘自动滚动、值编辑回归矩阵。
+4. 阶段 4 再处理搜索/截图/任务代码/设置开关/顶栏自适应，并评估 R8 与 APK 体积。

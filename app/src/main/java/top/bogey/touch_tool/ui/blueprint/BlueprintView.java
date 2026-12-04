@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.Navigation;
 
 import java.io.File;
 
@@ -42,6 +43,7 @@ import java.util.Stack;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
+import top.bogey.touch_tool.BuildConfig;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.StartAction;
@@ -287,6 +289,16 @@ public class BlueprintView extends Fragment {
         if (currTask == null) return;
 
         PopupBlueprintMenuBinding menu = PopupBlueprintMenuBinding.inflate(getLayoutInflater());
+
+        // Compose 画布实验入口：阶段 0–3 只在 DEBUG 显示（方案 §4.3）
+        menu.rowComposeCanvas.setVisibility(BuildConfig.DEBUG ? View.VISIBLE : View.GONE);
+        menu.rowComposeCanvas.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            Bundle bundle = new Bundle();
+            bundle.putString("taskId", currTask.getId());
+            Navigation.findNavController(requireActivity(), R.id.conView)
+                    .navigate(R.id.action_blueprint_to_compose, bundle);
+        });
 
         menu.rowTaskLog.setOnClickListener(v -> {
             dismissPopup(menu.getRoot());

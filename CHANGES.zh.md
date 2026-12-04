@@ -1541,3 +1541,17 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或卡片已失效，停止倒立息屏」，说明归属任务里已找不到有效卡片
 
 - 待真机验证：卡片接在启用开始卡下并触发一次后功能开启；断开连线/删除卡片/关闭任务并保存后功能关闭；重新接好并触发可再次开启
+
+## 154. Compose 蓝图画布实验页（阶段 0–2）
+
+- 位置：`ui/blueprint/compose/`（ComposeBlueprintView、BlueprintScreen、BlueprintController、BlueprintUiState、ComposeUndoManager、CardGeometry、CanvasHitTester 等）；入口在 `BlueprintView.showTaskMenu()` 的「Compose 画布（实验）」，仅 DEBUG 显示；`nav_main.xml` 新增 `composeBlueprint` destination 与经典页往返 action。
+- 工具链：沿用现有经典页，应用 Kotlin/Compose 编译器插件；AGP 9.4.1 内置 Kotlin 2.4.10，Compose BOM 取 2026.11.01（文档示例 2026.11.00 在 Google Maven 不存在），compileSdkMinor=1 以匹配 Compose 1.13 的 37.1 要求。
+- 画布：Grid/Link/Card/Overlay 四层；卡片是 composable，网格/连线/框选用 Canvas；只组合视口内卡片，离屏卡用 `CardGeometry.estimateSize` 估端点以保留跨屏连线；卡片位置另存可观察的 `state.cardPositions`，拖动提交/撤销后能重新布局。
+- 编辑：单指平移、双指缩放、点选/框选、拖卡、拖针脚连线、加卡/删卡/复制、撤销/重做（上限 50）、保存、运行当前任务、返回经典编辑器；值编辑阶段 2 统一走 Dialog（字符串/数字/布尔/下拉/颜色/应用/坐标/区域/触摸/图片）。
+- 撤销：`ComposeUndoManager` 命令只存 ID + 值快照（Add/Remove/Move/Link/PinValue/Property/Composite），切任务/退出页面清空；不依赖 View，不改经典 `BlueprintUndoManager`。
+- 签名：新增 `keystore/keystore.properties`（不入库）与 `newSigning` signingConfig，debug/release 均使用新签名；从旧签名应用升级需先卸载（签名不匹配）。
+- 阶段边界：搜索、截图导出、动态针脚排序、内联 BasicTextField、任务代码入口属文档阶段 3–4，本次未实现；日期/时间/周期针脚暂时只读，复杂列表/变量/节点等编辑保留摘要行。
+
+- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（新增 CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager 单测）；真机已验证入口往返、平移、选中、拖卡、撤销重做、加卡与保存；新签名 APK 已安装到设备（旧签名需卸载）。
+
+- 待真机验证：平移/缩放/选中/拖卡/撤销重做/保存往返；连线、值编辑、框选、搜索、截图导出待逐项回归（连线拖拽在真机尚未成功建连，需继续排查目标命中与绘制）。

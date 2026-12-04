@@ -42,6 +42,20 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/rowComposeCanvas"
+            style="@style/Theme.TouchTool.PopupMenuRow">
+
+            <ImageView
+                style="@style/Theme.TouchTool.PopupMenuIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/icon_gesture" />
+
+            <TextView
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:text="@string/compose_blueprint_canvas" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/rowTaskCode"
             style="@style/Theme.TouchTool.PopupMenuRow">
 

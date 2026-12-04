@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.application) apply false
     alias(libs.plugins.nav.safeargs) apply false
+    // Kotlin 由 AGP 9.4 内置（android.builtInKotlin），这里只应用 Compose 编译器插件
+    alias(libs.plugins.kotlin.compose) apply false
 }
 
 // 文档校验：结构 lint + SHA-256 基线，防止 CHANGES/README 改了没同步。

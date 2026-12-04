@@ -1,15 +1,29 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.gradle.tasks.PackageAndroidArtifact
+import java.io.FileInputStream
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.application)
     alias(libs.plugins.nav.safeargs)
+    // Compose 编译器插件；Kotlin 编译由 AGP 9.4 内置支持提供
+    alias(libs.plugins.kotlin.compose)
 }
 
 val pattern: DateTimeFormatter? = DateTimeFormatter.ofPattern("yyMMdd_HHmm")
 val now: String? = LocalDateTime.now().format(pattern)
+
+// 新签名（docs/Compose蓝图画布方案.md 未涉及，按用户要求新增）：
+// keystore/keystore.properties 由本机生成、不入库；文件缺失时 release 回退默认签名，构建不中断。
+val keystorePropertiesFile = rootProject.file("keystore/keystore.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+val keystoreFile = keystoreProperties.getProperty("STORE_FILE")?.let { rootProject.file("keystore/$it") }
+val hasNewSigning = keystorePropertiesFile.exists() && keystoreFile != null && keystoreFile.exists()
 
 // vendored jar 的 slim 派生：compileOnly 引全量 jar，runtimeOnly 引去掉 JVM-only 条目的 slim jar，
 // 避免只给桌面 JVM 用的类/元数据进 APK。当前项目依赖全部走 Maven，还没有 vendored jar；
@@ -45,7 +59,9 @@ val slimRhino = registerSlimJar(file("libs/rhino-1.7.15.jar"), "slimRhino")
 
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
+    // Compose 1.13 要求 compileSdk >= 37.1（target 仍为 37，运行时行为不变）
     compileSdk = common.versions.targetSdk.get().toInt()
+    compileSdkMinor = 1
     ndkVersion = common.versions.ndkVersion.get()
     buildToolsVersion = common.versions.buildToolsVersion.get()
 
@@ -71,18 +87,32 @@ configure<ApplicationExtension> {
         }
     }
 
+    signingConfigs {
+        if (hasNewSigning) {
+            create("newSigning") {
+                storeFile = keystoreFile
+                storePassword = keystoreProperties.getProperty("STORE_PASSWORD")
+                keyAlias = keystoreProperties.getProperty("KEY_ALIAS")
+                keyPassword = keystoreProperties.getProperty("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
 
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "点击助手Debug")
+            // 新签名同时用于 debug/release，保证装到设备上的包都是新签名
+            if (hasNewSigning) signingConfig = signingConfigs.getByName("newSigning")
         }
 
         release {
             isMinifyEnabled = false
             resValue("string", "app_name", "点击助手")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasNewSigning) signingConfig = signingConfigs.getByName("newSigning")
         }
     }
 
@@ -102,6 +132,9 @@ configure<ApplicationExtension> {
         viewBinding = true
         aidl = true
         resValues = true
+        buildConfig = true
+        // 与经典页并存：只有 blueprint/compose 包内的 Kotlin/Compose 代码使用
+        compose = true
     }
 
     // JVM 单测里 android.jar 是桩，Android 类的方法调用默认直接抛「not mocked」。
@@ -168,4 +201,18 @@ dependencies {
     // 真机测试依赖（G13）：只进 androidTest 源集，不影响 APK 运行时
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+
+    // Compose 画布（docs/Compose蓝图画布方案.md §4.1）
+    val composeBom = platform(libs.compose.bom)
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    debugImplementation(libs.compose.ui.tooling)
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

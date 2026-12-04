@@ -1,0 +1,179 @@
+package top.bogey.touch_tool.ui.blueprint.compose.undo.commands
+
+import android.graphics.Point
+import top.bogey.touch_tool.bean.action.Action
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
+import top.bogey.touch_tool.bean.task.Task
+
+interface ComposeUndoCommand {
+    val label: String
+
+    fun undo()
+
+    fun redo()
+
+    // 允许「同一个值/属性连续编辑」合并成一条；默认不合并
+    fun mergeInto(previous: ComposeUndoCommand?): Boolean = false
+}
+
+// 加卡（含粘贴/复制出来的副本）
+class AddActionsCommand(
+    private val task: Task,
+    private val actions: List<Action>,
+    override val label: String = "添加卡片",
+) : ComposeUndoCommand {
+    override fun undo() {
+        actions.forEach { task.removeAction(it.id) }
+    }
+
+    override fun redo() {
+        actions.forEach { action ->
+            if (task.getAction(action.id) == null) task.addAction(action)
+        }
+    }
+}
+
+// 删卡：恢复时先把动作加回任务，再按快照重建连线
+class RemoveActionsCommand(
+    private val task: Task,
+    private val actions: List<Action>,
+    private val links: Map<String, Map<String, String>>,
+    override val label: String = "删除卡片",
+) : ComposeUndoCommand {
+    override fun undo() {
+        actions.forEach { action ->
+            if (task.getAction(action.id) == null) task.addAction(action)
+        }
+        PinSnapshot.restore(task, links)
+    }
+
+    override fun redo() {
+        PinSnapshot.clear(task, links.keys)
+        actions.forEach { task.removeAction(it.id) }
+    }
+}
+
+// 移动卡片：一个拖动手势一条命令，只存动作 id -> 网格坐标
+class MoveActionsCommand(
+    private val task: Task,
+    private val before: Map<String, Point>,
+    private val after: Map<String, Point>,
+    override val label: String = "移动卡片",
+) : ComposeUndoCommand {
+    override fun undo() = apply(before)
+
+    override fun redo() = apply(after)
+
+    private fun apply(positions: Map<String, Point>) {
+        for ((id, point) in positions) {
+            val action = task.getAction(id) ?: continue
+            action.setPos(point.x, point.y)
+        }
+    }
+}
+
+// 连线/断线/换线：先清空涉及针脚，再按两端快照 mutualAddLink 重建
+class LinkChangeCommand(
+    private val task: Task,
+    private val before: Map<String, Map<String, String>>,
+    private val after: Map<String, Map<String, String>>,
+    override val label: String,
+) : ComposeUndoCommand {
+    private val beforeCopy = PinSnapshot.copy(before)
+    private val afterCopy = PinSnapshot.copy(after)
+
+    init {
+        PinSnapshot.normalize(beforeCopy, afterCopy)
+    }
+
+    override fun undo() = apply(beforeCopy)
+
+    override fun redo() = apply(afterCopy)
+
+    private fun apply(links: Map<String, Map<String, String>>) {
+        val keys = LinkedHashSet<String>()
+        keys.addAll(beforeCopy.keys)
+        keys.addAll(afterCopy.keys)
+        PinSnapshot.clear(task, keys)
+        PinSnapshot.restore(task, links)
+    }
+}
+
+// 针脚值：before/after 各存一份 PinBase 拷贝；连续编辑由 mergeInto 合并
+class PinValueCommand(
+    private val task: Task,
+    private val pinKey: String,
+    private val before: PinBase?,
+    private var after: PinBase?,
+    override val label: String = "修改针脚值",
+) : ComposeUndoCommand {
+    override fun undo() = apply(before)
+
+    override fun redo() = apply(after)
+
+    override fun mergeInto(previous: ComposeUndoCommand?): Boolean {
+        if (previous !is PinValueCommand) return false
+        if (previous.pinKey != pinKey) return false
+        previous.after = after
+        return true
+    }
+
+    private fun apply(value: PinBase?) {
+        val pin = PinSnapshot.resolve(task, pinKey) ?: return
+        val current = pin.getValue(PinBase::class.java)
+        if (value == null) {
+            pin.setValue(null)
+        } else if (current != null) {
+            current.sync(value)
+        } else {
+            pin.setValue(value.copy())
+        }
+        pin.notifyValueUpdated(task)
+    }
+}
+
+enum class PropertyKind { EXPAND, LOCK, DESCRIPTION }
+
+// 展开/锁定/描述：只存动作 id 与前后值
+class PropertyCommand(
+    private val task: Task,
+    private val actionId: String,
+    private val kind: PropertyKind,
+    private var before: Any?,
+    private var after: Any?,
+    override val label: String,
+) : ComposeUndoCommand {
+    override fun undo() = apply(before)
+
+    override fun redo() = apply(after)
+
+    override fun mergeInto(previous: ComposeUndoCommand?): Boolean {
+        if (previous !is PropertyCommand) return false
+        if (previous.actionId != actionId || previous.kind != kind) return false
+        previous.after = after
+        return true
+    }
+
+    private fun apply(value: Any?) {
+        val action = task.getAction(actionId) ?: return
+        when (kind) {
+            PropertyKind.EXPAND -> action.expandType = value as? Action.ExpandType ?: Action.ExpandType.HALF
+            PropertyKind.LOCK -> action.isLocked = value as? Boolean ?: false
+            PropertyKind.DESCRIPTION -> action.description = value as? String
+        }
+    }
+}
+
+// 复合命令：一次操作里跨多类变更（如粘贴一组卡并恢复组内连线）
+class CompositeCommand(
+    private val commands: List<ComposeUndoCommand>,
+    override val label: String,
+) : ComposeUndoCommand {
+    override fun undo() {
+        for (i in commands.indices.reversed()) commands[i].undo()
+    }
+
+    override fun redo() {
+        commands.forEach { it.redo() }
+    }
+}

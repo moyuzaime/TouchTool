@@ -7,3 +7,6 @@
 /build
 /captures
 local.properties
+# 新签名密钥与口令不入库（keystore/README.md 说明生成方式）
+keystore/*.jks
+keystore/keystore.properties

@@ -1,0 +1,423 @@
+package top.bogey.touch_tool.ui.blueprint.compose
+
+import android.graphics.Point
+import androidx.compose.ui.geometry.Offset
+import top.bogey.touch_tool.bean.action.Action
+import top.bogey.touch_tool.bean.pin.Pin
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
+import top.bogey.touch_tool.bean.save.task.TaskSaveListener
+import top.bogey.touch_tool.bean.save.task.TaskSaver
+import top.bogey.touch_tool.bean.save.variable.VariableSaveListener
+import top.bogey.touch_tool.bean.save.variable.VariableSaver
+import top.bogey.touch_tool.bean.task.Task
+import top.bogey.touch_tool.bean.task.Variable
+import top.bogey.touch_tool.ui.blueprint.compose.undo.ComposeUndoManager
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.AddActionsCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.LinkChangeCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.MoveActionsCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinValueCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyKind
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsCommand
+import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
+import top.bogey.touch_tool.utils.GsonUtil
+import kotlin.math.roundToInt
+
+/**
+ * 所有写操作的唯一入口：改模型 -> 记录撤销 -> bump revision -> 按需 task.save()。
+ * 拖动、连线预览、值编辑的中间态留在 BlueprintUiState，结束时才写模型并记一条命令。
+ */
+class BlueprintController(
+    private val state: BlueprintUiState,
+    private val undo: ComposeUndoManager,
+) : TaskSaveListener, VariableSaveListener {
+
+    var task: Task? = null
+        private set
+
+    // 一次针脚值编辑的边界：begin 抓旧值，commit 比较后记一条命令
+    private var editingKey: String? = null
+    private var editingBefore: PinBase? = null
+
+    init {
+        TaskSaver.getInstance().addListener(this)
+        VariableSaver.getInstance().addListener(this)
+    }
+
+    fun dispose() {
+        TaskSaver.getInstance().removeListener(this)
+        VariableSaver.getInstance().removeListener(this)
+        task = null
+    }
+
+    fun attach(task: Task) {
+        this.task = task
+        state.taskId = task.id
+        state.title = task.title.orEmpty()
+        state.loaded = true
+        state.loadFailed = false
+        state.selection = emptySet()
+        state.clearLayout()
+        state.syncPositions(task)
+        state.revision++
+    }
+
+    fun save() {
+        task?.save()
+    }
+
+    fun bump(save: Boolean) {
+        state.revision++
+        if (save) task?.save()
+    }
+
+    // ===== 撤销/重做 =====
+
+    fun undo(): Boolean {
+        val applied = undo.undo()
+        if (applied) {
+            state.selection = emptySet()
+            state.syncPositions(task)
+            bump(save = true)
+        }
+        return applied
+    }
+
+    fun redo(): Boolean {
+        val applied = undo.redo()
+        if (applied) {
+            state.selection = emptySet()
+            state.syncPositions(task)
+            bump(save = true)
+        }
+        return applied
+    }
+
+    private fun record(command: top.bogey.touch_tool.ui.blueprint.compose.undo.commands.ComposeUndoCommand) {
+        if (undo.isApplying) return
+        undo.record(command)
+    }
+
+    // ===== 选择 =====
+
+    fun select(actionIds: Set<String>) {
+        if (state.selection == actionIds) return
+        state.selection = actionIds
+    }
+
+    fun toggleSelect(actionId: String) {
+        val selection = HashSet(state.selection)
+        if (!selection.add(actionId)) selection.remove(actionId)
+        state.selection = selection
+    }
+
+    fun clearSelection() {
+        if (state.selection.isNotEmpty()) state.selection = emptySet()
+    }
+
+    // ===== 卡片增删复制 =====
+
+    fun addAction(action: Action, at: Point? = null) {
+        val t = task ?: return
+        if (at != null) action.setPos(at.x, at.y)
+        if (t.getAction(action.id) != null) return
+        t.addAction(action)
+        state.updatePosition(action.id, action.pos.x, action.pos.y)
+        record(AddActionsCommand(t, listOf(action)))
+        state.selection = setOf(action.id)
+        bump(save = true)
+    }
+
+    fun addActionAtViewportCenter(action: Action, gridPx: Float, density: Float) {
+        val t = task
+        val viewport = state.viewport
+        if (t == null || viewport.width <= 0 || viewport.height <= 0) {
+            addAction(action)
+            return
+        }
+        val center = state.camera.screenToContent(
+            Offset(viewport.width / 2f, viewport.height / 2f)
+        )
+        // 按估算卡片尺寸居中摆放，避免新卡大半截落在屏幕外（宽卡在窄屏上也能完整落位）
+        val widthPx = CardGeometry.cardWidthDp(t, action) * density
+        val heightPx = CardGeometry.estimateSize(t, action, density).height.toFloat()
+        val point = Point(
+            ((center.x - widthPx / 2f) / gridPx).roundToInt().coerceAtLeast(1),
+            ((center.y - heightPx / 2f) / gridPx).roundToInt().coerceAtLeast(1),
+        )
+        addAction(action, point)
+    }
+
+    fun removeActions(actions: Collection<Action>) {
+        val t = task ?: return
+        val list = actions.filter { t.getAction(it.id) != null }
+        if (list.isEmpty()) return
+        val links = PinSnapshot.captureAround(t, list)
+        PinSnapshot.clear(t, links.keys)
+        list.forEach { t.removeAction(it.id) }
+        val ids = list.map { it.id }.toSet()
+        if (state.selection.any { it in ids }) {
+            state.selection = state.selection - ids
+        }
+        state.syncPositions(t)
+        record(RemoveActionsCommand(t, list, links))
+        bump(save = true)
+    }
+
+    fun duplicateActions(actions: Collection<Action>, gridPx: Float) {
+        val t = task ?: return
+        if (actions.isEmpty()) return
+        val copies = actions.map { action ->
+            val copy = action.newCopy()
+            copy.getPos().offset(2, 1)
+            t.addAction(copy)
+            copy
+        }
+        state.syncPositions(t)
+        record(AddActionsCommand(t, copies, "复制卡片"))
+        state.selection = copies.map { it.id }.toSet()
+        bump(save = true)
+    }
+
+    // ===== 拖动 =====
+
+    fun beginDrag(actionIds: Set<String>, actionList: List<Action>) {
+        val positions = LinkedHashMap<String, Point>()
+        actionList.filter { it.id in actionIds }.forEach { positions[it.id] = Point(it.pos) }
+        if (positions.isEmpty()) return
+        state.drag = DragSession(actionIds = positions.keys, startPositions = positions)
+    }
+
+    fun updateDrag(delta: Offset) {
+        val drag = state.drag ?: return
+        state.drag = drag.copy(
+            pendingOffset = drag.pendingOffset + delta,
+            moved = drag.moved || delta != Offset.Zero,
+        )
+    }
+
+    fun commitDrag(gridPx: Float) {
+        val t = task ?: return
+        val drag = state.drag
+        state.drag = null
+        if (drag == null || !drag.moved) return
+        val after = LinkedHashMap<String, Point>()
+        var changed = false
+        for ((id, start) in drag.startPositions) {
+            val action = t.getAction(id) ?: continue
+            val dx = (drag.pendingOffset.x / gridPx).roundToInt()
+            val dy = (drag.pendingOffset.y / gridPx).roundToInt()
+            val target = Point(start.x + dx, start.y + dy)
+            if (target != action.pos) {
+                action.setPos(target.x, target.y)
+                state.updatePosition(id, target.x, target.y)
+                changed = true
+            }
+            after[id] = target
+        }
+        if (!changed) return
+        record(MoveActionsCommand(t, drag.startPositions, after))
+        bump(save = true)
+    }
+
+    fun cancelDrag() {
+        state.drag = null
+    }
+
+    // ===== 连线 =====
+
+    fun beginLink(pin: Pin, startContent: Offset) {
+        val owner = pin.ownerId ?: return
+        state.linkPreview = LinkPreview(
+            sourcePinId = pin.id,
+            sourceActionId = owner,
+            fromOut = pin.isOut,
+            vertical = pin.isVertical,
+            startContent = startContent,
+            pointerContent = startContent,
+        )
+    }
+
+    fun updateLink(pointerContent: Offset, targetPinId: String?) {
+        val preview = state.linkPreview ?: return
+        state.linkPreview = preview.copy(pointerContent = pointerContent, targetPinId = targetPinId)
+    }
+
+    fun cancelLink() {
+        state.linkPreview = null
+    }
+
+    // 结束拖线：命中目标针脚即建连；目标不合法则只取消预览
+    fun finishLink(targetPinId: String?) {
+        val preview = state.linkPreview ?: return
+        state.linkPreview = null
+        val t = task ?: return
+        val targetId = targetPinId ?: return
+        val sourcePin = PinSnapshot.resolve(t, PinSnapshot.key(preview.sourceActionId, preview.sourcePinId))
+            ?: return
+        val targetPin = findPinById(targetId) ?: return
+        connect(sourcePin, targetPin)
+    }
+
+    fun connect(sourcePin: Pin, targetPin: Pin) {
+        val t = task ?: return
+        if (sourcePin.isOut == targetPin.isOut) return
+        if (!sourcePin.linkAble(targetPin)) return
+        val before = PinSnapshot.capture(listOf(sourcePin, targetPin))
+        sourcePin.mutualAddLink(t, targetPin)
+        val after = PinSnapshot.capture(listOf(sourcePin, targetPin))
+        record(LinkChangeCommand(t, before, after, "连接针脚"))
+        state.bumpGeometry()
+        bump(save = true)
+    }
+
+    fun disconnect(pin: Pin) {
+        val t = task ?: return
+        if (!pin.isLinked) return
+        val before = capturePinAndLinked(t, pin)
+        pin.clearLinks(t)
+        val after = capturePinAndLinked(t, pin)
+        record(LinkChangeCommand(t, before, after, "断开针脚"))
+        state.bumpGeometry()
+        bump(save = true)
+    }
+
+    private fun capturePinAndLinked(t: Task, pin: Pin): LinkedHashMap<String, HashMap<String, String>> {
+        val pins = LinkedHashSet<Pin>()
+        pins.add(pin)
+        for ((pinId, actionId) in pin.links) {
+            PinSnapshot.resolve(t, PinSnapshot.key(actionId, pinId))?.let { pins.add(it) }
+        }
+        return PinSnapshot.capture(pins)
+    }
+
+    fun findPinById(pinId: String): Pin? {
+        val t = task ?: return null
+        for (action in t.getActions()) {
+            if (action == null) continue
+            action.getPinById(pinId)?.let { return it }
+        }
+        return null
+    }
+
+    fun findAction(actionId: String): Action? = task?.getAction(actionId)
+
+    // ===== 属性：展开/锁定/描述 =====
+
+    fun cycleExpand(action: Action) {
+        val before = action.expandType
+        val after = when (before) {
+            Action.ExpandType.NONE -> if (action.canExpand()) Action.ExpandType.HALF else Action.ExpandType.FULL
+            Action.ExpandType.HALF -> Action.ExpandType.FULL
+            Action.ExpandType.FULL -> Action.ExpandType.NONE
+        }
+        action.expandType = after
+        record(PropertyCommand(task ?: return, action.id, PropertyKind.EXPAND, before, after, "展开状态"))
+        state.bumpGeometry()
+        bump(save = true)
+    }
+
+    fun toggleLock(action: Action) {
+        val before = action.isLocked
+        action.isLocked = !before
+        record(PropertyCommand(task ?: return, action.id, PropertyKind.LOCK, before, !before, "锁定卡片"))
+        bump(save = true)
+    }
+
+    fun setDescription(action: Action, description: String?) {
+        val before = action.description
+        if (before == description) return
+        action.description = description
+        record(PropertyCommand(task ?: return, action.id, PropertyKind.DESCRIPTION, before, description, "卡片描述"))
+        state.bumpGeometry()
+        bump(save = true)
+    }
+
+    // ===== 针脚值编辑 =====
+
+    fun beginValueEdit(pin: Pin) {
+        val key = PinSnapshot.key(pin) ?: return
+        if (editingKey != null && editingKey != key) commitValueEdit()
+        if (editingKey == key) return
+        editingKey = key
+        editingBefore = pin.pinValue()?.copy()
+        state.editingPinId = pin.id
+    }
+
+    fun commitValueEdit() {
+        val key = editingKey ?: return
+        val before = editingBefore
+        editingKey = null
+        editingBefore = null
+        state.editingPinId = null
+        val t = task ?: return
+        val pin = PinSnapshot.resolve(t, key) ?: return
+        val after = pin.pinValue()?.copy()
+        if (sameValue(before, after)) return
+        record(PinValueCommand(t, key, before, after))
+        bump(save = true)
+    }
+
+    fun cancelValueEdit() {
+        editingKey = null
+        editingBefore = null
+        state.editingPinId = null
+    }
+
+    // 值控件完成一次修改：通知监听方后提交编辑
+    fun onPinValueChanged(pin: Pin) {
+        val t = task ?: return
+        pin.notifyValueUpdated(t)
+        commitValueEdit()
+        state.bumpGeometry()
+    }
+
+    private fun sameValue(left: PinBase?, right: PinBase?): Boolean {
+        if (left === right) return true
+        if (left == null || right == null) return false
+        return try {
+            GsonUtil.toJson(left) == GsonUtil.toJson(right)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // ===== 外部变化：任务/变量监听统一 bump =====
+
+    override fun onCreate(task: Task) {
+        if (task.id == this.task?.id) {
+            state.syncPositions(this.task)
+            bump(save = false)
+        }
+    }
+
+    override fun onUpdate(task: Task) {
+        if (task.id == this.task?.id) {
+            state.syncPositions(this.task)
+            bump(save = false)
+        }
+    }
+
+    override fun onRemove(task: Task) {
+        if (task.id == this.task?.id) {
+            state.syncPositions(this.task)
+            bump(save = false)
+        }
+    }
+
+    override fun onCreate(variable: Variable) {
+        // 变量变化与任务无关，只刷新画布上的摘要（不落盘）
+        state.syncPositions(task)
+        bump(save = false)
+    }
+
+    override fun onUpdate(variable: Variable) {
+        bump(save = false)
+    }
+
+    override fun onRemove(variable: Variable) {
+        bump(save = false)
+    }
+}
