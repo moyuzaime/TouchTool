@@ -264,6 +264,7 @@
     <string name="picker_test_region_select">框选区域</string>
     <string name="picker_test_region_reselect">重选区域</string>
     <string name="picker_test_copy_area">复制区域</string>
+    <string name="canvas_blueprint">画布蓝图</string>
     <string name="blueprint_edit_tools">辅助工具</string>
     <string name="blueprint_undo">撤销</string>
     <string name="blueprint_redo">重做</string>

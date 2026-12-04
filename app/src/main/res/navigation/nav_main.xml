@@ -12,7 +12,7 @@
         tools:layout="@layout/view_task">
         <action
             android:id="@+id/action_task_to_blueprint"
-            app:destination="@id/blueprint" />
+            app:destination="@id/canvasBlueprint" />
     </fragment>
 
     <fragment
@@ -37,6 +37,19 @@
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/canvasBlueprint"
+        android:name="top.bogey.touch_tool.ui.blueprint.CanvasBlueprintView"
+        android:label="@string/canvas_blueprint"
+        tools:layout="@layout/view_canvas_blueprint">
+        <argument
+            android:name="taskId"
+            app:argType="string" />
+        <action
+            android:id="@+id/action_canvas_to_blueprint"
+            app:destination="@id/blueprint" />
     </fragment>
 
     <fragment
