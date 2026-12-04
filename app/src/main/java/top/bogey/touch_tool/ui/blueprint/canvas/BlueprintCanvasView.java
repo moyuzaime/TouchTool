@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.blueprint.canvas;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -87,6 +88,7 @@ public class BlueprintCanvasView extends View {
     private static final float MIN_SCALE = 0.2f;
     private static final float MAX_SCALE = 2f;
     private static final long LONG_PRESS_MS = 380L;
+    private static final long PAN_CAPTURE_DELAY = 120L;
     private static final float TOUCH_SLOP_DP = 4f;
     private static final float PIN_HIT_DP = 14f;
     private static final float LINK_CORNER_GRID = 1f;
@@ -143,6 +145,9 @@ public class BlueprintCanvasView extends View {
     private float scale = 0.75f;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private Bitmap panBitmap;
+    private final Paint panPaint = new Paint();
+    private float panOffsetX, panOffsetY, panScale = 1f;
     private int touchState = TOUCH_NONE;
     private float downX, downY, lastX, lastY;
     private boolean moved;
@@ -214,6 +219,8 @@ public class BlueprintCanvasView extends View {
     }
 
     private void initPaints() {
+        panPaint.setFilterBitmap(false);
+        panPaint.setAntiAlias(false);
         gridPaint.setStrokeWidth(0.5f);
         gridPaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOutlineVariant));
         gridPaint.setAlpha(80);
@@ -251,6 +258,7 @@ public class BlueprintCanvasView extends View {
         offsetY = dp(56f);
         selected.clear();
         undoManager.clear();
+        invalidatePanCache();
         refresh();
     }
 
@@ -307,6 +315,11 @@ public class BlueprintCanvasView extends View {
         return undoManager.canUndo();
     }
 
+    // 任务代码整树替换后历史失效
+    public void clearHistory() {
+        undoManager.clear();
+    }
+
     public boolean canRedo() {
         return undoManager.canRedo();
     }
@@ -353,6 +366,7 @@ public class BlueprintCanvasView extends View {
         rowCache.clear();
         linkCache.clear();
         ellipsizeCache.clear();
+        invalidatePanCache();
         ordered.clear();
         if (task != null) {
             for (Action action : task.getActions()) {
@@ -604,6 +618,27 @@ public class BlueprintCanvasView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        // 平移/静止时优先贴预热位图，仅补画露出的边条
+        if (panBitmap != null && panScale == scale && task != null) {
+            float dx = offsetX - panOffsetX;
+            float dy = offsetY - panOffsetY;
+            canvas.drawBitmap(panBitmap, dx, dy, panPaint);
+            if (dx != 0 || dy != 0) drawExposed(canvas, dx, dy);
+            drawOverlays(canvas);
+            schedulePanCapture();
+            return;
+        }
+        drawScene(canvas);
+        drawOverlays(canvas);
+        schedulePanCapture();
+    }
+
+    private void drawOverlays(Canvas canvas) {
+        drawSelection(canvas);
+        drawMarquee(canvas);
+    }
+
+    private void drawScene(Canvas canvas) {
         drawGrid(canvas);
         if (task == null) return;
         if (ordered.isEmpty() && !cardCache.isEmpty()) {
@@ -621,10 +656,59 @@ public class BlueprintCanvasView extends View {
             drawCard(canvas, card);
         }
         canvas.restore();
-
-        drawSelection(canvas);
-        drawMarquee(canvas);
     }
+
+    // 位图只覆盖平移前视口，露出的边条用裁剪重绘补上
+    private void drawExposed(Canvas canvas, float dx, float dy) {
+        int width = getWidth();
+        int height = getHeight();
+        if (dx > 0) drawSceneClip(canvas, 0, 0, dx, height);
+        else if (dx < 0) drawSceneClip(canvas, width + dx, 0, width, height);
+        if (dy > 0) drawSceneClip(canvas, 0, 0, width, dy);
+        else if (dy < 0) drawSceneClip(canvas, 0, height + dy, width, height);
+    }
+
+    private void drawSceneClip(Canvas canvas, float left, float top, float right, float bottom) {
+        if (right <= left || bottom <= top) return;
+        canvas.save();
+        canvas.clipRect(left, top, right, bottom);
+        drawScene(canvas);
+        canvas.restore();
+    }
+
+    private void invalidatePanCache() {
+        if (panBitmap != null && !panBitmap.isRecycled()) {
+            panBitmap.recycle();
+        }
+        panBitmap = null;
+    }
+
+    private void schedulePanCapture() {
+        handler.removeCallbacks(panCaptureRunnable);
+        if (task == null || getWidth() == 0 || getHeight() == 0) return;
+        handler.postDelayed(panCaptureRunnable, PAN_CAPTURE_DELAY);
+    }
+
+    private final Runnable panCaptureRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (task == null || getWidth() == 0 || getHeight() == 0) return;
+            try {
+                if (panBitmap == null || panBitmap.getWidth() != getWidth() || panBitmap.getHeight() != getHeight()) {
+                    invalidatePanCache();
+                    panBitmap = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+                }
+                Canvas cacheCanvas = new Canvas(panBitmap);
+                cacheCanvas.drawColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorSurface));
+                drawScene(cacheCanvas);
+                panOffsetX = offsetX;
+                panOffsetY = offsetY;
+                panScale = scale;
+            } catch (OutOfMemoryError error) {
+                invalidatePanCache();
+            }
+        }
+    };
 
     private void drawGrid(Canvas canvas) {
         float step = gridSize * scale;
@@ -1087,6 +1171,7 @@ public class BlueprintCanvasView extends View {
         offsetX = focusX - (focusX - offsetX) * k;
         offsetY = focusY - (focusY - offsetY) * k;
         scale = newScale;
+        invalidatePanCache();
         invalidate();
     }
 
@@ -1284,6 +1369,7 @@ public class BlueprintCanvasView extends View {
         }
         appliedCellsX = targetX;
         appliedCellsY = targetY;
+        invalidatePanCache();
         invalidate();
     }
 
@@ -1519,6 +1605,14 @@ public class BlueprintCanvasView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         handler.removeCallbacks(longPressRunnable);
+        handler.removeCallbacks(panCaptureRunnable);
+        invalidatePanCache();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        invalidatePanCache();
     }
 
     @Override

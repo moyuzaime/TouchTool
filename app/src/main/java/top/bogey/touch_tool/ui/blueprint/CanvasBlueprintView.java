@@ -142,14 +142,21 @@ public class CanvasBlueprintView extends Fragment implements BlueprintCanvasView
     }
 
     private void showMoreMenu() {
-        String[] items = {"保存", "经典编辑器", "重置视图"};
+        String[] items = {"保存", "任务代码", "经典编辑器", "重置视图"};
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                 .setItems(items, (dialog, which) -> {
                     if (which == 0) {
                         if (task != null) task.save();
                     } else if (which == 1) {
-                        onClassicEdit();
+                        if (task != null) {
+                            top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog.show(requireContext(), task, () -> {
+                                canvas.clearHistory();
+                                canvas.refresh();
+                            });
+                        }
                     } else if (which == 2) {
+                        onClassicEdit();
+                    } else if (which == 3) {
                         canvas.setScaleValue(0.75f);
                     }
                 })
