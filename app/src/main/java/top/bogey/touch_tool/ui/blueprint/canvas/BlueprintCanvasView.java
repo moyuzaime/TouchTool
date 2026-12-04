@@ -130,6 +130,8 @@ public class BlueprintCanvasView extends View {
 
     private final Set<String> selected = new LinkedHashSet<>();
     private final ScaleGestureDetector scaleDetector;
+    private final CanvasUndoManager undoManager;
+    private Runnable historyListener;
 
     private Task task;
     private boolean editable = true;
@@ -181,6 +183,8 @@ public class BlueprintCanvasView extends View {
         setFocusable(true);
 
         initPaints();
+
+        undoManager = new CanvasUndoManager(this::notifyHistoryChanged);
 
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
@@ -236,11 +240,28 @@ public class BlueprintCanvasView extends View {
         offsetX = dp(8f);
         offsetY = dp(56f);
         selected.clear();
+        undoManager.clear();
         refresh();
     }
 
     public Task getTask() {
         return task;
+    }
+
+    // 工具栏「加卡」：放在当前视口中心，并记一条可撤销的添加命令
+    public void addActionAtViewCenter(Action action) {
+        if (task == null || action == null) return;
+        float cx = (getWidth() / 2f - offsetX) / scale;
+        float cy = (getHeight() / 2f - offsetY) / scale;
+        action.setPos(Math.round(cx / gridSize), Math.round(cy / gridSize));
+        if (action.hasFlag(Action.SINGLE_IN_TASK) && !task.getActions(action.getClass()).isEmpty()) {
+            Toast.makeText(getContext(), R.string.custom_action_single_error, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        task.addAction(action);
+        undoManager.record(new CanvasUndoManager.ActionCommand(task, action, true, this::refresh));
+        task.save();
+        refresh();
     }
 
     public void setEditable(boolean editable) {
@@ -261,6 +282,48 @@ public class BlueprintCanvasView extends View {
 
     public int getSelectedCount() {
         return selected.size();
+    }
+
+    public void setHistoryListener(Runnable listener) {
+        historyListener = listener;
+        notifyHistoryChanged();
+    }
+
+    private void notifyHistoryChanged() {
+        if (historyListener != null) historyListener.run();
+    }
+
+    public boolean canUndo() {
+        return undoManager.canUndo();
+    }
+
+    public boolean canRedo() {
+        return undoManager.canRedo();
+    }
+
+    public String undoLabel() {
+        return undoManager.undoLabel();
+    }
+
+    public String redoLabel() {
+        return undoManager.redoLabel();
+    }
+
+    public boolean undo() {
+        if (!undoManager.undo()) return false;
+        cleanupSelection();
+        return true;
+    }
+
+    public boolean redo() {
+        if (!undoManager.redo()) return false;
+        cleanupSelection();
+        return true;
+    }
+
+    private void cleanupSelection() {
+        selected.removeIf(id -> task == null || task.getAction(id) == null);
+        invalidate();
     }
 
     public List<Action> getSelectedActions() {
@@ -928,7 +991,7 @@ public class BlueprintCanvasView extends View {
                 if (touchState == TOUCH_PIN && dragPin != null) {
                     finishLink(dragPin, dragTargetRow, toContentX(x), toContentY(y));
                 } else if (touchState == TOUCH_CARD) {
-                    if (task != null) task.save();
+                    recordMoveIfChanged();
                 } else if (touchState == TOUCH_SELECT) {
                     applyMarquee();
                 } else if (!moved && !longPressFired) {
@@ -1029,6 +1092,7 @@ public class BlueprintCanvasView extends View {
         if (task == null) return;
         if (target != null && target.pin.linkAble(source)) {
             target.pin.mutualAddLink(task, source);
+            undoManager.record(new CanvasUndoManager.LinkCommand(task, source, target.pin, true, this::refresh));
             task.save();
             refresh();
             return;
@@ -1044,7 +1108,13 @@ public class BlueprintCanvasView extends View {
             action.setPos((int) (cx / gridSize), (int) (cy / gridSize));
             task.addAction(action);
             Pin linkable = action.findConnectToAblePin(source);
-            if (linkable != null) linkable.mutualAddLink(task, source);
+            List<CanvasUndoManager.Command> commands = new ArrayList<>();
+            commands.add(new CanvasUndoManager.ActionCommand(task, action, true, this::refresh));
+            if (linkable != null) {
+                linkable.mutualAddLink(task, source);
+                commands.add(new CanvasUndoManager.LinkCommand(task, source, linkable, true, this::refresh));
+            }
+            undoManager.record(new CanvasUndoManager.CompositeCommand("新建卡片并连线", commands));
             task.save();
             refresh();
         }).show();
@@ -1057,6 +1127,21 @@ public class BlueprintCanvasView extends View {
             if (action == null || action.getPos() == null) continue;
             dragStartPositions.put(id, new Point(action.getPos()));
         }
+    }
+
+    // 抬手时对比一次坐标，有变化才记一条移动命令
+    private void recordMoveIfChanged() {
+        if (task == null || dragStartPositions.isEmpty()) return;
+        Map<String, Point> after = new HashMap<>();
+        for (String id : dragStartPositions.keySet()) {
+            Action action = task.getAction(id);
+            if (action == null || action.getPos() == null) continue;
+            after.put(id, new Point(action.getPos()));
+        }
+        if (after.isEmpty() || dragStartPositions.equals(after)) return;
+        undoManager.record(new CanvasUndoManager.MoveCommand(task,
+                CanvasUndoManager.copyPositions(dragStartPositions), after, this::refresh));
+        task.save();
     }
 
     // 按「相对按下的总位移」算格数，避免逐帧增量各自取整后永远为 0
@@ -1114,8 +1199,7 @@ public class BlueprintCanvasView extends View {
                     return;
                 }
                 case CanvasHit.KIND_LOCK -> {
-                    card.action.setLocked(!card.action.isLocked());
-                    saveAndRefresh();
+                    toggleLock(card.action);
                     return;
                 }
                 case CanvasHit.KIND_COPY -> {
@@ -1149,11 +1233,27 @@ public class BlueprintCanvasView extends View {
 
     // 展开三态循环：FULL → HALF → NONE → FULL（与经典卡片眼睛按钮一致）
     private void cycleExpand(Action action) {
-        action.setExpandType(switch (action.getExpandType()) {
+        Action.ExpandType before = action.getExpandType();
+        Action.ExpandType after = switch (before) {
             case FULL -> Action.ExpandType.HALF;
             case HALF -> Action.ExpandType.NONE;
             case NONE -> Action.ExpandType.FULL;
-        });
+        };
+        action.setExpandType(after);
+        if (task != null) {
+            undoManager.record(new CanvasUndoManager.FlagCommand(task, action,
+                    CanvasUndoManager.FlagCommand.FLAG_EXPAND, before, after, this::refresh));
+        }
+        saveAndRefresh();
+    }
+
+    private void toggleLock(Action action) {
+        boolean before = action.isLocked();
+        action.setLocked(!before);
+        if (task != null) {
+            undoManager.record(new CanvasUndoManager.FlagCommand(task, action,
+                    CanvasUndoManager.FlagCommand.FLAG_LOCKED, before, !before, this::refresh));
+        }
         saveAndRefresh();
     }
 
@@ -1163,6 +1263,7 @@ public class BlueprintCanvasView extends View {
         Point pos = action.getPos();
         if (pos != null) copy.setPos(pos.x + 2, pos.y + 2);
         task.addAction(copy);
+        undoManager.record(new CanvasUndoManager.ActionCommand(task, copy, true, this::refresh));
         task.save();
         refresh();
         Toast.makeText(getContext(), "已复制卡片", Toast.LENGTH_SHORT).show();
@@ -1172,6 +1273,7 @@ public class BlueprintCanvasView extends View {
         if (task == null) return;
         task.removeAction(action.getId());
         selected.remove(action.getId());
+        undoManager.record(new CanvasUndoManager.ActionCommand(task, action, false, this::refresh));
         task.save();
         refresh();
     }
@@ -1186,7 +1288,11 @@ public class BlueprintCanvasView extends View {
         PinBase value = pin.getValue();
         if (value == null) return;
         if (value instanceof PinBoolean bool) {
+            PinBase before = value.copy();
             bool.setValue(!bool.getValue());
+            if (task != null) {
+                undoManager.record(new CanvasUndoManager.ValueCommand(task, pin, before, value.copy(), this::refresh));
+            }
             notifyValue(pin);
             return;
         }
@@ -1195,6 +1301,7 @@ public class BlueprintCanvasView extends View {
             Toast.makeText(getContext(), "该类型请在经典编辑器中修改", Toast.LENGTH_SHORT).show();
             return;
         }
+        PinBase before = value.copy();
         EditText edit = new EditText(getContext());
         edit.setInputType(type == PinType.NUMBER
                 ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -1206,6 +1313,9 @@ public class BlueprintCanvasView extends View {
                 .setView(edit)
                 .setPositiveButton("确定", (dialog, which) -> {
                     if (value instanceof PinObject object && object.cast(edit.getText().toString())) {
+                        if (task != null) {
+                            undoManager.record(new CanvasUndoManager.ValueCommand(task, pin, before, value.copy(), this::refresh));
+                        }
                         notifyValue(pin);
                     } else {
                         Toast.makeText(getContext(), "值不合法，未修改", Toast.LENGTH_SHORT).show();
@@ -1236,24 +1346,13 @@ public class BlueprintCanvasView extends View {
                 .setItems(items.toArray(new String[0]), (dialog, which) -> {
                     String item = items.get(which);
                     if (item.startsWith("展开") || item.startsWith("收起")) {
-                        action.setExpandType(action.getExpandType() == Action.ExpandType.FULL
-                                ? Action.ExpandType.HALF : Action.ExpandType.FULL);
-                        refresh();
+                        cycleExpand(action);
                     } else if (item.equals("锁定") || item.equals("解锁")) {
-                        action.setLocked(!action.isLocked());
-                        refresh();
+                        toggleLock(action);
                     } else if (item.equals("复制卡片")) {
-                        Action copy = action.newCopy();
-                        Point pos = action.getPos();
-                        if (pos != null) copy.setPos(pos.x + 2, pos.y + 2);
-                        if (task != null) task.addAction(copy);
-                        refresh();
-                        if (task != null) task.save();
+                        copyCard(action);
                     } else if (item.equals("删除卡片")) {
-                        if (task != null) task.removeAction(action.getId());
-                        selected.remove(action.getId());
-                        refresh();
-                        if (task != null) task.save();
+                        deleteCard(action);
                     } else if (item.equals("运行任务")) {
                         if (listener != null) listener.onRunTask();
                     } else if (item.equals("经典编辑器")) {
@@ -1274,9 +1373,13 @@ public class BlueprintCanvasView extends View {
                 .setItems(items.toArray(new String[0]), (dialog, which) -> {
                     String item = items.get(which);
                     if (item.equals("断开连线")) {
-                        if (task != null) pin.clearLinks(task);
+                        if (task != null && !pin.getLinks().isEmpty()) {
+                            Map<String, String> before = new HashMap<>(pin.getLinks());
+                            pin.clearLinks(task);
+                            undoManager.record(new CanvasUndoManager.LinksCommand(task, pin, before, this::refresh));
+                            task.save();
+                        }
                         refresh();
-                        if (task != null) task.save();
                     } else if (item.equals("复制针脚值")) {
                         PinBase value = pin.getValue();
                         if (value instanceof PinObject object) {

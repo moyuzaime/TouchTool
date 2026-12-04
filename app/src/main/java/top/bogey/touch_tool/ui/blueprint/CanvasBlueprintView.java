@@ -26,6 +26,7 @@ import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.canvas.BlueprintCanvasView;
+import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog;
 
 /**
  * Canvas 版蓝图页：加载任务后交给 {@link BlueprintCanvasView} 自绘。
@@ -34,6 +35,8 @@ import top.bogey.touch_tool.ui.blueprint.canvas.BlueprintCanvasView;
 public class CanvasBlueprintView extends Fragment implements BlueprintCanvasView.UiListener {
     private BlueprintCanvasView canvas;
     private TextView titleView;
+    private MaterialButton undoButton;
+    private MaterialButton redoButton;
     private Task task;
     private String taskId;
     private long lastRunClick;
@@ -52,11 +55,34 @@ public class CanvasBlueprintView extends Fragment implements BlueprintCanvasView
         MaterialButton backButton = root.findViewById(R.id.backButton);
         MaterialButton runButton = root.findViewById(R.id.runButton);
         MaterialButton moreButton = root.findViewById(R.id.moreButton);
+        undoButton = root.findViewById(R.id.undoButton);
+        redoButton = root.findViewById(R.id.redoButton);
+        MaterialButton addButton = root.findViewById(R.id.addButton);
 
         canvas.setUiListener(this);
+        canvas.setHistoryListener(this::refreshHistoryButtons);
         backButton.setOnClickListener(v -> popBack());
         runButton.setOnClickListener(v -> runTask());
         moreButton.setOnClickListener(v -> showMoreMenu());
+        undoButton.setOnClickListener(v -> {
+            canvas.undo();
+            refreshHistoryButtons();
+        });
+        redoButton.setOnClickListener(v -> {
+            canvas.redo();
+            refreshHistoryButtons();
+        });
+        addButton.setOnClickListener(v -> {
+            if (task == null) return;
+            // 选择器本身不自动收起，这里保留引用，选完一张就关掉
+            SelectActionDialog[] holder = new SelectActionDialog[1];
+            holder[0] = new SelectActionDialog(requireContext(), task, action -> {
+                if (action != null) canvas.addActionAtViewCenter(action);
+                if (holder[0] != null) holder[0].dismiss();
+            });
+            holder[0].show();
+        });
+        refreshHistoryButtons();
 
         CanvasBlueprintViewArgs args = CanvasBlueprintViewArgs.fromBundle(requireArguments());
         taskId = args.getTaskId();
@@ -73,6 +99,12 @@ public class CanvasBlueprintView extends Fragment implements BlueprintCanvasView
     private void popBack() {
         NavController controller = NavHostFragment.findNavController(this);
         controller.popBackStack();
+    }
+
+    private void refreshHistoryButtons() {
+        if (undoButton == null || redoButton == null) return;
+        undoButton.setEnabled(canvas != null && canvas.canUndo());
+        redoButton.setEnabled(canvas != null && canvas.canRedo());
     }
 
     @Override
