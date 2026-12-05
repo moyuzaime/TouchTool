@@ -65,6 +65,7 @@
 - 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
 - 运行态：顶栏运行按钮通过 `ITaskListener.onStart/onFinish` 给对应 `ManualStartAction` 置 `state.running`，卡片画 3dp 绿边；启动被拒或非手动触发不亮。只标记手动执行卡，不表示当前执行到哪张卡。
 - 任务代码入口：顶栏「更多」菜单增加「任务代码」「卡片代码」，直接复用经典 `TaskCodeDialog.show/showCardPicker`；应用后清场景缓存、选中/搜索并清空撤销栈，整树已替换，旧命令失效。
+- 截图导出：画布内容单独一层 `rememberGraphicsLayer`，`drawWithContent` 记录网格/连线/卡片/覆盖层（不含顶栏与搜索面板），更多菜单「导出截图」调用 `GraphicsLayer.toImageBitmap()` + `AppUtil.shareImage` 打开系统分享；当前只导出当前视口，不拼整张画布。
 
 ## 2. 构建、测试、签名
 
@@ -86,7 +87,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 
 1. **[待补充：版本矩阵]** 方案 §4.1 写 Kotlin `2.2.20`、Compose BOM `2026.11.00`。本机 AGP 9.4.1 内置 Kotlin 为 `2.4.10`；`2026.11.00` 在 Google Maven 不存在，取同月补丁版 `2026.11.01`（Compose 1.13）。Compose 1.13 要求 `compileSdk >= 37.1`，故 `compileSdkMinor = 1`，`targetSdk` 仍为 37。
 2. **[待补充：新签名规范]** 方案未定义 keystore 路径、别名、口令与 CI 注入方式。本次生成 `CN=TouchTool` 的 RSA-4096、10000 天密钥，口令随机写在未入库的 `keystore/keystore.properties`；发布流水线如何注入未定。
-3. **[待补充：阶段 3–4 功能]** 搜索/高亮/定位、数字/下拉内联编辑、动态针脚增删、顶栏首版已实现；任务截图导出、动态针脚拖动排序、字符串内联、任务代码入口、辅助工具与 <320dp 顶栏降级仍未实现（对应方案阶段 3–4）。
+3. **[待补充：阶段 3–4 功能]** 搜索/高亮/定位/过滤、数字/下拉内联编辑、动态针脚增删与排序菜单、顶栏首版、任务代码/卡片代码入口、截图导出已实现；动态针脚长按拖动、字符串内联、辅助工具与 <320dp 顶栏降级仍未实现（对应方案阶段 3–4）。
 4. **[待补充：值控件边界]** 日期/时间/周期针脚阶段 2 按方案"阶段 3 复用 MaterialDatePicker/TimePicker"暂只出只读摘要；复杂列表/变量/节点/区域等仍只出摘要行。字符串子类型中 URL/快捷方式/铃声/UI 录制未接专用 Picker。
 5. **[待补充：长按菜单/框选交互细节]** 方案只给出状态机，未规定长按阈值、框选与平移的判定先后；实现为"按下后移动超过 touchSlop 即平移/拖卡，按住不动到系统长按阈值则框选或弹卡片菜单"。
 6. **[待补充：APK 增量]** 方案 §8/DoD 要求 APK 增量 ≤4MB；当前 debug APK 约 45.6MB，基线 33.8MB，增量约 11.8MB（Compose + Material3 + tooling 依赖），未达标。release 未开 R8；是否用 R8/baseline profile 压缩需在阶段 4 评估。
@@ -104,7 +105,8 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
 19. **[待补充：内联编辑字串与 IME]** 字符串仍走 Dialog；数字内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制，点其它卡不主动提交。
 20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
-21. **[待补充：运行态范围]** 只高亮顶栏按钮启动的那张手动执行卡；触发器启动、并行分支、当前执行到哪张卡均不显示；绿边需用带长延时的任务补真机回归。
+21. **[待补充：截图范围]** 导出只截当前视口并含选中/搜索高亮，未按整张画布拼接、未处理透明底色/超长图；分享面板已弹出，PNG 内容与尺寸未校验。
+22. **[待补充：运行态范围]** 只高亮顶栏按钮启动的那张手动执行卡；触发器启动、并行分支、当前执行到哪张卡均不显示；绿边需用带长延时的任务补真机回归。
 
 ## 4. 真机验证与待回归
 
@@ -132,6 +134,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 动态针脚排序菜单：文本拼接卡单条动态针脚时「≡」菜单打开正常，上移/下移按 `canMoveDynamicPin` 判断；单条动态针脚两端均不可移动，界面表现为禁用。两条动态针脚的换位尚无真机证据。
 - 运行态高亮：已接手动执行卡 onStart/onFinish，构建通过；未找到能稳定停留的手动任务，绿边尚未真机截到。
 - 任务代码：更多菜单打开经典「任务代码」编辑器，整任务 JSON 正常显示；关闭返回 Compose 页面，进程存活；应用后的重载与「卡片代码」选择器待回归。
+- 截图导出：更多菜单「导出截图」后系统分享面板正常弹出，候选应用可见；未检查分享出的 PNG 具体内容。
 - uiautomator 检查：卡片节点 `卡片：延时/手动执行`，槽点独立节点 `输入针脚 时长(ms)，(300~300)，未连接`、`输出针脚 执行，已连接`；画布网格/连线不再暴露巨型空节点。
 
 尚未验证 / 需继续回归：

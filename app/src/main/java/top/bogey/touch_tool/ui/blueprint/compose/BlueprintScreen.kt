@@ -45,18 +45,26 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -78,6 +86,7 @@ import top.bogey.touch_tool.MainApplication
 import top.bogey.touch_tool.service.ITaskListener
 import top.bogey.touch_tool.service.TaskRunnable
 import top.bogey.touch_tool.R
+import top.bogey.touch_tool.utils.AppUtil
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.action.start.ManualStartAction
 import top.bogey.touch_tool.bean.action.start.StartAction
@@ -134,6 +143,10 @@ fun BlueprintScreen(
         }
     }
     val gridColor = MaterialTheme.colorScheme.primary
+    val task = controller.task
+    // 只截画布内容（网格/连线/卡片/覆盖层），不含顶栏与搜索面板
+    val exportLayer = rememberGraphicsLayer()
+    val exportScope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
@@ -144,29 +157,37 @@ fun BlueprintScreen(
                 blueprintGestures(state, controller, gridPx, density.density)
             },
     ) {
-        GridLayer(state = state, gridPx = gridPx, color = gridColor)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    exportLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(exportLayer)
+                },
+        ) {
+            GridLayer(state = state, gridPx = gridPx, color = gridColor)
 
-        val task = controller.task
-        if (task != null) {
-            LinkLayer(
-                task = task,
-                state = state,
-                gridPx = gridPx,
-                density = density.density,
-            )
-            CardLayer(
-                task = task,
-                state = state,
-                controller = controller,
-                gridPx = gridPx,
-                density = density.density,
-            )
-            OverlayLayer(
-                task = task,
-                state = state,
-                gridPx = gridPx,
-                density = density.density,
-            )
+            if (task != null) {
+                LinkLayer(
+                    task = task,
+                    state = state,
+                    gridPx = gridPx,
+                    density = density.density,
+                )
+                CardLayer(
+                    task = task,
+                    state = state,
+                    controller = controller,
+                    gridPx = gridPx,
+                    density = density.density,
+                )
+                OverlayLayer(
+                    task = task,
+                    state = state,
+                    gridPx = gridPx,
+                    density = density.density,
+                )
+            }
         }
 
         EdgeAutoScrollEffect(
@@ -182,6 +203,8 @@ fun BlueprintScreen(
             gridPx = gridPx,
             canUndo = viewModel.undo.canUndo,
             canRedo = viewModel.undo.canRedo,
+            exportLayer = exportLayer,
+            exportScope = exportScope,
             onBack = onBack,
             onClassicEditor = onClassicEditor,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -357,6 +380,8 @@ private fun BlueprintTopBar(
     gridPx: Float,
     canUndo: Boolean,
     canRedo: Boolean,
+    exportLayer: GraphicsLayer,
+    exportScope: CoroutineScope,
     onBack: () -> Unit,
     onClassicEditor: () -> Unit,
     modifier: Modifier = Modifier,
@@ -505,6 +530,20 @@ private fun BlueprintTopBar(
                             TaskCodeDialog.show(context, it) {
                                 controller.onTaskCodeApplied()
                                 Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("导出截图") },
+                    onClick = {
+                        moreMenu = false
+                        exportScope.launch {
+                            try {
+                                val bitmap = exportLayer.toImageBitmap().asAndroidBitmap()
+                                AppUtil.shareImage(context, bitmap)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "导出截图失败", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
