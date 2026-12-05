@@ -3,7 +3,6 @@ package top.bogey.touch_tool.ui.blueprint.compose.card
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +53,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
@@ -400,10 +400,11 @@ private fun ValuePinRow(
                                             repeat(abs(steps)) {
                                                 controller.moveDynamicPin(action, pin, sign)
                                             }
-                                        } else if (longPressed ||
+                                        } else if (!longPressed &&
                                             (change.position - start).getDistance() <=
                                             viewConfiguration.touchSlop
                                         ) {
+                                            // 短按才开菜单；长按但没拖动不弹菜单
                                             orderMenu = true
                                         }
                                         break
@@ -421,9 +422,14 @@ private fun ValuePinRow(
                                 }
                             }
                         }
-                        // clickable 只提供无障碍点击动作；触摸手势由 pointerInput 接管
-                        .clickable { orderMenu = true }
-                        .semantics { contentDescription = "针脚排序" },
+                        .semantics {
+                            contentDescription = "针脚排序"
+                            // 只给无障碍一个点击动作；触摸手势由 pointerInput 接管
+                            onClick(label = "打开排序菜单") {
+                                orderMenu = true
+                                true
+                            }
+                        },
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleMedium,
                 )
