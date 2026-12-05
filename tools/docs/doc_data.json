@@ -496,10 +496,11 @@
         "- 运行态：顶栏运行按钮经 ITaskListener.onStart/onExecute/onFinish 标记手动卡与当前执行卡，state.running 命中的卡画 3dp 绿边；不显示执行进度。",
         "- 任务代码：更多菜单复用经典 TaskCodeDialog；打开前 dump 前后文本，应用后重载并清旧撤销，前后有差异则记 TaskCodeApplyCommand（撤销/重做再 apply）；「转自定义任务」未接。",
         "- 字符串内联：NORMAL/SINGLE_LINE/AUTO_PIN 单行字符串用卡片内 BasicTextField，IME Done/失焦提交；多行 NODE_PATH_TEXT/FILE_CONTENT 与专用 Picker 仍走 Dialog/摘要。",
-        "- 内联编辑：数字与单行字符串用 BasicTextField，IME Done/失焦提交；点画布卡片/空白经根手势清焦点并提交，输入框自身不触发。"
+        "- 内联编辑：数字与单行字符串用 BasicTextField，IME Done/失焦提交；点画布卡片/空白经根手势清焦点并提交，输入框自身不触发。",
+        "- 复制组：复制选中卡按 (动作下标, 针脚下标) 记录组内连线，粘贴先入任务再 mutualAddLink 重建；外部连线与跨任务粘贴仍未做。"
       ],
       "verify": "`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll/PinReorder/SearchMatcher 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、点画布空白提交内联编辑、运行中手动卡绿边、411dp 标题完整显示、设置页 Compose 入口开关开/关、单条动态针脚排序菜单、任务代码编辑器打开/原样保存后重载、导出整画布后分享面板弹出且相机恢复；uiautomator 已验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。",
-      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边；设置页 Compose 入口开关切 true/false；任务代码 JSON 打开、原样保存后返回 Compose 且撤销变灰；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。截图 PNG 内容/尺寸、搜索 Aa/.* UI 点按、任务代码改文本后的撤销/重做、onExecute 卡绿边、两条动态针脚 UI 换位、长按拖动、30 卡 LayoutNode、release 开关显隐、拼音/位置搜索、TalkBack/双指缩放仍待回归。"
+      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边；设置页 Compose 入口开关切 true/false；任务代码 JSON 打开、原样保存后返回 Compose 且撤销变灰；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。带连线组的复制/粘贴、截图 PNG 内容/尺寸、搜索 Aa/.* UI 点按、任务代码改文本后的撤销/重做、onExecute 卡绿边、两条动态针脚 UI 换位、长按拖动、30 卡 LayoutNode、release 开关显隐、拼音/位置搜索、TalkBack/双指缩放仍待回归。"
     }
   ]
 }

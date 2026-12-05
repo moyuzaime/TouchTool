@@ -46,6 +46,8 @@ class BlueprintController(
 
     // 页面内复制缓冲：存 newCopy 出来的动作（已断外部连线），粘贴时再 newCopy 取新 id
     private var clipboard: List<Action> = emptyList()
+    // 组内连线按 (动作下标, 针脚下标) 记录，粘贴后在新副本上重建
+    private var clipboardLinks: List<Pair<Pair<Int, Int>, Pair<Int, Int>>> = emptyList()
     var clipboardSize by mutableStateOf(0)
         private set
 
@@ -77,6 +79,7 @@ class BlueprintController(
         state.cardMenuActionId = null
         state.pinMenuKey = null
         clipboard = emptyList()
+        clipboardLinks = emptyList()
         clipboardSize = 0
         state.clearLayout()
         state.syncPositions(task)
@@ -277,12 +280,30 @@ class BlueprintController(
         bump(save = true)
     }
 
-    // 复制选中卡到页面内剪贴板；只保动作/值，不保原卡外部连线
+    // 复制选中卡到页面内剪贴板：保动作/值/组内连线，不保外部连线
     fun copySelection(): Int {
         val t = task ?: return 0
         val selected = t.getActions().filter { it.id in state.selection }
         if (selected.isEmpty()) return 0
+        val pinIndex = HashMap<String, Pair<Int, Int>>()
+        selected.forEachIndexed { actionIndex, action ->
+            action.getPins().forEachIndexed { pinIndexInAction, pin ->
+                pinIndex[pin.id] = actionIndex to pinIndexInAction
+            }
+        }
+        val links = ArrayList<Pair<Pair<Int, Int>, Pair<Int, Int>>>()
+        selected.forEachIndexed { actionIndex, action ->
+            action.getPins().forEachIndexed { pinIndexInAction, pin ->
+                for (linkedId in pin.getLinks().keys) {
+                    val target = pinIndex[linkedId] ?: continue
+                    // 两端都存会重复，按源针脚 id 排序只记一次
+                    if (pin.id > linkedId) continue
+                    links.add((actionIndex to pinIndexInAction) to target)
+                }
+            }
+        }
         clipboard = selected.map { it.newCopy() }
+        clipboardLinks = links
         clipboardSize = clipboard.size
         return clipboardSize
     }
@@ -315,6 +336,12 @@ class BlueprintController(
         for (copy in copies) {
             copy.getPos().offset(dx, dy)
             t.addAction(copy)
+        }
+        // 先全部入任务，再按记录重建组内连线
+        for ((from, to) in clipboardLinks) {
+            val fromPin = copies.getOrNull(from.first)?.getPins()?.getOrNull(from.second) ?: continue
+            val toPin = copies.getOrNull(to.first)?.getPins()?.getOrNull(to.second) ?: continue
+            fromPin.mutualAddLink(t, toPin)
         }
         state.syncPositions(t)
         record(AddActionsCommand(t, copies, "粘贴卡片"))
