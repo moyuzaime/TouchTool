@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.blueprint.compose.card
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -311,6 +315,7 @@ private fun ValuePinRow(
     baseX: Float,
     baseY: Float,
 ) {
+    var orderMenu by remember(pin.id) { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth().height(CardGeometry.ROW_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -330,7 +335,46 @@ private fun ValuePinRow(
             revision = state.revision,
             onChanged = { controller.onPinValueChanged(pin) },
         )
-        if (pin.isDynamic) {
+        if (pin.isDynamic && !pin.isVertical) {
+            val action = task.getAction(pin.ownerId.orEmpty())
+            Box {
+                Text(
+                    text = "≡",
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable { orderMenu = true }
+                        .semantics { contentDescription = "针脚排序" },
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("上移") },
+                        enabled = action != null && controller.canMoveDynamicPin(action, pin, -1),
+                        onClick = {
+                            orderMenu = false
+                            action?.let { controller.moveDynamicPin(it, pin, -1) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("下移") },
+                        enabled = action != null && controller.canMoveDynamicPin(action, pin, 1),
+                        onClick = {
+                            orderMenu = false
+                            action?.let { controller.moveDynamicPin(it, pin, 1) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("删除针脚") },
+                        enabled = action != null,
+                        onClick = {
+                            orderMenu = false
+                            action?.let { controller.removeDynamicPin(it, pin) }
+                        },
+                    )
+                }
+            }
+        } else if (pin.isDynamic) {
             IconButton(
                 onClick = {
                     task.getAction(pin.ownerId.orEmpty())?.let { controller.removeDynamicPin(it, pin) }
