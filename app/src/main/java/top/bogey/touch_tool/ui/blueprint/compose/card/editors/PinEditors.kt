@@ -1,9 +1,13 @@
 package top.bogey.touch_tool.ui.blueprint.compose.card.editors
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -255,26 +259,27 @@ fun SelectEditor(
     onChanged: () -> Unit,
 ) {
     val controller = LocalBlueprintController.current
-    var dialog by remember(pin.id) { mutableStateOf(false) }
-    PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
-        controller?.beginValueEdit(pin)
-        dialog = true
-    }
-    if (dialog) {
-        SelectOptionDialog(
-            title = pin.title.orEmpty().ifEmpty { "选择" },
-            options = value.options,
-            current = value.value,
-            onDismiss = {
-                dialog = false
-                controller?.cancelValueEdit()
-            },
-            onSelect = { option ->
-                value.setValue(option)
-                dialog = false
-                onChanged()
-            },
-        )
+    var expanded by remember(pin.id) { mutableStateOf(false) }
+    Box {
+        PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
+            expanded = true
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            for (option in value.options) {
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        expanded = false
+                        controller?.beginValueEdit(pin)
+                        value.setValue(option)
+                        onChanged()
+                    },
+                )
+            }
+        }
     }
 }
 

@@ -363,7 +363,7 @@ private fun BlueprintTopBar(
     var moreMenu by remember { mutableStateOf(false) }
     // 顶栏自适应：≥400dp 40dp 图标；窄屏缩到 36dp；<360dp 把撤销/重做放第二行
     val screenWidth = LocalConfiguration.current.screenWidthDp
-    val iconSize = if (screenWidth < 400) 36.dp else 40.dp
+    val iconSize = if (screenWidth < 420) 36.dp else 40.dp
     val secondRow = screenWidth < 360 && !state.search.active
 
     Column(

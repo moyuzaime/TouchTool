@@ -1559,6 +1559,6 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 顶栏自适应（首版）：按 screenWidthDp 分档，≥400dp 用 40dp 图标、360–399dp 用 36dp、<360dp 把撤销/重做移到第二行；搜索模式单行，结果面板从顶栏下方展开。
 - 稳定性：卡片可见集合只读估算尺寸，测量回调写 cardSizes 不再让卡片在 measure 期间进出组合；30 卡 LinkTest 的 LayoutNode should be attached 崩溃已做规避，仍需干净环境回归。
 
-- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索 300 命中 73 条并点击居中；uiautomator 已验证卡片/针脚独立语义与画布清理。动态针脚增/删与 30 卡崩溃修复已构建；PinSlot 语义 null toString 已修，LayoutNode 崩溃仍需干净环境回归。
+- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索 300 命中 73 条并点击居中、动态针脚增/删/撤销、内联下拉与撤销、411dp 标题完整显示；uiautomator 已验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。
 
-- 待真机验证：LinkTest 任务验证手动执行→延时的执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、复制选中→粘贴→撤销、长按空白框选三张卡、多选拖动与一次撤销全部回位均已验证；搜索 300 命中 73 条，点结果后卡片居中、面板收起；uiautomator 可见「卡片：…」与「输入针脚 时长(ms)，(300~300)，未连接」等节点。30 卡 LinkTest 出现 PinSlot 语义 null toString 崩溃，已改 orEmpty；动态针脚增/删、LayoutNode 崩溃、顶栏 411dp 标题、TalkBack 实际播报/双指缩放/搜索选项分组/截图导出仍待回归。
+- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、复制选中→粘贴→撤销、框选三张卡多选拖动与一次撤销全部回位；搜索 300 命中 73 条并居中；ComposeTest 修复后正常打开，411dp 标题完整；内联下拉「重新执行→并行执行→撤销」；文本拼接卡动态针脚添加一行、删除、撤销恢复。30 卡 LinkTest 更早的 LayoutNode 崩溃、动态针脚长按排序、TalkBack 实际播报/双指缩放/搜索选项分组/截图导出仍待回归。
