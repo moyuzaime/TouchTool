@@ -23,6 +23,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.MoveActionsComman
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinListChangeCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinValueCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.TaskCodeApplyCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyKind
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsCommand
@@ -85,9 +86,20 @@ class BlueprintController(
         task?.save()
     }
 
-    // 任务代码/卡片代码应用后整树已替换：清场景缓存、选中与搜索，旧撤销命令失效
-    fun onTaskCodeApplied() {
+    // 任务代码/卡片代码应用后整树已替换：清场景缓存、选中与搜索，旧命令失效；
+    // 有前后文本时记一条可撤销命令（撤销把应用前文本再 apply 回来）
+    fun onTaskCodeApplied(beforeCode: String?, afterCode: String?) {
         val t = task ?: return
+        reloadAfterTaskCode(t)
+        undo.clear()
+        if (beforeCode != null && afterCode != null && beforeCode != afterCode) {
+            undo.record(
+                TaskCodeApplyCommand(t, beforeCode, afterCode) { reloadAfterTaskCode(t) },
+            )
+        }
+    }
+
+    private fun reloadAfterTaskCode(t: Task) {
         t.save()
         state.selection = emptySet()
         state.cardMenuActionId = null
@@ -95,7 +107,6 @@ class BlueprintController(
         state.search = SearchState()
         state.clearLayout()
         state.syncPositions(t)
-        undo.clear()
         state.revision++
     }
 

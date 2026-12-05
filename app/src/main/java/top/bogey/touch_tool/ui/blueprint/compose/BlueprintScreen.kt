@@ -95,6 +95,7 @@ import top.bogey.touch_tool.bean.task.Task
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.GridLayer
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.LinkLayer
+import top.bogey.touch_tool.ui.blueprint.code.TaskCode
 import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.OverlayLayer
 import top.bogey.touch_tool.ui.blueprint.compose.card.BlueprintCard
@@ -530,9 +531,11 @@ private fun BlueprintTopBar(
                     onClick = {
                         moreMenu = false
                         controller.save()
-                        task?.let {
-                            TaskCodeDialog.show(context, it) {
-                                controller.onTaskCodeApplied()
+                        task?.let { t ->
+                            val before = runCatching { TaskCode.dump(t) }.getOrNull()
+                            TaskCodeDialog.show(context, t) {
+                                val after = runCatching { TaskCode.dump(t) }.getOrNull()
+                                controller.onTaskCodeApplied(before, after)
                                 Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -558,9 +561,11 @@ private fun BlueprintTopBar(
                     onClick = {
                         moreMenu = false
                         controller.save()
-                        task?.let {
-                            TaskCodeDialog.showCardPicker(context, it) {
-                                controller.onTaskCodeApplied()
+                        task?.let { t ->
+                            val before = runCatching { TaskCode.dump(t) }.getOrNull()
+                            TaskCodeDialog.showCardPicker(context, t) {
+                                val after = runCatching { TaskCode.dump(t) }.getOrNull()
+                                controller.onTaskCodeApplied(before, after)
                                 Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
                             }
                         }

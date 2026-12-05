@@ -5,6 +5,7 @@ import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
 import top.bogey.touch_tool.bean.task.Task
+import top.bogey.touch_tool.ui.blueprint.code.TaskCode
 
 interface ComposeUndoCommand {
     val label: String
@@ -162,6 +163,30 @@ class PinListChangeCommand(
         action.getPins().addAll(pins)
         PinSnapshot.clear(task, keys)
         PinSnapshot.restore(task, links)
+    }
+}
+
+// 任务代码应用：整树替换，撤销/重做把前后文本分别 apply 回来
+class TaskCodeApplyCommand(
+    private val task: Task,
+    private val beforeCode: String,
+    private val afterCode: String,
+    private val onApplied: () -> Unit,
+) : ComposeUndoCommand {
+    override val label: String = "任务代码"
+
+    override fun undo() = apply(beforeCode)
+
+    override fun redo() = apply(afterCode)
+
+    private fun apply(code: String) {
+        try {
+            TaskCode.apply(task, code)
+            task.save()
+            onApplied()
+        } catch (_: Exception) {
+            // 文本校验不过时保持当前页面；经典编辑器保存时已拦一次
+        }
     }
 }
 
