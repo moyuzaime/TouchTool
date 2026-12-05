@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -359,20 +361,29 @@ private fun BlueprintTopBar(
     val keyboard = LocalSoftwareKeyboardController.current
     val task = controller.task
     var moreMenu by remember { mutableStateOf(false) }
+    // 顶栏自适应：≥400dp 40dp 图标；窄屏缩到 36dp；<360dp 把撤销/重做放第二行
+    val screenWidth = LocalConfiguration.current.screenWidthDp
+    val iconSize = if (screenWidth < 400) 36.dp else 40.dp
+    val secondRow = screenWidth < 360 && !state.search.active
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .height(48.dp)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = modifier.fillMaxWidth().statusBarsPadding(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         if (state.search.active) {
-            IconButton(onClick = {
-                controller.closeSearch()
-                keyboard?.hide()
-            }) {
+            IconButton(
+                onClick = {
+                    controller.closeSearch()
+                    keyboard?.hide()
+                },
+                modifier = Modifier.size(iconSize),
+            ) {
                 Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "关闭搜索")
             }
             SearchField(
@@ -393,23 +404,28 @@ private fun BlueprintTopBar(
             IconButton(
                 onClick = { controller.stepSearch(-1) },
                 enabled = state.search.index > 0,
+                modifier = Modifier.size(iconSize),
             ) {
                 Icon(painterResource(R.drawable.icon_keyboard_arrow_up), contentDescription = "上一个")
             }
             IconButton(
                 onClick = { controller.stepSearch(1) },
                 enabled = state.search.index < hits.lastIndex,
+                modifier = Modifier.size(iconSize),
             ) {
                 Icon(painterResource(R.drawable.icon_keyboard_arrow_down), contentDescription = "下一个")
             }
-            IconButton(onClick = {
-                controller.closeSearch()
-                keyboard?.hide()
-            }) {
+            IconButton(
+                onClick = {
+                    controller.closeSearch()
+                    keyboard?.hide()
+                },
+                modifier = Modifier.size(iconSize),
+            ) {
                 Icon(painterResource(R.drawable.icon_close), contentDescription = "关闭")
             }
         } else {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(iconSize)) {
                 Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "返回")
             }
             Text(
@@ -418,35 +434,51 @@ private fun BlueprintTopBar(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
             )
-            IconButton(onClick = { controller.openSearch() }) {
+            IconButton(onClick = { controller.openSearch() }, modifier = Modifier.size(iconSize)) {
                 Icon(painterResource(R.drawable.icon_search), contentDescription = "搜索")
             }
-            IconButton(onClick = { controller.undo() }, enabled = canUndo) {
-                Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
+            if (!secondRow) {
+                IconButton(
+                    onClick = { controller.undo() },
+                    enabled = canUndo,
+                    modifier = Modifier.size(iconSize),
+                ) {
+                    Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
+                }
+                IconButton(
+                    onClick = { controller.redo() },
+                    enabled = canRedo,
+                    modifier = Modifier.size(iconSize),
+                ) {
+                    Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
+                }
             }
-            IconButton(onClick = { controller.redo() }, enabled = canRedo) {
-                Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
-            }
-            IconButton(onClick = { task?.let { runTask(context, it) } }) {
+            IconButton(
+                onClick = { task?.let { runTask(context, it) } },
+                modifier = Modifier.size(iconSize),
+            ) {
                 Icon(painterResource(R.drawable.icon_play_arrow), contentDescription = "运行")
             }
-            IconButton(onClick = {
-                if (task != null) {
-                    SelectActionDialog(context, task, ResultCallback { action ->
-                        if (action != null) {
-                            controller.addActionAtViewportCenter(action, gridPx, density.density)
-                        }
-                    }).show()
-                }
-            }) {
+            IconButton(
+                onClick = {
+                    if (task != null) {
+                        SelectActionDialog(context, task, ResultCallback { action ->
+                            if (action != null) {
+                                controller.addActionAtViewportCenter(action, gridPx, density.density)
+                            }
+                        }).show()
+                    }
+                },
+                modifier = Modifier.size(iconSize),
+            ) {
                 Icon(painterResource(R.drawable.icon_add), contentDescription = "加卡")
             }
-            IconButton(onClick = { controller.save() }) {
+            IconButton(onClick = { controller.save() }, modifier = Modifier.size(iconSize)) {
                 Icon(painterResource(R.drawable.icon_save), contentDescription = "保存")
             }
         }
         Box {
-            IconButton(onClick = { moreMenu = true }) {
+            IconButton(onClick = { moreMenu = true }, modifier = Modifier.size(iconSize)) {
                 Icon(painterResource(R.drawable.icon_more_horiz), contentDescription = "更多")
             }
             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
@@ -487,6 +519,30 @@ private fun BlueprintTopBar(
                         }
                     },
                 )
+            }
+        }
+        }
+        if (secondRow) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { controller.undo() },
+                    enabled = canUndo,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = { controller.redo() },
+                    enabled = canRedo,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
+                }
             }
         }
     }
