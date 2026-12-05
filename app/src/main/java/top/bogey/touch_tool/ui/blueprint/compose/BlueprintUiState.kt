@@ -4,6 +4,7 @@ import android.graphics.Point
 import android.graphics.RectF
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,9 +102,10 @@ class BlueprintUiState {
     var cardMenuActionId by mutableStateOf<String?>(null)
     // 点按已连接针脚时弹出的「断开连接」菜单；存 ownerId|pinId
     var pinMenuKey by mutableStateOf<String?>(null)
-    // 正在拖动的动态针脚，以及当前拖动方向上唯一的换位目标；只驱动该目标的下沉动画
+    // 正在拖动的动态针脚，以及当前拖动方向上唯一的换位目标；只驱动该目标的反向让位
     var draggingPinId by mutableStateOf<String?>(null)
-    var draggingSinkPinId by mutableStateOf<String?>(null)
+    var draggingTargetPinId by mutableStateOf<String?>(null)
+    var draggingTargetOffsetDp by mutableFloatStateOf(0f)
     var captureRect by mutableStateOf<RectF?>(null)
 
     // 尺寸/槽位变化只 bump 几何代际，连线缓存据此失效；不参与卡片的粗粒度重组

@@ -339,21 +339,21 @@ private fun ValuePinRow(
     val density = LocalDensity.current
     val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
     val haptic = LocalHapticFeedback.current
-    // 只有当前拖动方向上的相邻换位目标下沉；拖动的针脚自己不沉
-    val sinking = state.draggingSinkPinId == pin.id
-    val sinkDp by animateFloatAsState(
-        targetValue = if (sinking) 3f else 0f,
+    // 相邻目标做与拖动方向相反的位移；拖动的针脚自己不参与
+    val neighborActive = state.draggingTargetPinId == pin.id
+    val neighborOffsetDp by animateFloatAsState(
+        targetValue = if (neighborActive) state.draggingTargetOffsetDp else 0f,
         animationSpec = tween(
-            durationMillis = if (sinking) 140 else 180,
+            durationMillis = if (neighborActive) 140 else 180,
             easing = FastOutSlowInEasing,
         ),
-        label = "pinSink",
+        label = "pinNeighborOffset",
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(CardGeometry.ROW_DP.dp)
-            .graphicsLayer { translationY = dragOffset + sinkDp * density.density },
+            .graphicsLayer { translationY = dragOffset + neighborOffsetDp * density.density },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)

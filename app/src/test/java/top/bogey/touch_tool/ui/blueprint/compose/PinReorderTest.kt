@@ -69,6 +69,13 @@ class PinReorderTest {
     }
 
     @Test
+    fun neighborOffsetIsOppositeToDragDirection() {
+        assertEquals(3f, PinReorder.neighborOffsetDp(-10f), 0.01f)
+        assertEquals(-3f, PinReorder.neighborOffsetDp(10f), 0.01f)
+        assertEquals(0f, PinReorder.neighborOffsetDp(0f), 0.01f)
+    }
+
+    @Test
     fun targetIsOnlyTheAdjacentPinInDragDirection() {
         val a = pin(true)
         val b = pin(true)

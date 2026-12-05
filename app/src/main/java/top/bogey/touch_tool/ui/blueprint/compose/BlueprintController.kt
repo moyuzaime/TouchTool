@@ -372,26 +372,30 @@ class BlueprintController(
         return added.size
     }
 
-    // 长按进入针脚拖动；下沉目标在第一次移动后确定
+    // 长按进入针脚拖动；相邻目标在第一次移动后确定
     fun startPinDrag(action: Action, pin: Pin) {
         state.draggingPinId = pin.id
-        state.draggingSinkPinId = null
+        state.draggingTargetPinId = null
+        state.draggingTargetOffsetDp = 0f
     }
 
-    // 只让拖动方向上的相邻针脚下沉，避免整组针脚同时动
+    // 相邻目标做与拖动方向相反的让位，避免整组针脚同时动
     fun updatePinDragTarget(action: Action, pin: Pin, offset: Float, rowHeightPx: Float) {
         if (state.draggingPinId != pin.id) return
         val target = PinReorder.target(action.getPins(), pin, if (offset > 0f) 1 else -1)
-        state.draggingSinkPinId = target?.id
+        state.draggingTargetPinId = target?.id
+        state.draggingTargetOffsetDp =
+            if (target != null) PinReorder.neighborOffsetDp(offset) else 0f
     }
 
     fun stopPinDrag(pin: Pin) {
         if (state.draggingPinId != pin.id) return
         state.draggingPinId = null
-        state.draggingSinkPinId = null
+        state.draggingTargetPinId = null
+        state.draggingTargetOffsetDp = 0f
     }
 
-    // 动态针脚上移/下移一位；整份顺序与连线由命令恢复
+    // 动态针脚向前/后移动一位；整份顺序与连线由命令恢复
     fun moveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean {
         val t = task ?: return false
         val pins = action.getPins()
@@ -404,7 +408,7 @@ class BlueprintController(
         record(
             PinListChangeCommand(
                 t, action.id, beforePins, afterPins, beforeLinks, afterLinks,
-                if (delta > 0) "下移针脚" else "上移针脚",
+                if (delta > 0) "向后移动针脚" else "向前移动针脚",
             ),
         )
         state.bumpGeometry()
