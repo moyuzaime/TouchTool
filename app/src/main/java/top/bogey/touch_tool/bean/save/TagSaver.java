@@ -59,6 +59,36 @@ public class TagSaver {
         });
     }
 
+    // 标签改名：任务、子任务、变量里的标签一起改，任务排序按标签名做键也跟着搬
+    public synchronized void renameTag(String oldTag, String newTag) {
+        int index = tags.indexOf(oldTag);
+        if (index < 0 || oldTag.equals(newTag)) return;
+
+        // 目标标签已存在时按合并处理，旧标签从列表里去掉，保留目标标签的位置
+        boolean merged = tags.contains(newTag);
+        if (merged) {
+            tags.remove(index);
+        } else {
+            tags.set(index, newTag);
+        }
+        mmkv.encode(TAG_DB, GsonUtil.toJson(tags));
+
+        List<String> order = taskOrder.remove(oldTag);
+        if (order != null) {
+            // 目标标签还没有自定义排序时才沿用旧标签的顺序，否则以目标的为准
+            if (taskOrder.get(newTag) == null) {
+                taskOrder.put(newTag, order);
+                mmkv.encode(newTag, GsonUtil.toJson(order));
+            }
+            mmkv.removeValueForKey(oldTag);
+        }
+
+        ThreadUtil.execute(() -> {
+            TaskSaver.getInstance().renameTasksTag(oldTag, newTag);
+            VariableSaver.getInstance().renameVariablesTag(oldTag, newTag);
+        });
+    }
+
     public List<String> getTags() {
         return tags;
     }

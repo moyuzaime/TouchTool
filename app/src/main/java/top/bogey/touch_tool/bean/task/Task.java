@@ -349,6 +349,27 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         getVariables().forEach(variable -> variable.removeTag(tag));
     }
 
+    // 标签改名：任务自身、子任务、任务内变量的标签一起换掉；返回是否有改动，便于只保存改过的任务
+    public boolean renameInnerTag(String oldTag, String newTag) {
+        boolean changed = false;
+        if (getTags().contains(oldTag)) {
+            removeTag(oldTag);
+            addTag(newTag);
+            changed = true;
+        }
+        for (Task task : getTasks()) {
+            if (task.renameInnerTag(oldTag, newTag)) changed = true;
+        }
+        for (Variable variable : getVariables()) {
+            if (variable.getTags().contains(oldTag)) {
+                variable.removeTag(oldTag);
+                variable.addTag(newTag);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     @Override
     public List<String> getTags() {
         return tagManager.getTags();

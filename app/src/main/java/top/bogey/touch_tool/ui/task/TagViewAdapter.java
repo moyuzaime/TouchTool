@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.task;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -16,7 +17,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.databinding.ViewTagListItemBinding;
+import top.bogey.touch_tool.databinding.ViewTagManageItemBinding;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.ui.IDragAbleRecycleViewAdapter;
 
@@ -44,7 +45,7 @@ public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHold
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        return new ViewHolder(ViewTagListItemBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        return new ViewHolder(ViewTagManageItemBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
     }
 
     @Override
@@ -71,30 +72,20 @@ public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHold
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
-        private final ViewTagListItemBinding binding;
+        private final ViewTagManageItemBinding binding;
         private final Context context;
 
-        public ViewHolder(@NonNull ViewTagListItemBinding binding) {
+        public ViewHolder(@NonNull ViewTagManageItemBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
             context = binding.getRoot().getContext();
 
-            binding.getRoot().setCloseIconVisible(true);
-            binding.getRoot().setCheckable(taskView.selecting);
+            binding.tagChip.setCheckable(taskView.selecting);
 
-            binding.getRoot().setOnCloseIconClickListener(v -> {
+            // 芯片本体：非选择模式跳到分类，选择模式给选中任务打标签/去标签
+            binding.tagChip.setOnClickListener(v -> {
                 int index = getBindingAdapterPosition();
-                String tag = tags.get(index);
-                AppUtil.showDialog(context, R.string.tag_remove, result -> {
-                    if (result) {
-                        TagSaver.getInstance().removeTag(tag);
-                        if (tags.remove(tag)) notifyItemRemoved(index);
-                    }
-                });
-            });
-
-            binding.getRoot().setOnClickListener(v -> {
-                int index = getBindingAdapterPosition();
+                if (index < 0 || index >= tags.size()) return;
                 String tag = tags.get(index);
                 if (taskView.selecting) {
                     if (selectedTags.remove(tag)) {
@@ -116,14 +107,63 @@ public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHold
                     taskView.gotoTargetTag(tag);
                 }
             });
+
+            // 两个独立入口：重命名、删除（删除沿用原有确认流程）
+            binding.renameButton.setOnClickListener(v -> {
+                int index = getBindingAdapterPosition();
+                if (index < 0 || index >= tags.size()) return;
+                renameTag(tags.get(index));
+            });
+            binding.deleteButton.setOnClickListener(v -> {
+                int index = getBindingAdapterPosition();
+                if (index < 0 || index >= tags.size()) return;
+                deleteTag(tags.get(index));
+            });
+        }
+
+        // 重命名：目标已存在时按合并处理；任务里的标签由 TagSaver 在后台统一改写
+        private void renameTag(String oldTag) {
+            AppUtil.showEditDialog(context, R.string.tag_rename, oldTag, result -> {
+                if (result == null) return;
+                String newTag = result.trim();
+                if (newTag.isEmpty() || newTag.equals(oldTag)) return;
+                if (newTag.equals(context.getString(R.string.tag_empty))) {
+                    Toast.makeText(context, R.string.tag_reserved, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                int index = tags.indexOf(oldTag);
+                if (index < 0) return;
+                boolean merged = tags.contains(newTag);
+                TagSaver.getInstance().renameTag(oldTag, newTag);
+                if (merged) {
+                    if (tags.remove(oldTag)) notifyItemRemoved(index);
+                    Toast.makeText(context, context.getString(R.string.tag_merged, newTag), Toast.LENGTH_SHORT).show();
+                } else {
+                    tags.set(index, newTag);
+                    notifyItemChanged(index);
+                }
+                if (selectedTags.remove(oldTag)) selectedTags.add(newTag);
+                taskView.resetTags();
+            });
+        }
+
+        private void deleteTag(String tag) {
+            AppUtil.showDialog(context, R.string.tag_remove, result -> {
+                if (!result) return;
+                int index = tags.indexOf(tag);
+                TagSaver.getInstance().removeTag(tag);
+                if (index >= 0 && tags.remove(tag)) notifyItemRemoved(index);
+                taskView.resetTags();
+            });
         }
 
         public void refresh(String tag) {
-            binding.getRoot().setText(tag);
+            binding.tagChip.setText(tag);
             if (taskView.selecting) {
-                binding.getRoot().setChecked(selectedTags.contains(tag));
+                binding.tagChip.setChecked(selectedTags.contains(tag));
             } else {
-                binding.getRoot().setChecked(false);
+                binding.tagChip.setChecked(false);
             }
         }
     }

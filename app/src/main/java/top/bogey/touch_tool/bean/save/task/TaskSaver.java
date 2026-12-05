@@ -376,6 +376,13 @@ public class TaskSaver {
         });
     }
 
+    public void renameTasksTag(String oldTag, String newTag) {
+        saves.forEach((k, v) -> {
+            Task task = v.getTask();
+            if (task.renameInnerTag(oldTag, newTag)) task.save();
+        });
+    }
+
     public void addListener(TaskSaveListener listener) {
         listeners.add(listener);
     }

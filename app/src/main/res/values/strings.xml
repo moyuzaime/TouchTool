@@ -30,6 +30,10 @@
     <!-- 任务标签 -->
     <string name="tag_empty">未分类</string>
     <string name="tag_remove">确认要删除这个标签吗？</string>
+    <string name="tag_rename">重命名标签</string>
+    <string name="tag_delete">删除标签</string>
+    <string name="tag_merged">已合并到「%s」</string>
+    <string name="tag_reserved">「未分类」是内置分类，不能作为标签名</string>
 
     <!-- 标题 -->
     <string name="task">任务</string>
