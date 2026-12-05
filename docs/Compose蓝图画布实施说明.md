@@ -60,7 +60,7 @@
 - 无障碍：卡片不合并子节点，保留 `contentDescription="卡片：标题"`、`traversalIndex=y*10000+x`、`isTraversalGroup` 与展开/锁定/复制/删除 `customActions`；每个槽点是独立节点，描述「输入/输出针脚 名称，值，已连接/未连接」，已连接时提供「断开连接」动作；画布 Grid/Link/Overlay 三层 `clearAndSetSemantics {}`；搜索计数 `liveRegion=Polite`。
 - 顶栏自适应（首版）：按 `screenWidthDp` 分档，<420dp 用 36dp（411dp 上标题可完整显示）、≥420dp 用 40dp、<360dp 把撤销/重做移到第二行；搜索模式仍单行，搜索面板从顶栏下方展开。
 - 动态针脚（部分）：`PinAdd` 的「＋ 添加针脚」按模板复制新针脚插到 `PinAdd` 前，动态值针脚行有「×」删除；`PinListChangeCommand` 存整份针脚顺序与相关连线快照，撤销/重做整体回写。长按拖动排序尚未实现。
-- 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`（不再弹 `SelectOptionDialog`），选中后立即提交并记撤销；布尔仍是行内 Switch；字符串/数字/日期/时间仍用 Dialog，长按拖动排序、IME 缩放验证待补。
+- 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）改为卡片内 `BasicTextField`，IME Done 或失焦提交，非法输入保持旧值；日期/时间/周期与字符串仍用 Dialog。点卡片空白不会主动清焦点，IME Done 是主要提交路径。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
 
 ## 2. 构建、测试、签名
@@ -83,13 +83,13 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 
 1. **[待补充：版本矩阵]** 方案 §4.1 写 Kotlin `2.2.20`、Compose BOM `2026.11.00`。本机 AGP 9.4.1 内置 Kotlin 为 `2.4.10`；`2026.11.00` 在 Google Maven 不存在，取同月补丁版 `2026.11.01`（Compose 1.13）。Compose 1.13 要求 `compileSdk >= 37.1`，故 `compileSdkMinor = 1`，`targetSdk` 仍为 37。
 2. **[待补充：新签名规范]** 方案未定义 keystore 路径、别名、口令与 CI 注入方式。本次生成 `CN=TouchTool` 的 RSA-4096、10000 天密钥，口令随机写在未入库的 `keystore/keystore.properties`；发布流水线如何注入未定。
-3. **[待补充：阶段 3–4 功能]** 搜索/高亮/定位、任务截图导出、动态针脚拖动排序、内联 `BasicTextField`、任务代码入口、设置页 `COMPOSE_BLUEPRINT` 开关、顶栏自适应四档与辅助工具均未实现（对应方案阶段 3–4）。
+3. **[待补充：阶段 3–4 功能]** 搜索/高亮/定位、数字/下拉内联编辑、动态针脚增删、顶栏首版已实现；任务截图导出、动态针脚拖动排序、字符串内联、任务代码入口、设置页 `COMPOSE_BLUEPRINT` 开关、辅助工具与 <320dp 顶栏降级仍未实现（对应方案阶段 3–4）。
 4. **[待补充：值控件边界]** 日期/时间/周期针脚阶段 2 按方案"阶段 3 复用 MaterialDatePicker/TimePicker"暂只出只读摘要；复杂列表/变量/节点/区域等仍只出摘要行。字符串子类型中 URL/快捷方式/铃声/UI 录制未接专用 Picker。
 5. **[待补充：长按菜单/框选交互细节]** 方案只给出状态机，未规定长按阈值、框选与平移的判定先后；实现为"按下后移动超过 touchSlop 即平移/拖卡，按住不动到系统长按阈值则框选或弹卡片菜单"。
 6. **[待补充：APK 增量]** 方案 §8/DoD 要求 APK 增量 ≤4MB；当前 debug APK 约 45.6MB，基线 33.8MB，增量约 11.8MB（Compose + Material3 + tooling 依赖），未达标。release 未开 R8；是否用 R8/baseline profile 压缩需在阶段 4 评估。
 7. **[待补充：跨屏连线裁剪]** 方案 §5.5 说按连线包围盒裁剪；当前实现使用任意尺寸 Canvas，不做显式裁剪（Compose 只在根节点裁剪），跨屏连线可以画出来，但"按包围盒裁剪"未单独做。
 8. **[待补充：卡片宽度]** 卡片宽度由 `CardGeometry.cardWidthDp` 估算并网格对齐，最宽 720dp；在窄屏上宽卡需要横向平移查看。方案未给出"卡片宽度超过视口"时的降级规则。
-9. **[待补充：值编辑语义]** 数字非法输入按方案建议"不写模型、保持旧值"，未保留经典页的"非法 reset"；对话框取消不记撤销。
+9. **[待补充：值编辑语义]** 数字非法输入按方案建议"不写模型、保持旧值"，未保留经典页的"非法 reset"；对话框取消不记撤销。数字内联编辑只在 IME Done/失焦提交，点卡片其它区域不会主动清焦点。
 10. **[待补充：任务代码/转自定义任务]** 未接入顶栏与更多菜单（方案阶段 4）。
 11. **[待补充：双击缩放/适配]** 方案 §5.6 提到双击缩放/适配，但未定义是 2x 切换还是"适配全部卡片"，本次未实现。
 12. **[待补充：粘贴的跨任务语义]** 方案 §5.10 只写了画布内深拷贝与组内连线重建，未定义剪贴板生命周期、跨任务粘贴与目标任务 id 改写。当前粘贴只在本页面内有效，**组内连线不重建**，多组剪贴板/命名分组未做。
@@ -99,6 +99,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 16. **[待补充：TalkBack 验收细节]** 方案 §5.8 要求 TalkBack/Switch Access，但本机未做实际播报走查；自定义动作「连接针脚」未提供（无障碍无法拖线），仅提供已连接时的「断开连接」。针脚语义里的运行态/搜索高亮态尚未播报。
 17. **[待补充：动态针脚排序]** 方案 §5.3/AGENTS 要求长按拖动排序，当前只做增/删；`PinAdd` 成组添加时同组行、默认针脚不可拖等规则尚未在 Compose 实现，排序待补。
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
+19. **[待补充：内联编辑字串与 IME]** 字符串仍走 Dialog；数字内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制，点其它卡不主动提交。
 
 ## 4. 真机验证与待回归
 
@@ -120,6 +121,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 411dp 上顶栏标题完整显示 `ComposeTest`（36dp 图标档）；
 - 内联下拉：重入策略「重新执行」→ 行内菜单 → 选「并行执行」生效、撤销恢复；
 - 动态针脚：文本拼接卡点「＋ 添加针脚」增加一行「文本」，点「×」删除；撤销恢复新增针脚；
+- 数字内联：文本截取卡「起始位置」1 → 内联输入 21 → IME Done 提交，卡片显示 21；撤销恢复 1；
 - uiautomator 检查：卡片节点 `卡片：延时/手动执行`，槽点独立节点 `输入针脚 时长(ms)，(300~300)，未连接`、`输出针脚 执行，已连接`；画布网格/连线不再暴露巨型空节点。
 
 尚未验证 / 需继续回归：
@@ -128,7 +130,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 双指缩放、双击缩放/适配（方案 §5.6，未实现）；
 - 边缘自动滚动已实现（方向系数有单测），但 adb 注入的"长按后拖到边缘并保持"会被系统/手势识别成卡片菜单，需人工手势回归；
 - 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
-- 动态针脚长按拖动排序、动态执行针脚删除；
+- 动态针脚长按拖动排序、动态执行针脚删除、字符串内联编辑、点卡片空白主动提交数字编辑；
 - 100/300 卡性能、首帧、内存、TalkBack 实际播报/自定义动作、字体缩放、IME（阶段 1–3 指标）；
 - 搜索选项/分组/高亮全部结果（阶段 4）、截图导出、任务代码入口（阶段 4）。
 

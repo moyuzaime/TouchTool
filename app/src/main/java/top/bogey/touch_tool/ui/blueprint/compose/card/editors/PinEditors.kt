@@ -1,14 +1,22 @@
 package top.bogey.touch_tool.ui.blueprint.compose.card.editors
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,7 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction
@@ -179,6 +193,9 @@ fun NumberEditor(
     val context = LocalContext.current
     val controller = LocalBlueprintController.current
     var textDialog by remember(pin.id) { mutableStateOf(false) }
+    var inline by remember(pin.id) { mutableStateOf(false) }
+    var draft by remember(pin.id) { mutableStateOf("") }
+    var touched by remember(pin.id) { mutableStateOf(false) }
 
     val readOnlySubType = value.subType == PinSubType.DATE ||
         value.subType == PinSubType.TIME ||
@@ -189,9 +206,63 @@ fun NumberEditor(
         is PinPeriodic -> AppUtil.formatDuration(context, value.value)
         else -> value.toString()
     }
-    PinValueRow(summary, enabled && !pin.isLinked && !readOnlySubType) {
-        controller?.beginValueEdit(pin)
-        textDialog = true
+
+    // 只在卡片内编辑普通数字；日期/时间/周期仍走对话框
+    if (!inline || readOnlySubType) {
+        PinValueRow(summary, enabled && !pin.isLinked && !readOnlySubType) {
+            if (readOnlySubType) {
+                controller?.beginValueEdit(pin)
+                textDialog = true
+            } else {
+                controller?.beginValueEdit(pin)
+                draft = value.toString()
+                touched = false
+                inline = true
+            }
+        }
+    }
+    if (inline && !readOnlySubType) {
+        val focusRequester = remember(pin.id) { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val decimal = value is PinFloat || value is PinDouble
+        val commit = {
+            if (inline) {
+                if (applyNumberValue(value, draft)) {
+                    inline = false
+                    onChanged()
+                } else {
+                    // 非法输入保持旧值，与经典编辑器一致
+                    inline = false
+                    controller?.cancelValueEdit()
+                }
+            }
+        }
+        BasicTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.labelSmall,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = {
+                commit()
+                keyboard?.hide()
+            }),
+            modifier = Modifier
+                .widthIn(min = 64.dp, max = 120.dp)
+                .focusRequester(focusRequester)
+                .onFocusChanged {
+                    if (!it.isFocused && touched) commit()
+                }
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+        )
+        LaunchedEffect(pin.id, inline) {
+            focusRequester.requestFocus()
+            touched = true
+        }
     }
     if (textDialog) {
         TextEditDialog(
