@@ -27,6 +27,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyKind
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsCommand
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import top.bogey.touch_tool.ui.blueprint.compose.util.PinReorder
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
 import top.bogey.touch_tool.utils.GsonUtil
 import java.util.UUID
@@ -344,45 +345,17 @@ class BlueprintController(
     }
 
     // 动态针脚是否能上移/下移一位：同方位/同输入输出方向，且中间不夹默认针脚
-    fun canMoveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean {
-        if (!pin.isDynamic || delta == 0) return false
-        val pins = action.getPins()
-        val siblings = pins.filter {
-            it.isDynamic && it.isVertical == pin.isVertical && it.isOut == pin.isOut
-        }
-        val from = siblings.indexOf(pin)
-        if (from < 0) return false
-        val to = from + delta
-        if (to !in siblings.indices) return false
-        val fromIndex = pins.indexOf(pin)
-        val targetIndex = pins.indexOf(siblings[to])
-        if (fromIndex < 0 || targetIndex < 0) return false
-        val low = minOf(fromIndex, targetIndex)
-        val high = maxOf(fromIndex, targetIndex)
-        // 中间夹着默认针脚时不能换位（resultPin 会把动态针脚分段）
-        for (i in low + 1 until high) {
-            if (!pins[i].isDynamic) return false
-        }
-        return true
-    }
+    fun canMoveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean =
+        PinReorder.canMove(action.getPins(), pin, delta)
 
     // 动态针脚上移/下移一位；整份顺序与连线由命令恢复
     fun moveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean {
         val t = task ?: return false
-        if (!canMoveDynamicPin(action, pin, delta)) return false
         val pins = action.getPins()
-        val siblings = pins.filter {
-            it.isDynamic && it.isVertical == pin.isVertical && it.isOut == pin.isOut
-        }
-        val from = siblings.indexOf(pin)
-        val target = siblings[from + delta]
-        val fromIndex = pins.indexOf(pin)
-        val targetIndex = pins.indexOf(target)
+        if (!PinReorder.canMove(pins, pin, delta)) return false
         val beforePins = pins.toList()
         val beforeLinks = PinSnapshot.captureAround(t, listOf(action))
-        pins.removeAt(fromIndex)
-        val insertAt = pins.indexOf(target) + if (fromIndex < targetIndex) 1 else 0
-        pins.add(insertAt, pin)
+        if (!PinReorder.move(pins, pin, delta)) return false
         val afterPins = pins.toList()
         val afterLinks = PinSnapshot.captureAround(t, listOf(action))
         record(
