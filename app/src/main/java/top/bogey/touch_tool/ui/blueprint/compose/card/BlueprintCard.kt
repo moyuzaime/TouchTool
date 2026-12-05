@@ -421,6 +421,8 @@ private fun ValuePinRow(
                                 }
                             }
                         }
+                        // clickable 只提供无障碍点击动作；触摸手势由 pointerInput 接管
+                        .clickable { orderMenu = true }
                         .semantics { contentDescription = "针脚排序" },
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleMedium,
