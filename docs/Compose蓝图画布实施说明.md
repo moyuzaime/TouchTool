@@ -60,7 +60,7 @@
 - 搜索：顶栏放大镜进入搜索模式；按标题/描述/针脚标题/针脚值扫描（单次上限 300 条），`SearchMatcher` 负责大小写/正则匹配并给出首个高亮范围，结果面板用 `AnnotatedString` 高亮；面板顶部「全部/卡片/针脚」`FilterChip` 切换扫描范围，另有「Aa」「.*」「拼」「位」开关大小写敏感/正则/拼音/位置，拼音走 `AppUtil.isStringContainsWithPinyin`（正则模式下不叠拼音），位置匹配 `x,y` 网格坐标，结果按卡片标题分组；点结果或上/下一个选中卡片并用 220ms 相机动画居中，结果面板自动收起，点计数可重新展开；查询非空时即使 0 条也保留面板并显示「无结果」，避免过滤到 0 后无法切回；关闭恢复最小顶栏。
 - 无障碍：卡片不合并子节点，保留 `contentDescription="卡片：标题"`、`traversalIndex=y*10000+x`、`isTraversalGroup` 与展开/锁定/复制/删除 `customActions`；每个槽点是独立节点，描述「输入/输出针脚 名称，值，已连接/未连接」，已连接时提供「断开连接」动作；画布 Grid/Link/Overlay 三层 `clearAndSetSemantics {}`；搜索计数 `liveRegion=Polite`。
 - 顶栏自适应（首版）：按 `screenWidthDp` 分档，<420dp 用 36dp（411dp 上标题可完整显示）、≥420dp 用 40dp、<360dp 把撤销/重做移到第二行；搜索模式仍单行，搜索面板从顶栏下方展开。
-- 动态针脚（部分）：`PinAdd` 的「＋ 添加针脚」按模板复制新针脚插到 `PinAdd` 前；动态值针脚行的「≡」**长按直接进入拖动**，手柄先消费 down 避免触发卡片菜单，拖动时行跟手，松手按行高换算步数调 `PinReorder`；长按但未拖动不弹菜单，短按才打开上移/下移/删除菜单。`PinReorder` 只允许同方位动态针脚相邻换位，跨默认针脚/越界拒绝；`PinListChangeCommand` 存整份顺序与连线快照，撤销/重做整体回写。无障碍点击只经 `semantics.onClick` 提供，触摸由 pointerInput 处理；整行拖动、成组行拖动尚未做。
+- 动态针脚（部分）：`PinAdd` 的「＋ 添加针脚」按模板复制新针脚插到 `PinAdd` 前；动态值针脚行的「≡」**只负责长按拖动**：手柄先消费 down 避免触发卡片菜单，长按震动提示后行跟手，松手按行高换算步数调 `PinReorder`；单击不做任何事，不再弹排序菜单。删除改为手柄旁的独立「×」按钮（纵向动态针脚原本就有独立删除按钮）。`PinReorder` 只允许同方位动态针脚相邻换位，跨默认针脚/越界拒绝；`PinListChangeCommand` 存整份顺序与连线快照，撤销/重做整体回写。拖动增量在 `consume()` 之前取，避免位移被清零；整行拖动、成组行拖动尚未做。
 - 复制组：`ClipboardLinks` 收集选中组内部连线（按源针脚 id 去重，返回动作下标/针脚下标），粘贴先把副本全部入任务，再按同样下标 `mutualAddLink` 重建；外部连线仍不复制，跨任务语义未做。
 - 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）与单行字符串（NORMAL/SINGLE_LINE/AUTO_PIN）改为卡片内 `BasicTextField`，IME Done/失焦提交，数字非法输入保持旧值；点画布卡片或空白会经根手势 `focusManager.clearFocus()` 提交并收起键盘（输入框自身消费 down，不受影响）。日期/时间/周期、NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍用 Dialog 或只读摘要。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
@@ -103,7 +103,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 14. **[待补充：搜索索引/选项]** 已做「全部/卡片/针脚」过滤、按卡片分组、大小写敏感/正则/拼音/位置；结果分组折叠、全部命中高亮与持久索引仍未做，每次输入仍是全量扫描、上限 300 条，拼音不与正则叠加。
 15. **[待补充：顶栏自适应]** 已做首版：<420dp 36dp、≥420dp 40dp、<360dp 撤销/重做第二行；411dp 标题已真机确认完整显示。经典页 <320dp 的辅助工具/更多菜单降级、搜索时隐藏可选按钮等细节尚未完全对齐。
 16. **[待补充：TalkBack 验收细节]** 方案 §5.8 要求 TalkBack/Switch Access，但本机未做实际播报走查；自定义动作「连接针脚」未提供（无障碍无法拖线），仅提供已连接时的「断开连接」。针脚语义里的运行态/搜索高亮态尚未播报。
-17. **[待补充：动态针脚排序]** 「≡」长按直接拖动、短按菜单已接；长按未拖动不再弹菜单。`PinReorder`/`PinReorderTest` 覆盖相邻换位/默认针脚阻断/两端/方向；两条动态针脚已真机用菜单交换（交换后底部针脚的上移可用、下移禁用），长按拖动真机仍待回归；整行拖动、成组添加同组行、拖动自动滚动未做。
+17. **[待补充：动态针脚排序]** 「≡」只保留长按拖动，单击无菜单；删除用独立「×」按钮。`PinReorder`/`PinReorderTest` 覆盖相邻换位/默认针脚阻断/两端/方向；长按拖动真机仍待回归（adb 注入未形成稳定拖动）；整行拖动、成组添加同组行、拖动自动滚动未做。
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
 19. **[待补充：内联编辑与 IME]** 单行字符串/数字已内联，点卡片/空白会提交并清焦点；NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍走 Dialog/摘要；内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制。
 20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
@@ -150,7 +150,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 双指缩放、双击缩放/适配（方案 §5.6，未实现）；
 - 边缘自动滚动已实现（方向系数有单测），但 adb 注入的"长按后拖到边缘并保持"会被系统/手势识别成卡片菜单，需人工手势回归；
 - 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
-- 动态针脚长按直接拖动/不弹菜单的真机手势、整行拖动、成组行拖动、动态执行针脚删除、多行字符串内联、搜索选项 UI 点按、卡片代码选择器、带连线组的复制/粘贴与撤销；
+- 动态针脚长按直接拖动/单击无菜单的真机手势、整行拖动、成组行拖动、动态执行针脚删除、多行字符串内联、搜索选项 UI 点按、卡片代码选择器、带连线组的复制/粘贴与撤销；
 - 100/300 卡性能、首帧、内存、TalkBack 实际播报/自定义动作、字体缩放、IME（阶段 1–3 指标）；
 - 搜索选项/分组/高亮全部结果（阶段 4）、截图导出、任务代码入口（阶段 4）。
 

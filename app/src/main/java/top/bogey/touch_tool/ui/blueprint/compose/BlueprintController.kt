@@ -372,10 +372,6 @@ class BlueprintController(
         return added.size
     }
 
-    // 动态针脚是否能上移/下移一位：同方位/同输入输出方向，且中间不夹默认针脚
-    fun canMoveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean =
-        PinReorder.canMove(action.getPins(), pin, delta)
-
     // 动态针脚上移/下移一位；整份顺序与连线由命令恢复
     fun moveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean {
         val t = task ?: return false

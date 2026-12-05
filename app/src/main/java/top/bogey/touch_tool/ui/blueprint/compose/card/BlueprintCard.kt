@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,11 +38,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
@@ -333,10 +332,10 @@ private fun ValuePinRow(
     baseX: Float,
     baseY: Float,
 ) {
-    var orderMenu by remember(pin.id) { mutableStateOf(false) }
     var dragOffset by remember(pin.id) { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -361,104 +360,79 @@ private fun ValuePinRow(
         )
         if (pin.isDynamic && !pin.isVertical) {
             val action = task.getAction(pin.ownerId.orEmpty())
-            Box {
-                Text(
-                    text = "≡",
-                    modifier = Modifier
-                        .size(24.dp)
-                        .pointerInput(pin.id, action?.id) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                // 先消费 down，避免长按同时触发卡片菜单
-                                down.consume()
-                                val start = down.position
-                                val startTime = System.currentTimeMillis()
-                                var longPressed = false
-                                while (true) {
-                                    val event = if (!longPressed) {
-                                        val remaining = viewConfiguration.longPressTimeoutMillis -
-                                            (System.currentTimeMillis() - startTime)
-                                        if (remaining <= 0) {
-                                            longPressed = true
-                                            null
-                                        } else {
-                                            withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                                        }
-                                    } else {
-                                        awaitPointerEvent()
-                                    }
-                                    if (event == null) {
+            Text(
+                text = "≡",
+                modifier = Modifier
+                    .size(24.dp)
+                    .pointerInput(pin.id, action?.id) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            // 先消费 down，避免长按同时触发卡片菜单
+                            down.consume()
+                            val start = down.position
+                            val startTime = System.currentTimeMillis()
+                            var longPressed = false
+                            while (true) {
+                                val event = if (!longPressed) {
+                                    val remaining = viewConfiguration.longPressTimeoutMillis -
+                                        (System.currentTimeMillis() - startTime)
+                                    if (remaining <= 0) {
                                         longPressed = true
-                                        continue
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        null
+                                    } else {
+                                        withTimeoutOrNull(remaining) { awaitPointerEvent() }
                                     }
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (change.changedToUpIgnoreConsumed()) {
-                                        val steps = (dragOffset / rowHeightPx).roundToInt()
-                                        dragOffset = 0f
-                                        if (action != null && steps != 0) {
-                                            val sign = if (steps > 0) 1 else -1
-                                            repeat(abs(steps)) {
-                                                controller.moveDynamicPin(action, pin, sign)
-                                            }
-                                        } else if (!longPressed &&
-                                            (change.position - start).getDistance() <=
-                                            viewConfiguration.touchSlop
-                                        ) {
-                                            // 短按才开菜单；长按但没拖动不弹菜单
-                                            orderMenu = true
+                                } else {
+                                    awaitPointerEvent()
+                                }
+                                if (event == null) {
+                                    if (!longPressed) {
+                                        longPressed = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    continue
+                                }
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.changedToUpIgnoreConsumed()) {
+                                    val steps = (dragOffset / rowHeightPx).roundToInt()
+                                    dragOffset = 0f
+                                    if (action != null && steps != 0) {
+                                        val sign = if (steps > 0) 1 else -1
+                                        repeat(abs(steps)) {
+                                            controller.moveDynamicPin(action, pin, sign)
                                         }
+                                    }
+                                    break
+                                }
+                                if (!longPressed) {
+                                    if ((change.position - start).getDistance() >
+                                        viewConfiguration.touchSlop
+                                    ) {
                                         break
                                     }
-                                    if (!longPressed) {
-                                        if ((change.position - start).getDistance() >
-                                            viewConfiguration.touchSlop
-                                        ) {
-                                            break
-                                        }
-                                    } else {
-                                        change.consume()
-                                        dragOffset += change.positionChange().y
-                                    }
+                                } else {
+                                    // 先取位移再消费，消费后 positionChange() 会变 0
+                                    val dy = change.positionChange().y
+                                    change.consume()
+                                    dragOffset += dy
                                 }
                             }
                         }
-                        .semantics {
-                            contentDescription = "针脚排序"
-                            // 只给无障碍一个点击动作；触摸手势由 pointerInput 接管
-                            onClick(label = "打开排序菜单") {
-                                orderMenu = true
-                                true
-                            }
-                        },
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium,
+                    }
+                    .semantics { contentDescription = "长按拖动排序" },
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            IconButton(
+                onClick = { action?.let { controller.removeDynamicPin(it, pin) } },
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icon_close),
+                    contentDescription = "删除针脚",
+                    modifier = Modifier.size(14.dp),
                 )
-                DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("上移") },
-                        enabled = action != null && controller.canMoveDynamicPin(action, pin, -1),
-                        onClick = {
-                            orderMenu = false
-                            action?.let { controller.moveDynamicPin(it, pin, -1) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("下移") },
-                        enabled = action != null && controller.canMoveDynamicPin(action, pin, 1),
-                        onClick = {
-                            orderMenu = false
-                            action?.let { controller.moveDynamicPin(it, pin, 1) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("删除针脚") },
-                        enabled = action != null,
-                        onClick = {
-                            orderMenu = false
-                            action?.let { controller.removeDynamicPin(it, pin) }
-                        },
-                    )
-                }
             }
         } else if (pin.isDynamic) {
             IconButton(
