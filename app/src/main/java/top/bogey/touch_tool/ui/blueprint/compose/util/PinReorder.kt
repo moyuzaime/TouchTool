@@ -59,6 +59,22 @@ object PinReorder {
         else -> 0f
     }
 
+    // 拖动中的让位预览：返回同组其它针脚应临时偏移的 dp，不写数据
+    fun previewShifts(pins: List<Pin>, pin: Pin, steps: Int, rowHeightDp: Float): Map<String, Float> {
+        val group = group(pins, pin)
+        val from = group.indexOf(pin)
+        if (from < 0) return emptyMap()
+        val to = (from + steps).coerceIn(0, group.lastIndex)
+        if (to == from) return emptyMap()
+        val shifts = HashMap<String, Float>()
+        if (to > from) {
+            for (i in from + 1..to) shifts[group[i].id] = -rowHeightDp
+        } else {
+            for (i in to until from) shifts[group[i].id] = rowHeightDp
+        }
+        return shifts
+    }
+
     // 拖动方向上的相邻换位目标；只用于反向让位反馈，不改变顺序
     fun target(pins: List<Pin>, pin: Pin, delta: Int): Pin? {
         if (delta == 0) return null

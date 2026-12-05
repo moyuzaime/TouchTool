@@ -501,7 +501,7 @@
         "- 复制组：ClipboardLinks 收集组内连线（按源针脚 id 去重、映射动作/针脚下标），粘贴先入任务再 mutualAddLink 重建；ClipboardLinksTest 覆盖内部/外部/同卡下标；跨任务未做。"
       ],
       "verify": "`:app:assembleDebug`、`:app:assembleNoCompose` 与 `:app:testDebugUnitTest` 通过；主版本 BuildConfig 为 true、COMPOSE_BLUEPRINT 默认 true，noCompose 为 false；主 debug 从任务列表点击任务直接进入 Compose 画布，Compose「经典编辑器」进入经典蓝图；noCompose 设置页/菜单无 Compose 入口且任务直接进经典蓝图；两包名/签名/共存方式不变。其余已回归：入口往返、平移/缩放、点选/框选、多选拖、撤销重做、加卡、连线、值编辑、搜索、动态针脚、任务代码、整画布导出、运行中手动卡。",
-      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、长按拖动实现、独立删除按钮与相邻目标反向让位逻辑；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口默认显示、主 debug 蓝图菜单显示 Compose 入口；主 debug 从任务列表直接进 Compose，noCompose 直接进经典；任务代码改标题撤销/重做通过；导出整画布分享面板弹出且相机恢复；两包共存、noCompose 无 Compose 入口。长按拖动与反向让位动画的真机手势、带连线组复制/粘贴与撤销、截图 PNG、搜索选项 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关、位置搜索、TalkBack 仍待回归。"
+      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、标题区域长按拖动、单条撤销命令、反向让位与整行让位预览逻辑；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口默认显示、主 debug 蓝图菜单显示 Compose 入口；主 debug 从任务列表直接进 Compose，noCompose 直接进经典；任务代码改标题撤销/重做通过；导出整画布分享面板弹出且相机恢复；两包共存、noCompose 无 Compose 入口。长按/让位预览真机手势、成组行、带连线组复制/粘贴与撤销、截图 PNG、搜索选项 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关、位置搜索、TalkBack 仍待回归。"
     }
   ]
 }

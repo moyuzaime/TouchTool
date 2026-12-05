@@ -88,6 +88,17 @@ class PinReorderTest {
     }
 
     @Test
+    fun previewShiftsOtherRowsOnly() {
+        val a = pin(true)
+        val b = pin(true)
+        val c = pin(true)
+        val pins = listOf(a, b, c)
+        assertEquals(mapOf(c.id to -36f), PinReorder.previewShifts(pins, b, 1, 36f))
+        assertEquals(mapOf(a.id to 36f), PinReorder.previewShifts(pins, b, -1, 36f))
+        assertEquals(emptyMap<String, Float>(), PinReorder.previewShifts(pins, a, -1, 36f))
+    }
+
+    @Test
     fun ignoresDifferentDirectionOrNonDynamicPins() {
         val a = pin(true, out = false)
         val b = pin(true, out = true)

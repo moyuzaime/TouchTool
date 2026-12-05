@@ -106,6 +106,8 @@ class BlueprintUiState {
     var draggingPinId by mutableStateOf<String?>(null)
     var draggingTargetPinId by mutableStateOf<String?>(null)
     var draggingTargetOffsetDp by mutableFloatStateOf(0f)
+    // 拖动中行的让位预览（dp）：不写数据，只在松手后真正换位
+    var draggingPreviewShifts by mutableStateOf<Map<String, Float>>(emptyMap())
     var captureRect by mutableStateOf<RectF?>(null)
 
     // 尺寸/槽位变化只 bump 几何代际，连线缓存据此失效；不参与卡片的粗粒度重组

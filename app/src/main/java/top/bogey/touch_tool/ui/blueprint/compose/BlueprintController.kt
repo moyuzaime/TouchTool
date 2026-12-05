@@ -377,12 +377,25 @@ class BlueprintController(
         state.draggingPinId = pin.id
         state.draggingTargetPinId = null
         state.draggingTargetOffsetDp = 0f
+        state.draggingPreviewShifts = emptyMap()
     }
 
-    // 相邻目标做与拖动方向相反的让位，避免整组针脚同时动
+    // 拖动中给其它行做让位预览：只改绘制偏移，松手后才真正换位
     fun updatePinDragTarget(action: Action, pin: Pin, offset: Float, rowHeightPx: Float) {
         if (state.draggingPinId != pin.id) return
-        val target = PinReorder.target(action.getPins(), pin, if (offset > 0f) 1 else -1)
+        val group = PinReorder.group(action.getPins(), pin)
+        val from = group.indexOf(pin)
+        if (from < 0) {
+            state.draggingTargetPinId = null
+            state.draggingTargetOffsetDp = 0f
+            state.draggingPreviewShifts = emptyMap()
+            return
+        }
+        val steps = (offset / rowHeightPx).roundToInt()
+        state.draggingPreviewShifts =
+            PinReorder.previewShifts(action.getPins(), pin, steps, CardGeometry.ROW_DP)
+        // 未跨过半行时用 3dp 反向让位提示；跨行后由整行让位预览接管
+        val target = if (steps == 0) PinReorder.target(action.getPins(), pin, if (offset > 0f) 1 else -1) else null
         state.draggingTargetPinId = target?.id
         state.draggingTargetOffsetDp =
             if (target != null) PinReorder.neighborOffsetDp(offset) else 0f
@@ -393,6 +406,7 @@ class BlueprintController(
         state.draggingPinId = null
         state.draggingTargetPinId = null
         state.draggingTargetOffsetDp = 0f
+        state.draggingPreviewShifts = emptyMap()
     }
 
     // 动态针脚向前/后移动一位；整份顺序与连线由命令恢复
@@ -414,6 +428,30 @@ class BlueprintController(
         state.bumpGeometry()
         bump(save = true)
         return true
+    }
+
+    // 一次拖动可能跨多行：整次拖动只记一条撤销命令
+    fun moveDynamicPins(action: Action, pin: Pin, steps: Int) {
+        if (steps == 0) return
+        val t = task ?: return
+        val pins = action.getPins()
+        val beforePins = pins.toList()
+        val beforeLinks = PinSnapshot.captureAround(t, listOf(action))
+        val sign = if (steps > 0) 1 else -1
+        var moved = false
+        repeat(if (steps > 0) steps else -steps) {
+            if (PinReorder.move(pins, pin, sign)) moved = true
+        }
+        if (!moved) return
+        val afterPins = pins.toList()
+        val afterLinks = PinSnapshot.captureAround(t, listOf(action))
+        record(
+            PinListChangeCommand(
+                t, action.id, beforePins, afterPins, beforeLinks, afterLinks, "排序针脚",
+            ),
+        )
+        state.bumpGeometry()
+        bump(save = true)
     }
 
     // 删除动态针脚；整份顺序/连线快照由命令恢复

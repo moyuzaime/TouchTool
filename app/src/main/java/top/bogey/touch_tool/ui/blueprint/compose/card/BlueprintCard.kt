@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +77,6 @@ import top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.TextEditDialog
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
@@ -261,18 +261,22 @@ fun BlueprintCard(
                 Row(Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         sections.left.forEach { pin ->
-                            ValuePinRow(
-                                pin, task, state, controller, accentColor, enabled, true,
-                                cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
-                            )
+                            key(pin.id) {
+                                ValuePinRow(
+                                    pin, task, state, controller, accentColor, enabled, true,
+                                    cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
+                                )
+                            }
                         }
                     }
                     Column(Modifier.weight(1f)) {
                         sections.right.forEach { pin ->
-                            ValuePinRow(
-                                pin, task, state, controller, accentColor, enabled, false,
-                                cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
-                            )
+                            key(pin.id) {
+                                ValuePinRow(
+                                    pin, task, state, controller, accentColor, enabled, false,
+                                    cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
+                                )
+                            }
                         }
                     }
                 }
@@ -339,7 +343,17 @@ private fun ValuePinRow(
     val density = LocalDensity.current
     val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
     val haptic = LocalHapticFeedback.current
-    // 相邻目标做与拖动方向相反的位移；拖动的针脚自己不参与
+    val dragAction = task.getAction(pin.ownerId.orEmpty())
+    val canDrag = pin.isDynamic && !pin.isVertical && dragAction != null
+
+    // 其它行让位预览；跨过半行才出现，松手后由数据换位接管
+    val previewShiftDp = state.draggingPreviewShifts[pin.id] ?: 0f
+    val previewShift by animateFloatAsState(
+        targetValue = previewShiftDp,
+        animationSpec = tween(120, easing = FastOutSlowInEasing),
+        label = "pinPreviewShift",
+    )
+    // 未跨行时的 3dp 反向让位提示
     val neighborActive = state.draggingTargetPinId == pin.id
     val neighborOffsetDp by animateFloatAsState(
         targetValue = if (neighborActive) state.draggingTargetOffsetDp else 0f,
@@ -349,21 +363,115 @@ private fun ValuePinRow(
         ),
         label = "pinNeighborOffset",
     )
+    val dragActive = state.draggingPinId == pin.id
+
+    val dragModifier = if (canDrag && dragAction != null) {
+        Modifier.pointerInput(pin.id, dragAction.id) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // 先消费 down，避免长按同时触发卡片菜单
+                down.consume()
+                val start = down.position
+                val startTime = System.currentTimeMillis()
+                var longPressed = false
+
+                fun beginDrag() {
+                    longPressed = true
+                    controller.startPinDrag(dragAction, pin)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+
+                try {
+                    while (true) {
+                        val event = if (!longPressed) {
+                            val remaining = viewConfiguration.longPressTimeoutMillis -
+                                (System.currentTimeMillis() - startTime)
+                            if (remaining <= 0) {
+                                beginDrag()
+                                null
+                            } else {
+                                withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                            }
+                        } else {
+                            awaitPointerEvent()
+                        }
+                        if (event == null) {
+                            if (!longPressed) beginDrag()
+                            continue
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUpIgnoreConsumed()) {
+                            val steps = (dragOffset / rowHeightPx).roundToInt()
+                            dragOffset = 0f
+                            if (steps != 0) controller.moveDynamicPins(dragAction, pin, steps)
+                            break
+                        }
+                        if (!longPressed) {
+                            if ((change.position - start).getDistance() >
+                                viewConfiguration.touchSlop
+                            ) {
+                                break
+                            }
+                        } else {
+                            // 先取位移再消费，消费后 positionChange() 会变 0
+                            val dy = change.positionChange().y
+                            change.consume()
+                            dragOffset += dy
+                            controller.updatePinDragTarget(dragAction, pin, dragOffset, rowHeightPx)
+                        }
+                    }
+                } finally {
+                    controller.stopPinDrag(pin)
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(CardGeometry.ROW_DP.dp)
-            .graphicsLayer { translationY = dragOffset + neighborOffsetDp * density.density },
+            .graphicsLayer {
+                translationY = dragOffset +
+                    previewShift * density.density +
+                    neighborOffsetDp * density.density
+                shadowElevation = if (dragActive) 8.dp.toPx() else 0f
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
-        Text(
-            text = pin.title.orEmpty(),
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .then(dragModifier)
+                .then(
+                    if (canDrag) {
+                        Modifier.semantics { contentDescription = "长按拖动排序" }
+                    } else {
+                        Modifier
+                    },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = pin.title.orEmpty(),
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (pin.isDynamic && !pin.isVertical) {
+                Text(
+                    text = "≡",
+                    modifier = Modifier.size(28.dp),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
         PinEditor(
             pin = pin,
             task = task,
@@ -372,83 +480,8 @@ private fun ValuePinRow(
             onChanged = { controller.onPinValueChanged(pin) },
         )
         if (pin.isDynamic && !pin.isVertical) {
-            val action = task.getAction(pin.ownerId.orEmpty())
-            Text(
-                text = "≡",
-                modifier = Modifier
-                    .size(24.dp)
-                    .pointerInput(pin.id, action?.id) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            // 先消费 down，避免长按同时触发卡片菜单
-                            down.consume()
-                            val start = down.position
-                            val startTime = System.currentTimeMillis()
-                            var longPressed = false
-
-                            fun beginDrag() {
-                                longPressed = true
-                                if (action != null) controller.startPinDrag(action, pin)
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-
-                            try {
-                                while (true) {
-                                    val event = if (!longPressed) {
-                                        val remaining = viewConfiguration.longPressTimeoutMillis -
-                                            (System.currentTimeMillis() - startTime)
-                                        if (remaining <= 0) {
-                                            beginDrag()
-                                            null
-                                        } else {
-                                            withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                                        }
-                                    } else {
-                                        awaitPointerEvent()
-                                    }
-                                    if (event == null) {
-                                        if (!longPressed) beginDrag()
-                                        continue
-                                    }
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (change.changedToUpIgnoreConsumed()) {
-                                        val steps = (dragOffset / rowHeightPx).roundToInt()
-                                        dragOffset = 0f
-                                        if (action != null && steps != 0) {
-                                            val sign = if (steps > 0) 1 else -1
-                                            repeat(abs(steps)) {
-                                                controller.moveDynamicPin(action, pin, sign)
-                                            }
-                                        }
-                                        break
-                                    }
-                                    if (!longPressed) {
-                                        if ((change.position - start).getDistance() >
-                                            viewConfiguration.touchSlop
-                                        ) {
-                                            break
-                                        }
-                                    } else {
-                                        // 先取位移再消费，消费后 positionChange() 会变 0
-                                        val dy = change.positionChange().y
-                                        change.consume()
-                                        dragOffset += dy
-                                        action?.let {
-                                            controller.updatePinDragTarget(it, pin, dragOffset, rowHeightPx)
-                                        }
-                                    }
-                                }
-                            } finally {
-                                controller.stopPinDrag(pin)
-                            }
-                        }
-                    }
-                    .semantics { contentDescription = "长按拖动排序" },
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium,
-            )
             IconButton(
-                onClick = { action?.let { controller.removeDynamicPin(it, pin) } },
+                onClick = { dragAction?.let { controller.removeDynamicPin(it, pin) } },
                 modifier = Modifier.size(24.dp),
             ) {
                 Icon(
@@ -460,7 +493,7 @@ private fun ValuePinRow(
         } else if (pin.isDynamic) {
             IconButton(
                 onClick = {
-                    task.getAction(pin.ownerId.orEmpty())?.let { controller.removeDynamicPin(it, pin) }
+                    dragAction?.let { controller.removeDynamicPin(it, pin) }
                 },
                 modifier = Modifier.size(24.dp),
             ) {
