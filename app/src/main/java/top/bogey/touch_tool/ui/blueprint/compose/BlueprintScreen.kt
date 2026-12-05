@@ -95,6 +95,7 @@ import top.bogey.touch_tool.bean.action.start.ManualStartAction
 import top.bogey.touch_tool.bean.action.start.StartAction
 import top.bogey.touch_tool.bean.task.Task
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
+import top.bogey.touch_tool.ui.blueprint.compose.canvas.CameraState
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.GridLayer
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.LinkLayer
 import top.bogey.touch_tool.ui.blueprint.code.TaskCode
@@ -549,11 +550,46 @@ private fun BlueprintTopBar(
                     onClick = {
                         moreMenu = false
                         exportScope.launch {
+                            val savedCamera = state.camera
                             try {
+                                // 临时缩放到能装下全部卡片，截整张画布后再恢复相机
+                                val t = task
+                                if (t != null && state.viewport.width > 0 && state.viewport.height > 0) {
+                                    var left = Float.MAX_VALUE
+                                    var top = Float.MAX_VALUE
+                                    var right = -Float.MAX_VALUE
+                                    var bottom = -Float.MAX_VALUE
+                                    for (action in t.getActions()) {
+                                        if (action == null) continue
+                                        val size = CardGeometry.estimateSize(t, action, density.density)
+                                        val pos = state.positionOf(action)
+                                        left = minOf(left, pos.x * gridPx)
+                                        top = minOf(top, pos.y * gridPx)
+                                        right = maxOf(right, pos.x * gridPx + size.width)
+                                        bottom = maxOf(bottom, pos.y * gridPx + size.height)
+                                    }
+                                    if (right > left && bottom > top) {
+                                        val fit = minOf(
+                                            state.viewport.width / (right - left + gridPx * 2),
+                                            state.viewport.height / (bottom - top + gridPx * 2),
+                                        ).coerceIn(0.05f, 1f)
+                                        state.camera = CameraState(
+                                            offset = Offset(
+                                                state.viewport.width / 2f - (left + right) / 2f * fit,
+                                                state.viewport.height / 2f - (top + bottom) / 2f * fit,
+                                            ),
+                                            scale = fit,
+                                        )
+                                        withFrameNanos { }
+                                        withFrameNanos { }
+                                    }
+                                }
                                 val bitmap = exportLayer.toImageBitmap().asAndroidBitmap()
                                 AppUtil.shareImage(context, bitmap)
                             } catch (e: Exception) {
                                 Toast.makeText(context, "导出截图失败", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                state.camera = savedCamera
                             }
                         }
                     },

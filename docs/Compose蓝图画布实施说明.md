@@ -65,7 +65,7 @@
 - 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
 - 运行态：顶栏运行按钮通过 `ITaskListener` 的 `onStart/onExecute/onFinish` 标记手动卡与当前执行卡，`state.running` 命中的卡片画 3dp 绿边；`onExecute` 会摘掉上一张非手动卡，手动卡保留到结束；启动被拒或非手动触发不亮。不展示执行进度百分比。
 - 任务代码入口：顶栏「更多」菜单增加「任务代码」「卡片代码」，直接复用经典 `TaskCodeDialog.show/showCardPicker`；打开前 dump 一份文本，应用后清场景缓存/选中/搜索，旧撤销栈清空；若前后文本不同，记一条 `TaskCodeApplyCommand`，撤销/重做分别把前后文本再 `TaskCode.apply` 回来。
-- 截图导出：画布内容单独一层 `rememberGraphicsLayer`，`drawWithContent` 记录网格/连线/卡片/覆盖层（不含顶栏与搜索面板），更多菜单「导出截图」调用 `GraphicsLayer.toImageBitmap()` + `AppUtil.shareImage` 打开系统分享；当前只导出当前视口，不拼整张画布。
+- 截图导出：画布内容单独一层 `rememberGraphicsLayer`，`drawWithContent` 记录网格/连线/卡片/覆盖层（不含顶栏与搜索面板）；导出时先按全部卡片包围盒临时缩放到装下整张画布、等两帧，`toImageBitmap` 后恢复原相机，再 `AppUtil.shareImage` 打开系统分享。导出图为视口分辨率，不拼高分辨率长图。
 
 ## 2. 构建、测试、签名
 
@@ -105,7 +105,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
 19. **[待补充：内联编辑与 IME]** 单行字符串/数字已内联，点卡片/空白会提交并清焦点；NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍走 Dialog/摘要；内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制。
 20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
-21. **[待补充：截图范围]** 导出只截当前视口并含选中/搜索高亮，未按整张画布拼接、未处理透明底色/超长图；分享面板已弹出，PNG 内容与尺寸未校验。
+21. **[待补充：截图范围]** 导出会临时适配全部卡片后截图（视口分辨率），仍含选中/搜索高亮，未拼高分辨率长图、未处理透明底色；分享面板已弹出且相机会恢复，PNG 内容与尺寸未校验。
 22. **[待补充：运行态范围]** 只高亮顶栏按钮启动的任务里「手动卡 + 当前 onExecute 卡」；触发器启动、并行分支、执行进度百分比均不显示。DEBUG 无障碍未启用时启动会被拒；临时启用后手动卡绿边已验证，但当前执行卡单独绿边与结束清理仍需带长延时的干净任务回归。
 
 ## 4. 真机验证与待回归
@@ -135,7 +135,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 动态针脚排序菜单：文本拼接卡单条动态针脚时「≡」菜单打开正常，上移/下移按 `canMoveDynamicPin` 判断；单条动态针脚两端均不可移动，界面表现为禁用。两条动态针脚的换位尚无真机证据。
 - 运行态高亮：临时启用 DEBUG 无障碍服务后，LinkTest 运行按钮启动的延时卡把手动执行卡拉出 3dp 绿边，800ms 截图可见；任务很快结束，未截到 onExecute 卡单独高亮。
 - 任务代码：更多菜单打开经典「任务代码」编辑器，整任务 JSON 正常显示；关闭返回 Compose 页面，进程存活；原样保存后页面重载、撤销变灰（无差异不记命令）；改文本后的撤销/重做与「卡片代码」选择器待回归。
-- 截图导出：更多菜单「导出截图」后系统分享面板正常弹出，候选应用可见；未检查分享出的 PNG 具体内容。
+- 截图导出：更多菜单「导出截图」后系统分享面板正常弹出；关闭分享后相机恢复到导出前位置/缩放（整画布适配生效）；未检查分享出的 PNG 具体内容。
 - 字符串内联：文本拼接卡值 A → 内联输入 B（光标在 A 前，得到 BA）→ IME Done 提交 → 撤销恢复 A；
 - 点空白提交：值 A → 内联输入 C → 点手动执行卡标题 → 字段收起、值变 CA → 撤销恢复 A。
 - uiautomator 检查：卡片节点 `卡片：延时/手动执行`，槽点独立节点 `输入针脚 时长(ms)，(300~300)，未连接`、`输出针脚 执行，已连接`；画布网格/连线不再暴露巨型空节点。
