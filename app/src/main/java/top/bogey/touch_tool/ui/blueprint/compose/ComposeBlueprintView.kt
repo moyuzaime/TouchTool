@@ -8,7 +8,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
+import top.bogey.touch_tool.R
 import top.bogey.touch_tool.ui.blueprint.compose.theme.BlueprintTheme
 
 /**
@@ -35,11 +37,28 @@ class ComposeBlueprintView : Fragment() {
                     BlueprintScreen(
                         viewModel = vm,
                         onBack = { goBack() },
-                        onClassicEditor = { goBack() },
+                        onClassicEditor = { goClassic() },
                     )
                 }
             }
         }
+    }
+
+    // 从任务列表直接进入时「经典编辑器」需落到经典蓝图；从经典页进来则退回原页
+    private fun goClassic() {
+        if (!isAdded) return
+        viewModel?.controller?.save()
+        val controller = findNavController()
+        if (controller.previousBackStackEntry?.destination?.id == R.id.blueprint) {
+            controller.popBackStack()
+            return
+        }
+        val args = Bundle().apply { putString("taskId", arguments?.getString("taskId").orEmpty()) }
+        controller.navigate(
+            R.id.action_compose_to_blueprint,
+            args,
+            NavOptions.Builder().setPopUpTo(R.id.composeBlueprint, true).build(),
+        )
     }
 
     private fun goBack() {

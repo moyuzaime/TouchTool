@@ -13,6 +13,9 @@
         <action
             android:id="@+id/action_task_to_blueprint"
             app:destination="@id/blueprint" />
+        <action
+            android:id="@+id/action_task_to_compose"
+            app:destination="@id/composeBlueprint" />
     </fragment>
 
     <fragment

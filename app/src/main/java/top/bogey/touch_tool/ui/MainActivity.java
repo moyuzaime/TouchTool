@@ -27,8 +27,8 @@ import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLauncher;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
-import top.bogey.touch_tool.ui.task.TaskViewDirections;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.event.EventBus;
@@ -265,7 +265,7 @@ public class MainActivity extends FloatViewActivity {
             if (!BlueprintView.tryPushStack(task)) {
                 NavController controller = Navigation.findNavController(this, R.id.conView);
                 controller.navigate(R.id.task);
-                controller.navigate(TaskViewDirections.actionTaskToBlueprint(taskId));
+                BlueprintLauncher.open(controller, taskId);
             }
         }
     }

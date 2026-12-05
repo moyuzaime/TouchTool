@@ -28,6 +28,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemActionBinding;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLauncher;
 import top.bogey.touch_tool.ui.custom.dialog.EditTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.ShortcutUtil;
@@ -168,7 +169,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                     }
 
                     NavController controller = Navigation.findNavController(MainApplication.getInstance().getActivity(), R.id.conView);
-                    controller.navigate(TaskViewDirections.actionTaskToBlueprint(task.getId()));
+                    BlueprintLauncher.open(controller, task.getId());
                 }
             });
 

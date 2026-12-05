@@ -20,6 +20,7 @@ import top.bogey.touch_tool.bean.base.Identity;
 import top.bogey.touch_tool.bean.save.SearchHistorySaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskSearchItemBinding;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLauncher;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.utils.AppUtil;
 
@@ -80,7 +81,7 @@ public class TaskSearchItemAdapter extends RecyclerView.Adapter<TaskSearchItemAd
                 }
 
                 NavController controller = Navigation.findNavController(MainApplication.getInstance().getActivity(), R.id.conView);
-                controller.navigate(top.bogey.touch_tool.ui.task.TaskViewDirections.actionTaskToBlueprint(task.getId()));
+                BlueprintLauncher.open(controller, task.getId());
 
                 SearchHistorySaver.getInstance().addSearchHistory(tag);
             });
