@@ -190,9 +190,9 @@ class TaskCodeApplyCommand(
     }
 }
 
-enum class PropertyKind { EXPAND, LOCK, DESCRIPTION }
+enum class PropertyKind { EXPAND, LOCK, DESCRIPTION, SHOW_TEXT_SIZE }
 
-// 展开/锁定/描述：只存动作 id 与前后值
+// 展开/锁定/描述/文本卡尺寸：只存动作 id 与前后值
 class PropertyCommand(
     private val task: Task,
     private val actionId: String,
@@ -218,7 +218,62 @@ class PropertyCommand(
             PropertyKind.EXPAND -> action.expandType = value as? Action.ExpandType ?: Action.ExpandType.HALF
             PropertyKind.LOCK -> action.isLocked = value as? Boolean ?: false
             PropertyKind.DESCRIPTION -> action.description = value as? String
+            PropertyKind.SHOW_TEXT_SIZE -> {
+                val showText = action as? top.bogey.touch_tool.bean.action.normal.ShowTextAction ?: return
+                showText.size = value as? Point ?: Point()
+            }
         }
+    }
+}
+
+// 自动整理（方案阶段 1.4）：存全部动作整理前后的坐标，撤销/重做整批回写
+class ArrangeCommand(
+    private val task: Task,
+    before: Map<String, Point>,
+    after: Map<String, Point>,
+    override val label: String = "自动整理",
+) : ComposeUndoCommand {
+    private val before = copy(before)
+    private val after = copy(after)
+
+    private fun copy(source: Map<String, Point>): LinkedHashMap<String, Point> {
+        val result = LinkedHashMap<String, Point>()
+        source.forEach { (id, point) -> result[id] = Point(point) }
+        return result
+    }
+
+    override fun undo() = apply(before)
+
+    override fun redo() = apply(after)
+
+    private fun apply(positions: Map<String, Point>) {
+        for ((id, point) in positions) {
+            val action = task.getAction(id) ?: continue
+            action.setPos(point.x, point.y)
+        }
+    }
+}
+
+// 转自定义任务（方案阶段 1.4）：子任务对象与父任务引用都保留；
+// 撤销只摘除子任务，重做再挂回去，界面切换由调用方回调处理。
+class ExchangeCommand(
+    private val parent: Task,
+    private val child: Task,
+    private val undoUi: () -> Unit,
+    private val redoUi: () -> Unit,
+) : ComposeUndoCommand {
+    override val label: String = "转自定义任务"
+
+    override fun undo() {
+        parent.removeTask(child.id)
+        parent.save()
+        undoUi()
+    }
+
+    override fun redo() {
+        if (parent.getTask(child.id) == null) parent.addTask(child)
+        parent.save()
+        redoUi()
     }
 }
 

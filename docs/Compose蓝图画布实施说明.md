@@ -2,9 +2,10 @@
 
 > 对应方案：[Compose蓝图画布方案.md](Compose蓝图画布方案.md)
 > 完整对齐路线：[Compose蓝图完整移植方案.md](Compose蓝图完整移植方案.md)
-> 实施范围：阶段 2 起步，已推进到**阶段 3 大部分 + 阶段 4 部分**；经典 `BlueprintView` 保留不动。
+> 实施范围：阶段 2 起步，已推进到**阶段 3 大部分 + 阶段 4 部分**，并按《Compose蓝图完整移植方案》
+> 完成 P0–P2 主体（见 §7）；经典 `BlueprintView` 保留不动。
 > 签名：按用户要求新建 APK 签名密钥，`debug`/`release` 都使用该密钥构建。
-> 完成度与未完成项见文末「阶段完成度」，未完成处均标 `[待补充]`，不宣称阶段 4 全量对齐。
+> 完成度与未完成项见文末「阶段完成度」与 §7.7，未完成处均标 `[待补充]`，不宣称全量对齐。
 
 ## 1. 已完成范围
 
@@ -187,3 +188,121 @@ adb -s <serial> install -r app\build\outputs\apk\noCompose\app-noCompose.apk
 | 阶段 4 | 部分 | 全部卡片走通用渲染、动态针脚增删/长按拖动、搜索选项/分组/复制组内部连线、整画布截图、手动卡运行态/「运行中」、顶栏首版、设置开关、任务代码/卡片代码入口与可撤销 apply、文档 | 卡片类专用布局、长按拖动真机、组复制真机、`onExecute` 卡高亮、截图 PNG 校验、release 开关验证、30 卡稳定性 |
 
 > 结论：阶段 3 未全部完成、阶段 4 未全量对齐；当前是可用的实验画布，不能按「阶段 4 完成」验收。
+
+## 7. 完整移植（Compose蓝图完整移植方案 P0–P2）落地
+
+本节按《Compose蓝图完整移植方案》的章节记录落地内容与缺口；方案未明确处标 `[待补充]`。
+验收清单（方案阶段 0 产物）见 [Compose移植验收清单.md](Compose移植验收清单.md)。
+
+### 7.1 阶段 1（P0）
+
+**1.1 任务栈与返回（方案 §5 1.1 / §6.5）**
+
+- 新增 `BlueprintTaskStack`：`TaskRef(task, camera, selection)` 栈；Compose 画布没有独立滚动容器，「滚动」即相机 offset，不单列字段。
+- `BlueprintController.pushTask/popTask/back`：push 前提交值编辑、保存当前任务、保存相机与选中，并 `TaskSaver.pin/unpin` 目标任务；pop 恢复相机/选中。
+- 进入子任务：执行任务卡渲染器的「进入子任务」入口 `pushTask(ExecuteTaskAction.getTask(task))`；返回按钮在有栈时 pop，无栈时交给页面退出（顶栏返回）。
+- 切任务清空撤销历史（子任务编辑撤销边界独立）；顶栏「跳回」见 §7.2。
+- [待补充] 选择任务卡（动作选择器里点任务跳转）沿用经典 `SelectActionDialog`，未在 Compose 侧另建入口。
+
+**1.2 卡片渲染器注册表（方案 §5 1.2 / §6.1）**
+
+- 新增 `ComposeCardRenderer`（签名与方案一致：`Render(action, task, state, controller)`）、`CardRendererRegistry.forAction(action)`，按 `ActionInfo.getCardClass()` 分派，通用 `NormalCardRenderer` 作 fallback。
+- 8 类渲染器：`NormalCardRenderer`、`DynamicPinsCardRenderer`（成组行 + 默认针脚阻断）、`DynamicParamsCardRenderer`、`CreateListCardRenderer`（列表/字典类型切换）、`InputConfigCardRenderer`（成对添加输入/输出针脚）、`ShowTextCardRenderer`（透明卡面、正文即备注、右下角按网格改尺寸、置底）、`CustomCardRenderer`（自定义开始/结束，开始卡不显示复制）、`ExecuteCustomCardRenderer`（子任务入口）。
+- 外壳统一补：错误/警告徽标（`ActionCheckResult.getImportantResult`，按 revision 缓存）、网格坐标文字（经典 `posView` 口径）、状态优先级 **错误 > 运行中 > 选中 > 暂存组高亮 > 普通**、卡片入场动画。
+- `CardChromeAware` 扩展（非方案接口）：渲染器声明透明卡面与隐藏复制/展开按钮；`Render` 只画卡身，标题/操作行/坐标由外壳统一，避免 8 套重复。
+- [待补充] ExecuteCustom 的「设置」按钮语义改为「进入子任务」行，未单独做设置弹窗。
+
+**1.3 针脚编辑器补齐（方案 §5 1.3 / §6.2）**
+
+- 新增 `PinEditorHost`：按 `INLINE` / `DIALOG` / `CLASSIC_BRIDGE` 归类并集中分派；`PinEditor` 只保留 `key(revision)` 强制重建。
+- 日期/时间/周期补专用 Picker：`MaterialDatePicker`（顺延 48h 约束、按 UTC 零点存值）、`MaterialTimePicker`（24h，时间写回毫秒）、周期按 24h 时钟取时长并保留「0:00 在 0 与 24 小时间切换」的经典语义；[待补充] 周期的分钟按 `%60` 归一（经典对 >59 分钟直接塞入 TimePicker，本次修正为取模）。
+- 多选列表（`PinMultiSelect`）复用经典 `MultiSelectDialog`；其余 `PinList`/`PinMap`/复杂对象仍为只读摘要（与经典 `PinWidgetList` 一致）。
+- 变量/任务/节点/图片/区域/点/颜色/触摸/应用继续复用经典 Picker（`ClassicBridge`），提交统一走 `controller.onPinValueChanged(pin)` 与 `PinValueCommand` 的 before/after 快照。
+- [待补充] 图标选择、URL/快捷方式/铃声/UI 录制等字符串子类型未接专用 Picker（仍为只读摘要）。
+
+**1.4 整理与交换（方案 §5 1.4 / §6.3）**
+
+- `util/ArrangeAlgorithm`：复刻经典 `CardLayoutHelper.ActionArea` 的 `arrange/compact`（执行链向下、参数卡左侧列、第一个执行共用公共参数列、`compact` 后续分支让位），输入是与模型无关的节点图，输出 `actionId -> 网格坐标`；`ArrangePlanner` 负责把 Task 翻译成节点图（只取「输出执行针脚 + 输入值针脚」一条链接）。
+- 与经典差异：经典根节点遇到重复开始卡时 `return` 会漏排后续开始卡，这里改为 `continue`。
+- 入口：更多菜单「自动整理」；应用前抓全部坐标，记一条 `ArrangeCommand`。
+- 转自定义任务：复制选中卡（保留组内连线）→ 归零偏移 + 20 格错位 → 新子任务插入 `CustomStartAction`/`CustomEndAction` → `parent.addTask` → `pushTask` 子任务；记一条 `ExchangeCommand`，撤销摘除子任务并退回父任务，重做重新挂回并进入。
+- 另加 `ArrangeCommand`、`ExchangeCommand`、`PropertyKind.SHOW_TEXT_SIZE`。
+
+**1.5 复制组与暂存组（方案 §5 1.5）**
+
+- 复制组从单剪贴板升级为 `List<CopyGroup>`（名称 + `newCopy` 副本 + 组内连线下标）；「复制选中」新建一组，面板列出多组：点粘贴到视口中心并重建组内连线、长按改名、删除、清空；一组粘贴记一条 `AddActionsCommand`。
+- 暂存组接 `SavedGroupSaver`（按任务 id 持久化）：选中卡保存为组（默认名取首卡备注/标题，16 字截断）、面板聚焦（选中 + 相机居中）、长按改名、删除、移到视口中心（记 `MoveActionsCommand`）、清空；删卡时自动剔除失效 id，空组移除；顶栏/更多菜单入口。
+- [待补充] 复制组只在当前页面/任务内有效（沿用页面级剪贴板），未做跨任务粘贴；与经典静态 `copyGroups` 的跨页共享语义不同。
+
+**1.6 撤销命令补齐（方案 §5 1.6）**
+
+- 新增 Arrange、Exchange、文本卡尺寸三类命令；多组粘贴复用 AddActions；所有命令只存 id/值/坐标快照，不整任务 Gson 拷贝。
+- 边界：一次拖动/一次排序/一次任务代码 apply 各一条命令；值编辑由 `before/after` + `mergeInto` 合并；撤销/重做后统一 `syncPositions + revision`。
+
+### 7.2 阶段 2（P1）
+
+- **缩放条**：自绘竖向滑块（0–1 ↔ 0.2x–2.0x，以视口中心为锚点），与双指缩放双向同步；未用旋转的 Material Slider，避免 `graphicsLayer` 旋转后指针坐标偏移。
+- **方向盘**：Canvas + `detectTapGestures`，四向箭头 + 中心圆盘；点中心切换「跳边界/平移一屏」，方向映射与经典一致（0 左/1 上/2 右/3 下）。
+- **跳回/边缘跳转**：跟随连线跳转前保存相机（只保存第一次），顶栏出现「跳回」按钮恢复；多连线先弹分支选择；`jumpToEdge` 水平居中、垂直按屏高 1/3 落点。
+- **双击适配**：空白处 300ms 内两次点击，在「适配全部」与 1x 间切换（以全部卡片包围盒中心为锚点）。
+- **成组行拖动**：`PinRowReorder` 按方位/输入输出分组（每 groupSize 个一行），标题+手柄区域长按整行拖动；其它行 120ms 让位预览；默认针脚行 `makeMovementFlags(0,0)` 语义（`canMove` 拒绝）；跨行拖动在边界停下；整次只记一条命令。纵向执行针脚支持横向整行换位。
+- **任务日志**：更多菜单「任务日志」，取根任务后复用 `LogFloatView`。
+- **原始尺寸长截图**：按全部卡片包围盒（外扩 2 格）定输出尺寸；相机临时置 1x，按「横带 × 视口列」抓取图层，`BandedPngWriter` 逐带写同一个 deflate 流；进度对话框可取消，失败清理，结束后恢复相机；预览按 1080 采样，保存到相册或分享；与「导出截图（视口）」入口分开。
+- **顶栏四档**：≥400dp 单行全量（36dp 图标）、360–399dp 单行 32dp、320–359dp 首行搜索/运行/保存/更多 + 第二行撤销/重做/辅助工具、<320dp 第二行仅撤销/重做且辅助工具回更多菜单；搜索态隐藏标题、跳回、撤销/重做、辅助工具与第二行；顶栏含辅助工具开关与跳回按钮。
+- [待补充] 顶栏标题宽度未按经典「按首行按钮实际宽度动态计算」，当前靠 `weight` 让标题自适应；跳回按钮只在第一行。
+
+### 7.3 阶段 3（P2）
+
+- 设计 token：`theme/BlueprintTokens` 收口圆角/边框/间距/字号/阴影/状态色/动画时长；卡片、面板取用。
+- 卡片专用视觉：ShowText 半透明卡面与正文编辑；InputConfig/Custom/DynamicParams/CreateList 各自卡身；错误徽标沿用经典背景/文字色。
+- 针脚视觉：类型色、已连接实心/未连接空心、拖线时合法目标主色环 + 光晕、非法目标红环。
+- 动画：卡片入场淡入+0.94→1 缩放；针脚让位 120ms、相邻 3dp 反向让位 140/180ms；相机跳转 220ms；拖动抬升 8dp 阴影。
+- TalkBack：卡/针脚语义保留并补「错误/运行中」描述；动态针脚行提供「向上移动一行/向下移动一行」自定义动作，已连接针脚提供「断开连接」；画布三层 `clearAndSetSemantics` 不变。
+- [待补充] 卡片/针脚视觉的真机双开截图未做；旋转、字体缩放、IME 遮挡、0.2x/2x 矩阵未走查；30/100 卡压力、布局回调稳定性未回归；release R8、APK 体积未评估。
+
+### 7.4 阶段 0（基线与验收工具）
+
+- 产出 [Compose移植验收清单.md](Compose移植验收清单.md)：8 个基准任务定义、录制矩阵、方案 §7 验收矩阵与豁免。
+- [待补充] 8 个基准任务的 `.tt` 底稿与经典/Compose 双端截图、视频、uiautomator 树、`TaskCode.dump` 前后 JSON 尚未录制（需真机按清单执行）。
+
+### 7.5 本节涉及的新增/改动文件
+
+| 文件 | 职责 |
+|---|---|
+| `BlueprintTaskStack.kt` / `BlueprintViewModel.kt` | 任务栈与栈深镜像、退出时保存/解 pin |
+| `BlueprintUiState.kt` | 栈深、跳回、分支选择、针脚单击、相机请求、辅助工具、长截图、复制组/暂存组、画布双击/高亮状态 |
+| `BlueprintController.kt` | 任务栈、相机、跳转、复制组/暂存组、整理、交换、成组行拖动、文本卡尺寸、长截图状态 |
+| `BlueprintScreen.kt` | 相机动画、针脚单击延迟、长截图协程、四档顶栏/更多菜单、辅助面板与各对话框 |
+| `card/BlueprintCard.kt` | 卡片外壳（状态优先级、错误徽标、坐标、入场动画、透明卡面） |
+| `card/CardContext.kt` / `card/CardParts.kt` | 渲染上下文/槽位宿主；槽点、针脚行、执行胶囊、添加行、徽标、坐标 |
+| `card/PinEditorHost.kt` / `card/PinEditorRegistry.kt` | 编辑器模式归类与分派 |
+| `card/renderers/*` | 渲染器接口/注册表 + 8 个渲染器 |
+| `card/editors/PinEditors.kt` | 日期/时间/周期 Picker、多选列表 |
+| `panels/ZoomBarPanel.kt` / `SteeringWheelPanel.kt` / `GroupPanels.kt` / `CapturePanel.kt` | 缩放条、方向盘、复制组/暂存组面板、长截图流程与对话框 |
+| `util/ArrangeAlgorithm.kt` / `ArrangePlanner.kt` / `PinRowReorder.kt` / `BandedPngWriter.kt` | 整理几何、任务→节点图、成组行、流式 PNG |
+| `theme/BlueprintTokens.kt` | 设计 token |
+| `undo/commands/Commands.kt` | Arrange/Exchange/SHOW_TEXT_SIZE |
+
+### 7.6 构建与验证
+
+- `:app:assembleDebug`、`:app:testDebugUnitTest` 通过；新增单测 `ArrangeAlgorithmTest`（链式/参数列/锁定/重复根/间距）、`PinRowReorderTest`（分组/阻断/回写/让位预览）。
+- debug APK 已安装到 Redmi K70（serial `dae279cb`）。真机冒烟（ComposeTestX，411dp 宽，走四档中的 FULL）：
+  - Compose 页正常打开，卡片/针脚/坐标文字/选中虚线框渲染正确，进程存活；
+  - 更多菜单全部新入口可见可用（自动整理/转自定义任务/任务日志/长截图/导出截图/任务代码/卡片代码/复制组/暂存组）；
+  - 辅助工具开关显示竖向缩放条与方向盘，点缩放条可改变相机比例（缩放条百分比随之更新）；
+  - 空白双击在「适配全部」与 1x 间切换，两张卡整体缩放后仍居中；
+  - 原始尺寸长截图成功输出 `1512 × 2604`，预览对话框、保存/分享按钮正常；修复了图层截图是硬件位图导致软件 Canvas 不能直接绘制的问题（拷成 ARGB_8888 再拼带）。
+  - 复制选中→顶栏组按钮出现红色数量徽标，组菜单能打开复制组面板并列出「手动执行 · 1 张卡片」。
+- 仍待真机回归：任务栈往返/跳回、整理后的实际落位、转自定义任务、暂存组持久化与改名、长截图取消/失败路径、方向盘四向跳边、8 类卡片逐类截图、日期/时间/周期 Picker、TalkBack、30 卡压力。
+
+### 7.7 [待补充] 汇总（本次范围外或方案未明确）
+
+1. **[待补充：基准任务与录制]** 8 个基准任务底稿、双端截图/视频/uiautomator/`TaskCode.dump` 未产出（清单已列）。
+2. **[待补充：真机回归]** 上述交互的真机手势与视觉验收。
+3. **[待补充：顶栏标题宽度]** 方案未给标题宽度算法，当前用 `weight` 自适应，未复刻经典按按钮宽度动态上限。
+4. **[待补充：复制组跨任务]** 方案 §5.10 未定义剪贴板跨任务语义，当前按页面隔离。
+5. **[待补充：长截图内存/尺寸上限]** 方案未给最大输出尺寸与带预算；当前沿用 `PngStreamWriter` 的 32MB/2048px 单带预算，未在超大任务上验证。
+6. **[待补充：周期取值规范]** 经典 `PinWidgetNumber` 周期分钟未取模，本实现按 `%60` 归一。
+7. **[待补充：TalkBack 实测与性能]** 仅补语义与自定义动作，未做真机播报走查、30/100 卡压测、旋转/字体缩放/IME 矩阵。
+8. **[待补充：release R8 与 APK 体积]** 未启用裁剪/压缩，体积预算未评估。
+

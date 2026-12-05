@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,15 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -41,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -50,15 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -67,6 +66,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -75,44 +75,55 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.bogey.touch_tool.MainApplication
-import top.bogey.touch_tool.service.ITaskListener
-import top.bogey.touch_tool.service.TaskRunnable
 import top.bogey.touch_tool.R
-import top.bogey.touch_tool.utils.AppUtil
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.action.start.ManualStartAction
 import top.bogey.touch_tool.bean.action.start.StartAction
 import top.bogey.touch_tool.bean.task.Task
-import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
+import top.bogey.touch_tool.service.ITaskListener
+import top.bogey.touch_tool.service.TaskRunnable
+import top.bogey.touch_tool.ui.blueprint.code.TaskCode
+import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.CameraState
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.GridLayer
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.LinkLayer
-import top.bogey.touch_tool.ui.blueprint.code.TaskCode
-import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.OverlayLayer
 import top.bogey.touch_tool.ui.blueprint.compose.card.BlueprintCard
-import top.bogey.touch_tool.ui.blueprint.compose.card.LocalBlueprintController
 import top.bogey.touch_tool.ui.blueprint.compose.gesture.CanvasHitTester
+import top.bogey.touch_tool.ui.blueprint.compose.gesture.DOUBLE_TAP_TIMEOUT_MS
 import top.bogey.touch_tool.ui.blueprint.compose.gesture.blueprintGestures
+import top.bogey.touch_tool.ui.blueprint.compose.panels.CaptureFailedDialog
+import top.bogey.touch_tool.ui.blueprint.compose.panels.CapturePreviewDialog
+import top.bogey.touch_tool.ui.blueprint.compose.panels.CaptureProgressDialog
+import top.bogey.touch_tool.ui.blueprint.compose.panels.CopyGroupPanel
+import top.bogey.touch_tool.ui.blueprint.compose.panels.SavedGroupPanel
+import top.bogey.touch_tool.ui.blueprint.compose.panels.SteeringWheelPanel
+import top.bogey.touch_tool.ui.blueprint.compose.panels.ZoomBarPanel
+import top.bogey.touch_tool.ui.blueprint.compose.panels.runLongCapture
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
 import top.bogey.touch_tool.ui.blueprint.compose.util.SearchMatcher
 import top.bogey.touch_tool.ui.blueprint.compose.util.edgeScrollFactor
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog
+import top.bogey.touch_tool.ui.tool.log.LogFloatView
+import top.bogey.touch_tool.utils.AppUtil
 import top.bogey.touch_tool.utils.callback.ResultCallback
 
 /**
- * 根布局 + 图层（方案 §3）：Grid/Link/Card/Overlay 各管一件事，顶栏浮在最上层。
+ * 根布局 + 图层（方案 §4.1）：Grid/Link/Card/Overlay 各管一件事，顶栏与辅助面板浮在最上层。
  * 相机只在 graphicsLayer/draw 阶段读取，平移不触发卡片重组。
  */
 @Composable
@@ -123,8 +134,27 @@ fun BlueprintScreen(
 ) {
     val state = viewModel.state
     val controller = viewModel.controller
+    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val gridPx = with(density) { CardGeometry.GRID_DP.dp.toPx() }
+    val context = LocalContext.current
+    controller.updateMetrics(gridPx, density.density)
+
+    // 相机动画：跳边/跳回/聚焦/适配都走 cameraRequest，220ms 与经典一致
+    LaunchedEffect(state.cameraRequest?.token) {
+        val request = state.cameraRequest ?: return@LaunchedEffect
+        val from = state.camera
+        val to = request.camera
+        animate(0f, 1f, animationSpec = tween(220, easing = FastOutSlowInEasing)) { value, _ ->
+            state.camera = CameraState(
+                offset = Offset(
+                    from.offset.x + (to.offset.x - from.offset.x) * value,
+                    from.offset.y + (to.offset.y - from.offset.y) * value,
+                ),
+                scale = from.scale + (to.scale - from.scale) * value,
+            )
+        }
+    }
 
     // 搜索命中/定位：相机 220ms 动画到卡片中心
     LaunchedEffect(state.focusToken) {
@@ -148,12 +178,37 @@ fun BlueprintScreen(
             )
         }
     }
+
+    // 单点针脚：300ms 内没有第二次点击才跟随连线（方案阶段 2.3）
+    LaunchedEffect(state.pendingPinTapToken) {
+        if (state.pendingPinTapToken <= 0) return@LaunchedEffect
+        delay(DOUBLE_TAP_TIMEOUT_MS)
+        controller.followPendingPinTap()
+    }
+
+    // 原始尺寸长截图：只截画布内容（网格/连线/卡片/覆盖层）
+    val captureRunning = state.capture?.running == true
+    val exportLayer = rememberGraphicsLayer()
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    LaunchedEffect(captureRunning) {
+        if (!captureRunning) return@LaunchedEffect
+        runLongCapture(
+            context = context,
+            state = state,
+            controller = controller,
+            exportLayer = exportLayer,
+            gridPx = gridPx,
+            density = density.density,
+            backgroundColor = surfaceColor.toArgb(),
+        )
+    }
+
     val gridColor = MaterialTheme.colorScheme.primary
     val focusManager = LocalFocusManager.current
     val task = controller.task
-    // 只截画布内容（网格/连线/卡片/覆盖层），不含顶栏与搜索面板
-    val exportLayer = rememberGraphicsLayer()
     val exportScope = rememberCoroutineScope()
+    val isPortrait = configuration.screenWidthDp < configuration.screenHeightDp
+    val showTools = state.showEditTools && !state.search.active
 
     Box(
         modifier = Modifier
@@ -206,18 +261,40 @@ fun BlueprintScreen(
             density = density.density,
         )
 
+        // 辅助工具：缩放条 + 方向盘（阶段 2.1/2.2），位置对齐经典
+        if (showTools) {
+            ZoomBarPanel(
+                state = state,
+                controller = controller,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = 21.dp, y = -(if (isPortrait) 209.dp else 80.dp)),
+            )
+            SteeringWheelPanel(
+                state = state,
+                controller = controller,
+                gridPx = gridPx,
+                density = density.density,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (if (isPortrait) 11 else 73).dp, y = -(if (isPortrait) 108.dp else 88.dp)),
+            )
+        }
+
         BlueprintTopBar(
             state = state,
             controller = controller,
             gridPx = gridPx,
+            density = density.density,
             canUndo = viewModel.undo.canUndo,
             canRedo = viewModel.undo.canRedo,
             exportLayer = exportLayer,
             exportScope = exportScope,
-            onBack = onBack,
+            onBack = { controller.back(onBack) },
             onClassicEditor = onClassicEditor,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+
         SearchResultsPanel(
             state = state,
             controller = controller,
@@ -225,6 +302,26 @@ fun BlueprintScreen(
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 52.dp, start = 8.dp, end = 8.dp),
+        )
+
+        // 复制组 / 暂存组浮动面板（阶段 1.5）
+        CopyGroupPanel(
+            state = state,
+            controller = controller,
+            gridPx = gridPx,
+            density = density.density,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 112.dp),
+        )
+        SavedGroupPanel(
+            state = state,
+            controller = controller,
+            gridPx = gridPx,
+            density = density.density,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 112.dp),
         )
 
         if (!state.loaded) {
@@ -254,10 +351,7 @@ fun BlueprintScreen(
 
         val pinKey = state.pinMenuKey
         if (pinKey != null) {
-            val pin = task?.let {
-                top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
-                    .resolve(it, pinKey)
-            }
+            val pin = task?.let { PinSnapshot.resolve(it, pinKey) }
             AlertDialog(
                 onDismissRequest = { controller.dismissPinMenu() },
                 title = { Text(pin?.title.orEmpty().ifEmpty { "针脚" }) },
@@ -269,6 +363,39 @@ fun BlueprintScreen(
                     TextButton(onClick = { controller.dismissPinMenu() }) { Text("取消") }
                 },
             )
+        }
+
+        // 多条连线时先选一条再跳转
+        state.linkFocusTargets?.let { targets ->
+            AlertDialog(
+                onDismissRequest = { controller.dismissLinkTargets() },
+                title = { Text("跳转到哪条连线") },
+                text = {
+                    Column {
+                        for (target in targets) {
+                            TextButton(
+                                onClick = { controller.selectLinkTarget(target.targetPinKey) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(target.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { controller.dismissLinkTargets() }) { Text("取消") }
+                },
+            )
+        }
+
+        // 长截图：进度 / 预览 / 失败（阶段 2.7）
+        CaptureProgressDialog(state, controller)
+        val capture = state.capture
+        if (capture != null && !capture.running && !capture.failed && capture.file != null) {
+            CapturePreviewDialog(context, capture, controller)
+        }
+        if (capture?.failed == true) {
+            CaptureFailedDialog(controller)
         }
     }
 }
@@ -365,20 +492,52 @@ private fun CardLayer(
                 transformOrigin = TransformOrigin(0f, 0f)
             },
     ) {
-        CompositionLocalProvider(LocalBlueprintController provides controller) {
-            visibleCards.forEach { action ->
-                androidx.compose.runtime.key(action.id) {
-                    BlueprintCard(
-                        action = action,
-                        task = task,
-                        state = state,
-                        controller = controller,
-                        gridPx = gridPx,
-                        enabled = true,
-                    )
-                }
+        visibleCards.forEach { action ->
+            androidx.compose.runtime.key(action.id) {
+                BlueprintCard(
+                    action = action,
+                    task = task,
+                    state = state,
+                    controller = controller,
+                    gridPx = gridPx,
+                    enabled = true,
+                )
             }
         }
+    }
+}
+
+// ===== 顶栏（方案阶段 2.8：四档自适应）=====
+
+private const val TOP_MODE_FULL = 0
+private const val TOP_MODE_COMPACT = 1
+private const val TOP_MODE_TWO_ROW = 2
+private const val TOP_MODE_FOLD = 3
+
+private fun topBarMode(screenWidthDp: Int): Int = when {
+    screenWidthDp >= 400 -> TOP_MODE_FULL
+    screenWidthDp >= 360 -> TOP_MODE_COMPACT
+    screenWidthDp >= 320 -> TOP_MODE_TWO_ROW
+    else -> TOP_MODE_FOLD
+}
+
+@Composable
+private fun TopBarIcon(
+    icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    size: androidx.compose.ui.unit.Dp,
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size)) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = if (selected) MaterialTheme.colorScheme.primary
+            else if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+        )
     }
 }
 
@@ -387,6 +546,7 @@ private fun BlueprintTopBar(
     state: BlueprintUiState,
     controller: BlueprintController,
     gridPx: Float,
+    density: Float,
     canUndo: Boolean,
     canRedo: Boolean,
     exportLayer: GraphicsLayer,
@@ -396,18 +556,17 @@ private fun BlueprintTopBar(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val keyboard = LocalSoftwareKeyboardController.current
     val task = controller.task
     var moreMenu by remember { mutableStateOf(false) }
-    // 顶栏自适应：≥400dp 40dp 图标；窄屏缩到 36dp；<360dp 把撤销/重做放第二行
     val screenWidth = LocalConfiguration.current.screenWidthDp
-    val iconSize = if (screenWidth < 420) 36.dp else 40.dp
-    val secondRow = screenWidth < 360 && !state.search.active
+    val mode = topBarMode(screenWidth)
+    val iconSize = if (mode == TOP_MODE_FULL) 36.dp else 32.dp
+    val twoRows = mode >= TOP_MODE_TWO_ROW && !state.search.active
+    val auxFolded = mode == TOP_MODE_FOLD
+    val searching = state.search.active
 
-    Column(
-        modifier = modifier.fillMaxWidth().statusBarsPadding(),
-    ) {
+    Column(modifier = modifier.fillMaxWidth().statusBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -415,256 +574,388 @@ private fun BlueprintTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        if (state.search.active) {
-            IconButton(
-                onClick = {
+            if (searching) {
+                TopBarIcon(R.drawable.icon_arrow_back, "关闭搜索", {
                     controller.closeSearch()
                     keyboard?.hide()
-                },
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "关闭搜索")
-            }
-            SearchField(
-                state = state,
-                controller = controller,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
-            val hits = state.search.hits
-            Text(
-                text = if (hits.isEmpty()) "0/0" else "${state.search.index + 1}/${hits.size}",
-                modifier = Modifier
-                    .clickable(enabled = hits.isNotEmpty()) { controller.showSearchResults() }
-                    .padding(horizontal = 4.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
-            IconButton(
-                onClick = { controller.stepSearch(-1) },
-                enabled = state.search.index > 0,
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_keyboard_arrow_up), contentDescription = "上一个")
-            }
-            IconButton(
-                onClick = { controller.stepSearch(1) },
-                enabled = state.search.index < hits.lastIndex,
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_keyboard_arrow_down), contentDescription = "下一个")
-            }
-            IconButton(
-                onClick = {
+                }, size = iconSize)
+                SearchField(
+                    state = state,
+                    controller = controller,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                )
+                val hits = state.search.hits
+                Text(
+                    text = if (hits.isEmpty()) "0/0" else "${state.search.index + 1}/${hits.size}",
+                    modifier = Modifier
+                        .clickable(enabled = hits.isNotEmpty()) { controller.showSearchResults() }
+                        .padding(horizontal = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+                TopBarIcon(
+                    R.drawable.icon_keyboard_arrow_up, "上一个",
+                    { controller.stepSearch(-1) },
+                    enabled = state.search.index > 0,
+                    size = iconSize,
+                )
+                TopBarIcon(
+                    R.drawable.icon_keyboard_arrow_down, "下一个",
+                    { controller.stepSearch(1) },
+                    enabled = state.search.index < hits.lastIndex,
+                    size = iconSize,
+                )
+                TopBarIcon(R.drawable.icon_close, "关闭", {
                     controller.closeSearch()
                     keyboard?.hide()
-                },
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_close), contentDescription = "关闭")
-            }
-        } else {
-            IconButton(onClick = onBack, modifier = Modifier.size(iconSize)) {
-                Icon(painterResource(R.drawable.icon_arrow_back), contentDescription = "返回")
-            }
-            Text(
-                text = state.title,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-            )
-            IconButton(onClick = { controller.openSearch() }, modifier = Modifier.size(iconSize)) {
-                Icon(painterResource(R.drawable.icon_search), contentDescription = "搜索")
-            }
-            if (!secondRow) {
-                IconButton(
-                    onClick = { controller.undo() },
-                    enabled = canUndo,
-                    modifier = Modifier.size(iconSize),
-                ) {
-                    Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
-                }
-                IconButton(
-                    onClick = { controller.redo() },
-                    enabled = canRedo,
-                    modifier = Modifier.size(iconSize),
-                ) {
-                    Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
-                }
-            }
-            IconButton(
-                onClick = { task?.let { runTask(context, it, state) } },
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_play_arrow), contentDescription = "运行")
-            }
-            IconButton(
-                onClick = {
-                    if (task != null) {
-                        SelectActionDialog(context, task, ResultCallback { action ->
-                            if (action != null) {
-                                controller.addActionAtViewportCenter(action, gridPx, density.density)
-                            }
-                        }).show()
-                    }
-                },
-                modifier = Modifier.size(iconSize),
-            ) {
-                Icon(painterResource(R.drawable.icon_add), contentDescription = "加卡")
-            }
-            IconButton(onClick = { controller.save() }, modifier = Modifier.size(iconSize)) {
-                Icon(painterResource(R.drawable.icon_save), contentDescription = "保存")
-            }
-        }
-        Box {
-            IconButton(onClick = { moreMenu = true }, modifier = Modifier.size(iconSize)) {
-                Icon(painterResource(R.drawable.icon_more_horiz), contentDescription = "更多")
-            }
-            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("经典编辑器") },
-                    onClick = {
-                        moreMenu = false
-                        controller.save()
-                        onClassicEditor()
-                    },
+                }, size = iconSize)
+            } else {
+                TopBarIcon(R.drawable.icon_arrow_back, "返回", onBack, size = iconSize)
+                Text(
+                    text = state.title,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                DropdownMenuItem(
-                    text = { Text("任务代码") },
-                    enabled = task != null,
-                    onClick = {
-                        moreMenu = false
-                        controller.save()
-                        task?.let { t ->
-                            val before = runCatching { TaskCode.dump(t) }.getOrNull()
-                            TaskCodeDialog.show(context, t) {
-                                val after = runCatching { TaskCode.dump(t) }.getOrNull()
-                                controller.onTaskCodeApplied(before, after)
-                                Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("导出截图") },
-                    onClick = {
-                        moreMenu = false
-                        exportScope.launch {
-                            val savedCamera = state.camera
-                            try {
-                                // 临时缩放到能装下全部卡片，截整张画布后再恢复相机
-                                val t = task
-                                if (t != null && state.viewport.width > 0 && state.viewport.height > 0) {
-                                    var left = Float.MAX_VALUE
-                                    var top = Float.MAX_VALUE
-                                    var right = -Float.MAX_VALUE
-                                    var bottom = -Float.MAX_VALUE
-                                    for (action in t.getActions()) {
-                                        if (action == null) continue
-                                        val size = CardGeometry.estimateSize(t, action, density.density)
-                                        val pos = state.positionOf(action)
-                                        left = minOf(left, pos.x * gridPx)
-                                        top = minOf(top, pos.y * gridPx)
-                                        right = maxOf(right, pos.x * gridPx + size.width)
-                                        bottom = maxOf(bottom, pos.y * gridPx + size.height)
-                                    }
-                                    if (right > left && bottom > top) {
-                                        val fit = minOf(
-                                            state.viewport.width / (right - left + gridPx * 2),
-                                            state.viewport.height / (bottom - top + gridPx * 2),
-                                        ).coerceIn(0.05f, 1f)
-                                        state.camera = CameraState(
-                                            offset = Offset(
-                                                state.viewport.width / 2f - (left + right) / 2f * fit,
-                                                state.viewport.height / 2f - (top + bottom) / 2f * fit,
-                                            ),
-                                            scale = fit,
-                                        )
-                                        withFrameNanos { }
-                                        withFrameNanos { }
-                                    }
+                // 跳回只在跟随连线跳转后出现（阶段 2.3）
+                if (state.jumpBack != null) {
+                    TopBarIcon(R.drawable.icon_undo, "跳回", {
+                        controller.jumpBack(gridPx, density)
+                    }, size = iconSize)
+                }
+                if (!twoRows) {
+                    TopBarIcon(R.drawable.icon_zoom_in_map, "辅助工具", {
+                        controller.toggleEditTools()
+                    }, selected = state.showEditTools, size = iconSize)
+                    TopBarIcon(R.drawable.icon_undo, "撤销", { controller.undo() }, enabled = canUndo, size = iconSize)
+                    TopBarIcon(R.drawable.icon_redo, "重做", { controller.redo() }, enabled = canRedo, size = iconSize)
+                }
+                TopBarIcon(R.drawable.icon_search, "搜索", { controller.openSearch() }, size = iconSize)
+                // 复制组/暂存组：顶栏一个入口 + 数量徽标，菜单里分别打开两个面板（方案阶段 1.5）
+                if (state.copyGroups.isNotEmpty() || state.savedGroups.isNotEmpty()) {
+                    GroupMenuButton(state = state, controller = controller, size = iconSize)
+                }
+                TopBarIcon(R.drawable.icon_play_arrow, "运行", {
+                    task?.let { runTask(context, it, state) }
+                }, size = iconSize)
+                if (!twoRows) {
+                    TopBarIcon(R.drawable.icon_add, "加卡", {
+                        if (task != null) {
+                            SelectActionDialog(context, task, ResultCallback { action ->
+                                if (action != null) {
+                                    controller.addActionAtViewportCenter(action, gridPx, density)
                                 }
-                                val bitmap = exportLayer.toImageBitmap().asAndroidBitmap()
-                                AppUtil.shareImage(context, bitmap)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "导出截图失败", Toast.LENGTH_SHORT).show()
-                            } finally {
-                                state.camera = savedCamera
-                            }
+                            }).show()
                         }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("卡片代码") },
-                    enabled = task != null,
-                    onClick = {
-                        moreMenu = false
-                        controller.save()
-                        task?.let { t ->
-                            val before = runCatching { TaskCode.dump(t) }.getOrNull()
-                            TaskCodeDialog.showCardPicker(context, t) {
-                                val after = runCatching { TaskCode.dump(t) }.getOrNull()
-                                controller.onTaskCodeApplied(before, after)
-                                Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("保存") },
-                    onClick = {
-                        moreMenu = false
-                        controller.save()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("复制选中（${state.selection.size}）") },
-                    enabled = state.selection.isNotEmpty(),
-                    onClick = {
-                        moreMenu = false
-                        val count = controller.copySelection()
-                        if (count > 0) {
-                            Toast.makeText(context, "已复制 $count 张卡片", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("粘贴（${controller.clipboardSize}）") },
-                    enabled = controller.clipboardSize > 0,
-                    onClick = {
-                        moreMenu = false
-                        val count = controller.pasteClipboard(gridPx, density.density)
-                        if (count > 0) {
-                            Toast.makeText(context, "已粘贴 $count 张卡片", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
+                    }, size = iconSize)
+                }
+                TopBarIcon(R.drawable.icon_save, "保存", { controller.save() }, size = iconSize)
+                Box {
+                    TopBarIcon(R.drawable.icon_more_horiz, "更多", { moreMenu = true }, size = iconSize)
+                    MoreMenu(
+                        expanded = moreMenu,
+                        onDismiss = { moreMenu = false },
+                        state = state,
+                        controller = controller,
+                        task = task,
+                        gridPx = gridPx,
+                        density = density,
+                        exportLayer = exportLayer,
+                        exportScope = exportScope,
+                        onClassicEditor = onClassicEditor,
+                        auxFolded = auxFolded,
+                        showAdd = twoRows,
+                    )
+                }
             }
         }
-        }
-        if (secondRow) {
+        if (twoRows) {
+            // 第二行：撤销/重做 +（320–359dp 时）辅助工具；<320dp 辅助工具回更多菜单
             Row(
                 modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = { controller.undo() },
-                    enabled = canUndo,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(painterResource(R.drawable.icon_undo), contentDescription = "撤销")
+                if (!auxFolded) {
+                    TopBarIcon(R.drawable.icon_zoom_in_map, "辅助工具", {
+                        controller.toggleEditTools()
+                    }, selected = state.showEditTools, size = 36.dp)
+                    Spacer(Modifier.width(8.dp))
                 }
+                TopBarIcon(R.drawable.icon_undo, "撤销", { controller.undo() }, enabled = canUndo, size = 36.dp)
                 Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = { controller.redo() },
-                    enabled = canRedo,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(painterResource(R.drawable.icon_redo), contentDescription = "重做")
-                }
+                TopBarIcon(R.drawable.icon_redo, "重做", { controller.redo() }, enabled = canRedo, size = 36.dp)
             }
         }
+    }
+}
+
+@Composable
+private fun GroupMenuButton(
+    state: BlueprintUiState,
+    controller: BlueprintController,
+    size: androidx.compose.ui.unit.Dp,
+) {
+    var open by remember { mutableStateOf(false) }
+    val copyCount = state.copyGroups.size
+    val savedCount = state.savedGroups.size
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(size)) {
+            Icon(
+                painter = painterResource(R.drawable.icon_content_paste),
+                contentDescription = "复制组/暂存组",
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (copyCount + savedCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .size(16.dp)
+                    .background(MaterialTheme.colorScheme.error, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${copyCount + savedCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onError,
+                    maxLines = 1,
+                )
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("复制组（$copyCount）") },
+                enabled = copyCount > 0,
+                onClick = {
+                    open = false
+                    controller.toggleCopyGroupPanel()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("暂存组（$savedCount）") },
+                enabled = savedCount > 0,
+                onClick = {
+                    open = false
+                    controller.toggleSavedGroupPanel()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoreMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    state: BlueprintUiState,
+    controller: BlueprintController,
+    task: Task?,
+    gridPx: Float,
+    density: Float,
+    exportLayer: GraphicsLayer,
+    exportScope: CoroutineScope,
+    onClassicEditor: () -> Unit,
+    auxFolded: Boolean,
+    showAdd: Boolean,
+) {
+    val context = LocalContext.current
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text("经典编辑器") },
+            onClick = {
+                onDismiss()
+                controller.save()
+                onClassicEditor()
+            },
+        )
+        if (auxFolded) {
+            DropdownMenuItem(
+                text = { Text(if (state.showEditTools) "隐藏辅助工具" else "显示辅助工具") },
+                onClick = {
+                    onDismiss()
+                    controller.toggleEditTools()
+                },
+            )
+        }
+        if (showAdd) {
+            DropdownMenuItem(
+                text = { Text("加卡") },
+                enabled = task != null,
+                onClick = {
+                    onDismiss()
+                    if (task != null) {
+                        SelectActionDialog(context, task, ResultCallback { action ->
+                            if (action != null) {
+                                controller.addActionAtViewportCenter(action, gridPx, density)
+                            }
+                        }).show()
+                    }
+                },
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("自动整理") },
+            enabled = task != null,
+            onClick = {
+                onDismiss()
+                val count = controller.arrangeAll(gridPx, density)
+                val hint = if (count > 0) "已整理 $count 张卡片" else "没有可整理的开始卡"
+                Toast.makeText(context, hint, Toast.LENGTH_SHORT).show()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("转自定义任务") },
+            enabled = state.selection.isNotEmpty(),
+            onClick = {
+                onDismiss()
+                AppUtil.showEditDialog(
+                    context,
+                    R.string.task_exchange_to_custom,
+                    "",
+                ) { name ->
+                    if (!name.isNullOrBlank()) {
+                        val created = controller.exchangeSelectionToCustomTask(name)
+                        if (created == null) {
+                            Toast.makeText(context, "选中的卡片已失效", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("任务日志") },
+            enabled = task != null,
+            onClick = {
+                onDismiss()
+                val root = controller.rootTask()
+                if (root != null) LogFloatView(context, root).show()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("原始尺寸长截图") },
+            enabled = task != null,
+            onClick = {
+                onDismiss()
+                controller.startCapture()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("导出截图（视口）") },
+            onClick = {
+                onDismiss()
+                exportScope.launch {
+                    val savedCamera = state.camera
+                    try {
+                        val t = task
+                        if (t != null && state.viewport.width > 0 && state.viewport.height > 0) {
+                            val bounds = controller.contentBounds(t, gridPx, density)
+                            if (bounds != null) {
+                                val fit = minOf(
+                                    state.viewport.width / (bounds.width() + gridPx * 2),
+                                    state.viewport.height / (bounds.height() + gridPx * 2),
+                                ).coerceIn(0.05f, 1f)
+                                state.camera = CameraState(
+                                    offset = Offset(
+                                        state.viewport.width / 2f - (bounds.left + bounds.right) / 2f * fit,
+                                        state.viewport.height / 2f - (bounds.top + bounds.bottom) / 2f * fit,
+                                    ),
+                                    scale = fit,
+                                )
+                                withFrameNanos { }
+                                withFrameNanos { }
+                            }
+                        }
+                        val bitmap = exportLayer.toImageBitmap().asAndroidBitmap()
+                        AppUtil.shareImage(context, bitmap)
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "导出截图失败", Toast.LENGTH_SHORT).show()
+                    } finally {
+                        state.camera = savedCamera
+                    }
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("任务代码") },
+            enabled = task != null,
+            onClick = {
+                onDismiss()
+                controller.save()
+                task?.let { t ->
+                    val before = runCatching { TaskCode.dump(t) }.getOrNull()
+                    TaskCodeDialog.show(context, t) {
+                        val after = runCatching { TaskCode.dump(t) }.getOrNull()
+                        controller.onTaskCodeApplied(before, after)
+                        Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("卡片代码") },
+            enabled = task != null,
+            onClick = {
+                onDismiss()
+                controller.save()
+                task?.let { t ->
+                    val before = runCatching { TaskCode.dump(t) }.getOrNull()
+                    TaskCodeDialog.showCardPicker(context, t) {
+                        val after = runCatching { TaskCode.dump(t) }.getOrNull()
+                        controller.onTaskCodeApplied(before, after)
+                        Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("复制选中到复制组（${state.selection.size}）") },
+            enabled = state.selection.isNotEmpty(),
+            onClick = {
+                onDismiss()
+                val count = controller.copySelection()
+                if (count > 0) {
+                    Toast.makeText(context, "复制组共 $count 组", Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("复制组（${state.copyGroups.size}）") },
+            enabled = state.copyGroups.isNotEmpty(),
+            onClick = {
+                onDismiss()
+                controller.toggleCopyGroupPanel()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("保存选中为暂存组") },
+            enabled = state.selection.isNotEmpty(),
+            onClick = {
+                onDismiss()
+                val saved = controller.saveSelectionAsGroup()
+                if (!saved) {
+                    Toast.makeText(context, "选中的卡片已在暂存组里", Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("暂存组（${state.savedGroups.size}）") },
+            enabled = state.savedGroups.isNotEmpty(),
+            onClick = {
+                onDismiss()
+                controller.toggleSavedGroupPanel()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("保存") },
+            onClick = {
+                onDismiss()
+                controller.save()
+            },
+        )
     }
 }
 

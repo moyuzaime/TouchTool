@@ -1572,3 +1572,16 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`:app:assembleDebug`、`:app:assembleNoCompose` 与 `:app:testDebugUnitTest` 通过；主版本 BuildConfig 为 true、COMPOSE_BLUEPRINT 默认 true，noCompose 为 false；主 debug 从任务列表点击任务直接进入 Compose 画布，Compose「经典编辑器」进入经典蓝图；noCompose 设置页/菜单无 Compose 入口且任务直接进经典蓝图；两包名/签名/共存方式不变。其余已回归：入口往返、平移/缩放、点选/框选、多选拖、撤销重做、加卡、连线、值编辑、搜索、动态针脚、任务代码、整画布导出、运行中手动卡。
 
 - 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、标题区域长按拖动、单条撤销命令、反向让位与整行让位预览逻辑；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口默认显示、主 debug 蓝图菜单显示 Compose 入口；主 debug 从任务列表直接进 Compose，noCompose 直接进经典；任务代码改标题撤销/重做通过；导出整画布分享面板弹出且相机恢复；两包共存、noCompose 无 Compose 入口。连线 32dp 命中/目标过滤/线头吸附、长按/让位预览真机手势、成组行、带连线组复制/粘贴与撤销、截图 PNG、搜索选项 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关、位置搜索、TalkBack 仍待回归。
+
+## 155. Compose蓝图完整移植（P0/P1/P2 主体）
+
+- 位置：`ui/blueprint/compose/**`：任务栈 `BlueprintTaskStack.kt`、卡片渲染 `card/renderers/*`、针脚宿主 `card/PinEditorHost.kt`、成组行 `util/PinRowReorder.kt`、整理算法 `util/ArrangeAlgorithm.kt`、撤销命令 `undo/commands/Commands.kt`、面板 `panels/*`、设计 token `theme/BlueprintTokens.kt`。
+- 任务栈/返回/跳回：`BlueprintTaskStack` 在 push 时保存相机与选中，执行任务卡可进入子任务，顶栏返回 pop 并恢复；单点针脚 300ms 后跟随连线跳转并保存相机，「跳回」恢复跳转前位置，多条连线先选分支；子任务编辑的撤销边界独立（切任务清历史）。
+- 卡片渲染器：`ComposeCardRenderer` + `CardRendererRegistry` 按 `ActionInfo.cardClass` 分派 8 类卡（Normal/DynamicPins/DynamicParams/CreateList/InputConfig/ShowText/Custom/ExecuteCustom），补错误徽标、网格坐标文字、错误>运行中>选中>暂存高亮的边框优先级、卡片入场动画；ShowText 透明卡正文即备注、右下角按网格改尺寸，InputConfig/Custom/DynamicParams/CreateList 各自管理动态针脚与添加入口。
+- 针脚编辑器：`PinEditorHost` 按内联/对话框/经典桥接归类；补日期/时间/周期 Picker（`MaterialDatePicker`/`MaterialTimePicker`，日期存 UTC 零点、周期按 24h 时钟并保留 0/24 切换）与多选列表编辑（经典 `MultiSelectDialog`）；成组行 `PinRowReorder`（同组并行、默认针脚阻断排序、让位预览、整次只记一条 `PinListChangeCommand`），纵向执行针脚支持横向整行换位。
+- 整理/交换/复制组/暂存组：`ArrangeAlgorithm` 复刻经典 `ActionArea.arrange/compact`（执行链向下、参数卡左侧列、后续分支 compact 让位），应用一条 `ArrangeCommand`；`ExchangeCommand` 把选中卡转成含 `CustomStartAction`/`CustomEndAction` 的子任务并进出子任务栈；复制组升级为多组命名剪贴板（组内连线按针脚下标重建）；暂存组接 `SavedGroupSaver`（保存选中、聚焦并高亮、改名、删除、移到视口中心、清空，删卡自动剔除失效 id）。
+- 面板与顶栏：竖向缩放条（0.2–2.0 双向同步）、方向盘（四向跳边/平移一屏+中心切模式）、双击画布在适配全部与 1x 间切换、任务日志入口（复用 `LogFloatView`）、原始尺寸长截图（按横带×列抓视口图层、`BandedPngWriter` 流式编码、进度/取消/预览/保存/分享，与视口导出分开）；顶栏四档（≥400dp / 360–399dp / 320–359dp / <320dp）含辅助工具、跳回、溢出菜单与搜索态显隐。
+
+- 验证：`:app:assembleDebug`、`:app:testDebugUnitTest`（新增 `ArrangeAlgorithmTest`、`PinRowReorderTest`）通过；debug APK 安装到 Redmi K70（serial dae279cb）成功。
+
+- 待真机验证：Compose 页的任务栈往返/跳回/整理/转自定义任务/复制组/暂存组/长截图/方向盘/双击适配需真机回归；TalkBack 实际播报、30/100 卡压力、旋转与 IME、release R8 与 APK 体积均未验收。

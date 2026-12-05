@@ -17,6 +17,8 @@ import top.bogey.touch_tool.ui.blueprint.compose.MarqueeSession
  * 画布手势：单指空白平移、双指缩放、拖卡、拖针脚连线、长按卡片菜单、长按空白框选。
  * 根 pointerInput 只在子控件未消费时工作（awaitFirstDown(requireUnconsumed = true)）。
  */
+const val DOUBLE_TAP_TIMEOUT_MS = 300L
+
 suspend fun PointerInputScope.blueprintGestures(
     state: BlueprintUiState,
     controller: BlueprintController,
@@ -138,11 +140,11 @@ suspend fun PointerInputScope.blueprintGestures(
                             controller.finishLink(targetPinId)
                         } else {
                             controller.cancelLink()
-                            // 点按已连接针脚：弹确认菜单，不直接断线
+                            // 单点（未拖动）：等 300ms 没有第二次点击才跟随连线，双击＝断开确认
                             if (sourcePin != null &&
                                 total.getDistance() <= viewConfiguration.touchSlop
                             ) {
-                                controller.showPinMenu(sourcePin)
+                                controller.onPinTap(sourcePin)
                             }
                         }
                     }
@@ -160,7 +162,15 @@ suspend fun PointerInputScope.blueprintGestures(
                     GestureState.PAN, GestureState.LONG_PRESS, GestureState.ZOOM -> Unit
                     GestureState.IDLE -> {
                         if (blankPending && total.getDistance() <= viewConfiguration.touchSlop) {
-                            controller.clearSelection()
+                            // 空白双击：适配全部 ↔ 1x（方案阶段 2.4）
+                            val now = System.currentTimeMillis()
+                            if (now - state.lastCanvasTapTime in 1..DOUBLE_TAP_TIMEOUT_MS) {
+                                state.lastCanvasTapTime = 0L
+                                controller.toggleDoubleTapFit(gridPx, density)
+                            } else {
+                                state.lastCanvasTapTime = now
+                                controller.clearSelection()
+                            }
                         }
                     }
                 }

@@ -44,6 +44,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDate
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinFloat
@@ -256,21 +257,21 @@ fun NumberEditor(
         else -> value.toString()
     }
 
-    // 只在卡片内编辑普通数字；日期/时间/周期仍走对话框
-    if (!inline || readOnlySubType) {
-        PinValueRow(summary, enabled && !pin.isLinked && !readOnlySubType) {
-            if (readOnlySubType) {
-                controller?.beginValueEdit(pin)
-                textDialog = true
-            } else {
-                controller?.beginValueEdit(pin)
-                draft = value.toString()
-                touched = false
-                inline = true
-            }
-        }
+    // 日期/时间/周期走专用 Picker（方案阶段 1.3）
+    if (readOnlySubType) {
+        DateTimePeriodicEditor(pin, value, summary, enabled, onChanged)
+        return
     }
-    if (inline && !readOnlySubType) {
+
+    // 只在卡片内编辑普通数字
+    if (!inline) {
+        PinValueRow(summary, enabled && !pin.isLinked) {
+            controller?.beginValueEdit(pin)
+            draft = value.toString()
+            touched = false
+            inline = true
+        }
+    } else {
         val focusRequester = remember(pin.id) { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         val decimal = value is PinFloat || value is PinDouble
@@ -313,24 +314,154 @@ fun NumberEditor(
             touched = true
         }
     }
-    if (textDialog) {
-        TextEditDialog(
-            title = "编辑 ${pin.title.orEmpty()}",
-            initial = value.toString(),
-            numeric = true,
-            multiline = false,
-            onDismiss = {
-                textDialog = false
-                controller?.cancelValueEdit()
-            },
-            onConfirm = { text ->
-                if (applyNumberValue(value, text)) {
-                    textDialog = false
-                    onChanged()
+}
+
+/**
+ * 日期 / 时间 / 周期（方案阶段 1.3）：复用经典 MaterialDatePicker / MaterialTimePicker，
+ * 取值约定与 `PinWidgetNumber` 保持一致（日期按 UTC 零点存毫秒、周期按 24h 时钟选时长）。
+ */
+@Composable
+private fun DateTimePeriodicEditor(
+    pin: Pin,
+    value: PinNumber<*>,
+    summary: String,
+    enabled: Boolean,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val controller = LocalBlueprintController.current
+    var menu by remember(pin.id) { mutableStateOf(false) }
+
+    PinValueRow(summary, enabled && !pin.isLinked) {
+        controller?.beginValueEdit(pin)
+        menu = true
+    }
+
+    DropdownMenu(expanded = menu, onDismissRequest = {
+        menu = false
+        controller?.cancelValueEdit()
+    }) {
+        DropdownMenuItem(
+            text = { Text("选择…") },
+            onClick = {
+                menu = false
+                when (value) {
+                    is PinDate -> showDatePicker(context, value, onChanged)
+                    is PinTime -> showTimePicker(context, value, onChanged)
+                    is PinPeriodic -> showPeriodicPicker(context, value, onChanged)
+                    else -> Unit
                 }
             },
         )
+        if (value is PinDate) {
+            DropdownMenuItem(
+                text = { Text("今天") },
+                onClick = {
+                    menu = false
+                    // 取本地当天日期再换算成 UTC 零点，与 MaterialDatePicker 的取值约定一致
+                    val local = java.util.Calendar.getInstance()
+                    val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+                    utc.clear()
+                    utc.set(
+                        local.get(java.util.Calendar.YEAR),
+                        local.get(java.util.Calendar.MONTH),
+                        local.get(java.util.Calendar.DAY_OF_MONTH),
+                    )
+                    value.value = utc.timeInMillis
+                    onChanged()
+                },
+            )
+        }
     }
+}
+
+private fun showDatePicker(
+    context: android.content.Context,
+    pin: PinDate,
+    onChanged: () -> Unit,
+) {
+    val activity = findFragmentActivity(context) ?: return
+    val constraints = com.google.android.material.datepicker.CalendarConstraints.Builder()
+        .setValidator(
+            com.google.android.material.datepicker.DateValidatorPointForward.from(
+                System.currentTimeMillis() - 48 * 60 * 60 * 1000
+            )
+        )
+        .build()
+    val picker = com.google.android.material.datepicker.MaterialDatePicker.Builder
+        .datePicker()
+        .setSelection(pin.value)
+        .setInputMode(com.google.android.material.datepicker.MaterialDatePicker.INPUT_MODE_CALENDAR)
+        .setCalendarConstraints(constraints)
+        .build()
+    picker.show(activity.supportFragmentManager, null)
+    picker.addOnPositiveButtonClickListener { selection ->
+        pin.value = selection ?: pin.value
+        onChanged()
+    }
+}
+
+private fun showTimePicker(
+    context: android.content.Context,
+    pin: PinTime,
+    onChanged: () -> Unit,
+) {
+    val activity = findFragmentActivity(context) ?: return
+    val calendar = java.util.Calendar.getInstance()
+    calendar.timeInMillis = pin.value
+    val picker = com.google.android.material.timepicker.MaterialTimePicker.Builder()
+        .setInputMode(com.google.android.material.timepicker.MaterialTimePicker.INPUT_MODE_CLOCK)
+        .setTimeFormat(com.google.android.material.timepicker.TimeFormat.CLOCK_24H)
+        .setHour(calendar.get(java.util.Calendar.HOUR_OF_DAY))
+        .setMinute(calendar.get(java.util.Calendar.MINUTE))
+        .build()
+    picker.show(activity.supportFragmentManager, null)
+    picker.addOnPositiveButtonClickListener {
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, picker.hour)
+        calendar.set(java.util.Calendar.MINUTE, picker.minute)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        pin.value = calendar.timeInMillis
+        onChanged()
+    }
+}
+
+private fun showPeriodicPicker(
+    context: android.content.Context,
+    pin: PinPeriodic,
+    onChanged: () -> Unit,
+) {
+    val activity = findFragmentActivity(context) ?: return
+    val totalMinutes = java.util.concurrent.TimeUnit.MILLISECONDS.toMinutes(pin.value)
+    val picker = com.google.android.material.timepicker.MaterialTimePicker.Builder()
+        .setInputMode(com.google.android.material.timepicker.MaterialTimePicker.INPUT_MODE_CLOCK)
+        .setTimeFormat(com.google.android.material.timepicker.TimeFormat.CLOCK_24H)
+        .setHour((totalMinutes / 60 % 24).toInt())
+        .setMinute((totalMinutes % 60).toInt())
+        .build()
+    picker.show(activity.supportFragmentManager, null)
+    picker.addOnPositiveButtonClickListener {
+        val last = pin.value
+        pin.value = java.util.concurrent.TimeUnit.HOURS.toMillis(picker.hour.toLong()) +
+            java.util.concurrent.TimeUnit.MINUTES.toMillis(picker.minute.toLong())
+        // 与经典一致：选 0:00 时在「0 时长」和「24 小时」之间切换
+        if (picker.hour == 0 && picker.minute == 0) {
+            pin.value = if (last == 0L) {
+                java.util.concurrent.TimeUnit.HOURS.toMillis(24)
+            } else {
+                0L
+            }
+        }
+        onChanged()
+    }
+}
+
+private fun findFragmentActivity(context: android.content.Context): androidx.fragment.app.FragmentActivity? {
+    var current: android.content.Context? = context
+    while (current is android.content.ContextWrapper) {
+        if (current is androidx.fragment.app.FragmentActivity) return current
+        current = current.baseContext
+    }
+    return null
 }
 
 private fun applyNumberValue(value: PinNumber<*>, text: String): Boolean {
@@ -587,12 +718,43 @@ fun ExecuteEditor(pin: Pin, value: PinBase) {
 
 @Composable
 fun ComplexRow(pin: Pin, value: PinBase?) {
+    // 多选列表（方案阶段 1.3「列表摘要编辑」）：复用经典 MultiSelectDialog
+    if (value is PinMultiSelect) {
+        val context = LocalContext.current
+        val controller = LocalBlueprintController.current
+        PinValueRow(value.toString(), enabled = !pin.isLinked) {
+            controller?.beginValueEdit(pin)
+            showMultiSelectDialog(context, value) {
+                controller?.onPinValueChanged(pin)
+            }
+        }
+        return
+    }
     val text = when (value) {
         is PinList -> "列表 (${value.size})"
         null -> "—"
         else -> value.toString()
     }
     PinValueRow(text, enabled = false)
+}
+
+// 经典多选对话框：确定时把选中项写回 PinMultiSelect
+private fun showMultiSelectDialog(
+    context: android.content.Context,
+    value: PinMultiSelect,
+    onChanged: () -> Unit,
+) {
+    val dialog = top.bogey.touch_tool.ui.blueprint.selecter.multi_select.MultiSelectDialog(context, value)
+    com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        .setTitle(top.bogey.touch_tool.R.string.multi_select)
+        .setNegativeButton(top.bogey.touch_tool.R.string.cancel, null)
+        .setPositiveButton(top.bogey.touch_tool.R.string.enter) { _, _ ->
+            value.clear()
+            value.addAll(dialog.selectedObjects)
+            onChanged()
+        }
+        .setView(dialog)
+        .show()
 }
 
 @Composable

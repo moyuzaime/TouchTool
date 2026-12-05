@@ -6,13 +6,14 @@ import top.bogey.touch_tool.bean.task.Task
 import top.bogey.touch_tool.ui.blueprint.compose.undo.ComposeUndoManager
 
 /**
- * 画布会话：持有 Task、UI 状态、Controller 与撤销栈（方案 §5.1）。
+ * 画布会话：持有 Task、UI 状态、任务栈、Controller 与撤销栈（方案 §5.1 / §6.5）。
  * 只保存 taskId；进程重建后重新走 TaskSaver.loadAsync，相机/选择不持久化（与经典页一致）。
  */
 class BlueprintViewModel : ViewModel() {
     val state = BlueprintUiState()
     val undo = ComposeUndoManager()
-    val controller = BlueprintController(state, undo)
+    val stack = BlueprintTaskStack()
+    val controller = BlueprintController(state, undo, stack)
 
     private var loadingTaskId: String? = null
 
@@ -36,6 +37,11 @@ class BlueprintViewModel : ViewModel() {
     fun currentTask(): Task? = controller.task
 
     override fun onCleared() {
+        while (true) {
+            val ref = stack.pop() ?: break
+            ref.task.save()
+            TaskSaver.getInstance().unpin(ref.task.id)
+        }
         val task = controller.task
         if (task != null) {
             task.save()

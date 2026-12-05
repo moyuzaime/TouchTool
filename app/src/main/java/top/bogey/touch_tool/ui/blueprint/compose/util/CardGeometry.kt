@@ -5,10 +5,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import top.bogey.touch_tool.bean.action.Action
+import top.bogey.touch_tool.bean.action.ActionInfo
+import top.bogey.touch_tool.bean.action.normal.ShowTextAction
 import top.bogey.touch_tool.bean.pin.Pin
+import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd
 import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin
 import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin
 import top.bogey.touch_tool.bean.task.Task
+import top.bogey.touch_tool.ui.blueprint.card.DynamicPinsActionCard
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -17,6 +21,9 @@ import kotlin.math.roundToInt
  * 卡片/针脚的纯几何：估卡宽高、四向分区、算槽位。
  * 与 [top.bogey.touch_tool.ui.blueprint.card.ActionCard] 一样按「行高 36dp、槽 18dp」，
  * 已测量的 [top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState.pinSlots] 优先于这里的估算。
+ *
+ * 动态针脚卡（[DynamicPinsActionCard]）的高度按「成组行」估算：一次添加多个针脚时同组并一行，
+ * 与 [PinRowReorder.rows] 的排布一致，避免高度估算偏大导致视口裁剪/连线端点跑偏。
  */
 object CardGeometry {
     const val GRID_DP = 12f
@@ -28,6 +35,10 @@ object CardGeometry {
     const val HEADER_DP = 48f
     const val DESC_DP = 24f
     const val ACTION_DP = 32f
+    // 卡片专有内容（输入配置/自定义卡/动态参数卡的添加按钮等）额外高度
+    const val EXTRA_ROW_DP = 32f
+    // 顶/底执行针脚一行的胶囊宽度（纵向执行针脚拖动换位的步长）
+    const val EXECUTE_PILL_DP = 88f
 
     // 四个方位的针脚：top/bottom 为执行针脚（纵向），left/right 为值针脚
     data class Sections(
@@ -65,6 +76,45 @@ object CardGeometry {
     fun sections(task: Task?, action: Action): Sections =
         sections(action.expandType, action.getPins(), task)
 
+    // 一次添加多个针脚时同组并作一行；非动态针脚卡按 1 处理
+    fun groupSize(action: Action): Int {
+        for (pin in action.getPins()) {
+            val add = pin.pinValue() as? PinAdd ?: continue
+            return add.getPins().size.coerceAtLeast(1)
+        }
+        return 1
+    }
+
+    fun isGroupedCard(action: Action): Boolean =
+        ActionInfo.getActionInfo(action.type)?.cardClass == DynamicPinsActionCard::class.java
+
+    fun effectiveGroupSize(action: Action): Int =
+        if (isGroupedCard(action)) groupSize(action) else 1
+
+    // 左右值针脚的成组行数量（输入/输出分开算）
+    fun valueRowCount(action: Action, out: Boolean): Int {
+        val rows = PinRowReorder.rows(
+            action.getPins(), vertical = false, out = out, groupSize = effectiveGroupSize(action),
+        )
+        return rows.size
+    }
+
+    fun valueRows(action: Action, out: Boolean): List<PinRowReorder.PinRow> =
+        PinRowReorder.rows(
+            action.getPins(), vertical = false, out = out, groupSize = effectiveGroupSize(action),
+        )
+
+    // ShowText 卡的网格尺寸（格 × 12dp）；未设置时返回 null，由内容自适应
+    fun showTextSize(action: Action, density: Float): IntSize? {
+        val showText = action as? ShowTextAction ?: return null
+        val size = showText.size ?: return null
+        if (size.x <= 0 || size.y <= 0) return null
+        return IntSize(
+            (size.x * GRID_DP * density).roundToInt(),
+            (size.y * GRID_DP * density).roundToInt(),
+        )
+    }
+
     fun sections(expandType: Action.ExpandType, pins: List<Pin>, task: Task?): Sections {
         val top = ArrayList<Pin>()
         val left = ArrayList<Pin>()
@@ -83,6 +133,8 @@ object CardGeometry {
 
     // 卡片宽度（dp）：标题、描述、左右两列针脚摘要的估算，向上取整到网格
     fun cardWidthDp(task: Task?, action: Action): Float {
+        // ShowText 卡宽度即动作保存的网格宽度
+        showTextSize(action, 1f)?.let { return it.width.toFloat() }
         val sections = sections(task, action)
         var width = (action.title?.length ?: 0) * 7f + 90f
         val descWidth = (action.description?.length ?: 0) * 6f + 24f
@@ -100,6 +152,8 @@ object CardGeometry {
 
     // 未测量卡片的估算：标题/描述/分区行数决定高度，宽度用 cardWidthDp
     fun estimateSize(task: Task?, action: Action, density: Float): IntSize {
+        // ShowText 卡按动作里保存的网格尺寸绘制（经典 ShowTextAction.getSize）
+        showTextSize(action, density)?.let { return it }
         val sections = sections(task, action)
         val pad = PADDING_DP * density
         val header = HEADER_DP * density
@@ -107,9 +161,24 @@ object CardGeometry {
         val actionRow = ACTION_DP * density
         val topH = if (sections.top.isEmpty()) 0f else ROW_DP * density
         val bottomH = if (sections.bottom.isEmpty()) 0f else ROW_DP * density
-        val mainH = max(sections.left.size, sections.right.size) * ROW_DP * density
-        val height = (pad * 2 + header + desc + actionRow + topH + mainH + bottomH).roundToInt()
+        // 左右值针脚按成组行估算（动态针脚卡同组一行），避免行数算多
+        val group = effectiveGroupSize(action)
+        val leftRows = PinRowReorder.rows(sections.left, false, false, group).size
+        val rightRows = PinRowReorder.rows(sections.right, false, true, group).size
+        val mainH = max(leftRows, rightRows) * ROW_DP * density
+        // 专有卡片的「添加」按钮/类型选择行占一行
+        val extraH = if (hasExtraContentRow(action)) EXTRA_ROW_DP * density else 0f
+        val height = (pad * 2 + header + desc + actionRow + topH + mainH + bottomH + extraH).roundToInt()
         return IntSize((cardWidthDp(task, action) * density).roundToInt(), height)
+    }
+
+    // 卡片专有内容：输入配置/自定义卡/动态参数卡的添加按钮，列表卡的类型选择行
+    fun hasExtraContentRow(action: Action): Boolean {
+        val cardClass = ActionInfo.getActionInfo(action.type)?.cardClass ?: return false
+        return cardClass == top.bogey.touch_tool.ui.blueprint.card.InputConfigActionCard::class.java ||
+            cardClass == top.bogey.touch_tool.ui.blueprint.card.CustomActionCard::class.java ||
+            cardClass == top.bogey.touch_tool.ui.blueprint.card.DynamicParamsActionCard::class.java ||
+            cardClass == top.bogey.touch_tool.ui.blueprint.card.CreateListActionCard::class.java
     }
 
     // 槽位矩形（内容坐标、未含卡片左上角）：已测量的 pinSlots 优先由调用方处理
