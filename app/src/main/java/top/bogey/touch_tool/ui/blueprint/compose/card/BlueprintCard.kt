@@ -102,6 +102,7 @@ fun BlueprintCard(
         ?: sections.right.firstOrNull()?.pinValue()
     val accentInt = sampleValue?.let { PinInfo.getPinInfo(it)?.getColor(context) } ?: 0
     val accentColor = if (accentInt == 0) MaterialTheme.colorScheme.primary else Color(accentInt)
+    val running = state.running[action.id] == true
     val cardZIndex = when {
         ActionInfo.getActionInfo(action.type)?.cardClass == ShowTextActionCard::class.java -> -1f
         selected -> 1f
@@ -155,10 +156,10 @@ fun BlueprintCard(
                 )
             },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = when {
+            running -> BorderStroke(3.dp, Color(0xFF2E7D32))
+            selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         },
         elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 10.dp else 4.dp),
     ) {

@@ -75,6 +75,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import top.bogey.touch_tool.MainApplication
+import top.bogey.touch_tool.service.ITaskListener
+import top.bogey.touch_tool.service.TaskRunnable
 import top.bogey.touch_tool.R
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.action.start.ManualStartAction
@@ -456,7 +458,7 @@ private fun BlueprintTopBar(
                 }
             }
             IconButton(
-                onClick = { task?.let { runTask(context, it) } },
+                onClick = { task?.let { runTask(context, it, state) } },
                 modifier = Modifier.size(iconSize),
             ) {
                 Icon(painterResource(R.drawable.icon_play_arrow), contentDescription = "运行")
@@ -769,7 +771,7 @@ private fun MenuRow(text: String, onClick: () -> Unit) {
     }
 }
 
-private fun runTask(context: android.content.Context, task: Task) {
+private fun runTask(context: android.content.Context, task: Task, state: BlueprintUiState) {
     val service = MainApplication.getInstance().service
     if (service == null || !service.isEnabled) {
         Toast.makeText(context, R.string.blueprint_run_hint, Toast.LENGTH_SHORT).show()
@@ -777,7 +779,16 @@ private fun runTask(context: android.content.Context, task: Task) {
     }
     val manual = task.getActions(ManualStartAction::class.java).firstOrNull() as? ManualStartAction
     if (manual != null) {
-        service.runTask(task, manual)
+        // onStart/onFinish 只按本次 runnable 回调；启动被拒时不会亮起
+        service.runTask(task, manual, object : ITaskListener {
+            override fun onStart(runnable: TaskRunnable) {
+                state.running[manual.id] = true
+            }
+
+            override fun onFinish(runnable: TaskRunnable) {
+                state.running.remove(manual.id)
+            }
+        })
         return
     }
     val hasStart = task.getActions(StartAction::class.java).isNotEmpty()

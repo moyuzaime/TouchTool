@@ -63,6 +63,7 @@
 - 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）改为卡片内 `BasicTextField`，IME Done 或失焦提交，非法输入保持旧值；日期/时间/周期与字符串仍用 Dialog。点卡片空白不会主动清焦点，IME Done 是主要提交路径。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
 - 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
+- 运行态：顶栏运行按钮通过 `ITaskListener.onStart/onFinish` 给对应 `ManualStartAction` 置 `state.running`，卡片画 3dp 绿边；启动被拒或非手动触发不亮。只标记手动执行卡，不表示当前执行到哪张卡。
 
 ## 2. 构建、测试、签名
 
@@ -102,6 +103,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
 19. **[待补充：内联编辑字串与 IME]** 字符串仍走 Dialog；数字内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制，点其它卡不主动提交。
 20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
+21. **[待补充：运行态范围]** 只高亮顶栏按钮启动的那张手动执行卡；触发器启动、并行分支、当前执行到哪张卡均不显示；绿边需用带长延时的任务补真机回归。
 
 ## 4. 真机验证与待回归
 
@@ -127,6 +129,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 数字内联：文本截取卡「起始位置」1 → 内联输入 21 → IME Done 提交，卡片显示 21；撤销恢复 1；
 - 设置开关：设置页「蓝图设置」出现「Compose 画布入口」，开关可切 true/false 并即时写 `COMPOSE_BLUEPRINT`；DEBUG 菜单入口不受开关影响（设计如此）。
 - 动态针脚排序菜单：文本拼接卡单条动态针脚时「≡」菜单打开正常，上移/下移按 `canMoveDynamicPin` 判断；单条动态针脚两端均不可移动，界面表现为禁用。两条动态针脚的换位尚无真机证据。
+- 运行态高亮：已接手动执行卡 onStart/onFinish，构建通过；未找到能稳定停留的手动任务，绿边尚未真机截到。
 - uiautomator 检查：卡片节点 `卡片：延时/手动执行`，槽点独立节点 `输入针脚 时长(ms)，(300~300)，未连接`、`输出针脚 执行，已连接`；画布网格/连线不再暴露巨型空节点。
 
 尚未验证 / 需继续回归：
@@ -135,7 +138,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 双指缩放、双击缩放/适配（方案 §5.6，未实现）；
 - 边缘自动滚动已实现（方向系数有单测），但 adb 注入的"长按后拖到边缘并保持"会被系统/手势识别成卡片菜单，需人工手势回归；
 - 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
-- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚换位、动态执行针脚删除、字符串内联编辑、点卡片空白主动提交数字编辑、搜索大小写/正则/拼音选项；
+- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚换位、动态执行针脚删除、字符串内联编辑、点卡片空白主动提交数字编辑、搜索大小写/正则/拼音选项、运行态绿边真机回归；
 - 100/300 卡性能、首帧、内存、TalkBack 实际播报/自定义动作、字体缩放、IME（阶段 1–3 指标）；
 - 搜索选项/分组/高亮全部结果（阶段 4）、截图导出、任务代码入口（阶段 4）。
 
