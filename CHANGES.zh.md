@@ -1544,7 +1544,7 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 ## 154. Compose 蓝图画布实验页（阶段 0–2）
 
-- 共存变体 noCompose：`assembleNoCompose` 产出 `top.bogey.touch_tool.debug.nocompose`，标签「点击助手·无Compose」，与主 debug 包同签名、独立数据；菜单/设置页的 Compose 入口由 `BuildConfig.ENABLE_COMPOSE_BLUEPRINT=false` 隐藏。Compose 源码/依赖仍随包，只做入口移除。
+- 共存变体：主版本 `ENABLE_COMPOSE_BLUEPRINT=true`、`COMPOSE_BLUEPRINT` 默认 true，菜单与设置开关默认显示；noCompose 为 false 并隐藏入口。`assembleNoCompose` 产出 `top.bogey.touch_tool.debug.nocompose`，标签「点击助手·无Compose」，同签名、独立数据。Compose 源码/依赖仍随包，只做入口移除。
 - 位置：`ui/blueprint/compose/`（ComposeBlueprintView、BlueprintScreen、BlueprintController、BlueprintUiState、ComposeUndoManager、CardGeometry、CanvasHitTester 等）；入口在 `BlueprintView.showTaskMenu()` 的「Compose 画布（实验）」，仅 DEBUG 显示；`nav_main.xml` 新增 `composeBlueprint` destination 与经典页往返 action。
 - 工具链：沿用现有经典页，应用 Kotlin/Compose 编译器插件；AGP 9.4.1 内置 Kotlin 2.4.10，Compose BOM 取 2026.11.01（文档示例 2026.11.00 在 Google Maven 不存在），compileSdkMinor=1 以匹配 Compose 1.13 的 37.1 要求。
 - 画布：Grid/Link/Card/Overlay 四层；卡片是 composable，网格/连线/框选用 Canvas；只组合视口内卡片，离屏卡用 `CardGeometry.estimateSize` 估端点以保留跨屏连线；卡片位置另存可观察的 `state.cardPositions`，拖动提交/撤销后能重新布局；槽位用 `localBoundingBoxOf` 相对卡片计算。
@@ -1570,4 +1570,4 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 - 验证：`:app:assembleDebug`、`:app:assembleNoCompose` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll/PinReorder/SearchMatcher/ClipboardLinks 单测）；noCompose 包名/标签/签名已用 aapt2/apksigner 校验，主 debug 包与 noCompose 包在真机同时存在；设置页无 Compose 入口，经典蓝图菜单无 Compose 项。真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、点画布空白提交内联编辑、运行中手动卡绿边/「运行中」、411dp 标题完整显示、设置页 Compose 入口开关开/关、动态针脚长按拖动与独立删除、任务代码改标题保存/撤销/重做、导出整画布后分享面板弹出且相机恢复；uiautomator 验证卡片/针脚独立语义与画布清理。
 
-- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、长按拖动实现与独立删除按钮；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口开关切 true/false；任务代码改标题保存后标题即时刷新，撤销/重做通过；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。长按直接拖动/单击无菜单的真机手势、带连线组复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.*/拼/位 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关显隐、位置搜索、TalkBack/双指缩放仍待回归。
+- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、长按拖动实现与独立删除按钮；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口开关默认显示、主 debug 蓝图菜单显示 Compose 入口；任务代码改标题保存后标题即时刷新，撤销/重做通过；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复；主 debug 与 noCompose 两包共存，noCompose 设置页/菜单无 Compose 入口。长按直接拖动/单击无菜单的真机手势、带连线组复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.*/拼/位 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关显隐、位置搜索、TalkBack/双指缩放仍待回归。

@@ -14,7 +14,7 @@
 - `app/build.gradle.kts`：`buildFeatures.compose = true`、Compose 依赖、`compileSdkMinor = 1`；新增 `newSigning` signingConfig，`debug`/`release` 共用。
 - `BuildConfig` 重新开启（`buildFeatures.buildConfig = true`），用于阶段 0–3 的 DEBUG 菜单入口。
 - `nav_main.xml`：新增 `composeBlueprint` destination（`taskId` 参数）、`action_blueprint_to_compose` 与 `action_compose_to_blueprint`。
-- `popup_blueprint_menu.xml` + `BlueprintView.showTaskMenu()`：新增「Compose 画布（实验）」；`BuildConfig.DEBUG` 或设置 `COMPOSE_BLUEPRINT` 开启时显示，Release 默认隐藏。
+- `popup_blueprint_menu.xml` + `BlueprintView.showTaskMenu()`：新增「Compose 画布（实验）」；主版本 `BuildConfig.ENABLE_COMPOSE_BLUEPRINT=true`，`BuildConfig.DEBUG` 或设置 `COMPOSE_BLUEPRINT` 开启时显示；该设置默认 `true`，release 默认也显示，noCompose 变体整体隐藏。
 - `strings.xml`：`compose_blueprint_canvas`、设置项 `blueprint_setting_compose_entry*`。
 
 ### 1.2 代码结构（`ui/blueprint/compose/`）
@@ -64,7 +64,7 @@
 - 复制组：`ClipboardLinks` 收集选中组内部连线（按源针脚 id 去重，返回动作下标/针脚下标），粘贴先把副本全部入任务，再按同样下标 `mutualAddLink` 重建；外部连线仍不复制，跨任务语义未做。
 - 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）与单行字符串（NORMAL/SINGLE_LINE/AUTO_PIN）改为卡片内 `BasicTextField`，IME Done/失焦提交，数字非法输入保持旧值；点画布卡片或空白会经根手势 `focusManager.clearFocus()` 提交并收起键盘（输入框自身消费 down，不受影响）。日期/时间/周期、NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍用 Dialog 或只读摘要。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
-- 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
+- 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 true）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`，主版本按 `ENABLE_COMPOSE_BLUEPRINT=true` 显示，noCompose 隐藏。
 - 运行态：顶栏运行按钮通过 `ITaskListener` 的 `onStart/onExecute/onFinish` 标记手动卡与当前执行卡，`state.running` 命中的卡片画 3dp 绿边、标题旁显示绿色「运行中」、语义描述追加「运行中」；`onExecute` 会摘掉上一张非手动卡，手动卡保留到结束；启动被拒或非手动触发不亮。不展示执行进度百分比。
 - 任务代码入口：顶栏「更多」菜单增加「任务代码」「卡片代码」，直接复用经典 `TaskCodeDialog.show/showCardPicker`；打开前 dump 一份文本，应用后刷新标题、清场景缓存/选中/搜索，旧撤销栈清空；若前后文本不同，记一条 `TaskCodeApplyCommand`，撤销/重做分别把前后文本再 `TaskCode.apply` 回来。
 - 截图导出：画布内容单独一层 `rememberGraphicsLayer`，`drawWithContent` 记录网格/连线/卡片/覆盖层（不含顶栏与搜索面板）；导出时先按全部卡片包围盒临时缩放到装下整张画布、等两帧，`toImageBitmap` 后恢复原相机，再 `AppUtil.shareImage` 打开系统分享。导出图为视口分辨率，不拼高分辨率长图。
@@ -121,7 +121,7 @@ adb -s <serial> install -r app\build\outputs\apk\noCompose\app-noCompose.apk
 17. **[待补充：动态针脚排序]** 「≡」只保留长按拖动，单击无菜单；删除用独立「×」按钮。`PinReorder`/`PinReorderTest` 覆盖相邻换位/默认针脚阻断/两端/方向；长按拖动真机仍待回归（adb 注入未形成稳定拖动）；整行拖动、成组添加同组行、拖动自动滚动未做。
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
 19. **[待补充：内联编辑与 IME]** 单行字符串/数字已内联，点卡片/空白会提交并清焦点；NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍走 Dialog/摘要；内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制。
-20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
+20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 默认 true，只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
 21. **[待补充：截图范围]** 导出会临时适配全部卡片后截图（视口分辨率），仍含选中/搜索高亮，未拼高分辨率长图、未处理透明底色；分享面板已弹出且相机会恢复，PNG 内容与尺寸未校验。
 22. **[待补充：运行态范围]** 只高亮顶栏按钮启动的任务里「手动卡 + 当前 onExecute 卡」；触发器启动、并行分支、执行进度百分比均不显示。DEBUG 无障碍未启用时启动会被拒；临时启用后手动卡绿边已验证，但当前执行卡单独绿边与结束清理仍需带长延时的干净任务回归。
 
@@ -148,7 +148,7 @@ adb -s <serial> install -r app\build\outputs\apk\noCompose\app-noCompose.apk
 - 内联下拉：重入策略「重新执行」→ 行内菜单 → 选「并行执行」生效、撤销恢复；
 - 动态针脚：文本拼接卡点「＋ 添加针脚」增加一行「文本」，点「×」删除；撤销恢复新增针脚；
 - 数字内联：文本截取卡「起始位置」1 → 内联输入 21 → IME Done 提交，卡片显示 21；撤销恢复 1；
-- 设置开关：设置页「蓝图设置」出现「Compose 画布入口」，开关可切 true/false 并即时写 `COMPOSE_BLUEPRINT`；DEBUG 菜单入口不受开关影响（设计如此）。
+- 设置开关：设置页「蓝图设置」出现「Compose 画布入口」且默认开启，开关可切 true/false 并即时写 `COMPOSE_BLUEPRINT`；DEBUG 菜单入口不受开关影响（设计如此），主 debug 菜单已确认显示该入口。
 - 动态针脚排序：排序菜单已移除；文本拼接卡两条动态针脚此前用旧菜单验证过换位，新长按拖动路径尚未在真机完成。
 - 运行态高亮：临时启用 DEBUG 无障碍服务后，LinkTest 运行按钮启动的延时卡把手动执行卡拉出 3dp 绿边，800ms 截图可见；任务很快结束，未截到「运行中」标签/onExecute 卡单独高亮。
 - 任务代码：更多菜单打开经典「任务代码」编辑器，整任务 JSON 正常显示；用「标题」改成 `CComposeTes` 保存后顶栏标题即时刷新，撤销恢复 `ComposeTest`、重做再变 `CComposeTes`；原样保存不记命令、撤销变灰；「卡片代码」选择器待回归。
