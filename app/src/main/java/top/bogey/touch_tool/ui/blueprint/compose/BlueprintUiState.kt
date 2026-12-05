@@ -55,9 +55,12 @@ data class SearchHit(
     val detail: String,
 )
 
+enum class SearchKind { ALL, CARD, PIN }
+
 data class SearchState(
     val active: Boolean = false,
     val query: String = "",
+    val kind: SearchKind = SearchKind.ALL,
     val hits: List<SearchHit> = emptyList(),
     val index: Int = 0,
     // 结果面板是否展开；点结果/上一个/下一个后收起，避免挡住刚居中的卡片

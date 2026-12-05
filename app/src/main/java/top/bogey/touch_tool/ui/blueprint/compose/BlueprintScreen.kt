@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -635,53 +637,109 @@ private fun SearchResultsPanel(
     modifier: Modifier = Modifier,
 ) {
     val search = state.search
-    if (!search.active || !search.resultsVisible || search.hits.isEmpty()) return
+    if (!search.active || !search.resultsVisible) return
+    val groups = remember(search.hits) {
+        search.hits.withIndex().groupBy { it.value.actionId }.values.toList()
+    }
     Surface(
-        modifier = modifier.fillMaxWidth().heightIn(max = 280.dp),
+        modifier = modifier.fillMaxWidth().heightIn(max = 320.dp),
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
     ) {
-        LazyColumn {
-            itemsIndexed(search.hits) { index, hit ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (index == search.index) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                            } else {
-                                Color.Transparent
-                            }
-                        )
-                        .clickable { controller.selectSearchHit(index) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (kind in SearchKind.entries) {
+                    FilterChip(
+                        selected = search.kind == kind,
+                        onClick = { controller.setSearchKind(kind) },
+                        label = {
+                            Text(
+                                when (kind) {
+                                    SearchKind.ALL -> "全部"
+                                    SearchKind.CARD -> "卡片"
+                                    SearchKind.PIN -> "针脚"
+                                }
+                            )
+                        },
+                    )
+                }
+            }
+            if (search.hits.isEmpty()) {
+                Text(
+                    text = "无结果",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LazyColumn {
+                for (group in groups) {
+                    item(key = "h${group.first().value.actionId}") {
                         Text(
-                            text = highlightText(hit.title, search.query),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = group.first().value.title.substringBefore(" · "),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (hit.detail.isNotBlank()) {
-                            Text(
-                                text = highlightText(hit.detail, search.query),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                    if (hit.pinId != null) {
-                        Text(
-                            text = "针脚",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
+                    items(group, key = { "i${it.index}" }) { indexed ->
+                        val hit = indexed.value
+                        val index = indexed.index
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (index == search.index) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
+                                .clickable { controller.selectSearchHit(index) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = highlightText(
+                                        if (hit.pinId != null) {
+                                            hit.title.substringAfter(" · ", hit.title)
+                                        } else {
+                                            hit.title
+                                        },
+                                        search.query,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (hit.detail.isNotBlank()) {
+                                    Text(
+                                        text = highlightText(hit.detail, search.query),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (hit.pinId != null) {
+                                Text(
+                                    text = "针脚",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -408,12 +408,25 @@ class BlueprintController(
     }
 
     fun updateSearch(query: String) {
-        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query)
+        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query, state.search.kind)
         state.search = state.search.copy(
             query = query,
             hits = hits,
             index = 0,
-            resultsVisible = hits.isNotEmpty(),
+            // 查询非空就保留面板，避免过滤到 0 条后无法切回其它档
+            resultsVisible = query.isNotBlank(),
+        )
+    }
+
+    // 全部/卡片/针脚过滤；切换后用当前 query 立即重扫
+    fun setSearchKind(kind: SearchKind) {
+        val query = state.search.query
+        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query, kind)
+        state.search = state.search.copy(
+            kind = kind,
+            hits = hits,
+            index = 0,
+            resultsVisible = query.isNotBlank(),
         )
     }
 
@@ -441,7 +454,7 @@ class BlueprintController(
         state.focusToken++
     }
 
-    private fun collectSearchHits(query: String): List<SearchHit> {
+    private fun collectSearchHits(query: String, kind: SearchKind): List<SearchHit> {
         val t = task ?: return emptyList()
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
@@ -450,21 +463,23 @@ class BlueprintController(
             if (action == null) continue
             val actionTitle = action.title.orEmpty()
             val desc = action.description.orEmpty()
-            if (actionTitle.contains(q, true) || desc.contains(q, true)) {
+            if (kind != SearchKind.PIN && (actionTitle.contains(q, true) || desc.contains(q, true))) {
                 result.add(SearchHit(action.id, null, actionTitle, desc))
             }
-            for (pin in action.getPins()) {
-                val pinTitle = pin.title.orEmpty()
-                val value = pin.pinValue()?.toString().orEmpty().take(120)
-                if (pinTitle.contains(q, true) || value.contains(q, true)) {
-                    result.add(
-                        SearchHit(
-                            actionId = action.id,
-                            pinId = pin.id,
-                            title = "$actionTitle · $pinTitle",
-                            detail = value,
+            if (kind != SearchKind.CARD) {
+                for (pin in action.getPins()) {
+                    val pinTitle = pin.title.orEmpty()
+                    val value = pin.pinValue()?.toString().orEmpty().take(120)
+                    if (pinTitle.contains(q, true) || value.contains(q, true)) {
+                        result.add(
+                            SearchHit(
+                                actionId = action.id,
+                                pinId = pin.id,
+                                title = "$actionTitle · $pinTitle",
+                                detail = value,
+                            )
                         )
-                    )
+                    }
                 }
             }
             if (result.size >= 300) break
