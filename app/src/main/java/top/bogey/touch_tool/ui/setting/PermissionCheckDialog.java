@@ -20,6 +20,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.service.super_user.CmdResult;
+import top.bogey.touch_tool.service.super_user.ISuperUser;
+import top.bogey.touch_tool.service.super_user.SuperUser;
 import top.bogey.touch_tool.ui.BaseActivity;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -31,6 +34,9 @@ import top.bogey.touch_tool.utils.permission.RequiredPermissionChecker;
  * 非阻断：关掉弹窗不影响继续使用，只在应用日志里留一条检测结果。
  */
 public class PermissionCheckDialog {
+    // 应用专属悬浮窗页：系统设置里由 MANAGE_APP_OVERLAY_PERMISSION 打开（Android 14 起有该平台常量，
+    // MIUI 等 ROM 也注册了同一 action）；直接写常量值，避免低版本设备上被 API 检查拦下
+    private static final String ACTION_MANAGE_APP_OVERLAY_PERMISSION = "android.settings.MANAGE_APP_OVERLAY_PERMISSION";
 
     public static void show(Activity activity) {
         PermissionCheckResult result = RequiredPermissionChecker.check(activity);
@@ -89,14 +95,43 @@ public class PermissionCheckDialog {
             switch (type) {
                 case ACCESSIBILITY -> activity.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 case NOTIFICATION -> openNotification(activity);
-                case OVERLAY -> activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + activity.getPackageName())));
+                case OVERLAY -> openOverlay(activity);
                 case ALL_FILES -> AppUtil.requestAllFilesAccess(activity);
             }
         } catch (Exception e) {
             AppLog.e(RequiredPermissionChecker.LOG_TAG, "跳转授权页失败：" + type, e);
             AppUtil.gotoAppDetailView(activity);
         }
+    }
+
+    // 悬浮窗：优先直达本应用开关页；部分 ROM（如 MIUI）把该页声明为需要系统级权限，普通应用起不来，
+    // 已有 Root/Shizuku 会话时借 shell 身份再试一次，最后才退回悬浮窗总列表
+    private static void openOverlay(Activity activity) {
+        Uri packageUri = Uri.parse("package:" + activity.getPackageName());
+        try {
+            activity.startActivity(new Intent(ACTION_MANAGE_APP_OVERLAY_PERMISSION, packageUri));
+            return;
+        } catch (Exception e) {
+            AppLog.d(RequiredPermissionChecker.LOG_TAG, "直接打开应用专属悬浮窗页失败：" + e.getMessage());
+        }
+        if (startOverlayByShell(activity)) return;
+        activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri));
+    }
+
+    // 借已有的 Root/Shizuku 会话以 shell 身份启动同一页（与 adb shell 同权限）
+    private static boolean startOverlayByShell(Activity activity) {
+        try {
+            ISuperUser superUser = SuperUser.getInstance();
+            if (superUser == null || !superUser.isValid()) return false;
+            String cmd = String.format("am start -a %s -d package:%s",
+                    ACTION_MANAGE_APP_OVERLAY_PERMISSION, activity.getPackageName());
+            CmdResult result = superUser.runCommand(cmd);
+            if (result != null && result.getResult()) return true;
+            AppLog.d(RequiredPermissionChecker.LOG_TAG, "shell 启动应用专属悬浮窗页失败：" + (result == null ? "无返回" : result.getOutput()));
+        } catch (Exception e) {
+            AppLog.e(RequiredPermissionChecker.LOG_TAG, "shell 启动应用专属悬浮窗页异常", e);
+        }
+        return false;
     }
 
     // 33+ 还没授过通知权限时直接弹系统授权框，其余情况打开本应用的通知设置

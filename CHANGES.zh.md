@@ -1546,9 +1546,9 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 - 位置：`utils/permission/RequiredPermissionChecker.java`（检测四项必要权限）、`utils/permission/PermissionCheckResult.java`（状态码 + 逐项状态 + 缺失清单）、`ui/setting/PermissionCheckDialog.java`（弹窗与逐项跳转）、`ui/setting/SettingView.java`、两套 `res/layout/view_setting.xml`、`res/values/strings.xml`。
 - 检测范围只有必要权限：无障碍服务、通知（33+ 另查 `POST_NOTIFICATIONS`，任何版本系统关闭通知也算未授予）、悬浮窗（`canDrawOverlays`）、所有文件访问（`Environment.isExternalStorageManager`）；定位/蓝牙/精确定时等非必要权限不检测。
-- 时机与处理：设置页「权限设置」首行「权限自检」手动触发，非阻断——全部授予只弹 Toast；缺项按「标题：用途」列出，点条目跳对应系统授权页（33+ 通知走运行时授权框），关掉弹窗可继续使用；入口行说明在进页面/回前台时刷新为「4 项必要权限均已授予」或「缺少 N 项必要权限」。
+- 时机与处理：设置页「权限设置」首行「权限自检」手动触发，非阻断——全部授予只弹 Toast；缺项按「标题：用途」列出，点条目跳对应系统授权页（33+ 通知走运行时授权框；悬浮窗优先直达本应用开关页 `MANAGE_APP_OVERLAY_PERMISSION`，该页在部分 ROM 上被声明为需要系统级权限（MIUI 的 `INTERNAL_SYSTEM_WINDOW`），此时借已有 Root/Shizuku 会话以 shell 身份启动，二者都不可用才退回悬浮窗总列表），关掉弹窗可继续使用；入口行说明在进页面/回前台时刷新为「4 项必要权限均已授予」或「缺少 N 项必要权限」。
 - 输出：`PermissionCheckResult` 返回 `CODE_OK`/`CODE_MISSING` 与每项 `STATE_GRANTED`/`STATE_DENIED`；每次手动检测写一条应用日志（如 `code=1 已授予 3/4 缺少：通知权限`）。
 
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 PermissionCheckResultTest 5 项：全授予/缺一项/全缺失/单项状态/空清单）
 
-- 待真机验证：Redmi 23113RKC6C 真机：缺 3 项时弹窗列出通知/悬浮窗/所有文件访问；点通知弹系统授权框，点悬浮窗与文件访问分别打开 OverlaySettingsActivity、AppManageExternalStorageActivity；授予通知后回到设置页，行说明由「缺少 3 项」自动变为「缺少 2 项」
+- 待真机验证：Redmi 23113RKC6C 真机：缺 3 项时弹窗列出通知/悬浮窗/所有文件访问；点通知弹系统授权框；点悬浮窗经 Root shell 直达 AppDrawOverlaySettingsActivity（普通应用启动被 MIUI 以 INTERNAL_SYSTEM_WINDOW 拒绝，intent 携带本应用包名）；授予通知后回到设置页，行说明由「缺少 3 项」自动变为「缺少 2 项」
