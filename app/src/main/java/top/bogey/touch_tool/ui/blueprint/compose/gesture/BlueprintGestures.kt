@@ -46,6 +46,7 @@ suspend fun PointerInputScope.blueprintGestures(
         var blankPending = false
         var targetPinId: String? = null
         var sourcePin: Pin? = null
+        var linkTargetHits = emptyList<HitPin>()
         var lastPosition = down.position
         var total = Offset.Zero
         var longPressHandled = false
@@ -58,6 +59,11 @@ suspend fun PointerInputScope.blueprintGestures(
                 val pin = action?.getPinById(pinHit.pinId)
                 if (pin != null) {
                     sourcePin = pin
+                    // 只保留方向/类型可连的目标，避免扩大的命中区吸到不可连针脚
+                    linkTargetHits = pinHits.filter { hit ->
+                        val target = task.getAction(hit.actionId)?.getPinById(hit.pinId)
+                        target != null && pin.linkAble(target)
+                    }
                     controller.beginLink(pin, pinHit.bounds.center)
                 } else {
                     mode = GestureState.IDLE
@@ -195,7 +201,7 @@ suspend fun PointerInputScope.blueprintGestures(
 
                 GestureState.DRAG_LINK -> {
                     val content = state.camera.screenToContent(change.position)
-                    val hit = CanvasHitTester.hitPin(pinHits, content)
+                    val hit = CanvasHitTester.hitPin(linkTargetHits, content)
                     targetPinId = hit?.pinId
                     controller.updateLink(content, targetPinId)
                 }

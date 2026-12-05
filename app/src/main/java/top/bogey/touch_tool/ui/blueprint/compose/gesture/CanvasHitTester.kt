@@ -22,6 +22,8 @@ data class HitPin(
  * 卡片按绘制顺序返回，命中最上层；针脚按槽位距离取最近。
  */
 object CanvasHitTester {
+    // 与经典 getLinkAblePinView 的 32dp 横向判定宽度对齐；槽点本身只有 18dp
+    private const val PIN_HIT_DP = 32f
 
     fun hitPin(pins: List<HitPin>, point: Offset): HitPin? {
         var best: HitPin? = null
@@ -75,7 +77,8 @@ object CanvasHitTester {
         val result = ArrayList<HitPin>()
         for (action in task.getActions()) {
             if (action == null) continue
-            for (pin in action.getPins()) {
+            // 只给当前展开状态可见的针脚建命中区，避免折叠针脚留下隐形命中点
+            for (pin in CardGeometry.visiblePins(task, action)) {
                 val measured = state.pinSlots[pin.id]
                 val bounds = if (measured != null) {
                     Rect(measured.left, measured.top, measured.right, measured.bottom)
@@ -87,13 +90,18 @@ object CanvasHitTester {
                     rect.offset(pos.x * gridPx, pos.y * gridPx)
                     Rect(rect.left, rect.top, rect.right, rect.bottom)
                 }
+                // 槽点只有 18dp，向四周扩成 32dp 触摸区；重叠时 hitPin 仍按中心取最近
+                val hit = PIN_HIT_DP * density
+                val cx = bounds.center.x
+                val cy = bounds.center.y
+                val touch = Rect(cx - hit / 2f, cy - hit / 2f, cx + hit / 2f, cy + hit / 2f)
                 result.add(
                     HitPin(
                         pinId = pin.id,
                         actionId = action.id,
                         out = pin.isOut,
                         vertical = pin.isVertical,
-                        bounds = bounds,
+                        bounds = touch,
                     )
                 )
             }

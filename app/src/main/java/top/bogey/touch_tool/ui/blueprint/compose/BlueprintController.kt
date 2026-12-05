@@ -658,7 +658,11 @@ class BlueprintController(
 
     fun updateLink(pointerContent: Offset, targetPinId: String?) {
         val preview = state.linkPreview ?: return
-        state.linkPreview = preview.copy(pointerContent = pointerContent, targetPinId = targetPinId)
+        // 命中目标时线头吸附到槽心，手指略偏也能确认连接
+        val snapped = targetPinId?.let { id ->
+            state.pinSlots[id]?.let { Offset(it.centerX(), it.centerY()) }
+        } ?: pointerContent
+        state.linkPreview = preview.copy(pointerContent = snapped, targetPinId = targetPinId)
     }
 
     fun cancelLink() {

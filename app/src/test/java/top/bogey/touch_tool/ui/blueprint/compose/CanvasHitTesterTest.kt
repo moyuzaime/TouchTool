@@ -38,6 +38,16 @@ class CanvasHitTesterTest {
     }
 
     @Test
+    fun hitPinChoosesNearestWhenTouchAreasOverlap() {
+        val pins = listOf(
+            HitPin("p1", "a", false, false, Rect(0f, 0f, 32f, 32f)),
+            HitPin("p2", "a", false, false, Rect(16f, 16f, 48f, 48f)),
+        )
+        assertEquals("p1", CanvasHitTester.hitPin(pins, Offset(18f, 18f))?.pinId)
+        assertEquals("p2", CanvasHitTester.hitPin(pins, Offset(30f, 30f))?.pinId)
+    }
+
+    @Test
     fun marqueeSelectsIntersectingCards() {
         val selected = CanvasHitTester.marqueeSelect(cards, Rect(40f, 40f, 60f, 60f))
         assertEquals(setOf("a", "b"), selected.toSet())

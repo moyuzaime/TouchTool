@@ -1544,6 +1544,7 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 ## 154. Compose 蓝图画布实验页（阶段 0–2）
 
+- 连线命中：槽点视觉仍 18dp，命中区扩成经典口径的 32dp 方块；只给当前展开状态可见的针脚建命中区，重叠按槽心最近；目标按 linkAble 过滤同 owner/同方向/类型不兼容项，命中后预览线头吸附槽心，抬手才建连。
 - 默认编辑入口：主版本 `ENABLE_COMPOSE_BLUEPRINT=true` 且设置开启时，任务列表/搜索/Intent 统一由 BlueprintLauncher 直接进 Compose 画布；关闭设置或 noCompose 变体进经典蓝图。Compose 顶栏「经典编辑器」可切回经典页。
 - 位置：`ui/blueprint/compose/`（ComposeBlueprintView、BlueprintScreen、BlueprintController、BlueprintUiState、ComposeUndoManager、CardGeometry、CanvasHitTester 等）；入口在 `BlueprintView.showTaskMenu()` 的「Compose 画布（实验）」，仅 DEBUG 显示；`nav_main.xml` 新增 `composeBlueprint` destination 与经典页往返 action。
 - 工具链：沿用现有经典页，应用 Kotlin/Compose 编译器插件；AGP 9.4.1 内置 Kotlin 2.4.10，Compose BOM 取 2026.11.01（文档示例 2026.11.00 在 Google Maven 不存在），compileSdkMinor=1 以匹配 Compose 1.13 的 37.1 要求。
@@ -1570,4 +1571,4 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 - 验证：`:app:assembleDebug`、`:app:assembleNoCompose` 与 `:app:testDebugUnitTest` 通过；主版本 BuildConfig 为 true、COMPOSE_BLUEPRINT 默认 true，noCompose 为 false；主 debug 从任务列表点击任务直接进入 Compose 画布，Compose「经典编辑器」进入经典蓝图；noCompose 设置页/菜单无 Compose 入口且任务直接进经典蓝图；两包名/签名/共存方式不变。其余已回归：入口往返、平移/缩放、点选/框选、多选拖、撤销重做、加卡、连线、值编辑、搜索、动态针脚、任务代码、整画布导出、运行中手动卡。
 
-- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、标题区域长按拖动、单条撤销命令、反向让位与整行让位预览逻辑；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口默认显示、主 debug 蓝图菜单显示 Compose 入口；主 debug 从任务列表直接进 Compose，noCompose 直接进经典；任务代码改标题撤销/重做通过；导出整画布分享面板弹出且相机恢复；两包共存、noCompose 无 Compose 入口。长按/让位预览真机手势、成组行、带连线组复制/粘贴与撤销、截图 PNG、搜索选项 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关、位置搜索、TalkBack 仍待回归。
+- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、标题区域长按拖动、单条撤销命令、反向让位与整行让位预览逻辑；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口默认显示、主 debug 蓝图菜单显示 Compose 入口；主 debug 从任务列表直接进 Compose，noCompose 直接进经典；任务代码改标题撤销/重做通过；导出整画布分享面板弹出且相机恢复；两包共存、noCompose 无 Compose 入口。连线 32dp 命中/目标过滤/线头吸附、长按/让位预览真机手势、成组行、带连线组复制/粘贴与撤销、截图 PNG、搜索选项 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关、位置搜索、TalkBack 仍待回归。
