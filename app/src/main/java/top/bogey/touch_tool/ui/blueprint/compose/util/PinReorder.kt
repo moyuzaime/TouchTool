@@ -47,6 +47,15 @@ object PinReorder {
         return pins.subList(start, end + 1).filter(same)
     }
 
+    // 拖动方向上的相邻换位目标；只用于下沉反馈，不改变顺序
+    fun target(pins: List<Pin>, pin: Pin, delta: Int): Pin? {
+        if (delta == 0) return null
+        val group = group(pins, pin)
+        val from = group.indexOf(pin)
+        if (from < 0) return null
+        return group.getOrNull(from + if (delta > 0) 1 else -1)
+    }
+
     fun move(pins: MutableList<Pin>, pin: Pin, delta: Int): Boolean {
         if (!canMove(pins, pin, delta)) return false
         val siblings = pins.filter {

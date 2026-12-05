@@ -372,16 +372,23 @@ class BlueprintController(
         return added.size
     }
 
-    // 长按进入针脚拖动：记录同一连续组的其它针脚，供下沉动画使用
+    // 长按进入针脚拖动；下沉目标在第一次移动后确定
     fun startPinDrag(action: Action, pin: Pin) {
         state.draggingPinId = pin.id
-        state.draggingPinGroup = PinReorder.group(action.getPins(), pin).map { it.id }.toSet()
+        state.draggingSinkPinId = null
+    }
+
+    // 只让拖动方向上的相邻针脚下沉，避免整组针脚同时动
+    fun updatePinDragTarget(action: Action, pin: Pin, offset: Float, rowHeightPx: Float) {
+        if (state.draggingPinId != pin.id) return
+        val target = PinReorder.target(action.getPins(), pin, if (offset > 0f) 1 else -1)
+        state.draggingSinkPinId = target?.id
     }
 
     fun stopPinDrag(pin: Pin) {
         if (state.draggingPinId != pin.id) return
         state.draggingPinId = null
-        state.draggingPinGroup = emptySet()
+        state.draggingSinkPinId = null
     }
 
     // 动态针脚上移/下移一位；整份顺序与连线由命令恢复

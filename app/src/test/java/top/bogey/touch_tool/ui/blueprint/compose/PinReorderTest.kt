@@ -69,6 +69,18 @@ class PinReorderTest {
     }
 
     @Test
+    fun targetIsOnlyTheAdjacentPinInDragDirection() {
+        val a = pin(true)
+        val b = pin(true)
+        val c = pin(true)
+        val pins = listOf(a, b, c)
+        assertEquals(a, PinReorder.target(pins, b, -1))
+        assertEquals(c, PinReorder.target(pins, b, 1))
+        assertEquals(null, PinReorder.target(pins, a, -1))
+        assertEquals(null, PinReorder.target(pins, c, 1))
+    }
+
+    @Test
     fun ignoresDifferentDirectionOrNonDynamicPins() {
         val a = pin(true, out = false)
         val b = pin(true, out = true)

@@ -339,10 +339,8 @@ private fun ValuePinRow(
     val density = LocalDensity.current
     val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
     val haptic = LocalHapticFeedback.current
-    // 只有同一连续可换位组内的其它动态针脚下沉；拖动的针脚自己不沉
-    val sinking = state.draggingPinId != null &&
-        state.draggingPinId != pin.id &&
-        pin.id in state.draggingPinGroup
+    // 只有当前拖动方向上的相邻换位目标下沉；拖动的针脚自己不沉
+    val sinking = state.draggingSinkPinId == pin.id
     val sinkDp by animateFloatAsState(
         targetValue = if (sinking) 3f else 0f,
         animationSpec = tween(
@@ -435,6 +433,9 @@ private fun ValuePinRow(
                                         val dy = change.positionChange().y
                                         change.consume()
                                         dragOffset += dy
+                                        action?.let {
+                                            controller.updatePinDragTarget(it, pin, dragOffset, rowHeightPx)
+                                        }
                                     }
                                 }
                             } finally {
