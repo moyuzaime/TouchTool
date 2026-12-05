@@ -60,7 +60,7 @@
 - 无障碍：卡片不合并子节点，保留 `contentDescription="卡片：标题"`、`traversalIndex=y*10000+x`、`isTraversalGroup` 与展开/锁定/复制/删除 `customActions`；每个槽点是独立节点，描述「输入/输出针脚 名称，值，已连接/未连接」，已连接时提供「断开连接」动作；画布 Grid/Link/Overlay 三层 `clearAndSetSemantics {}`；搜索计数 `liveRegion=Polite`。
 - 顶栏自适应（首版）：按 `screenWidthDp` 分档，<420dp 用 36dp（411dp 上标题可完整显示）、≥420dp 用 40dp、<360dp 把撤销/重做移到第二行；搜索模式仍单行，搜索面板从顶栏下方展开。
 - 动态针脚（部分）：`PinAdd` 的「＋ 添加针脚」按模板复制新针脚插到 `PinAdd` 前；动态值针脚行有「≡」菜单（上移/下移/删除），`PinReorder` 按同方位动态针脚相邻且中间无默认针脚判断，越界/跨默认针脚时菜单项禁用；`PinListChangeCommand` 存整份顺序与连线快照，撤销/重做整体回写。长按拖动排序尚未实现。
-- 复制组：复制选中卡时按 (动作下标, 针脚下标) 记录组内连线，粘贴先把副本全部入任务，再在副本上 `mutualAddLink` 重建；外部连线仍不复制，跨任务语义未做。
+- 复制组：`ClipboardLinks` 收集选中组内部连线（按源针脚 id 去重，返回动作下标/针脚下标），粘贴先把副本全部入任务，再按同样下标 `mutualAddLink` 重建；外部连线仍不复制，跨任务语义未做。
 - 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）与单行字符串（NORMAL/SINGLE_LINE/AUTO_PIN）改为卡片内 `BasicTextField`，IME Done/失焦提交，数字非法输入保持旧值；点画布卡片或空白会经根手势 `focusManager.clearFocus()` 提交并收起键盘（输入框自身消费 down，不受影响）。日期/时间/周期、NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍用 Dialog 或只读摘要。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
 - 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
@@ -136,7 +136,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 动态针脚排序菜单：文本拼接卡单条动态针脚时「≡」菜单打开正常，上移/下移按 `canMoveDynamicPin` 判断；单条动态针脚两端均不可移动，界面表现为禁用。两条动态针脚的换位尚无真机证据。
 - 运行态高亮：临时启用 DEBUG 无障碍服务后，LinkTest 运行按钮启动的延时卡把手动执行卡拉出 3dp 绿边，800ms 截图可见；任务很快结束，未截到 onExecute 卡单独高亮。
 - 任务代码：更多菜单打开经典「任务代码」编辑器，整任务 JSON 正常显示；关闭返回 Compose 页面，进程存活；原样保存后页面重载、撤销变灰（无差异不记命令）；改文本后的撤销/重做与「卡片代码」选择器待回归。
-- 复制组：组内连线记录与粘贴重建已接，构建通过；带连线的选中组复制/粘贴尚未真机验证。
+- 复制组：`ClipboardLinks` 收集逻辑有 `ClipboardLinksTest`（内部连线一次、外部连线忽略、同卡内下标映射）；带连线的选中组复制/粘贴尚未真机验证。
 - 截图导出：更多菜单「导出截图」后系统分享面板正常弹出；关闭分享后相机恢复到导出前位置/缩放（整画布适配生效）；未检查分享出的 PNG 具体内容。
 - 字符串内联：文本拼接卡值 A → 内联输入 B（光标在 A 前，得到 BA）→ IME Done 提交 → 撤销恢复 A；
 - 点空白提交：值 A → 内联输入 C → 点手动执行卡标题 → 字段收起、值变 CA → 撤销恢复 A。
@@ -148,7 +148,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 双指缩放、双击缩放/适配（方案 §5.6，未实现）；
 - 边缘自动滚动已实现（方向系数有单测），但 adb 注入的"长按后拖到边缘并保持"会被系统/手势识别成卡片菜单，需人工手势回归；
 - 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
-- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚 UI 换位、动态执行针脚删除、多行字符串内联、搜索拼音/位置选项、搜索选项 UI 点按、任务代码改文本后的撤销/重做、带连线组的复制/粘贴；
+- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚 UI 换位、动态执行针脚删除、多行字符串内联、搜索拼音/位置选项、搜索选项 UI 点按、任务代码改文本后的撤销/重做、带连线组的复制/粘贴与撤销；
 - 100/300 卡性能、首帧、内存、TalkBack 实际播报/自定义动作、字体缩放、IME（阶段 1–3 指标）；
 - 搜索选项/分组/高亮全部结果（阶段 4）、截图导出、任务代码入口（阶段 4）。
 

@@ -28,6 +28,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyKind
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsCommand
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import top.bogey.touch_tool.ui.blueprint.compose.util.ClipboardLinks
 import top.bogey.touch_tool.ui.blueprint.compose.util.PinReorder
 import top.bogey.touch_tool.ui.blueprint.compose.util.SearchMatcher
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
@@ -285,25 +286,11 @@ class BlueprintController(
         val t = task ?: return 0
         val selected = t.getActions().filter { it.id in state.selection }
         if (selected.isEmpty()) return 0
-        val pinIndex = HashMap<String, Pair<Int, Int>>()
-        selected.forEachIndexed { actionIndex, action ->
-            action.getPins().forEachIndexed { pinIndexInAction, pin ->
-                pinIndex[pin.id] = actionIndex to pinIndexInAction
-            }
-        }
-        val links = ArrayList<Pair<Pair<Int, Int>, Pair<Int, Int>>>()
-        selected.forEachIndexed { actionIndex, action ->
-            action.getPins().forEachIndexed { pinIndexInAction, pin ->
-                for (linkedId in pin.getLinks().keys) {
-                    val target = pinIndex[linkedId] ?: continue
-                    // 两端都存会重复，按源针脚 id 排序只记一次
-                    if (pin.id > linkedId) continue
-                    links.add((actionIndex to pinIndexInAction) to target)
-                }
-            }
-        }
+        val links = ClipboardLinks.collect(selected.map { it.getPins() })
         clipboard = selected.map { it.newCopy() }
-        clipboardLinks = links
+        clipboardLinks = links.map { (from, to) ->
+            (from.actionIndex to from.pinIndex) to (to.actionIndex to to.pinIndex)
+        }
         clipboardSize = clipboard.size
         return clipboardSize
     }
