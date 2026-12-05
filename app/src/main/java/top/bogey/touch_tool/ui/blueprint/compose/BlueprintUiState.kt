@@ -64,6 +64,7 @@ data class SearchState(
     val caseSensitive: Boolean = false,
     val regex: Boolean = false,
     val pinyin: Boolean = false,
+    val position: Boolean = false,
     val hits: List<SearchHit> = emptyList(),
     val index: Int = 0,
     // 结果面板是否展开；点结果/上一个/下一个后收起，避免挡住刚居中的卡片

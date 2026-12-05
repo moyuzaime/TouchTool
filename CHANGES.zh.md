@@ -1560,7 +1560,7 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 稳定性：卡片可见集合只读估算尺寸，测量回调写 cardSizes 不再让卡片在 measure 期间进出组合；30 卡 LinkTest 的 LayoutNode should be attached 崩溃已做规避，仍需干净环境回归。
 - 数字内联：Integer/Float/Double/Long 在卡片内用 BasicTextField 编辑，IME Done/失焦提交，非法输入保持旧值并可撤销；日期/时间/周期与字符串仍走 Dialog。
 - 设置开关：设置页「蓝图设置 → Compose 画布入口」写 COMPOSE_BLUEPRINT，默认 false；蓝图菜单入口在 DEBUG 始终显示，release 由开关决定；竖屏/横屏两套设置布局同名 composeBlueprintSwitch。
-- 搜索过滤/分组/选项：全部/卡片/针脚 FilterChip、按卡片分组、Aa 大小写、.* 正则、拼 拼音（AppUtil.isStringContainsWithPinyin，正则下不叠拼音）。
+- 搜索过滤/分组/选项：全部/卡片/针脚 FilterChip、按卡片分组、Aa 大小写、.* 正则、拼 拼音、位 位置（匹配 x,y 网格坐标）；SearchMatcher 统一字面量/正则匹配与首个高亮范围。
 - 运行态：ITaskListener.onStart/onExecute/onFinish 标记手动卡与当前执行卡，命中卡片画 3dp 绿边、标题旁绿色「运行中」、语义追加「运行中」；不显示进度百分比。
 - 任务代码：更多菜单复用经典 TaskCodeDialog；打开前 dump、应用后刷新标题/重载并清旧撤销，前后有差异记 TaskCodeApplyCommand（撤销/重做再 apply，已真机改标题验证）；卡片代码选择器/转自定义任务未接。
 - 字符串内联：NORMAL/SINGLE_LINE/AUTO_PIN 单行字符串用卡片内 BasicTextField，IME Done/失焦提交；多行 NODE_PATH_TEXT/FILE_CONTENT 与专用 Picker 仍走 Dialog/摘要。
@@ -1569,4 +1569,4 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 
 - 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll/PinReorder/SearchMatcher/ClipboardLinks 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、点画布空白提交内联编辑、运行中手动卡绿边/「运行中」、411dp 标题完整显示、设置页 Compose 入口开关开/关、单条动态针脚排序菜单、两条动态针脚交换、任务代码改标题保存/撤销/重做、导出整画布后分享面板弹出且相机恢复；uiautomator 验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。
 
-- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、单条排序菜单与两条交换；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口开关切 true/false；任务代码用「标题」改 CComposeTes 保存后标题即时刷新，撤销回 ComposeTest、重做回 CComposeTes；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。长按手柄拖动、带连线组复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.*/拼 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关显隐、位置搜索、TalkBack/双指缩放仍待回归。
+- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销、单条排序菜单与两条交换；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边与「运行中」；设置页 Compose 入口开关切 true/false；任务代码用「标题」改 CComposeTes 保存后标题即时刷新，撤销回 ComposeTest、重做回 CComposeTes；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。长按手柄拖动、带连线组复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.*/拼/位 UI 点按、卡片代码选择器、onExecute 卡绿边、30 卡 LayoutNode、release 开关显隐、TalkBack/双指缩放仍待回归。

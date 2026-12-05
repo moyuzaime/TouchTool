@@ -442,6 +442,11 @@ class BlueprintController(
         refreshSearchHits()
     }
 
+    fun toggleSearchPosition() {
+        state.search = state.search.copy(position = !state.search.position)
+        refreshSearchHits()
+    }
+
     private fun matchesSearch(text: String, query: String): Boolean {
         val search = state.search
         if (SearchMatcher.matches(text, query, search.caseSensitive, search.regex)) return true
@@ -502,10 +507,17 @@ class BlueprintController(
             if (action == null) continue
             val actionTitle = action.title.orEmpty()
             val desc = action.description.orEmpty()
+            val posText = "${action.pos.x},${action.pos.y}"
+            val posMatch = state.search.position && matchesSearch(posText, q)
             if (kind != SearchKind.PIN &&
-                (matchesSearch(actionTitle, q) || matchesSearch(desc, q))
+                (matchesSearch(actionTitle, q) || matchesSearch(desc, q) || posMatch)
             ) {
-                result.add(SearchHit(action.id, null, actionTitle, desc))
+                result.add(
+                    SearchHit(
+                        action.id, null, actionTitle,
+                        if (posMatch) "位置 $posText" else desc,
+                    ),
+                )
             }
             if (kind != SearchKind.CARD) {
                 for (pin in action.getPins()) {

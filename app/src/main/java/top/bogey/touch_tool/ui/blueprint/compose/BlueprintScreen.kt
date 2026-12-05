@@ -803,6 +803,11 @@ private fun SearchResultsPanel(
                     onClick = { controller.toggleSearchPinyin() },
                     label = { Text("拼") },
                 )
+                FilterChip(
+                    selected = search.position,
+                    onClick = { controller.toggleSearchPosition() },
+                    label = { Text("位") },
+                )
             }
             if (search.hits.isEmpty()) {
                 Text(
