@@ -482,7 +482,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="?attr/defaultOffset"
                     android:layout_marginTop="?attr/defaultOffset"
-                    app:rowCorner="bottom"
+                    app:rowCorner="middle"
                     app:collapsible="true"
                     app:description="@string/blueprint_setting_arrange_card_offset_desc"
                     app:icon="@drawable/icon_straighten"
@@ -490,6 +490,17 @@
                     app:min="1"
                     app:title="@string/blueprint_setting_arrange_card_offset"
                     app:value="1" />
+
+                <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+                    android:id="@+id/composeBlueprintSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="?attr/defaultOffset"
+                    android:layout_marginTop="?attr/defaultOffset"
+                    app:rowCorner="bottom"
+                    app:description="@string/blueprint_setting_compose_entry_desc"
+                    app:icon="@drawable/icon_visibility"
+                    app:title="@string/blueprint_setting_compose_entry" />
             </LinearLayout>
 
             <Space

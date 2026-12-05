@@ -291,7 +291,8 @@ public class BlueprintView extends Fragment {
         PopupBlueprintMenuBinding menu = PopupBlueprintMenuBinding.inflate(getLayoutInflater());
 
         // Compose 画布实验入口：阶段 0–3 只在 DEBUG 显示（方案 §4.3）
-        menu.rowComposeCanvas.setVisibility(BuildConfig.DEBUG ? View.VISIBLE : View.GONE);
+        menu.rowComposeCanvas.setVisibility(
+                BuildConfig.DEBUG || SettingSaver.COMPOSE_BLUEPRINT.get() ? View.VISIBLE : View.GONE);
         menu.rowComposeCanvas.setOnClickListener(v -> {
             dismissPopup(menu.getRoot());
             Bundle bundle = new Bundle();

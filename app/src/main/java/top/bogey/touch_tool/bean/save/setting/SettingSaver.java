@@ -110,6 +110,8 @@ public class SettingSaver {
     public final static SettingSave<Integer> BLUEPRINT_CARD_EXPAND_STATE = new SettingSave<>(SettingKeys.BLUEPRINT_CARD_EXPAND_STATE);
     /// 蓝图卡片整理时默认间距
     public final static SettingSave<Integer> BLUEPRINT_CARD_ARRANGE_PADDING = new SettingSave<>(SettingKeys.BLUEPRINT_CARD_ARRANGE_PADDING);
+
+    public final static SettingSave<Boolean> COMPOSE_BLUEPRINT = new SettingSave<>(SettingKeys.COMPOSE_BLUEPRINT);
     /// 蓝图搜索带拼音
     public final static SettingSave<Boolean> BLUEPRINT_SEARCH_WITH_PINYIN = new SettingSave<>(SettingKeys.BLUEPRINT_SEARCH_WITH_PINYIN);
     /// 蓝图搜索带位置

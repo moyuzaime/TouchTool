@@ -112,6 +112,9 @@ public class SettingKeys {
     /// 蓝图卡片搜索展开状态
     public final static SettingDef<Boolean> BLUEPRINT_CARD_SEARCH_EXPAND = new SettingDef<>("BLUEPRINT_CARD_SEARCH_EXPAND", "蓝图", false, 0);
 
+    /// 是否在蓝图菜单显示 Compose 画布入口（DEBUG 构建始终显示）
+    public final static SettingDef<Boolean> COMPOSE_BLUEPRINT = new SettingDef<>("COMPOSE_BLUEPRINT", "蓝图", false, R.string.blueprint_setting_compose_entry);
+
     /// 蓝图卡片默认展开状态
     public final static SettingDef<Integer> BLUEPRINT_CARD_EXPAND_STATE = new SettingDef<>("BLUEPRINT_CARD_EXPAND_STATE", "蓝图", 2, R.string.blueprint_setting_card_default);
 

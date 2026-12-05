@@ -652,6 +652,11 @@ public class SettingView extends Fragment {
         binding.arrangeCardOffset.setSliderOnChangeListener((slider, value, fromUser) -> SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.set((int) value));
         binding.arrangeCardOffset.setValue(SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.get());
 
+        // Compose 画布入口（DEBUG 构建不看开关也显示）
+        binding.composeBlueprintSwitch.setChecked(SettingSaver.COMPOSE_BLUEPRINT.get());
+        binding.composeBlueprintSwitch.setOnSwitchClickListener(v ->
+                SettingSaver.COMPOSE_BLUEPRINT.set(binding.composeBlueprintSwitch.isChecked()));
+
 
         // 手动执行悬浮窗
         binding.manualPlaySetting.setOnClickListener(v -> {

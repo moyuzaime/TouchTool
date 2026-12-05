@@ -494,6 +494,8 @@
 
     <string name="blueprint_setting_arrange_card_offset">卡片间距</string>
     <string name="blueprint_setting_arrange_card_offset_desc">整理卡片时，卡片之间的间距</string>
+    <string name="blueprint_setting_compose_entry">Compose 画布入口</string>
+    <string name="blueprint_setting_compose_entry_desc">在蓝图菜单显示 Compose 画布入口（实验功能）</string>
 
     <!-- 设置-偏好设置 -->
     <string name="preference_setting">偏好设置</string>
