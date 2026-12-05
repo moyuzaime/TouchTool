@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -143,6 +144,7 @@ fun BlueprintScreen(
         }
     }
     val gridColor = MaterialTheme.colorScheme.primary
+    val focusManager = LocalFocusManager.current
     val task = controller.task
     // 只截画布内容（网格/连线/卡片/覆盖层），不含顶栏与搜索面板
     val exportLayer = rememberGraphicsLayer()
@@ -154,7 +156,9 @@ fun BlueprintScreen(
             .background(MaterialTheme.colorScheme.surface)
             .onSizeChanged { state.viewport = it }
             .pointerInput(controller, gridPx) {
-                blueprintGestures(state, controller, gridPx, density.density)
+                blueprintGestures(state, controller, gridPx, density.density) {
+                    focusManager.clearFocus()
+                }
             },
     ) {
         Box(
@@ -849,11 +853,21 @@ private fun runTask(context: android.content.Context, task: Task, state: Bluepri
     if (manual != null) {
         // onStart/onFinish 只按本次 runnable 回调；启动被拒时不会亮起
         service.runTask(task, manual, object : ITaskListener {
+            private var currentActionId: String? = null
+
             override fun onStart(runnable: TaskRunnable) {
                 state.running[manual.id] = true
             }
 
+            override fun onExecute(runnable: TaskRunnable, action: Action, progress: Int) {
+                if (action.id == currentActionId) return
+                currentActionId?.let { state.running.remove(it) }
+                if (action.id != manual.id) state.running[action.id] = true
+                currentActionId = action.id
+            }
+
             override fun onFinish(runnable: TaskRunnable) {
+                currentActionId?.let { state.running.remove(it) }
                 state.running.remove(manual.id)
             }
         })

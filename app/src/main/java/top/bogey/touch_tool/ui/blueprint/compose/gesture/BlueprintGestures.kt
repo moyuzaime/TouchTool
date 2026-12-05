@@ -22,6 +22,7 @@ suspend fun PointerInputScope.blueprintGestures(
     controller: BlueprintController,
     gridPx: Float,
     density: Float,
+    onTap: () -> Unit = {},
 ) {
     awaitEachGesture {
         // 上个手势可能被对话框/窗口切换打断，先清掉残留中间态，避免虚框卡在画布上
@@ -29,8 +30,9 @@ suspend fun PointerInputScope.blueprintGestures(
         if (state.linkPreview != null) controller.cancelLink()
         state.marquee = null
         state.pointerScreen = null
-
         val down = awaitFirstDown(requireUnconsumed = true)
+        // 点画布（卡片/空白）时收起内联编辑焦点；点输入框自身会先消费 down，不会走到这里
+        onTap()
         state.pointerScreen = down.position
         val task = controller.task ?: return@awaitEachGesture
         val downContent = state.camera.screenToContent(down.position)

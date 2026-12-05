@@ -1561,10 +1561,11 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 数字内联：Integer/Float/Double/Long 在卡片内用 BasicTextField 编辑，IME Done/失焦提交，非法输入保持旧值并可撤销；日期/时间/周期与字符串仍走 Dialog。
 - 设置开关：设置页「蓝图设置 → Compose 画布入口」写 COMPOSE_BLUEPRINT，默认 false；蓝图菜单入口在 DEBUG 始终显示，release 由开关决定；竖屏/横屏两套设置布局同名 composeBlueprintSwitch。
 - 搜索过滤/分组：结果面板顶部「全部/卡片/针脚」FilterChip，按卡片标题分组；查询非空时 0 条也保留面板并显示「无结果」，避免过滤到 0 后无法切回。
-- 运行态：顶栏运行按钮用 ITaskListener.onStart/onFinish 标记当前 ManualStartAction，卡片画 3dp 绿边；启动被拒/非手动触发不亮，只表示手动卡运行中，不表示执行进度。
+- 运行态：顶栏运行按钮经 ITaskListener.onStart/onExecute/onFinish 标记手动卡与当前执行卡，state.running 命中的卡画 3dp 绿边；不显示执行进度。
 - 任务代码：顶栏更多菜单加「任务代码」「卡片代码」，复用经典 TaskCodeDialog；应用后清场景缓存/选中/搜索并清空撤销，旧命令失效；「转自定义任务」未接。
 - 字符串内联：NORMAL/SINGLE_LINE/AUTO_PIN 单行字符串用卡片内 BasicTextField，IME Done/失焦提交；多行 NODE_PATH_TEXT/FILE_CONTENT 与专用 Picker 仍走 Dialog/摘要。
+- 内联编辑：数字与单行字符串用 BasicTextField，IME Done/失焦提交；点画布卡片/空白经根手势清焦点并提交，输入框自身不触发。
 
-- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、411dp 标题完整显示、设置页 Compose 入口开关开/关、单条动态针脚排序菜单、任务代码编辑器打开/关闭、导出截图系统分享面板弹出；uiautomator 已验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。
+- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、点画布空白提交内联编辑、411dp 标题完整显示、设置页 Compose 入口开关开/关、单条动态针脚排序菜单、任务代码编辑器打开/保存后重载、导出截图系统分享面板弹出；uiautomator 已验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。
 
-- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A；设置页 Compose 入口开关切 true/false；更多菜单「任务代码」打开整任务 JSON；「导出截图」弹出系统分享面板。截图 PNG 内容/尺寸、任务代码 apply 重载、运行态绿边、两条动态针脚换位、长按拖动、30 卡 LayoutNode、release 开关显隐、搜索大小写/正则/拼音、TalkBack/双指缩放仍待回归。
+- 待真机验证：LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；设置页 Compose 入口开关切 true/false；任务代码 JSON 打开、原样保存后返回 Compose 且撤销变灰；导出截图弹出系统分享面板。运行态绿边、截图 PNG 内容/尺寸、任务代码 apply 撤销、两条动态针脚换位、长按拖动、30 卡 LayoutNode、release 开关显隐、搜索大小写/正则/拼音、TalkBack/双指缩放仍待回归。
