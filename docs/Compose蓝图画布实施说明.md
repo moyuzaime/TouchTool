@@ -97,7 +97,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 15. **[待补充：顶栏自适应]** 已做首版：≥400dp 40dp 图标、360–399dp 36dp、<360dp 撤销/重做第二行；经典页 <320dp 的辅助工具/更多菜单降级、搜索时隐藏可选按钮等细节尚未完全对齐，411dp 标题显示需真机确认。
 16. **[待补充：TalkBack 验收细节]** 方案 §5.8 要求 TalkBack/Switch Access，但本机未做实际播报走查；自定义动作「连接针脚」未提供（无障碍无法拖线），仅提供已连接时的「断开连接」。针脚语义里的运行态/搜索高亮态尚未播报。
 17. **[待补充：动态针脚排序]** 方案 §5.3/AGENTS 要求长按拖动排序，当前只做增/删；`PinAdd` 成组添加时同组行、默认针脚不可拖等规则尚未在 Compose 实现，排序待补。
-18. **[待补充：崩溃复现]** `LayoutNode should be attached to an owner` 在 30 卡 LinkTest 上出现过两次；已把可见集合改为估算尺寸（测量回调不再改变可见集合），构建后进程短暂存活，但页面级复现被系统文件选择器/支付宝前台打断，需继续用干净环境回归。
+18. **[待补充：崩溃复现]** 30 卡 LinkTest 出现过两类崩溃：08:07/08:10 的 `NullPointerException: isBlank` 已定位为 `PinSlot` 语义里 `PinValueArea/PinAdd.toString()` 可能返回 null，已改 `orEmpty()`；08:02/08:05 的 `LayoutNode should be attached to an owner` 与可见集合仍可能相关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，但页面级复现仍被系统文件选择器/支付宝前台打断，需继续用干净环境回归。
 
 ## 4. 真机验证与待回归
 

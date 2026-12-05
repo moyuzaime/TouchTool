@@ -415,7 +415,7 @@ private fun PinSlot(
                 val valueText = when (val value = pin.pinValue()) {
                     null -> "无值"
                     is PinExecute -> "执行"
-                    else -> value.toString().takeIf {
+                    else -> value.toString().orEmpty().takeIf {
                         it.isNotBlank() && !it.contains('@') && !it.startsWith("top.bogey")
                     } ?: "无值"
                 }
@@ -434,6 +434,9 @@ private fun PinSlot(
                 val actionId = pin.ownerId ?: return@onGloballyPositioned
                 if (state.drag?.actionIds?.contains(actionId) == true) return@onGloballyPositioned
                 val card = cardCoordinates ?: return@onGloballyPositioned
+                // 页面退出/卡片移除时 callback 可能晚到，detached 节点上算 boundingBox 会触发
+                // "LayoutNode should be attached to an owner"，先判 attach
+                if (!card.isAttached || !coords.isAttached) return@onGloballyPositioned
                 // 槽位相对卡片的布局框（不含相机/绘制变换），再换算到内容坐标
                 val relative = card.localBoundingBoxOf(coords, clipBounds = false)
                 val left = baseX + relative.left
