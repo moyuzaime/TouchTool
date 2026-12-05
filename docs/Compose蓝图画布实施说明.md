@@ -1,8 +1,9 @@
 # Compose 蓝图画布实施说明
 
 > 对应方案：[Compose蓝图画布方案.md](Compose蓝图画布方案.md)
-> 实施范围：按约定落到**阶段 0–2 的常用功能**；经典 `BlueprintView` 保留不动。
+> 实施范围：阶段 2 起步，已推进到**阶段 3 大部分 + 阶段 4 部分**；经典 `BlueprintView` 保留不动。
 > 签名：按用户要求新建 APK 签名密钥，`debug`/`release` 都使用该密钥构建。
+> 完成度与未完成项见文末「阶段完成度」，未完成处均标 `[待补充]`，不宣称阶段 4 全量对齐。
 
 ## 1. 已完成范围
 
@@ -13,8 +14,8 @@
 - `app/build.gradle.kts`：`buildFeatures.compose = true`、Compose 依赖、`compileSdkMinor = 1`；新增 `newSigning` signingConfig，`debug`/`release` 共用。
 - `BuildConfig` 重新开启（`buildFeatures.buildConfig = true`），用于阶段 0–3 的 DEBUG 菜单入口。
 - `nav_main.xml`：新增 `composeBlueprint` destination（`taskId` 参数）、`action_blueprint_to_compose` 与 `action_compose_to_blueprint`。
-- `popup_blueprint_menu.xml` + `BlueprintView.showTaskMenu()`：新增「Compose 画布（实验）」，仅在 `BuildConfig.DEBUG` 显示；Release 隐藏。
-- `strings.xml`：`compose_blueprint_canvas`。
+- `popup_blueprint_menu.xml` + `BlueprintView.showTaskMenu()`：新增「Compose 画布（实验）」；`BuildConfig.DEBUG` 或设置 `COMPOSE_BLUEPRINT` 开启时显示，Release 默认隐藏。
+- `strings.xml`：`compose_blueprint_canvas`、设置项 `blueprint_setting_compose_entry*`。
 
 ### 1.2 代码结构（`ui/blueprint/compose/`）
 
@@ -156,5 +157,15 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 ## 5. 后续建议
 
 1. 给新增卡片做级联偏移，避免多次加卡完全重叠（当前 `addActionAtViewportCenter` 已按估算尺寸居中，但连续添加仍会重叠）；重叠时连线会被卡片遮挡。
-2. 阶段 3 前先补卡片宽度上限与窄屏降级、边缘自动滚动、框选/长按菜单与值编辑回归矩阵。
-3. 阶段 4 再处理搜索/截图/任务代码/设置开关/顶栏自适应，并评估 R8 与 APK 体积。
+2. 动态针脚把「手柄长按拖动」扩展为方案要求的整行长按拖动，并补成组行/自动滚动；真机拖动需要稳定的长按+移动注入方式。
+3. 阶段 4 剩余：全部卡片类专用布局、带连线组复制/粘贴真机、`onExecute` 当前卡高亮、截图 PNG 校验、IME/缩放矩阵、TalkBack 实际播报、30 卡稳定性、release R8/APK 预算。
+
+## 6. 阶段完成度
+
+| 阶段 | 状态 | 已落地 | 主要缺口 |
+|---|---|---|---|
+| 阶段 0–2 | 完成 | 新签名、Compose 依赖/入口、相机、网格/连线/卡片/覆盖层、点选/框选/多选拖、加删卡、复制粘贴、撤销重做、值编辑、搜索/高亮/定位、semantics | 无（回归项见 §4） |
+| 阶段 3 | 大部分 | 搜索、数字/单行字符串/下拉内联、点空白提交、卡片/针脚语义、动态针脚增删/菜单排序/手柄拖动（未真机）、动态针脚换位单测 | 整行长按拖动、成组行、IME/字体缩放矩阵、TalkBack 实际播报、动态执行针脚删除回归 |
+| 阶段 4 | 部分 | 全部卡片走通用渲染、动态针脚增删/排序菜单、搜索选项/分组/复制组内部连线、整画布截图、手动卡运行态/「运行中」、顶栏首版、设置开关、任务代码/卡片代码入口与可撤销 apply、文档 | 卡片类专用布局、长按拖动完整、组复制真机、`onExecute` 卡高亮、截图 PNG 校验、release 开关验证、30 卡稳定性 |
+
+> 结论：阶段 3 未全部完成、阶段 4 未全量对齐；当前是可用的实验画布，不能按「阶段 4 完成」验收。
