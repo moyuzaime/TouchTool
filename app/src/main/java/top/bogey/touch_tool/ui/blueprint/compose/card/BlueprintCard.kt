@@ -142,7 +142,7 @@ fun BlueprintCard(
             .onSizeChanged { state.updateCardSize(action.id, it) }
             // 不合并子节点：针脚/值控件需要独立可访问（方案 §5.8）
             .semantics {
-                contentDescription = "卡片：${action.title.orEmpty()}"
+                contentDescription = "卡片：${action.title.orEmpty()}" + if (running) "，运行中" else ""
                 traversalIndex = (action.pos.y * 10000 + action.pos.x).toFloat()
                 isTraversalGroup = true
                 customActions = listOf(
@@ -197,6 +197,14 @@ fun BlueprintCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (running) {
+                    Text(
+                        text = "运行中",
+                        color = Color(0xFF2E7D32),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
                 CardIconButton(expandIcon, "展开") { controller.cycleExpand(action) }
             }
 
