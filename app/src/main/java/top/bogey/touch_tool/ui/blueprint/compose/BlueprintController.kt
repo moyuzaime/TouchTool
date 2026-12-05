@@ -84,6 +84,20 @@ class BlueprintController(
         task?.save()
     }
 
+    // 任务代码/卡片代码应用后整树已替换：清场景缓存、选中与搜索，旧撤销命令失效
+    fun onTaskCodeApplied() {
+        val t = task ?: return
+        t.save()
+        state.selection = emptySet()
+        state.cardMenuActionId = null
+        state.pinMenuKey = null
+        state.search = SearchState()
+        state.clearLayout()
+        state.syncPositions(t)
+        undo.clear()
+        state.revision++
+    }
+
     fun bump(save: Boolean) {
         state.revision++
         if (save) task?.save()

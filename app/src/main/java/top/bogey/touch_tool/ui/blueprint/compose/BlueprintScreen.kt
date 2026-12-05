@@ -85,6 +85,7 @@ import top.bogey.touch_tool.bean.task.Task
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.GridLayer
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.LinkLayer
+import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog
 import top.bogey.touch_tool.ui.blueprint.compose.canvas.OverlayLayer
 import top.bogey.touch_tool.ui.blueprint.compose.card.BlueprintCard
 import top.bogey.touch_tool.ui.blueprint.compose.card.LocalBlueprintController
@@ -492,6 +493,34 @@ private fun BlueprintTopBar(
                         moreMenu = false
                         controller.save()
                         onClassicEditor()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("任务代码") },
+                    enabled = task != null,
+                    onClick = {
+                        moreMenu = false
+                        controller.save()
+                        task?.let {
+                            TaskCodeDialog.show(context, it) {
+                                controller.onTaskCodeApplied()
+                                Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("卡片代码") },
+                    enabled = task != null,
+                    onClick = {
+                        moreMenu = false
+                        controller.save()
+                        task?.let {
+                            TaskCodeDialog.showCardPicker(context, it) {
+                                controller.onTaskCodeApplied()
+                                Toast.makeText(context, R.string.task_code_applied, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     },
                 )
                 DropdownMenuItem(
