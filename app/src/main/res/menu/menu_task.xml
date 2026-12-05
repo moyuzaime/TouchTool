@@ -5,11 +5,7 @@
     <item
         android:id="@+id/cleanSearch"
         android:icon="@drawable/menu_clean"
-        android:title="@string/task_import"
+        android:title="@string/task_search_clean"
         app:showAsAction="ifRoom" />
 
-    <item
-        android:id="@+id/makeShortcut"
-        android:title="@string/make_shortcut"
-        app:showAsAction="never" />
 </menu>

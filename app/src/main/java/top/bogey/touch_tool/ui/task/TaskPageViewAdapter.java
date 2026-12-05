@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskPageBinding;
@@ -90,24 +91,47 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
 
     public class ViewHolder extends RecyclerView.ViewHolder {
         private final TaskPageItemRecyclerViewAdapter adapter;
+        private final ViewTaskPageBinding binding;
         private final View root;
         private String currentTag;
+        private boolean searching;
 
         public ViewHolder(@NonNull ViewTaskPageBinding binding) {
             super(binding.getRoot());
+            this.binding = binding;
             root = binding.getRoot();
 
             adapter = new TaskPageItemRecyclerViewAdapter(taskView);
-            binding.getRoot().setAdapter(adapter);
+            binding.tasksBox.setAdapter(adapter);
             DragViewHolderHelper helper = new DragViewHolderHelper(DragViewHolderHelper.HORIZONTAL | DragViewHolderHelper.VERTICAL, adapter);
             ItemTouchHelper touchHelper = new ItemTouchHelper(helper);
-            touchHelper.attachToRecyclerView(binding.getRoot());
+            touchHelper.attachToRecyclerView(binding.tasksBox);
             adapter.setHelper(touchHelper);
+
+            // 空分类提示与顶栏「导入任务」走同一个入口
+            binding.emptyImportButton.setOnClickListener(v -> taskView.importTask());
+            adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+                @Override
+                public void onChanged() {
+                    updateEmptyState();
+                }
+
+                @Override
+                public void onItemRangeInserted(int positionStart, int itemCount) {
+                    updateEmptyState();
+                }
+
+                @Override
+                public void onItemRangeRemoved(int positionStart, int itemCount) {
+                    updateEmptyState();
+                }
+            });
         }
 
         public void refresh(String tag) {
             currentTag = tag;
-            final boolean searchMode = search;
+            searching = search;
+            final boolean searchMode = searching;
             // 大任务反序列化可能很慢：放后台线程解析，回到主线程再刷列表，避免卡住任务页首帧
             ThreadUtil.execute(() -> {
                 List<Task> tasks = searchMode
@@ -118,6 +142,13 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
                     adapter.setTasks(tag, tasks);
                 });
             });
+        }
+
+        // 列表空时显示提示，搜索模式换用「没找到匹配的任务」
+        private void updateEmptyState() {
+            boolean empty = adapter.getItemCount() == 0;
+            binding.emptyBox.setVisibility(empty ? View.VISIBLE : View.GONE);
+            binding.emptyText.setText(searching ? R.string.task_search_empty : R.string.task_empty);
         }
     }
 }

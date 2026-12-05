@@ -45,13 +45,14 @@
             </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/importButton"
+                android:id="@+id/moreButton"
                 style="?attr/materialIconButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:contentDescription="@string/more"
                 android:padding="?attr/defaultPadding"
-                app:icon="@drawable/icon_download" />
+                app:icon="@drawable/icon_more_vert" />
 
         </LinearLayout>
 

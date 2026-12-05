@@ -2,8 +2,11 @@ package top.bogey.touch_tool.ui.task;
 
 import android.app.Activity;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.text.Editable;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -11,6 +14,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -37,6 +41,7 @@ import top.bogey.touch_tool.bean.save.SearchHistorySaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaveListener;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.databinding.PopupTaskMenuBinding;
 import top.bogey.touch_tool.databinding.ViewTagListItemBinding;
 import top.bogey.touch_tool.databinding.ViewTaskBinding;
 import top.bogey.touch_tool.ui.MainActivity;
@@ -74,19 +79,43 @@ public class TaskView extends Fragment implements TaskSaveListener {
             if (menuItem.getItemId() == R.id.cleanSearch) {
                 binding.searchBar.setText("");
                 resetTags();
-            } else if (menuItem.getItemId() == R.id.makeShortcut) {
-                // 桌面快捷方式：先从手动任务里选一个再请求固定
-                TaskPickerDialog.show(requireContext(), getString(R.string.make_shortcut), task -> {
-                    if (ShortcutUtil.requestPin(requireContext(), task)) {
-                        Toast.makeText(requireContext(), R.string.make_shortcut_tips, Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(requireContext(), R.string.make_shortcut_failed, Toast.LENGTH_SHORT).show();
-                    }
-                });
             }
             return false;
         }
     };
+
+    // 顶栏更多：导入与创建快捷方式收在这里，搜索框内只保留清除搜索
+    private void showMoreMenu() {
+        if (binding == null) return;
+        PopupTaskMenuBinding menu = PopupTaskMenuBinding.inflate(getLayoutInflater());
+
+        menu.rowImport.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            importTask();
+        });
+        menu.rowShortcut.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            makeShortcut();
+        });
+
+        PopupWindow popup = new PopupWindow(menu.getRoot(),
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setElevation(DisplayUtil.dp2px(requireContext(), 6));
+        menu.getRoot().setTag(popup);
+
+        int[] location = new int[2];
+        binding.moreButton.getLocationOnScreen(location);
+        int y = location[1] + binding.moreButton.getHeight();
+        popup.showAtLocation(binding.moreButton, Gravity.TOP | Gravity.END,
+                (int) DisplayUtil.dp2px(requireContext(), 8), y);
+    }
+
+    private void dismissPopup(View view) {
+        if (view == null) return;
+        Object tag = view.getTag();
+        if (tag instanceof PopupWindow popup) popup.dismiss();
+    }
 
     private final OnBackPressedCallback callback = new OnBackPressedCallback(false) {
         @Override
@@ -159,11 +188,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
         });
         refreshSearchHistory();
 
-        binding.importButton.setOnClickListener(v -> activity.launcherOpenDocument((code, intent) -> {
-            if (code == Activity.RESULT_OK && intent != null) {
-                ImportTaskDialog.showDialog(activity, intent.getData());
-            }
-        }, "*/*"));
+        binding.moreButton.setOnClickListener(v -> showMoreMenu());
 
         adapter = new TaskPageViewAdapter(this);
         binding.tasksBox.setAdapter(adapter);
@@ -250,6 +275,27 @@ public class TaskView extends Fragment implements TaskSaveListener {
         });
 
         return binding.getRoot();
+    }
+
+    // 导入任务：顶栏更多菜单与空分类提示共用
+    public void importTask() {
+        MainActivity activity = (MainActivity) requireActivity();
+        activity.launcherOpenDocument((code, intent) -> {
+            if (code == Activity.RESULT_OK && intent != null) {
+                ImportTaskDialog.showDialog(activity, intent.getData());
+            }
+        }, "*/*");
+    }
+
+    // 创建桌面快捷方式：先从手动任务里选一个再请求固定
+    private void makeShortcut() {
+        TaskPickerDialog.show(requireContext(), getString(R.string.make_shortcut), task -> {
+            if (ShortcutUtil.requestPin(requireContext(), task)) {
+                Toast.makeText(requireContext(), R.string.make_shortcut_tips, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(requireContext(), R.string.make_shortcut_failed, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     public void resetTags() {
