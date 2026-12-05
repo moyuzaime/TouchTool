@@ -5,6 +5,7 @@ import com.tencent.mmkv.MMKV;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -35,18 +36,27 @@ public class TagSaver {
         String[] keys = mmkv.allKeys();
         if (keys == null) {
             tags = new ArrayList<>();
-        } else {
-            tags = GsonUtil.getAsObject(mmkv.decodeString(TAG_DB, "[]"), TypeToken.getParameterized(ArrayList.class, String.class).getType(), new ArrayList<>());
-            for (String key : keys) {
-                if (TAG_DB.equals(key)) continue;
-                taskOrder.put(key, GsonUtil.getAsObject(mmkv.decodeString(key, "[]"), TypeToken.getParameterized(ArrayList.class, String.class).getType(), new ArrayList<>()));
-            }
+            return;
+        }
+        List<String> loaded = GsonUtil.getAsObject(mmkv.decodeString(TAG_DB, "[]"), TypeToken.getParameterized(ArrayList.class, String.class).getType(), new ArrayList<>());
+        // 历史版本允许重名，读取时去重并回写一次，避免管理弹窗出现两个同名芯片
+        List<String> distinct = new ArrayList<>(new LinkedHashSet<>(loaded));
+        if (distinct.size() != loaded.size()) {
+            mmkv.encode(TAG_DB, GsonUtil.toJson(distinct));
+        }
+        tags = distinct;
+        for (String key : keys) {
+            if (TAG_DB.equals(key)) continue;
+            taskOrder.put(key, GsonUtil.getAsObject(mmkv.decodeString(key, "[]"), TypeToken.getParameterized(ArrayList.class, String.class).getType(), new ArrayList<>()));
         }
     }
 
-    public void addTag(String tag) {
+    // 返回是否真的新增：重名不再进列表（存量重复项在构造时已清理）
+    public boolean addTag(String tag) {
+        if (tags.contains(tag)) return false;
         tags.add(tag);
         mmkv.encode(TAG_DB, GsonUtil.toJson(tags));
+        return true;
     }
 
     public synchronized void removeTag(String tag) {

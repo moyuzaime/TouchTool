@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="?attr/defaultPadding"
+    android:layout_marginEnd="16dp"
     android:layout_marginBottom="?attr/defaultPadding"
     android:gravity="center_vertical"
     android:orientation="horizontal">
@@ -12,18 +12,36 @@
         android:id="@+id/tagChip"
         style="@style/Widget.Material3.Chip.Filter"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:maxWidth="220dp" />
 
+    <!-- 48dp 热区，6dp inset 让背景与 ripple 仍是 36dp -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/renameButton"
         style="?attr/iconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:contentDescription="@string/tag_rename"
-        app:icon="@drawable/icon_edit" />
+        android:insetLeft="6dp"
+        android:insetRight="6dp"
+        android:insetTop="6dp"
+        android:insetBottom="6dp"
+        app:icon="@drawable/icon_edit"
+        app:iconTint="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/deleteButton"
         style="?attr/iconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:contentDescription="@string/tag_delete"
-        app:icon="@drawable/icon_delete" />
+        android:insetLeft="6dp"
+        android:insetRight="6dp"
+        android:insetTop="6dp"
+        android:insetBottom="6dp"
+        app:icon="@drawable/icon_delete"
+        app:iconTint="?attr/colorError" />
 
 </LinearLayout>

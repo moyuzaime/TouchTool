@@ -532,14 +532,15 @@
     },
     {
       "id": "159",
-      "title": "标签重命名",
+      "title": "标签重命名与标签弹窗优化",
       "points": [
-        "- 入口：标签管理弹窗改用新的 `view_tag_manage_item.xml`，每条标签是「芯片 + 重命名按钮 + 删除按钮」三个独立入口；芯片点击沿用跳转分类/给选中任务打标签，`view_tag_list_item.xml` 仍是被任务编辑、搜索历史复用的纯芯片，没有改动。",
-        "- 数据：`TagSaver.renameTag()` 改写 `TAG_DB` 标签列表，并把任务自定义排序的键一起搬到新名字；任务、子任务、任务内变量、全局变量的标签分别由 `Task.renameInnerTag`、`TaskSaver.renameTasksTag`、`VariableSaver.renameVariablesTag` 在后台统一替换，只保存真正改过的任务。",
-        "- 规则：目标标签已存在时按合并处理（旧标签去掉、任务标签去重）并 toast 提示；重命名为内置的「未分类」直接拒绝；删除沿用原来的确认框，删完立即刷新任务页标签页。"
+        "- 入口与布局：标签管理弹窗用 `view_tag_manage_item.xml`，每条标签是「芯片 + 重命名按钮 + 删除按钮」三个独立入口；组间 16dp、组内紧贴，按钮 48dp 热区（6dp inset 保留 36dp 视觉），芯片 `maxWidth=220dp` 且超长省略，删除图标用 `colorError`；`view_tag_list_item.xml` 仍是被任务编辑、搜索历史复用的纯芯片，没有改动。",
+        "- 反馈与无障碍：空名、超过 20 字由 `TagNameUtil` 直接提示；重命名撞上已有标签先弹合并确认；删除确认带「N 个任务正在使用」（后台遍历，含子任务与任务内变量），删除后 toast；没有标签时显示空态提示；弹窗高度改为随内容收缩；两个按钮的 `contentDescription` 拼上标签名，TalkBack 可区分。",
+        "- 数据：`TagSaver.renameTag()` 改写 `TAG_DB` 列表与任务排序键，任务/子任务/任务内变量/全局变量的标签由 `Task.renameInnerTag`、`TaskSaver.renameTasksTag`、`VariableSaver.renameVariablesTag` 后台统一替换；`addTag` 改为去重并返回是否新增，读取 `TAG_DB` 时用 `LinkedHashSet` 清理存量重复项，任务/变量编辑弹窗重名改为勾选已有芯片。",
+        "- 方案文档：`docs/标签管理弹窗优化方案.md`。"
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
-      "device": "标签右侧铅笔/垃圾桶分别打开重命名与删除确认；改名后标签页、芯片、任务卡上的标签同步变化，杀进程重启后仍保留；改回原名后数据复原"
+      "device": "组间距与红桶/长名省略生效；空名提示「标签名不能为空」、重名提示「标签已存在」；重命名撞名弹合并确认；删除确认显示「1 个任务正在使用」；按钮描述为「重命名标签 9999」；任务编辑弹窗输入已有标签名会勾选原芯片且不新增"
     }
   ]
 }

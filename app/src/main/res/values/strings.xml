@@ -30,10 +30,18 @@
     <!-- 任务标签 -->
     <string name="tag_empty">未分类</string>
     <string name="tag_remove">确认要删除这个标签吗？</string>
+    <string name="tag_remove_tips">确认要删除这个标签吗？%1$d 个任务正在使用，删除后这些任务将不再带有它。</string>
     <string name="tag_rename">重命名标签</string>
+    <string name="tag_rename_desc">重命名标签 %s</string>
     <string name="tag_delete">删除标签</string>
-    <string name="tag_merged">已合并到「%s」</string>
+    <string name="tag_delete_desc">删除标签 %s</string>
+    <string name="tag_merge_tips">「%1$s」已存在，重命名后会合并两个标签，确定吗？</string>
     <string name="tag_reserved">「未分类」是内置分类，不能作为标签名</string>
+    <string name="tag_name_empty">标签名不能为空</string>
+    <string name="tag_name_too_long">标签名最多 %1$d 个字</string>
+    <string name="tag_exists">标签已存在</string>
+    <string name="tag_deleted">已删除标签「%s」</string>
+    <string name="tag_empty_tips">还没有标签，点右下角 + 新建</string>
 
     <!-- 标题 -->
     <string name="task">任务</string>

@@ -19,6 +19,8 @@ import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTagManageItemBinding;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.TagNameUtil;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.ui.IDragAbleRecycleViewAdapter;
 
 public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHolder> implements IDragAbleRecycleViewAdapter {
@@ -121,45 +123,70 @@ public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHold
             });
         }
 
-        // 重命名：目标已存在时按合并处理；任务里的标签由 TagSaver 在后台统一改写
+        // 重命名：先校验名字，撞上已有标签时先确认合并再执行
         private void renameTag(String oldTag) {
             AppUtil.showEditDialog(context, R.string.tag_rename, oldTag, result -> {
                 if (result == null) return;
                 String newTag = result.trim();
-                if (newTag.isEmpty() || newTag.equals(oldTag)) return;
+                if (newTag.equals(oldTag)) return;
                 if (newTag.equals(context.getString(R.string.tag_empty))) {
                     Toast.makeText(context, R.string.tag_reserved, Toast.LENGTH_SHORT).show();
                     return;
                 }
+                if (!TagNameUtil.check(context, newTag)) return;
 
                 int index = tags.indexOf(oldTag);
                 if (index < 0) return;
-                boolean merged = tags.contains(newTag);
-                TagSaver.getInstance().renameTag(oldTag, newTag);
-                if (merged) {
-                    if (tags.remove(oldTag)) notifyItemRemoved(index);
-                    Toast.makeText(context, context.getString(R.string.tag_merged, newTag), Toast.LENGTH_SHORT).show();
+                if (tags.contains(newTag)) {
+                    // 合并会改动多个任务，先让用户确认
+                    AppUtil.showDialog(context, context.getString(R.string.tag_merge_tips, newTag), merged -> {
+                        if (merged) applyRename(oldTag, newTag, index, true);
+                    });
                 } else {
-                    tags.set(index, newTag);
-                    notifyItemChanged(index);
+                    applyRename(oldTag, newTag, index, false);
                 }
-                if (selectedTags.remove(oldTag)) selectedTags.add(newTag);
-                taskView.resetTags();
             });
         }
 
+        // 改名落库：TagSaver 负责列表、排序键与任务/变量里的标签，这里只更新芯片
+        private void applyRename(String oldTag, String newTag, int index, boolean merged) {
+            TagSaver.getInstance().renameTag(oldTag, newTag);
+            if (merged) {
+                if (tags.remove(oldTag)) notifyItemRemoved(index);
+            } else {
+                tags.set(index, newTag);
+                notifyItemChanged(index);
+            }
+            if (selectedTags.remove(oldTag)) selectedTags.add(newTag);
+            taskView.resetTags();
+        }
+
+        // 删除前算影响面：任务数要含子任务与任务内变量，遍历放后台线程
         private void deleteTag(String tag) {
-            AppUtil.showDialog(context, R.string.tag_remove, result -> {
-                if (!result) return;
-                int index = tags.indexOf(tag);
-                TagSaver.getInstance().removeTag(tag);
-                if (index >= 0 && tags.remove(tag)) notifyItemRemoved(index);
-                taskView.resetTags();
+            ThreadUtil.execute(() -> {
+                int count = 0;
+                for (Task task : TaskSaver.getInstance().getTasks()) {
+                    if (task.getUsedTags().contains(tag)) count++;
+                }
+                int finalCount = count;
+                AppUtil.runOnUiThread(() -> AppUtil.showDialog(context,
+                        finalCount > 0 ? context.getString(R.string.tag_remove_tips, finalCount) : context.getString(R.string.tag_remove),
+                        result -> {
+                            if (!result) return;
+                            int index = tags.indexOf(tag);
+                            TagSaver.getInstance().removeTag(tag);
+                            if (index >= 0 && tags.remove(tag)) notifyItemRemoved(index);
+                            taskView.resetTags();
+                            Toast.makeText(context, context.getString(R.string.tag_deleted, tag), Toast.LENGTH_SHORT).show();
+                        }));
             });
         }
 
         public void refresh(String tag) {
             binding.tagChip.setText(tag);
+            // 同屏多个按钮，描述里带名字，TalkBack 才能区分
+            binding.renameButton.setContentDescription(context.getString(R.string.tag_rename_desc, tag));
+            binding.deleteButton.setContentDescription(context.getString(R.string.tag_delete_desc, tag));
             if (taskView.selecting) {
                 binding.tagChip.setChecked(selectedTags.contains(tag));
             } else {
