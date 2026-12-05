@@ -107,6 +107,7 @@ class BlueprintController(
 
     private fun reloadAfterTaskCode(t: Task) {
         t.save()
+        state.title = t.title.orEmpty()
         state.selection = emptySet()
         state.cardMenuActionId = null
         state.pinMenuKey = null
