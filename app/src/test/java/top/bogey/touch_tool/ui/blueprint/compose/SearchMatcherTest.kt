@@ -22,6 +22,12 @@ class SearchMatcherTest {
     }
 
     @Test
+    fun regexRespectsCaseSensitivity() {
+        assertNull(SearchMatcher.find("Delay", "delay", true, true))
+        assertEquals(0..4, SearchMatcher.find("Delay", "delay", false, true))
+    }
+
+    @Test
     fun invalidRegexDoesNotMatch() {
         assertNull(SearchMatcher.find("anything", "[", false, true))
         assertFalse(SearchMatcher.matches("anything", "[", false, true))
