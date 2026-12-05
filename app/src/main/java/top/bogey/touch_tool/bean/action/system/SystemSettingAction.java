@@ -28,8 +28,7 @@ import top.bogey.touch_tool.utils.AppLog;
  * 注意：设置项数组 R.array.system_setting_items 与下方 SETTINGS 列表必须按同一顺序同步维护，顺序错位会写错设置项。
  */
 public class SystemSettingAction extends ExecuteAction {
-    // 写入通道：0=自动 1=系统 API 2=Shell
-    public final static int CHANNEL_AUTO = 0;
+    // 写入通道：1=系统 API 2=Shell（其余按自动：API 优先、失败回退 Shell）
     public final static int CHANNEL_API = 1;
     public final static int CHANNEL_SHELL = 2;
 

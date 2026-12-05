@@ -20,7 +20,6 @@ import top.bogey.touch_tool.utils.mcp.McpToolRegistry;
 public class TaskerPluginReceiver extends BroadcastReceiver {
     public final static String ACTION_FIRE = "com.twofortyfouram.locale.intent.action.FIRE_SETTING";
     public final static String ACTION_QUERY = "com.twofortyfouram.locale.intent.action.QUERY_CONDITION";
-    public final static String ACTION_EDIT = "com.twofortyfouram.locale.intent.action.EDIT_SETTING";
 
     public final static String EXTRA_BUNDLE = "com.twofortyfouram.locale.intent.extra.BUNDLE";
     public final static String EXTRA_STRING_BLURB = "com.twofortyfouram.locale.intent.extra.STRING_BLURB";

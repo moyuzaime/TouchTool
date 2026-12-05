@@ -494,6 +494,18 @@
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest 校验设置键登记与两套布局同步）",
       "device": "设置页「偏好设置」不再出现「智能主题」行，动态颜色开关圆角正常；无障碍服务启停不再排主题闹钟"
+    },
+    {
+      "id": "156",
+      "title": "清理未引用数据与构建残留",
+      "points": [
+        "- 审计范围：资源（strings/colors/dimens/styles/arrays/layout/drawable/menu/navigation/anim/xml/mipmap，带临时探针校验）、Java 类/静态常量/实例字段、`SettingDef` 与 `SettingSaver` 覆盖、依赖 import、MMKV 裸键、清单权限重复项；去注释与字符字面量后复扫，排除只在注释里出现的伪引用。",
+        "- 删除：`ConnectWifiAction` 未引用的 `SECURITY_OPEN`/`SECURITY_WPA3`/`SECURITY_WEP`、`SystemSettingAction.CHANNEL_AUTO`、`TaskerPluginReceiver.ACTION_EDIT`；`AndroidManifest.xml` 里重复声明的 `WRITE_SECURE_SETTINGS`；`app/build.gradle.kts` 的 `registerSlimJar`/`slimRhino` 与 `preBuild.dependsOn(slimRhino)`（产物无任何依赖消费，全量 jar 才是实际打包内容）。",
+        "- 保留：`keystore/`（签名材料，非废弃数据）、`CmdResult.CREATOR`（Parcelable 反射用）、LICENSE 等；审计未发现未引用资源、类、实例字段、设置键或依赖。",
+        "- 同步：README「配置与主题」行改为「配置与权限」并去掉已移除的智能主题；AGENTS 的 Rhino 段落按没有 slim 派生的事实重写。设备上可能残留已移除功能的旧 MMKV 键，仓库内已无读取方，按不保留兼容逻辑的要求未加清理代码。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest/ActionContractTest 覆盖设置键与动作契约）；`docgen --check` 通过",
+      "device": "装机后应用正常启动，设置页、连接 WiFi 卡与 Tasker 入口无异常"
     }
   ]
 }

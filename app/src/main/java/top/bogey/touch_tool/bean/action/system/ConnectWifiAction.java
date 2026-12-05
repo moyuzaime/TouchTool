@@ -21,11 +21,8 @@ import top.bogey.touch_tool.service.super_user.SuperUser;
 
 // 连接 WiFi：已保存的网络免密码；新网络需要密码与安全类型。仅发起一次连接
 public class ConnectWifiAction extends ExecuteAction {
-    // 与 R.array.connect_wifi_security 顺序一致
-    public final static int SECURITY_OPEN = 0;
+    // 与 R.array.connect_wifi_security 顺序一致：默认选中第 2 项（WPA2）
     public final static int SECURITY_WPA2 = 1;
-    public final static int SECURITY_WPA3 = 2;
-    public final static int SECURITY_WEP = 3;
 
     private final transient Pin ssidPin = new Pin(new PinString(), R.string.connect_wifi_action_ssid);
     private final transient Pin passwordPin = new Pin(new PinString(), R.string.connect_wifi_action_password, false, false, true);

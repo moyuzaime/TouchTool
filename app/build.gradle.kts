@@ -11,38 +11,6 @@ plugins {
 val pattern: DateTimeFormatter? = DateTimeFormatter.ofPattern("yyMMdd_HHmm")
 val now: String? = LocalDateTime.now().format(pattern)
 
-// vendored jar 的 slim 派生：compileOnly 引全量 jar，runtimeOnly 引去掉 JVM-only 条目的 slim jar，
-// 避免只给桌面 JVM 用的类/元数据进 APK。当前项目依赖全部走 Maven，还没有 vendored jar；
-// 后续引入（例如脚本引擎）时这样用：
-//   val rhino = registerSlimJar(file("libs/rhino-1.7.15.jar"), "slimRhino")
-//   dependencies { compileOnly(files("libs/rhino-1.7.15.jar")); runtimeOnly(rhino) }
-fun registerSlimJar(
-    fullJar: File,
-    taskName: String,
-    excludes: List<String> = listOf(
-        "META-INF/*.kotlin_module",
-        "META-INF/*.version",
-        "**/module-info.class",
-        "META-INF/maven/**",
-        "**/*.java",
-    ),
-): TaskProvider<Jar> {
-    return tasks.register<Jar>(taskName) {
-        group = "build"
-        description = "从 ${fullJar.name} 派生去掉 JVM-only 条目的 slim jar"
-        from(zipTree(fullJar)) {
-            excludes.forEach { exclude(it) }
-        }
-        archiveBaseName.set(fullJar.nameWithoutExtension)
-        archiveClassifier.set("slim")
-        destinationDirectory.set(layout.buildDirectory.dir("slim-jars"))
-    }
-}
-
-// Rhino 脚本引擎（C2）：全量 jar 走 compileOnly（开发期引用），
-// runtimeOnly 引用 slim 派生（剔源码/元数据/module-info，APK 增量 ≤1.5MB）
-val slimRhino = registerSlimJar(file("libs/rhino-1.7.15.jar"), "slimRhino")
-
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
     compileSdk = common.versions.targetSdk.get().toInt()
@@ -126,11 +94,6 @@ tasks.withType<PackageAndroidArtifact>().configureEach {
     }
 }
 
-// slim jar 必须在打包前产出，否则 runtimeOnly 的 fileTree 会拿到空目录
-tasks.named("preBuild") {
-    dependsOn(slimRhino)
-}
-
 dependencies {
 
     implementation(libs.appcompat)
@@ -158,7 +121,7 @@ dependencies {
     implementation(libs.mlkit.barcode)
 
     // Rhino 脚本引擎（C2）：AGP 9.4 的文件型 runtimeOnly 依赖不会进 dex，全量 jar 走 implementation
-    // （约 1.4MB，满足「APK 增量 ≤1.5MB」）；slimRhino 任务保留为 A12 基础设施，后续 vendored jar 可用
+    // （约 1.4MB，满足「APK 增量 ≤1.5MB」）
     implementation(files("libs/rhino-1.7.15.jar"))
 
     testImplementation(libs.junit)
