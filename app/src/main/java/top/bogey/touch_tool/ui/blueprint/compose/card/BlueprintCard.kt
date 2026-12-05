@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +41,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -67,6 +73,9 @@ import top.bogey.touch_tool.ui.blueprint.compose.BlueprintController
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState
 import top.bogey.touch_tool.ui.blueprint.compose.card.editors.TextEditDialog
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard
 import kotlin.math.roundToInt
@@ -317,8 +326,14 @@ private fun ValuePinRow(
     baseY: Float,
 ) {
     var orderMenu by remember(pin.id) { mutableStateOf(false) }
+    var dragOffset by remember(pin.id) { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
     Row(
-        modifier = Modifier.fillMaxWidth().height(CardGeometry.ROW_DP.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(CardGeometry.ROW_DP.dp)
+            .graphicsLayer { translationY = dragOffset },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
@@ -343,7 +358,61 @@ private fun ValuePinRow(
                     text = "≡",
                     modifier = Modifier
                         .size(24.dp)
-                        .clickable { orderMenu = true }
+                        .pointerInput(pin.id, action?.id) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                // 先消费 down，避免长按同时触发卡片菜单
+                                down.consume()
+                                val start = down.position
+                                val startTime = System.currentTimeMillis()
+                                var longPressed = false
+                                while (true) {
+                                    val event = if (!longPressed) {
+                                        val remaining = viewConfiguration.longPressTimeoutMillis -
+                                            (System.currentTimeMillis() - startTime)
+                                        if (remaining <= 0) {
+                                            longPressed = true
+                                            null
+                                        } else {
+                                            withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                        }
+                                    } else {
+                                        awaitPointerEvent()
+                                    }
+                                    if (event == null) {
+                                        longPressed = true
+                                        continue
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) {
+                                        val steps = (dragOffset / rowHeightPx).roundToInt()
+                                        dragOffset = 0f
+                                        if (action != null && steps != 0) {
+                                            val sign = if (steps > 0) 1 else -1
+                                            repeat(abs(steps)) {
+                                                controller.moveDynamicPin(action, pin, sign)
+                                            }
+                                        } else if (longPressed ||
+                                            (change.position - start).getDistance() <=
+                                            viewConfiguration.touchSlop
+                                        ) {
+                                            orderMenu = true
+                                        }
+                                        break
+                                    }
+                                    if (!longPressed) {
+                                        if ((change.position - start).getDistance() >
+                                            viewConfiguration.touchSlop
+                                        ) {
+                                            break
+                                        }
+                                    } else {
+                                        change.consume()
+                                        dragOffset += change.positionChange().y
+                                    }
+                                }
+                            }
+                        }
                         .semantics { contentDescription = "针脚排序" },
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleMedium,

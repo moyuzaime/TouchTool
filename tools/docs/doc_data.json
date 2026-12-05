@@ -500,7 +500,7 @@
         "- 复制组：ClipboardLinks 收集组内连线（按源针脚 id 去重、映射动作/针脚下标），粘贴先入任务再 mutualAddLink 重建；ClipboardLinksTest 覆盖内部/外部/同卡下标；跨任务未做。"
       ],
       "verify": "`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll/PinReorder/SearchMatcher/ClipboardLinks 单测）；真机已验证入口往返、平移/缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索过滤/分组与 0 结果面板、动态针脚增/删/撤销、内联下拉/数字/单行字符串与撤销、点画布空白提交内联编辑、运行中手动卡绿边、411dp 标题完整显示、设置页 Compose 入口开关开/关、单条动态针脚排序菜单、任务代码编辑器打开/原样保存后重载、导出整画布后分享面板弹出且相机恢复；uiautomator 已验证卡片/针脚独立语义与画布清理；PinSlot null toString 崩溃修复后 ComposeTest 页面正常打开。",
-      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边；设置页 Compose 入口开关切 true/false；任务代码 JSON 打开、原样保存后返回 Compose 且撤销变灰；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。带连线组的复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.* UI 点按、任务代码改文本后的撤销/重做、onExecute 卡绿边、两条动态针脚 UI 换位、长按拖动、30 卡 LayoutNode、release 开关显隐、拼音/位置搜索、TalkBack/双指缩放仍待回归。"
+      "device": "LinkTest/ComposeTest 验证执行连线、点按针脚断开与撤销恢复；搜索 300 分组过滤与 0 结果面板；动态针脚添加/删除/撤销与「≡」排序菜单；文本截取起始位置 1→21→撤销回 1；文本拼接值 A→内联 BA→撤销回 A，值 A→内联 C→点手动卡标题提交为 CA→撤销回 A；临时启用 DEBUG 无障碍后运行 LinkTest，手动执行卡出现 3dp 绿边；设置页 Compose 入口开关切 true/false；任务代码 JSON 打开、原样保存后返回 Compose 且撤销变灰；导出截图适配整画布后分享面板弹出，关闭分享后相机恢复。长按手柄拖动、两条动态针脚 UI 换位、带连线组复制/粘贴与撤销、截图 PNG 内容/尺寸、搜索 Aa/.* UI 点按、任务代码改文本后的撤销/重做、onExecute 卡绿边、30 卡 LayoutNode、release 开关显隐、拼音/位置搜索、TalkBack/双指缩放仍待回归。"
     }
   ]
 }
