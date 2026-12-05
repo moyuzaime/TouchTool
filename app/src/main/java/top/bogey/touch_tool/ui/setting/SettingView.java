@@ -13,6 +13,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -513,7 +514,8 @@ public class SettingView extends Fragment {
                     if (alarmManager.canScheduleExactAlarms()) {
                         SettingSaver.PERMISSION_EXACT_ALARM.set(true);
                     } else {
-                        Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                        // 带包名直达本应用的「闹钟和提醒」开关页；不带包名只会落在应用列表
+                        Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + activity.getPackageName()));
                         startActivity(intent);
                         binding.alarmSwitch.setChecked(false);
                     }

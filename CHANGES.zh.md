@@ -1573,3 +1573,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest/ActionContractTest 覆盖设置键与动作契约）；`docgen --check` 通过
 
 - 待真机验证：装机后应用正常启动，设置页、连接 WiFi 卡与 Tasker 入口无异常
+
+## 157. 精确定时权限跳转直达本应用开关页
+
+- 位置：`ui/setting/SettingView.java` 精确定时开关的未授权分支。
+- 现象：`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 不带包名时只打开「闹钟和提醒」的应用列表，用户还要自己找本应用。
+- 修改：intent 补 `package:` 数据后直接落在 `AlarmsAndRemindersAppActivity`（本应用开关页）；应用自身启动即可直达（真机用临时强制分支验证，验证后已还原），不需要 root/Shizuku 兜底，也没有新增回退分支。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过；真机跳转到 `AlarmsAndRemindersAppActivity`
+
+- 待真机验证：未授权时点「精确定时」开关，直接打开本应用的「闹钟和提醒」开关页
