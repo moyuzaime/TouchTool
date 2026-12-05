@@ -94,6 +94,9 @@ fun StringEditor(
     val context = LocalContext.current
     val controller = LocalBlueprintController.current
     var textDialog by remember(pin.id) { mutableStateOf(false) }
+    var inline by remember(pin.id) { mutableStateOf(false) }
+    var draft by remember(pin.id) { mutableStateOf("") }
+    var touched by remember(pin.id) { mutableStateOf(false) }
 
     when (value.subType) {
         PinSubType.TASK_ID, PinSubType.ALL_TASK_ID -> {
@@ -145,9 +148,55 @@ fun StringEditor(
             }
         }
 
-        PinSubType.NORMAL, PinSubType.SINGLE_LINE, PinSubType.AUTO_PIN,
-        PinSubType.NODE_PATH_TEXT, PinSubType.FILE_CONTENT,
-        -> {
+        PinSubType.NORMAL, PinSubType.SINGLE_LINE, PinSubType.AUTO_PIN -> {
+            if (!inline) {
+                PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
+                    if (!enabled || pin.isLinked) return@PinValueRow
+                    controller?.beginValueEdit(pin)
+                    draft = value.value.orEmpty()
+                    touched = false
+                    inline = true
+                }
+            } else {
+                val focusRequester = remember(pin.id) { FocusRequester() }
+                val keyboard = LocalSoftwareKeyboardController.current
+                val commit = {
+                    if (inline) {
+                        inline = false
+                        value.setValue(draft)
+                        onChanged()
+                    }
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.labelSmall,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        commit()
+                        keyboard?.hide()
+                    }),
+                    modifier = Modifier
+                        .widthIn(min = 64.dp, max = 120.dp)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged {
+                            if (!it.isFocused && touched) commit()
+                        }
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+                LaunchedEffect(pin.id, inline) {
+                    focusRequester.requestFocus()
+                    touched = true
+                }
+            }
+        }
+
+        PinSubType.NODE_PATH_TEXT, PinSubType.FILE_CONTENT -> {
             PinValueRow(value.value.orEmpty(), enabled && !pin.isLinked) {
                 if (!enabled || pin.isLinked) return@PinValueRow
                 controller?.beginValueEdit(pin)

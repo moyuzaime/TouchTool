@@ -60,7 +60,7 @@
 - 无障碍：卡片不合并子节点，保留 `contentDescription="卡片：标题"`、`traversalIndex=y*10000+x`、`isTraversalGroup` 与展开/锁定/复制/删除 `customActions`；每个槽点是独立节点，描述「输入/输出针脚 名称，值，已连接/未连接」，已连接时提供「断开连接」动作；画布 Grid/Link/Overlay 三层 `clearAndSetSemantics {}`；搜索计数 `liveRegion=Polite`。
 - 顶栏自适应（首版）：按 `screenWidthDp` 分档，<420dp 用 36dp（411dp 上标题可完整显示）、≥420dp 用 40dp、<360dp 把撤销/重做移到第二行；搜索模式仍单行，搜索面板从顶栏下方展开。
 - 动态针脚（部分）：`PinAdd` 的「＋ 添加针脚」按模板复制新针脚插到 `PinAdd` 前；动态值针脚行有「≡」菜单（上移/下移/删除），`canMoveDynamicPin` 按同方位动态针脚相邻且中间无默认针脚判断，越界/跨默认针脚时菜单项禁用；`PinListChangeCommand` 存整份顺序与连线快照，撤销/重做整体回写。长按拖动排序尚未实现。
-- 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）改为卡片内 `BasicTextField`，IME Done 或失焦提交，非法输入保持旧值；日期/时间/周期与字符串仍用 Dialog。点卡片空白不会主动清焦点，IME Done 是主要提交路径。
+- 内联值编辑（部分）：`PinSingleSelect` 改为行内 `DropdownMenu`，选中立即提交并记撤销；普通数字（Integer/Float/Double/Long）与单行字符串（NORMAL/SINGLE_LINE/AUTO_PIN）改为卡片内 `BasicTextField`，IME Done 或失焦提交，数字非法输入保持旧值；日期/时间/周期、NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker（URL/快捷方式/铃声/UI 录制）仍用 Dialog 或只读摘要。点卡片空白不会主动清焦点，IME Done 是主要提交路径。
 - 稳定性：卡片可见集合只看 `CardGeometry.estimateSize`，不再在测量回调写 `cardSizes` 后让卡片在 measure 期间进出组合，规避 30 卡 LinkTest 出现的 `LayoutNode should be attached to an owner`。
 - 设置开关：`SettingKeys.COMPOSE_BLUEPRINT`（默认 false）控制蓝图菜单是否显示「Compose 画布」入口；DEBUG 构建仍始终显示，release 由开关决定。设置行在竖屏/横屏两套 `view_setting.xml` 中同名 `composeBlueprintSwitch`。
 - 运行态：顶栏运行按钮通过 `ITaskListener.onStart/onFinish` 给对应 `ManualStartAction` 置 `state.running`，卡片画 3dp 绿边；启动被拒或非手动触发不亮。只标记手动执行卡，不表示当前执行到哪张卡。
@@ -103,7 +103,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 16. **[待补充：TalkBack 验收细节]** 方案 §5.8 要求 TalkBack/Switch Access，但本机未做实际播报走查；自定义动作「连接针脚」未提供（无障碍无法拖线），仅提供已连接时的「断开连接」。针脚语义里的运行态/搜索高亮态尚未播报。
 17. **[待补充：动态针脚排序]** 已补「≡」菜单上移/下移（跨默认针脚/越界禁用，整份顺序可撤销），但仍不是方案 §5.3 要求的长按整行拖动；成组添加同组行、拖动跟手/自动滚动未做，两条动态针脚换位也待真机回归。
 18. **[待补充：崩溃复现]** `PinSlot` 语义 null `toString()` 的 NPE 已修复，ComposeTest 页修复后可正常打开、进程存活；更早 30 卡 LinkTest 的 `LayoutNode should be attached to an owner` 仍可能与可见集合/布局回调有关，已把可见集合改为估算尺寸并在 `localBoundingBoxOf` 前判 `isAttached`，30 卡场景仍需干净环境回归。
-19. **[待补充：内联编辑字串与 IME]** 字符串仍走 Dialog；数字内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制，点其它卡不主动提交。
+19. **[待补充：内联编辑与 IME]** 单行字符串/数字已内联，NODE_PATH_TEXT/FILE_CONTENT 多行字符串与专用 Picker 仍走 Dialog/摘要；内联未做 IME 遮挡/0.2x/2x 缩放矩阵，`BasicTextField` 初始聚焦时首帧文本可能未立即绘制，点其它卡不主动提交。
 20. **[待补充：设置开关的 release 验证]** `COMPOSE_BLUEPRINT` 只控制蓝图菜单入口；DEBUG 始终显示，release 的显隐尚未用 release APK 验证。开关不改变任务默认打开页面。
 21. **[待补充：截图范围]** 导出只截当前视口并含选中/搜索高亮，未按整张画布拼接、未处理透明底色/超长图；分享面板已弹出，PNG 内容与尺寸未校验。
 22. **[待补充：运行态范围]** 只高亮顶栏按钮启动的那张手动执行卡；触发器启动、并行分支、当前执行到哪张卡均不显示；绿边需用带长延时的任务补真机回归。
@@ -135,6 +135,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 运行态高亮：已接手动执行卡 onStart/onFinish，构建通过；未找到能稳定停留的手动任务，绿边尚未真机截到。
 - 任务代码：更多菜单打开经典「任务代码」编辑器，整任务 JSON 正常显示；关闭返回 Compose 页面，进程存活；应用后的重载与「卡片代码」选择器待回归。
 - 截图导出：更多菜单「导出截图」后系统分享面板正常弹出，候选应用可见；未检查分享出的 PNG 具体内容。
+- 字符串内联：文本拼接卡值 A → 内联输入 B（光标在 A 前，得到 BA）→ IME Done 提交 → 撤销恢复 A。
 - uiautomator 检查：卡片节点 `卡片：延时/手动执行`，槽点独立节点 `输入针脚 时长(ms)，(300~300)，未连接`、`输出针脚 执行，已连接`；画布网格/连线不再暴露巨型空节点。
 
 尚未验证 / 需继续回归：
@@ -143,7 +144,7 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 双指缩放、双击缩放/适配（方案 §5.6，未实现）；
 - 边缘自动滚动已实现（方向系数有单测），但 adb 注入的"长按后拖到边缘并保持"会被系统/手势识别成卡片菜单，需人工手势回归；
 - 多卡完全重叠时连线会被卡片挡住（绘制层在卡片之下），需要布局时留出间距；
-- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚换位、动态执行针脚删除、字符串内联编辑、点卡片空白主动提交数字编辑、搜索大小写/正则/拼音选项、运行态绿边真机回归、任务代码 apply 后重载/撤销；
+- 动态针脚长按拖动（当前只有排序菜单）、两条动态针脚换位、动态执行针脚删除、多行字符串内联、点卡片空白主动提交数字/字符串、搜索大小写/正则/拼音选项、运行态绿边真机回归、任务代码 apply 后重载/撤销；
 - 100/300 卡性能、首帧、内存、TalkBack 实际播报/自定义动作、字体缩放、IME（阶段 1–3 指标）；
 - 搜索选项/分组/高亮全部结果（阶段 4）、截图导出、任务代码入口（阶段 4）。
 
