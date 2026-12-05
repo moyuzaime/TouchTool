@@ -421,6 +421,23 @@
     <!-- 设置-权限设置 -->
     <string name="permission_setting">权限设置</string>
 
+    <!-- 必要权限自检：只检测无障碍、通知、悬浮窗、所有文件访问四项 -->
+    <string name="permission_check">权限自检</string>
+    <string name="permission_check_desc">检测无障碍、通知、悬浮窗、文件访问四项必要权限</string>
+    <string name="permission_check_row_all_granted">4 项必要权限均已授予</string>
+    <string name="permission_check_row_missing">缺少 %1$d 项必要权限</string>
+    <string name="permission_check_title">必要权限自检</string>
+    <string name="permission_check_message">共检测 4 项必要权限，缺少 %1$d 项。点击对应项可前往系统设置授予，不授予不影响其余功能使用。</string>
+    <string name="permission_check_all_granted">4 项必要权限均已授予</string>
+    <string name="permission_check_accessibility">无障碍服务</string>
+    <string name="permission_check_accessibility_desc">模拟点击与读取界面所需，未开启时任务无法执行</string>
+    <string name="permission_check_notification">通知权限</string>
+    <string name="permission_check_notification_desc">前台服务与录屏提示所需，未授予时状态栏没有运行通知</string>
+    <string name="permission_check_overlay">悬浮窗权限</string>
+    <string name="permission_check_overlay_desc">悬浮窗、手势轨迹与录屏控制所需</string>
+    <string name="permission_check_all_files">所有文件访问</string>
+    <string name="permission_check_all_files_desc">读写手机存储任意文件所需，文件类动作未授予时会失败</string>
+
     <string name="permission_setting_super_user">超级用户</string>
     <string name="permission_setting_super_user_desc">启用超级用户可以使用Shell指令</string>
     <string name="permission_setting_super_user_no_shizuku">未开启/授权Shizuku</string>

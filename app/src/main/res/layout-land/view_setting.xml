@@ -355,13 +355,24 @@
 
                     </LinearLayout>
 
+                    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                        android:id="@+id/permissionCheckSetting"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="?attr/defaultOffset"
+                        android:layout_marginTop="?attr/defaultOffset"
+                        app:description="@string/permission_check_desc"
+                        app:icon="@drawable/icon_person_check"
+                        app:rowCorner="top"
+                        app:title="@string/permission_check" />
+
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
                         android:id="@+id/superUserSelect"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="?attr/defaultOffset"
                         android:layout_marginTop="?attr/defaultOffset"
-                        app:rowCorner="top"
+                        app:rowCorner="middle"
                         app:collapsible="true"
                         app:description="@string/permission_setting_super_user_desc"
                         app:icon="@drawable/icon_adb"

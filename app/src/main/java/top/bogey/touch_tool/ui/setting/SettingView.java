@@ -79,6 +79,8 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.permission.PermissionCheckResult;
+import top.bogey.touch_tool.utils.permission.RequiredPermissionChecker;
 
 public class SettingView extends Fragment {
     // 并行分支上限下拉项对应的实际取值，0 表示不限制；顺序必须与 res/values/string_array.xml
@@ -299,6 +301,7 @@ public class SettingView extends Fragment {
         binding.enableHero.setChecked(serv != null && serv.isEnabled());
         refreshHeroCorner((MainActivity) requireActivity());
         refreshIgnoreBattery();
+        refreshPermissionCheck();
         // 系统开发者选项可能在系统设置里被改过，回来同步开关
         binding.showTouchesSwitch.setChecked(isSystemOptionEnabled(SYSTEM_OPTION_SHOW_TOUCHES));
         binding.pointerLocationSwitch.setChecked(isSystemOptionEnabled(SYSTEM_OPTION_POINTER_LOCATION));
@@ -432,6 +435,10 @@ public class SettingView extends Fragment {
 
         // 系统辅助：开发者选项里的点按反馈与指针位置
         initDeveloperSettings();
+
+        // 权限自检：手动触发一次必要权限检测，缺失项在弹窗里可逐项跳系统设置
+        binding.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
+        refreshPermissionCheck();
 
         // 超级用户
         binding.superUserSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -939,6 +946,15 @@ public class SettingView extends Fragment {
     private void refreshIgnoreBattery() {
         boolean ignored = AppUtil.isIgnoredBattery(requireContext());
         binding.ignoreBatterySetting.setDescription(getString(ignored ? R.string.app_setting_ignore_battery_on : R.string.app_setting_ignore_battery_off));
+    }
+
+    // 权限自检行：说明区显示当前必要权限的检测结果（每次手动检测的日志由弹窗侧记录）
+    private void refreshPermissionCheck() {
+        if (binding == null) return;
+        PermissionCheckResult result = RequiredPermissionChecker.check(requireContext());
+        binding.permissionCheckSetting.setDescription(result.isAllGranted()
+                ? getString(R.string.permission_check_row_all_granted)
+                : getString(R.string.permission_check_row_missing, result.getMissing().size()));
     }
 
     // LLM 入口摘要：只显示服务商/模型/Key 状态，不显示地址和 Key
