@@ -93,8 +93,6 @@
 
 - **语音识别卡权限**：`SpeechRecognizeAction` 未授权时经 `BaseActivity.launcherRecordAudio` 弹系统授权框（与 launcherBluetooth 同款，ActivityResultCallback 桥回任务线程）；`SpeechRecognizer` 只在主线程创建/取消/销毁，任务线程带超时等待，超时/停止必须 `cancel()/destroy()` 并注销，否则监听残留。
 
-- **智能主题策略**：`ThemeScheduler` 策略位存 `SettingSaver.THEME_SCHEDULER_STRATEGY`（1=壁纸取色、2=时段切换、4=省电夜间，可组合），时段闹钟经 ScheduleManager 排程、由 `SystemEventReceiver` 转发 `INTENT_KEY_THEME_PERIOD`；服务启用时 `ThemeScheduler.apply()` 重新取色/重排、停用时 `cancelPeriod()`；壁纸取色 API 27+、取不到回退固定主色，取色在后台线程。
-
 - **WebSocket 连接生命周期**：连接按「runId + 名称」为键存在 `WebSocketUtil`，同一次任务运行内各 WS 卡共用；`WebSocketConnectAction` 订阅 `EVENT_TASK_FINISHED` 按 runId 过滤，任务结束自动释放全部连接并自摘除监听；跨任务运行不共用连接。
 
 - **HTTP 服务器控制页与 /run**：HTTP 服务器端口除 `/mcp` 外还提供 GET `/`（列出「手动执行」任务）与 GET `/run?task=<id>`（直接触发任务）；非 `/mcp` 请求走「开始动作 → 任务图 → 响应节点」2-way 回路，30 秒无响应回 500。

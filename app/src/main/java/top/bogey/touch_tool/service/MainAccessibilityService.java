@@ -102,7 +102,6 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
-import top.bogey.touch_tool.utils.theme.ThemeScheduler;
 import top.bogey.touch_tool.utils.timing.TimedTask;
 
 @SuppressLint("AccessibilityPolicy")
@@ -325,8 +324,6 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllCron();
             resetAllMonitor();
             resetAllLogcat();
-            // 智能主题（C11）：服务重启后重新取色/重排时段
-            ThemeScheduler.apply();
             // 倒立息屏：随服务启停挂载/卸载
             InvertSleepController.attach(this);
             initTTS();
@@ -350,7 +347,6 @@ public class MainAccessibilityService extends AccessibilityService {
             cancelAllCountdown();
             cancelAllSunriseSunset();
             cancelAllCron();
-            ThemeScheduler.cancelPeriod();
             destroyTTS();
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());

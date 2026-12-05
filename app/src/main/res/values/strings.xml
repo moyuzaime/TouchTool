@@ -468,16 +468,6 @@
 
     <string name="permission_setting_record_audio_desc">启用录音权限能使用“语音识别”的能力</string>
 
-    <!-- 智能主题（C11） -->
-    <string name="preference_setting_theme_scheduler">智能主题</string>
-    <string name="preference_setting_theme_scheduler_desc">按壁纸、时段或设备状态自动切换主题色与夜间模式</string>
-    <string name="theme_scheduler_wallpaper">壁纸取色（主题色跟随壁纸主色）</string>
-    <string name="theme_scheduler_period">时段切换（按日间/夜间起点切换夜间模式）</string>
-    <string name="theme_scheduler_power_save">设备状态（省电模式进入夜间）</string>
-    <string name="theme_scheduler_day_start">日间起点 HH:mm</string>
-    <string name="theme_scheduler_night_start">夜间起点 HH:mm</string>
-
-
     <!-- 设置-任务设置 -->
     <string name="task_setting">任务设置</string>
 

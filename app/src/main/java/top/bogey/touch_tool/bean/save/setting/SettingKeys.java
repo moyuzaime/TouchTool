@@ -186,14 +186,6 @@ public class SettingKeys {
     /// 手动执行悬浮窗收起时宽度
     public final static SettingDef<Integer> MANUAL_PLAY_VIEW_ZOOM_SIZE = new SettingDef<>("MANUAL_PLAY_VIEW_ZOOM_SIZE", "悬浮窗", 1, R.string.preference_setting_manual_play_close_size);
 
-    /// 智能主题策略位（C11）：0=关闭、1=壁纸取色、2=时段切换、4=设备状态
-    public final static SettingDef<Integer> THEME_SCHEDULER_STRATEGY = new SettingDef<>("THEME_SCHEDULER_STRATEGY", "偏好", 0, 0);
-
-    /// 智能主题时段：日间起点 HH:mm
-    public final static SettingDef<String> THEME_PERIOD_DAY_START = new SettingDef<>("THEME_PERIOD_DAY_START", "偏好", "07:00", 0);
-
-    /// 智能主题时段：夜间起点 HH:mm
-    public final static SettingDef<String> THEME_PERIOD_NIGHT_START = new SettingDef<>("THEME_PERIOD_NIGHT_START", "偏好", "18:00", 0);
 
     /// 倒立息屏：功能开关（只由「倒立息屏」功能卡片写入）
     public final static SettingDef<Boolean> INVERT_SLEEP_ENABLED = new SettingDef<>("INVERT_SLEEP_ENABLED", "应用", false, 0);

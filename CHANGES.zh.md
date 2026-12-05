@@ -1552,3 +1552,13 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 PermissionCheckResultTest 5 项：全授予/缺一项/全缺失/单项状态/空清单）
 
 - 待真机验证：Redmi 23113RKC6C 真机：缺 3 项时弹窗列出通知/悬浮窗/所有文件访问；点通知弹系统授权框；点悬浮窗经 Root shell 直达 AppDrawOverlaySettingsActivity（普通应用启动被 MIUI 以 INTERNAL_SYSTEM_WINDOW 拒绝，intent 携带本应用包名）；授予通知后回到设置页，行说明由「缺少 3 项」自动变为「缺少 2 项」
+
+## 155. 移除智能主题（C11）
+
+- 位置：删除 `utils/theme/ThemeScheduler.java`、`ui/setting/theme/ThemeSchedulerDialog.java`、`dialog_theme_scheduler.xml`；`SettingView` 去掉入口点击与导入；两套 `view_setting.xml` 删掉「智能主题」行，并把「动态颜色」行改回本组末行圆角；`SystemEventReceiver` 去掉时段闹钟与省电模式广播；`MainAccessibilityService` 去掉服务启停时的取色/重排调用；`SettingKeys`/`SettingSaver` 删除 `THEME_SCHEDULER_STRATEGY`、`THEME_PERIOD_DAY_START`、`THEME_PERIOD_NIGHT_START` 三个键；`res/values/strings.xml` 删除 7 条相关文案。
+- 行为：不再保留任何隐藏开关、回退分支或调度残留；本地的旧 MMKV 字段随之成为孤儿数据，不再被读取或写入。夜间模式与动态颜色仍由「偏好设置」里的独立开关控制。
+- 文档：`AGENTS.md` 删除智能主题注意事项；本条保留在改动清单里作为移除记录。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest 校验设置键登记与两套布局同步）
+
+- 待真机验证：设置页「偏好设置」不再出现「智能主题」行，动态颜色开关圆角正常；无障碍服务启停不再排主题闹钟

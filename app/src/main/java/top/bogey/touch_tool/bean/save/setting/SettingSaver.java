@@ -128,11 +128,6 @@ public class SettingSaver {
     public final static DynamicColor DYNAMIC_COLOR = new DynamicColor(SettingKeys.DYNAMIC_COLOR);
     public final static DynamicColorOption DYNAMIC_COLOR_OPTIONS = new DynamicColorOption(SettingKeys.DYNAMIC_COLOR_OPTIONS);
 
-    /// 智能主题（C11）：策略位与时段
-    public final static SettingSave<Integer> THEME_SCHEDULER_STRATEGY = new SettingSave<>(SettingKeys.THEME_SCHEDULER_STRATEGY);
-    public final static SettingSave<String> THEME_PERIOD_DAY_START = new SettingSave<>(SettingKeys.THEME_PERIOD_DAY_START);
-    public final static SettingSave<String> THEME_PERIOD_NIGHT_START = new SettingSave<>(SettingKeys.THEME_PERIOD_NIGHT_START);
-
     /// 手动执行悬浮窗
     /// 手动执行悬浮窗展开状态
     public final static SettingSave<Boolean> MANUAL_PLAY_VIEW_EXPAND_STATE = new SettingSave<>(SettingKeys.MANUAL_PLAY_VIEW_EXPAND_STATE);
