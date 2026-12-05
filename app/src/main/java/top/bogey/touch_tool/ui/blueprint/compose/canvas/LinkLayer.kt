@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.PinInfo
 import top.bogey.touch_tool.bean.task.Task
@@ -68,7 +69,7 @@ fun LinkLayer(
         PathEffect.dashPathEffect(floatArrayOf(gridPx, gridPx), 0f)
     }
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
         val camera = state.camera
         if (camera.scale <= 0f) return@Canvas
 

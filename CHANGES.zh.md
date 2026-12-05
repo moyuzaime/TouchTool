@@ -1555,7 +1555,8 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 签名：新增 `keystore/keystore.properties`（不入库）与 `newSigning` signingConfig，debug/release 均使用新签名；从旧签名应用升级需先卸载（签名不匹配）。
 - 阶段边界：搜索、截图导出、动态针脚排序、内联 BasicTextField、任务代码入口属文档阶段 3–4，本次未实现；日期/时间/周期针脚暂时只读，复杂列表/变量/节点等编辑保留摘要行；粘贴与双击缩放/适配待补。
 - 复制/粘贴：顶栏「更多」提供「复制选中(n)」→页面内剪贴板→「粘贴(n)」按包围盒居中到视口；一次粘贴一条 AddActionsCommand，撤销整组移除；剪贴板按页面隔离，组内连线不重建。
+- 无障碍：卡片不合并子节点，保留 contentDescription/traversalIndex/isTraversalGroup 与展开/锁定/复制/删除 customActions；每个槽点独立节点（输入/输出针脚 名称，值，已连接/未连接），已连接提供「断开连接」；Grid/Link/Overlay 三层 clearAndSetSemantics；搜索计数 liveRegion。
 
-- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移、缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索 300 命中 73 条并点击居中。
+- 验证：`:app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（CameraState/CanvasHitTester/CardGeometry/ComposeUndoManager/EdgeScroll 单测）；真机已验证入口往返、平移、缩放、点选/框选、多选一起拖、撤销重做、长按卡片菜单、加卡阶梯落位、保存、拖针脚建连/点按断开/撤销恢复、值区域编辑与撤销后摘要刷新、布尔开关、复制选中→粘贴→撤销、搜索 300 命中 73 条并点击居中；uiautomator 已验证卡片/针脚独立语义与画布清理。
 
-- 待真机验证：LinkTest 任务验证手动执行→延时的执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、复制选中→粘贴→撤销、长按空白框选三张卡、多选拖动与一次撤销全部回位均已验证；搜索 300 命中 73 条，点结果后卡片居中、面板收起；边缘自动滚动方向系数有单测但长按保持手势需人工回归；双指缩放/搜索选项分组/截图导出仍待回归。
+- 待真机验证：LinkTest 任务验证手动执行→延时的执行连线、点按针脚断开与撤销恢复；值区域 300~300 改 600~900 后撤销回 300；长按卡片菜单、复制与撤销、复制选中→粘贴→撤销、长按空白框选三张卡、多选拖动与一次撤销全部回位均已验证；搜索 300 命中 73 条，点结果后卡片居中、面板收起；uiautomator 可见「卡片：…」与「输入针脚 时长(ms)，(300~300)，未连接」等节点；边缘滚动方向系数有单测但长按保持手势需人工回归；TalkBack 实际播报/双指缩放/搜索选项分组/截图导出仍待回归。

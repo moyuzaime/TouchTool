@@ -41,8 +41,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -53,6 +57,7 @@ import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.action.ActionInfo
 import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.PinInfo
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute
 import top.bogey.touch_tool.bean.task.Task
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintController
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState
@@ -121,8 +126,29 @@ fun BlueprintCard(
             .width(cardWidthDp.dp)
             .onGloballyPositioned { cardCoordinates = it }
             .onSizeChanged { state.updateCardSize(action.id, it) }
-            .semantics(mergeDescendants = true) {
+            // 不合并子节点：针脚/值控件需要独立可访问（方案 §5.8）
+            .semantics {
                 contentDescription = "卡片：${action.title.orEmpty()}"
+                traversalIndex = (action.pos.y * 10000 + action.pos.x).toFloat()
+                isTraversalGroup = true
+                customActions = listOf(
+                    CustomAccessibilityAction("展开或收起") {
+                        controller.cycleExpand(action)
+                        true
+                    },
+                    CustomAccessibilityAction(if (action.isLocked) "解锁" else "锁定") {
+                        controller.toggleLock(action)
+                        true
+                    },
+                    CustomAccessibilityAction("复制卡片") {
+                        controller.duplicateActions(listOf(action), gridPx)
+                        true
+                    },
+                    CustomAccessibilityAction("删除卡片") {
+                        controller.removeActions(listOf(action))
+                        true
+                    },
+                )
             },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         border = if (selected) {
@@ -199,7 +225,7 @@ fun BlueprintCard(
                 Row(Modifier.fillMaxWidth().height(CardGeometry.ROW_DP.dp)) {
                     sections.top.forEach { pin ->
                         ExecutePinPill(
-                            pin, state, accentColor,
+                            pin, state, controller, accentColor,
                             cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
                         )
                     }
@@ -233,7 +259,7 @@ fun BlueprintCard(
                 Row(Modifier.fillMaxWidth().height(CardGeometry.ROW_DP.dp)) {
                     sections.bottom.forEach { pin ->
                         ExecutePinPill(
-                            pin, state, accentColor,
+                            pin, state, controller, accentColor,
                             cardCoordinates, action.pos.x * gridPx, action.pos.y * gridPx,
                             bottom = true,
                         )
@@ -289,7 +315,7 @@ private fun ValuePinRow(
         modifier = Modifier.fillMaxWidth().height(CardGeometry.ROW_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (left) PinSlot(pin, state, accentColor, cardCoordinates, baseX, baseY)
+        if (left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
         Text(
             text = pin.title.orEmpty(),
             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
@@ -304,7 +330,7 @@ private fun ValuePinRow(
             revision = state.revision,
             onChanged = { controller.onPinValueChanged(pin) },
         )
-        if (!left) PinSlot(pin, state, accentColor, cardCoordinates, baseX, baseY)
+        if (!left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
     }
 }
 
@@ -313,6 +339,7 @@ private fun ValuePinRow(
 private fun RowScope.ExecutePinPill(
     pin: Pin,
     state: BlueprintUiState,
+    controller: BlueprintController,
     accentColor: Color,
     cardCoordinates: LayoutCoordinates?,
     baseX: Float,
@@ -342,6 +369,7 @@ private fun RowScope.ExecutePinPill(
         PinSlot(
             pin = pin,
             state = state,
+            controller = controller,
             accentColor = accentColor,
             cardCoordinates = cardCoordinates,
             baseX = baseX,
@@ -356,6 +384,7 @@ private fun RowScope.ExecutePinPill(
 private fun PinSlot(
     pin: Pin,
     state: BlueprintUiState,
+    controller: BlueprintController,
     accentColor: Color,
     cardCoordinates: LayoutCoordinates?,
     baseX: Float,
@@ -367,6 +396,26 @@ private fun PinSlot(
     Box(
         modifier = modifier
             .size(CardGeometry.SLOT_DP.dp)
+            .semantics {
+                val direction = if (pin.isOut) "输出" else "输入"
+                val valueText = when (val value = pin.pinValue()) {
+                    null -> "无值"
+                    is PinExecute -> "执行"
+                    else -> value.toString().takeIf {
+                        it.isNotBlank() && !it.contains('@') && !it.startsWith("top.bogey")
+                    } ?: "无值"
+                }
+                contentDescription = "${direction}针脚 ${pin.title.orEmpty()}，$valueText，" +
+                    if (linked) "已连接" else "未连接"
+                if (linked) {
+                    customActions = listOf(
+                        CustomAccessibilityAction("断开连接") {
+                            controller.disconnect(pin)
+                            true
+                        },
+                    )
+                }
+            }
             .onGloballyPositioned { coords ->
                 val actionId = pin.ownerId ?: return@onGloballyPositioned
                 if (state.drag?.actionIds?.contains(actionId) == true) return@onGloballyPositioned

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import top.bogey.touch_tool.ui.blueprint.compose.BlueprintUiState
 import kotlin.math.floor
 
@@ -20,7 +21,7 @@ fun GridLayer(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
         val camera = state.camera
         val grid = gridPx * camera.scale
         if (grid < 2f || size.width <= 0f || size.height <= 0f) return@Canvas

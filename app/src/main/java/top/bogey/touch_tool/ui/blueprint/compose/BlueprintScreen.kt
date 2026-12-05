@@ -64,6 +64,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -382,7 +385,8 @@ private fun BlueprintTopBar(
                 text = if (hits.isEmpty()) "0/0" else "${state.search.index + 1}/${hits.size}",
                 modifier = Modifier
                     .clickable(enabled = hits.isNotEmpty()) { controller.showSearchResults() }
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
             )
