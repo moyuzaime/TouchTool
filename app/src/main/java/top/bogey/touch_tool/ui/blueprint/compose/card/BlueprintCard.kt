@@ -1,5 +1,8 @@
 package top.bogey.touch_tool.ui.blueprint.compose.card
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -336,11 +339,23 @@ private fun ValuePinRow(
     val density = LocalDensity.current
     val rowHeightPx = with(density) { CardGeometry.ROW_DP.dp.toPx() }
     val haptic = LocalHapticFeedback.current
+    // 只有同一连续可换位组内的其它动态针脚下沉；拖动的针脚自己不沉
+    val sinking = state.draggingPinId != null &&
+        state.draggingPinId != pin.id &&
+        pin.id in state.draggingPinGroup
+    val sinkDp by animateFloatAsState(
+        targetValue = if (sinking) 3f else 0f,
+        animationSpec = tween(
+            durationMillis = if (sinking) 140 else 180,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "pinSink",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(CardGeometry.ROW_DP.dp)
-            .graphicsLayer { translationY = dragOffset },
+            .graphicsLayer { translationY = dragOffset + sinkDp * density.density },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
@@ -372,51 +387,58 @@ private fun ValuePinRow(
                             val start = down.position
                             val startTime = System.currentTimeMillis()
                             var longPressed = false
-                            while (true) {
-                                val event = if (!longPressed) {
-                                    val remaining = viewConfiguration.longPressTimeoutMillis -
-                                        (System.currentTimeMillis() - startTime)
-                                    if (remaining <= 0) {
-                                        longPressed = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        null
-                                    } else {
-                                        withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                                    }
-                                } else {
-                                    awaitPointerEvent()
-                                }
-                                if (event == null) {
-                                    if (!longPressed) {
-                                        longPressed = true
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    continue
-                                }
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.changedToUpIgnoreConsumed()) {
-                                    val steps = (dragOffset / rowHeightPx).roundToInt()
-                                    dragOffset = 0f
-                                    if (action != null && steps != 0) {
-                                        val sign = if (steps > 0) 1 else -1
-                                        repeat(abs(steps)) {
-                                            controller.moveDynamicPin(action, pin, sign)
+
+                            fun beginDrag() {
+                                longPressed = true
+                                if (action != null) controller.startPinDrag(action, pin)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+
+                            try {
+                                while (true) {
+                                    val event = if (!longPressed) {
+                                        val remaining = viewConfiguration.longPressTimeoutMillis -
+                                            (System.currentTimeMillis() - startTime)
+                                        if (remaining <= 0) {
+                                            beginDrag()
+                                            null
+                                        } else {
+                                            withTimeoutOrNull(remaining) { awaitPointerEvent() }
                                         }
+                                    } else {
+                                        awaitPointerEvent()
                                     }
-                                    break
-                                }
-                                if (!longPressed) {
-                                    if ((change.position - start).getDistance() >
-                                        viewConfiguration.touchSlop
-                                    ) {
+                                    if (event == null) {
+                                        if (!longPressed) beginDrag()
+                                        continue
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) {
+                                        val steps = (dragOffset / rowHeightPx).roundToInt()
+                                        dragOffset = 0f
+                                        if (action != null && steps != 0) {
+                                            val sign = if (steps > 0) 1 else -1
+                                            repeat(abs(steps)) {
+                                                controller.moveDynamicPin(action, pin, sign)
+                                            }
+                                        }
                                         break
                                     }
-                                } else {
-                                    // 先取位移再消费，消费后 positionChange() 会变 0
-                                    val dy = change.positionChange().y
-                                    change.consume()
-                                    dragOffset += dy
+                                    if (!longPressed) {
+                                        if ((change.position - start).getDistance() >
+                                            viewConfiguration.touchSlop
+                                        ) {
+                                            break
+                                        }
+                                    } else {
+                                        // 先取位移再消费，消费后 positionChange() 会变 0
+                                        val dy = change.positionChange().y
+                                        change.consume()
+                                        dragOffset += dy
+                                    }
                                 }
+                            } finally {
+                                controller.stopPinDrag(pin)
                             }
                         }
                     }

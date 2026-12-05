@@ -29,6 +29,24 @@ object PinReorder {
         return true
     }
 
+    /**
+     * 与 pin 同一连续可换位组的动态针脚：同方位、同输入输出方向，且中间不能夹默认针脚。
+     * 用于拖动时给「可成为换位目标」的其它针脚播下沉动画，不改变数据。
+     */
+    fun group(pins: List<Pin>, pin: Pin): List<Pin> {
+        if (!pin.isDynamic) return emptyList()
+        val index = pins.indexOf(pin)
+        if (index < 0) return emptyList()
+        val same = { p: Pin ->
+            p.isDynamic && p.isVertical == pin.isVertical && p.isOut == pin.isOut
+        }
+        var start = index
+        while (start > 0 && same(pins[start - 1])) start--
+        var end = index
+        while (end + 1 < pins.size && same(pins[end + 1])) end++
+        return pins.subList(start, end + 1).filter(same)
+    }
+
     fun move(pins: MutableList<Pin>, pin: Pin, delta: Int): Boolean {
         if (!canMove(pins, pin, delta)) return false
         val siblings = pins.filter {

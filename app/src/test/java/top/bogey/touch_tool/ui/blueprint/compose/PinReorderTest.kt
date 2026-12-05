@@ -44,6 +44,31 @@ class PinReorderTest {
     }
 
     @Test
+    fun groupStopsAtDefaultPin() {
+        val a = pin(true)
+        val b = pin(true)
+        val fixed = pin(false)
+        val c = pin(true)
+        val d = pin(true)
+        val pins = listOf(a, b, fixed, c, d)
+        assertEquals(listOf(a, b), PinReorder.group(pins, a))
+        assertEquals(listOf(a, b), PinReorder.group(pins, b))
+        assertEquals(listOf(c, d), PinReorder.group(pins, c))
+        assertEquals(listOf(c, d), PinReorder.group(pins, d))
+    }
+
+    @Test
+    fun groupSeparatesByDirection() {
+        val input = pin(true, out = false)
+        val output = pin(true, out = true)
+        val anotherInput = pin(true, out = false)
+        val pins = listOf(input, output, anotherInput)
+        assertEquals(listOf(input), PinReorder.group(pins, input))
+        assertEquals(listOf(output), PinReorder.group(pins, output))
+        assertEquals(listOf(anotherInput), PinReorder.group(pins, anotherInput))
+    }
+
+    @Test
     fun ignoresDifferentDirectionOrNonDynamicPins() {
         val a = pin(true, out = false)
         val b = pin(true, out = true)

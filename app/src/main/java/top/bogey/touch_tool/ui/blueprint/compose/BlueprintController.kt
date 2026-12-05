@@ -372,6 +372,18 @@ class BlueprintController(
         return added.size
     }
 
+    // 长按进入针脚拖动：记录同一连续组的其它针脚，供下沉动画使用
+    fun startPinDrag(action: Action, pin: Pin) {
+        state.draggingPinId = pin.id
+        state.draggingPinGroup = PinReorder.group(action.getPins(), pin).map { it.id }.toSet()
+    }
+
+    fun stopPinDrag(pin: Pin) {
+        if (state.draggingPinId != pin.id) return
+        state.draggingPinId = null
+        state.draggingPinGroup = emptySet()
+    }
+
     // 动态针脚上移/下移一位；整份顺序与连线由命令恢复
     fun moveDynamicPin(action: Action, pin: Pin, delta: Int): Boolean {
         val t = task ?: return false
