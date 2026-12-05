@@ -83,6 +83,21 @@ adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
 - 重新生成方式见 [keystore/README.md](../keystore/README.md)。
 - 旧签名应用升级会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；已验证需先卸载旧签名包（`adb shell pm uninstall <包名>`），仅 `uninstall -k` 仍会因保留数据签名校验失败。
 
+### 2.1 无 Compose 共存变体
+
+为与当前安装版本并存，新增 `noCompose` 构建类型：
+
+```powershell
+.\gradlew.bat :app:assembleNoCompose
+adb -s <serial> install -r app\build\outputs\apk\noCompose\app-noCompose.apk
+```
+
+- 包名：`top.bogey.touch_tool.debug.nocompose`（主 debug 版为 `top.bogey.touch_tool.debug`，两者数据目录独立）；
+- 标签：`点击助手·无Compose`；`versionName` 追加 `-nocompose`；
+- 签名：与主版本共用 `newSigning`，证书 SHA-256 `a42142be…`，不覆盖主版本；
+- `BuildConfig.ENABLE_COMPOSE_BLUEPRINT=false`：蓝图菜单的 Compose 入口、设置页「Compose 画布入口」都隐藏；`ComposeBlueprintView` 及 Compose 依赖仍随包编译，只做**功能入口移除**，没有裁剪源码/依赖。需要真正去掉类和依赖时要另做变体裁剪。
+- 主 debug 包已安装版本保持不动；安装 noCompose 后 `pm list packages` 应同时出现两个包。
+
 ## 3. 与方案的差异 / [待补充]
 
 以下为方案未明确、或与本机/本次范围不一致的地方，均按最小改动处理：

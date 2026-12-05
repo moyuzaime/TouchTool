@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.BuildConfig;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
@@ -652,10 +653,14 @@ public class SettingView extends Fragment {
         binding.arrangeCardOffset.setSliderOnChangeListener((slider, value, fromUser) -> SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.set((int) value));
         binding.arrangeCardOffset.setValue(SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.get());
 
-        // Compose 画布入口（DEBUG 构建不看开关也显示）
-        binding.composeBlueprintSwitch.setChecked(SettingSaver.COMPOSE_BLUEPRINT.get());
-        binding.composeBlueprintSwitch.setOnSwitchClickListener(v ->
-                SettingSaver.COMPOSE_BLUEPRINT.set(binding.composeBlueprintSwitch.isChecked()));
+        // Compose 画布入口（DEBUG 构建不看开关也显示；noCompose 变体隐藏）
+        boolean composeBlueprintEnabled = BuildConfig.ENABLE_COMPOSE_BLUEPRINT;
+        binding.composeBlueprintSwitch.setVisibility(composeBlueprintEnabled ? View.VISIBLE : View.GONE);
+        if (composeBlueprintEnabled) {
+            binding.composeBlueprintSwitch.setChecked(SettingSaver.COMPOSE_BLUEPRINT.get());
+            binding.composeBlueprintSwitch.setOnSwitchClickListener(v ->
+                    SettingSaver.COMPOSE_BLUEPRINT.set(binding.composeBlueprintSwitch.isChecked()));
+        }
 
 
         // 手动执行悬浮窗

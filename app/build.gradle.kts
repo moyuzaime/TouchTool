@@ -71,6 +71,8 @@ configure<ApplicationExtension> {
         targetSdk = common.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = now
+        // 默认构建保留 Compose 画布；noCompose 变体覆盖为 false
+        buildConfigField("boolean", "ENABLE_COMPOSE_BLUEPRINT", "true")
         // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -113,6 +115,21 @@ configure<ApplicationExtension> {
             resValue("string", "app_name", "点击助手")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasNewSigning) signingConfig = signingConfigs.getByName("newSigning")
+        }
+
+        // 与主版本共存的精简变体：独立 applicationId、独立标签、关闭 Compose 画布入口。
+        // 仅隐藏入口/设置，不把已有的 Compose 源码从包内裁掉；当前安装在设备上的主版本不受影响。
+        create("noCompose") {
+            isDebuggable = true
+            isMinifyEnabled = false
+            applicationIdSuffix = ".debug.nocompose"
+            versionNameSuffix = "-nocompose"
+            resValue("string", "app_name", "点击助手·无Compose")
+            buildConfigField("boolean", "ENABLE_COMPOSE_BLUEPRINT", "false")
+            if (hasNewSigning) {
+                signingConfig = signingConfigs.getByName("newSigning")
+            }
+            matchingFallbacks += listOf("debug")
         }
     }
 
