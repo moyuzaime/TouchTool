@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.blueprint.compose.undo.commands
 
 import android.graphics.Point
 import top.bogey.touch_tool.bean.action.Action
+import top.bogey.touch_tool.bean.pin.Pin
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
 import top.bogey.touch_tool.bean.task.Task
 
@@ -129,6 +130,38 @@ class PinValueCommand(
             pin.setValue(value.copy())
         }
         pin.notifyValueUpdated(task)
+    }
+}
+
+// 动态针脚增删：整份针脚顺序 + 相关连线快照，撤销/重做时整体回写
+class PinListChangeCommand(
+    private val task: Task,
+    private val actionId: String,
+    beforePins: List<Pin>,
+    afterPins: List<Pin>,
+    beforeLinks: Map<String, Map<String, String>>,
+    afterLinks: Map<String, Map<String, String>>,
+    override val label: String,
+) : ComposeUndoCommand {
+    private val beforePins = beforePins.toList()
+    private val afterPins = afterPins.toList()
+    private val beforeLinks = PinSnapshot.copy(beforeLinks)
+    private val afterLinks = PinSnapshot.copy(afterLinks)
+    private val keys: Set<String> = LinkedHashSet<String>().apply {
+        addAll(beforeLinks.keys)
+        addAll(afterLinks.keys)
+    }
+
+    override fun undo() = apply(this.beforePins, this.beforeLinks)
+
+    override fun redo() = apply(this.afterPins, this.afterLinks)
+
+    private fun apply(pins: List<Pin>, links: Map<String, Map<String, String>>) {
+        val action = task.getAction(actionId) ?: return
+        action.getPins().clear()
+        action.getPins().addAll(pins)
+        PinSnapshot.clear(task, keys)
+        PinSnapshot.restore(task, links)
     }
 }
 

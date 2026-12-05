@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import top.bogey.touch_tool.bean.action.Action
 import top.bogey.touch_tool.bean.pin.Pin
+import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase
 import top.bogey.touch_tool.bean.save.task.TaskSaveListener
 import top.bogey.touch_tool.bean.save.task.TaskSaver
@@ -19,6 +20,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.ComposeUndoManager
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.AddActionsCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.LinkChangeCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.MoveActionsCommand
+import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinListChangeCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinSnapshot
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PinValueCommand
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyCommand
@@ -27,6 +29,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsComm
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
 import top.bogey.touch_tool.utils.GsonUtil
+import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
@@ -291,6 +294,54 @@ class BlueprintController(
         state.selection = copies.map { it.id }.toSet()
         bump(save = true)
         return copies.size
+    }
+
+    // ===== 动态针脚 =====
+
+    // 点「＋ 添加针脚」：按 PinAdd 里的模板复制一组新针脚，插到 PinAdd 之前
+    fun addDynamicPins(action: Action, addPin: Pin): Int {
+        val t = task ?: return 0
+        val add = addPin.pinValue() as? PinAdd ?: return 0
+        val templates = add.getPins()
+        if (templates.isEmpty()) return 0
+        var index = action.getPins().indexOf(addPin)
+        if (index < 0) return 0
+        val beforePins = action.getPins().toList()
+        val beforeLinks = PinSnapshot.captureAround(t, listOf(action))
+        val added = ArrayList<Pin>()
+        for (template in templates) {
+            val copy = template.newCopy()
+            copy.uid = UUID.randomUUID().toString()
+            copy.titleId = template.titleId
+            copy.isDynamic = true
+            action.addPin(index, copy)
+            if (action.getPins().contains(copy)) {
+                added.add(copy)
+                index++
+            }
+        }
+        if (added.isEmpty()) return 0
+        val afterPins = action.getPins().toList()
+        val afterLinks = PinSnapshot.captureAround(t, listOf(action))
+        record(PinListChangeCommand(t, action.id, beforePins, afterPins, beforeLinks, afterLinks, "添加针脚"))
+        state.bumpGeometry()
+        bump(save = true)
+        return added.size
+    }
+
+    // 删除动态针脚；整份顺序/连线快照由命令恢复
+    fun removeDynamicPin(action: Action, pin: Pin) {
+        val t = task ?: return
+        if (!pin.isDynamic || !action.getPins().contains(pin)) return
+        val beforePins = action.getPins().toList()
+        val beforeLinks = PinSnapshot.captureAround(t, listOf(action))
+        action.removePin(t, pin)
+        val afterPins = action.getPins().toList()
+        if (afterPins.size == beforePins.size) return
+        val afterLinks = PinSnapshot.captureAround(t, listOf(action))
+        record(PinListChangeCommand(t, action.id, beforePins, afterPins, beforeLinks, afterLinks, "删除针脚"))
+        state.bumpGeometry()
+        bump(save = true)
     }
 
     // ===== 搜索/定位 =====

@@ -471,6 +471,6 @@ fun ComplexRow(pin: Pin, value: PinBase?) {
 }
 
 @Composable
-fun AddPinRow() {
-    PinValueRow("＋ 添加针脚", enabled = false)
+fun AddPinRow(enabled: Boolean = true, onClick: () -> Unit = {}) {
+    PinValueRow("＋ 添加针脚", enabled, onClick)
 }

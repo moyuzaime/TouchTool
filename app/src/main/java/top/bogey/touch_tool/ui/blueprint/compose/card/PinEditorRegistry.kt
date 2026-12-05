@@ -66,7 +66,13 @@ fun PinEditor(
             is PinTouchPath -> TouchEditor(pin, value, enabled, onChanged)
             is PinImage -> ImageEditor(pin, value, enabled, onChanged)
             is PinExecute -> ExecuteEditor(pin, value)
-            is PinAdd -> AddPinRow()
+            is PinAdd -> {
+                val controller = LocalBlueprintController.current
+                val action = task.getAction(pin.ownerId.orEmpty())
+                AddPinRow(enabled = action != null && !action.isLocked) {
+                    if (action != null) controller?.addDynamicPins(action, pin)
+                }
+            }
             else -> ComplexRow(pin, value)
         }
     }

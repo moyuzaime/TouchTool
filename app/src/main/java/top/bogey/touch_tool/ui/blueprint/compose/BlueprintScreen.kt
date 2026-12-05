@@ -305,8 +305,8 @@ private fun CardLayer(
             val result = ArrayList<Action>()
             for (action in task.getActions()) {
                 if (action == null) continue
-                val size = state.cardSizes[action.id]
-                    ?: CardGeometry.estimateSize(task, action, density)
+                // 可见集合只读估算尺寸：测量回调写 cardSizes 时不能让卡片在 measure 期间进出组合
+                val size = CardGeometry.estimateSize(task, action, density)
                 val rect = CardGeometry.cardRect(state.positionOf(action), size, gridPx)
                 if (rect.right < padded.left || rect.left > padded.right ||
                     rect.bottom < padded.top || rect.top > padded.bottom

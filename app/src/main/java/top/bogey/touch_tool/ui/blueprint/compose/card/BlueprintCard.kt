@@ -330,6 +330,20 @@ private fun ValuePinRow(
             revision = state.revision,
             onChanged = { controller.onPinValueChanged(pin) },
         )
+        if (pin.isDynamic) {
+            IconButton(
+                onClick = {
+                    task.getAction(pin.ownerId.orEmpty())?.let { controller.removeDynamicPin(it, pin) }
+                },
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icon_close),
+                    contentDescription = "删除针脚",
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
         if (!left) PinSlot(pin, state, controller, accentColor, cardCoordinates, baseX, baseY)
     }
 }
