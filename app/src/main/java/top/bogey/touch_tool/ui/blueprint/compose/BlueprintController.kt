@@ -29,6 +29,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.PropertyKind
 import top.bogey.touch_tool.ui.blueprint.compose.undo.commands.RemoveActionsCommand
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
 import top.bogey.touch_tool.ui.blueprint.compose.util.PinReorder
+import top.bogey.touch_tool.ui.blueprint.compose.util.SearchMatcher
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
 import top.bogey.touch_tool.utils.GsonUtil
 import java.util.UUID
@@ -406,26 +407,39 @@ class BlueprintController(
     }
 
     fun updateSearch(query: String) {
-        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query, state.search.kind)
-        state.search = state.search.copy(
-            query = query,
+        state.search = state.search.copy(query = query)
+        refreshSearchHits()
+    }
+
+    fun toggleSearchCaseSensitive() {
+        state.search = state.search.copy(caseSensitive = !state.search.caseSensitive)
+        refreshSearchHits()
+    }
+
+    fun toggleSearchRegex() {
+        state.search = state.search.copy(regex = !state.search.regex)
+        refreshSearchHits()
+    }
+
+    private fun refreshSearchHits() {
+        val search = state.search
+        val hits = if (search.query.isBlank()) {
+            emptyList()
+        } else {
+            collectSearchHits(search.query, search.kind)
+        }
+        state.search = search.copy(
             hits = hits,
             index = 0,
             // 查询非空就保留面板，避免过滤到 0 条后无法切回其它档
-            resultsVisible = query.isNotBlank(),
+            resultsVisible = search.query.isNotBlank(),
         )
     }
 
     // 全部/卡片/针脚过滤；切换后用当前 query 立即重扫
     fun setSearchKind(kind: SearchKind) {
-        val query = state.search.query
-        val hits = if (query.isBlank()) emptyList() else collectSearchHits(query, kind)
-        state.search = state.search.copy(
-            kind = kind,
-            hits = hits,
-            index = 0,
-            resultsVisible = query.isNotBlank(),
-        )
+        state.search = state.search.copy(kind = kind)
+        refreshSearchHits()
     }
 
     fun showSearchResults() {
@@ -461,14 +475,21 @@ class BlueprintController(
             if (action == null) continue
             val actionTitle = action.title.orEmpty()
             val desc = action.description.orEmpty()
-            if (kind != SearchKind.PIN && (actionTitle.contains(q, true) || desc.contains(q, true))) {
+            val caseSensitive = state.search.caseSensitive
+            val regex = state.search.regex
+            if (kind != SearchKind.PIN &&
+                (SearchMatcher.matches(actionTitle, q, caseSensitive, regex) ||
+                    SearchMatcher.matches(desc, q, caseSensitive, regex))
+            ) {
                 result.add(SearchHit(action.id, null, actionTitle, desc))
             }
             if (kind != SearchKind.CARD) {
                 for (pin in action.getPins()) {
                     val pinTitle = pin.title.orEmpty()
                     val value = pin.pinValue()?.toString().orEmpty().take(120)
-                    if (pinTitle.contains(q, true) || value.contains(q, true)) {
+                    if (SearchMatcher.matches(pinTitle, q, caseSensitive, regex) ||
+                        SearchMatcher.matches(value, q, caseSensitive, regex)
+                    ) {
                         result.add(
                             SearchHit(
                                 actionId = action.id,

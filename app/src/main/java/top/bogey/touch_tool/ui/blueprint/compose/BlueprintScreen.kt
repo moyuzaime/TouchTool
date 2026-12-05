@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,6 +105,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.card.LocalBlueprintController
 import top.bogey.touch_tool.ui.blueprint.compose.gesture.CanvasHitTester
 import top.bogey.touch_tool.ui.blueprint.compose.gesture.blueprintGestures
 import top.bogey.touch_tool.ui.blueprint.compose.util.CardGeometry
+import top.bogey.touch_tool.ui.blueprint.compose.util.SearchMatcher
 import top.bogey.touch_tool.ui.blueprint.compose.util.edgeScrollFactor
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog
 import top.bogey.touch_tool.utils.callback.ResultCallback
@@ -728,7 +731,10 @@ private fun SearchResultsPanel(
     ) {
         Column {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (kind in SearchKind.entries) {
@@ -746,6 +752,16 @@ private fun SearchResultsPanel(
                         },
                     )
                 }
+                FilterChip(
+                    selected = search.caseSensitive,
+                    onClick = { controller.toggleSearchCaseSensitive() },
+                    label = { Text("Aa") },
+                )
+                FilterChip(
+                    selected = search.regex,
+                    onClick = { controller.toggleSearchRegex() },
+                    label = { Text(".*") },
+                )
             }
             if (search.hits.isEmpty()) {
                 Text(
@@ -795,6 +811,8 @@ private fun SearchResultsPanel(
                                             hit.title
                                         },
                                         search.query,
+                                        search.caseSensitive,
+                                        search.regex,
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
@@ -802,7 +820,12 @@ private fun SearchResultsPanel(
                                 )
                                 if (hit.detail.isNotBlank()) {
                                     Text(
-                                        text = highlightText(hit.detail, search.query),
+                                        text = highlightText(
+                                            hit.detail,
+                                            search.query,
+                                            search.caseSensitive,
+                                            search.regex,
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -826,17 +849,20 @@ private fun SearchResultsPanel(
     }
 }
 
-private fun highlightText(text: String, query: String): AnnotatedString {
-    val q = query.trim()
-    if (q.isEmpty()) return AnnotatedString(text)
-    val start = text.indexOf(q, ignoreCase = true)
-    if (start < 0) return AnnotatedString(text)
+private fun highlightText(
+    text: String,
+    query: String,
+    caseSensitive: Boolean = false,
+    regex: Boolean = false,
+): AnnotatedString {
+    val range = SearchMatcher.find(text, query.trim(), caseSensitive, regex)
+        ?: return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
         addStyle(
             SpanStyle(background = Color(0xFFFFE082), color = Color.Black),
-            start,
-            start + q.length,
+            range.first,
+            range.last + 1,
         )
     }
 }
