@@ -798,6 +798,11 @@ private fun SearchResultsPanel(
                     onClick = { controller.toggleSearchRegex() },
                     label = { Text(".*") },
                 )
+                FilterChip(
+                    selected = search.pinyin,
+                    onClick = { controller.toggleSearchPinyin() },
+                    label = { Text("拼") },
+                )
             }
             if (search.hits.isEmpty()) {
                 Text(

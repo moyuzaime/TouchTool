@@ -32,6 +32,7 @@ import top.bogey.touch_tool.ui.blueprint.compose.util.ClipboardLinks
 import top.bogey.touch_tool.ui.blueprint.compose.util.PinReorder
 import top.bogey.touch_tool.ui.blueprint.compose.util.SearchMatcher
 import top.bogey.touch_tool.ui.blueprint.compose.util.pinValue
+import top.bogey.touch_tool.utils.AppUtil
 import top.bogey.touch_tool.utils.GsonUtil
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -435,6 +436,17 @@ class BlueprintController(
         refreshSearchHits()
     }
 
+    fun toggleSearchPinyin() {
+        state.search = state.search.copy(pinyin = !state.search.pinyin)
+        refreshSearchHits()
+    }
+
+    private fun matchesSearch(text: String, query: String): Boolean {
+        val search = state.search
+        if (SearchMatcher.matches(text, query, search.caseSensitive, search.regex)) return true
+        return search.pinyin && !search.regex && AppUtil.isStringContainsWithPinyin(text, query)
+    }
+
     private fun refreshSearchHits() {
         val search = state.search
         val hits = if (search.query.isBlank()) {
@@ -489,11 +501,8 @@ class BlueprintController(
             if (action == null) continue
             val actionTitle = action.title.orEmpty()
             val desc = action.description.orEmpty()
-            val caseSensitive = state.search.caseSensitive
-            val regex = state.search.regex
             if (kind != SearchKind.PIN &&
-                (SearchMatcher.matches(actionTitle, q, caseSensitive, regex) ||
-                    SearchMatcher.matches(desc, q, caseSensitive, regex))
+                (matchesSearch(actionTitle, q) || matchesSearch(desc, q))
             ) {
                 result.add(SearchHit(action.id, null, actionTitle, desc))
             }
@@ -501,9 +510,7 @@ class BlueprintController(
                 for (pin in action.getPins()) {
                     val pinTitle = pin.title.orEmpty()
                     val value = pin.pinValue()?.toString().orEmpty().take(120)
-                    if (SearchMatcher.matches(pinTitle, q, caseSensitive, regex) ||
-                        SearchMatcher.matches(value, q, caseSensitive, regex)
-                    ) {
+                    if (matchesSearch(pinTitle, q) || matchesSearch(value, q)) {
                         result.add(
                             SearchHit(
                                 actionId = action.id,
