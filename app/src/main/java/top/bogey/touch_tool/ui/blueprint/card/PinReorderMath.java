@@ -10,6 +10,9 @@ import java.util.List;
 public final class PinReorderMath {
     // 指尖走过被拖行的多少比例才提交换位：剩下的一段交给换位动画，画面是连续的
     public static final float MOVE_THRESHOLD = 0.5f;
+    // 让位最多推到九成：平移量与换位后的格位完全相同的话，ItemAnimator 会认为不用动画、
+    // 也就不会把这段平移清零，那一行会一直停在偏移位置上（拖得飞快时一个事件就能推满一整行）
+    public static final float MAX_LET_GAP = 0.9f;
 
     private PinReorderMath() {
     }
@@ -31,7 +34,7 @@ public final class PinReorderMath {
 
     /**
      * 相邻行要让出的距离：方向与被拖动行相反，进度满一格时正好让出一整行。
-     * 让满时该行的视觉位置正好等于换位后的格位，换位那一刻不会跳。
+     * 让满时该行的视觉位置正好等于换位后的格位，换位那一刻不会跳；最多推到 {@link #MAX_LET_GAP}。
      *
      * @param direction        拖动方向，1 为向后（下/右），-1 为向前（上/左）
      * @param progress         让位进度（见 {@link #progress}）
@@ -41,7 +44,7 @@ public final class PinReorderMath {
     public static float letGapOffset(int direction, float progress, float neighborExtent) {
         if (direction == 0 || neighborExtent <= 0f) return 0f;
         if (progress <= 0f) return 0f;
-        float value = Math.min(1f, progress) * neighborExtent;
+        float value = Math.min(MAX_LET_GAP, progress) * neighborExtent;
         return -direction * value;
     }
 

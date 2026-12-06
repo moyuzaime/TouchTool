@@ -564,7 +564,7 @@
       "title": "针脚连续让位与槽位坐标缓存（点击助手M 移植 P1/P2/P3）",
       "points": [
         "- 位置：`card/PinReorderTouchHelper`、`card/PinReorderMath`（新）、`card/DynamicPinsActionAdapter`、`pin/PinView`、`pin/PinSlotGeometry`（新）、`card/ActionCard`、`CardLayoutView`。",
-        "- 连续让位（P1）：拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由 120ms 换位动画补完——换位那一刻该行已经在换位后的格位上，所以不会先跳回原位再滑过去。",
+        "- 连续让位（P1）：拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由 120ms 换位动画补完——换位那一刻该行已经在换位后的格位上，所以不会先跳回原位再滑过去。让位最多只推到九成：拖得飞快时一个事件就能推满一整行，推满会让换位动画无内容可补、平移留在原地。",
         "- 换位判定：`ItemTouchHelper.Callback.chooseDropTarget` 的默认实现要「整行都被拖过去」才认领目标（`getMoveThreshold` 调小也换不来更早的换位），这里覆写成「拖动方向上的相邻格位」；累计拖动方向按拖动起点的格位坐标算，不能直接取 `dX/dY` 的符号（每换一次位 translation 会反号）。",
         "- 默认针脚守卫与写回：`PinReorderMath.canMove` 拦下区间里夹着默认针脚的换位；`writeBack` 只把可拖针脚按新顺序写回它们原来的槽位，默认针脚不动，数量对不上就整体放弃并还原行序（引用比较，`Pin` 没有值语义）。",
         "- 让位收尾：手指退回、换目标或取消拖动时让位行在 120ms 内落回原位；刚换过位的那一行位移必须留给 `DefaultItemAnimator` 当动画起点，提前清零会让它先跳回原格位再滑过去。",

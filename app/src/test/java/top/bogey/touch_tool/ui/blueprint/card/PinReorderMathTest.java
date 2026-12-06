@@ -30,12 +30,20 @@ public class PinReorderMathTest {
         // 往后拖（下/右）：相邻行往前（上/左）让；往前拖则相反
         assertEquals(-50f, PinReorderMath.letGapOffset(1, 0.5f, 100f), 0.0001f);
         assertEquals(50f, PinReorderMath.letGapOffset(-1, 0.5f, 100f), 0.0001f);
-        // 进度为 0 不动，最大也只让出一整行
+        // 进度为 0 不动
         assertEquals(0f, PinReorderMath.letGapOffset(1, 0f, 100f), 0.0001f);
-        assertEquals(-100f, PinReorderMath.letGapOffset(1, 1.6f, 100f), 0.0001f);
         // 方向未知或行没量出尺寸时不动
         assertEquals(0f, PinReorderMath.letGapOffset(0, 0.5f, 100f), 0.0001f);
         assertEquals(0f, PinReorderMath.letGapOffset(1, 0.5f, 0f), 0.0001f);
+    }
+
+    @Test
+    public void letGapNeverFillsTheWholeSlot() {
+        // 让满一整行时平移量正好等于换位后的格位差，ItemAnimator 会认为没有动画可做、
+        // 也就不会把平移清零，那一行会永远停在偏移位置上；所以最多只推到九成
+        assertEquals(-PinReorderMath.MAX_LET_GAP * 100f, PinReorderMath.letGapOffset(1, 1f, 100f), 0.0001f);
+        assertEquals(-PinReorderMath.MAX_LET_GAP * 100f, PinReorderMath.letGapOffset(1, 1.6f, 100f), 0.0001f);
+        assertTrue(PinReorderMath.MAX_LET_GAP < 1f);
     }
 
     @Test
