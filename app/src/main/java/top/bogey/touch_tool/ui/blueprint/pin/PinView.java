@@ -46,6 +46,9 @@ import top.bogey.touch_tool.utils.GsonUtil;
 public abstract class PinView extends FrameLayout implements PinListener {
     private static PinObject copyValue;
 
+    // 槽位基准坐标缓存的开关：出问题时置 false 回到「每次沿父链求位置」的旧路径
+    private static final boolean USE_SLOT_CACHE = true;
+
     // 反射构造器缓存：slot 按类、widget 按 PinInfo 缓存，避免每次 getConstructor 查找
     private static final Map<Class<? extends PinSlotView>, Constructor<? extends PinSlotView>> slotConstructorCache = new HashMap<>();
     private static final Map<PinInfo, Constructor<? extends PinWidget<? extends PinBase>>> widgetConstructorCache = new HashMap<>();
@@ -55,6 +58,12 @@ public abstract class PinView extends FrameLayout implements PinListener {
     protected final boolean custom;
 
     protected PinSlotView slotView;
+
+    // 槽位基准坐标：未乘缩放、相对卡片左上角。绘制时每条连线每帧都要取两端坐标，
+    // 有它就只剩「乘缩放 + 加卡片位置」，不必沿父链逐层回溯
+    private final PointF slotBase = new PointF();
+    private final PointF slotBaseTmp = new PointF();
+    private boolean slotBaseValid = false;
 
     // widget 实例缓存：值类型/值对象变化才重建，避免连线/改标题时反复 newInstance
     private PinWidget<? extends PinBase> widget;
@@ -370,23 +379,67 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     public PointF getSlotPosInLayout(float scale) {
+        return getSlotPosInLayout(scale, new PointF());
+    }
+
+    // 复用输出对象的版本：绘制的每条连线每帧都要取两端槽位坐标，避免频繁分配
+    public PointF getSlotPosInLayout(float scale, PointF out) {
+        // 缓存针脚没有所属卡片，坐标恒为原点
+        if (card == null) {
+            out.set(0, 0);
+            return out;
+        }
+        if (!USE_SLOT_CACHE) {
+            computeSlotPos(scale, out);
+            return out;
+        }
+        // 布局没走完时尺寸还是 0，此时算出来的基准坐标不能用，也不缓存
+        if (!slotBaseValid) computeSlotBase();
+        out.set(PinSlotGeometry.layoutPos(slotBase.x, scale, card.getX()),
+                PinSlotGeometry.layoutPos(slotBase.y, scale, card.getY()));
+        return out;
+    }
+
+    // 槽位基准坐标作废：自身/卡片排版、列表换行、让位平移之后都要调
+    public void invalidateSlotCache() {
+        slotBaseValid = false;
+    }
+
+    // 卡片内排版变了（针脚挪位、标题或值控件改了尺寸），槽位基准坐标必须重算
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        invalidateSlotCache();
+    }
+
+    // 基准坐标 = 槽位盒子相对卡片的位置 + 槽在盒子里的偏移，未乘缩放
+    private void computeSlotBase() {
         View view = getSlotBox();
-        PointF pos = DisplayUtil.getLocationRelativeToView(view, card);
-        pos.x *= scale;
-        pos.y *= scale;
+        DisplayUtil.getLocationRelativeToView(view, card, slotBaseTmp);
+        slotBase.set(PinSlotGeometry.slotBaseX(slotBaseTmp.x, view.getWidth(), pin.isOut(), pin.isVertical()),
+                PinSlotGeometry.slotBaseY(slotBaseTmp.y, view.getHeight(), pin.isOut(), pin.isVertical()));
+        // 尺寸为 0 说明还没布局，先算出来给这一帧用，但别缓存
+        slotBaseValid = view.getWidth() > 0 || view.getHeight() > 0;
+    }
+
+    // 不走缓存的旧路径：每次沿父链回溯到卡片，再按缩放换算
+    private void computeSlotPos(float scale, PointF out) {
+        View view = getSlotBox();
+        DisplayUtil.getLocationRelativeToView(view, card, out);
+        out.x *= scale;
+        out.y *= scale;
         if (pin.isVertical()) {
-            pos.x += view.getWidth() * scale / 2;
+            out.x += view.getWidth() * scale / 2;
             if (pin.isOut()) {
-                pos.y += view.getHeight() * scale;
+                out.y += view.getHeight() * scale;
             }
         } else {
-            pos.y += view.getHeight() * scale / 2;
+            out.y += view.getHeight() * scale / 2;
             if (pin.isOut()) {
-                pos.x += view.getWidth() * scale;
+                out.x += view.getWidth() * scale;
             }
         }
-        pos.offset(card.getX(), card.getY());
-        return pos;
+        out.offset(card.getX(), card.getY());
     }
 
     public ActionCard getCard() {

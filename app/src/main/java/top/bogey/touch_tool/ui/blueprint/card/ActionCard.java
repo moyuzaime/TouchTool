@@ -49,6 +49,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     private boolean savedGroupHighlight = false;
     private final Paint savedGroupBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // 针脚热区复用的临时矩形，避免每次命中检测都 new RectF
+    private final RectF pinHitArea = new RectF();
 
     // 「运行中 N」角标：按动作 id 订阅运行态，右上角画一个小圆标
     private final Paint badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -392,35 +394,35 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     }
 
     public PinView getLinkAblePinView(float x, float y) {
-        float scale = getScaleX();
-
         for (Map.Entry<String, PinView> entry : pinViews.entrySet()) {
             PinView pinView = entry.getValue();
             if (pinView.getVisibility() != VISIBLE) continue;
             if (!pinView.getPin().linkAble()) continue;
-
-            PointF pos = DisplayUtil.getLocationRelativeToView(pinView, this);
-            float px = pos.x * scale;
-            float py = pos.y * scale;
-            float width = pinView.getWidth() * scale;
-            float height = pinView.getHeight() * scale;
-
-            if (pinView.getPin().isVertical()) {
-                // 上下的针脚取24dp的高度
-                float offset = DisplayUtil.dp2px(getContext(), 24 * scale);
-                if (pinView.getPin().isOut()) py = py + height - offset;
-                height = offset;
-            } else {
-                // 左右的针脚取32dp的宽度
-                float offset = DisplayUtil.dp2px(getContext(), 32 * scale);
-                if (pinView.getPin().isOut()) px = px + width - offset;
-                width = offset;
-            }
-
-            if (new RectF(px, py, px + width, py + height).contains(x, y)) return pinView;
+            getPinHitArea(pinView, pinHitArea);
+            if (pinHitArea.contains(x, y)) return pinView;
         }
-
         return null;
+    }
+
+    // 针脚的可连线热区（相对卡片、已乘缩放）：上下针脚取 24dp 高，左右针脚取 32dp 宽
+    public void getPinHitArea(PinView pinView, RectF out) {
+        float scale = getScaleX();
+        PointF pos = DisplayUtil.getLocationRelativeToView(pinView, this);
+        float px = pos.x * scale;
+        float py = pos.y * scale;
+        float width = pinView.getWidth() * scale;
+        float height = pinView.getHeight() * scale;
+
+        if (pinView.getPin().isVertical()) {
+            float offset = DisplayUtil.dp2px(getContext(), 24 * scale);
+            if (pinView.getPin().isOut()) py = py + height - offset;
+            height = offset;
+        } else {
+            float offset = DisplayUtil.dp2px(getContext(), 32 * scale);
+            if (pinView.getPin().isOut()) px = px + width - offset;
+            width = offset;
+        }
+        out.set(px, py, px + width, py + height);
     }
 
     public boolean isEmptyPosition(float x, float y) {
@@ -436,6 +438,13 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             if (new RectF(px, py, px + width, py + height).contains(x, y)) return false;
         }
         return true;
+    }
+
+    // 卡片内部排版一变，针脚的槽位就挪了，缓存的基准坐标必须全部作废
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        pinViews.values().forEach(PinView::invalidateSlotCache);
     }
 
     @Override

@@ -195,14 +195,19 @@ public class DisplayUtil {
 
     // 不用getLocationOnScreen，因为这种方法没有考虑缩放
     public static PointF getLocationRelativeToView(View view, View relativeView) {
-        PointF pointF = new PointF(view.getX(), view.getY());
+        return getLocationRelativeToView(view, relativeView, new PointF());
+    }
+
+    // 复用调用方的 PointF：绘制阶段每条连线每帧都要取两端坐标，别再额外分配
+    public static PointF getLocationRelativeToView(View view, View relativeView, PointF out) {
+        out.set(view.getX(), view.getY());
         ViewParent viewParent = view.getParent();
         while (viewParent != null && viewParent != relativeView) {
             View parentView = (View) viewParent;
-            pointF.offset(parentView.getX(), parentView.getY());
+            out.offset(parentView.getX(), parentView.getY());
             viewParent = viewParent.getParent();
         }
-        return pointF;
+        return out;
     }
 
     public static void setViewWidth(View view, int width) {

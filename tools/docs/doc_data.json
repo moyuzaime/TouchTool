@@ -541,6 +541,38 @@
       ],
       "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
       "device": "组间距与红桶/长名省略生效；空名提示「标签名不能为空」、重名提示「标签已存在」；重命名撞名弹合并确认；删除确认显示「1 个任务正在使用」；按钮描述为「重命名标签 9999」；任务编辑弹窗输入已有标签名会勾选原芯片且不新增"
+    },
+    {
+      "id": "160",
+      "title": "蓝图绘制与交互移植（点击助手M 分析报告 §9）",
+      "points": [
+        "- 位置：`CardLayoutView`（连线裁剪/缓存、网格批绘制、边缘自动滚动、按下态高亮、焦点脉冲）、`BlueprintGrid`（新）、`BlueprintEdgeScroll`（新）、`pin/PinView`、`card/ActionCard`、`card/DynamicPinsActionAdapter`、`utils/DisplayUtil`。",
+        "- 连线裁剪：原来两端卡片都要 `isNeedDraw()`，两张卡都在屏外时横穿屏幕的连线整条消失；改为「两张卡联合外接框（外扩 8 格）快速排除 + 逐连线 Path 包围盒精确裁剪」，可见区取 `(0,0,w,h)` 逆掉相机临时态平移后的范围，导出截图时 `capturing=true` 关闭裁剪。",
+        "- 连线缓存：`linkGeneration` 全局代际清表换成「两端槽位坐标 + 网格步长」几何版本，Path 与混合色渐变都按版本复用；缓存改两级 map（起始针脚 → 终点针脚）避免每帧拼 key，超 512/256 条时整组淘汰最久未用的起始针脚。",
+        "- 网格：逐条 `drawLine`、循环里改 `strokeWidth` 换成细线/粗线/中心线三组 `float[]` 各一次 `drawLines`；缩放后步长小于 4dp 时按 10 倍降级（最多两级），细线透明度随降级级数渐隐；默认缩放下外观与旧版一致。",
+        "- 拖动边缘自动滚动：原「每个 MOVE 事件固定 20px」换成按帧推进（16ms、48dp 感应带、2~10dp/帧、越靠边越快），停手不动也会持续滚动；拖卡片时按帧把卡片贴回指针，拖针脚/框选时同步刷新落点与选区。",
+        "- 按下态高亮：`ACTION_DOWN` 记下命中的卡片与针脚热区，画在卡片之上、框选虚框之下；抬起/取消/开始拖动即撤。针脚热区计算从 `ActionCard.getLinkAblePinView` 抽成 `getPinHitArea` 共用。",
+        "- 焦点脉冲：`focusCard` 改走相机事务（动画期间只平移画布，不再逐帧重排全部卡片），结束后触发 `ActionCard.startFocusAnim` 的闪烁。",
+        "- 针脚让位：`DynamicPinsActionAdapter` 的针脚列表配 120ms 移动动画（默认 250ms 在高缩放画布上显得迟滞），提交顺序仍回写 `action.getPins()`。",
+        "- 单手快速缩放沿用框架 `ScaleGestureDetector.setQuickScaleEnabled(true)`（双击后按住上下拖），不另写 GestureDetector 抢事件；行内文本编辑（报告 P2-9）按结论不移植。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 BlueprintGridTest 4 项、BlueprintEdgeScrollTest 5 项）；真机打开蓝图、拖动卡片到边缘停手仍持续滚动、按下卡片出现高亮、无崩溃",
+      "device": "平移/缩放时跨屏连线不再消失；0.2 倍缩放下网格线不刷屏；拖动到边缘停手仍持续滚动；针脚让位动画顺滑"
+    },
+    {
+      "id": "161",
+      "title": "针脚连续让位与槽位坐标缓存（点击助手M 移植 P1/P2/P3）",
+      "points": [
+        "- 位置：`card/PinReorderTouchHelper`、`card/PinReorderMath`（新）、`card/DynamicPinsActionAdapter`、`pin/PinView`、`pin/PinSlotGeometry`（新）、`card/ActionCard`、`CardLayoutView`。",
+        "- 连续让位（P1）：拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由 120ms 换位动画补完——换位那一刻该行已经在换位后的格位上，所以不会先跳回原位再滑过去。",
+        "- 换位判定：`ItemTouchHelper.Callback.chooseDropTarget` 的默认实现要「整行都被拖过去」才认领目标（`getMoveThreshold` 调小也换不来更早的换位），这里覆写成「拖动方向上的相邻格位」；累计拖动方向按拖动起点的格位坐标算，不能直接取 `dX/dY` 的符号（每换一次位 translation 会反号）。",
+        "- 默认针脚守卫与写回：`PinReorderMath.canMove` 拦下区间里夹着默认针脚的换位；`writeBack` 只把可拖针脚按新顺序写回它们原来的槽位，默认针脚不动，数量对不上就整体放弃并还原行序（引用比较，`Pin` 没有值语义）。",
+        "- 让位收尾：手指退回、换目标或取消拖动时让位行在 120ms 内落回原位；刚换过位的那一行位移必须留给 `DefaultItemAnimator` 当动画起点，提前清零会让它先跳回原格位再滑过去。",
+        "- 槽位缓存（P2）：`PinView` 缓存「未乘缩放、相对卡片左上角」的槽位基准坐标，绘制时只做「基准 × 缩放 + 卡片位置」，不再每条连线每帧沿父链回溯 `getX`；失效点是 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载、让位/落回位移，`USE_SLOT_CACHE` 置 false 可回旧路径。",
+        "- 每帧分配与颜色（P3）：框选/选中虚线的 `DashPathEffect`+`ComposePathEffect` 与区域 `RectF` 改成字段复用、按网格步长重建；绘制路径里的 `colorPrimaryVariant`/`colorPrimaryInverse` 改为构造时解析一次（主题变化随 View 重建）。"
+      ],
+      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（190 项，新增 PinReorderMathTest 7 项、PinSlotGeometryTest 4 项）；模拟器上拖动动态针脚可连续让位并换位、跨默认针脚不换位、撤销/重做各一步、松手不残留位移、两卡连线在移卡与展开收起后端点仍贴槽，无崩溃",
+      "device": "真机确认让位跟手无闪烁（与 APK 录屏对比）；0.2x/2x 缩放下拖动针脚让位方向与行高正确；横竖两向针脚列表都要试；gfxinfo 性能基线需真机取 3 次中位（模拟器数据被注入与软件渲染干扰）"
     }
   ]
 }
