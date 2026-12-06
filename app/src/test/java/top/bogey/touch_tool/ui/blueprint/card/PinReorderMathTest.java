@@ -100,6 +100,16 @@ public class PinReorderMathTest {
     }
 
     @Test
+    public void axisOffsetPicksTheDragAxis() {
+        // 竖直针脚的列表横向排布：拖动轴是横轴；水平针脚取纵轴
+        assertEquals(37f, PinReorderMath.axisOffset(37f, -12f, true), 0.0001f);
+        assertEquals(-12f, PinReorderMath.axisOffset(37f, -12f, false), 0.0001f);
+        // 同一行高/宽在两种朝向下都要能作为“一格长度”传入
+        assertEquals(140f, PinReorderMath.axisOffset(140f, 70f, true), 0.0001f);
+        assertEquals(70f, PinReorderMath.axisOffset(140f, 70f, false), 0.0001f);
+    }
+
+    @Test
     public void moveThresholdLeavesARemainderForTheSwapAnimation() {
         // 阈值必须在 0~1 之间：让出去的部分跟手，剩下的一段由换位动画补完；
         // 取满一整行时换位瞬间平移量刚好为零，那一段动画就没有内容可补了

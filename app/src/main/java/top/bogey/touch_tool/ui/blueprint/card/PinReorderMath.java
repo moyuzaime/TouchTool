@@ -33,6 +33,15 @@ public final class PinReorderMath {
     }
 
     /**
+     * 拖动轴上的分量：竖直针脚的列表横向排布（拖动轴是横轴），水平针脚的列表纵向排布。
+     *
+     * @param horizontal 列表是否横向排布
+     */
+    public static float axisOffset(float x, float y, boolean horizontal) {
+        return horizontal ? x : y;
+    }
+
+    /**
      * 相邻行要让出的距离：方向与被拖动行相反，进度满一格时正好让出一整行。
      * 让满时该行的视觉位置正好等于换位后的格位，换位那一刻不会跳；最多推到 {@link #MAX_LET_GAP}。
      *

@@ -132,9 +132,9 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
 
         // 让位进度用「指尖越过当前格位边界的距离」算；让位距离按邻居自己的一行算，
         // 让满整整一行时它的视觉位置正好等于换位后的格位
-        float along = horizontal ? dX : dY;
-        float draggedExtent = horizontal ? holder.itemView.getWidth() : holder.itemView.getHeight();
-        float neighborExtent = horizontal ? neighborRow.getWidth() : neighborRow.getHeight();
+        float along = PinReorderMath.axisOffset(dX, dY, horizontal);
+        float draggedExtent = PinReorderMath.axisOffset(holder.itemView.getWidth(), holder.itemView.getHeight(), horizontal);
+        float neighborExtent = PinReorderMath.axisOffset(neighborRow.getWidth(), neighborRow.getHeight(), horizontal);
         float progress = PinReorderMath.progress(along * direction, draggedExtent);
         float gap = PinReorderMath.letGapOffset(direction, progress, neighborExtent);
         // 这一行可能还在落回原位的动画里，先停掉再直接写位移
@@ -149,9 +149,9 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
     // 不能直接取 dX/dY 的符号：ItemTouchHelper 每换一次位，被拖行的格位就挪一行，它的 translation 会反号
     private int dragDirection(View row, float dX, float dY) {
         if (row == null) return 0;
-        float offset = rowAdapter.isHorizontalLayout()
-                ? row.getLeft() + dX - dragStartLeft
-                : row.getTop() + dY - dragStartTop;
+        boolean horizontal = rowAdapter.isHorizontalLayout();
+        float offset = PinReorderMath.axisOffset(row.getLeft() + dX, row.getTop() + dY, horizontal)
+                - PinReorderMath.axisOffset(dragStartLeft, dragStartTop, horizontal);
         if (offset > 0f) return 1;
         if (offset < 0f) return -1;
         return 0;
