@@ -31,6 +31,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
@@ -229,6 +230,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private boolean capturing = false;
     private final RectF hotCardArea = new RectF();          // 平移路径复用，避免每卡每帧 new RectF
     private final RectF hotWindowArea = new RectF();
+    private final RectF hitCardArea = new RectF();          // 点选命中的卡片区域，别和 hotCardArea 抢
     private CornerPathEffect linkCornerEffect;               // 连线圆角缓存，随缩放重建
     private float linkCornerEffectGridSize = -1;
 
@@ -1437,7 +1439,23 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         card.post(() -> updateCardPos(card));
     }
 
+    // 卡片拖动中不足一格的视觉余量（屏幕像素）：数据坐标是整格，这里补上贴手的连续位移
+    private float dragRestX, dragRestY;
+
     public void updateCardPos(ActionCard card) {
+        // 拖动中的卡片还带着不足一格的余量：整体刷新位置（边缘滚动/收尾前置）时不要把它抹回格心
+        if ((dragRestX != 0f || dragRestY != 0f) && touchState == TouchState.TOUCH_DRAG_CARD
+                && selectedCards.contains(card)) {
+            updateCardPos(card, dragRestX, dragRestY);
+            return;
+        }
+        updateCardPos(card, 0f, 0f);
+    }
+
+    /**
+     * @param restX 拖动中不足一格的视觉余量（屏幕像素），叠在整格位置上；收尾传 0
+     */
+    private void updateCardPos(ActionCard card, float restX, float restY) {
         Action action = card.getAction();
         Point pos = action.getPos();
         float g = getScaleGridSize();
@@ -1454,7 +1472,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             });
         } else {
             hotCardArea.set(pos.x * g, pos.y * g, pos.x * g + cardW * scale, pos.y * g + cardH * scale);
-            hotCardArea.offset(offsetX, offsetY);
+            hotCardArea.offset(offsetX + restX, offsetY + restY);
             hotWindowArea.set(0, 0, getWidth(), getHeight());
             visible = RectF.intersects(hotWindowArea, hotCardArea) || hotWindowArea.contains(hotCardArea);
         }
@@ -1465,7 +1483,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         // 缩放只在缩放操作时变，平移里重复 set 会触发无谓 invalidate
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
-        card.updateCardPos(pos.x * g + offsetX, pos.y * g + offsetY);
+        card.updateCardPos(pos.x * g + offsetX + restX, pos.y * g + offsetY + restY);
         card.setNeedDraw(visible);
     }
 
@@ -1599,12 +1617,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     private ActionCard getActionCard(float x, float y, boolean checkLock) {
-        List<ActionCard> cards = new ArrayList<>(this.cards.values());
-        cards.sort((o1, o2) -> indexOfChild(o2) - indexOfChild(o1));
-        for (ActionCard card : cards) {
-            if (checkLock && card.getAction().isLocked()) continue;
-            RectF area = getCardArea(card);
-            if (area.contains(x, y)) return card;
+        // 子 View 顺序就是绘制顺序（末尾在最上层），从后往前找即「最上面的卡优先」。
+        // 不要每次事件都新建成表再按 indexOfChild 排序——卡片多时那是每事件的 O(N²logN) 开销，
+        // 而 onInterceptTouchEvent 在「按下针脚拽线」这类手势里每个事件都会走到这里
+        for (int i = getChildCount() - 1; i >= 0; i--) {
+            View child = getChildAt(i);
+            if (!(child instanceof ActionCard card)) continue;
+            Action action = card.getAction();
+            if (action == null || action.getPos() == null) continue;
+            if (checkLock && action.isLocked()) continue;
+            if (getCardArea(card, hitCardArea).contains(x, y)) return card;
         }
         return null;
     }
@@ -1734,6 +1756,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 一次拖动手势结束时对比坐标，有变化才记一条
     private void finishCardMove() {
+        settleCardDragOffset();                 // 先把不足一格的视觉余量归零，卡片落到整格上
         Map<String, Point> before = dragStartPositions;
         dragStartPositions = null;
         if (before == null || undoManager == null || task == null) return;
@@ -1939,7 +1962,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             case MotionEvent.ACTION_MOVE -> {
                 touchX = x;
                 touchY = y;
-                if (Math.abs(x - startX) > getScaleGridSize() || Math.abs(y - startY) > getScaleGridSize()) movingTouch = true;
+                // 起拖门槛用系统的触摸 slop（约 8dp），不要拿一整格当门槛：
+                // 格子在高密度屏上是一整段（12dp≈42px），拿它当门槛会让卡片先「按住不动」再跳一格
+                int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (Math.abs(x - startX) > touchSlop || Math.abs(y - startY) > touchSlop) movingTouch = true;
 
                 if (movingTouch) {
                     longTouchHandler.removeCallbacksAndMessages(null);
@@ -1955,6 +1981,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                             }
                             // 一次手势记一条：起点在真正开始拖动时取
                             if (dragStartPositions == null) dragStartPositions = captureSelectedPositions();
+                            // 起步前已经走掉的那段 slop 不再补给卡片：拖动基准从这里重新算，卡片不跳
+                            realLastX = realX;
+                            realLastY = realY;
                         }
                         case TOUCH_PIN -> {
                             touchState = TouchState.TOUCH_DRAG_PIN;
@@ -2201,21 +2230,41 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 选中卡片按网格跟随指针：位移取整写进动作坐标，普通拖动与边缘滚动共用
     private void moveSelectedCardsByPointer(float x, float y) {
-        int dx = (int) ((x - offsetX - realLastX) / gridSize);
-        int dy = (int) ((y - offsetY - realLastY) / gridSize);
-        if (dx == 0 && dy == 0) return;
+        // 指尖在内容坐标里的位置（未乘缩放）
+        float targetX = x - offsetX;
+        float targetY = y - offsetY;
+        // 数据位置按整格推进：四舍五入到最近的格心，不足一格的余量留在 realLast 里，下一帧接着算。
+        // 用四舍五入而不是截断，松手时卡片只往回拉不到半格，落点就是视觉上最近的那一格
+        int dx = Math.round((targetX - realLastX) / gridSize);
+        int dy = Math.round((targetY - realLastY) / gridSize);
+        if (dx != 0 || dy != 0) {
+            selectedCards.forEach(card -> {
+                Action action = card.getAction();
+                if (action.isLocked()) return;
+                Point pos = action.getPos();
+                if (dx != 0) pos.x += dx;
+                if (dy != 0) pos.y += dy;
+            });
+            realLastX += dx * gridSize;
+            realLastY += dy * gridSize;
+        }
 
-        selectedCards.forEach(card -> {
-            Action action = card.getAction();
-            if (action.isLocked()) return;
-            Point pos = action.getPos();
-            if (dx != 0) pos.x += dx;
-            if (dy != 0) pos.y += dy;
+        // 视觉位置 = 整格位置 + 不足一格的余量（乘缩放换算到屏幕）：卡片贴着指尖连续走，
+        // 不再「等满一格才跳一次」；数据坐标仍是整格，撤销/落盘只看整格
+        dragRestX = (targetX - realLastX) * scale;
+        dragRestY = (targetY - realLastY) * scale;
+        selectedCards.forEach(card -> updateCardPos(card, dragRestX, dragRestY));
+    }
+
+    // 拖动结束时把不足一格的视觉余量归零：数据位置已经是整格，卡片落回格心
+    private void settleCardDragOffset() {
+        if (dragRestX == 0f && dragRestY == 0f) return;
+        dragRestX = 0f;
+        dragRestY = 0f;
+        for (ActionCard card : selectedCards) {
+            if (card == null || card.getAction() == null || card.getAction().getPos() == null) continue;
             updateCardPos(card);
-        });
-
-        realLastX += dx * gridSize;
-        realLastY += dy * gridSize;
+        }
     }
 
     // 拖动针脚时刷新落点针脚：命中可连线的针脚才高亮，换目标时给一次触感

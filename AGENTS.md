@@ -81,6 +81,8 @@
 
 - **针脚槽位坐标**：`PinView.getSlotPosInLayout` 用缓存的基准坐标（未乘缩放、相对卡片左上角），绘制时只做「基准 × 缩放 + 卡片位置」，不再沿父链逐层回溯。失效点只有 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载（`ViewHolder.refresh`）、让位/落回的位移；给某一行 `setTranslationY/X` 之后必须调 `invalidateSlotCache()`，否则连线端点会停在该行的旧位置。`PinView.USE_SLOT_CACHE` 置 false 可回到旧路径。
 
+- **蓝图拖卡跟手**：卡片的数据位置只写整格（`action.pos`），视觉位置 = 整格 + `dragRestX/Y`（不足一格的余量 × 缩放），`moveSelectedCardsByPointer` 必须同时更新这两者，否则卡片就会「等满一格再跳一格」。`updateCardPos(card)` 在拖动中会带上该余量（`updateCardsPos` 的全量刷新不能把卡片抹回格心），松手由 `settleCardDragOffset` 归零并四舍五入落到最近格心。起拖门槛是系统触摸 slop 而不是一格；进入 `TOUCH_DRAG_CARD` 时把 `realLastX/Y` 重置到当前指针，避免起步补跳那段 slop。`getActionCard` 按子 View 反向顺序命中（子 View 顺序即 z 序），不要改回每次事件新建列表再按 `indexOfChild` 排序。
+
 - **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
 
 - **方案文档的章节切分**：`docs/plan/` 由 `docs/AutoJs6移植落地方案.md` 自动切分生成（`tools/docs/split_doc.py`，按 `##` 切、章节内保留原层级与编号，README 为索引），源文档是唯一事实源，产物带自动生成标记不要手改；改完源文档跑 `splitPlanDocs`（带 `--prune` 清改名残留），`checkPlanDocs` 校验产物是否漂移。卡片说明的 `docs/parts/` 是早期拆分稿，与卡片说明主文档不同步，改说明时以 `docs/卡片使用说明.md` 为准。
