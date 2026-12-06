@@ -15,8 +15,8 @@
 1. **不要改动共享基类来做单项功能**：功能相近但归属不同的代码，宁可复制过来，也不要让两者互相继承。
 2. 保持项目既有写法与风格，代码方法加简短中文注释。
 3. 提交保持未推送状态，除非明确要求推送。
-4. 真机行为（手势、布局观感）无法用构建验证，涉及这类改动需说明待验证项。
-5. **改动完成自动装机**：构建（含单测）通过后，直接把 debug APK 安装到已连接的真机——`adb devices` 取在线设备，`adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`，装完报告结果；设备没连时提示用户连接，不视为阻塞。安装前不用询问。
+4. 真机专属行为（真实传感器、厂商 ROM 差异、真实无障碍事件分发）无法用构建或模拟器验证，涉及这类改动需说明待验证项。
+5. **改动完成自动装机（优先模拟器）**：构建（含单测）通过后，默认把 debug APK 装到模拟器并在模拟器上做操作验证——启动 `D:\AndroidDev\sdk\emulator\emulator.exe -avd touchtool`（已在运行则直接复用），等 `adb devices` 里出现 `emulator-*` 后 `adb -s <模拟器 serial> install -r app/build/outputs/apk/debug/app-debug.apk`。仅当改动必须依赖真机（真实传感器、厂商 ROM、真实无障碍分发等）或用户明确要求时才装真机，serial 从 `adb devices` 取在线真机。装完报告装到了哪个设备；模拟器起不来时说明原因，再按需回退真机或提示用户连接，不视为阻塞。安装前不用询问。
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
 
 ## 注意事项
@@ -74,6 +74,12 @@
 - **蓝图顶栏**：`view_blueprint.xml` 的 `CardLayoutView` 之后是全宽透明 `topBar`，内部纵向分 `topRow` 与 `overflowRow`；`topRow` 三栏为 `backBox` + `searchColumn(weight=1)` + `saveBox`，左右 padding 8dp；`searchBox` 与 `searchOptionBox` 都在 `searchColumn` 内。`saveBox` 依次放撤销/重做/搜索/运行/保存/辅助工具/更多；`overflowRow` 默认隐藏，降级时在第二行右侧显示溢出按钮。自适应四档（按 `screenWidthDp`）：`≥400dp` 7 按钮单行 36dp；`360–399dp` 7 按钮单行 32dp；`320–359dp` 首行只留搜索/运行/保存/更多四个核心按钮，第二行放撤销/重做/辅助工具；`<320dp` 第二行只留撤销/重做，辅助工具回更多菜单（该行仅此档显示）。搜索打开时所有档位都隐藏可选按钮与第二行、标题与跳回按钮，关闭后按当前档位恢复。辅助工具开关 `auxButton`（`icon_zoom_in_map`）与溢出栏/更多菜单三处同步 `showEditTools`。标题上限按当前首行按钮实际宽度动态计算，`<16dp` 记 0；跳回按钮临时出现时通过 `OnLayoutChangeListener` 重算。状态栏 margin 由 `updateTopBarMargin()` 统一设置并在 `refreshUI()` 中随旋转更新；`topBar` 不设背景、不可点击，空白区域不拦截画布手势。
 
 - **云端 LLM 配置**：设置页只保留 `llmConfigSetting` 一个入口，摘要不显示地址与 Key；配置页 `LlmConfigDialog`（竖屏单列、横屏双栏）完成服务商预设、地址/模型/Key、测试连接与保存启用。配置档案在 `LlmConfigSaver`：`LLM_PROFILES_JSON` + `LLM_ACTIVE_PROFILE_ID`，每个 `LlmProfile` 的 Key 由 `LlmKeyCipher`（Android Keystore AES/GCM）加密后落盘，`apiKey` 为 transient；OpenAI/DeepSeek/通义/硅基流动/OpenRouter/Ollama/自定义的预设与模型在 `LlmProvider`，模型可自由输入。`LlmValidator` 负责补 https、去末尾 `/`、去误带的 `/chat/completions`、去 `Bearer ` 前缀和空/空格/长度校验；测试连接先 `/models`，不支持时回退一次 `chat/completions`。旧三字段在首次读取时迁移成「默认」配置并清空旧明文 Key；`LlmQueryAction` 优先读 active profile，失败回退旧字段。Key 不写日志、不写任务代码、设置摘要不显示；设置页两套布局必须同步维护。
+
+- **蓝图绘制与交互**：连线可见性由 `drawLink` 判定——先「两张卡联合外接框外扩 8 格」快速排除，再比「逐连线 Path 包围盒」；可见区是 `(0,0,w,h)` 逆掉 `cameraTransient` 平移后的范围，导出截图时 `capturing=true` 直接给足范围，所以**不要**再用卡片的 `isNeedDraw()` 去剪连线（两张卡都在屏外、线横穿屏幕时必须照画）。`linkPathCache`/`linkShaderCache` 是两级 `LinkedHashMap`（起始针脚 → 终点针脚、访问序、超 512/256 条整组淘汰），命中条件是「两端槽位坐标 + 网格步长」（渐变再加两端颜色）；坐标每帧重新取，卡片移动/缩放/提交平移都会自然失效，没有代际清表字段。网格分细线/粗线/中心线三组 `float[]` 各一次 `drawLines`，`gridSize*scale < 4dp` 时步长 ×10（最多 `BlueprintGrid.MAX_LOD` 两级），细线 alpha 随级数从 50 降到 10，中心线仍是内容原点那条。拖动状态的边缘自动滚动由 `edgeScrollTick` 按 16ms 帧推进（`BlueprintEdgeScroll`：48dp 感应带、2~10dp/帧），停手不动也会持续滚；不要改回按 MOVE 事件固定位移。`pressedCard`/`pressedPin` 只在 ACTION_DOWN 记录，UP/CANCEL/开始拖动清除，高亮画在卡片之上、框选虚框之下。单手缩放用框架 `setQuickScaleEnabled`。
+
+- **针脚拖动让位**：`PinReorderTouchHelper` 在拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由针脚列表的 120ms `DefaultItemAnimator` 补完——换位时该行已经在换位后的格位上，所以**不能**提前清零它的位移（清零会让它先跳回原格位再滑过去）。累计拖动方向按拖动起点的格位坐标算，`dX/dY` 在换位后会反号，不能直接取符号。`ItemTouchHelper.Callback.chooseDropTarget` 的默认实现要「整行都被拖过去」才认领目标，已覆写成「方向上的相邻格位」，所以调小 `getMoveThreshold` 不会让换位提前；让位只写给可拖行（`isDragRowAt`），跨默认针脚的区间由 `PinReorderMath.canMove` 拒绝，`writeBack` 只回写可拖针脚的原占位（引用比较，数量对不上整体放弃并还原行序）。
+
+- **针脚槽位坐标**：`PinView.getSlotPosInLayout` 用缓存的基准坐标（未乘缩放、相对卡片左上角），绘制时只做「基准 × 缩放 + 卡片位置」，不再沿父链逐层回溯。失效点只有 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载（`ViewHolder.refresh`）、让位/落回的位移；给某一行 `setTranslationY/X` 之后必须调 `invalidateSlotCache()`，否则连线端点会停在该行的旧位置。`PinView.USE_SLOT_CACHE` 置 false 可回到旧路径。
 
 - **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
 
