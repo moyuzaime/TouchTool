@@ -1473,6 +1473,41 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         updateCardsPos(cards);
     }
 
+    // 临时态（平移手势/平移动画）里子 View 不重排，可见性只在收尾时统一重算；
+    // 于是「被平移带进可见区」的卡会一直是隐藏状态，画面只剩连线。这里按当前画布平移量
+    // 把进入可见区的隐藏卡重新点亮：卡片坐标不用改，它的显示位置由 dispatchDraw 的 translate 决定。
+    // 反向（离开可见区）不在这里做——出界卡被父容器裁掉，收尾时按新偏移统一重算。
+    private void revealCardsInViewport(float panDx, float panDy) {
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        float left = -panDx;
+        float top = -panDy;
+        float right = left + width;
+        float bottom = top + height;
+        for (ActionCard card : cards.values()) {
+            if (card == null || card.isNeedDraw()) continue;
+            float cardWidth = card.getWidth() * scale;
+            float cardHeight = card.getHeight() * scale;
+            if (cardWidth <= 0f || cardHeight <= 0f) continue;
+            float cardLeft = card.getX();
+            float cardTop = card.getY();
+            if (cardLeft < right && cardLeft + cardWidth > left
+                    && cardTop < bottom && cardTop + cardHeight > top) {
+                card.setNeedDraw(true);
+            }
+        }
+    }
+
+    // 连线裁剪用的卡片区域：必须和连线/槽位同一个坐标系，也就是子 View 的实际摆放位置
+    // （内容坐标 + 已提交偏移）。不能拿 action.pos 的内容坐标——画布平移过之后两者差一个 offset，
+    // 在屏幕中间的卡片会被判成「离视口很远」，它们之间的连线整条被剪掉。
+    private void getCardDrawnArea(ActionCard card, RectF out) {
+        float cardX = card.getX();
+        float cardY = card.getY();
+        out.set(cardX, cardY, cardX + card.getWidth() * scale, cardY + card.getHeight() * scale);
+    }
+
     // ===== 相机事务 =====
     // 相机的三件套（offset/scale）只允许经这一对方法进出临时态；平移动画、手势拖动、缩放条
     // 都先 begin/commit 再改，这样「谁在临时态」「何时把偏移落到卡片」只有一个答案。
@@ -2503,6 +2538,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             linkViewport.set(-panDx, -panDy, getWidth() - panDx, getHeight() - panDy);
             linkViewport.inset(-gridSize, -gridSize);   // 线宽与圆角会溢出路径包围盒，留一格余量
         }
+        // 临时态只平移画布、不重排子 View：平移后进入可见区的卡必须在这里重新点亮，
+        // 否则它还是 needDraw=false（空显示列表），滑到哪里都只剩连线
+        if (!capturing) revealCardsInViewport(panDx, panDy);
 
         // 背景按屏幕坐标画完；连线与卡片都按「临时态起始位置 + 画布平移量」绘制。
         // 临时态期间子 View 一个都不动，只有这个 translate 在变，父层不需要重录子卡 display list。
@@ -2672,8 +2710,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         ActionCard startCard = start.getCard();
         ActionCard endCard = end.getCard();
         if (startCard == null || endCard == null) return true;
-        getCardArea(startCard, linkCardsArea);
-        getCardArea(endCard, linkCardsAreaB);
+        getCardDrawnArea(startCard, linkCardsArea);
+        getCardDrawnArea(endCard, linkCardsAreaB);
         linkCardsArea.union(linkCardsAreaB);
         // 连线从卡片边缘的槽位出发，绕行最多外扩 6 格（CardLayoutHelper 的绕行分支），留 8 格余量
         float margin = getScaleGridSize() * 8f;
