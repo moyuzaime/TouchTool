@@ -2060,7 +2060,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             float cardTop = card.getY();
             if (cardLeft < right && cardLeft + cardWidth > left
                     && cardTop < bottom && cardTop + cardHeight > top) {
-                card.setNeedDraw(true);
+                // 离屏卡在收尾重算时被跳过（视口外不刷新位置），它的坐标可能还停在更早一次的偏移上；
+                // 点亮前必须先按本次相机落位，否则它会出现在旧位置、和按当前偏移画的连线错开
+                updateCardPos(card);
             }
         }
     }
