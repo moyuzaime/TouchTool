@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -117,6 +118,58 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
         }
         this.tasks = tasks;
         notifyDataSetChanged();
+    }
+
+    // 增量加载：先清空（等 id 列表出来），再逐条 append，行按传入顺序落位
+    public void reset(@NonNull String tag) {
+        this.tag = tag;
+        this.tasks = new ArrayList<>();
+        notifyDataSetChanged();
+    }
+
+    public void append(@NonNull String tag, Task task) {
+        if (!Objects.equals(this.tag, tag) || task == null) return;
+        int index = indexOfTask(task.getId());
+        if (index >= 0) {
+            tasks.set(index, task);
+            notifyItemChanged(index);
+            return;
+        }
+        tasks.add(task);
+        notifyItemInserted(tasks.size() - 1);
+    }
+
+    /**
+     * 解析完成一条就插到它的最终位置：id 列表已经定好顺序，先解析完的小任务先出现，
+     * 上千张卡的大任务后到时插回它该在的位置（列表不用等它）。
+     */
+    public void insert(@NonNull String tag, Task task, List<String> order) {
+        if (!Objects.equals(this.tag, tag) || task == null) return;
+        int existing = indexOfTask(task.getId());
+        if (existing >= 0) {
+            tasks.set(existing, task);
+            notifyItemChanged(existing);
+            return;
+        }
+        int index = tasks.size();
+        int myOrder = order == null ? -1 : order.indexOf(task.getId());
+        if (myOrder >= 0) {
+            index = 0;
+            for (int i = 0; i < tasks.size(); i++) {
+                int other = order.indexOf(tasks.get(i).getId());
+                if (other >= 0 && other < myOrder) index = i + 1;
+            }
+        }
+        tasks.add(index, task);
+        notifyItemInserted(index);
+    }
+
+    private int indexOfTask(String taskId) {
+        for (int i = 0; i < tasks.size(); i++) {
+            Task task = tasks.get(i);
+            if (task != null && taskId.equals(task.getId())) return i;
+        }
+        return -1;
     }
 
     public void setHelper(ItemTouchHelper helper) {

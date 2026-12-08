@@ -132,15 +132,35 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
             currentTag = tag;
             searching = search;
             final boolean searchMode = searching;
-            // 大任务反序列化可能很慢：放后台线程解析，回到主线程再刷列表，避免卡住任务页首帧
+            // 大任务反序列化可能很慢：先按摘要取有序 id 出骨架，再逐条解析、解析完一条补一条，
+            // 列表首帧不再等全部任务解析完（上千张卡的任务只影响它自己那一格）
             ThreadUtil.execute(() -> {
-                List<Task> tasks = searchMode
-                        ? TaskSaver.getInstance().searchTasks(tag)
-                        : TaskSaver.getInstance().getTasks(tag);
+                top.bogey.touch_tool.bean.save.task.TaskSaver saver = TaskSaver.getInstance();
+                List<String> ids = searchMode ? saver.searchTaskIds(tag) : saver.getTaskIds(tag);
                 root.post(() -> {
                     if (!Objects.equals(currentTag, tag)) return;   // 已切到别的 tag，丢弃过期结果
-                    adapter.setTasks(tag, tasks);
+                    adapter.reset(tag);
                 });
+                // 解析顺序：摘要里动作数少的先解析（上千张卡的大任务最后补），每解析完一条
+                // 就插到它在 id 列表里的最终位置，列表首屏不必等大任务
+                List<String> loadOrder = new ArrayList<>(ids);
+                top.bogey.touch_tool.bean.save.task.TaskSummarySaver summaries =
+                        top.bogey.touch_tool.bean.save.task.TaskSummarySaver.getInstance();
+                loadOrder.sort((left, right) -> {
+                    top.bogey.touch_tool.bean.save.task.TaskSummary a = summaries.get(left);
+                    top.bogey.touch_tool.bean.save.task.TaskSummary b = summaries.get(right);
+                    int leftCount = a == null ? 0 : a.getActionCount();
+                    int rightCount = b == null ? 0 : b.getActionCount();
+                    return Integer.compare(leftCount, rightCount);
+                });
+                for (String id : loadOrder) {
+                    Task task = saver.getTask(id);
+                    if (task == null) continue;
+                    root.post(() -> {
+                        if (!Objects.equals(currentTag, tag)) return;
+                        adapter.insert(tag, task, ids);
+                    });
+                }
             });
         }
 

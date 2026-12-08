@@ -8,14 +8,9 @@
     android:minHeight="?attr/iconButtonSize"
     android:orientation="horizontal">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/removeButton"
-        style="?attr/iconButtonOutlined"
-        app:icon="@drawable/icon_remove" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_remove" app:bpOutlined="true" />
 
-    <com.google.android.material.button.MaterialButton
-        style="?attr/iconButton"
-        app:icon="@drawable/icon_drag_pan" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_drag_pan" />
 
     <com.google.android.material.button.MaterialButtonGroup
         android:id="@+id/varBox"
@@ -60,10 +55,7 @@
 
     </com.google.android.material.button.MaterialButtonGroup>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/visibleButton"
-        style="?attr/iconButton"
-        app:icon="@drawable/icon_visibility" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/visibleButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_visibility" />
 
     <Space
         android:layout_width="0dp"

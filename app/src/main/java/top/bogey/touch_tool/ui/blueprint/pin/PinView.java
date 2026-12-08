@@ -45,6 +45,7 @@ import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidget;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
+import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 
 public abstract class PinView extends FrameLayout implements PinListener {
     private static PinObject copyValue;
@@ -140,20 +141,20 @@ public abstract class PinView extends FrameLayout implements PinListener {
             }
         }
 
-        Button removeButton = getRemoveButton();
+        View removeButton = getRemoveButton();
         if (removeButton != null) {
             removeButton.setVisibility(pin.isDynamic() ? VISIBLE : GONE);
             removeButton.setOnClickListener(v -> card.removePin(pin));
         }
 
         // 拖动柄只出现在可拖动排序的卡片里，且只给动态添加的针脚做提示
-        Button dragButton = getDragButton();
+        View dragButton = getDragButton();
         if (dragButton != null) {
             boolean dragAble = card instanceof IDynamicPinCard && pin.isDynamic();
             dragButton.setVisibility(dragAble ? VISIBLE : GONE);
         }
 
-        Button copyButton = getCopyAndPasteButton();
+        BlueprintIconButton copyButton = getCopyAndPasteButton();
         if (copyButton != null) {
             copyButton.setOnClickListener(v -> {
                 if (copyValue == null || !pin.isSameClass(copyValue)) {
@@ -276,10 +277,10 @@ public abstract class PinView extends FrameLayout implements PinListener {
         return super.onTouchEvent(event);
     }
 
-    public abstract Button getRemoveButton();
+    public abstract View getRemoveButton();
 
     // 可拖动排序的针脚布局提供拖动柄，其余返回 null
-    public Button getDragButton() {
+    public View getDragButton() {
         return null;
     }
 
@@ -289,7 +290,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     public abstract ViewGroup getWidgetBox();
 
-    public abstract Button getCopyAndPasteButton();
+    public abstract BlueprintIconButton getCopyAndPasteButton();
 
     public void refreshPin() {
         if (slotView != null) slotView.setLinked(pin.isLinked());
@@ -361,7 +362,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     public void refreshCopyButton() {
-        MaterialButton button = (MaterialButton) getCopyAndPasteButton();
+        BlueprintIconButton button = getCopyAndPasteButton();
         if (button == null) return;
 
         boolean visible = (pin.getValue() instanceof PinObject) && (!pin.isLinked());

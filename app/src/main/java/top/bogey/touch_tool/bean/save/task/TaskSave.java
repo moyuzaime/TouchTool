@@ -19,6 +19,12 @@ public class TaskSave {
     private volatile long time = System.currentTimeMillis();
     // 上次落盘的 JSON：保存时先比对，相同则跳过写盘（对齐 APK wm1.e 的差分保存）
     private volatile String savedJson;
+    // 上次落盘的触发器签名：保存后只有签名变了才需要重建触发器（否则每条卡操作都会触发整任务解析）
+    private volatile String triggerSignature;
+    private volatile boolean triggerChanged = false;
+    // origin 解析缓存：触发器重建会对同一任务连续取多次 origin，JSON 没变就复用上一次的解析结果
+    private volatile String originJson;
+    private volatile Task originTaskCache;
     // 蓝图会话存活期间 pin 住，禁止回收（避免编辑中回收后 parse 出新实例互相覆盖）
     private volatile boolean pinned = false;
 
@@ -35,13 +41,18 @@ public class TaskSave {
 
     public Task getTask() {
         if (task == null) {
+            long start = System.nanoTime();
             try {
                 String json = mmkv.decodeString(key);
                 savedJson = json;
+                if (triggerSignature == null) triggerSignature = TaskSummary.triggerSignature(json);
                 task = GsonUtil.getAsObject(json, Task.class, null);
             } catch (Exception e) {
                 AppLog.e(e);
             }
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            // 冷启动慢在整任务反序列化：打点用于区分「摘要挡住了」与「真的解析了」
+            if (ms >= 50) AppLog.d("TaskParse", "parse " + key + ": " + ms + " ms");
         }
         time = System.currentTimeMillis();
         return task;
@@ -83,7 +94,17 @@ public class TaskSave {
 
     public Task getOriginTask() {
         try {
-            return GsonUtil.getAsObject(mmkv.decodeString(key), Task.class, null);
+            String json = mmkv.decodeString(key);
+            if (json == null) return null;
+            // 触发器重建一次保存会连续取多次 origin：JSON 没变就复用上次解析结果
+            if (json.equals(originJson)) {
+                Task cached = originTaskCache;
+                if (cached != null) return cached;
+            }
+            Task parsed = GsonUtil.getAsObject(json, Task.class, null);
+            originJson = json;
+            originTaskCache = parsed;
+            return parsed;
         } catch (Exception e) {
             AppLog.e(e);
         }
@@ -97,16 +118,68 @@ public class TaskSave {
     public boolean setTask(Task task) {
         if (task == null) return false;
         this.task = task;
-        String json = GsonUtil.toJson(task);
+        return writeIfChanged(task);
+    }
+
+    // 异步保存路径：只把内存任务换成最新对象（列表/运行立刻读到新内容），序列化与写盘在后台线程做
+    public void setTaskInMemory(Task task) {
+        this.task = task;
+        this.time = System.currentTimeMillis();
+    }
+
+    /**
+     * 序列化 + 差分比较 + 写盘，供后台保存线程调用。
+     * 返回 true 表示内容确有变化（相同则不写盘）。
+     * 同时算出「触发器签名是否变化」，没变就不用为主线程重建触发器去解析整任务。
+     */
+    public boolean writeIfChanged(Task target) {
+        if (target == null) return false;
+        String json = GsonUtil.toJson(target);
         String saved = savedJson;
         if (saved == null) {
             saved = mmkv.decodeString(key);
             savedJson = saved;
         }
-        if (json.equals(saved)) return false;
+        if (json.equals(saved)) {
+            triggerChanged = false;
+            return false;
+        }
+        String newSignature = TaskSummary.triggerSignature(json);
+        triggerChanged = triggerSignature == null || !java.util.Objects.equals(triggerSignature, newSignature);
+        triggerSignature = newSignature;
         mmkv.encode(key, json);
         savedJson = json;
+        originJson = null;                    // 存档变了，origin 缓存作废
+        originTaskCache = null;
+        // 触发器有变化时，主线程马上要拿 origin 做差量重建：在保存线程先解析好放进缓存，
+        // 否则主线程会被整任务反序列化打断（上千张卡的任务能卡好几秒）
+        if (triggerChanged) {
+            try {
+                getOriginTask();
+            } catch (Exception e) {
+                AppLog.e(e);
+            }
+        }
         return true;
+    }
+
+    // 上次写盘是否改动了触发器（开始动作集合/参数）；调用方据此决定是否重建闹钟/广播等
+    public boolean isTriggerChanged() {
+        return triggerChanged;
+    }
+
+    // 上次落盘的内容（后台写完后供摘要/调试读取）
+    public String getSavedJson() {
+        return savedJson;
+    }
+
+    // 直接读存档 JSON（摘要迁移用；不解析任务对象）
+    public String readJson() {
+        try {
+            return mmkv.decodeString(key);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // 大于10分钟没使用回收内存；pin 住的任务不回收

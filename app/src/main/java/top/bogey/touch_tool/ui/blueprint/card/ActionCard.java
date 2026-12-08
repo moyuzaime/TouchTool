@@ -29,12 +29,20 @@ import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionListener;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.thread.BranchMonitor;
+import android.view.View;
+import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 
 public abstract class ActionCard extends MaterialCardView implements ActionListener {
     protected final Task task;
@@ -157,7 +165,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         }
     }
 
-    protected void initEditDesc(MaterialButton button, MaterialTextView des) {
+    protected void initEditDesc(BlueprintIconButton button, MaterialTextView des) {
         button.setOnClickListener(v -> {
             String before = action.getDescription();
             AppUtil.showEditDialog(getContext(), R.string.action_add_des, before, result -> {
@@ -170,7 +178,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         });
     }
 
-    protected void initDelete(MaterialButton button) {
+    protected void initDelete(BlueprintIconButton button) {
         button.setOnClickListener(v -> {
             if (needDelete) {
                 ((CardLayoutView) getParent()).removeCard(this);
@@ -185,7 +193,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         });
     }
 
-    protected void initCopy(MaterialButton button) {
+    protected void initCopy(BlueprintIconButton button) {
         button.setOnClickListener(v -> {
             Action copy = action.newCopy();
             copy.setUid(UUID.randomUUID().toString());
@@ -193,7 +201,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         });
     }
 
-    protected void initLock(MaterialButton button) {
+    protected void initLock(BlueprintIconButton button) {
         button.setIconResource(action.isLocked() ? R.drawable.icon_lock : R.drawable.icon_lock_open);
         button.setChecked(action.isLocked());
 
@@ -207,7 +215,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         });
     }
 
-    protected void initExpand(MaterialButton button) {
+    protected void initExpand(BlueprintIconButton button) {
         setExpandType(action.getExpandType());
         button.setIconResource(switch (action.getExpandType()) {
             case NONE -> R.drawable.icon_visibility_off;
@@ -471,6 +479,25 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             setMeasuredDimension(getMeasuredWidth(), getMeasuredHeight());
             return;
         }
+        // 内容指纹命中缓存：
+        // 1) 已按这个尺寸量过（复用池回来的卡）——子 View 的测量结果还在，直接沿用，整棵树不用再量；
+        // 2) 新建的同类卡——按缓存尺寸一次 EXACTLY 测量，省掉「自然测量」那一趟
+        String signature = measureSignature(action, getResources().getDisplayMetrics().scaledDensity);
+        Long cached = CardMeasureCache.get(signature);
+        if (cached != null) {
+            int width = CardMeasureCache.getWidth(cached);
+            int height = CardMeasureCache.getHeight(cached);
+            if (action != null) CardMeasureCache.putForAction(action.getId(), width, height);
+            if (getMeasuredWidth() == width && getMeasuredHeight() == height
+                    && getWidth() == width && getHeight() == height) {
+                setMeasuredDimension(width, height);
+                return;
+            }
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            setMeasuredDimension(width, height);
+            return;
+        }
         // 测量最大值
         int widthSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         int heightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
@@ -482,11 +509,86 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         int measureHeight = getMeasuredHeight();
         int gridWidth = (int) (Math.ceil(measureWidth / gridSize) * gridSize);
         setMeasuredDimension(gridWidth, measureHeight);
+        CardMeasureCache.put(signature, gridWidth, measureHeight);
+        if (action != null) CardMeasureCache.putForAction(action.getId(), gridWidth, measureHeight);
+
+        // 内容原本就占满整格时不用再测一遍：尺寸已经对上了
+        if (gridWidth == measureWidth) return;
 
         // 使用新的测量参数重新测量
         widthSpec = MeasureSpec.makeMeasureSpec(gridWidth, MeasureSpec.EXACTLY);
         heightSpec = MeasureSpec.makeMeasureSpec(measureHeight, MeasureSpec.EXACTLY);
         super.onMeasure(widthSpec, heightSpec);
+    }
+
+    // 内存紧张时由卡片容器统一清空尺寸缓存
+    public static void clearMeasureCache() {
+        CardMeasureCache.clear();
+    }
+
+    /**
+     * 取「同内容卡片」上次测出的尺寸（打包：高 32 位宽、低 32 位高），没有缓存返回 0。
+     * 蓝图 LOD 代理要按真实卡片大小画轮廓，先来这里取，取不到再用网格估算。
+     */
+    public static long cachedMeasureSize(Action action, float scaledDensity) {
+        Long packed = CardMeasureCache.get(measureSignature(action, scaledDensity));
+        return packed == null ? 0L : packed;
+    }
+
+    /**
+     * 按动作 id 取实测尺寸（打包同上）：LOD 每帧要按卡片大小判断可见性，
+     * 现算内容指纹太贵，用卡片自己测出来的结果。
+     */
+    public static long measuredSizeOf(String actionId) {
+        return CardMeasureCache.getForAction(actionId);
+    }
+
+    /**
+     * 卡片内容指纹：只包含会改变排版的因素。返回 null 表示这张卡尺寸另有来源
+     * （特殊卡片）或某颗针脚的值类型尺寸不确定（图片/节点/列表/字典/手势等），此时不进尺寸缓存。
+     */
+    public static String measureSignature(Action action, float scaledDensity) {
+        if (action == null) return null;
+        ActionInfo info = ActionInfo.getActionInfo(action.getType());
+        // 特殊卡片（动态参数/输入配置/显示文字等）尺寸不只看针脚，仍走完整测量
+        if (info == null || info.getCardClass() != NormalActionCard.class) return null;
+        StringBuilder builder = new StringBuilder(96);
+        builder.append(scaledDensity).append('|')
+                .append(action.getExpandType()).append('|')
+                .append(textLength(action.getTitle())).append('|')
+                .append(textLength(action.getDescription())).append('|');
+        List<Pin> pins = action.getPins();
+        for (int i = 0; i < pins.size(); i++) {
+            Pin pin = pins.get(i);
+            if (pin == null) {
+                builder.append("null;");
+                continue;
+            }
+            builder.append(pin.getClass().getSimpleName()).append(',')
+                    .append(textLength(pin.getTitle())).append(',')
+                    .append(pin.isHide() ? 1 : 0).append(',')
+                    .append(pin.isLinked() ? 1 : 0).append(',');
+            String hint = valueHint(pin.getValue());
+            if (hint == null) return null;
+            builder.append(hint).append(';');
+        }
+        return builder.toString();
+    }
+
+    // 针脚值对宽度的影响：文本类取显示文本长度，固定控件取常量；不认识的类型返回 null
+    private static String valueHint(PinBase value) {
+        if (value == null) return "null";
+        if (value instanceof PinString || value instanceof PinNumber
+                || value instanceof PinValueArea || value instanceof PinExecute) {
+            return value.getClass().getSimpleName() + ':' + textLength(value.toString());
+        }
+        if (value instanceof PinBoolean) return "bool";
+        return null;
+    }
+
+    private static int textLength(String text) {
+        if (text == null) return 0;
+        return Math.min(text.length(), 64);
     }
 
     @SuppressLint("WrongCall")

@@ -31,6 +31,8 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.SparseArray;
+import android.view.Display;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -142,10 +144,20 @@ public class MainAccessibilityService extends AccessibilityService {
         String className = event.getClassName() == null ? null : event.getClassName().toString();
 
         int eventType = event.getEventType();
+        int displayId = displayIdOf(event);
+        // 副屏事件只用于本任务的等待界面变化/等待控件出现，不驱动任务状态、触发器与活动日志
+        boolean mainDisplay = displayId == Display.DEFAULT_DISPLAY;
+        if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            // 窗口列表变化按屏通知：虚拟屏上的等待/快照类动作据此刷新
+            EventBus.emit(EventBus.EVENT_A11Y_WINDOWS_CHANGED, displayId);
+        }
         // 事件驱动等待（G8）：按类型节流后上总线，洪泛的窗口内容变化最多 10 次/秒
         if (a11yEventThrottle.allow(eventType)) {
-            EventBus.emit(EventBus.EVENT_A11Y_EVENT, eventType, packageName, event.getEventTime());
+            EventBus.emit(EventBus.EVENT_A11Y_EVENT, eventType, packageName, event.getEventTime(), displayId);
         }
+        if (!mainDisplay) return;
+        // 主屏占用检测：任务在虚拟屏用的 App 被用户在主屏打开时暂停，切走后自动继续
+        if (packageName != null) top.bogey.touch_tool.utils.app.MainScreenWatch.onMainPackage(packageName);
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (packageName == null || className == null) return;
             if (packageName.isEmpty() || className.isEmpty()) return;
@@ -211,6 +223,31 @@ public class MainAccessibilityService extends AccessibilityService {
                 taskInfoSummary.setNotification(TaskInfoSummary.NotificationType.TOAST, packageName, content);
             }
         }
+    }
+
+    // 事件的屏号：Android 13+ 事件自带 displayId；更早的版本按窗口 id 遍历各屏窗口反查
+    private int displayIdOf(AccessibilityEvent event) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                return event.getDisplayId();
+            } catch (Throwable ignored) {
+            }
+        }
+        int windowId = event.getWindowId();
+        if (windowId < 0) return Display.DEFAULT_DISPLAY;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            SparseArray<List<AccessibilityWindowInfo>> all = getWindowsOnAllDisplays();
+            if (all != null) {
+                for (int i = 0; i < all.size(); i++) {
+                    List<AccessibilityWindowInfo> windows = all.valueAt(i);
+                    if (windows == null) continue;
+                    for (AccessibilityWindowInfo window : windows) {
+                        if (window != null && window.getId() == windowId) return all.keyAt(i);
+                    }
+                }
+            }
+        }
+        return Display.DEFAULT_DISPLAY;
     }
 
     @Override
@@ -328,6 +365,7 @@ public class MainAccessibilityService extends AccessibilityService {
             InvertSleepController.attach(this);
             initTTS();
             SuperUser.getInstance().init(result -> {
+                if (result) top.bogey.touch_tool.utils.ThreadUtil.execute(top.bogey.touch_tool.utils.audio.AppMuter::recover);
             });
             tryStartMainActivity();
         } else {
@@ -1031,14 +1069,16 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- start
 
+    // 由 MonitorService 托管的四类开始动作：触发器重排与全量重扫都按这份清单过滤任务
+    private static final List<Class<? extends StartAction>> MONITOR_START_CLASSES = List.of(
+            SensorStartAction.class, VolumeKeyStartAction.class, MediaButtonStartAction.class, ApplicationInstalledStartAction.class);
+
     // 四类监控开始动作统一走 MonitorService 键控注册：启用的保活、停用的释放
     public void replaceMonitor(Task task) {
         if (task == null) return;
         Task originTask = TaskSaver.getInstance().getOriginTask(task.getId());
 
-        List<Class<? extends StartAction>> monitorClasses = List.of(
-                SensorStartAction.class, VolumeKeyStartAction.class, MediaButtonStartAction.class, ApplicationInstalledStartAction.class);
-        for (Class<? extends StartAction> clazz : monitorClasses) {
+        for (Class<? extends StartAction> clazz : MONITOR_START_CLASSES) {
             List<Action> actions = task.getActions(clazz);
 
             if (originTask != null) {
@@ -1071,7 +1111,13 @@ public class MainAccessibilityService extends AccessibilityService {
 
     private void resetAllMonitor() {
         MonitorService.clearAllKeys();
-        for (Task task : TaskSaver.getInstance().getTasks()) {
+        // 只解析「摘要里含监控类触发器」的任务：没有这类触发器的任务（比如上千张卡的业务任务）
+        // 在服务连接时完全不反序列化，避免冷启动被整任务解析拖住
+        java.util.Set<Task> tasks = new java.util.LinkedHashSet<>();
+        for (Class<? extends StartAction> clazz : MONITOR_START_CLASSES) {
+            tasks.addAll(TaskSaver.getInstance().getTasks(clazz));
+        }
+        for (Task task : tasks) {
             replaceMonitor(task);
         }
     }
@@ -1543,22 +1589,38 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 手势 ----------------------------------------------------------------------------- start
     public void runGesture(int x, int y, int time, BooleanResultCallback callback) {
+        runGesture(Display.DEFAULT_DISPLAY, x, y, time, callback);
+    }
+
+    // 按屏下发单击/长按：Android 11+ 用 GestureDescription.Builder.setDisplayId
+    public void runGesture(int displayId, int x, int y, int time, BooleanResultCallback callback) {
         if (x >= 0 && y >= 0 && time > 0) {
             Path path = new Path();
             path.moveTo(x, y);
-            runGesture(Collections.singleton(new GestureDescription.StrokeDescription(path, 0, time)), callback);
+            runGesture(displayId, Collections.singleton(new GestureDescription.StrokeDescription(path, 0, time)), callback);
             return;
         }
         if (callback != null) callback.onResult(false);
     }
 
     public void runGesture(Set<GestureDescription.StrokeDescription> strokeDescriptions, BooleanResultCallback callback) {
+        runGesture(Display.DEFAULT_DISPLAY, strokeDescriptions, callback);
+    }
+
+    public void runGesture(int displayId, Set<GestureDescription.StrokeDescription> strokeDescriptions, BooleanResultCallback callback) {
         if (strokeDescriptions == null || strokeDescriptions.isEmpty()) {
             if (callback != null) callback.onResult(false);
             return;
         }
 
         GestureDescription.Builder builder = new GestureDescription.Builder();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setDisplayId(displayId);
+        } else if (displayId != Display.DEFAULT_DISPLAY) {
+            // 低版本没有按屏手势，不能把副屏坐标当主屏坐标下发
+            if (callback != null) callback.onResult(false);
+            return;
+        }
         for (GestureDescription.StrokeDescription strokeDescription : strokeDescriptions) {
             builder.addStroke(strokeDescription);
         }
@@ -1578,20 +1640,26 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     public void runGesture(List<Set<GestureDescription.StrokeDescription>> strokeDescriptions, BooleanResultCallback callback) {
+        runGesture(Display.DEFAULT_DISPLAY, strokeDescriptions, callback);
+    }
+
+    public void runGesture(int displayId, List<Set<GestureDescription.StrokeDescription>> strokeDescriptions, BooleanResultCallback callback) {
         if (strokeDescriptions == null || strokeDescriptions.isEmpty()) {
             if (callback != null) callback.onResult(false);
             return;
         }
 
-        GestureHandler gestureHandler = new GestureHandler(strokeDescriptions, callback);
+        GestureHandler gestureHandler = new GestureHandler(displayId, strokeDescriptions, callback);
         gestureHandler.dispatchGesture();
     }
 
     private class GestureHandler {
+        private final int displayId;
         private final List<Set<GestureDescription.StrokeDescription>> strokeList;
         private final BooleanResultCallback callback;
 
-        public GestureHandler(List<Set<GestureDescription.StrokeDescription>> strokeList, BooleanResultCallback callback) {
+        public GestureHandler(int displayId, List<Set<GestureDescription.StrokeDescription>> strokeList, BooleanResultCallback callback) {
+            this.displayId = displayId;
             this.strokeList = strokeList;
             this.callback = callback;
         }
@@ -1601,7 +1669,7 @@ public class MainAccessibilityService extends AccessibilityService {
                 if (callback != null) callback.onResult(true);
                 return;
             }
-            runGesture(strokeList.remove(0), result -> {
+            runGesture(displayId, strokeList.remove(0), result -> {
                 if (result) {
                     dispatchGesture();
                 } else {
@@ -1656,7 +1724,8 @@ public class MainAccessibilityService extends AccessibilityService {
     private void initTTS() {
         if (tts != null) return;
         tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
+            // 服务可能已销毁并把 tts 置空，初始化回调此时才到会空指针
+            if (status == TextToSpeech.SUCCESS && tts != null) {
                 tts.setLanguage(Locale.CHINA);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override

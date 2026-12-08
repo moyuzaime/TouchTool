@@ -26,6 +26,7 @@ import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
+import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 
 @SuppressLint("ViewConstructor")
 public abstract class PinCustomView extends PinView {
@@ -129,7 +130,7 @@ public abstract class PinCustomView extends PinView {
             }
         });
 
-        MaterialButton visibleButton = getVisibleButton();
+        BlueprintIconButton visibleButton = getVisibleButton();
         visibleButton.setOnClickListener(v -> {
             pin.setHide(!pin.isHide());
             visibleButton.setIconResource(pin.isHide() ? R.drawable.icon_visibility_off : R.drawable.icon_visibility);
@@ -165,7 +166,7 @@ public abstract class PinCustomView extends PinView {
             if (valuePinInfo != null) valueTypeView.setText(valuePinInfo.getTitle());
         }
 
-        MaterialButton visibleButton = getVisibleButton();
+        BlueprintIconButton visibleButton = getVisibleButton();
         visibleButton.setIconResource(pin.isHide() ? R.drawable.icon_visibility_off : R.drawable.icon_visibility);
 
         super.refreshPin();
@@ -179,5 +180,5 @@ public abstract class PinCustomView extends PinView {
 
     public abstract EditText getTitleEdit();
 
-    public abstract MaterialButton getVisibleButton();
+    public abstract BlueprintIconButton getVisibleButton();
 }

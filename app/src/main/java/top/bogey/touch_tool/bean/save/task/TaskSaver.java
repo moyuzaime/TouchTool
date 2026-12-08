@@ -1,6 +1,8 @@
 package top.bogey.touch_tool.bean.save.task;
 
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.tencent.mmkv.MMKV;
 
@@ -17,6 +19,9 @@ import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -28,6 +33,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.InvertSleepController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.InstantActivity;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 
@@ -58,10 +64,20 @@ public class TaskSaver {
     private final Map<String, TaskSave> saves = new java.util.concurrent.ConcurrentHashMap<>();
     private final MMKV mmkv = MMKV.mmkvWithID("TASK_DB", MMKV.SINGLE_PROCESS_MODE);
     private final Set<TaskSaveListener> listeners = new HashSet<>();
+    // 保存写盘线程：序列化 + 差分 + MMKV 写都在这里串行做，UI 线程只换内存对象
+    private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "task-save");
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    });
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    // 每个任务一个保存代数：连续保存只让最后一代通知列表与重建触发器
+    private final Map<String, AtomicLong> saveGenerations = new java.util.concurrent.ConcurrentHashMap<>();
 
     private TaskSaver() {
         recycle();
         load();
+        migrateSummaries();
     }
 
     private void load() {
@@ -72,6 +88,16 @@ public class TaskSaver {
             TaskSave taskSave = new TaskSave(mmkv, key);
             saves.put(key, taskSave);
         }
+    }
+
+    // 老数据补摘要：后台解析存档 JSON 树（不构造任务对象），补完刷一次列表
+    private void migrateSummaries() {
+        List<String> ids = new ArrayList<>(saves.keySet());
+        TaskSummarySaver.getInstance().migrateAsync(ids, () -> {
+            for (TaskSaveListener listener : listeners) {
+                if (listener != null) listener.onMigrated();
+            }
+        });
     }
 
     // 有界 LRU 上限（8~12 取 10）：已解析且未 pin 的任务缓存超过上限时按访问时间淘汰
@@ -134,6 +160,54 @@ public class TaskSaver {
         return tasks;
     }
 
+    /** 全部任务 id（不解析任务内容） */
+    public List<String> getTaskIds() {
+        return new ArrayList<>(saves.keySet());
+    }
+
+    /** 读某个任务的存档 JSON（摘要迁移/诊断用） */
+    public String readTaskJson(String taskId) {
+        TaskSave save = saves.get(taskId);
+        return save == null ? null : save.readJson();
+    }
+
+    /**
+     * 按标签取任务 id，顺序与列表页一致（中文标题排序 + 自定义拖动顺序）；只读摘要，不解析任务。
+     * 列表页先用它出骨架，再逐条解析补内容。
+     */
+    public List<String> getTaskIds(String tag) {
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
+        List<String> ids = new ArrayList<>();
+        Map<String, String> titles = new HashMap<>();
+        saves.forEach((id, save) -> {
+            TaskSummary summary = summaries.get(id);
+            if (summary != null) {
+                if (!matchTag(tag, summary.getTags())) return;
+                ids.add(id);
+                titles.put(id, summary.getTitle());
+                return;
+            }
+            // 摘要还没补上：退回解析（老数据首启时的少量任务）
+            Task task = save.getTask();
+            if (task != null && matchTag(tag, task.getTags())) {
+                ids.add(id);
+                titles.put(id, task.getTitle());
+            }
+        });
+        java.text.Collator collator = java.text.Collator.getInstance(java.util.Locale.CHINA);
+        ids.sort((left, right) -> collator.compare(titles.getOrDefault(left, ""), titles.getOrDefault(right, "")));
+        List<String> order = TagSaver.getInstance().getTaskOrder(tag);
+        if (order != null && !order.isEmpty()) {
+            List<String> ordered = new ArrayList<>();
+            for (String id : order) {
+                if (ids.remove(id)) ordered.add(id);
+            }
+            ordered.addAll(ids);
+            return ordered;
+        }
+        return ids;
+    }
+
     public List<Task> getTasks(String tag) {
         List<Task> tasks = new ArrayList<>();
         saves.forEach((k, v) -> {
@@ -145,10 +219,18 @@ public class TaskSaver {
         return tasks;
     }
 
+    /**
+     * 按动作类型取任务：先查摘要里的根动作类型集合，摘要说不含该类动作就不解析这个任务。
+     * 触发器重排（闹钟/广播/传感器/Logcat…）都走这里，避免为无关任务做整任务反序列化。
+     */
     public List<Task> getTasks(Class<? extends Action> actionClass) {
         List<Task> tasks = new ArrayList<>();
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         saves.forEach((k, v) -> {
+            TaskSummary summary = summaries.get(k);
+            if (summary != null && !summary.hasActionClass(actionClass)) return;   // 摘要判定不含，跳过解析
             Task task = v.getTask();
+            if (task == null) return;
             List<Action> actions = task.getActions(actionClass);
             if (actions != null && !actions.isEmpty()) {
                 tasks.add(task);
@@ -189,39 +271,51 @@ public class TaskSaver {
     public List<Task> getOrderTasks(Class<? extends Action> actionClass) {
         LinkedHashSet<Task> tasks = new LinkedHashSet<>();
         TagSaver tagSaver = TagSaver.getInstance();
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         List<String> tags = new ArrayList<>(tagSaver.getTags());
         tags.add(EMPTY_TAG);
         for (String tag : tags) {
-            List<Task> taskList = getTasks(tag);
-            AppUtil.chineseSort(taskList, Task::getTitle);
-            Map<String, Task> tagTasks = new LinkedHashMap<>();
-            for (Task task : taskList) {
-                tagTasks.put(task.getId(), task);
-            }
+            // 先按摘要筛出「该标签下且含该类动作」的任务 id（不解析），再排序与解析
+            final String currentTag = tag;
+            List<String> ids = new ArrayList<>();
+            final List<String> matchedIds = ids;            // lambda 里只用这个引用，外层 ids 之后可能被重排替换
+            Map<String, String> titles = new HashMap<>();
+            saves.forEach((id, save) -> {
+                TaskSummary summary = summaries.get(id);
+                if (summary != null) {
+                    if (!matchTag(currentTag, summary.getTags())) return;
+                    if (!summary.hasActionClass(actionClass)) return;
+                    matchedIds.add(id);
+                    titles.put(id, summary.getTitle());
+                    return;
+                }
+                // 摘要还没补上的老数据：退回解析
+                Task task = save.getTask();
+                if (task == null) return;
+                if (!matchTag(currentTag, task.getTags())) return;
+                List<Action> actions = task.getActions(actionClass);
+                if (actions == null || actions.isEmpty()) return;
+                matchedIds.add(id);
+                titles.put(id, task.getTitle());
+            });
+            java.text.Collator collator = java.text.Collator.getInstance(java.util.Locale.CHINA);
+            ids.sort((left, right) -> collator.compare(titles.getOrDefault(left, ""), titles.getOrDefault(right, "")));
 
             List<String> taskOrder = tagSaver.getTaskOrder(tag);
-            if (taskOrder == null || taskOrder.isEmpty()) {
-                for (Task task : tagTasks.values()) {
-                    List<Action> actions = task.getActions(actionClass);
-                    if (actions != null && !actions.isEmpty()) {
-                        tasks.add(task);
-                    }
-                }
-            } else {
+            if (taskOrder != null && !taskOrder.isEmpty()) {
+                List<String> ordered = new ArrayList<>();
                 for (String taskId : taskOrder) {
-                    Task task = tagTasks.remove(taskId);
-                    if (task == null) continue;
-                    List<Action> actions = task.getActions(actionClass);
-                    if (actions != null && !actions.isEmpty()) {
-                        tasks.add(task);
-                    }
+                    if (ids.remove(taskId)) ordered.add(taskId);
                 }
-                tagTasks.values().forEach(task -> {
-                    List<Action> actions = task.getActions(actionClass);
-                    if (actions != null && !actions.isEmpty()) {
-                        tasks.add(task);
-                    }
-                });
+                ordered.addAll(ids);
+                ids = ordered;
+            }
+
+            for (String taskId : ids) {
+                Task task = getTask(taskId);
+                if (task == null) continue;
+                List<Action> actions = task.getActions(actionClass);
+                if (actions != null && !actions.isEmpty()) tasks.add(task);
             }
         }
         return new ArrayList<>(tasks);
@@ -246,22 +340,68 @@ public class TaskSaver {
         } catch (Exception ignored) {
         }
 
+        // 先用摘要的 title-description 过滤，再只解析命中的任务
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         for (Map.Entry<String, TaskSave> entry : saves.entrySet()) {
-            TaskSave v = entry.getValue();
-            Task task = v.getTask();
-            if (AppUtil.isStringContainsWithPinyin(task.getFullDescription(), searchText)) {
+            String id = entry.getKey();
+            TaskSummary summary = summaries.get(id);
+            if (summary != null) {
+                if (!AppUtil.isStringContainsWithPinyin(summary.getSearchText(), searchText)) continue;
+            }
+            Task task = entry.getValue().getTask();
+            if (task == null) continue;
+            // 摘要命中后仍以任务全文兜底（摘要缺失/未覆盖的内容按原逻辑判断）
+            if (summary != null || AppUtil.isStringContainsWithPinyin(task.getFullDescription(), searchText)) {
                 tasks.add(task);
             }
         }
         return tasks;
     }
 
+    /** 搜索命中的任务 id（先摘要后解析，列表增量加载用） */
+    public List<String> searchTaskIds(String searchText) {
+        Uri uri = Uri.parse(searchText);
+        if ("tt".equals(uri.getScheme()) && "do_action".equals(uri.getHost())) {
+            String taskId = uri.getQueryParameter(InstantActivity.TASK_ID);
+            return taskId == null ? List.of() : List.of(taskId);
+        }
+        try {
+            UUID.fromString(searchText);
+            return List.of(searchText);
+        } catch (Exception ignored) {
+        }
+
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
+        List<String> ids = new ArrayList<>();
+        saves.forEach((id, save) -> {
+            TaskSummary summary = summaries.get(id);
+            if (summary != null) {
+                if (AppUtil.isStringContainsWithPinyin(summary.getSearchText(), searchText)) ids.add(id);
+                return;
+            }
+            Task task = save.getTask();
+            if (task != null && AppUtil.isStringContainsWithPinyin(task.getFullDescription(), searchText)) {
+                ids.add(id);
+            }
+        });
+        return ids;
+    }
+
     public List<String> getTaskTags() {
         Set<String> tags = new HashSet<>();
         boolean emptyTag = false;
+        TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         for (Map.Entry<String, TaskSave> entry : saves.entrySet()) {
-            TaskSave v = entry.getValue();
-            Task task = v.getTask();
+            TaskSummary summary = summaries.get(entry.getKey());
+            if (summary != null) {
+                List<String> summaryTags = summary.getTags();
+                if (!summaryTags.isEmpty()) tags.addAll(summaryTags);
+                else emptyTag = true;
+                continue;
+            }
+            // 摘要缺失的老数据：退回解析
+            Task task = entry.getValue().getTask();
+            if (task == null) continue;
             if (task.getTags() != null && !task.getTags().isEmpty()) {
                 tags.addAll(task.getTags());
             } else {
@@ -309,22 +449,63 @@ public class TaskSaver {
 
     public void saveTask(Task task) {
         if (task == null) return;
-
-        boolean changed;
-        TaskSave taskSave = saves.get(task.getId());
+        String id = task.getId();
+        TaskSave taskSave = saves.get(id);
+        boolean created = false;
         if (taskSave == null) {
-            saves.put(task.getId(), new TaskSave(mmkv, task));
-            listeners.stream().filter(Objects::nonNull).forEach(v -> v.onCreate(task));
-            changed = true;
-        } else {
-            // 差分保存：内容没变则不写盘、不通知、不重建触发器（对齐 APK an1.q）
-            changed = taskSave.setTask(task);
-            if (changed) {
-                listeners.stream().filter(Objects::nonNull).forEach(v -> v.onUpdate(task));
+            TaskSave addSave = new TaskSave(mmkv, id);      // 只登记 key，不解析、不写盘
+            TaskSave exists = saves.putIfAbsent(id, addSave);
+            if (exists == null) {
+                taskSave = addSave;
+                created = true;
+            } else {
+                taskSave = exists;
             }
         }
-        if (!changed) return;
+        // 内存先换成最新对象：列表/运行/条件读取立刻看到新内容，序列化与写盘去后台线程
+        taskSave.setTaskInMemory(task);
+        final TaskSave save = taskSave;
+        final boolean isNew = created;
+        final java.util.concurrent.atomic.AtomicLong generation =
+                saveGenerations.computeIfAbsent(id, key -> new java.util.concurrent.atomic.AtomicLong());
+        final long gen = generation.incrementAndGet();
+        saveExecutor.execute(() -> {
+            long start = System.nanoTime();
+            boolean changed;
+            try {
+                // 任务已被删除/替换：这次写盘作废（避免删除后又被写回来）
+                if (saves.get(id) != save) return;
+                changed = save.writeIfChanged(task);
+            } catch (Exception e) {
+                // 后台序列化撞上 UI 线程改任务（并发修改）时丢弃这一次，下一次保存会带上最新内容
+                AppLog.e(e);
+                return;
+            }
+            if (changed) {
+                TaskSummarySaver.getInstance().save(save, task);
+                long ms = (System.nanoTime() - start) / 1_000_000;
+                if (ms >= 50) AppLog.d("TaskSave", "serialize " + task.getTitle() + ": " + ms + " ms");
+            }
+            // 只有最新一代负责通知：连续编辑时列表只刷一次，触发器也只重建一次
+            if (generation.get() != gen) return;
+            final boolean triggers = isNew || save.isTriggerChanged();
+            mainHandler.post(() -> {
+                if (saves.get(id) != save) return;
+                if (isNew) {
+                    listeners.stream().filter(Objects::nonNull).forEach(v -> v.onCreate(task));
+                } else if (changed) {
+                    listeners.stream().filter(Objects::nonNull).forEach(v -> v.onUpdate(task));
+                } else {
+                    return;
+                }
+                // 卡片移动/普通改值不改触发器：跳过重建，避免为拿 origin 把整任务再解析一遍
+                if (triggers) refreshTriggers(task);
+            });
+        });
+    }
 
+    // 触发器重排与倒立息屏归属检查：统一在保存完成后的主线程回调里做
+    private void refreshTriggers(Task task) {
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service != null) {
             service.replaceAlarm(task);
@@ -341,9 +522,24 @@ public class TaskSaver {
         InvertSleepController.validateOwner();
     }
 
+    /** 等待在途保存写完（生命周期兜底；不要在 UI 线程长时间阻塞） */
+    public boolean flush(long timeoutMs) {
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        saveExecutor.execute(latch::countDown);
+        try {
+            return latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     public void removeTask(String id) {
         TaskSave taskSave = saves.remove(id);
         if (taskSave == null) return;
+        // 删除后不允许在途保存把关卡回来，摘要也一起清掉
+        saveGenerations.remove(id);
+        TaskSummarySaver.getInstance().remove(id);
         Task task = taskSave.getTask();
         if (task != null) {
             task.setEnable(false);

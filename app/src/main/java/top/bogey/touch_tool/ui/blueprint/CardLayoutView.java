@@ -286,7 +286,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final CardLoader loader = new CardLoader(new CardLoader.Host() {
         @Override public Task getTask() { return task; }
         // 加载阶段建卡一律懒建值控件：先出卡片骨架，进入可见区再补 widget
-        @Override public ActionCard createCard(Action action) { return factory.create(getContext(), task, action, true); }
+        @Override public ActionCard createCard(Action action) { return obtainCard(action, true); }
         @Override public void attachCards(List<ActionCard> batch) { attachBatch(batch); }
         @Override public void onAllLoaded() {
             if (task == null) return;
@@ -432,6 +432,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
         cards.clear();
         sceneCache.clear();
+        clearCardPool();
+        ActionCard.clearMeasureCache();
         clearMaterializeQueue();
         linkScene.clear();
         pendingReposition.clear();
@@ -483,6 +485,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         offsetY = BlueprintCamera.anchoredOffset(offsetY, getHeight() / 2f, scale, newScale);
         scale = newScale;
         if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
+        // 缩到很低时切 LOD：卡片视图全部回收，改画代理；放大回来再物化
+        if (updateLodMode()) return;
         // 与手势缩放一致：缩放条改完当帧就落到卡片上，否则连线和卡片会差一帧
         updateCardsPos();
         invalidate();
@@ -1105,6 +1109,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         Trace.beginSection("task.load");                    // Step 0 打点：任务加载总入口
         loadStartNanos = System.nanoTime();                  // 加载耗时打点起点
         windowFillLogged = false;
+        lodMode = false;                                     // 换任务：代理场景作废，重新按缩放判定
+        lodDirty = true;
+        lodCards.clear();
+        lodCardsById.clear();
+        lodLinkPath.reset();
         loader.cancel();                                    // 作废旧批次
         if (this.task != null) {
             TaskEditLayoutInfo layoutInfo = layoutInfoMap.computeIfAbsent(this.task.getId(), t -> new TaskEditLayoutInfo());
@@ -1124,6 +1133,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         // 切任务时相机重新起算：临时态与连线场景都属于上一个任务
         cameraTransient = false;
         linkScene.clear();
+        clearCardPool();                                    // 复用池里的卡片属于上一个任务
         pressedCard = null;
         pressedPin = null;
         dragStartPositions = null;
@@ -1214,9 +1224,264 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
         computeWindowArea(offsetX, offsetY, w, h);
+        if (updateLodMode()) return;                            // LOD 模式不建卡片，只画代理
         if (windowAreaContent.equals(lastRefreshVp)) return;   // 视口没变，无需重算（防布局/动画回环）
         lastRefreshVp.set(windowAreaContent);
         applyWindow(false);
+    }
+
+    // ===== P2：Canvas LOD（低缩放 / 多卡同屏兜底） =====
+    // 视口里同时出现的卡片超过 LOD_VISIBLE_LIMIT、或缩放到 LOD_SCALE_LIMIT 以下时，
+    // 不再为每张卡建 View，改由 dispatchDraw 直接画「圆角矩形 + 标题 + 针脚点 + 近似连线」；
+    // 点一下代理卡才把那一张物化成真实卡片，放大回正常范围后恢复真实卡片。
+    private static final int LOD_VISIBLE_LIMIT = 150;
+    private static final float LOD_SCALE_LIMIT = 0.3f;
+
+    private boolean lodMode;
+    private boolean lodDirty = true;
+    private final List<LodCard> lodCards = new ArrayList<>();
+    private final java.util.Map<String, LodCard> lodCardsById = new java.util.HashMap<>();
+    private final Path lodLinkPath = new Path();
+    private final Path lodFillPath = new Path();
+    private final Path lodStrokePath = new Path();
+    private final Path lodDotPath = new Path();
+    private final RectF lodTmpRect = new RectF();
+    private Paint lodCardPaint, lodStrokePaint, lodTextPaint, lodDotPaint;
+
+    // LOD 代理卡：只保留内容坐标矩形与标题（尺寸优先取真实缓存，取不到按网格估算）
+    private static final class LodCard {
+        String id;
+        String title;
+        float left, top, right, bottom;
+    }
+
+    // 视口内可见卡数量（按内容坐标矩形与视口相交算，不依赖已物化的卡片）
+    private int countVisibleActions() {
+        if (task == null) return 0;
+        float g = gridSize;
+        float left = -offsetX / scale, top = -offsetY / scale;
+        float right = (getWidth() - offsetX) / scale, bottom = (getHeight() - offsetY) / scale;
+        float density = getResources().getDisplayMetrics().scaledDensity;
+        int count = 0;
+        for (int i = 0, size = allActions.size(); i < size; i++) {
+            Action action = allActions.get(i);
+            if (action == null) continue;
+            Point pos = action.getPos();
+            if (pos == null) continue;
+            long packed = ActionCard.measuredSizeOf(action.getId());
+            float cardW = packed != 0 ? (float) (packed >> 32) : 6.5f * g;
+            float cardH = packed != 0 ? (float) (int) packed : (1.4f + action.getPins().size() * 0.9f) * g;
+            float cx = pos.x * g, cy = pos.y * g;
+            if (cx + cardW < left || cx > right || cy + cardH < top || cy > bottom) continue;
+            count++;
+        }
+        return count;
+    }
+
+    // 按当前缩放/可见卡数切换 LOD；返回 true 表示这一帧已经开始 LOD（调用方不要再物化窗口）
+    private boolean updateLodMode() {
+        if (!virtualize || task == null || capturing) return false;
+        int visible = countVisibleActions();
+        boolean shouldLod = visible > LOD_VISIBLE_LIMIT || scale < LOD_SCALE_LIMIT;
+        if (shouldLod == lodMode) {
+            if (lodMode) buildLodScene();
+            return lodMode;
+        }
+        if (shouldLod) {
+            android.util.Log.d("BlueprintPerf", "lod on: scale=" + scale + ", visible=" + visible);
+            enterLodMode();
+        } else {
+            android.util.Log.d("BlueprintPerf", "lod off: scale=" + scale + ", visible=" + visible);
+            exitLodMode();
+        }
+        return lodMode;
+    }
+
+    // 进 LOD：把已物化的卡片全部回收（进复用池），改成画代理
+    private void enterLodMode() {
+        lodMode = true;
+        lodDirty = true;
+        clearMaterializeQueue();
+        for (ActionCard card : new ArrayList<>(cards.values())) {
+            if (card == null) continue;
+            selectedCards.remove(card);
+            removeView(card);
+            poolCard(card);
+        }
+        cards.clear();
+        linkScene.clear();
+        buildLodScene();
+        refreshEditView();
+        invalidate();
+    }
+
+    // 退 LOD：清代理，回到正常窗口物化
+    private void exitLodMode() {
+        lodMode = false;
+        lodCards.clear();
+        lodCardsById.clear();
+        lodLinkPath.reset();
+        lastRefreshVp.setEmpty();          // 强制下一帧重算窗口
+        invalidate();
+        refreshMaterializedWindow();
+    }
+
+    // 代理场景：卡片矩形 + 近似连线（只在卡片/连线/位置变化后重建，平移缩放不重建）
+    private void buildLodScene() {
+        if (!lodMode && lodCards.isEmpty()) return;
+        if (!lodDirty) return;
+        lodDirty = false;
+        lodCards.clear();
+        lodCardsById.clear();
+        lodLinkPath.reset();
+        lodFillPath.reset();
+        lodStrokePath.reset();
+        lodDotPath.reset();
+        float g = gridSize;
+        float density = getResources().getDisplayMetrics().scaledDensity;
+        float lodRadius = g * 0.9f;        for (int i = 0, size = allActions.size(); i < size; i++) {
+            Action action = allActions.get(i);
+            if (action == null) continue;
+            Point pos = action.getPos();
+            if (pos == null) continue;
+            long packed = ActionCard.measuredSizeOf(action.getId());
+            float cardW = packed != 0 ? (float) (packed >> 32) : 6.5f * g;
+            float cardH = packed != 0 ? (float) (int) packed : (1.4f + action.getPins().size() * 0.9f) * g;
+            LodCard lodCard = new LodCard();
+            lodCard.id = action.getId();
+            lodCard.title = action.getTitle();
+            lodCard.left = pos.x * g;
+            lodCard.top = pos.y * g;
+            lodCard.right = lodCard.left + cardW;
+            lodCard.bottom = lodCard.top + cardH;
+            lodCards.add(lodCard);
+            lodCardsById.put(lodCard.id, lodCard);
+            // 卡片矩形批量进 Path：每帧只画两次（填充 + 描边），不再逐卡 drawRoundRect
+            lodTmpRect.set(lodCard.left, lodCard.top, lodCard.right, lodCard.bottom);
+            lodFillPath.addRoundRect(lodTmpRect, lodRadius, lodRadius, Path.Direction.CW);
+            lodStrokePath.addRoundRect(lodTmpRect, lodRadius, lodRadius, Path.Direction.CW);
+            // 针脚点也批量进 Path（左右各三个）
+            float dotR = g * 0.16f;
+            for (int d = 0; d < 3; d++) {
+                float dy = lodCard.top + g * (0.9f + d * 0.45f);
+                if (dy > lodCard.bottom - dotR) break;
+                lodDotPath.addCircle(lodCard.left + g * 0.25f, dy, dotR, Path.Direction.CW);
+                lodDotPath.addCircle(lodCard.right - g * 0.25f, dy, dotR, Path.Direction.CW);
+            }
+        }
+        // 近似连线：两端卡片矩形的左右中点直连（真连线端点要针脚槽位，LOD 下没有 View 可取）
+        java.util.Set<String> drawn = new java.util.HashSet<>();        for (int i = 0, size = allActions.size(); i < size; i++) {
+            Action action = allActions.get(i);
+            if (action == null) continue;
+            LodCard from = lodCardsById.get(action.getId());
+            if (from == null) continue;
+            List<Pin> pins = action.getPins();
+            for (int p = 0; p < pins.size(); p++) {
+                Pin pin = pins.get(p);
+                if (pin == null || !pin.isLinked()) continue;
+                Map<String, String> links = pin.getLinks();
+                for (Map.Entry<String, String> entry : links.entrySet()) {
+                    LodCard to = lodCardsById.get(entry.getValue());
+                    if (to == null) continue;
+                    String key = from.id.compareTo(to.id) < 0 ? from.id + '|' + to.id : to.id + '|' + from.id;
+                    if (!drawn.add(key)) continue;
+                    float x1 = pin.isOut() ? from.right : from.left;
+                    float y1 = (from.top + from.bottom) / 2f;
+                    float x2 = pin.isOut() ? to.left : to.right;
+                    float y2 = (to.top + to.bottom) / 2f;
+                    lodLinkPath.moveTo(x1, y1);
+                    lodLinkPath.lineTo(x2, y2);
+                }
+            }
+        }
+        android.util.Log.d("BlueprintPerf", "lod scene: cards=" + lodCards.size() + ", links=" + drawn.size());
+    }
+
+    // 画代理：全部在内容坐标下画（canvas 已 translate+scale），低缩放时文字太小就不画
+    private void drawLodScene(Canvas canvas) {
+        buildLodScene();
+        if (lodCardPaint == null) {
+            float density = getResources().getDisplayMetrics().scaledDensity;
+            lodCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lodCardPaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorSurfaceContainerHigh));
+            lodStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lodStrokePaint.setStyle(Paint.Style.STROKE);
+            lodStrokePaint.setStrokeWidth(gridSize * 0.12f);
+            lodStrokePaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOutlineVariant));
+            lodTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lodTextPaint.setTextSize(11 * density);
+            lodTextPaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurface));
+            lodDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lodDotPaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOutline));
+            lodDotPaint.setStyle(Paint.Style.STROKE);
+            lodDotPaint.setStrokeWidth(gridSize * 0.08f);
+        }
+        canvas.save();
+        canvas.translate(offsetX, offsetY);
+        canvas.scale(scale, scale);
+        // 视口在内容坐标下的范围（只用来决定哪些代理卡补画标题——矩形/点/连线都已批量成 Path）
+        float left = -offsetX / scale, top = -offsetY / scale;
+        float right = (getWidth() - offsetX) / scale, bottom = (getHeight() - offsetY) / scale;
+        // 连线在下、代理卡在上（与真实卡片一致的层次），否则低缩放下线会糊住卡片标题
+        if (!lodLinkPath.isEmpty()) {
+            lodStrokePaint.setStrokeWidth(gridSize * 0.18f);
+            lodStrokePaint.setColor(colorPrimaryVariant);
+            canvas.drawPath(lodLinkPath, lodStrokePaint);
+            lodStrokePaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOutlineVariant));
+            lodStrokePaint.setStrokeWidth(gridSize * 0.12f);
+        }
+        canvas.drawPath(lodFillPath, lodCardPaint);
+        canvas.drawPath(lodStrokePath, lodStrokePaint);
+        if (scale >= 0.25f && !lodDotPath.isEmpty()) {
+            // 点只有描边：复用描边画笔
+            lodDotPaint.setStrokeWidth(gridSize * 0.08f);
+            canvas.drawPath(lodDotPath, lodDotPaint);
+        }
+        // 标题：缩得太小时文字小于 6px，画了也看不清，直接跳过（省下几百次 drawText）
+        boolean drawText = scale >= 0.4f;
+        if (drawText) {
+            for (int i = 0, size = lodCards.size(); i < size; i++) {
+                LodCard lodCard = lodCards.get(i);
+                if (lodCard.title == null) continue;
+                if (lodCard.right < left || lodCard.left > right || lodCard.bottom < top || lodCard.top > bottom) continue;
+                if (cards.containsKey(lodCard.id)) continue;   // 已物化成真实卡片的不用再画代理
+                float textX = lodCard.left + gridSize * 0.5f;
+                float textY = lodCard.top + gridSize * 0.9f;
+                if (textY < lodCard.bottom - gridSize * 0.2f) {
+                    canvas.drawText(lodCard.title, 0, Math.min(lodCard.title.length(), 12), textX, textY, lodTextPaint);
+                }
+            }
+        }
+        canvas.restore();
+    }
+
+    // LOD 下点代理卡：把这一张物化成真实卡片（其余仍是代理），之后可正常点选/编辑
+    private boolean materializeLodCardAt(float x, float y) {
+        if (!lodMode || task == null) return false;
+        float contentX = (x - offsetX) / scale;
+        float contentY = (y - offsetY) / scale;
+        for (int i = 0, size = lodCards.size(); i < size; i++) {
+            LodCard lodCard = lodCards.get(i);
+            if (contentX < lodCard.left || contentX > lodCard.right
+                    || contentY < lodCard.top || contentY > lodCard.bottom) continue;
+            if (cards.containsKey(lodCard.id)) return false;
+            Action action = actionById.get(lodCard.id);
+            if (action == null) return false;
+            ActionCard card = obtainCard(action, true);
+            cards.put(lodCard.id, card);
+            addView(card);
+            updateCardPos(card);
+            card.setNeedDraw(true);
+            linkScene.markDirty();
+            invalidate();
+            return true;
+        }
+        return false;
+    }
+
+    // 位置/连线变化时让代理场景重建
+    private void markLodDirty() {
+        lodDirty = true;
     }
 
     // 视口外扩半屏后得到物化窗口（内容坐标）：够提前物化，又不会把整片网格拉进来
@@ -1281,6 +1546,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
      * @param duringPan 平移临时态期间：新卡按临时态基准偏移直接摆放，且每批只建寥寥几张
      */
     private void applyWindow(boolean duringPan) {
+        if (lodMode) return;                    // LOD 下不物化卡片，代理由 dispatchDraw 画
         float g = getScaleGridSize();
         float viewLeft = -offsetX;
         float viewTop = -offsetY;
@@ -1325,6 +1591,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     if (card != null) {
                         selectedCards.remove(card);
                         removeView(card);
+                        // 进复用池：平移往返再次进入视口时直接用回原 View（省掉重建与值控件）
+                        poolCard(card);
                     }
                 }
                 linkScene.markDirty();
@@ -1345,6 +1613,47 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         else scheduleMaterializeFlush();
     }
 
+    // ===== 卡片复用池 =====
+    // 窗口回收的卡片不立即丢给 GC：同一批卡片来回平移时直接挂回原 View，省掉 MaterialCardView/针脚 View 的重建。
+    // 池里保留的是「同一动作对象」的卡片，不做跨动作重绑（避免监听/撤销命令指向错的动作）。
+    private static final int CARD_POOL_LIMIT = 16;
+    private final java.util.LinkedHashMap<String, ActionCard> cardPool = new java.util.LinkedHashMap<>(16, 0.75f, true);
+
+    private void poolCard(ActionCard card) {
+        if (!virtualize || card == null) return;
+        Action action = card.getAction();
+        if (action == null || actionById.get(action.getId()) != action) return;   // 动作已删除：不复用
+        card.setSelected(false);
+        card.setAlpha(1f);
+        cardPool.put(action.getId(), card);
+        while (cardPool.size() > CARD_POOL_LIMIT) {
+            java.util.Iterator<java.util.Map.Entry<String, ActionCard>> iterator = cardPool.entrySet().iterator();
+            if (!iterator.hasNext()) break;
+            iterator.next();
+            iterator.remove();
+        }
+    }
+
+    // 取复用卡片：动作对象必须还是同一个（改动后整卡重建的路径不受影响）
+    private ActionCard takePooledCard(Action action) {
+        if (cardPool.isEmpty() || action == null) return null;
+        ActionCard card = cardPool.remove(action.getId());
+        if (card == null) return null;
+        if (card.getAction() != action) return null;
+        return card;
+    }
+
+    private void clearCardPool() {
+        cardPool.clear();
+    }
+
+    // 物化一张卡：优先复用池里同一动作的旧卡（子 View 与值控件都已建好），否则新建
+    private ActionCard obtainCard(Action action, boolean lazyWidgets) {
+        ActionCard pooled = takePooledCard(action);
+        if (pooled != null) return pooled;
+        return factory.create(getContext(), task, action, lazyWidgets);
+    }
+
     // 直接从队列里建若干张窗口内的卡片（平移预取 + 分批物化共用）；返回实际建了几张
     private int materializeInWindow(int maxCount) {
         if (task == null || maxCount <= 0 || materializeQueue.isEmpty()) return 0;
@@ -1359,7 +1668,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             queuedIds.remove(id);
             if (cards.containsKey(id) || !isInWindow(action, g)) continue;
             if (batch == null) batch = new ArrayList<>();
-            batch.add(factory.create(getContext(), task, action, true));
+            batch.add(obtainCard(action, true));
         }
         if (batch == null) return 0;
         attachBatch(batch);
@@ -1387,7 +1696,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 queuedIds.remove(id);
                 if (cards.containsKey(id)) continue;
                 if (!isInWindow(action, g)) continue;   // 已移出视口，跳过
-                ActionCard card = factory.create(getContext(), task, action, true);
+                ActionCard card = obtainCard(action, true);
                 if (batch == null) batch = new ArrayList<>();
                 batch.add(card);
             }
@@ -1429,7 +1738,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             if (action == null) continue;
             if (cards.containsKey(action.getId())) continue;
             if (batch == null) batch = new ArrayList<>();
-            batch.add(factory.create(getContext(), task, action, false));
+            batch.add(obtainCard(action, false));
         }
         if (batch != null) attachBatch(batch);
         for (ActionCard card : cards.values()) {
@@ -1574,6 +1883,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         allActions.removeIf(a -> a != null && id.equals(a.getId()));
         actionById.remove(id);
         removeQueuedAction(id);
+        cardPool.remove(id);                                // 动作删了，复用池里的旧卡也不能再用
         cards.remove(id);
         linkScene.markDirty();
         pruneSavedGroupsOnCardRemoved(id);
@@ -2266,7 +2576,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 longTouchHandler.removeCallbacksAndMessages(null);
 
                 switch (touchState) {
-                    case TOUCH_BACKGROUND -> cleanSelectedCards();
+                    case TOUCH_BACKGROUND -> {
+                        cleanSelectedCards();
+                        // LOD 下点一下代理卡：把这一张物化成真实卡片，其余仍是代理
+                        if (lodMode) materializeLodCardAt(x, y);
+                    }
 
                     case TOUCH_DRAG_BACKGROUND -> {
                         // 先把画布平移量归零，再把最终偏移一次性写进所有卡片（视觉上连续，不跳）
@@ -2637,6 +2951,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
      */
     public CaptureContext prepareTaskCapture() {
         cleanSelectedCards();
+        // 导出要整张图的真实卡片：先退出 LOD（不然只有代理，导出会得到空图）
+        exitLodMode();
         materializeAll();                      // 虚拟化：截图/导出需整张图，先把全部卡片物化
         // 导出在后台线程逐带绘制，连线列表必须在这里（UI 线程）定稿
         linkScene.rebuild(cards);
@@ -2796,6 +3112,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float contentGrid = gridSize;
         drawBackground(canvas, offsetX, offsetY, scaledGrid);
 
+        // LOD：低缩放/多卡同屏时没有真实卡片，网格背景之后直接画代理卡与近似连线，
+        // 只把「点开过」的少数卡片（子 View）叠在上面
+        if (lodMode && !capturing) {
+            drawLodScene(canvas);
+            super.dispatchDraw(canvas);
+            drawPressedState(canvas);
+            Trace.endSection();
+            return;
+        }
+
         // 画布的临时平移量：子 View 停在基准坐标，手势/动画期间只让这个量在变
         float panDx = cameraTransient ? offsetX - cameraBaseOffsetX : 0;
         float panDy = cameraTransient ? offsetY - cameraBaseOffsetY : 0;
@@ -2925,6 +3251,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     /** 连线关系变了（连上/断开）：标脏，下一帧重建成新列表 */
     public void markLinkSceneDirty() {
         linkScene.markDirty();
+        markLodDirty();
         invalidate();
     }
 
@@ -3237,6 +3564,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         allActions.removeIf(a -> a != null && id.equals(a.getId()));
         actionById.remove(id);
         removeQueuedAction(id);
+        cardPool.remove(id);
         ActionCard card = cards.remove(id);
         if (card != null) {
             selectedCards.remove(card);

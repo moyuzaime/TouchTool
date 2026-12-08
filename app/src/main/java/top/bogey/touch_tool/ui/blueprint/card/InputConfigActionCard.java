@@ -24,9 +24,11 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinCustomView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinLeftView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinRightView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinTopView;
+import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ui.DragViewHolderHelper;
+import android.view.View;
 
 @SuppressLint("ViewConstructor")
 public class InputConfigActionCard extends ActionCard implements IDynamicPinCard {
@@ -128,7 +130,7 @@ public class InputConfigActionCard extends ActionCard implements IDynamicPinCard
             if (pinView instanceof PinCustomView customView) {
                 MaterialButton typeView = customView.getTypeView();
                 if (typeView != null) typeView.setVisibility(GONE);
-                MaterialButton visibleButton = customView.getVisibleButton();
+                BlueprintIconButton visibleButton = customView.getVisibleButton();
                 if (visibleButton != null) visibleButton.setVisibility(GONE);
             }
         } else {
@@ -174,8 +176,8 @@ public class InputConfigActionCard extends ActionCard implements IDynamicPinCard
     public boolean isEmptyPosition(float x, float y) {
         float scale = getScaleX();
 
-        List<MaterialButton> buttons = List.of(binding.expandButton, binding.addButton, binding.lockButton, binding.copyButton, binding.removeButton, binding.editButton);
-        for (MaterialButton button : buttons) {
+        List<View> buttons = List.of(binding.expandButton, binding.addButton, binding.lockButton, binding.copyButton, binding.removeButton, binding.editButton);
+        for (View button : buttons) {
             PointF pointF = DisplayUtil.getLocationRelativeToView(button, this);
             float px = pointF.x * scale;
             float py = pointF.y * scale;
