@@ -55,4 +55,16 @@ public class PinSlotGeometryTest {
             }
         }
     }
+
+    @Test
+    public void contentPosTimesScalePlusOffsetEqualsLayoutPos() {
+        // 连线改用内容坐标后，端点必须先换成「网格位置 × 网格 + 槽位基准」，再乘缩放加画布偏移；
+        // 这条等式必须与旧的「基准 × 缩放 + 卡片位置」完全一致，否则缩放/平移后连线会跟针脚错位
+        float gridCoord = 7f, gridSize = 42f, slotBase = 21.5f, scale = 0.7f, offset = 132f;
+        float cardX = gridCoord * gridSize * scale + offset;
+        float oldLayout = PinSlotGeometry.layoutPos(slotBase, scale, cardX);
+        float content = PinSlotGeometry.contentPos(gridCoord, gridSize, slotBase);
+        float newLayout = PinSlotGeometry.layoutPos(content, scale, offset);
+        assertEquals(oldLayout, newLayout, 0.01f);
+    }
 }

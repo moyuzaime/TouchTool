@@ -2,12 +2,14 @@ package top.bogey.touch_tool.ui.blueprint.pin;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.PointF;
 import android.graphics.RectF;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
@@ -35,6 +37,7 @@ import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
 import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
+import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.IDynamicPinCard;
 import top.bogey.touch_tool.ui.blueprint.pin_slot.PinSlotView;
@@ -64,6 +67,16 @@ public abstract class PinView extends FrameLayout implements PinListener {
     private final PointF slotBase = new PointF();
     private final PointF slotBaseTmp = new PointF();
     private boolean slotBaseValid = false;
+
+    // 针脚在卡片内的区域（未乘缩放）：命中检测每按下一次都要问一遍，沿父链回溯太贵，
+    // 与槽位基准同一套失效点（自身/卡片排版、列表换行动作）
+    private final RectF cardArea = new RectF();
+    private final PointF cardAreaTmp = new PointF();
+    private boolean cardAreaValid = false;
+
+    // 值控件懒建：视口外预取的卡片先不建（一张卡的 widget 往往占掉半张卡的子 View），
+    // 进入视口时由 ActionCard 统一调 ensureWidget 补建。槽位、标题、按钮仍然在 init 里建好。
+    private boolean widgetAllowed;
 
     // widget 实例缓存：值类型/值对象变化才重建，避免连线/改标题时反复 newInstance
     private PinWidget<? extends PinBase> widget;
@@ -107,6 +120,9 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     protected void init() {
+        // 懒建卡首次 init 不建值控件；ensureWidget 打开后不再关闭（init 可能被整值替换重入）。
+        // 卡片已经补齐过值控件（widgetsEnsured）时，后加的针脚也要立刻建，否则新针脚永远是空的
+        if (card == null || !card.isLazyWidgets() || card.isWidgetsEnsured()) widgetAllowed = true;
         ViewGroup slotBox = getSlotBox();
         if (slotBox != null) {
             slotBox.removeAllViews();
@@ -294,7 +310,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
         refreshCopyButton();
 
         ViewGroup widgetBox = getWidgetBox();
-        if (widgetBox != null) {
+        if (widgetBox != null && widgetAllowed) {
             PinInfo info = PinInfo.getPinInfo(pin.getValue());
             if (info == null || info.getWidget() == null) {
                 widgetBox.removeAllViews();
@@ -323,8 +339,21 @@ public abstract class PinView extends FrameLayout implements PinListener {
         }
     }
 
+    // 懒建的值控件：卡片进入可见区（或要参与整图导出）时补建一次，之后不再延迟
+    public void ensureWidget() {
+        if (widgetAllowed) return;
+        widgetAllowed = true;
+        if (slotView == null) init();
+        else refreshPin();
+    }
+
+    public boolean isWidgetReady() {
+        return widgetAllowed;
+    }
+
     // 就地改值（如粘贴）后强制重建值控件：控件缓存按值对象身份复用，不换对象就不会重建
     private void rebuildWidget() {
+        widgetAllowed = true;
         widget = null;
         widgetInfo = null;
         widgetValue = null;
@@ -403,6 +432,39 @@ public abstract class PinView extends FrameLayout implements PinListener {
     // 槽位基准坐标作废：自身/卡片排版、列表换行、让位平移之后都要调
     public void invalidateSlotCache() {
         slotBaseValid = false;
+        cardAreaValid = false;
+    }
+
+    // 针脚在卡片内的区域（未乘缩放）：命中检测复用，不沿父链逐层回溯
+    public RectF getAreaInCard(RectF out) {
+        if (!cardAreaValid) {
+            if (card == null) {
+                cardArea.setEmpty();
+            } else {
+                DisplayUtil.getLocationRelativeToView(this, card, cardAreaTmp);
+                cardArea.set(cardAreaTmp.x, cardAreaTmp.y,
+                        cardAreaTmp.x + getWidth(), cardAreaTmp.y + getHeight());
+            }
+            cardAreaValid = getWidth() > 0 || getHeight() > 0;
+        }
+        out.set(cardArea);
+        return out;
+    }
+
+    // 槽位在内容坐标里的位置（未乘缩放）：数据位置 × 网格 + 槽位基准。
+    // 连线路径用内容坐标构建，缩放只改画布矩阵，因此缩放不再重建任何 Path
+    public PointF getSlotPosInContent(float gridSize, PointF out) {
+        if (card == null) {
+            out.set(0, 0);
+            return out;
+        }
+        if (!slotBaseValid) computeSlotBase();
+        Point pos = card.getAction().getPos();
+        float gridX = pos == null ? 0 : pos.x;
+        float gridY = pos == null ? 0 : pos.y;
+        out.set(PinSlotGeometry.contentPos(gridX, gridSize, slotBase.x),
+                PinSlotGeometry.contentPos(gridY, gridSize, slotBase.y));
+        return out;
     }
 
     // 卡片内排版变了（针脚挪位、标题或值控件改了尺寸），槽位基准坐标必须重算
@@ -458,12 +520,25 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     @Override
     public void onLinkedTo(Task task, Pin origin, Pin to) {
-        post(this::refreshPin);
+        post(() -> {
+            refreshPin();
+            notifyLinkSceneChanged();
+        });
     }
 
     @Override
     public void onUnLinkedFrom(Task task, Pin origin, Pin from) {
-        post(this::refreshPin);
+        post(() -> {
+            refreshPin();
+            notifyLinkSceneChanged();
+        });
+    }
+
+    // 连线关系变了：让画布重建连线场景（列表只在成员变化时重建，平移缩放不动它）
+    private void notifyLinkSceneChanged() {
+        if (card == null) return;
+        ViewParent parent = card.getParent();
+        if (parent instanceof CardLayoutView layout) layout.markLinkSceneDirty();
     }
 
     @Override

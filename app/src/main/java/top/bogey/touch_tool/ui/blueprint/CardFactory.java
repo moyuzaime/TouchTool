@@ -12,11 +12,21 @@ import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 
-/** 单卡物化：缓存 Card 构造器，未来占位卡/懒针脚物化策略也换在这里 */
+/**
+ * 单卡物化：缓存 Card 构造器，并在这里决定「先不建针脚值控件」的懒建策略。
+ */
 public final class CardFactory {
     private final Map<Class<? extends ActionCard>, Constructor<? extends ActionCard>> ctorCache = new HashMap<>();
 
     public ActionCard create(Context context, Task task, Action action) {
+        return create(context, task, action, false);
+    }
+
+    /**
+     * @param lazyWidgets true 表示这张卡建出来时先不建针脚的值控件（视口外预取用），
+     *                    进入可见区后由 {@link ActionCard#ensureWidgets()} 补建
+     */
+    public ActionCard create(Context context, Task task, Action action, boolean lazyWidgets) {
         ActionInfo info = ActionInfo.getActionInfo(action.getType());
         if (info == null) {
             throw new IllegalStateException("未注册的动作类型，缺少 ActionInfo：type = "
@@ -28,10 +38,15 @@ public final class CardFactory {
                 ctor = info.getCardClass().getConstructor(Context.class, Task.class, Action.class);
                 ctorCache.put(info.getCardClass(), ctor);
             }
-            Trace.beginSection("card.create");              // Step 0 打点：单卡物化
+            // 懒建开关只在构造期间生效：构造器固定为 (Context, Task, Action)，
+            // 靠这个静态开关把策略带进基类，建完立刻复位，不污染后续建卡
+            boolean before = ActionCard.isNextLazyWidgets();
+            ActionCard.setNextLazyWidgets(lazyWidgets);
+            Trace.beginSection("card.create");              // 打点：单卡物化
             try {
                 return ctor.newInstance(context, task, action);
             } finally {
+                ActionCard.setNextLazyWidgets(before);
                 Trace.endSection();
             }
         } catch (Exception e) {

@@ -35,4 +35,16 @@ public final class PinSlotGeometry {
     public static float layoutPos(float base, float scale, float cardPos) {
         return base * scale + cardPos;
     }
+
+    /**
+     * 基准坐标 → 内容坐标：网格位置乘网格步长（未乘缩放）再加槽位基准。
+     * 连线路径用内容坐标构建，绘制时只靠画布矩阵缩放平移，因此缩放不重建路径。
+     *
+     * @param gridCoord 卡片的数据位置（格数）
+     * @param gridSize  未缩放的网格步长（像素）
+     * @param slotBase  槽位相对卡片左上角的基准坐标
+     */
+    public static float contentPos(float gridCoord, float gridSize, float slotBase) {
+        return gridCoord * gridSize + slotBase;
+    }
 }

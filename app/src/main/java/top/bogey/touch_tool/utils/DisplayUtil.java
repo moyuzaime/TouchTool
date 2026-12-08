@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -18,6 +19,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.Size;
+import android.util.SparseIntArray;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -41,14 +43,48 @@ public class DisplayUtil {
     private static Size insetsCacheSize;
     private static Rect insetsCache;
 
+    // 属性色缓存：按 Theme 弱引用键控，主题/动态色变化会换 Theme 对象，缓存随旧主题一起失效。
+    // 蓝图每张卡构造都要解析三四个属性色（每次都 obtainStyledAttributes），1000 张卡就是几千次，
+    // 这里按 (Theme, attr) 只解析一次；Theme 为 null（部分测试/非界面 Context）时退回直读。
+    private static final java.util.WeakHashMap<Resources.Theme, SparseIntArray> ATTR_COLOR_CACHE = new java.util.WeakHashMap<>();
+
     @ColorInt
     public static int getAttrColor(Context context, int id) {
+        if (context == null) return 0;
+        Resources.Theme theme = context.getTheme();
+        if (theme == null) return resolveAttrColor(context, id);
+
+        synchronized (ATTR_COLOR_CACHE) {
+            SparseIntArray cache = ATTR_COLOR_CACHE.get(theme);
+            if (cache != null) {
+                int index = cache.indexOfKey(id);
+                if (index >= 0) return cache.valueAt(index);
+            } else {
+                cache = new android.util.SparseIntArray();
+                ATTR_COLOR_CACHE.put(theme, cache);
+            }
+            int color = resolveAttrColor(context, id);
+            cache.put(id, color);
+            return color;
+        }
+    }
+
+    // 未命中缓存时的真实解析（一次 obtainStyledAttributes）
+    @ColorInt
+    private static int resolveAttrColor(Context context, int id) {
         int[] attrs = {id};
         try (TypedArray typedArray = context.obtainStyledAttributes(attrs)) {
             int resourceId = typedArray.getResourceId(0, 0);
             return context.getColor(resourceId);
         } catch (Exception e) {
             return 0;
+        }
+    }
+
+    // 手动清空属性色缓存（主题被就地改动、又没换 Theme 对象的场景）
+    public static void clearAttrColorCache() {
+        synchronized (ATTR_COLOR_CACHE) {
+            ATTR_COLOR_CACHE.clear();
         }
     }
 

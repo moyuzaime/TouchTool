@@ -43,6 +43,11 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     protected final Map<String, PinView> pinViews = new HashMap<>();
     private boolean needDelete = false;
     private boolean needDraw = true;
+    // 懒建值控件：由 CardFactory 建卡前设置一次，构造期间读进本卡字段；
+    // 视口外预取的卡片先不建 widget，进入可见区由 setNeedDraw 触发 ensureWidgets
+    private static boolean nextLazyWidgets = false;
+    private final boolean lazyWidgets;
+    private boolean widgetsEnsured;        // 值控件已补齐，之后新增的针脚直接建
     // 一次针脚拖动排序的手势起点：拖动开始时抓整份针脚顺序
     private List<Pin> pinReorderBefore;
     private boolean shadowEnabled = true;   // 平移期由外层统一关闭
@@ -51,6 +56,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     private final Paint savedGroupBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     // 针脚热区复用的临时矩形，避免每次命中检测都 new RectF
     private final RectF pinHitArea = new RectF();
+    private final RectF emptyCheckArea = new RectF();
 
     // 「运行中 N」角标：按动作 id 订阅运行态，右上角画一个小圆标
     private final Paint badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -71,6 +77,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         super(context);
         this.task = task;
         this.action = action;
+        // 建卡前由 CardFactory 设置：视口外预取的卡片先不建值控件
+        lazyWidgets = nextLazyWidgets;
 
         colorSurfaceVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceVariant);
         colorPrimaryVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant);
@@ -320,6 +328,13 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void removePinView(Pin pin) {
         PinView view = pinViews.remove(pin.getId());
         if (view != null) ((ViewGroup) view.getParent()).removeView(view);
+        notifyLinkSceneChanged();
+    }
+
+    // 针脚视图增删会改变「可画连线」的集合：让画布重建成新连线列表
+    private void notifyLinkSceneChanged() {
+        CardLayoutView layout = cardLayoutView();
+        if (layout != null) layout.markLinkSceneDirty();
     }
 
     @SuppressLint("SetTextI18n")
@@ -404,38 +419,38 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         return null;
     }
 
-    // 针脚的可连线热区（相对卡片、已乘缩放）：上下针脚取 24dp 高，左右针脚取 32dp 宽
+    // 针脚的可连线热区（相对卡片、已乘缩放）：上下针脚取 24dp 高，左右针脚取 32dp 宽。
+    // 针脚在卡片内的矩形由 PinView 缓存（与槽位基准同一套失效点），这里只做缩放与裁剪，
+    // 命中检测因此从「每次沿父链回溯」降到几次矩形运算
     public void getPinHitArea(PinView pinView, RectF out) {
         float scale = getScaleX();
-        PointF pos = DisplayUtil.getLocationRelativeToView(pinView, this);
-        float px = pos.x * scale;
-        float py = pos.y * scale;
-        float width = pinView.getWidth() * scale;
-        float height = pinView.getHeight() * scale;
+        pinView.getAreaInCard(out);
+        out.set(out.left * scale, out.top * scale, out.right * scale, out.bottom * scale);
 
         if (pinView.getPin().isVertical()) {
             float offset = DisplayUtil.dp2px(getContext(), 24 * scale);
-            if (pinView.getPin().isOut()) py = py + height - offset;
-            height = offset;
+            if (pinView.getPin().isOut()) out.top = out.bottom - offset;
+            out.bottom = out.top + offset;
         } else {
             float offset = DisplayUtil.dp2px(getContext(), 32 * scale);
-            if (pinView.getPin().isOut()) px = px + width - offset;
-            width = offset;
+            if (pinView.getPin().isOut()) out.left = out.right - offset;
+            out.right = out.left + offset;
         }
-        out.set(px, py, px + width, py + height);
     }
 
+    // 复用成员矩形，避免每次按下都 new RectF
     public boolean isEmptyPosition(float x, float y) {
         float scale = getScaleX();
 
         for (Map.Entry<String, PinView> entry : pinViews.entrySet()) {
             PinView pinView = entry.getValue();
-            PointF pointF = DisplayUtil.getLocationRelativeToView(pinView, this);
-            float px = pointF.x * scale;
-            float py = pointF.y * scale;
-            float width = pinView.getWidth() * scale;
-            float height = pinView.getHeight() * scale;
-            if (new RectF(px, py, px + width, py + height).contains(x, y)) return false;
+            pinView.getAreaInCard(emptyCheckArea);
+            float px = emptyCheckArea.left * scale;
+            float py = emptyCheckArea.top * scale;
+            float width = (emptyCheckArea.right - emptyCheckArea.left) * scale;
+            float height = (emptyCheckArea.bottom - emptyCheckArea.top) * scale;
+            emptyCheckArea.set(px, py, px + width, py + height);
+            if (emptyCheckArea.contains(x, y)) return false;
         }
         return true;
     }
@@ -491,6 +506,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         }
         int idx = pins.indexOf(pin);
         addPinView(pin, pins.size() - 1 - idx);
+        notifyLinkSceneChanged();
     }
 
     @Override
@@ -505,13 +521,44 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     }
 
     public void setNeedDraw(boolean needDraw) {
-        if (this.needDraw == needDraw) return;
-        this.needDraw = needDraw;
-        applyAlphaAndElevation();
-        // 回视口内必须主动重录显示列表：离屏期间 draw() 整段短路，RenderNode 存的是空列表，
-        // 而 alpha/elevation 只是 RenderNode 属性、不会触发重录——少了这句 invalidate，
-        // 卡片就只剩一圈轮廓阴影、内容永远不出现，即「透明卡」
-        if (needDraw) invalidate();
+        if (this.needDraw != needDraw) {
+            this.needDraw = needDraw;
+            applyAlphaAndElevation();
+            // 回视口内必须主动重录显示列表：离屏期间 draw() 整段短路，RenderNode 存的是空列表，
+            // 而 alpha/elevation 只是 RenderNode 属性、不会触发重录——少了这句 invalidate，
+            // 卡片就只剩一圈轮廓阴影、内容永远不出现，即「透明卡」
+            if (needDraw) invalidate();
+        }
+        // 可见卡（含构造后一直可见的普通卡）都要把懒建的值控件补齐；
+        // 补建会触发一次 requestLayout，赶在这一帧绘制前完成测量，卡片尺寸不会跳变
+        if (needDraw) ensureWidgets();
+    }
+
+    // 值控件懒建：只在本卡第一次进入可见区时补齐，之后不再延迟
+    public void ensureWidgets() {
+        if (widgetsEnsured) return;
+        widgetsEnsured = true;
+        for (PinView pinView : pinViews.values()) {
+            if (pinView != null) pinView.ensureWidget();
+        }
+    }
+
+    public boolean isWidgetsEnsured() {
+        return widgetsEnsured;
+    }
+
+    public boolean isLazyWidgets() {
+        return lazyWidgets;
+    }
+
+    // CardFactory 建卡前调用：true 表示本次建卡先不建针脚的值控件
+    public static void setNextLazyWidgets(boolean lazy) {
+        nextLazyWidgets = lazy;
+    }
+
+    // 当前建卡策略（CardFactory 用来保存/恢复，避免嵌套建卡时串味）
+    public static boolean isNextLazyWidgets() {
+        return nextLazyWidgets;
     }
 
     // 平移期间临时关阴影：250+ 张卡的阴影合成是 RenderThread 的固定成本，松手立即恢复

@@ -21,14 +21,22 @@ public class CardLayoutHelper {
     public static final int CORNER_GRID_COUNT = 2;
 
     public static Path calculateLinkPath(float gridSize, PointF start, PointF end, boolean vertical) {
+        return calculateLinkPath(new Path(), gridSize, start, end, vertical);
+    }
+
+    /**
+     * 复用传入 Path 的版本：连线的几何缓存每帧可能被重算（拖卡），
+     * 复用同一个 Path 可以少一次「新建 + 丢弃」。
+     */
+    public static Path calculateLinkPath(Path out, float gridSize, PointF start, PointF end, boolean vertical) {
+        out.rewind();
         float dx = Math.abs(start.x - end.x);
         float dy = Math.abs(start.y - end.y);
         float minOffset = gridSize * CORNER_GRID_COUNT;
         if (dx <= minOffset && dy <= minOffset) {
-            Path path = new Path();
-            path.moveTo(start.x, start.y);
-            path.lineTo(end.x, end.y);
-            return path;
+            out.moveTo(start.x, start.y);
+            out.lineTo(end.x, end.y);
+            return out;
         }
 
         List<PointF> points = new ArrayList<>();
@@ -145,16 +153,15 @@ public class CardLayoutHelper {
         points.add(end);
 
         points = keepCorners(points);
-        Path path = new Path();
         for (int i = 0; i < points.size(); i++) {
             if (i == 0) {
-                path.moveTo(points.get(i).x, points.get(i).y);
+                out.moveTo(points.get(i).x, points.get(i).y);
             } else {
-                path.lineTo(points.get(i).x, points.get(i).y);
+                out.lineTo(points.get(i).x, points.get(i).y);
             }
         }
 
-        return path;
+        return out;
     }
 
 
