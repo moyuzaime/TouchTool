@@ -1970,7 +1970,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         // 缩放只在缩放操作时变，平移里重复 set 会触发无谓 invalidate
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
-        card.updateCardPos(pos.x * g + offsetX + restX, pos.y * g + offsetY + restY);
+        // 临时态里子 View 停在临时态起点，平移量由 dispatchDraw 的 translate 统一叠加；
+        // 这里必须写起点坐标，写当前 offset 会让这张卡比别的卡多走一段（画布平移被叠两次）
+        float writeOffsetX = cameraTransient ? cameraBaseOffsetX : offsetX;
+        float writeOffsetY = cameraTransient ? cameraBaseOffsetY : offsetY;
+        card.updateCardPos(pos.x * g + writeOffsetX + restX, pos.y * g + writeOffsetY + restY);
         card.setNeedDraw(visible);
         // 新进入视口的卡补一次校验（首帧的全量校验只覆盖首屏）
         if (visible && !wasVisible) scheduleCheckCard(card);
@@ -3112,19 +3116,23 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float contentGrid = gridSize;
         drawBackground(canvas, offsetX, offsetY, scaledGrid);
 
+        // 画布的临时平移量：子 View 停在基准坐标，手势/动画期间只让这个量在变
+        float panDx = cameraTransient ? offsetX - cameraBaseOffsetX : 0;
+        float panDy = cameraTransient ? offsetY - cameraBaseOffsetY : 0;
+
         // LOD：低缩放/多卡同屏时没有真实卡片，网格背景之后直接画代理卡与近似连线，
-        // 只把「点开过」的少数卡片（子 View）叠在上面
+        // 只把「点开过」的少数卡片（子 View）叠在上面（它们同样停在基准坐标，需要叠加画布平移）
         if (lodMode && !capturing) {
             drawLodScene(canvas);
+            canvas.save();
+            if (panDx != 0 || panDy != 0) canvas.translate(panDx, panDy);
             super.dispatchDraw(canvas);
+            canvas.restore();
             drawPressedState(canvas);
             Trace.endSection();
             return;
         }
 
-        // 画布的临时平移量：子 View 停在基准坐标，手势/动画期间只让这个量在变
-        float panDx = cameraTransient ? offsetX - cameraBaseOffsetX : 0;
-        float panDy = cameraTransient ? offsetY - cameraBaseOffsetY : 0;
         // 连线用内容坐标：content → screen = content × scale + offset（临时平移已经在 offset 里）
         if (capturing) {
             linkViewport.set(-CAPTURE_VIEWPORT, -CAPTURE_VIEWPORT, CAPTURE_VIEWPORT, CAPTURE_VIEWPORT);
@@ -3141,11 +3149,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         // 否则它还是 needDraw=false（空显示列表），滑到哪里都只剩连线
         if (!capturing) revealCardsInViewport(panDx, panDy);
 
-        // 背景按屏幕坐标画完；连线与卡片都按「临时态起始位置 + 画布平移量」绘制。
-        // 临时态期间子 View 一个都不动，只有这个 translate 在变，父层不需要重录子卡 display list。
-        canvas.save();
-        if (panDx != 0 || panDy != 0) canvas.translate(panDx, panDy);
-
+        // 背景按屏幕坐标画完；连线按「当前 offset」的内容坐标画，子 View 按「临时态起点 + 画布平移量」画。
+        // 注意：连线不能画在临时态平移里——那层平移是给停在起点的子 View 补的，
+        // 连线自己已经用当前 offset 摆位，叠加两次会让滑动期间连线相对卡片多走一段（松手才对齐）。
         // 连线圆角用内容单位（= 网格），缩放只改画布矩阵，建一次就够
         if (linkCornerEffect == null) {
             linkCornerEffect = new CornerPathEffect(contentGrid * CardLayoutHelper.CORNER_GRID_COUNT / 2f);
@@ -3158,6 +3164,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         linkScene.draw(canvas, linkPaint, contentGrid, linkViewport, selectedCards,
                 linkCornerEffect, selectedLinkFilter, capturing);
         canvas.restore();
+
+        // 临时态期间子 View 一个都不动，只有这个 translate 在变，父层不需要重录子卡 display list
+        canvas.save();
+        if (panDx != 0 || panDy != 0) canvas.translate(panDx, panDy);
 
         // 拖动针脚，要么连线，要么挪线（端点来自屏幕坐标，单独在屏幕坐标下画）
         if (touchedPin != null && (touchState == TouchState.TOUCH_DRAG_PIN || touchState == TouchState.TOUCH_DRAG_LINK)) {
