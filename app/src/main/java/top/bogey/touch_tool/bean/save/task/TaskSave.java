@@ -17,6 +17,8 @@ public class TaskSave {
 
     private volatile Task task;
     private volatile long time = System.currentTimeMillis();
+    // 上次落盘的 JSON：保存时先比对，相同则跳过写盘（对齐 APK wm1.e 的差分保存）
+    private volatile String savedJson;
     // 蓝图会话存活期间 pin 住，禁止回收（避免编辑中回收后 parse 出新实例互相覆盖）
     private volatile boolean pinned = false;
 
@@ -34,7 +36,9 @@ public class TaskSave {
     public Task getTask() {
         if (task == null) {
             try {
-                task = GsonUtil.getAsObject(mmkv.decodeString(key), Task.class, null);
+                String json = mmkv.decodeString(key);
+                savedJson = json;
+                task = GsonUtil.getAsObject(json, Task.class, null);
             } catch (Exception e) {
                 AppLog.e(e);
             }
@@ -86,9 +90,23 @@ public class TaskSave {
         return null;
     }
 
-    public void setTask(Task task) {
+    /**
+     * 写入任务：先序列化并与上次落盘 JSON 比对，相同则跳过写盘。
+     * 对齐 APK wm1.e —— 返回 true 表示内容确有变化，调用方据此决定是否通知与重建触发器。
+     */
+    public boolean setTask(Task task) {
+        if (task == null) return false;
         this.task = task;
-        mmkv.encode(key, GsonUtil.toJson(task));
+        String json = GsonUtil.toJson(task);
+        String saved = savedJson;
+        if (saved == null) {
+            saved = mmkv.decodeString(key);
+            savedJson = saved;
+        }
+        if (json.equals(saved)) return false;
+        mmkv.encode(key, json);
+        savedJson = json;
+        return true;
     }
 
     // 大于10分钟没使用回收内存；pin 住的任务不回收
@@ -106,6 +124,8 @@ public class TaskSave {
     }
 
     public void remove() {
+        task = null;
+        savedJson = null;
         mmkv.remove(key);
     }
 }

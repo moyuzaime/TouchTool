@@ -308,14 +308,22 @@ public class TaskSaver {
     }
 
     public void saveTask(Task task) {
+        if (task == null) return;
+
+        boolean changed;
         TaskSave taskSave = saves.get(task.getId());
         if (taskSave == null) {
             saves.put(task.getId(), new TaskSave(mmkv, task));
             listeners.stream().filter(Objects::nonNull).forEach(v -> v.onCreate(task));
+            changed = true;
         } else {
-            taskSave.setTask(task);
-            listeners.stream().filter(Objects::nonNull).forEach(v -> v.onUpdate(task));
+            // 差分保存：内容没变则不写盘、不通知、不重建触发器（对齐 APK an1.q）
+            changed = taskSave.setTask(task);
+            if (changed) {
+                listeners.stream().filter(Objects::nonNull).forEach(v -> v.onUpdate(task));
+            }
         }
+        if (!changed) return;
 
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service != null) {
@@ -337,9 +345,16 @@ public class TaskSaver {
         TaskSave taskSave = saves.remove(id);
         if (taskSave == null) return;
         Task task = taskSave.getTask();
-        task.setEnable(false);
-        listeners.stream().filter(Objects::nonNull).forEach(v -> v.onRemove(task));
+        if (task != null) {
+            task.setEnable(false);
+            listeners.stream().filter(Objects::nonNull).forEach(v -> v.onRemove(task));
+        }
         taskSave.remove();
+
+        if (task == null) {
+            LogSaver.getInstance().clearLog(id);
+            return;
+        }
 
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service != null) {

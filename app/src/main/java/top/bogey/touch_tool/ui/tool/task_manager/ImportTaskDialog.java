@@ -70,8 +70,70 @@ public class ImportTaskDialog extends FrameLayout {
         } catch (Exception ignored) {
         }
         if (taskRecord == null) return;
+
+        // 先做导入预检：把原始 JSON 与实际解析结果对照，提前告知会丢哪些卡/任务/连线
+        TaskImportChecker.Result result = TaskImportChecker.check(json, taskRecord);
+        if (result.hasProblems()) {
+            showProblemDialog(context, taskRecord, result);
+            return;
+        }
         ImportTaskDialog view = new ImportTaskDialog(context, taskRecord);
         showDialog(context, view);
+    }
+
+    // 预检有问题时先弹提示，用户仍可继续导入（对齐 APK 的 task_import_problem 对话框）
+    private static void showProblemDialog(Context context, TaskRecord taskRecord, TaskImportChecker.Result result) {
+        StringBuilder message = new StringBuilder();
+        for (TaskImportChecker.TaskIssues taskIssues : result.getTasks()) {
+            if (message.length() > 0) message.append('\n');
+            message.append(context.getString(R.string.task_import_problem_task, taskIssues.title)).append('\n');
+            for (TaskImportChecker.Issue issue : taskIssues.issues) {
+                message.append("· ").append(formatIssue(context, issue)).append('\n');
+                String names = formatNames(issue.names);
+                if (!names.isEmpty()) {
+                    message.append("  ").append(context.getString(R.string.task_import_problem_names, names)).append('\n');
+                }
+            }
+        }
+
+        new MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.task_import_problem_title, result.getTasks().size()))
+                .setMessage(message.toString().trim())
+                .setPositiveButton(R.string.import_task, (dialog, which) -> {
+                    ImportTaskDialog view = new ImportTaskDialog(context, taskRecord);
+                    showDialog(context, view);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private static String formatIssue(Context context, TaskImportChecker.Issue issue) {
+        switch (issue.kind) {
+            case UNKNOWN_TYPES:
+                return context.getString(R.string.task_import_problem_unknown, issue.count);
+            case MISSING_ACTIONS:
+                return context.getString(R.string.task_import_problem_missing, issue.count);
+            case TASK_MISSING:
+                return context.getString(R.string.task_import_problem_task_missing);
+            case BROKEN_LINKS:
+            default:
+                return context.getString(R.string.task_import_problem_links, issue.count);
+        }
+    }
+
+    // 卡名最多列 12 个，超出用省略号，避免大任务把对话框撑爆
+    private static String formatNames(List<String> names) {
+        if (names == null || names.isEmpty()) return "";
+        StringBuilder builder = new StringBuilder();
+        int limit = Math.min(names.size(), 12);
+        for (int i = 0; i < limit; i++) {
+            String name = names.get(i);
+            if (name == null || name.isEmpty()) continue;
+            if (builder.length() > 0) builder.append('、');
+            builder.append(name);
+        }
+        if (names.size() > limit && builder.length() > 0) builder.append('…');
+        return builder.toString();
     }
 
     private final DialogTaskManagerBinding binding;

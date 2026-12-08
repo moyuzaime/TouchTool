@@ -80,6 +80,13 @@
     <string name="task_import_copy">导入副本</string>
     <string name="task_import_error_tips">将覆盖本地任务“%s”</string>
     <string name="task_import_copy_tips">本地已存在“%s”，将导入为副本</string>
+    <string name="task_import_problem_title">导入检查：%1$d 个任务可能不完整</string>
+    <string name="task_import_problem_task">任务「%1$s」</string>
+    <string name="task_import_problem_unknown">%1$d 张卡的类型这个版本没有，导入后会消失</string>
+    <string name="task_import_problem_missing">%1$d 个动作数据读不出来，导入后这些卡会消失</string>
+    <string name="task_import_problem_task_missing">整个任务读不出来，导入后这个任务会消失</string>
+    <string name="task_import_problem_links">%1$d 条连线指向已不存在的卡</string>
+    <string name="task_import_problem_names">涉及：%1$s</string>
 
     <string name="task_export">导出任务</string>
 
