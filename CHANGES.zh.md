@@ -1776,7 +1776,8 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 线程：脚本改为在任务线程同步执行，去掉「另起线程 + await/resume」的写法，避免脚本已结束、任务线程才进入暂停的竞态。
 - API：`api.wait` 改名为 `api.sleep`——Rhino 会把 `wait` 解析到 `Object.wait(long)` 并抛 `IllegalMonitorStateException`；HTTP 超时取卡片剩余时间，调用后再 `checkStop()`；试运行用只读 API（拒绝写变量、执行任务、POST）。
 - 编辑：脚本文本旁新增铅笔按钮，打开全屏等宽编辑器；支持插入示例、5 秒只读试运行、结果面板（返回值/错误/耗时/日志）；字符串资源里的双引号必须写成 `\"`，否则 aapt 会吞掉引号导致示例变成未定义变量。
+- 真机契约：新增 `androidTest/.../ScriptActionDeviceTest`，在 ART 上直接调用 `ScriptAction` 验证「结果写入返回值 / 运行错误写入错误针脚 / 任务停止不写结果」3 项。
 
-- 验证：`gradlew.bat :app:testDebugUnitTest` 通过（`ScriptEngineHostTest` 12 项、全量 283 项以上）；`:app:assembleDebug` 通过。真机 Redmi K70（23113RKC6C / Android 17）安装 debug 包：脚本卡编辑器中「插入示例 → 试运行」返回 `1`、耗时 `37 ms`、日志 `当前值：0`；引号未转义时正确报 `ReferenceError: "计数" is not defined`。
+- 验证：`gradlew.bat :app:testDebugUnitTest` 通过（`ScriptEngineHostTest` 12 项、全量 283 项以上）；`:app:assembleDebug` 通过；`:app:connectedDebugAndroidTest` 通过（`ScriptActionDeviceTest` 3/3，`DisplayContractTest` 因无 Root/Shizuku 显示通道按 assumption 跳过）。真机 Redmi K70（23113RKC6C / Android 17）安装 debug 包：脚本卡编辑器中「插入示例 → 试运行」返回 `1`、耗时 `36–37 ms`、日志 `当前值：0`；引号未转义时正确报 `ReferenceError: "计数" is not defined`。
 
-- 待真机验证：真机已验证编辑器与只读试运行；「手动执行 → 脚本卡 → 输出针脚」的完整任务连线尚未在真机跑通，建议验收时手动连一张卡观察返回值/错误输出与停止行为。
+- 待真机验证：真机已验证编辑器、只读试运行与 `ScriptAction` 执行体（结果/错误/停止）；「手动执行 → 脚本卡 → 输出针脚」的整条任务图连线尚未在真机手工跑通，建议验收时手动连一张卡观察返回值/错误输出与停止行为。

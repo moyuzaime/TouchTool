@@ -492,20 +492,22 @@ api.wait(1) / api.notify()          → IllegalMonitorStateException（Object.wa
 | `app/src/main/java/top/bogey/touch_tool/ui/blueprint/pin_widget/PinWidgetString.java` | 脚本针脚分支与铅笔按钮 |
 | `app/src/main/res/values/task_strings.xml` | 卡片与编辑器文案 |
 | `app/src/test/java/top/bogey/touch_tool/utils/script/ScriptEngineHostTest.java` | 12 项 JVM 测试 |
+| `app/src/androidTest/java/top/bogey/touch_tool/bean/action/logic/ScriptActionDeviceTest.java` | 3 项真机执行契约（结果/错误/停止） |
 
 ### 5.2 测试结果
 
 - **JVM**：`ScriptEngineHostTest` 12 项全绿（普通脚本、绑定、死循环、超时、停止、语法错误、空脚本、ES6、函数体 `return`、函数体沙箱、程序模式逃逸）。
 - **真机**：Redmi K70（23113RKC6C，Android 17）安装 debug APK；在「JS」任务里新增脚本卡，编辑器插入示例并试运行：
   - 返回值：`1`
-  - 耗时：`37 ms`
+  - 耗时：`36–37 ms`
   - 日志：`当前值：0`
   - 同时验证了 `const`、模板字符串、`api.getVariable`、`api.log`、顶层 `return`、只读沙箱与错误面板（先插入未转义示例时正确报 `ReferenceError: "计数" is not defined`，说明行号与错误回显可用）。
-- **构建**：`:app:testDebugUnitTest`、`:app:assembleDebug` 通过；APK 增量约 1.4MB（Rhino jar 直接进 dex，方案文档原估 ≤1.5MB）。
+- **真机 instrumented test**：`ScriptActionDeviceTest` 3/3 通过（结果 `42` 写入返回值、运行错误写入错误针脚、任务停止时不写结果），直接覆盖 `ScriptAction` 在 ART 上的执行体；`DisplayContractTest` 的 2 项因本机无 Root/Shizuku 显示通道按 assumption 跳过（非失败）。
+- **构建**：`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:connectedDebugAndroidTest` 通过；APK 增量约 1.4MB（Rhino jar 直接进 dex，方案文档原估 ≤1.5MB）。
 
 ### 5.3 已知缺口
 
-1. **任务链路真机连线未跑通**：真机已验证编辑器试运行；「手动执行 → 脚本卡 → 输出针脚」的完整任务跑通尚未在真机完成（蓝图连线手势在测试机上未稳定命中，且不影响引擎正确性）。建议在正式验收时手动连一张「手动执行 → 脚本」并观察返回值/日志。
+1. **蓝图连线路径未手工跑通**：真机已用 `ScriptActionDeviceTest` 直接调用卡片执行体验证结果/错误/停止，编辑器与试运行也已验证；「手动执行 → 脚本卡 → 输出针脚」的整条任务图连线尚未在真机手工跑通（蓝图连线手势在测试机上未稳定命中），建议验收时手动连一张「手动执行 → 脚本」观察返回值/日志。
 2. **ES6 不完整**：无 `async/await`、模块、类字段等；文档已写明。
 3. **无脚本文件导入/导出**、无语法高亮、无独立控制台。
 4. **HTTP 阻塞**：`HttpUtil` 调用期间不能响应停止，只受剩余超时约束。

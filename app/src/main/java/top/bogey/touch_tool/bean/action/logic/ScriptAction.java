@@ -81,6 +81,14 @@ public class ScriptAction extends ExecuteAction implements SyncAction {
         return scriptPin;
     }
 
+    public Pin getResultPin() {
+        return resultPin;
+    }
+
+    public Pin getErrorPin() {
+        return errorPin;
+    }
+
     @Override
     public void sync(Task context) {
         // 暂无需要同步的配置项
