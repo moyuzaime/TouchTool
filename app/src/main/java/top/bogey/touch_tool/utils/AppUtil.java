@@ -165,6 +165,20 @@ public class AppUtil {
         }
     }
 
+    // 应用列表权限没有 AOSP 统一页面：优先厂商权限页（MIUI/HyperOS 的「获取应用列表」在这里），
+    // 其它机型退回应用详情页
+    public static void gotoAppListPermission(Activity activity) {
+        try {
+            Intent intent = new Intent("miui.intent.action.APP_PERM_EDITOR");
+            intent.putExtra("extra_pkgname", activity.getPackageName());
+            activity.startActivity(intent);
+            return;
+        } catch (Exception e) {
+            AppLog.d("应用列表权限", "打开厂商权限管理页失败：" + e.getMessage());
+        }
+        gotoAppDetailView(activity);
+    }
+
     public static void gotoIgnoreBattery(Context context) {
         try {
             @SuppressLint("BatteryLife") Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);

@@ -374,14 +374,16 @@ public class ShizukuService extends IShizukuService.Stub {
     }
 
     @Override
-    public void releaseAllDisplays() {
+    public int releaseAllDisplays() {
         checkCaller();
-        runOnDisplayThread(() -> {
+        Integer count = runOnDisplayThread(() -> {
+            int total = displays.size();
             for (Integer displayId : new ArrayList<>(displays.keySet())) {
                 releaseDisplayInternal(displayId);
             }
-            return Boolean.TRUE;
-        }, Boolean.FALSE);
+            return total;
+        }, 0);
+        return count == null ? 0 : count;
     }
 
     @Override

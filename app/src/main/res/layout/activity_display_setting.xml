@@ -418,6 +418,17 @@
                 app:rowCorner="middle"
                 app:title="@string/compatibility_check" />
 
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                android:id="@+id/displayExportLog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="?attr/defaultOffset"
+                android:layout_marginTop="?attr/defaultOffset"
+                app:description="@string/display_export_log_desc"
+                app:icon="@drawable/icon_person_check"
+                app:rowCorner="middle"
+                app:title="@string/display_export_log" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

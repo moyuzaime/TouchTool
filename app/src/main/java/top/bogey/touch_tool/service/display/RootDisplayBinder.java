@@ -165,19 +165,21 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     }
 
     @Override
-    public void releaseAllDisplays() {
+    public int releaseAllDisplays() {
         checkCaller();
-        releaseAllInternal();
+        return releaseAllInternal();
     }
 
     // 内部退出路径不能再走 Binder 调用方校验（调用方是 root 助手自己）
-    private void releaseAllInternal() {
-        onDisplayThread(() -> {
+    private int releaseAllInternal() {
+        Integer count = onDisplayThread(() -> {
+            int total = displays.size();
             for (Integer displayId : new java.util.ArrayList<>(displays.keySet())) {
                 releaseDisplayInternal(displayId);
             }
-            return null;
-        }, null, TIMEOUT_DISPLAY_MS);
+            return total;
+        }, 0, TIMEOUT_DISPLAY_MS);
+        return count == null ? 0 : count;
     }
 
     private void releaseDisplayInternal(int displayId) {

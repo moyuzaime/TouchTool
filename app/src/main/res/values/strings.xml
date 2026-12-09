@@ -292,6 +292,8 @@
     <string name="picker_test_copy_area">复制区域</string>
     <string name="blueprint_edit_tools">辅助工具</string>
     <string name="blueprint_undo">撤销</string>
+    <string name="blueprint_jump_back">跳回跳转前的卡片位置</string>
+    <string name="blueprint_jump_back_short">跳回</string>
     <string name="blueprint_redo">重做</string>
     <string name="blueprint_undo_done">已撤销：%1$s</string>
     <string name="blueprint_redo_done">已重做：%1$s</string>
@@ -415,7 +417,7 @@
     <string name="app_setting_stress_task_done">已生成压力任务（%d 张卡）</string>
 
     <string name="blueprint_task_load_failed">任务加载失败</string>
-    <string name="blueprint_link_cycle_tip">检测到执行链回指，可能重复执行</string>
+    <string name="blueprint_link_cycle_tip">检测到执行链成环，可能重复执行</string>
 
     <string name="app_setting_forge_service">前台服务</string>
     <string name="app_setting_forge_service_desc">在通知栏显示一条前台服务通知加强应用后台存活能力</string>
@@ -447,14 +449,14 @@
     <!-- 设置-权限设置 -->
     <string name="permission_setting">权限设置</string>
 
-    <!-- 必要权限自检：只检测无障碍、通知、悬浮窗、所有文件访问四项 -->
+    <!-- 必要权限自检：无障碍、通知、悬浮窗、所有文件访问、应用列表五项 -->
     <string name="permission_check">权限自检</string>
-    <string name="permission_check_desc">检测无障碍、通知、悬浮窗、文件访问四项必要权限</string>
-    <string name="permission_check_row_all_granted">4 项必要权限均已授予</string>
+    <string name="permission_check_desc">检测无障碍、通知、悬浮窗、文件访问、应用列表五项必要权限</string>
+    <string name="permission_check_row_all_granted">%1$d 项必要权限均已授予</string>
     <string name="permission_check_row_missing">缺少 %1$d 项必要权限</string>
     <string name="permission_check_title">必要权限自检</string>
-    <string name="permission_check_message">共检测 4 项必要权限，缺少 %1$d 项。点击对应项可前往系统设置授予，不授予不影响其余功能使用。</string>
-    <string name="permission_check_all_granted">4 项必要权限均已授予</string>
+    <string name="permission_check_message">共检测 %1$d 项必要权限，缺少 %2$d 项。点击对应项可前往系统设置授予，不授予不影响其余功能使用。</string>
+    <string name="permission_check_all_granted">%1$d 项必要权限均已授予</string>
     <string name="permission_check_accessibility">无障碍服务</string>
     <string name="permission_check_accessibility_desc">模拟点击与读取界面所需，未开启时任务无法执行</string>
     <string name="permission_check_notification">通知权限</string>
@@ -463,6 +465,16 @@
     <string name="permission_check_overlay_desc">悬浮窗、手势轨迹与录屏控制所需</string>
     <string name="permission_check_all_files">所有文件访问</string>
     <string name="permission_check_all_files_desc">读写手机存储任意文件所需，文件类动作未授予时会失败</string>
+    <string name="permission_check_app_list">应用列表权限</string>
+    <string name="permission_check_app_list_desc">读取已安装应用列表所需；未授予时打开应用、应用触发器与应用选择器会缺少可选应用</string>
+
+    <!-- 应用列表权限：设置行、说明弹窗与空态 -->
+    <string name="app_list_permission_title">应用列表权限</string>
+    <string name="app_list_permission_row_granted">已授予</string>
+    <string name="app_list_permission_row_denied">未授予或受系统限制，点击查看开启方法</string>
+    <string name="app_list_permission_message">「应用列表权限」用于读取手机中已安装的应用，供「打开应用」、应用启动/退出、应用安装/卸载、应用选择器与窗口化应用使用。\n\nAndroid 11 起，该权限在安装 APK 时由系统授予，应用内不能再申请。若应用列表为空或缺少应用，请到「应用信息 → 权限管理 → 其他权限」把「获取应用列表」设为「始终允许」（部分机型叫「读取应用列表」）。\n\n选「仅在使用中允许」时，后台运行的任务与触发器可能读不到完整列表，建议选「始终允许」。</string>
+    <string name="app_list_permission_open">去设置</string>
+    <string name="app_list_permission_empty">未读取到已安装应用，请检查应用列表权限</string>
 
     <string name="permission_setting_super_user">超级用户</string>
     <string name="permission_setting_super_user_desc">启用超级用户可以使用Shell指令</string>
@@ -541,7 +553,10 @@
     <string name="display_release_all">释放所有虚拟屏</string>
     <string name="display_release_all_desc">清理残留虚拟屏（不影响主屏）</string>
     <string name="display_release_done">已释放</string>
+    <string name="display_release_running">正在释放虚拟屏…</string>
+    <string name="display_release_result">已释放 %1$d 块，系统仍有 %2$d 块；如仍有残留请重试或重启特权通道</string>
     <string name="display_release_none">当前没有可用的显示通道</string>
+    <string name="display_release_no_channel_count">当前没有可用的显示通道，系统仍有 %1$d 块</string>
     <string name="display_refresh_status">刷新状态</string>
     <string name="display_refresh_status_desc">重新检测特权通道与虚拟屏能力</string>
     <string name="display_status_summary">%1$s · 预览%2$s</string>
@@ -569,8 +584,13 @@
     <string name="screen_change_wait_action_threshold">变化格阈值</string>
     <string name="compatibility_check">兼容性自检</string>
     <string name="compatibility_check_desc">检查系统版本、无障碍、Root/Shizuku、虚拟屏、悬浮窗、通知、启动入口与剪贴板通道，结果可复制</string>
+    <string name="display_export_log">导出诊断日志</string>
+    <string name="display_export_log_desc">一键导出虚拟屏 logcat、应用内日志与建屏参数（TXT），通过系统分享保存或发送</string>
+    <string name="display_export_log_running">正在收集虚拟屏日志…</string>
+    <string name="display_export_log_no_privilege">未连接 Root/Shizuku，仅导出应用内日志与设备信息</string>
+    <string name="display_export_log_failed">导出失败，请检查存储空间后重试</string>
     <string name="compatibility_check_running">正在自检…</string>
-    <string name="compatibility_check_copy">复制报告</string>
+    <string name="compatibility_check_copy">复制报告</string>\r\n    <string name="compatibility_check_copy_short">复制</string>
 
     <!-- 虚拟屏 -->
     <string name="display_unavailable_api_low">虚拟屏需要 Android 11 及以上系统</string>
@@ -585,9 +605,9 @@
     <!-- 虚拟屏能力移植（方案 v3） -->
     <string name="display_profile">建屏参数</string>
     <string name="display_keep_alive_menu">屏生命周期</string>
-    <string name="display_profile_desc">跟随主屏或指定分辨率/DPI。预设档位直接可用；自定义可输入任意尺寸与密度</string>
+    <string name="display_profile_desc">预设：1280×720@240 / 1920×1080@320 / 2560×1440@420；可跟随主屏或自定义任意尺寸与密度</string>
     <string name="display_profile_follow_main">跟随主屏</string>
-    <string name="display_profile_custom">自定义…</string>
+    <string name="display_profile_custom">自定义</string>
     <string name="display_profile_custom_label">自定义 %1$d×%2$d@%3$d</string>
     <string name="display_custom_title">自定义建屏参数</string>
     <string name="display_custom_width">宽度（240–7680）</string>
@@ -602,17 +622,24 @@
     <string name="display_flags_reset_desc">把 flags 预设一键恢复为「默认」，无需重启特权服务</string>
     <string name="display_flags_reset_done">已恢复默认 flags 预设</string>
     <string name="display_apply_suggested">应用建议预设</string>
+    <string name="display_apply_suggested_short">应用</string>
     <string name="display_actual_flags">本次建屏 flags</string>
     <string name="display_actual_flags_none">尚未建屏</string>
     <string name="display_max_screens">并发虚拟屏上限</string>
     <string name="display_max_screens_desc">同时存在的虚拟屏数量上限，超限任务回退主屏并记原因（默认 3）</string>
-    <string name="display_pool_count">池内 %1$d 块</string>
+    <string name="display_pool_count">池内 %1$d 块 · 系统 %2$d 块</string>
+    <string name="display_pool_count_unknown">池内 %1$d 块</string>
     <string name="display_keep_alive">屏幕生命周期</string>
     <string name="display_keep_alive_desc">任务结束后销毁屏，或保留屏上应用继续运行一段时间（保留策略会增加耗电）</string>
     <string name="display_keep_alive_minutes">保留分钟数</string>
     <string name="display_keep_alive_minutes_desc">「保留指定分钟」策略的时长，到点由屏池自动回收</string>
     <string name="display_keep_alive_minutes_value">保留 %1$d 分钟</string>
     <string name="display_minutes_dialog_title">输入分钟数</string>
+    <string name="display_input_integer_error">请输入有效整数</string>
+    <string name="display_input_range_error">请输入 %1$d–%2$d 之间的整数</string>
+    <string name="display_input_minutes_hint">分钟（1–120）</string>
+    <string name="display_input_takeover_hint">分钟（0 = 不超时）</string>
+    <string name="stress_task_count_hint">卡片数量（100~2000）</string>
     <string name="display_main_takeover_timeout">主屏占用超时</string>
     <string name="display_main_takeover_timeout_desc">因主屏占用暂停超过该分钟数后自动取消任务并记录原因（0 = 不超时）</string>
     <string name="display_auto_move_back">切走后自动挪回虚拟屏</string>
@@ -641,6 +668,12 @@
     <string name="display_window_mode">窗口化虚拟屏（实验）</string>
     <string name="display_window_mode_desc">把一个应用投到可触摸的悬浮窗里（TextureView 直接承载虚拟屏 Surface），不用切换主屏就能看和点；窗口尺寸变化时自动同步屏尺寸</string>
     <string name="display_window_select_app">选择要投到窗口的应用</string>
+    <string name="display_window_search_hint">搜索应用名称或包名</string>
+    <string name="display_window_include_system">显示系统应用</string>
+    <string name="display_window_no_channel">没有可用的显示通道，无法窗口化</string>
+    <string name="display_window_a11y_missing">无障碍服务未连接，无法显示窗口</string>
+    <string name="display_window_build_failed">窗口化建屏失败，请检查特权通道或改用预览</string>
+    <string name="display_window_app_failed">启动失败：%1$s 可能没有可启动入口</string>
     <string name="display_window_started">已在悬浮窗里启动</string>
 
     <!-- 虚拟屏动作卡（D2 切屏 / F1 应用流转） -->

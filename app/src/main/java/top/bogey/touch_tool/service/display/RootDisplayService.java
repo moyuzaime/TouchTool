@@ -60,13 +60,14 @@ public final class RootDisplayService implements IDisplayService {
     }
 
     @Override
-    public void releaseAllDisplays() {
+    public int releaseAllDisplays() {
         IRootDisplayService service = service();
-        if (service == null) return;
+        if (service == null) return -1;
         try {
-            service.releaseAllDisplays();
+            return service.releaseAllDisplays();
         } catch (Throwable e) {
             AppLog.e(TAG, "root releaseAllDisplays 调用失败", e);
+            return -1;
         }
     }
 

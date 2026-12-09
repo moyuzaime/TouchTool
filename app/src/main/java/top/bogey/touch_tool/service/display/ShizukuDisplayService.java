@@ -59,13 +59,14 @@ public final class ShizukuDisplayService implements IDisplayService {
     }
 
     @Override
-    public void releaseAllDisplays() {
+    public int releaseAllDisplays() {
         IShizukuService service = service();
-        if (service == null) return;
+        if (service == null) return -1;
         try {
-            service.releaseAllDisplays();
+            return service.releaseAllDisplays();
         } catch (Throwable e) {
             AppLog.e(TAG, "releaseAllDisplays 调用失败", e);
+            return -1;
         }
     }
 

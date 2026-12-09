@@ -19,7 +19,7 @@ public final class PermissionCheckResult {
 
     // 检测项类型
     public enum Type {
-        ACCESSIBILITY, NOTIFICATION, OVERLAY, ALL_FILES
+        ACCESSIBILITY, NOTIFICATION, OVERLAY, ALL_FILES, APP_LIST
     }
 
     // 单项结果：类型、是否已授予、标题与说明（资源 id）

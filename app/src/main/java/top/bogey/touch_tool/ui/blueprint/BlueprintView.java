@@ -471,55 +471,14 @@ public class BlueprintView extends Fragment {
                 .show();
     }
 
-    // 自定义建屏参数：宽/高/DPI 三个输入框，范围由 DisplayProfile 归一化
+    // 自定义建屏参数：与设置页共用统一输入弹窗（24dp 内边距 / 描边输入框 / 应用-取消）
     private void showTaskCustomProfileDialog(Task task, DisplayProfile current) {
-        android.widget.LinearLayout container = new android.widget.LinearLayout(requireContext());
-        container.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int padding = (int) DisplayUtil.dp2px(requireContext(), 20);
-        container.setPadding(padding, padding, padding, padding);
-
-        android.widget.EditText widthInput = new android.widget.EditText(requireContext());
-        widthInput.setHint(R.string.display_custom_width);
-        widthInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        widthInput.setText(String.valueOf(current.getWidth() <= 0 ? 1280 : current.getWidth()));
-        android.widget.EditText heightInput = new android.widget.EditText(requireContext());
-        heightInput.setHint(R.string.display_custom_height);
-        heightInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        heightInput.setText(String.valueOf(current.getHeight() <= 0 ? 720 : current.getHeight()));
-        android.widget.EditText dpiInput = new android.widget.EditText(requireContext());
-        dpiInput.setHint(R.string.display_custom_dpi);
-        dpiInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        dpiInput.setText(String.valueOf(current.getDensityDpi() <= 0 ? 240 : current.getDensityDpi()));
-        container.addView(widthInput);
-        container.addView(heightInput);
-        container.addView(dpiInput);
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.display_custom_title)
-                .setView(container)
-                .setPositiveButton(R.string.display_custom_apply, (dialog, which) -> {
-                    int width = parsePositive(widthInput.getText().toString(), 0);
-                    int height = parsePositive(heightInput.getText().toString(), 0);
-                    int dpi = parsePositive(dpiInput.getText().toString(), 0);
-                    if (width <= 0 || height <= 0 || dpi <= 0) {
-                        Toast.makeText(requireContext(), R.string.display_custom_invalid, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    task.setDisplayProfile(DisplayProfile.custom(width, height, dpi).toJson());
+        top.bogey.touch_tool.ui.setting.widget.SettingInputDialog.showCustomProfile(
+                requireContext(), current, profile -> {
+                    task.setDisplayProfile(profile.toJson());
                     task.save();
                     Toast.makeText(requireContext(), R.string.display_profile_saved, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
-
-    private static int parsePositive(String text, int fallback) {
-        try {
-            int value = Integer.parseInt(text.trim());
-            return value > 0 ? value : fallback;
-        } catch (Throwable e) {
-            return fallback;
-        }
+                });
     }
 
     // 任务级屏生命周期（A3）：跟随全局 / 销毁 / 保留到空闲 / 保留指定分钟

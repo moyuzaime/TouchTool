@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -50,7 +51,11 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         new Handler(Looper.getMainLooper()).post(() -> {
             if (current != null) current.dismiss();
             MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service == null) return;
+            if (service == null) {
+                Toast.makeText(MainApplication.getInstance(),
+                        R.string.display_window_a11y_missing, Toast.LENGTH_SHORT).show();
+                return;
+            }
             DisplayWindowFloatView view = new DisplayWindowFloatView(service, packageName);
             current = view;
             view.show();
@@ -140,6 +145,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         IDisplayService service = DisplayCapability.displayService();
         if (service == null) {
             AppLog.e(TAG, "窗口化建屏失败：无显示通道");
+            toast(R.string.display_window_no_channel);
             dismiss();
             return;
         }
@@ -155,11 +161,32 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
                     DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get()),
                     surfaceTexture, width, height, resolveDpi());
             session.ensureDisplay();
-            session.startApp(packageName);
+            if (session.getDisplayId() <= 0) {
+                AppLog.e(TAG, "窗口化建屏失败：displayId 无效");
+                toast(R.string.display_window_build_failed);
+                dismiss();
+                return;
+            }
+            if (!session.startApp(packageName)) {
+                AppLog.e(TAG, "窗口化启动应用失败：" + packageName);
+                toast(getContext().getString(R.string.display_window_app_failed, packageName));
+            }
             titleView.setText(packageName + " · displayId=" + session.getDisplayId());
         } catch (Throwable e) {
             AppLog.e(TAG, "窗口化虚拟屏启动失败", e);
+            toast(R.string.display_window_build_failed);
             dismiss();
+        }
+    }
+
+    private void toast(int res) {
+        toast(getContext().getString(res));
+    }
+
+    private void toast(String message) {
+        try {
+            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {
         }
     }
 

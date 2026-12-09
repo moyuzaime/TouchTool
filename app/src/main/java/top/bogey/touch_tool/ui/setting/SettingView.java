@@ -441,6 +441,7 @@ public class SettingView extends Fragment {
         // 权限自检：手动触发一次必要权限检测，缺失项在弹窗里可逐项跳系统设置
         binding.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
         binding.compatibilityCheckSetting.setOnClickListener(v -> CompatibilityCheckDialog.show(activity));
+        binding.appListPermissionSetting.setOnClickListener(v -> showAppListPermission(activity));
         refreshPermissionCheck();
 
         // 超级用户
@@ -792,21 +793,9 @@ public class SettingView extends Fragment {
     // 生成一张包含 N 张卡的压力任务，用于测量蓝图加载与执行耗时（Step 0 打点用）
     private void showStressTaskDialog() {
         if (!isAdded()) return;
-        com.google.android.material.textfield.TextInputEditText input = new com.google.android.material.textfield.TextInputEditText(requireContext());
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        input.setHint("卡片数量（100~2000）");
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.app_setting_stress_task_title)
-                .setView(input)
-                .setPositiveButton(R.string.save, (dialog, which) -> {
-                    try {
-                        int count = Integer.parseInt(input.getText().toString().trim());
-                        if (count > 0 && count <= 5000) generateStressTask(count);
-                    } catch (Exception ignored) {
-                    }
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        top.bogey.touch_tool.ui.setting.widget.SettingInputDialog.showNumber(
+                requireContext(), R.string.app_setting_stress_task_title, 300, 100, 2000,
+                R.string.stress_task_count_hint, this::generateStressTask);
     }
 
     // 生成一张「手动开始 → N 张延迟(0ms)」串行链任务：既能测加载（几百张卡物化），
@@ -959,13 +948,37 @@ public class SettingView extends Fragment {
         binding.ignoreBatterySetting.setDescription(getString(ignored ? R.string.app_setting_ignore_battery_on : R.string.app_setting_ignore_battery_off));
     }
 
-    // 权限自检行：说明区显示当前必要权限的检测结果（每次手动检测的日志由弹窗侧记录）
+    // 权限自检行：说明区显示当前必要权限的检测结果（每次手动检测的日志由弹窗侧记录）；
+    // 同时刷新应用列表行，避免一次 onResume 里重复枚举两次已安装应用
     private void refreshPermissionCheck() {
         if (binding == null) return;
         PermissionCheckResult result = RequiredPermissionChecker.check(requireContext());
+        int total = result.getItems().size();
         binding.permissionCheckSetting.setDescription(result.isAllGranted()
-                ? getString(R.string.permission_check_row_all_granted)
+                ? getString(R.string.permission_check_row_all_granted, total)
                 : getString(R.string.permission_check_row_missing, result.getMissing().size()));
+
+        boolean appListGranted = false;
+        for (PermissionCheckResult.Item item : result.getItems()) {
+            if (item.type() == PermissionCheckResult.Type.APP_LIST) {
+                appListGranted = item.granted();
+                break;
+            }
+        }
+        binding.appListPermissionSetting.setDescription(getString(appListGranted
+                ? R.string.app_list_permission_row_granted
+                : R.string.app_list_permission_row_denied));
+    }
+
+    // 应用列表权限说明弹窗：normal 权限没有授权框，这里只解释用途与系统路径
+    private void showAppListPermission(Activity activity) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.app_list_permission_title)
+                .setMessage(R.string.app_list_permission_message)
+                .setPositiveButton(R.string.app_list_permission_open,
+                        (dialog, which) -> AppUtil.gotoAppListPermission(activity))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     // 虚拟屏入口摘要：运行位置 + 建屏参数 + 预览开关 + 能力状态

@@ -106,6 +106,8 @@ public final class DisplaySessionPool {
         profiles.put(key, safeProfile);
         flagsPresets.put(key, preset);
         policies.put(key, safePolicy);
+        // 新进程第一次取屏前对账，清理上一进程残留的旧屏（失败不阻止本次建屏）
+        DisplayBootstrap.ensureClean(DisplayCapability.displayService());
         lease.setMax(maxScreens());
         DisplayLease.Lease<DisplaySession> item = lease.acquire(key,
                 session -> session != null && session.isUsable() && DisplayCapability.hasDisplayService());

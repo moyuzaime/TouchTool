@@ -157,6 +157,8 @@ public final class DisplaySession {
     public synchronized int ensureDisplay() {
         if (released) throw new IllegalStateException("会话已释放");
         if (displayId > 0) return displayId;
+        // 新进程第一次建屏前先清理上一进程留下的屏（同一服务实例只做一次）
+        DisplayBootstrap.ensureClean(service);
         int newDisplayId = service.createDisplayEx(reader.getSurface(), width, height, densityDpi,
                 flagsPreset, keepAlivePolicy.destroyContentOnRemoval());
         if (newDisplayId <= 0) {
@@ -165,6 +167,7 @@ public final class DisplaySession {
         }
         if (newDisplayId <= 0) throw new IllegalStateException("createDisplay 失败：" + newDisplayId);
         displayId = newDisplayId;
+        DisplayBootstrap.markDisplayCreated();
         actualFlags = service.getDisplayFlags(displayId);
         imePolicy = service.getDisplayImePolicy(displayId);
         lastCreatedFlags = actualFlags;

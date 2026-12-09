@@ -285,8 +285,15 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/jumpBackButton"
                     style="?attr/iconButton"
-                    android:visibility="gone"
-                    app:icon="@drawable/icon_undo" />
+                    android:backgroundTint="?attr/colorPrimary"
+                    android:contentDescription="@string/blueprint_jump_back"
+                    android:insetLeft="0dp"
+                    android:insetRight="0dp"
+                    android:padding="0dp"
+                    android:text="@string/blueprint_jump_back_short"
+                    android:textColor="?attr/colorOnPrimary"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/undoButton"

@@ -1745,3 +1745,26 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项）。真机 Redmi K70 实测（同一缩放：虚线周期 63px、屏格 31.5px）：有连线任务与无连线任务的虚框线宽都是 8~9px（= 屏格/4）；修复前无连线任务的线宽/半周期 = 0.05（1px 发丝线），有连线任务为 0.30。
 
 - 待真机验证：0.2x/2x 缩放下虚框线宽是否仍与网格同步、任意任务（有/无连线）虚框是否一致、长按空白框选与拖动针脚时的临时线粗细。
+
+## 172. 虚拟屏残留与一键释放无效修复（启动对账 + 释放代次）
+
+- 位置：`service/display/DisplayBootstrap.java`（新增）、`DisplaySession.java`、`WindowedDisplaySession.java`、`DisplaySessionPool.java`、`IDisplayService.java`、`ShizukuService.java`、`RootDisplayBinder.java`、`ShizukuDisplayService.java`、`RootDisplayService.java`、`ShizukuSuperUser.java`、`RootSuperUser.java`、`TaskRunnable.java`、`DisplaySettingActivity.java`。
+- 启动对账：新进程第一次建屏前（以及特权通道重连后）先对当前显示服务 `releaseAllDisplays()`，清理上一进程残留的旧屏；同一服务实例只做一次，建过屏后不再清理，避免误释放正在使用的屏。
+- 释放可校验：`releaseAllDisplays()` 由 void 改为返回释放数量；一键释放先递增代次并失效会话，再释放特权进程里的屏，最后清空屏池并枚举系统 `touch-tool`/`touch-tool-root` 屏回传“已释放 N 块、仍有 M 块”；设置页角标同时显示池内与系统真实数量。
+- 防即刻重建：`TaskRunnable` 记录本次运行的屏代次；一键释放后旧运行下一次取屏直接回退主屏并记日志，不再立刻把刚释放的屏建回来。
+- 通道生命周期：Shizuku/Root 断开时清空对账标记，重连后重新对账；Shizuku 连接回调里的同步清理改为后台执行，避免阻塞主线程。
+
+- 验证：`app:assembleDebug` 通过；`app:testDebugUnitTest` 通过（FakeDisplayService 同步 int 返回值）。真机 Xiaomi 23113RKC6C 安装 261209_2350：设置页显示“池内 0 块 · 系统 0 块”，一键释放返回实际数量；建屏后强杀 App 再启动，新进程会走一次启动对账。本机 Shizuku UserService 存在频繁断开/重连，稳定通道下的完整残留回归待复测。
+
+- 待真机验证：真机 Xiaomi 23113RKC6C / Android 17：Debug 包装机通过；窗口化建屏后 `cmd display get-displays` 可见 `touch-tool`，释放日志输出 `一键释放虚拟屏 epoch=... released=... remaining=...`。受本机 Shizuku UserService 频繁重连影响，需在稳定通道下复测“建屏→强杀→重启→自动清理”。
+
+## 173. 设置页应用列表权限（必要权限第 5 项）
+
+- 位置：`AndroidManifest.xml`（已有 `QUERY_ALL_PACKAGES` 声明）、`utils/permission/RequiredPermissionChecker.java`、`PermissionCheckResult.java`、新增 `AppListAccessPolicy.java`、`ui/setting/PermissionCheckDialog.java`、`ui/setting/SettingView.java`、两套 `res/layout/view_setting.xml`、`res/values/strings.xml`、新增 `app/src/test/.../AppListAccessPolicyTest.java`、`utils/AppUtil.java`。
+- 权限：`android.permission.QUERY_ALL_PACKAGES` 是 Android 11+ 的 normal 权限，安装时授予，应用内没有运行时申请；设置页新增「应用列表权限」行与说明弹窗，权限自检从 4 项变 5 项。
+- 检测：声明级 `checkSelfPermission` + 可见性启发式（`getInstalledApplications` 第三方计数为 0 且启动器可见第三方应用时判受限）；检测异常按可用处理，避免误报；厂商隐私开关（HyperOS「获取应用列表」）无公开 API，只能检测与引导。
+- 交互：行状态「已授予 / 未授予或受系统限制」；点行说明用途与系统路径（应用信息 → 权限管理 → 其他权限 → 获取应用列表 → 始终允许），并跳厂商权限页（失败退回应用详情）；权限自检文案的「4 项」改为 `%1$d` 动态数量。
+
+- 验证：`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（新增 `AppListAccessPolicyTest` 4 条）；真机 Redmi K70（HyperOS V816）验证：新装包默认拒绝时 `resetApps: 1`、检测 `第三方=0 启动器=57 → false`，设为始终允许后 `resetApps: 418`、`第三方=343 启动器=58 → true`，行显示「已授予」，自检显示 5 项缺 4 项。
+
+- 待真机验证：低版本（API < 30）设备与 MIUI 部分裁剪场景尚未真机回归；检测限制已写入设置行文案与方案文档。

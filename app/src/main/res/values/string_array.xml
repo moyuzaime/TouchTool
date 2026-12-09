@@ -240,17 +240,17 @@
     <!-- 建屏参数（A1）：前 4 项与 DisplayProfile.PRESETS 对应，最后一项为自定义 -->
     <string-array name="display_profile">
         <item>跟随主屏</item>
-        <item>1280×720@240</item>
-        <item>1920×1080@320</item>
-        <item>2560×1440@420</item>
-        <item>自定义…</item>
+        <item>1280×720</item>
+        <item>1920×1080</item>
+        <item>2560×1440</item>
+        <item>自定义</item>
     </string-array>
 
     <!-- flags 预设（A4）：0 兼容 / 1 默认 / 2 独占 -->
     <string-array name="display_flags_preset">
-        <item>兼容（去 TRUSTED/OWN_FOCUS）</item>
+        <item>兼容</item>
         <item>默认</item>
-        <item>独占（OWN_FOCUS + 不抢焦点）</item>
+        <item>独占</item>
     </string-array>
 
     <!-- 屏生命周期（A3）：0 销毁 / 1 保留到空闲 / 2 保留指定分钟 -->
@@ -272,9 +272,9 @@
     <!-- 挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK -->
     <string-array name="display_activity_keep">
         <item>关闭</item>
-        <item>前台服务 + 白名单引导</item>
+        <item>前台服务</item>
         <item>定期活性触摸</item>
-        <item>唤醒锁（仅保 CPU）</item>
+        <item>唤醒锁</item>
     </string-array>
 
     <!-- 运行中切屏目标（D2）：0 主屏 / 1 虚拟屏 -->

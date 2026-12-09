@@ -14,7 +14,7 @@ import java.util.Set;
 
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelectDropdown;
+
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownItemBinding;
@@ -32,7 +32,7 @@ public class PinWidgetMultiSelectDropdownAdapter extends RecyclerView.Adapter<Pi
     private final Set<Object> selectedValues = new LinkedHashSet<>();
     private final OnSelectionChanged callback;
 
-    public PinWidgetMultiSelectDropdownAdapter(PinMultiSelectDropdown pinBase, OnSelectionChanged callback) {
+    public PinWidgetMultiSelectDropdownAdapter(PinMultiSelect pinBase, OnSelectionChanged callback) {
         this.callback = callback;
         allObjects.addAll(pinBase.getSelectObjects());
         for (PinObject object : pinBase) {

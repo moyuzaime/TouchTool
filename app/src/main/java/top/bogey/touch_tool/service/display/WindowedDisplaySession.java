@@ -60,6 +60,8 @@ public final class WindowedDisplaySession {
         if (surfaceTexture == null) throw new IllegalStateException("TextureView 尚未就绪");
         surfaceTexture.setDefaultBufferSize(width, height);
         surface = new Surface(surfaceTexture);
+        // 窗口化同样先对账，避免新进程建屏前还挂着上一进程的残留
+        DisplayBootstrap.ensureClean(service);
         int id = service.createDisplayEx(surface, width, height, densityDpi, flagsPreset, true);
         if (id <= 0) {
             // 兼容旧通道：没有扩展建屏方法时退回旧方法
@@ -70,6 +72,7 @@ public final class WindowedDisplaySession {
             throw new IllegalStateException("窗口化建屏失败：" + id);
         }
         displayId = id;
+        DisplayBootstrap.markDisplayCreated();
         return id;
     }
 

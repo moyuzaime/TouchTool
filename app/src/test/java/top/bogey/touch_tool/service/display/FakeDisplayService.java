@@ -48,8 +48,9 @@ public class FakeDisplayService implements IDisplayService {
     }
 
     @Override
-    public void releaseAllDisplays() {
+    public int releaseAllDisplays() {
         calls.add("releaseAll");
+        return 0;
     }
 
     @Override

@@ -3,8 +3,12 @@ package top.bogey.touch_tool.utils.permission;
 import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.os.Process;
 import android.provider.Settings;
 
 import java.util.ArrayList;
@@ -34,6 +38,8 @@ public class RequiredPermissionChecker {
                 isOverlayEnabled(context), R.string.permission_check_overlay, R.string.permission_check_overlay_desc));
         items.add(new PermissionCheckResult.Item(PermissionCheckResult.Type.ALL_FILES,
                 isAllFilesEnabled(), R.string.permission_check_all_files, R.string.permission_check_all_files_desc));
+        items.add(new PermissionCheckResult.Item(PermissionCheckResult.Type.APP_LIST,
+                isAppListEnabled(context), R.string.permission_check_app_list, R.string.permission_check_app_list_desc));
         return PermissionCheckResult.of(items);
     }
 
@@ -66,5 +72,48 @@ public class RequiredPermissionChecker {
     // 所有文件访问是否已授予（R 以下安装即拥有）
     public static boolean isAllFilesEnabled() {
         return AppUtil.hasAllFilesAccess();
+    }
+
+    // 应用列表权限：Android 11+ 的包可见性。声明级 + 可见性启发式，
+    // 厂商隐私开关（MIUI/HyperOS 的「获取应用列表」）没有公开 API，检测失败按可用处理，避免误报
+    public static boolean isAppListEnabled(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true;
+        try {
+            boolean declared = context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES)
+                    == PackageManager.PERMISSION_GRANTED;
+            int installed = countThirdPartyApps(context, false);
+            int launchers = countThirdPartyApps(context, true);
+            boolean available = AppListAccessPolicy.isAvailable(declared, installed, launchers);
+            AppLog.d(LOG_TAG, "应用列表检测：declared=" + declared
+                    + " 第三方=" + installed + " 启动器=" + launchers + " → " + available);
+            return available;
+        } catch (Exception e) {
+            AppLog.e(LOG_TAG, "检测应用列表状态失败", e);
+            return true;
+        }
+    }
+
+    // 统计除自身外的第三方应用数：launcherOnly=true 时只查有启动入口的应用
+    private static int countThirdPartyApps(Context context, boolean launcherOnly) {
+        PackageManager pm = context.getPackageManager();
+        String self = context.getPackageName();
+        int count = 0;
+        if (launcherOnly) {
+            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            for (ResolveInfo info : pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)) {
+                ApplicationInfo app = info.activityInfo == null ? null : info.activityInfo.applicationInfo;
+                if (isThirdParty(app, self)) count++;
+            }
+        } else {
+            for (ApplicationInfo app : pm.getInstalledApplications(PackageManager.MATCH_ALL)) {
+                if (isThirdParty(app, self)) count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isThirdParty(ApplicationInfo info, String self) {
+        if (info == null || self.equals(info.packageName)) return false;
+        return info.uid >= Process.FIRST_APPLICATION_UID;
     }
 }

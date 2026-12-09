@@ -37,6 +37,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayFailureReason;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
@@ -103,6 +104,8 @@ public class TaskRunnable implements Runnable {
     private volatile int displayId = Display.DEFAULT_DISPLAY;
     // 屏池租约（A2/G1）：会话由 DisplaySessionPool 统一申请/归还
     private DisplaySessionPool.Leased displayLeased;
+    // 本次运行开始时的虚拟屏代次：一键释放后旧运行不再自动建屏，避免刚释放又建一块
+    private volatile long displayEpoch;
     // 虚拟屏上启动过、需要恢复音量的目标包
     private volatile String mutedAppPackage;
     // 虚拟屏上启动的 App 包名：用户在主屏打开它时暂停任务
@@ -131,6 +134,7 @@ public class TaskRunnable implements Runnable {
     public TaskRunnable(Task task, StartAction startAction) {
         this.task = task;
         this.startAction = startAction;
+        this.displayEpoch = DisplayBootstrap.epoch();
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
         String title = task.getTitle();
         if (title == null || title.isEmpty()) title = task.getId();
@@ -151,6 +155,8 @@ public class TaskRunnable implements Runnable {
 
     @Override
     public void run() {
+        // 排队中的任务在真正开跑时取当前代次；已跑起来的旧运行仍用开始时的旧代次
+        displayEpoch = DisplayBootstrap.epoch();
         started = true;
         CURRENT.set(this);
         long execStartNanos = System.nanoTime();            // 执行耗时打点起点（压测用）
@@ -348,6 +354,15 @@ public class TaskRunnable implements Runnable {
         if (rootRunnable != this) return rootRunnable.requireDisplay();
 
         synchronized (displayLock) {
+            if (displayEpoch != DisplayBootstrap.epoch()) {
+                // 一键释放后本次运行不再建屏，否则会立刻把刚释放的屏建回来
+                if (displayId != Display.DEFAULT_DISPLAY || displayLeased != null) releaseDisplayLocked();
+                if (!displayFallback) {
+                    displayFallback = true;
+                    addLog("虚拟屏已被手动释放，本次运行回退主屏");
+                }
+                return displayId;
+            }
             if (displayId != Display.DEFAULT_DISPLAY) {
                 DisplaySession session = getDisplaySessionLocked();
                 // 特权服务断开后会话会被标记失效：丢弃旧屏并尝试重建（方案阶段 7）
@@ -424,6 +439,14 @@ public class TaskRunnable implements Runnable {
         TaskRunnable rootRunnable = getRoot();
         if (rootRunnable != this) return rootRunnable.requireDisplayForced(policyOverride);
         synchronized (displayLock) {
+            if (displayEpoch != DisplayBootstrap.epoch()) {
+                if (displayId != Display.DEFAULT_DISPLAY || displayLeased != null) releaseDisplayLocked();
+                if (!displayFallback) {
+                    displayFallback = true;
+                    addLog("虚拟屏已被手动释放，本次运行回退主屏");
+                }
+                return displayId;
+            }
             if (displayId != Display.DEFAULT_DISPLAY) {
                 DisplaySession session = getDisplaySessionLocked();
                 if (session != null && session.isUsable() && DisplayCapability.hasDisplayService()) {
@@ -1015,24 +1038,27 @@ public class TaskRunnable implements Runnable {
         int current = requireDisplay();
         if (service == null || current == Display.DEFAULT_DISPLAY) return false;
         String packageName = displayAppPackage;
-        if (packageName != null) {
-            try {
-                CmdResult dump = service.runCommandOnDisplay(Display.DEFAULT_DISPLAY,
-                        "dumpsys activity activities");
-                String output = dump == null || !dump.getResult() ? null : dump.getOutput();
-                String topPackage = output == null ? null
-                        : top.bogey.touch_tool.service.display.TaskDumpParser
-                        .topVisiblePackage(output, Display.DEFAULT_DISPLAY);
-                if (!packageName.equals(topPackage)) return false;
-            } catch (Throwable ignored) {
+        if (packageName == null || packageName.isEmpty()) return false;
+        try {
+            CmdResult dump = service.runCommandOnDisplay(Display.DEFAULT_DISPLAY,
+                    "dumpsys activity activities");
+            String output = dump == null || !dump.getResult() ? null : dump.getOutput();
+            // 自动挪回是在用户「切走」目标 App 之后触发的，此时它已不在主屏前台；
+            // 必须按包名找它的任务，不能要求它仍是主屏顶层，否则这里永远返回 false。
+            int taskId = output == null ? -1
+                    : top.bogey.touch_tool.service.display.TaskDumpParser
+                    .topTaskIdOfPackage(output, Display.DEFAULT_DISPLAY, packageName);
+            if (taskId <= 0) {
+                addLog("自动挪回失败：主屏找不到 " + packageName + " 的任务");
                 return false;
             }
+            boolean moved = service.moveTaskToDisplay(taskId, current);
+            if (moved) addLog("已把 " + packageName + " 挪回虚拟屏");
+            return moved;
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "自动挪回虚拟屏失败", e);
+            return false;
         }
-        int taskId = service.topTaskId(Display.DEFAULT_DISPLAY);
-        if (taskId <= 0) return false;
-        boolean moved = service.moveTaskToDisplay(taskId, current);
-        if (moved) addLog("已把主屏应用挪回虚拟屏");
-        return moved;
     }
 
     // 记录虚拟屏上启动的 App 并静音；切换目标 App 时先恢复上一个

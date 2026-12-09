@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import rikka.shizuku.Shizuku;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.display.ShizukuDisplayService;
@@ -57,13 +58,9 @@ public class ShizukuSuperUser implements ISuperUser {
             rebindAttempt = 0;
             rebindScheduled = false;
             AppLog.d("Shizuku", "UserService 已连接");
-            // App 进程重启后 UserService 可能仍持有上一次的虚拟屏：连上就清理残留。
-            // 只清理残留，且在回调里完成，避免任务拿到服务后又建屏被误释放
-            try {
-                shizukuService.releaseAllDisplays();
-            } catch (Throwable e) {
-                AppLog.e("Shizuku", "清理残留虚拟屏失败", e);
-            }
+            // App 进程重启后 UserService 可能仍持有上一次的虚拟屏：连上就在后台对账清理，
+            // 不阻塞主线程；任务建屏前也会再兜一次 ensureClean
+            DisplayBootstrap.onChannelConnected(displayService);
             if (callback != null) callback.onResult(true);
         }
 
@@ -72,6 +69,7 @@ public class ShizukuSuperUser implements ISuperUser {
             shizukuService = null;
             // 屏随服务进程一起失效：只给会话打失效标记，不在回调里做 Binder 释放
             DisplaySession.invalidateAll();
+            DisplayBootstrap.onChannelLost();
             scheduleRebind();
         }
     };
@@ -149,6 +147,7 @@ public class ShizukuSuperUser implements ISuperUser {
             }
         }
         shizukuService = null;
+        DisplayBootstrap.onChannelLost();
     }
 
     @Override

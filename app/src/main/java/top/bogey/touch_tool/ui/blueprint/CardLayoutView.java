@@ -1151,8 +1151,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             Action action = allActions.get(i);
             if (action != null) actionById.put(action.getId(), action);
         }
-        // 成环自检：只在 debug 且任务不大时做，避免每次打开大任务都 O(N+连线) 扫一遍
-        if (isDebuggable() && allActions.size() < 200 && hasBackLink()) {
+        // 执行链成环自检：只沿执行针脚（isVertical）走有向图，避免把普通数据连线误报成回指
+        if (isDebuggable() && hasExecutionCycle()) {
             Toast.makeText(getContext(), R.string.blueprint_link_cycle_tip, Toast.LENGTH_SHORT).show();
         }
         virtualize = allActions.size() > BlueprintWindow.VIRTUALIZE_THRESHOLD;
@@ -1197,26 +1197,44 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 
-    // 任务内是否有「指回自己或前面动作」的连线（自检提示用；只在 debug、小任务时调）
-    private boolean hasBackLink() {
-        Map<String, Integer> index = new HashMap<>(Math.max(16, allActions.size() * 2));
-        for (int i = 0, size = allActions.size(); i < size; i++) {
-            Action action = allActions.get(i);
-            if (action != null) index.put(action.getId(), i);
+    // 任务内执行链是否成环：动作列表顺序只是存档顺序，不能按“目标下标 <= 当前下标”判回指；
+    // 这里只沿执行针脚（isVertical）建邻接表，再做 DFS 三色环检测。
+    private boolean hasExecutionCycle() {
+        Map<String, List<String>> graph = new HashMap<>(Math.max(16, allActions.size() * 2));
+        for (Action action : allActions) {
+            if (action == null || action.getId() == null) continue;
+            graph.put(action.getId(), new ArrayList<>());
         }
-        for (int i = 0, size = allActions.size(); i < size; i++) {
-            Action action = allActions.get(i);
-            if (action == null) continue;
-            List<Pin> pins = action.getPins();
-            for (int p = 0, pinCount = pins.size(); p < pinCount; p++) {
-                Pin pin = pins.get(p);
-                if (!pin.isOut()) continue;
+        for (Action action : allActions) {
+            if (action == null || action.getId() == null) continue;
+            List<String> next = graph.get(action.getId());
+            if (next == null) continue;
+            for (Pin pin : action.getPins()) {
+                if (pin == null || !pin.isOut() || !pin.isVertical()) continue;
                 for (String targetId : pin.getLinks().values()) {
-                    Integer targetIndex = index.get(targetId);
-                    if (targetIndex != null && targetIndex <= i) return true;
+                    if (graph.containsKey(targetId)) next.add(targetId);
                 }
             }
         }
+
+        Map<String, Integer> state = new HashMap<>(Math.max(16, graph.size() * 2));
+        for (String id : graph.keySet()) {
+            if (state.getOrDefault(id, 0) == 0 && hasCycleFrom(id, graph, state)) return true;
+        }
+        return false;
+    }
+
+    private boolean hasCycleFrom(String id, Map<String, List<String>> graph, Map<String, Integer> state) {
+        state.put(id, 1);
+        List<String> next = graph.get(id);
+        if (next != null) {
+            for (String child : next) {
+                int childState = state.getOrDefault(child, 0);
+                if (childState == 1) return true;
+                if (childState == 0 && hasCycleFrom(child, graph, state)) return true;
+            }
+        }
+        state.put(id, 2);
         return false;
     }
 

@@ -58,6 +58,9 @@ import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 public class TaskView extends Fragment implements TaskSaveListener {
+    // 退出蓝图/旋转后 TaskView 会重建，记住用户最后停留的分组标签
+    private static String lastSelectedTag = null;
+
     private ViewTaskBinding binding;
     private MenuItem searchMenuItem = null;
 
@@ -130,7 +133,14 @@ public class TaskView extends Fragment implements TaskSaveListener {
     };
 
     @Override
+    public void onPause() {
+        saveSelectedTag();
+        super.onPause();
+    }
+
+    @Override
     public void onDestroyView() {
+        saveSelectedTag();
         TaskSaver.getInstance().removeListener(this);
         binding.tasksBox.setAdapter(null);
         super.onDestroyView();
@@ -310,6 +320,10 @@ public class TaskView extends Fragment implements TaskSaveListener {
                     if (!isAdded()) return;
                     if (!binding.searchBar.getText().toString().isEmpty()) return;   // 已进搜索，丢弃
                     adapter.setTags(tags);
+                    // 先同步恢复（TabLayoutMediator 的 tab 补齐在 notify 内同步完成），
+                    // 再下一帧兜底一次；同步恢复保证第一帧就是原分组，不会先闪第一个分组
+                    restoreSelectedTag();
+                    binding.tabBox.post(this::restoreSelectedTag);
                     if (searchMenuItem != null) searchMenuItem.setVisible(false);
                 });
             });
@@ -343,11 +357,34 @@ public class TaskView extends Fragment implements TaskSaveListener {
         return tab.getText().toString();
     }
 
+    // 离开页面/进蓝图时保存当前分组；搜索态不保存，避免把搜索词当成不存在的分组
+    private void saveSelectedTag() {
+        if (binding == null) return;
+        if (!binding.searchBar.getText().toString().isEmpty()) return;
+        String tag = getCurrentTag();
+        if (tag != null && !tag.isEmpty()) lastSelectedTag = tag;
+    }
+
+    // 分组列表异步刷新完成后，恢复到进入蓝图前的分组；标签已删除时回退到第一个分组
+    private void restoreSelectedTag() {
+        if (binding == null || lastSelectedTag == null || binding.tabBox.getTabCount() == 0) return;
+        for (int i = 0; i < binding.tabBox.getTabCount(); i++) {
+            TabLayout.Tab tab = binding.tabBox.getTabAt(i);
+            if (tab == null || tab.getText() == null) continue;
+            if (lastSelectedTag.equals(tab.getText().toString())) {
+                if (binding.tabBox.getSelectedTabPosition() != i) binding.tabBox.selectTab(tab);
+                return;
+            }
+        }
+    }
+
     public void gotoTargetTag(String tag) {
+        if (tag == null || tag.isEmpty()) return;
         for (int i = 0; i < binding.tabBox.getTabCount(); i++) {
             TabLayout.Tab tab = binding.tabBox.getTabAt(i);
             if (tab == null || tab.getText() == null) continue;
             if (tag.equals(tab.getText().toString())) {
+                lastSelectedTag = tag;
                 binding.tabBox.selectTab(tab);
             }
         }

@@ -53,7 +53,7 @@ public interface IDisplayService {
     void releaseDisplay(int displayId);
 
     // 释放全部屏：App 进程重启后清理残留（对应 Mika 的 IMikaShell.releaseAll）
-    void releaseAllDisplays();
+    int releaseAllDisplays();
 
     // 把包启动到指定屏：START_OK / START_NO_LAUNCH_INTENT / START_FAILED
     int startApp(int displayId, String packageName);

@@ -22,6 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.service.display.IRootDisplayService;
 import top.bogey.touch_tool.service.display.RootDisplayProtocol;
@@ -260,9 +261,11 @@ public class RootSuperUser implements ISuperUser {
                     binder.linkToDeath(() -> {
                         displayService = null;
                         DisplaySession.invalidateAll();
+                        DisplayBootstrap.onChannelLost();
                         AppLog.e("RootDisplay", "root 显示助手已断开");
                     }, 0);
                     displayService = new RootDisplayService(() -> service, cmd -> runCommand(cmd));
+                    DisplayBootstrap.onChannelConnected(displayService);
                     binderLatch.countDown();
                 } catch (Throwable e) {
                     AppLog.e("RootDisplay", "接收 root 显示助手失败", e);
@@ -290,6 +293,7 @@ public class RootSuperUser implements ISuperUser {
             if (process == helperProcess) {
                 displayService = null;
                 DisplaySession.invalidateAll();
+                DisplayBootstrap.onChannelLost();
             }
         }
     }
@@ -303,6 +307,7 @@ public class RootSuperUser implements ISuperUser {
                 }
             }
             displayService = null;
+            DisplayBootstrap.onChannelLost();
             // su 进程销毁不一定带走 app_process 子进程：按类名显式清理一次
             try {
                 if (commandShellSession != null && commandShellSession.isValid()) {

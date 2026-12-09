@@ -10,7 +10,7 @@ interface IRootDisplayService {
 
     void releaseDisplay(int displayId);
 
-    void releaseAllDisplays();
+    int releaseAllDisplays();
 
     int startApp(int displayId, String packageName);
 

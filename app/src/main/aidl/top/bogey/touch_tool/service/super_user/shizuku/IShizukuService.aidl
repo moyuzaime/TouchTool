@@ -34,7 +34,7 @@ interface IShizukuService {
     boolean injectKey(int displayId, int keyCode) = 15;
     boolean injectStroke(int displayId, in int[] xs, in int[] ys, in long[] times) = 16;
     // 释放全部虚拟屏：App 进程重启后清理残留
-    void releaseAllDisplays() = 17;
+    int releaseAllDisplays() = 17;
 
     // 剪贴板通道：shell/root 身份设置与读回，避免普通剪贴板浮层/权限限制
     boolean setClipboardText(String text) = 18;

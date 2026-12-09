@@ -1,698 +1,723 @@
 {
-  "entries": [
-    {
-      "id": "113",
-      "title": "任务生命周期事件与订阅迁移（AutoJs6 移植补强 G4）",
-      "points": [
-        "- 位置：`service/TaskRunnable.java`（`getRunId`/`finishOnce`）、`service/MainAccessibilityService.java`（`runTask`）、`bean/action/network/WebSocketConnectAction.java`、`ui/MainActivity.java`、`utils/event/EventBus.java`。",
-        "- `EVENT_TASK_STARTED(taskId, runId)` 在任务提交成功后发射；`EVENT_TASK_FINISHED(taskId, runId, interrupted)` 在 `finishOnce` 末尾发射（正常跑完与被停止各一次，事件里不带 `TaskRunnable` 强引用）。",
-        "- `WebSocketConnectAction` 改为订阅 `FINISHED` 按 `runId` 过滤释放连接（删掉手工 `runnable.addListener`），命中后自摘除监听器；`MainActivity` 订阅 `EVENT_ACCESSIBILITY_DISCONNECTED` 置「待重绑」标记，`onResume` 按标记（保留当场检查兜底）重绑。"
-      ],
-      "verify": "`app:assembleDebug` 通过；TaskLifecycleEventTest 覆盖事件参数形态、按 runId 订阅释放、顺序与无订阅快路径（该文件现共 5 项，另 1 项见 114）",
-      "device": "停任务后 WebSocketUtil 连接数归零；无障碍断开重连后自动重绑"
-    },
-    {
-      "id": "114",
-      "title": "传感器事件上总线（AutoJs6 移植补强 G6）",
-      "points": [
-        "- 位置：`utils/sensor/SensorWaitManager.java`（`Waiter` 增加 `typeIndex`，命中时 `EventBus.emit(EVENT_SENSOR_CHANGED, typeIndex, values, accuracy)`）。",
-        "- 等待器自身保留直接置位快路径，总线供其它订阅者复用；同一传感器多个等待者各自收到事件并按自己的谓词过滤。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`TaskLifecycleEventTest.sensorEventsReachAllSubscribersWithOwnPredicates` 与无订阅者 emit 基准（<100µs/次，宽松断言）通过",
-      "device": "摇一摇/光照变化触发、任务停止后无监听残留"
-    },
-    {
-      "id": "115",
-      "title": "金字塔层数档位（AutoJs6 移植补强 G9）",
-      "points": [
-        "- 位置：`bean/action/image/FindImageAction.java`、`FindImagesAction.java`、`utils/ImageMatchUtil.java`（`resolvePyramidLevel`）、`task_strings.xml`。",
-        "- 两张找图卡在「金字塔加速」之后追加「金字塔层数」整数针脚（0–4，默认 0）：层数 0 且开关为真按自动 4 层，显式 1–4 直接按层数走，越界收敛到 0–4；`DisplayUtil` 的 `maxLevel` 透传，native 不改。",
-        "- 兼容：新针脚追加在末尾（该卡最后一个 `PinInteger`），旧任务针脚值按序恢复不受影响。"
-      ],
-      "verify": "`app:assembleDebug` 通过；PyramidLevelResolveTest 5 项通过",
-      "device": "小模板（<40px）各层命中率与耗时、坐标像素级"
-    },
-    {
-      "id": "116",
-      "title": "大响应自动落盘（AutoJs6 移植补强 G1）",
-      "points": [
-        "- 位置：`utils/HttpUtil.java`（`requestWithAutoSave`/`streamToFile`/`savedResponse`，`HttpResponse` 增加 `savedFilePath`）、`bean/action/network/HttpRequestAction.java`。",
-        "- 未填「保存响应到文件」且响应超过 1MB 时自动流式落盘到缓存目录（`cacheDir/document`，文件名 `http_download_<时间戳>`）：先看 `Content-Length`，声明超阈值直接流式写；未声明边读边计数、超阈值把已读部分与剩余续写。",
-        "- 「已保存文件」输出落盘路径，`响应体` 写「已保存到 …（N 字节）」摘要；普通 JSON 仍走文本分支，超时/SSL/重定向逻辑不变。"
-      ],
-      "verify": "`app:assembleDebug` 通过（网络行为需真机）",
-      "device": "10MB 响应不 OOM 且文件与服务器一致；普通 JSON 仍回文本"
-    },
-    {
-      "id": "117",
-      "title": "真机实例化契约测试（AutoJs6 移植补强 G13）",
-      "points": [
-        "- 位置：`app/src/androidTest/java/top/bogey/touch_tool/bean/action/ActionInfoContractTest.java`、`app/build.gradle.kts`（`testInstrumentationRunner` + `androidx.test:runner/ext:junit`）、`gradle/libs.versions.toml`。",
-        "- 遍历 `ActionType.values()`：断言 `ActionInfo.getActionInfo(type)` 非空、实例类与注册类一致、卡片类非空、标题可取到；再做一次 JSON 往返（toJson → `(JsonObject)` 构造器重建，针脚数一致）；豁免表与 JVM 测试一致（`INNER_START` + 三个变量动作）。",
-        "- 执行方式：真机在线时 `:app:connectedDebugAndroidTest`；test 依赖只进 androidTest 源集，不影响 APK 运行时。首次真机跑通即抓到三个变量动作的豁免缺失（无参构造由父动作带参创建，真机实例化会失败），豁免表对齐后全部通过。"
-      ],
-      "verify": "`app:assembleDebug` 通过；真机 connectedDebugAndroidTest 2 项通过（Redmi K70）",
-      "device": "真机上每个可拖入动作都能经 ActionInfo 实例化；故意删一个注册字段时测试失败"
-    },
-    {
-      "id": "118",
-      "title": "文档模板生成 --generate（AutoJs6 移植补强 G5）",
-      "points": [
-        "- 位置：`tools/docs/docgen.py`、`tools/docs/doc_data.json`、`tools/docs/templates/changes.md.tpl`、根 `build.gradle.kts`（`generateDocs`）。",
-        "- `CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `doc_data.json` + `string.Template` 渲染生成；`--generate` 重新生成整份文档（旧条目原样作为归档段），`--check` 增「生成结果与工作区文件逐字节一致」，数据缺字段/重复 id 报错并指行号；结构 lint 与 SHA-256 基线保留。",
-        "- 本轮起的条目（113+）全部进数据文件。"
-      ],
-      "verify": "`python tools/docs/docgen.py --check` 通过（含生成一致性）"
-    },
-    {
-      "id": "119",
-      "title": "组合条件「条件列表」针脚（AutoJs6 移植补强 G7）",
-      "points": [
-        "- 位置：`bean/pin/pin_objects/pin_list/PinNodeFilterList.java`、`ui/blueprint/pin_widget/PinWidgetNodeFilterList.java`、`ui/blueprint/selecter/multi_select/NodeFilterListDialog.java`、`dialog_node_filter_list{,_item}.xml`、`utils/tree/NodeFilters.java`（`fromType`/`fromList`/`parseRectParams`）、`FindNodeAction.java`、`PinSubType`/`PinInfo`/`GsonUtil`。",
-        "- `PinNodeFilterList extends PinList`（元素 `PinMap(PinString, PinString)`：类型 + 参数），新 `PinSubType.NODE_FILTER` 与 `PinInfo` 注册、`PinWidget` 精确类型构造器齐备；`GsonUtil` 按 `PinMultiSelect` 同款模式补注册（子类不继承父类 serializer，不注册会被当裸数组序列化）。",
-        "- 条件类型 14 种：text/desc/id/class 正则、area「左,上,右,下」与 9 个状态标志；`NodeFilters.fromList` 与固定针脚构造的过滤器 AND 合并；列表为空/非法类型不生效。",
-        "- 兼容：新针脚追加在 `reAddPins` 末尾，老任务默认空列表；NodePicker 与组合针脚之间没有既有预填链路，未强行接入。"
-      ],
-      "verify": "`app:assembleDebug` 通过；NodeFiltersFromTypeTest 9 项通过",
-      "device": "列表条件与等价固定针脚命中结果一致；对话框观感；正则文本 + 可点击 + 区域组合"
-    },
-    {
-      "id": "120",
-      "title": "事件驱动等待（AutoJs6 移植补强 G8）",
-      "points": [
-        "- 位置：`utils/tree/EventThrottle.java`、`utils/tree/EventWaiter.java`、`service/MainAccessibilityService.java`（`handleAccessibilityEvent` 节流后发射 `EVENT_A11Y_EVENT`）、`bean/action/logic/WaitNodeAction.java`。",
-        "- `onAccessibilityEvent` 按事件类型分桶节流（100ms，窗口内容变化最多 10 次/秒）后上总线；`EventWaiter` 有界信箱 256（溢出丢最旧）、回调线程只入队，谓词在独立单线程执行并带剩余时间上限，事件静默按 `interval` 兜底采样一次，超时/中断即时退出、`close()` 注销订阅。",
-        "- `WaitNodeAction` 三种模式全部改事件驱动：「稳定」继续用内容指纹但由事件触发采样；任务被停止仍直接返回不写结果（与旧轮询版一致）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；EventThrottleTest/EventWaiterTest 共 9 项通过",
-      "device": "弹窗出现后 <200ms 继续执行；无事件页面仍兜底；停止立即中断"
-    },
-    {
-      "id": "121",
-      "title": "MCP tools/call 结果回传（AutoJs6 移植补强 G11）",
-      "points": [
-        "- 位置：`service/McpEndpoint.java`、`utils/mcp/McpToolRegistry.java`、`service/TaskRunnable.java`（`isStopped`）。",
-        "- `arguments` 增加可选 `waitMs`（0–30000，默认 0）与 `resultVariable`（变量名或 id），坏参数在任务启动前返回 -32602；`waitMs > 0` 时主线程 `runTask` 拿 runnable，HTTP 线程 `getDoneOrStopped().get(waitMs)`，结束后从 `VariableSaver` 按 id/名字读变量作为 `structuredContent` 回传；超时回「仍在运行」（isError:false），被停止回「已停止」。",
-        "- `tools/list` 的入参 schema 同步声明 `waitMs`/`resultVariable`。"
-      ],
-      "verify": "`app:assembleDebug` 通过；McpEndpointTest 9 项通过",
-      "device": "Claude Desktop 等客户端调用带等待的工具拿到变量结果"
-    },
-    {
-      "id": "122",
-      "title": "设置声明表元数据（AutoJs6 移植补强 G12）",
-      "points": [
-        "- 位置：`bean/save/setting/SettingDef.java`（新）、`SettingKeys.java`、`SettingSave.java`、`SettingSaver.java`、`special/` 7 个类、`app/src/test/.../SettingGuardTest.java`。",
-        "- `SettingDef<T>`（key、中文分类、默认值、`@StringRes` 标题、可选校验器）成为默认值单一事实源：64 个键全部转 def，`SettingSaver` 全部改 `new SettingSave<>(def)` / special 类增加 def 构造器，键名与 MMKV 落盘键全部不变。",
-        "- 守卫测试新增「def 完整可反射（key=字段名、分类非空、默认值非空）」与「SettingSaver 与 def 一一对应、构造不带第二参数」；为保证 `SettingKeys` 静态初始化里的 `Point` 默认值可在 JVM 反射，单测开启 `isReturnDefaultValues`（只影响 JVM 单测）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；SettingGuardTest 5 项通过",
-      "device": "设置项读写行为与升级前一致（默认值未变）"
-    },
-    {
-      "id": "123",
-      "title": "任务执行注册表与观察者（P3 立项 C6）",
-      "points": [
-        "- 位置：`service/TaskExecutionRegistry.java`（新，`TaskExecution`：runId/taskId/来源/开始时间/RUNNING/STOPPING/FINISHED）、`service/ITaskExeObserver.java`（新）、`service/MainAccessibilityService.java`、`ui/play/PlayFloatView.java`（`refreshRunningState`）。",
-        "- 运行中任务迁入注册表：`runTask` 登记（来源=开始动作类型，分支带标记）、`finishOnce` 的 onFinish 回调出栈；`getTaskRunnable/getRunningTask/isTaskRunning/stopTask/stopAllTask/cleanInterruptTask` 全部改走注册表；统一停止入口 `stopRunnable` 先 `markStopping`（通知观察者）再 `stop()`。",
-        "- 观察者：服务进程内挂一次，任务停止/结束刷新手动执行悬浮窗运行状态；`debugSnapshot()` 可见每个运行的来源/状态/耗时与最近结束的 runId；「单任务最长运行」按方案标注不做。"
-      ],
-      "verify": "`app:assembleDebug` 通过；TaskExecutionRegistryTest 7 项通过",
-      "device": "任一入口停止后注册表与 isTaskRunning 一致；音量键/悬浮窗/开关任务不回归"
-    },
-    {
-      "id": "124",
-      "title": "Rhino 脚本卡（P3 立项 C2）",
-      "points": [
-        "- 位置：`utils/script/ScriptEngineHost.java`、`script/api/ScriptApi.java`、`bean/action/logic/ScriptAction.java`、`app/build.gradle.kts`（`implementation(files(\"libs/rhino-1.7.15.jar\"))`）、`app/libs/rhino-1.7.15.jar`。",
-        "- 沙箱：每次执行独立 `Context`；`observeInstructionCount` 阈值 1 万条 + 截止时间 + 停止标志三重中断；`ClassShutter` 只放行 `top.bogey.touch_tool.script.api.*`、java.lang 包装类型与 gson；`initSafeStandardObjects` 去掉 Packages/getClass/反射，java.io/java.net 不可达。",
-        "- 脚本 API（`api` 对象）：读写全局变量、按 id/标题执行任务（主线程启动）、写日志、HTTP GET/POST（包装 HttpUtil）、只读节点查询（包装 NodeSearchUtil）、可中断等待（受同一截止时间约束）；脚本不上主线程。",
-        "- `ScriptAction` 卡（逻辑组）：脚本文本、超时默认 3 秒、返回值、错误输出、「未达成」分支；失败/超时/停止给出可读错误。",
-        "- 依赖偏差：AGP 9.4 的文件型 `runtimeOnly(files(...))` 不会进 dex（多次验证），全量 jar 改走 `implementation`（约 1.4MB，满足 ≤1.5MB 增量）；`registerSlimJar`/`slimRhino` 保留为 A12 基础设施。"
-      ],
-      "verify": "`app:assembleDebug` 通过；ScriptEngineHostTest 8 项通过",
-      "device": "简单脚本读变量/发 HTTP/写日志；死循环在超时后中止且任务线程恢复；APK 增量 ≤1.5MB（全量 jar 约 1.4MB 直接进 dex）"
-    },
-    {
-      "id": "125",
-      "title": "语音识别卡（P3 立项 C5）",
-      "points": [
-        "- 位置：`bean/action/system/SpeechRecognizeAction.java`（识别组）、`ui/BaseActivity.java`（`launcherRecordAudio`）、manifest（`RECORD_AUDIO`）、`speech_language` 数组。",
-        "- 平台 `SpeechRecognizer` 主线程创建 + `RecognitionListener`，任务线程带超时等待（最长等待默认 10 秒、结果数 1–10）；参数：语言（跟随系统/中文/英文）；输出：文本、是否最终、错误码；超时/停止 `cancel()/destroy()` 并注销，失败走「未达成」；未授权先走运行时权限弹窗（拒绝/无界面走失败分支）；不引 vosk。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "授权后识别短句输出文本；未授权/无网络/超时走失败分支；连续两次调用无崩溃或残留监听（部分机型依赖 Google 服务）"
-    },
-    {
-      "id": "126",
-      "title": "定时调度抽象与 cron 触发（P3 立项 C7）",
-      "points": [
-        "- 位置：`service/ScheduleManager.java`（新）、`utils/timing/CronExpression.java`（新）、`utils/timing/TimedTask.java`（新）、`bean/action/start/CronTriggerAction.java`（新）、`service/MainAccessibilityService.java`、`ui/InstantActivity.java`、`bean/save/task/TaskSaver.java`。",
-        "- 第一步：`ScheduleManager` 收拢 AlarmManager（`setAlarmClock` → 无精确权限回退 `setAndAllowWhileIdle`），`schedule(key, pi, atMillis)`/`cancel(key)`/`snapshot()`/`rescheduleAll()`（开机重建），时间/日出日落/倒计时/自动备份/延迟删除全部调用点迁入，`PendingIntent` key 规则不变。",
-        "- 第二步：`CronExpression` 五段式「分 时 日 月 周」支持 `*`、`?`、列表、范围、步长，日/周同时受限按标准 OR 语义，`nextAfter` 逐天扫描（上限 8 年）；`TimedTask` 持 cron 文本/时区/错过策略；`CronTriggerAction`（开始组）到点执行后经 doAction 记录真实触发时间（`ScheduleManager.recordLastFire`，MMKV 持久化）并重排下一次；错过策略「补一次」用「上次触发后的第一次期望时间 < now-1 分钟」判定（`TimedTask.missedSince`），重启后未到下一次触发点不误补、确实错过的立即补一次；缺精确闹钟权限时设计期报错、运行期降级。"
-      ],
-      "verify": "`app:assembleDebug` 通过；CronExpressionTest 13 项覆盖跨天/跨月/闰年 2-29/周序号/周日 0 与 7/OR 语义/步长/非法输入、无触发日与错过判定",
-      "device": "现有时间/日出日落/自动备份/延迟删除不回归；cron 到点执行并重排；重启后恢复、错过只补一次；dumpsys alarm 观察耗电"
-    },
-    {
-      "id": "127",
-      "title": "智能主题决策机（P3 立项 C11）",
-      "points": [
-        "- 位置：`utils/theme/ThemeScheduler.java`（新）、`ui/setting/theme/ThemeSchedulerDialog.java`（新）、`dialog_theme_scheduler.xml`、设置页两套 `view_setting.xml`、`service/receiver/SystemEventReceiver.java`、`SettingKeys`/`SettingSaver`（3 个新键）。",
-        "- 策略可组合：壁纸取色（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM)` API 27+ 主色写 `DynamicColorOption`，取不到回退固定主色，后台线程取色）；时段切换（复用 `ScheduleManager` 每天日间/夜间起点各排一次，到点切 `NIGHT_MODE` 并重排下一天）；设备状态（省电模式 → 夜间，监听 `ACTION_POWER_SAVE_MODE_CHANGED`）；手动夜间设置保留到下一个切换点。",
-        "- 设置页新增「智能主题」一行（两套布局同步，`SettingGuardTest` 兜底）+ 策略弹窗；服务重启自动重新取色/重排时段。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "换壁纸后主题色跟随（关闭后不跟随）；时段切换与手动夜间设置不打架；取色主线程开销可忽略"
-    },
-    {
-      "id": "128",
-      "title": "查找控件移植（NodePicker 增强）",
-      "points": [
-        "- 位置：`utils/ResourceResolver.java`（新）、`ui/blueprint/picker/NodePicker.java`、`NodePickerTreeAdapter.java`、`bean/other/NodeInfo.java`、`SavedNodeInfo.java`、`bean/pin/pin_objects/PinNode.java`、`pin_string/PinNodePathString.java`、`ui/custom/float_view/NodeInfoFloatView.java`。",
-        "- 选择器增强：候选按最小面积优先排序；同 id 控件继承已保存的 `NodeInfo`；窗口树经 `snapshotWindows()` 物化为冻结快照（构造时与 50ms 后各抓一次），打开后才移除的控件仍选得到；保存时按路径字符串 `findNode(getWindows(), false)` 回绑当前屏幕真实节点，找不到回退冻结副本；按匹配度打分、精确匹配失败回退次优结果。",
-        "- 状态过滤与资源反查（`ResourceResolver` 由 viewId/文案反查资源来源）接入选择器与控件预览窗。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "真机动态界面上的回绑命中率与预览观感"
-    },
-    {
-      "id": "129",
-      "title": "PinInfo 补注册变量与 UI 序列针脚子类型",
-      "points": [
-        "- 位置：`bean/pin/PinInfo.java`。",
-        "- 补注册 `PinVariableString` 的 `VARIABLE_ID` 与 `ALL_VARIABLE_ID` 两个子类型，以及 UI 序列针脚的子类型；此前新建带这些针脚的卡片会因取不到 PinInfo 空指针，变量选择分支（`PinWidgetString`）与任务代码模板都依赖这两条注册。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "新建带变量针脚的卡片不崩溃"
-    },
-    {
-      "id": "130",
-      "title": "悬浮窗服务令牌失效自愈",
-      "points": [
-        "- 位置：`utils/float_window_manager/FloatWindow.java`、`FloatWindowHelper.java`、`service/MainAccessibilityService.java`、`ui/tool/log/LogFloatView.java`、`bean/save/log/LogSave.java`。",
-        "- 无障碍服务令牌失效（token invalid）时悬浮窗自愈重建；加窗失败退回应用内悬浮窗；日志悬浮窗按可见化状态恢复。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "服务重连/令牌失效后悬浮窗不消失、日志窗状态正确"
-    },
-    {
-      "id": "131",
-      "title": "无障碍首次授权自动开启总开关",
-      "points": [
-        "- 位置：`service/MainAccessibilityService.java`（`syncEnableState`）、`ui/MainActivity.java`、`ui/shortcut/ShortcutRunActivity.java`、`ui/setting/SettingView.java`、`SettingKeys`/`SettingSaver`（新键 `APP_SERVICE_MANUAL_OFF`）。",
-        "- 系统无障碍连接成功后，应用内总开关没开且用户没主动关过时自动补开并启用：授予无障碍权限后执行任务不再提示「无障碍服务未开启」，也无需回设置页再点一次总开关；回前台与快捷方式执行入口同样补同步，覆盖存量已授权用户。",
-        "- 用户主动关总开关（设置页开关）时记录标记，之后系统无障碍重连不再自动开启，暂停功能保持；重新开启或角标重启按钮会清除标记。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`SettingGuardTest` 通过",
-      "device": "新装授予无障碍后直接运行任务不再提示未开启；主动关闭总开关后重启手机仍保持关闭"
-    },
-    {
-      "id": "132",
-      "title": "蓝图运行按钮误报文案拆分",
-      "points": [
-        "- 位置：`ui/blueprint/BlueprintView.java`、`res/values/task_strings.xml`。",
-        "- 运行按钮找不到「手动执行」卡时不再复用「无障碍服务未开启」文案：任务里存在其它开始卡（传感器等）时提示按触发动作测试，完全没有开始卡时提示缺少手动执行卡，避免把任务结构问题误导成权限问题。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "传感器任务点运行按钮提示「由触发条件启动」；纯日志任务提示「没有手动执行卡」"
-    },
-    {
-      "id": "133",
-      "title": "点击图片与点击颜色支持长按",
-      "points": [
-        "- 位置：`bean/action/image/TouchImageAction.java`、`TouchColorAction.java`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
-        "- 两张卡在「未达成」之前追加「长按时长（毫秒）」数值范围针脚（默认 0~0，隐藏），与点击位置卡一致：大于 0 时在区间内随机取长按时长按住命中区域，否则按常规点击时长 50 毫秒；按压后等待该时长再继续，触摸点提示不变。",
-        "- 点击颜色卡开启「点击所有」时每个匹配区域都按同一长按时长执行；新针脚与「未达成」不同类，旧任务针脚值按序恢复不受影响。"
-      ],
-      "verify": "`app:assembleDebug` 通过",
-      "device": "两张卡长按时长 0 与 1000 分别点击/长按同一按钮；点击所有时长按每个区域"
-    },
-    {
-      "id": "134",
-      "title": "蓝图双指缩放打断平移导致的画面错位",
-      "points": [
-        "- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintCamera.java`。",
-        "- 画布相机（offset/scale）改为事务式进出：`beginCameraTransient()`/`commitCameraTransient()` 成对持有临时态，背景拖动、平移动画、缩放条三个写者都先收尾再改；`updateCardsPos()` 在临时态期间直接返回，平移量不会再被「卡片坐标 + 画布 translate」叠加两次。双指缩放接管手势前先落定在途编辑手势（拖动补撤销记录、拽线把断线记账），「单指按住拖动后再落第二根手指」不再留下悬空连线与错位画面。",
-        "- 连线路径缓存改为「几何代际 + pinId」作键，卡片坐标/缩放一变就换代，不再依赖各处手动 `clear`。缩放与缩放条改完当帧 `updateCardsPos()`（连线用新 scale、卡片还是旧坐标会出现「一帧两套几何」，画面闪烁），只有边缘滚动仍合并到下一帧。",
-        "- `ACTION_POINTER_UP` 把平移基准交还给剩余手指，缩放后抬起一根手指可继续平移；`ACTION_DOWN`/`ACTION_UP`/`ACTION_CANCEL` 兜底提交临时态，状态不跨手势残留；边界自动滚动只在真正拖动的状态里执行。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `BlueprintCameraTest`：锚点缩放不跑偏、倍数边界、连续缩放无漂移）",
-      "device": "单指按住拖动后落第二指缩放，松手/继续平移时连线仍贴着针脚；两指缩放后抬起一根手指可继续平移且不跳；拖动卡片中途落第二指，撤销里只有一条移动记录；拖拽连线中途落第二指，断线可撤销"
-    },
-    {
-      "id": "135",
-      "title": "显示卡在缩放时被逐帧移除重加导致的跳动",
-      "points": [
-        "- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/card/ShowTextActionCard.java`。",
-        "- 「显示到屏幕上」卡的 `bringToFront()` 被重写成「挪到最底层」（`removeView` + `addView(0)`），而 `updateCardsPos()` 用「是不是最顶层」判断要不要跳过重排——该条件对它永远成立。于是捏合/框选这类每次坐标更新都调 `updateCardsPos()` 的操作，会把这张卡每帧摘下再挂回（整棵子 View 重挂、显示列表重建、父层反复 requestLayout），看起来就是卡片在捏合时来回跳。",
-        "- 改为只有确实还有普通卡排在它前面时才挪一次：卡片落到底层后不再重排，缩放期间不再有 View 树增删。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过",
-      "device": "双指捏合时「显示到屏幕上」卡不再跳动/闪烁，且仍在其它卡片下方；缩放条拖动同样不跳"
-    },
-    {
-      "id": "136",
-      "title": "传感器翻转支持方向选择",
-      "points": [
-        "- 位置：`bean/action/start/SensorStartAction.java`、`service/MonitorService.java`、`service/TaskInfoSummary.java`、`utils/sensor/FlipDetector.java`、`res/values/strings.xml`、`res/values/string_array.xml`、`docs/卡片使用说明.md`。",
-        "- 「传感器」卡的「翻转」类型新增「翻转方向」下拉（默认「任意方向 → 屏幕朝下」）：屏幕朝上 → 屏幕朝下 / 屏幕朝下 → 屏幕朝上 / 任意方向 → 屏幕朝下；该针脚只在类型为翻转时显示，其余类型下隐藏但保留取值。",
-        "- 判定改为朝向状态机 `FlipDetector`：z 轴 ≥ 3 m/s² 记朝上、≤ -3 m/s² 记朝下、中间为过渡带，只在朝向迁移时触发并保留 1.5 秒冷却；`MonitorService` 把方向掩码随事件带出，`SensorStartAction.ready()` 按所选方向过滤。",
-        "- 旧任务没有「翻转方向」针脚时取默认值「任意方向 → 屏幕朝下」，即只在屏幕转为朝下时触发（此前朝下转朝上也会触发）；新针脚插在传感器类型之后，与旧任务的阈值针脚不同类，后续针脚值按序恢复不受影响。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `FlipDetectorTest`：三种方向、朝下→竖起→朝下只算任意方向、过渡带抖动不触发、冷却去抖）",
-      "device": "扣下手机触发「任意方向 → 屏幕朝下」；扣下后拿起只对「屏幕朝下 → 屏幕朝上」生效；类型切到摇一摇/接近/光线时「翻转方向」针脚隐藏，切回翻转仍保留原选择"
-    },
-    {
-      "id": "137",
-      "title": "翻转误触发修复与传感器监听去重",
-      "points": [
-        "- 位置：`utils/sensor/FlipDetector.java`、`service/MonitorService.java`、`docs/卡片使用说明.md`。",
-        "- 误触发的两个原因：朝下只按 z 轴 ≤ -3 m/s² 判定（屏幕偏离竖直仅 18° 就算扣下），且直接吃原始加速度采样，走动/甩动/入袋的运动分量会被当成朝向变化。",
-        "- 判定收紧：朝下要求接近平放（z ≤ -6 m/s²，约与水平面夹角 52° 以内），朝上只要屏幕不再朝下（z ≥ -2）；新朝向需稳定 250 毫秒才提交，过渡带与瞬时过冲不再触发。翻转优先取平台融合的重力传感器（原始加速度留给摇一摇），缺少重力传感器时才对加速度 z 做一阶低通兜底。",
-        "- `MonitorService.startMonitor` 增加一次性保护：`onStartCommand` 每次 refresh 都会执行，此前重复注册传感器监听与安装卸载广播（实机 dumpsys 中同一进程挂着 9 条加速度连接）；现在只在服务创建时注册一次，`onDestroy` 复位。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 10 项：朝下要求接近平放、朝上只要离开朝下区、稳定窗口、过渡带不触发、冷却去抖）",
-      "device": "正常手持/走动不触发翻转；扣在桌上触发「任意方向 → 屏幕朝下」；扣下后拿起触发「屏幕朝下 → 屏幕朝上」；dumpsys sensorservice 中 MonitorService 只剩一条加速度连接"
-    },
-    {
-      "id": "138",
-      "title": "蓝图选中虚线框在画布平移时脱离卡片",
-      "points": [
-        "- 位置：`ui/blueprint/CardLayoutView.java` 的 `dispatchDraw()`。",
-        "- 选中虚线框按内容坐标（`action.pos * 网格`）算出包围盒后只加一次相机 `offsetX/offsetY`；相机临时态（背景拖动、平移动画、方向盘）期间 `offset` 已包含整段平移、卡片由 `canvas.translate(panDx, panDy)` 呈现，框线再叠一次 `panDx/panDy` 就会比卡片多走一段——滑动时虚框逐渐偏离，离手后 commit 临时态才归位。",
-        "- 框选（长按空白拖框）与已选中卡片的框线共用同一段屏幕偏移，修正后两条路径都按内容坐标 + 当前相机偏移绘制。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过",
-      "device": "选中卡片后按住空白处平移画布，虚线框全程贴着选中卡（含多选）；松手后不跳；长按空白拖框选择时虚框从起点跟随手指；方向盘/缩放条移动画布时虚框同步"
-    },
-    {
-      "id": "139",
-      "title": "输出日志卡片的位置选择改为拖动预览",
-      "points": [
-        "- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`res/layout/float_picker_log_position.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
-        "- 输出日志卡片的「窗相对屏位置」存的是相对「屏幕锚点」的偏移，原定位按钮打开的却是绝对坐标选择器（还带一个按该坐标点击屏幕的「播放」按钮），选到的坐标与实际提示框落点对不上，也看不到提示框最终会出现在哪。",
-        "- 现在点定位按钮直接进入全屏拖动选择：按当前「悬浮窗锚点」「屏幕锚点」把提示框预览摆到屏幕截图对应的位置，拖动预览框后保存，用预览框的锚点反推相对偏移；锚点不变，旧任务数据不变。",
-        "- 换算抽到 `LogPositionMath`（纯整数运算），覆盖 9x9 锚点组合的往返单测；其他坐标针脚仍走原选择器。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `LogPositionMathTest`：九宫格坐标、9x9 组合往返、默认底-底偏移、左上-左上偏移）",
-      "device": "打开输出日志卡的位置定位，拖动预览框到不同位置保存后 X/Y 跟着变；运行任务，提示框出现在预览框锚点处；取消不改值；改不同悬浮窗/屏幕锚点后再选择仍一致；点选其他坐标卡仍打开旧选择器"
-    },
-    {
-      "id": "140",
-      "title": "输出日志位置改为绝对坐标并移除屏幕锚点",
-      "points": [
-        "- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/card/LoggerActionCard.java`、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/ActionInfo.java`、`res/values/task_strings.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
-        "- 屏幕锚点从 LOG 卡彻底移除：屏幕基准固定左上角，位置改存屏幕绝对坐标，不再有「相对屏幕锚点」这一层换算；其他卡片的屏幕锚点不受影响。",
-        "- 悬浮窗锚点保留为唯一的「对齐点」一行，默认「下」，决定提示框哪个点固定、文字变长时向哪边伸缩；它和「位置」只在「弹出提示」开启时显示，`LoggerActionCard` 监听开关变化重新评估两行可见性。",
-        "- 运行期新增 `ToastFloatView.showToastAt`，用「对齐点 + 绝对坐标」定位；选择器拖动后保存预览框对齐点的绝对坐标，并在预览框上画圆圈标出固定点。",
-        "- 按要求不做旧任务迁移：旧 LOG 卡片的屏幕锚点和相对 X/Y 不再有原解释，升级后按新默认值/新坐标语义处理。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`LogPositionMathTest` 改为覆盖 9 种对齐点的左上角↔绝对坐标往返，以及默认「下」/「左上」的取值）",
-      "device": "新 LOG 卡默认对齐点=下、位置为水平居中且屏幕 4/5 高处；拖动保存后 X/Y 变绝对坐标，运行任务提示框锚点落在预览圆圈处；对齐点改左上后重开预览，X/Y 变为左上角坐标；关闭弹出提示时对齐点/位置两行隐藏，重新打开恢复；取消不改值；其他带屏幕锚点的卡片保持原样"
-    },
-    {
-      "id": "141",
-      "title": "翻转屏幕朝下判定收紧到 20 度",
-      "points": [
-        "- 位置：`utils/sensor/FlipDetector.java`、`test/.../utils/sensor/FlipDetectorTest.java`、`docs/卡片使用说明.md`。",
-        "- 朝下阈值从 z ≤ -6 m/s²（约 52°）收紧到 z ≤ -9.2 m/s²（约 20°，`DOWN_MAX_TILT_DEG = 20`；平放约 -9.8，23° 约 -9.0、30° 约 -8.5 都落在过渡带）；朝上仍是 z ≥ -2，用于拿起时判定「朝下 → 朝上」。",
-        "- 稳定窗口从 250ms 提到 300ms，冷却仍为 1500ms；方向掩码、下拉选项和「任意方向 → 屏幕朝下」的语义不变，只是所有进入「朝下」的路径都必须真正接近平放。",
-        "- 翻转类型不读卡片的「阈值」针脚，因此本次是检测器常量调整，不新增设置键、XML 或卡片针脚；如果仍嫌灵敏，可把 `DOWN_MAX_TILT_DEG` 调到 15°（z ≈ -9.47）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 覆盖 18.6° 稳定 300ms 触发、23°/30° 倾斜不触发、任意方向→朝下同样要求扣平、围绕新阈值抖动不触发、冷却窗口）",
-      "device": "把手机平放扣在桌面触发「任意方向 → 屏幕朝下」；手持倾斜 30°~45° 或竖着晃动不触发；扣平后拿起触发「屏幕朝下 → 屏幕朝上」；连续快速翻转只按 1.5 秒冷却计一次"
-    },
-    {
-      "id": "142",
-      "title": "翻转朝下阈值进一步收紧到 15 度",
-      "points": [
-        "- 位置：`utils/sensor/FlipDetector.java`、`test/.../utils/sensor/FlipDetectorTest.java`、`docs/卡片使用说明.md`。",
-        "- 在 141 的 20° 基础上继续收紧：`DOWN_MAX_TILT_DEG` 改为 15°，对应 z ≤ -9.47 m/s²（平放约 -9.8；16.6° 约 -9.4、20° 约 -9.2、30° 约 -8.5 都不触发）。",
-        "- 300ms 稳定窗口、1500ms 冷却、朝上 z ≥ -2 和所有方向掩码语义均不变；只是「朝上 → 朝下」「任意方向 → 朝下」都要求真正接近平放。",
-        "- 测试同步改为 13.2° 稳定 300ms 触发、16.6°/20°/30° 倾斜不触发；仍不新增设置键、XML 或卡片针脚，需要再调时只改 `DOWN_MAX_TILT_DEG`。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 13 项：13.2° 触发、16.6°/20°/30° 不触发、任意→朝下、抖动与冷却）",
-      "device": "把手机平放扣在桌面触发「任意方向 → 屏幕朝下」；手持倾斜 16° 以上或竖着晃动不触发；扣平后拿起触发「屏幕朝下 → 屏幕朝上」；连续快速翻转仍按 1.5 秒冷却计一次"
-    },
-    {
-      "id": "143",
-      "title": "针脚值复制粘贴后不刷新显示",
-      "points": [
-        "- 位置：`ui/blueprint/pin/PinView.java`。",
-        "- 针脚复制/粘贴按钮的粘贴分支用 `pin.getValue().sync(copyValue)` 就地改值、不换值对象；`refreshPin()` 自引入值控件缓存后只在值类型或值对象变化时重建，粘贴后输入框/开关仍显示旧值，退出重进任务才看到新值（值已写入并会保存）。",
-        "- 粘贴分支改为调用新增的 `rebuildWidget()`：清空控件缓存后重建值控件，立即显示同步后的值；撤销仍由 `beginValueEdit()`/`commitValueEdit()` 记一条 `PinValueCommand`。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（针脚粘贴属 UI 行为，没有单测覆盖）",
-      "device": "两张「弹出提示」卡：A 的「内容」填 AAA 后点复制，B 的「内容」点粘贴立即显示 AAA（修复前 B 仍为空、退出重进任务后才显示）；复制后同类型针脚图标变粘贴、粘贴后恢复为复制"
-    },
-    {
-      "id": "144",
-      "title": "浮窗提示框按系统栏安全区夹取",
-      "points": [
-        "- 位置：`utils/DisplayUtil.java`（`getSafeArea`/`getSystemBarInsets`）、`utils/FloatPositionMath.java`（由 `ui/blueprint/picker/LogPositionMath.java` 迁入并扩展）、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`test/.../utils/FloatPositionMathTest.java`。",
-        "- `DisplayUtil` 新增安全区工具：API 30+ 用 `getMaximumWindowMetrics()` + `getInsetsIgnoringVisibility(statusBars|displayCutout|navigationBars)`，与 `getRealSize()` 同用整屏基准；API 30 以下回退 `status_bar_height`/`navigation_bar_height` 资源；系统栏边距按当前屏幕尺寸缓存。",
-        "- 对齐点换算迁到 `utils/FloatPositionMath`，新增 `safeBounds`/`clampAnchor`/`clampAnchorX/Y`：锚点 → 提示框左上角 → 夹进安全区 → 反算锚点，纯整数；提示框比安全区还大时贴安全区左/上边界。",
-        "- `ToastFloatView` 在 `OnPreDraw` 等「本次文本」布局完成后再夹取（复用 Toast 时旧宽高不参与计算，尺寸为 0 时下一帧重试），与选择器共用同一函数，夹取确实改变位置时打 debug 日志；`LogPositionPicker` 预览拖动边界从选择器窗口改为安全区，保存坐标与运行时落点一致。",
-        "- 本次只做局部（Toast + 位置选择器）；`FloatWindowHelper.getShowArea()` 的全局夹取不动，其它浮窗位置卡行为不变。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FloatPositionMathTest` 11 项：9 宫格对齐点、左上角↔绝对坐标往返、安全区计算、左/右/上/下越界、超尺寸提示框；原 `LogPositionMathTest` 迁入该文件）",
-      "device": "3 键/手势导航、刘海/挖孔、沉浸式、横屏、分屏下：LOG 提示框与位置选择器预览都不压状态栏/导航栏；选择器把提示框拖到最底，保存后运行任务落点与预览圆圈一致；复用 Toast 先短后长时，长文本完整可见；录制提示等 ToastFloatView 复用入口位置正常；其它浮窗默认位置与拖动保存不变"
-    },
-    {
-      "id": "145",
-      "title": "坐标针脚改为整屏比例保存",
-      "points": [
-        "- 位置：`bean/pin/pin_objects/pin_scale_able/PinPoint.java`、`PinPointMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/normal/LoggerAction.java`、`ui/blueprint/pin/PinView.java`、`ui/blueprint/pin_widget/PinWidget.java`、`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintView.java`、`test/.../PinPointTest.java`、`PinPointMathTest.java`。",
-        "- `PinPoint` 不再继承 `PinScaleAble`，内部由绝对像素 + 短边缩放改为整块屏幕比例：`getValue()` 按当前屏幕宽高解析像素、`setValue()` 反算比例，`getRatio()/setRatio()` 直接读写比例；`LoggerAction` 默认位置改用 `setRatio(0.5f, 0.8f)`，换设备/横竖屏/16:9/平板都由当前屏幕重新解析。",
-        "- 比例不做 [0,1] 夹取：`PointOffsetAction`、`CropImageAction` 偏移等仍可用负数/大于 1；屏幕宽高为 0 时保持原值/返回 (0,0) 防除零；`getValue()` 返回新对象，`sync`、`reset`、`cast`、`equals/hashCode`、JSON 往返按比例实现，删除无调用方的 `getValue(EAnchor)/setValue(EAnchor, Point)`。",
-        "- 旧任务不做迁移：`PinPoint(JsonObject)` 识别旧格式专有的 `screen` 字段后重置为 `(0,0)`，不做「>1 按当前屏幕归一化」的启发式。",
-        "- `PinWidgetPoint` 不再在 init 写回，输入/定位按钮都先 `pinBase.getValue()` 再逐轴写回，`updating` 标志抑制程序化 setText 递归；屏幕尺寸变化（`OnLayoutChange`）与 `BlueprintView.onConfigurationChanged` → `CardLayoutView.refreshPinView()` 两条路径刷新输入框，旋转后只改一轴不会写坏另一轴。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`PinPointTest` 10 项：比例读写、负/大于 1、副本、reset/sync、新旧 JSON、copy/newCopy、equals/hashCode；`PinPointMathTest` 6 项：比例换算、越界、零尺寸、往返误差 ≤1px）",
-      "device": "新 LOG 卡在 20:9、16:9、平板、横屏下默认位置都在当前屏幕约 80% 且不贴底；点位卡点击误差 ≤1px；旋转后输入框刷新，只改 X/Y 一轴另一轴不变；负偏移/超大偏移运算正确；旧 screen 格式点加载后为 (0,0)；复制粘贴、撤销/重做、任务代码 dump/apply、变量里存点、浮窗位置卡（手动执行/贴图/输入面板/列表选择/选择执行）默认值与拖动保存正常；连续编辑点位输入与打开含点卡的耗时无明显上升"
-    },
-    {
-      "id": "146",
-      "title": "浮窗提示框在无保活悬浮窗时 inflate 崩溃",
-      "points": [
-        "- 位置：`ui/custom/float_view/ToastFloatView.java`。",
-        "- 保活悬浮窗不存在时 `ToastFloatView.showToast` 退回应用上下文，而 `float_toast.xml` 的 `MaterialCardView` 要求 Material 主题，构造时 inflate 抛 `InflateException: The style on this component requires your app theme to be Theme.MaterialComponents`。",
-        "- 主题上下文取不到保活悬浮窗时，用 `ContextThemeWrapper(Application, Theme_TouchTool)` 包一层再 inflate；存在保活悬浮窗时仍用其主题上下文，保留 Activity 上的动态颜色。输出日志、任务录制提示等复用入口一并修复。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（该问题只在真机无保活悬浮窗时触发，JVM 单测无法覆盖 inflate 主题）",
-      "device": "无障碍服务已连接但保活悬浮窗未建立（如开机/服务重连后未打开主页）时运行带「输出日志」的任务或打开任务录制，提示框能正常弹出且不再崩溃"
-    },
-    {
-      "id": "147",
-      "title": "WiFi 与蓝牙双向自动连接",
-      "points": [
-        "- 位置：`bean/action/start/NetworkStartAction.java`（指定 WiFi 过滤）、`bean/action/start/BluetoothStartAction.java`（指定设备与仅连接时触发）、`bean/action/system/ConnectWifiAction.java`、`ConnectBluetoothAction.java`。",
-        "- 新增「连接 WiFi」「连接蓝牙设备」两张动作卡：只发起一次连接并在超时内等待结果，成功/超时分别走「执行」与「未达成」；WiFi 卡对已保存网络免密码，新网络需密码与安全类型。",
-        "- 连接能力由 Root 或 Shizuku 通道以 shell 身份完成：蓝牙用 A2DP/HFP 隐藏接口，WiFi 优先按 netId 连接已保存网络，未保存时回退 `cmd wifi connect-network`；设置页需选择 Root 或 Shizuku 超级用户通道。",
-        "- 触发器新增过滤针脚：网络触发器的「指定WiFi」为空时保持原行为，填写后同一段连接只触发一次；蓝牙触发器支持按设备名/MAC 筛选，并可只响应连接事件。",
-        "- 附带可导入任务包 `docs/examples/wifi-bluetooth-auto.tt`：正向/反向各一个任务，SSID 与蓝牙设备用 `WIFI_SSID_HERE`/`BT_DEVICE_HERE` 占位，导入后在卡片上替换即可。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（含 ActionContractTest 的动作注册/构造器校验）；生成的任务包已在真机完成导入，两个任务与连线/占位符正常显示",
-      "device": "启用 Root 或 Shizuku 后连上指定 WiFi 能自动连接已配对的蓝牙音频设备；蓝牙设备连上后能自动连接指定 WiFi；未启用超级用户时两张卡走「未达成」并给出提示"
-    },
-    {
-      "id": "148",
-      "title": "Root 模式下连接 WiFi/蓝牙不再误报 Shizuku",
-      "points": [
-        "- 现象：设置里已选 Root 模式，任务列表仍显示「需要开启并授权 Shizuku」。",
-        "- 根因：`ConnectWifiAction.check()` 与 `ConnectBluetoothAction.check()` 把 `PERMISSION_SUPER_USER` 硬编码为只接受 `1`（Shizuku），`2`（Root）被当成未授权；同时 `RootSuperUser` 没有连接实现，`ISuperUser` 的默认方法仍返回「请启用 Shizuku」。",
-        "- 修复：`RootSuperUser` 新增 `connectBluetooth`/`connectWifi`，通过 `su` 启动 `app_process` 辅助进程，先降权到 shell UID，再用隐藏 Binder 调 `IBluetooth.connectAllEnabledProfiles` 与 `IWifiManager.connect`；未保存的 WiFi 走 `cmd wifi connect-network`。",
-        "- 两张卡的检查改为只拦 `PERMISSION_SUPER_USER == 0`（未启用），错误文案统一为「需要 Root 或 Shizuku 超级用户权限」；删除只在 Shizuku 场景成立的 `check_need_shizuku_error`。",
-        "- 同步审计其余卡：`ExecuteShellAction`、`SystemSettingAction`、`TouchPointAction`、`LogcatStartAction`/`LogcatService` 用 `SuperUser.isValid()` 或「非 0」判断，Root 模式可通过，没有同类误报。"
-      ],
-      "verify": "`app:assembleDebug` 通过；辅助进程已在真机上以 shell 身份执行，蓝牙已配对设备列表和 WiFi 列表读取正常；Root 授权有效时走 `RootSuperUser` 辅助进程",
-      "device": "Root 模式下两张连接卡不再出现 Shizuku 文案；已配对的蓝牙设备可连接，已保存 WiFi 可免密码连接"
-    },
-    {
-      "id": "149",
-      "title": "倒立息屏防误触",
-      "points": [
-        "- 位置：`utils/sensor/InvertDetector.java`（姿态判定）、`service/InvertSleepController.java`（生命周期/亮屏快判/持续监听/熔断/取消浮层）、`service/MainAccessibilityService.java`、`service/receiver/SystemEventReceiver.java`、`ui/setting/InvertSleepDialog.java`、`res/layout/dialog_invert_sleep.xml`、`res/layout/view_invert_sleep_cancel.xml`、两套 `view_setting.xml`。",
-        "- 判据：重力向量归一化后 `u = -ay/|g|`，`u ≥ cosθ` 视为倒立（θ 默认 30°，可选 20°/45°），带 15° 释放滞回与 400ms 基础去抖；平放与横屏时 `ay≈0`，天然不触发。",
-        "- 亮屏快判：`ACTION_SCREEN_ON` 后 400ms 内连续两帧命中立即锁屏；判不出来放行，由持续监听兜底。灭屏立即注销传感器，不使用 wake-up 传感器。",
-        "- 设置页新增「防误触」分组：开关、角度、保持时长（0–3 秒）、上划取消（延迟 2 秒，上划放行）、仅桌面与锁屏生效；设置键登记在 `SettingKeys`/`SettingSaver`，竖屏与横屏布局同步。",
-        "- 防锁死与熔断：本功能息屏后 1.5 秒内再次亮屏视为主动唤醒，放行到姿态恢复；10 秒内触发 3 次暂停 30 秒；来电响铃时不判定。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest 8 项、SettingGuardTest 5 项）；真机确认设置页「防误触」分组与弹窗渲染、开关可打开、亮屏后出现「开始亮屏快判」日志",
-      "device": "倒着拿手机约 1 秒息屏；息屏后仍倒着按电源键，亮屏后立即再次息屏；紧接着再按一次放行；转正后功能恢复"
-    },
-    {
-      "id": "150",
-      "title": "倒立息屏功能卡片",
-      "points": [
-        "- 位置：`bean/action/system/InvertSleepAction.java`（新卡）、`ActionType.INVERT_SLEEP`、`ActionInfo`、`ActionMap`（系统分组）、`task_strings.xml`、`service/InvertSleepController.java`（`refresh` 改为按新参数重建判定）。",
-        "- 卡片针脚：开关（布尔，默认 true）、翻转角度（单选 20°/30°/45°，默认适中）、去抖时长（单选 立即/1/2/3 秒）、仅桌面与锁屏（布尔，默认 true）。",
-        "- 衔接方式：执行时把四个值写入 `SettingSaver` 的同一组设置键，再调 `InvertSleepController.refresh()`；服务在连且亮屏则重建检测器，服务未连只落库、连上后 `attach` 自动生效；卡片与内部设置键同源（设置页入口已由后续条目移除）。",
-        "- 默认沿用原判定：重力向量 `u = -ay/|g| ≥ cosθ`、15° 释放滞回、400ms 基础去抖 + 额外保持、亮屏快判与持续监听逻辑不变。",
-        "- 文案与说明：卡片标题/描述/针脚文案进 `task_strings.xml`，`docs/卡片使用说明.md` 增加该卡条目与真机渲染图 `docs/cards/INVERT_SLEEP.png`，文档站页面已重生成。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（ActionContractTest 覆盖新卡构造器与注册、SettingGuardTest 通过）；真机卡片渲染器生成 INVERT_SLEEP.png，卡片显示 4 个针脚与默认值",
-      "device": "任务里拖入「倒立息屏」并执行后，内部设置键更新；开关置 false 后倒立不再息屏"
-    },
-    {
-      "id": "151",
-      "title": "倒立息屏收敛为功能卡片并补强亮屏复判",
-      "points": [
-        "- 位置：`bean/action/system/InvertSleepAction.java`、`service/InvertSleepController.java`、`SettingKeys`/`SettingSaver`、两套 `view_setting.xml` 与 `ui/setting/SettingView.java`。",
-        "- 设置页移除「防误触」分组（开关、设置弹窗与摘要一并删除，`InvertSleepDialog.java`/`dialog_invert_sleep.xml` 删除），倒立息屏只保留系统分组的功能卡片作为唯一配置入口。",
-        "- 卡片保留四个针脚：开关、翻转角度（20/30/45°）、去抖时长（立即/1/2/3 秒）、仅桌面与锁屏；执行时写入 4 个内部设置键并调用 `InvertSleepController.refresh()`。",
-        "- 移除「连续唤醒放行」与「上划取消」：每次亮屏都执行快判，仍倒立即刻再次锁屏，避免息屏后在口袋中误亮屏；`INVERT_SLEEP_SLIDE_CANCEL` 键、取消浮层与 `view_invert_sleep_cancel.xml` 一并删除。",
-        "- 熔断、场景过滤、来电过滤、基础 400ms 去抖与持续监听判定逻辑保持不变。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest、SettingGuardTest、ActionContractTest）；真机确认设置页不再出现「防误触」、卡片仍在系统分组、连续两次亮屏日志都出现「开始亮屏快判」",
-      "device": "倒立息屏后在口袋/锁屏再次亮屏，仍倒立会再次息屏；把手机转正后正常使用；卡片开关置 false 后不再息屏"
-    },
-    {
-      "id": "152",
-      "title": "倒立息屏随归属任务关闭而停止",
-      "points": [
-        "- 现象：卡片开启倒立息屏后把任务关掉，功能仍继续生效——卡片写的是持久设置，与任务状态没有关联。",
-        "- 修复：卡片开启时把顶层任务 id 写入 `INVERT_SLEEP_OWNER`；`TaskSaver` 保存/删除任务、服务重新挂载时调用 `InvertSleepController.validateOwner()`，归属任务被关闭或删除就把 `INVERT_SLEEP_ENABLED` 置 false 并停止监听。",
-        "- 旧版本没有归属信息（owner 为空）时按同一规则关闭，避免升级后继续残留；下次执行卡片会重新绑定。",
-        "- 卡片执行后的 `refresh` 也会校验归属，在被关闭的任务里手动跑卡片不会让功能常驻。"
-      ],
-      "verify": "`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或删除，停止倒立息屏」，旧状态被清掉",
-      "device": "卡片开启后关闭任务，倒立不再息屏；重新执行卡片恢复；删除任务同样停止"
-    },
-    {
-      "id": "153",
-      "title": "倒立息屏严格绑定任务连线与启用状态",
-      "points": [
-        "- 排查：卡片只有任务执行链一个入口（`refresh` 只由卡片调用），没有直接触发通道；「不连线也生效」是上一次执行写入的持久设置残留——旧校验只看归属任务是否启用，不看卡片是否还在任务里、是否接线、开关是否为真。",
-        "- 修复：`validateOwner()` 增加卡片有效性校验——归属任务里必须存在一张开关为 true、且沿执行输入回溯能挂到启用开始卡的卡片；否则关闭功能并停止监听。",
-        "- 触发点：任务保存/删除、服务重新挂载、卡片执行后的 `refresh`；编辑任务时断开或删除卡片，保存后功能随即失效。",
-        "- 限制：只沿 `ExecuteAction` 回溯，条件/循环等中间动作按已连接处理，避免误关；卡片位于工作子任务里时退化为任务级校验。"
-      ],
-      "verify": "`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或卡片已失效，停止倒立息屏」，说明归属任务里已找不到有效卡片",
-      "device": "卡片接在启用开始卡下并触发一次后功能开启；断开连线/删除卡片/关闭任务并保存后功能关闭；重新接好并触发可再次开启"
-    },
-    {
-      "id": "154",
-      "title": "必要权限自检（设置页手动触发）",
-      "points": [
-        "- 位置：`utils/permission/RequiredPermissionChecker.java`（检测四项必要权限）、`utils/permission/PermissionCheckResult.java`（状态码 + 逐项状态 + 缺失清单）、`ui/setting/PermissionCheckDialog.java`（弹窗与逐项跳转）、`ui/setting/SettingView.java`、两套 `res/layout/view_setting.xml`、`res/values/strings.xml`。",
-        "- 检测范围只有必要权限：无障碍服务、通知（33+ 另查 `POST_NOTIFICATIONS`，任何版本系统关闭通知也算未授予）、悬浮窗（`canDrawOverlays`）、所有文件访问（`Environment.isExternalStorageManager`）；定位/蓝牙/精确定时等非必要权限不检测。",
-        "- 时机与处理：设置页「权限设置」首行「权限自检」手动触发，非阻断——全部授予只弹 Toast；缺项按「标题：用途」列出，点条目跳对应系统授权页（33+ 通知走运行时授权框；悬浮窗优先直达本应用开关页 `MANAGE_APP_OVERLAY_PERMISSION`，该页在部分 ROM 上被声明为需要系统级权限（MIUI 的 `INTERNAL_SYSTEM_WINDOW`），此时借已有 Root/Shizuku 会话以 shell 身份启动，二者都不可用才退回悬浮窗总列表），关掉弹窗可继续使用；入口行说明在进页面/回前台时刷新为「4 项必要权限均已授予」或「缺少 N 项必要权限」。",
-        "- 输出：`PermissionCheckResult` 返回 `CODE_OK`/`CODE_MISSING` 与每项 `STATE_GRANTED`/`STATE_DENIED`；每次手动检测写一条应用日志（如 `code=1 已授予 3/4 缺少：通知权限`）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 PermissionCheckResultTest 5 项：全授予/缺一项/全缺失/单项状态/空清单）",
-      "device": "Redmi 23113RKC6C 真机：缺 3 项时弹窗列出通知/悬浮窗/所有文件访问；点通知弹系统授权框；点悬浮窗经 Root shell 直达 AppDrawOverlaySettingsActivity（普通应用启动被 MIUI 以 INTERNAL_SYSTEM_WINDOW 拒绝，intent 携带本应用包名）；授予通知后回到设置页，行说明由「缺少 3 项」自动变为「缺少 2 项」"
-    },
-    {
-      "id": "155",
-      "title": "移除智能主题（C11）",
-      "points": [
-        "- 位置：删除 `utils/theme/ThemeScheduler.java`、`ui/setting/theme/ThemeSchedulerDialog.java`、`dialog_theme_scheduler.xml`；`SettingView` 去掉入口点击与导入；两套 `view_setting.xml` 删掉「智能主题」行，并把「动态颜色」行改回本组末行圆角；`SystemEventReceiver` 去掉时段闹钟与省电模式广播；`MainAccessibilityService` 去掉服务启停时的取色/重排调用；`SettingKeys`/`SettingSaver` 删除 `THEME_SCHEDULER_STRATEGY`、`THEME_PERIOD_DAY_START`、`THEME_PERIOD_NIGHT_START` 三个键；`res/values/strings.xml` 删除 7 条相关文案。",
-        "- 行为：不再保留任何隐藏开关、回退分支或调度残留；本地的旧 MMKV 字段随之成为孤儿数据，不再被读取或写入。夜间模式与动态颜色仍由「偏好设置」里的独立开关控制。",
-        "- 文档：`AGENTS.md` 删除智能主题注意事项；本条保留在改动清单里作为移除记录。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest 校验设置键登记与两套布局同步）",
-      "device": "设置页「偏好设置」不再出现「智能主题」行，动态颜色开关圆角正常；无障碍服务启停不再排主题闹钟"
-    },
-    {
-      "id": "156",
-      "title": "清理未引用数据与构建残留",
-      "points": [
-        "- 审计范围：资源（strings/colors/dimens/styles/arrays/layout/drawable/menu/navigation/anim/xml/mipmap，带临时探针校验）、Java 类/静态常量/实例字段、`SettingDef` 与 `SettingSaver` 覆盖、依赖 import、MMKV 裸键、清单权限重复项；去注释与字符字面量后复扫，排除只在注释里出现的伪引用。",
-        "- 删除：`ConnectWifiAction` 未引用的 `SECURITY_OPEN`/`SECURITY_WPA3`/`SECURITY_WEP`、`SystemSettingAction.CHANNEL_AUTO`、`TaskerPluginReceiver.ACTION_EDIT`；`AndroidManifest.xml` 里重复声明的 `WRITE_SECURE_SETTINGS`；`app/build.gradle.kts` 的 `registerSlimJar`/`slimRhino` 与 `preBuild.dependsOn(slimRhino)`（产物无任何依赖消费，全量 jar 才是实际打包内容）。",
-        "- 保留：`keystore/`（签名材料，非废弃数据）、`CmdResult.CREATOR`（Parcelable 反射用）、LICENSE 等；审计未发现未引用资源、类、实例字段、设置键或依赖。",
-        "- 同步：README「配置与主题」行改为「配置与权限」并去掉已移除的智能主题；AGENTS 的 Rhino 段落按没有 slim 派生的事实重写。设备上可能残留已移除功能的旧 MMKV 键，仓库内已无读取方，按不保留兼容逻辑的要求未加清理代码。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest/ActionContractTest 覆盖设置键与动作契约）；`docgen --check` 通过",
-      "device": "装机后应用正常启动，设置页、连接 WiFi 卡与 Tasker 入口无异常"
-    },
-    {
-      "id": "157",
-      "title": "精确定时权限跳转直达本应用开关页",
-      "points": [
-        "- 位置：`ui/setting/SettingView.java` 精确定时开关的未授权分支。",
-        "- 现象：`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 不带包名时只打开「闹钟和提醒」的应用列表，用户还要自己找本应用。",
-        "- 修改：intent 补 `package:` 数据后直接落在 `AlarmsAndRemindersAppActivity`（本应用开关页）；应用自身启动即可直达（真机用临时强制分支验证，验证后已还原），不需要 root/Shizuku 兜底，也没有新增回退分支。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过；真机跳转到 `AlarmsAndRemindersAppActivity`",
-      "device": "未授权时点「精确定时」开关，直接打开本应用的「闹钟和提醒」开关页"
-    },
-    {
-      "id": "158",
-      "title": "任务页顶栏入口收敛与空分类提示",
-      "points": [
-        "- 位置：`ui/task/TaskView.java` 顶栏、`ui/task/TaskPageViewAdapter.java` 页容器、`res/layout/view_task.xml` 与 `view_task_page.xml`（含 `layout-land` 同名布局）。",
-        "- 顶栏：「导入任务」与「创建桌面快捷方式」收进搜索框右侧的「更多」菜单（`popup_task_menu.xml`，沿用 `Theme.TouchTool.PopupMenuRow` 样式），搜索框内只保留「清除搜索」。",
-        "- 空分类与搜索无结果时显示提示文案，并给「导入任务」次要按钮；按钮与菜单项都调 `TaskView.importTask()`，走同一条系统文件选择流程。空态由页内适配器的 `AdapterDataObserver` 切换，列表增删自动收起/展开。",
-        "- 文案：`menu_task.xml` 的 `cleanSearch` 标题由误用的 `@string/task_import` 改为新增的「清除搜索」，无障碍朗读与实际动作一致；新增 `task_search_empty`、`task_empty` 两条文案。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
-      "device": "任务页右上角为「更多」，点开有「导入任务」「创建桌面快捷方式」；分类无任务时显示「这个分类还没有任务」+「导入任务」，点击拉起系统文件选择器；搜索无结果时文案为「没找到匹配的任务」；横屏布局同样正常"
-    },
-    {
-      "id": "159",
-      "title": "标签重命名与标签弹窗优化",
-      "points": [
-        "- 入口与布局：标签管理弹窗用 `view_tag_manage_item.xml`，每条标签是「芯片 + 重命名按钮 + 删除按钮」三个独立入口；组间 16dp、组内紧贴，按钮 48dp 热区（6dp inset 保留 36dp 视觉），芯片 `maxWidth=220dp` 且超长省略，删除图标用 `colorError`；`view_tag_list_item.xml` 仍是被任务编辑、搜索历史复用的纯芯片，没有改动。",
-        "- 反馈与无障碍：空名、超过 20 字由 `TagNameUtil` 直接提示；重命名撞上已有标签先弹合并确认；删除确认带「N 个任务正在使用」（后台遍历，含子任务与任务内变量），删除后 toast；没有标签时显示空态提示；弹窗高度改为随内容收缩；两个按钮的 `contentDescription` 拼上标签名，TalkBack 可区分。",
-        "- 数据：`TagSaver.renameTag()` 改写 `TAG_DB` 列表与任务排序键，任务/子任务/任务内变量/全局变量的标签由 `Task.renameInnerTag`、`TaskSaver.renameTasksTag`、`VariableSaver.renameVariablesTag` 后台统一替换；`addTag` 改为去重并返回是否新增，读取 `TAG_DB` 时用 `LinkedHashSet` 清理存量重复项，任务/变量编辑弹窗重名改为勾选已有芯片。",
-        "- 方案文档：`docs/标签管理弹窗优化方案.md`。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
-      "device": "组间距与红桶/长名省略生效；空名提示「标签名不能为空」、重名提示「标签已存在」；重命名撞名弹合并确认；删除确认显示「1 个任务正在使用」；按钮描述为「重命名标签 9999」；任务编辑弹窗输入已有标签名会勾选原芯片且不新增"
-    },
-    {
-      "id": "160",
-      "title": "蓝图绘制与交互移植（点击助手M 分析报告 §9）",
-      "points": [
-        "- 位置：`CardLayoutView`（连线裁剪/缓存、网格批绘制、边缘自动滚动、按下态高亮、焦点脉冲）、`BlueprintGrid`（新）、`BlueprintEdgeScroll`（新）、`pin/PinView`、`card/ActionCard`、`card/DynamicPinsActionAdapter`、`utils/DisplayUtil`。",
-        "- 连线裁剪：原来两端卡片都要 `isNeedDraw()`，两张卡都在屏外时横穿屏幕的连线整条消失；改为「两张卡联合外接框（外扩 8 格）快速排除 + 逐连线 Path 包围盒精确裁剪」，可见区取 `(0,0,w,h)` 逆掉相机临时态平移后的范围，导出截图时 `capturing=true` 关闭裁剪。",
-        "- 连线缓存：`linkGeneration` 全局代际清表换成「两端槽位坐标 + 网格步长」几何版本，Path 与混合色渐变都按版本复用；缓存改两级 map（起始针脚 → 终点针脚）避免每帧拼 key，超 512/256 条时整组淘汰最久未用的起始针脚。",
-        "- 网格：逐条 `drawLine`、循环里改 `strokeWidth` 换成细线/粗线/中心线三组 `float[]` 各一次 `drawLines`；缩放后步长小于 4dp 时按 10 倍降级（最多两级），细线透明度随降级级数渐隐；默认缩放下外观与旧版一致。",
-        "- 拖动边缘自动滚动：原「每个 MOVE 事件固定 20px」换成按帧推进（16ms、48dp 感应带、2~10dp/帧、越靠边越快），停手不动也会持续滚动；拖卡片时按帧把卡片贴回指针，拖针脚/框选时同步刷新落点与选区。",
-        "- 按下态高亮：`ACTION_DOWN` 记下命中的卡片与针脚热区，画在卡片之上、框选虚框之下；抬起/取消/开始拖动即撤。针脚热区计算从 `ActionCard.getLinkAblePinView` 抽成 `getPinHitArea` 共用。",
-        "- 焦点脉冲：`focusCard` 改走相机事务（动画期间只平移画布，不再逐帧重排全部卡片），结束后触发 `ActionCard.startFocusAnim` 的闪烁。",
-        "- 针脚让位：`DynamicPinsActionAdapter` 的针脚列表配 120ms 移动动画（默认 250ms 在高缩放画布上显得迟滞），提交顺序仍回写 `action.getPins()`。",
-        "- 单手快速缩放沿用框架 `ScaleGestureDetector.setQuickScaleEnabled(true)`（双击后按住上下拖），不另写 GestureDetector 抢事件；行内文本编辑（报告 P2-9）按结论不移植。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 BlueprintGridTest 4 项、BlueprintEdgeScrollTest 5 项）；真机打开蓝图、拖动卡片到边缘停手仍持续滚动、按下卡片出现高亮、无崩溃",
-      "device": "平移/缩放时跨屏连线不再消失；0.2 倍缩放下网格线不刷屏；拖动到边缘停手仍持续滚动；针脚让位动画顺滑"
-    },
-    {
-      "id": "161",
-      "title": "针脚连续让位与槽位坐标缓存（点击助手M 移植 P1/P2/P3）",
-      "points": [
-        "- 位置：`card/PinReorderTouchHelper`、`card/PinReorderMath`（新）、`card/DynamicPinsActionAdapter`、`pin/PinView`、`pin/PinSlotGeometry`（新）、`card/ActionCard`、`CardLayoutView`。",
-        "- 连续让位（P1）：拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由 120ms 换位动画补完——换位那一刻该行已经在换位后的格位上，所以不会先跳回原位再滑过去。让位最多只推到九成：拖得飞快时一个事件就能推满一整行，推满会让换位动画无内容可补、平移留在原地。",
-        "- 换位判定：`ItemTouchHelper.Callback.chooseDropTarget` 的默认实现要「整行都被拖过去」才认领目标（`getMoveThreshold` 调小也换不来更早的换位），这里覆写成「拖动方向上的相邻格位」；累计拖动方向按拖动起点的格位坐标算，不能直接取 `dX/dY` 的符号（每换一次位 translation 会反号）。",
-        "- 默认针脚守卫与写回：`PinReorderMath.canMove` 拦下区间里夹着默认针脚的换位；`writeBack` 只把可拖针脚按新顺序写回它们原来的槽位，默认针脚不动，数量对不上就整体放弃并还原行序（引用比较，`Pin` 没有值语义）。",
-        "- 让位收尾：手指退回、换目标或取消拖动时让位行在 120ms 内落回原位；刚换过位的那一行位移必须留给 `DefaultItemAnimator` 当动画起点，提前清零会让它先跳回原格位再滑过去。",
-        "- 槽位缓存（P2）：`PinView` 缓存「未乘缩放、相对卡片左上角」的槽位基准坐标，绘制时只做「基准 × 缩放 + 卡片位置」，不再每条连线每帧沿父链回溯 `getX`；失效点是 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载、让位/落回位移，`USE_SLOT_CACHE` 置 false 可回旧路径。",
-        "- 每帧分配与颜色（P3）：框选/选中虚线的 `DashPathEffect`+`ComposePathEffect` 与区域 `RectF` 改成字段复用、按网格步长重建；绘制路径里的 `colorPrimaryVariant`/`colorPrimaryInverse` 改为构造时解析一次（主题变化随 View 重建）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（190 项，新增 PinReorderMathTest 7 项、PinSlotGeometryTest 4 项）；模拟器上拖动动态针脚可连续让位并换位、跨默认针脚不换位、撤销/重做各一步、松手不残留位移、两卡连线在移卡与展开收起后端点仍贴槽，无崩溃",
-      "device": "真机确认让位跟手无闪烁（与 APK 录屏对比）；0.2x/2x 缩放下拖动针脚让位方向与行高正确；横竖两向针脚列表都要试；gfxinfo 性能基线需真机取 3 次中位（模拟器数据被注入与软件渲染干扰）"
-    },
-    {
-      "id": "162",
-      "title": "修复蓝图滑动时卡片不渲染与连线消失",
-      "points": [
-        "- 位置：`CardLayoutView`（`isLinkNearViewport` 改用新增的 `getCardDrawnArea`、`dispatchDraw` 新增 `revealCardsInViewport`）。",
-        "- 连线消失：`isLinkNearViewport` 原来拿 `action.pos` 的内容坐标与视口比较，而视口用的是「子 View 摆放坐标」（内容 + 已提交偏移）。画布平移过之后两者差一个 offset：卡片在负内容坐标（如 -29,51 与 -41,102）时它们之间的连线被判成「离视口很远」整条剪掉，同屏的第一段连线因为起点卡的内容坐标恰好落在视口里而照常显示。改为按卡片实际摆放位置（`card.getX()/getY()` + 缩放后的宽高）比较。",
-        "- 卡片不渲染：平移手势期间子 View 不重排、可见性只在松手时统一重算，被平移带进可见区的卡仍是 `needDraw=false`（空显示列表），画面就只剩连线、松手才恢复。改为在 `dispatchDraw` 里按当前平移量把进入可见区的隐藏卡重新点亮；离开可见区不在临时态里做（出界卡由父容器裁剪，收尾统一重算）。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（192 项）；模拟器验证：卡片内容坐标 ≈3350、画布偏移 ≈-3000（旧逻辑必剪）时连线正常显示，慢速平移中途截图卡片随平移进入可见区即渲染；真机已装包，打开原任务复跑待确认",
-      "device": "真机复跑原任务：①两段执行连线都在；②左右滑动过程中卡片与连线同步显示、不再只剩连线；③松手后无残留位移与阴影"
-    },
-    {
-      "id": "163",
-      "title": "蓝图拖动卡片跟手优化（连续位移 + 最近格心落位）",
-      "points": [
-        "- 位置：`CardLayoutView`（`moveSelectedCardsByPointer`、`updateCardPos` 增余量参数、新增 `settleCardDragOffset`、`getActionCard`）。",
-        "- 不跟手的三个来源：①数据位置按整格推进、累计满一格才刷新视图，卡片在原地等满一格再跳一格（高密度屏一格 ≈42px）；②起拖门槛用的是「一格」而不是触摸 slop，按下后要走满一格才动；③起步那段位移会一次性补跳给卡片，松手又按截断落位，观感是「跳一下再被拉回」。",
-        "- 改法：数据位置仍只写整格（撤销与落盘不变），视觉位置额外叠加「不足一格的余量 × 缩放」，卡片从此贴着指尖连续移动；起拖门槛改用系统触摸 slop，并在真正进入拖动时重置基准（起步不补那段 slop，不跳）；松手按四舍五入落到最近格心，`settleCardDragOffset` 把余量归零；边缘滚动期间的全量刷新（`updateCardsPos`）会保留拖动中的余量，不再把卡片抹回格心。",
-        "- 顺带：`getActionCard` 改成按子 View 反向顺序（绘制顺序即 z 序）直接命中，去掉每个触摸事件都新建列表再按 `indexOfChild` 排序（`indexOfChild` 本身 O(N)，整体 O(N²logN)），卡片多时拽线/点选不再每事件掉帧。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（192 项）；模拟器实测：指针走 40px→卡片位移 30px、走 68px→51px（= 位移 × 0.75 缩放，1:1 连续），松手 2.86 格按四舍五入落到 3 格（数据坐标同步为 6,11）；真机已装包待手感确认",
-      "device": "真机拖卡手感（贴手、无跳动）、多选拖动、边缘滚动拖动、0.2x/2x 缩放下拖动；落点是否总在最近格心；拖动中连线端点是否同步跟随"
-    },
-    {
-      "id": "164",
-      "title": "获取控件信息卡显示类型下拉多选",
-      "points": [
-        "- 位置：新增 `bean/pin/pin_objects/pin_list/PinMultiSelectDropdown`（值类型，子类型 `MULTI_SELECT_DROPDOWN`）、`ui/blueprint/pin_widget/PinWidgetMultiSelectDropdown` 与 `PinWidgetMultiSelectDropdownAdapter`、`pin_widget_multi_select_dropdown.xml` / `popup_pin_multi_select_dropdown{,_item}.xml`；`PinInfo`、`PinSubType`、`GsonUtil` 注册新针脚类型；`GetNodeInfoAction` 新增「显示类型」针脚与输出过滤。",
-        "- 交互：字段显示已选类型标题（未选显示「全部」），点开锚定在字段下方的面板；面板带搜索框、可勾选、底部「清空」，勾选即时回写并回显在卡片上，不弹大对话框。选项只列本卡有对应输出的针脚类型（文本、控件身份、整数、条件、区域），没有输出的类型不出现，取「全部」时不过滤。",
-        "- 过滤：选中类型后，输出针脚按 `PinInfo` 的 Type+SubType 精确显隐；已连线的针脚始终显示，避免连线端点被藏掉。选中类型的扩展属性（原本 `hide`、半展开隐藏）临时改为显示，取消选择恢复原 `hide`，不破坏原「眼睛」三态。",
-        "- 存档：沿用 `PinMultiSelect` 的 values JSON 数组，元素为 `TYPE|SUBTYPE` 字符串；旧任务加载后字段为空、行为与改动前一致。新针脚插在「控件」针脚之后，与旧任务后续同类针脚不冲突，`reAddPins` 按值类型顺序恢复。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（197 项，新增 GetNodeInfoShowTypeTest 5 项，覆盖类型键、过滤、copy 与 Gson 往返）；模拟器（Android 14）实测：下拉面板展开、搜索无结果、清空、单选/多选后卡片只显示所选类型输出，均正常",
-      "device": "模拟器验证已覆盖字段回显、搜索、清空、单/多选过滤与撤销；真机仅需复核下拉面板在不同缩放下的位置与软键盘避让"
-    },
-    {
-      "id": "165",
-      "title": "修复添加自定义卡片时 PinReorderTouchHelper 强转崩溃",
-      "points": [
-        "- 现象：添加「自定义开始/结束」「输入配置」「动态参数」「新建列表」等使用 `CustomActionCardAdapter` / `CreateListActionAdapter` 的卡片时，`CardFactory` 构造卡片抛 `RuntimeException`，根因是 `PinReorderTouchHelper` 构造函数把适配器强转 `DynamicPinsActionAdapter`，抛 `ClassCastException`。",
-        "- 改法：构造函数按 `instanceof DynamicPinsActionAdapter` 判断，只有动态针脚列表保留连续让位能力；其它适配器退化为 `DragViewHolderHelper` 的普通拖动——`chooseDropTarget` 回默认实现、`onChildDraw` 不推让位，`onSelectedChanged` 只记录 `beginPinReorder/commitPinReorder` 撤销边界。",
-        "- 影响：动态针脚列表的连续让位逻辑不变；自定义卡片、输入配置、动态参数、列表/字典卡恢复可添加、可长按拖动排序。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（198 项，新增 PinReorderTouchHelperTest 1 项）；模拟器（Android 14）添加自定义开始卡片不再崩溃，卡片与针脚控件正常创建",
-      "device": "真机仅需复核自定义卡片/输入配置/动态参数/列表卡的长按拖动排序"
-    },
-    {
-      "id": "166",
-      "title": "蓝图加载对齐 APK：任务差分保存 + 导入预检",
-      "points": [
-        "- 位置：`TaskSave` 新增 `savedJson`，`setTask` 改为返回「是否变化」（`GsonUtil.toJson` 后与上次落盘 JSON 比对，首次懒取 `MMKV.decodeString`）；`TaskSaver.saveTask` 只在变化时回调 `onUpdate` 并重排 9 类触发器与 `InvertSleepController.validateOwner()`，新任务仍走 `onCreate`；`removeTask` 对解析失败的任务也清存档与日志；新增 `TaskImportChecker`、`ImportTaskDialog` 预检弹窗与 7 条 `task_import_problem_*` 文案。",
-        "- 行为：保存内容与上次一致时跳过写盘、不通知、不重建触发器（对齐 APK `wm1.e` + `an1.q`）；导入前把原始 JSON 与解析结果对照，提示未知动作类型/读不出来的动作/整任务读不出来/连线指向不存在的卡，点「导入」仍继续原有导入流程。",
-        "- 差异：加载仍在后台线程（APK 在主线程 `onCreateView` 同步解析）；任务缺失给 Toast 并返回（APK 抛 `IllegalArgumentException`）；保留本仓库的加密任务包与任务代码能力；导入预检与 APK 一样不校验变量。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（222 项，新增 TaskImportCheckerTest 3 项）；模拟器（Android 14，emulator-5554）安装验证：含未知动作类型的 `.tt` 以 VIEW 打开会弹「导入检查」（未知类型 1 张、动作读不出 1 个，点「导入」可继续进入导入框）；打开/返回任务后 `files/mmkv/TASK_DB` 修改时间不变（差分保存跳过写盘），拖动卡片后再返回修改时间更新（内容变化才写）",
-      "device": "真机仅需复核导入预检文案与实际丢卡一致、差分保存后重启应用任务仍能正常加载"
-    },
-    {
-      "id": "167",
-      "title": "蓝图加载与卡片/连线性能优化（视口窗口 + 批量挂载 + 内容坐标连线）",
-      "points": [
-        "- 位置：`CardLayoutView`（视口窗口/批量挂载/检查与命中）、`CardLoader`（首批即就绪 + 后台填满 + O(N) 排序）、`LinkScene`/`LinkGeometry`/`BlueprintWindow`（新增）、`CardLayoutHelper`（可复用 Path）、`pin/PinView` 与 `card/ActionCard`（懒建值控件、热区缓存）、`utils/DisplayUtil`（主题色缓存）。",
-        "- 行为：超过 80 张卡的任务只物化「视口内全部 + 视口外至多一档预取」的卡片，首批非空立即就绪（搜索定位/日志跳转不再等全量），其余按帧预算在后台填；卡片批量入树只触发一次 requestLayout；连线路径改用内容坐标（网格 × 网格 + 槽位基准，不乘缩放），平移/缩放不再重建 Path，按颜色合并后一次 drawPath；命中检测只在按下时遍历卡片，针脚热区随槽位缓存失效。",
-        "- 约束：视口内的卡一张都不回收（缩得很小时可见卡可以很多），视口外预取以 `BlueprintWindow.MAX_LIMIT` 为上限；懒建的值控件在卡片进入可见区（预取环内）补建，卡片尺寸不跳变；导出截图/整图操作在 UI 线程先物化全部卡片并定稿连线列表，收尾按视口窗口回收。"
-      ],
-      "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（235 项，新增 BlueprintWindowTest 4 项、LinkGeometryTest 5 项与 PinSlotGeometryTest 内容坐标 1 项）；模拟器（Android 14，emulator-5554，debug）压测-1000 任务：`BlueprintPerf load` 由 63.9s/120 张降到 633ms 首批、视口窗口填满 30s/115 张（该任务 20 列 6 格步长的密集图，可见卡就有 115 张）；600ms 级连续平移的 `gfxinfo` 由 50th 1650ms 降到 125ms、95th 200ms；卡片增删与撤销/重做、连线绘制、平移预取均正常",
-      "device": "真机 release 需按报告 §8 复测首屏/帧时间/内存；P1-2（针脚行自绘）、P1-3（ViewPool）、P1-4/P1-5（任务摘要与异步保存）、P2（Canvas LOD）未实现"
-    },
-    {
-      "id": "168",
-      "title": "蓝图千卡优化（P1-2~P2）：任务摘要与异步保存、复用池与尺寸缓存、自绘图标按钮、Canvas LOD",
-      "points": [
-        "数据层：新增 `TaskSummary`/`TaskSummarySaver`（MMKV `TASK_SUMMARY_DB`，`__schema`=2）存标题/描述/标签/创建时间/根动作数/根动作类型集合/根开始动作启用态/搜索文本；触发器重排（`getTasks(Class)`/`getOrderTasks(Class)`）、标签、搜索、列表取 id 都先读摘要，只有摘要判定含该类动作的任务才解析，`resetAllMonitor` 只遍历四类监控触发器的任务；摘要缺失的老数据由后台解析存档 **JSON 树**（不构造 Task/Action）补齐，结构变化时升 `VERSION` 整体重建。`TaskSave.getOriginTask` 按上次落盘 JSON 串缓存解析结果，触发器重建一次保存多次取 origin 只解析一次。",
-        "保存：`TaskSaver.saveTask` 只在内存里换新任务对象（`setTaskInMemory`），序列化/差分/`MMKV.encode` 全在单线程 `task-save` 执行器里做，完成回主线程回调列表与触发器；按「开始动作 JSON 摘要」的触发器签名决定是否重建 9 类触发器，有变化时在保存线程先预热 origin；删除任务后在途保存因 `saves.get(id) != save` 作废。",
-        "列表：`TaskSaver.getTaskIds(tag)` 用摘要+中文排序+自定义顺序给出有序 id，列表按「摘要动作数从少到多」解析，每解析完一条 `insert(tag, task, ids)` 插到最终位置——上千张卡的大任务最后补，首屏不等它。",
-        "卡片：窗口回收的卡片进 `cardPool`（访问序 `LinkedHashMap`，上限 16，只复用同一 Action 对象），`obtainCard` 先取池；`CardMeasureCache` 两级键（内容指纹 + 动作 id）缓存尺寸，命中且尺寸未变直接 `setMeasuredDimension`，新卡按缓存尺寸一次 `EXACTLY` 测量；卡片工具条与针脚行的 14 个 MaterialButton 换成自绘 `BlueprintIconButton`（`setIconResource`/`setChecked` 兼容，选中态走 `state_activated` + `@color/blueprint_*`，描边/填充/水波纹自绘）。",
-        "P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 LOD——已物化卡片全部回收，`dispatchDraw` 用批量 Path 画代理卡（圆角矩形 + 针脚点 + 近似连线，标题在缩放 ≥0.4 时画），点一下代理卡 `materializeLodCardAt` 只物化那一张；可见卡 ≤150 且缩放 ≥0.3 时自动退出恢复真实卡片；`prepareTaskCapture` 先退出 LOD 再全量物化，避免导出空图。"
-      ],
-      "verify": "`app:assembleDebug` 与 `testDebugUnitTest` 通过（新增 `TaskSummaryTest` 6 项、`CardMeasureCacheTest` 4 项）；模拟器（Android 14，emulator-5554，debug）压测-1000：冷启动由 12.3s + 无障碍服务 ANR 降到 5.3s 首帧且无 ANR（服务连接不再解析无触发器的大任务，仅列表解析 1 次）；生成 1000 卡任务的保存在后台串行化 2641ms，主线程零 `Choreographer` 跳帧（改前 1401 跳帧/23.4s 冻结），开关任务状态改后重启仍保持；DELAY 卡单卡创建 100~130ms → <30ms，视口 115 卡填充 25.5s → 17~18s；0.31 缩放（375 张可见）LOD 平移无 `Choreographer` 跳帧告警，点代理卡物化 1 张，`lod off` 后恢复真实卡片；卡片工具条/针脚按钮图标、锁定态、水波纹与卡片值控件均正常显示",
-      "device": "真机 release 需按报告 §8 复测首屏/帧时间/内存；LOD 为近似绘制（尺寸取实测缓存，缺缓存按网格估算），框选/拖卡需在真实卡片下操作；退出 LOD 瞬间要物化 ≤150 张卡（模拟器约 5~10s）"
-    },
-    {
-      "id": "169",
-      "title": "虚拟屏能力移植与优化方案 v3 全量落地（P0/P1/P2）",
-      "points": [
-        "- 新增纯 Java 显示核心：`DisplayProfile`（A1 建屏参数）、`DisplayCommand`（E3 按屏命令白名单）、`DisplayLease` + `DisplaySessionPool`（G1/A2 屏池与上限）、`DisplayKeepAlivePolicy`（A3 生命周期）、`DisplayRotation`（A5 方向锁定）、`WindowDumpParser`（C3 FLAG_SECURE）、`InjectResult`（B1 注入通道统计）与 `WindowedDisplaySession`（A6 窗口化）。",
-        "- `DisplayFlags` 增加兼容/默认/独占三档预设与「保留屏」标志；AIDL 从 22 起新增 `createDisplayEx/getDisplayFlags/getDisplayImePolicy/runCommandOnDisplay/setDisplayRotation`，Root 与 Shizuku 双端实现，Shizuku 侧补 `checkCaller()`（E2）。",
-        "- `DisplaySession`：消费者引用计数（无消费者不拷贝整帧）、零拷贝读、DPI-only resize 修复、profile 优先的 `syncGeometry`、黑屏/拒绝副屏探测、IME 结果回传、JPEG 参数编码。",
-        "- `TaskRunnable`：屏池租借 + 失败原因分级 + 注入通道聚合日志 + 主屏占用超时/继续/自动挪回 + 挂机保活 + 方向锁定 + 黑屏探测 + 录制；`Task`/`TaskCode` 增加任务级建屏参数与生命周期字段。",
-        "- 设置页新增建屏参数/保活/并发上限/flags 预设/主屏接管/挂机保活/预览穿透/录制/窗口化入口；任务菜单新增建屏参数与屏生命周期；运行悬浮窗新增所在屏与失败原因角标。",
-        "- 新增卡「移动应用到屏幕」（D2）与「应用流转」（F1）；「等待屏幕变化」增加 ROI/dHash/阈值；输入/粘贴卡在 IME 不可用时降级为节点 setText 或剪贴板注入。",
-        "- 测试：新增 L1 单测 DisplayProfile/DisplayCommand/DisplayLease/DisplayPolicy/DisplayRotation/WindowDumpParser/WindowedInputMapper/DisplayRouting 与夹具 FakeDisplayService，扩展 DisplayFlags/TaskDumpParser/FrameMath；新增真机契约 DisplayContractTest。",
-        "- 文档：卡片说明同步两张新卡与等待屏幕变化针脚；虚拟屏更新日志补充 v3 落地清单与剩余限制。"
-      ],
-      "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（274+ 用例）；新增/扩展的 JVM 单测覆盖 A1/A3/A4/B1/C2/D2/D3/E3/G1/G2；真机契约测试在无特权通道时 Assume 跳过。",
-      "device": "真机自检按《虚拟屏能力移植与优化方案》§6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。"
-    },
-    {
-      "id": "170",
-      "title": "蓝图拖卡「不跟手」修复（跟手速率按屏幕格距折算）",
-      "points": [
-        "- 位置：`CardLayoutView`（`moveSelectedCardsByPointer`、`updateCardPos`、`getCardArea`）、新增 `ui/blueprint/card/CardDragMath`（含 `Tracker`）、`ActionCard.dragRest`、`PinView.getSlotPosInContent`。",
-        "- 不跟手的原因：整格位移按未缩放的**内容网格**（`gridSize`）折算，不足一格的余量又乘了一次缩放，两处错合成「卡片位移 = 指针位移 × 缩放」——默认缩放 0.75 时卡片只走指尖的四分之三，越拖越落在后面，松手停在离指尖四分之一的地方。",
-        "- 改法：整格与余量一律按**屏幕格距**（内容网格 × 缩放）折算，`CardDragMath.Tracker.update(targetX, targetY, gridSize, scale)` 保证恒有「整格位移 × 屏幕格距 + 余量 = 指针位移」；指针坐标与卡片位置同一坐标系，起拖时 `dragTracker.start()` 对齐基准，起步那段 slop 仍不补给卡片。",
-        "- 顺带：余量换算成内容坐标写进 `ActionCard.dragRest`，`PinView.getSlotPosInContent`（连线端点）与 `getCardArea`（选中虚框/框选）都叠加它，拖动时卡片、连线、虚框一起连续走，不再「卡片在走、连线钉在格上」；锁定的卡既不写数据也不叠余量。"
-      ],
-      "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项；新增 `CardDragMathTest` 覆盖 0.2~2 倍缩放下 1:1 跟手、来回拖动无漂移、余量不超半格、非法格距不除零）。真机 Redmi K70（dae279cb，默认缩放 0.75、屏幕格距 31.5px）逐事件实测：指尖从拖起点走 205px 卡片同步 205px（旧实现为 154px），松手 409.5px 处按四舍五入落到 7 格（220.5px）。",
-      "device": "真机拖卡手感（0.2x/0.75x/2x 缩放）、多选拖动、拖动中连线端点与选中虚框是否贴住卡片、边缘滚动拖动、松手是否总落最近格心。"
-    },
-    {
-      "id": "171",
-      "title": "蓝图选中虚框线宽随任务变化修复（共用画笔的线宽要显式给）",
-      "points": [
-        "- 位置：`CardLayoutView.dispatchDraw`（选中/框选虚框、拖动中的临时连线）、`LinkScene.draw`。",
-        "- 原因：`linkPaint` 是画布共用的描边画笔，虚框与临时线直接沿用它当时的线宽——有连线时 `LinkScene` 画完停在「内容网格/4」，而一条连线都没有的任务里 `LinkScene` 提前返回、线宽留在 Paint 默认的 0（发丝线），于是同一份代码在不同任务里画出来一会儿粗一会儿细。",
-        "- 改法：在屏幕坐标里画的两处各自显式 `setStrokeWidth(scaledGrid / 4f)`（与缩放、与连线粗细一致），不再依赖画笔残留状态；`LinkScene` 提前返回时也把线宽还原成「内容网格/4」，不把 0 留给后续绘制。"
-      ],
-      "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项）。真机 Redmi K70 实测（同一缩放：虚线周期 63px、屏格 31.5px）：有连线任务与无连线任务的虚框线宽都是 8~9px（= 屏格/4）；修复前无连线任务的线宽/半周期 = 0.05（1px 发丝线），有连线任务为 0.30。",
-      "device": "0.2x/2x 缩放下虚框线宽是否仍与网格同步、任意任务（有/无连线）虚框是否一致、长按空白框选与拖动针脚时的临时线粗细。"
-    }
-  ]
+ "entries": [
+  {
+   "id": "113",
+   "title": "任务生命周期事件与订阅迁移（AutoJs6 移植补强 G4）",
+   "points": [
+    "- 位置：`service/TaskRunnable.java`（`getRunId`/`finishOnce`）、`service/MainAccessibilityService.java`（`runTask`）、`bean/action/network/WebSocketConnectAction.java`、`ui/MainActivity.java`、`utils/event/EventBus.java`。",
+    "- `EVENT_TASK_STARTED(taskId, runId)` 在任务提交成功后发射；`EVENT_TASK_FINISHED(taskId, runId, interrupted)` 在 `finishOnce` 末尾发射（正常跑完与被停止各一次，事件里不带 `TaskRunnable` 强引用）。",
+    "- `WebSocketConnectAction` 改为订阅 `FINISHED` 按 `runId` 过滤释放连接（删掉手工 `runnable.addListener`），命中后自摘除监听器；`MainActivity` 订阅 `EVENT_ACCESSIBILITY_DISCONNECTED` 置「待重绑」标记，`onResume` 按标记（保留当场检查兜底）重绑。"
+   ],
+   "verify": "`app:assembleDebug` 通过；TaskLifecycleEventTest 覆盖事件参数形态、按 runId 订阅释放、顺序与无订阅快路径（该文件现共 5 项，另 1 项见 114）",
+   "device": "停任务后 WebSocketUtil 连接数归零；无障碍断开重连后自动重绑"
+  },
+  {
+   "id": "114",
+   "title": "传感器事件上总线（AutoJs6 移植补强 G6）",
+   "points": [
+    "- 位置：`utils/sensor/SensorWaitManager.java`（`Waiter` 增加 `typeIndex`，命中时 `EventBus.emit(EVENT_SENSOR_CHANGED, typeIndex, values, accuracy)`）。",
+    "- 等待器自身保留直接置位快路径，总线供其它订阅者复用；同一传感器多个等待者各自收到事件并按自己的谓词过滤。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`TaskLifecycleEventTest.sensorEventsReachAllSubscribersWithOwnPredicates` 与无订阅者 emit 基准（<100µs/次，宽松断言）通过",
+   "device": "摇一摇/光照变化触发、任务停止后无监听残留"
+  },
+  {
+   "id": "115",
+   "title": "金字塔层数档位（AutoJs6 移植补强 G9）",
+   "points": [
+    "- 位置：`bean/action/image/FindImageAction.java`、`FindImagesAction.java`、`utils/ImageMatchUtil.java`（`resolvePyramidLevel`）、`task_strings.xml`。",
+    "- 两张找图卡在「金字塔加速」之后追加「金字塔层数」整数针脚（0–4，默认 0）：层数 0 且开关为真按自动 4 层，显式 1–4 直接按层数走，越界收敛到 0–4；`DisplayUtil` 的 `maxLevel` 透传，native 不改。",
+    "- 兼容：新针脚追加在末尾（该卡最后一个 `PinInteger`），旧任务针脚值按序恢复不受影响。"
+   ],
+   "verify": "`app:assembleDebug` 通过；PyramidLevelResolveTest 5 项通过",
+   "device": "小模板（<40px）各层命中率与耗时、坐标像素级"
+  },
+  {
+   "id": "116",
+   "title": "大响应自动落盘（AutoJs6 移植补强 G1）",
+   "points": [
+    "- 位置：`utils/HttpUtil.java`（`requestWithAutoSave`/`streamToFile`/`savedResponse`，`HttpResponse` 增加 `savedFilePath`）、`bean/action/network/HttpRequestAction.java`。",
+    "- 未填「保存响应到文件」且响应超过 1MB 时自动流式落盘到缓存目录（`cacheDir/document`，文件名 `http_download_<时间戳>`）：先看 `Content-Length`，声明超阈值直接流式写；未声明边读边计数、超阈值把已读部分与剩余续写。",
+    "- 「已保存文件」输出落盘路径，`响应体` 写「已保存到 …（N 字节）」摘要；普通 JSON 仍走文本分支，超时/SSL/重定向逻辑不变。"
+   ],
+   "verify": "`app:assembleDebug` 通过（网络行为需真机）",
+   "device": "10MB 响应不 OOM 且文件与服务器一致；普通 JSON 仍回文本"
+  },
+  {
+   "id": "117",
+   "title": "真机实例化契约测试（AutoJs6 移植补强 G13）",
+   "points": [
+    "- 位置：`app/src/androidTest/java/top/bogey/touch_tool/bean/action/ActionInfoContractTest.java`、`app/build.gradle.kts`（`testInstrumentationRunner` + `androidx.test:runner/ext:junit`）、`gradle/libs.versions.toml`。",
+    "- 遍历 `ActionType.values()`：断言 `ActionInfo.getActionInfo(type)` 非空、实例类与注册类一致、卡片类非空、标题可取到；再做一次 JSON 往返（toJson → `(JsonObject)` 构造器重建，针脚数一致）；豁免表与 JVM 测试一致（`INNER_START` + 三个变量动作）。",
+    "- 执行方式：真机在线时 `:app:connectedDebugAndroidTest`；test 依赖只进 androidTest 源集，不影响 APK 运行时。首次真机跑通即抓到三个变量动作的豁免缺失（无参构造由父动作带参创建，真机实例化会失败），豁免表对齐后全部通过。"
+   ],
+   "verify": "`app:assembleDebug` 通过；真机 connectedDebugAndroidTest 2 项通过（Redmi K70）",
+   "device": "真机上每个可拖入动作都能经 ActionInfo 实例化；故意删一个注册字段时测试失败"
+  },
+  {
+   "id": "118",
+   "title": "文档模板生成 --generate（AutoJs6 移植补强 G5）",
+   "points": [
+    "- 位置：`tools/docs/docgen.py`、`tools/docs/doc_data.json`、`tools/docs/templates/changes.md.tpl`、根 `build.gradle.kts`（`generateDocs`）。",
+    "- `CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `doc_data.json` + `string.Template` 渲染生成；`--generate` 重新生成整份文档（旧条目原样作为归档段），`--check` 增「生成结果与工作区文件逐字节一致」，数据缺字段/重复 id 报错并指行号；结构 lint 与 SHA-256 基线保留。",
+    "- 本轮起的条目（113+）全部进数据文件。"
+   ],
+   "verify": "`python tools/docs/docgen.py --check` 通过（含生成一致性）"
+  },
+  {
+   "id": "119",
+   "title": "组合条件「条件列表」针脚（AutoJs6 移植补强 G7）",
+   "points": [
+    "- 位置：`bean/pin/pin_objects/pin_list/PinNodeFilterList.java`、`ui/blueprint/pin_widget/PinWidgetNodeFilterList.java`、`ui/blueprint/selecter/multi_select/NodeFilterListDialog.java`、`dialog_node_filter_list{,_item}.xml`、`utils/tree/NodeFilters.java`（`fromType`/`fromList`/`parseRectParams`）、`FindNodeAction.java`、`PinSubType`/`PinInfo`/`GsonUtil`。",
+    "- `PinNodeFilterList extends PinList`（元素 `PinMap(PinString, PinString)`：类型 + 参数），新 `PinSubType.NODE_FILTER` 与 `PinInfo` 注册、`PinWidget` 精确类型构造器齐备；`GsonUtil` 按 `PinMultiSelect` 同款模式补注册（子类不继承父类 serializer，不注册会被当裸数组序列化）。",
+    "- 条件类型 14 种：text/desc/id/class 正则、area「左,上,右,下」与 9 个状态标志；`NodeFilters.fromList` 与固定针脚构造的过滤器 AND 合并；列表为空/非法类型不生效。",
+    "- 兼容：新针脚追加在 `reAddPins` 末尾，老任务默认空列表；NodePicker 与组合针脚之间没有既有预填链路，未强行接入。"
+   ],
+   "verify": "`app:assembleDebug` 通过；NodeFiltersFromTypeTest 9 项通过",
+   "device": "列表条件与等价固定针脚命中结果一致；对话框观感；正则文本 + 可点击 + 区域组合"
+  },
+  {
+   "id": "120",
+   "title": "事件驱动等待（AutoJs6 移植补强 G8）",
+   "points": [
+    "- 位置：`utils/tree/EventThrottle.java`、`utils/tree/EventWaiter.java`、`service/MainAccessibilityService.java`（`handleAccessibilityEvent` 节流后发射 `EVENT_A11Y_EVENT`）、`bean/action/logic/WaitNodeAction.java`。",
+    "- `onAccessibilityEvent` 按事件类型分桶节流（100ms，窗口内容变化最多 10 次/秒）后上总线；`EventWaiter` 有界信箱 256（溢出丢最旧）、回调线程只入队，谓词在独立单线程执行并带剩余时间上限，事件静默按 `interval` 兜底采样一次，超时/中断即时退出、`close()` 注销订阅。",
+    "- `WaitNodeAction` 三种模式全部改事件驱动：「稳定」继续用内容指纹但由事件触发采样；任务被停止仍直接返回不写结果（与旧轮询版一致）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；EventThrottleTest/EventWaiterTest 共 9 项通过",
+   "device": "弹窗出现后 <200ms 继续执行；无事件页面仍兜底；停止立即中断"
+  },
+  {
+   "id": "121",
+   "title": "MCP tools/call 结果回传（AutoJs6 移植补强 G11）",
+   "points": [
+    "- 位置：`service/McpEndpoint.java`、`utils/mcp/McpToolRegistry.java`、`service/TaskRunnable.java`（`isStopped`）。",
+    "- `arguments` 增加可选 `waitMs`（0–30000，默认 0）与 `resultVariable`（变量名或 id），坏参数在任务启动前返回 -32602；`waitMs > 0` 时主线程 `runTask` 拿 runnable，HTTP 线程 `getDoneOrStopped().get(waitMs)`，结束后从 `VariableSaver` 按 id/名字读变量作为 `structuredContent` 回传；超时回「仍在运行」（isError:false），被停止回「已停止」。",
+    "- `tools/list` 的入参 schema 同步声明 `waitMs`/`resultVariable`。"
+   ],
+   "verify": "`app:assembleDebug` 通过；McpEndpointTest 9 项通过",
+   "device": "Claude Desktop 等客户端调用带等待的工具拿到变量结果"
+  },
+  {
+   "id": "122",
+   "title": "设置声明表元数据（AutoJs6 移植补强 G12）",
+   "points": [
+    "- 位置：`bean/save/setting/SettingDef.java`（新）、`SettingKeys.java`、`SettingSave.java`、`SettingSaver.java`、`special/` 7 个类、`app/src/test/.../SettingGuardTest.java`。",
+    "- `SettingDef<T>`（key、中文分类、默认值、`@StringRes` 标题、可选校验器）成为默认值单一事实源：64 个键全部转 def，`SettingSaver` 全部改 `new SettingSave<>(def)` / special 类增加 def 构造器，键名与 MMKV 落盘键全部不变。",
+    "- 守卫测试新增「def 完整可反射（key=字段名、分类非空、默认值非空）」与「SettingSaver 与 def 一一对应、构造不带第二参数」；为保证 `SettingKeys` 静态初始化里的 `Point` 默认值可在 JVM 反射，单测开启 `isReturnDefaultValues`（只影响 JVM 单测）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；SettingGuardTest 5 项通过",
+   "device": "设置项读写行为与升级前一致（默认值未变）"
+  },
+  {
+   "id": "123",
+   "title": "任务执行注册表与观察者（P3 立项 C6）",
+   "points": [
+    "- 位置：`service/TaskExecutionRegistry.java`（新，`TaskExecution`：runId/taskId/来源/开始时间/RUNNING/STOPPING/FINISHED）、`service/ITaskExeObserver.java`（新）、`service/MainAccessibilityService.java`、`ui/play/PlayFloatView.java`（`refreshRunningState`）。",
+    "- 运行中任务迁入注册表：`runTask` 登记（来源=开始动作类型，分支带标记）、`finishOnce` 的 onFinish 回调出栈；`getTaskRunnable/getRunningTask/isTaskRunning/stopTask/stopAllTask/cleanInterruptTask` 全部改走注册表；统一停止入口 `stopRunnable` 先 `markStopping`（通知观察者）再 `stop()`。",
+    "- 观察者：服务进程内挂一次，任务停止/结束刷新手动执行悬浮窗运行状态；`debugSnapshot()` 可见每个运行的来源/状态/耗时与最近结束的 runId；「单任务最长运行」按方案标注不做。"
+   ],
+   "verify": "`app:assembleDebug` 通过；TaskExecutionRegistryTest 7 项通过",
+   "device": "任一入口停止后注册表与 isTaskRunning 一致；音量键/悬浮窗/开关任务不回归"
+  },
+  {
+   "id": "124",
+   "title": "Rhino 脚本卡（P3 立项 C2）",
+   "points": [
+    "- 位置：`utils/script/ScriptEngineHost.java`、`script/api/ScriptApi.java`、`bean/action/logic/ScriptAction.java`、`app/build.gradle.kts`（`implementation(files(\"libs/rhino-1.7.15.jar\"))`）、`app/libs/rhino-1.7.15.jar`。",
+    "- 沙箱：每次执行独立 `Context`；`observeInstructionCount` 阈值 1 万条 + 截止时间 + 停止标志三重中断；`ClassShutter` 只放行 `top.bogey.touch_tool.script.api.*`、java.lang 包装类型与 gson；`initSafeStandardObjects` 去掉 Packages/getClass/反射，java.io/java.net 不可达。",
+    "- 脚本 API（`api` 对象）：读写全局变量、按 id/标题执行任务（主线程启动）、写日志、HTTP GET/POST（包装 HttpUtil）、只读节点查询（包装 NodeSearchUtil）、可中断等待（受同一截止时间约束）；脚本不上主线程。",
+    "- `ScriptAction` 卡（逻辑组）：脚本文本、超时默认 3 秒、返回值、错误输出、「未达成」分支；失败/超时/停止给出可读错误。",
+    "- 依赖偏差：AGP 9.4 的文件型 `runtimeOnly(files(...))` 不会进 dex（多次验证），全量 jar 改走 `implementation`（约 1.4MB，满足 ≤1.5MB 增量）；`registerSlimJar`/`slimRhino` 保留为 A12 基础设施。"
+   ],
+   "verify": "`app:assembleDebug` 通过；ScriptEngineHostTest 8 项通过",
+   "device": "简单脚本读变量/发 HTTP/写日志；死循环在超时后中止且任务线程恢复；APK 增量 ≤1.5MB（全量 jar 约 1.4MB 直接进 dex）"
+  },
+  {
+   "id": "125",
+   "title": "语音识别卡（P3 立项 C5）",
+   "points": [
+    "- 位置：`bean/action/system/SpeechRecognizeAction.java`（识别组）、`ui/BaseActivity.java`（`launcherRecordAudio`）、manifest（`RECORD_AUDIO`）、`speech_language` 数组。",
+    "- 平台 `SpeechRecognizer` 主线程创建 + `RecognitionListener`，任务线程带超时等待（最长等待默认 10 秒、结果数 1–10）；参数：语言（跟随系统/中文/英文）；输出：文本、是否最终、错误码；超时/停止 `cancel()/destroy()` 并注销，失败走「未达成」；未授权先走运行时权限弹窗（拒绝/无界面走失败分支）；不引 vosk。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "授权后识别短句输出文本；未授权/无网络/超时走失败分支；连续两次调用无崩溃或残留监听（部分机型依赖 Google 服务）"
+  },
+  {
+   "id": "126",
+   "title": "定时调度抽象与 cron 触发（P3 立项 C7）",
+   "points": [
+    "- 位置：`service/ScheduleManager.java`（新）、`utils/timing/CronExpression.java`（新）、`utils/timing/TimedTask.java`（新）、`bean/action/start/CronTriggerAction.java`（新）、`service/MainAccessibilityService.java`、`ui/InstantActivity.java`、`bean/save/task/TaskSaver.java`。",
+    "- 第一步：`ScheduleManager` 收拢 AlarmManager（`setAlarmClock` → 无精确权限回退 `setAndAllowWhileIdle`），`schedule(key, pi, atMillis)`/`cancel(key)`/`snapshot()`/`rescheduleAll()`（开机重建），时间/日出日落/倒计时/自动备份/延迟删除全部调用点迁入，`PendingIntent` key 规则不变。",
+    "- 第二步：`CronExpression` 五段式「分 时 日 月 周」支持 `*`、`?`、列表、范围、步长，日/周同时受限按标准 OR 语义，`nextAfter` 逐天扫描（上限 8 年）；`TimedTask` 持 cron 文本/时区/错过策略；`CronTriggerAction`（开始组）到点执行后经 doAction 记录真实触发时间（`ScheduleManager.recordLastFire`，MMKV 持久化）并重排下一次；错过策略「补一次」用「上次触发后的第一次期望时间 < now-1 分钟」判定（`TimedTask.missedSince`），重启后未到下一次触发点不误补、确实错过的立即补一次；缺精确闹钟权限时设计期报错、运行期降级。"
+   ],
+   "verify": "`app:assembleDebug` 通过；CronExpressionTest 13 项覆盖跨天/跨月/闰年 2-29/周序号/周日 0 与 7/OR 语义/步长/非法输入、无触发日与错过判定",
+   "device": "现有时间/日出日落/自动备份/延迟删除不回归；cron 到点执行并重排；重启后恢复、错过只补一次；dumpsys alarm 观察耗电"
+  },
+  {
+   "id": "127",
+   "title": "智能主题决策机（P3 立项 C11）",
+   "points": [
+    "- 位置：`utils/theme/ThemeScheduler.java`（新）、`ui/setting/theme/ThemeSchedulerDialog.java`（新）、`dialog_theme_scheduler.xml`、设置页两套 `view_setting.xml`、`service/receiver/SystemEventReceiver.java`、`SettingKeys`/`SettingSaver`（3 个新键）。",
+    "- 策略可组合：壁纸取色（`WallpaperManager.getWallpaperColors(FLAG_SYSTEM)` API 27+ 主色写 `DynamicColorOption`，取不到回退固定主色，后台线程取色）；时段切换（复用 `ScheduleManager` 每天日间/夜间起点各排一次，到点切 `NIGHT_MODE` 并重排下一天）；设备状态（省电模式 → 夜间，监听 `ACTION_POWER_SAVE_MODE_CHANGED`）；手动夜间设置保留到下一个切换点。",
+    "- 设置页新增「智能主题」一行（两套布局同步，`SettingGuardTest` 兜底）+ 策略弹窗；服务重启自动重新取色/重排时段。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "换壁纸后主题色跟随（关闭后不跟随）；时段切换与手动夜间设置不打架；取色主线程开销可忽略"
+  },
+  {
+   "id": "128",
+   "title": "查找控件移植（NodePicker 增强）",
+   "points": [
+    "- 位置：`utils/ResourceResolver.java`（新）、`ui/blueprint/picker/NodePicker.java`、`NodePickerTreeAdapter.java`、`bean/other/NodeInfo.java`、`SavedNodeInfo.java`、`bean/pin/pin_objects/PinNode.java`、`pin_string/PinNodePathString.java`、`ui/custom/float_view/NodeInfoFloatView.java`。",
+    "- 选择器增强：候选按最小面积优先排序；同 id 控件继承已保存的 `NodeInfo`；窗口树经 `snapshotWindows()` 物化为冻结快照（构造时与 50ms 后各抓一次），打开后才移除的控件仍选得到；保存时按路径字符串 `findNode(getWindows(), false)` 回绑当前屏幕真实节点，找不到回退冻结副本；按匹配度打分、精确匹配失败回退次优结果。",
+    "- 状态过滤与资源反查（`ResourceResolver` 由 viewId/文案反查资源来源）接入选择器与控件预览窗。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "真机动态界面上的回绑命中率与预览观感"
+  },
+  {
+   "id": "129",
+   "title": "PinInfo 补注册变量与 UI 序列针脚子类型",
+   "points": [
+    "- 位置：`bean/pin/PinInfo.java`。",
+    "- 补注册 `PinVariableString` 的 `VARIABLE_ID` 与 `ALL_VARIABLE_ID` 两个子类型，以及 UI 序列针脚的子类型；此前新建带这些针脚的卡片会因取不到 PinInfo 空指针，变量选择分支（`PinWidgetString`）与任务代码模板都依赖这两条注册。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "新建带变量针脚的卡片不崩溃"
+  },
+  {
+   "id": "130",
+   "title": "悬浮窗服务令牌失效自愈",
+   "points": [
+    "- 位置：`utils/float_window_manager/FloatWindow.java`、`FloatWindowHelper.java`、`service/MainAccessibilityService.java`、`ui/tool/log/LogFloatView.java`、`bean/save/log/LogSave.java`。",
+    "- 无障碍服务令牌失效（token invalid）时悬浮窗自愈重建；加窗失败退回应用内悬浮窗；日志悬浮窗按可见化状态恢复。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "服务重连/令牌失效后悬浮窗不消失、日志窗状态正确"
+  },
+  {
+   "id": "131",
+   "title": "无障碍首次授权自动开启总开关",
+   "points": [
+    "- 位置：`service/MainAccessibilityService.java`（`syncEnableState`）、`ui/MainActivity.java`、`ui/shortcut/ShortcutRunActivity.java`、`ui/setting/SettingView.java`、`SettingKeys`/`SettingSaver`（新键 `APP_SERVICE_MANUAL_OFF`）。",
+    "- 系统无障碍连接成功后，应用内总开关没开且用户没主动关过时自动补开并启用：授予无障碍权限后执行任务不再提示「无障碍服务未开启」，也无需回设置页再点一次总开关；回前台与快捷方式执行入口同样补同步，覆盖存量已授权用户。",
+    "- 用户主动关总开关（设置页开关）时记录标记，之后系统无障碍重连不再自动开启，暂停功能保持；重新开启或角标重启按钮会清除标记。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`SettingGuardTest` 通过",
+   "device": "新装授予无障碍后直接运行任务不再提示未开启；主动关闭总开关后重启手机仍保持关闭"
+  },
+  {
+   "id": "132",
+   "title": "蓝图运行按钮误报文案拆分",
+   "points": [
+    "- 位置：`ui/blueprint/BlueprintView.java`、`res/values/task_strings.xml`。",
+    "- 运行按钮找不到「手动执行」卡时不再复用「无障碍服务未开启」文案：任务里存在其它开始卡（传感器等）时提示按触发动作测试，完全没有开始卡时提示缺少手动执行卡，避免把任务结构问题误导成权限问题。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "传感器任务点运行按钮提示「由触发条件启动」；纯日志任务提示「没有手动执行卡」"
+  },
+  {
+   "id": "133",
+   "title": "点击图片与点击颜色支持长按",
+   "points": [
+    "- 位置：`bean/action/image/TouchImageAction.java`、`TouchColorAction.java`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
+    "- 两张卡在「未达成」之前追加「长按时长（毫秒）」数值范围针脚（默认 0~0，隐藏），与点击位置卡一致：大于 0 时在区间内随机取长按时长按住命中区域，否则按常规点击时长 50 毫秒；按压后等待该时长再继续，触摸点提示不变。",
+    "- 点击颜色卡开启「点击所有」时每个匹配区域都按同一长按时长执行；新针脚与「未达成」不同类，旧任务针脚值按序恢复不受影响。"
+   ],
+   "verify": "`app:assembleDebug` 通过",
+   "device": "两张卡长按时长 0 与 1000 分别点击/长按同一按钮；点击所有时长按每个区域"
+  },
+  {
+   "id": "134",
+   "title": "蓝图双指缩放打断平移导致的画面错位",
+   "points": [
+    "- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintCamera.java`。",
+    "- 画布相机（offset/scale）改为事务式进出：`beginCameraTransient()`/`commitCameraTransient()` 成对持有临时态，背景拖动、平移动画、缩放条三个写者都先收尾再改；`updateCardsPos()` 在临时态期间直接返回，平移量不会再被「卡片坐标 + 画布 translate」叠加两次。双指缩放接管手势前先落定在途编辑手势（拖动补撤销记录、拽线把断线记账），「单指按住拖动后再落第二根手指」不再留下悬空连线与错位画面。",
+    "- 连线路径缓存改为「几何代际 + pinId」作键，卡片坐标/缩放一变就换代，不再依赖各处手动 `clear`。缩放与缩放条改完当帧 `updateCardsPos()`（连线用新 scale、卡片还是旧坐标会出现「一帧两套几何」，画面闪烁），只有边缘滚动仍合并到下一帧。",
+    "- `ACTION_POINTER_UP` 把平移基准交还给剩余手指，缩放后抬起一根手指可继续平移；`ACTION_DOWN`/`ACTION_UP`/`ACTION_CANCEL` 兜底提交临时态，状态不跨手势残留；边界自动滚动只在真正拖动的状态里执行。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `BlueprintCameraTest`：锚点缩放不跑偏、倍数边界、连续缩放无漂移）",
+   "device": "单指按住拖动后落第二指缩放，松手/继续平移时连线仍贴着针脚；两指缩放后抬起一根手指可继续平移且不跳；拖动卡片中途落第二指，撤销里只有一条移动记录；拖拽连线中途落第二指，断线可撤销"
+  },
+  {
+   "id": "135",
+   "title": "显示卡在缩放时被逐帧移除重加导致的跳动",
+   "points": [
+    "- 位置：`ui/blueprint/CardLayoutView.java`、`ui/blueprint/card/ShowTextActionCard.java`。",
+    "- 「显示到屏幕上」卡的 `bringToFront()` 被重写成「挪到最底层」（`removeView` + `addView(0)`），而 `updateCardsPos()` 用「是不是最顶层」判断要不要跳过重排——该条件对它永远成立。于是捏合/框选这类每次坐标更新都调 `updateCardsPos()` 的操作，会把这张卡每帧摘下再挂回（整棵子 View 重挂、显示列表重建、父层反复 requestLayout），看起来就是卡片在捏合时来回跳。",
+    "- 改为只有确实还有普通卡排在它前面时才挪一次：卡片落到底层后不再重排，缩放期间不再有 View 树增删。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过",
+   "device": "双指捏合时「显示到屏幕上」卡不再跳动/闪烁，且仍在其它卡片下方；缩放条拖动同样不跳"
+  },
+  {
+   "id": "136",
+   "title": "传感器翻转支持方向选择",
+   "points": [
+    "- 位置：`bean/action/start/SensorStartAction.java`、`service/MonitorService.java`、`service/TaskInfoSummary.java`、`utils/sensor/FlipDetector.java`、`res/values/strings.xml`、`res/values/string_array.xml`、`docs/卡片使用说明.md`。",
+    "- 「传感器」卡的「翻转」类型新增「翻转方向」下拉（默认「任意方向 → 屏幕朝下」）：屏幕朝上 → 屏幕朝下 / 屏幕朝下 → 屏幕朝上 / 任意方向 → 屏幕朝下；该针脚只在类型为翻转时显示，其余类型下隐藏但保留取值。",
+    "- 判定改为朝向状态机 `FlipDetector`：z 轴 ≥ 3 m/s² 记朝上、≤ -3 m/s² 记朝下、中间为过渡带，只在朝向迁移时触发并保留 1.5 秒冷却；`MonitorService` 把方向掩码随事件带出，`SensorStartAction.ready()` 按所选方向过滤。",
+    "- 旧任务没有「翻转方向」针脚时取默认值「任意方向 → 屏幕朝下」，即只在屏幕转为朝下时触发（此前朝下转朝上也会触发）；新针脚插在传感器类型之后，与旧任务的阈值针脚不同类，后续针脚值按序恢复不受影响。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `FlipDetectorTest`：三种方向、朝下→竖起→朝下只算任意方向、过渡带抖动不触发、冷却去抖）",
+   "device": "扣下手机触发「任意方向 → 屏幕朝下」；扣下后拿起只对「屏幕朝下 → 屏幕朝上」生效；类型切到摇一摇/接近/光线时「翻转方向」针脚隐藏，切回翻转仍保留原选择"
+  },
+  {
+   "id": "137",
+   "title": "翻转误触发修复与传感器监听去重",
+   "points": [
+    "- 位置：`utils/sensor/FlipDetector.java`、`service/MonitorService.java`、`docs/卡片使用说明.md`。",
+    "- 误触发的两个原因：朝下只按 z 轴 ≤ -3 m/s² 判定（屏幕偏离竖直仅 18° 就算扣下），且直接吃原始加速度采样，走动/甩动/入袋的运动分量会被当成朝向变化。",
+    "- 判定收紧：朝下要求接近平放（z ≤ -6 m/s²，约与水平面夹角 52° 以内），朝上只要屏幕不再朝下（z ≥ -2）；新朝向需稳定 250 毫秒才提交，过渡带与瞬时过冲不再触发。翻转优先取平台融合的重力传感器（原始加速度留给摇一摇），缺少重力传感器时才对加速度 z 做一阶低通兜底。",
+    "- `MonitorService.startMonitor` 增加一次性保护：`onStartCommand` 每次 refresh 都会执行，此前重复注册传感器监听与安装卸载广播（实机 dumpsys 中同一进程挂着 9 条加速度连接）；现在只在服务创建时注册一次，`onDestroy` 复位。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 10 项：朝下要求接近平放、朝上只要离开朝下区、稳定窗口、过渡带不触发、冷却去抖）",
+   "device": "正常手持/走动不触发翻转；扣在桌上触发「任意方向 → 屏幕朝下」；扣下后拿起触发「屏幕朝下 → 屏幕朝上」；dumpsys sensorservice 中 MonitorService 只剩一条加速度连接"
+  },
+  {
+   "id": "138",
+   "title": "蓝图选中虚线框在画布平移时脱离卡片",
+   "points": [
+    "- 位置：`ui/blueprint/CardLayoutView.java` 的 `dispatchDraw()`。",
+    "- 选中虚线框按内容坐标（`action.pos * 网格`）算出包围盒后只加一次相机 `offsetX/offsetY`；相机临时态（背景拖动、平移动画、方向盘）期间 `offset` 已包含整段平移、卡片由 `canvas.translate(panDx, panDy)` 呈现，框线再叠一次 `panDx/panDy` 就会比卡片多走一段——滑动时虚框逐渐偏离，离手后 commit 临时态才归位。",
+    "- 框选（长按空白拖框）与已选中卡片的框线共用同一段屏幕偏移，修正后两条路径都按内容坐标 + 当前相机偏移绘制。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过",
+   "device": "选中卡片后按住空白处平移画布，虚线框全程贴着选中卡（含多选）；松手后不跳；长按空白拖框选择时虚框从起点跟随手指；方向盘/缩放条移动画布时虚框同步"
+  },
+  {
+   "id": "139",
+   "title": "输出日志卡片的位置选择改为拖动预览",
+   "points": [
+    "- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`res/layout/float_picker_log_position.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
+    "- 输出日志卡片的「窗相对屏位置」存的是相对「屏幕锚点」的偏移，原定位按钮打开的却是绝对坐标选择器（还带一个按该坐标点击屏幕的「播放」按钮），选到的坐标与实际提示框落点对不上，也看不到提示框最终会出现在哪。",
+    "- 现在点定位按钮直接进入全屏拖动选择：按当前「悬浮窗锚点」「屏幕锚点」把提示框预览摆到屏幕截图对应的位置，拖动预览框后保存，用预览框的锚点反推相对偏移；锚点不变，旧任务数据不变。",
+    "- 换算抽到 `LogPositionMath`（纯整数运算），覆盖 9x9 锚点组合的往返单测；其他坐标针脚仍走原选择器。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 `LogPositionMathTest`：九宫格坐标、9x9 组合往返、默认底-底偏移、左上-左上偏移）",
+   "device": "打开输出日志卡的位置定位，拖动预览框到不同位置保存后 X/Y 跟着变；运行任务，提示框出现在预览框锚点处；取消不改值；改不同悬浮窗/屏幕锚点后再选择仍一致；点选其他坐标卡仍打开旧选择器"
+  },
+  {
+   "id": "140",
+   "title": "输出日志位置改为绝对坐标并移除屏幕锚点",
+   "points": [
+    "- 位置：`bean/action/normal/LoggerAction.java`、`ui/blueprint/card/LoggerActionCard.java`、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`ui/blueprint/picker/LogPositionMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/ActionInfo.java`、`res/values/task_strings.xml`、`res/values/strings.xml`、`docs/卡片使用说明.md`。",
+    "- 屏幕锚点从 LOG 卡彻底移除：屏幕基准固定左上角，位置改存屏幕绝对坐标，不再有「相对屏幕锚点」这一层换算；其他卡片的屏幕锚点不受影响。",
+    "- 悬浮窗锚点保留为唯一的「对齐点」一行，默认「下」，决定提示框哪个点固定、文字变长时向哪边伸缩；它和「位置」只在「弹出提示」开启时显示，`LoggerActionCard` 监听开关变化重新评估两行可见性。",
+    "- 运行期新增 `ToastFloatView.showToastAt`，用「对齐点 + 绝对坐标」定位；选择器拖动后保存预览框对齐点的绝对坐标，并在预览框上画圆圈标出固定点。",
+    "- 按要求不做旧任务迁移：旧 LOG 卡片的屏幕锚点和相对 X/Y 不再有原解释，升级后按新默认值/新坐标语义处理。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`LogPositionMathTest` 改为覆盖 9 种对齐点的左上角↔绝对坐标往返，以及默认「下」/「左上」的取值）",
+   "device": "新 LOG 卡默认对齐点=下、位置为水平居中且屏幕 4/5 高处；拖动保存后 X/Y 变绝对坐标，运行任务提示框锚点落在预览圆圈处；对齐点改左上后重开预览，X/Y 变为左上角坐标；关闭弹出提示时对齐点/位置两行隐藏，重新打开恢复；取消不改值；其他带屏幕锚点的卡片保持原样"
+  },
+  {
+   "id": "141",
+   "title": "翻转屏幕朝下判定收紧到 20 度",
+   "points": [
+    "- 位置：`utils/sensor/FlipDetector.java`、`test/.../utils/sensor/FlipDetectorTest.java`、`docs/卡片使用说明.md`。",
+    "- 朝下阈值从 z ≤ -6 m/s²（约 52°）收紧到 z ≤ -9.2 m/s²（约 20°，`DOWN_MAX_TILT_DEG = 20`；平放约 -9.8，23° 约 -9.0、30° 约 -8.5 都落在过渡带）；朝上仍是 z ≥ -2，用于拿起时判定「朝下 → 朝上」。",
+    "- 稳定窗口从 250ms 提到 300ms，冷却仍为 1500ms；方向掩码、下拉选项和「任意方向 → 屏幕朝下」的语义不变，只是所有进入「朝下」的路径都必须真正接近平放。",
+    "- 翻转类型不读卡片的「阈值」针脚，因此本次是检测器常量调整，不新增设置键、XML 或卡片针脚；如果仍嫌灵敏，可把 `DOWN_MAX_TILT_DEG` 调到 15°（z ≈ -9.47）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 覆盖 18.6° 稳定 300ms 触发、23°/30° 倾斜不触发、任意方向→朝下同样要求扣平、围绕新阈值抖动不触发、冷却窗口）",
+   "device": "把手机平放扣在桌面触发「任意方向 → 屏幕朝下」；手持倾斜 30°~45° 或竖着晃动不触发；扣平后拿起触发「屏幕朝下 → 屏幕朝上」；连续快速翻转只按 1.5 秒冷却计一次"
+  },
+  {
+   "id": "142",
+   "title": "翻转朝下阈值进一步收紧到 15 度",
+   "points": [
+    "- 位置：`utils/sensor/FlipDetector.java`、`test/.../utils/sensor/FlipDetectorTest.java`、`docs/卡片使用说明.md`。",
+    "- 在 141 的 20° 基础上继续收紧：`DOWN_MAX_TILT_DEG` 改为 15°，对应 z ≤ -9.47 m/s²（平放约 -9.8；16.6° 约 -9.4、20° 约 -9.2、30° 约 -8.5 都不触发）。",
+    "- 300ms 稳定窗口、1500ms 冷却、朝上 z ≥ -2 和所有方向掩码语义均不变；只是「朝上 → 朝下」「任意方向 → 朝下」都要求真正接近平放。",
+    "- 测试同步改为 13.2° 稳定 300ms 触发、16.6°/20°/30° 倾斜不触发；仍不新增设置键、XML 或卡片针脚，需要再调时只改 `DOWN_MAX_TILT_DEG`。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FlipDetectorTest` 13 项：13.2° 触发、16.6°/20°/30° 不触发、任意→朝下、抖动与冷却）",
+   "device": "把手机平放扣在桌面触发「任意方向 → 屏幕朝下」；手持倾斜 16° 以上或竖着晃动不触发；扣平后拿起触发「屏幕朝下 → 屏幕朝上」；连续快速翻转仍按 1.5 秒冷却计一次"
+  },
+  {
+   "id": "143",
+   "title": "针脚值复制粘贴后不刷新显示",
+   "points": [
+    "- 位置：`ui/blueprint/pin/PinView.java`。",
+    "- 针脚复制/粘贴按钮的粘贴分支用 `pin.getValue().sync(copyValue)` 就地改值、不换值对象；`refreshPin()` 自引入值控件缓存后只在值类型或值对象变化时重建，粘贴后输入框/开关仍显示旧值，退出重进任务才看到新值（值已写入并会保存）。",
+    "- 粘贴分支改为调用新增的 `rebuildWidget()`：清空控件缓存后重建值控件，立即显示同步后的值；撤销仍由 `beginValueEdit()`/`commitValueEdit()` 记一条 `PinValueCommand`。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（针脚粘贴属 UI 行为，没有单测覆盖）",
+   "device": "两张「弹出提示」卡：A 的「内容」填 AAA 后点复制，B 的「内容」点粘贴立即显示 AAA（修复前 B 仍为空、退出重进任务后才显示）；复制后同类型针脚图标变粘贴、粘贴后恢复为复制"
+  },
+  {
+   "id": "144",
+   "title": "浮窗提示框按系统栏安全区夹取",
+   "points": [
+    "- 位置：`utils/DisplayUtil.java`（`getSafeArea`/`getSystemBarInsets`）、`utils/FloatPositionMath.java`（由 `ui/blueprint/picker/LogPositionMath.java` 迁入并扩展）、`ui/custom/float_view/ToastFloatView.java`、`ui/blueprint/picker/LogPositionPicker.java`、`test/.../utils/FloatPositionMathTest.java`。",
+    "- `DisplayUtil` 新增安全区工具：API 30+ 用 `getMaximumWindowMetrics()` + `getInsetsIgnoringVisibility(statusBars|displayCutout|navigationBars)`，与 `getRealSize()` 同用整屏基准；API 30 以下回退 `status_bar_height`/`navigation_bar_height` 资源；系统栏边距按当前屏幕尺寸缓存。",
+    "- 对齐点换算迁到 `utils/FloatPositionMath`，新增 `safeBounds`/`clampAnchor`/`clampAnchorX/Y`：锚点 → 提示框左上角 → 夹进安全区 → 反算锚点，纯整数；提示框比安全区还大时贴安全区左/上边界。",
+    "- `ToastFloatView` 在 `OnPreDraw` 等「本次文本」布局完成后再夹取（复用 Toast 时旧宽高不参与计算，尺寸为 0 时下一帧重试），与选择器共用同一函数，夹取确实改变位置时打 debug 日志；`LogPositionPicker` 预览拖动边界从选择器窗口改为安全区，保存坐标与运行时落点一致。",
+    "- 本次只做局部（Toast + 位置选择器）；`FloatWindowHelper.getShowArea()` 的全局夹取不动，其它浮窗位置卡行为不变。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`FloatPositionMathTest` 11 项：9 宫格对齐点、左上角↔绝对坐标往返、安全区计算、左/右/上/下越界、超尺寸提示框；原 `LogPositionMathTest` 迁入该文件）",
+   "device": "3 键/手势导航、刘海/挖孔、沉浸式、横屏、分屏下：LOG 提示框与位置选择器预览都不压状态栏/导航栏；选择器把提示框拖到最底，保存后运行任务落点与预览圆圈一致；复用 Toast 先短后长时，长文本完整可见；录制提示等 ToastFloatView 复用入口位置正常；其它浮窗默认位置与拖动保存不变"
+  },
+  {
+   "id": "145",
+   "title": "坐标针脚改为整屏比例保存",
+   "points": [
+    "- 位置：`bean/pin/pin_objects/pin_scale_able/PinPoint.java`、`PinPointMath.java`、`ui/blueprint/pin_widget/PinWidgetPoint.java`、`bean/action/normal/LoggerAction.java`、`ui/blueprint/pin/PinView.java`、`ui/blueprint/pin_widget/PinWidget.java`、`ui/blueprint/CardLayoutView.java`、`ui/blueprint/BlueprintView.java`、`test/.../PinPointTest.java`、`PinPointMathTest.java`。",
+    "- `PinPoint` 不再继承 `PinScaleAble`，内部由绝对像素 + 短边缩放改为整块屏幕比例：`getValue()` 按当前屏幕宽高解析像素、`setValue()` 反算比例，`getRatio()/setRatio()` 直接读写比例；`LoggerAction` 默认位置改用 `setRatio(0.5f, 0.8f)`，换设备/横竖屏/16:9/平板都由当前屏幕重新解析。",
+    "- 比例不做 [0,1] 夹取：`PointOffsetAction`、`CropImageAction` 偏移等仍可用负数/大于 1；屏幕宽高为 0 时保持原值/返回 (0,0) 防除零；`getValue()` 返回新对象，`sync`、`reset`、`cast`、`equals/hashCode`、JSON 往返按比例实现，删除无调用方的 `getValue(EAnchor)/setValue(EAnchor, Point)`。",
+    "- 旧任务不做迁移：`PinPoint(JsonObject)` 识别旧格式专有的 `screen` 字段后重置为 `(0,0)`，不做「>1 按当前屏幕归一化」的启发式。",
+    "- `PinWidgetPoint` 不再在 init 写回，输入/定位按钮都先 `pinBase.getValue()` 再逐轴写回，`updating` 标志抑制程序化 setText 递归；屏幕尺寸变化（`OnLayoutChange`）与 `BlueprintView.onConfigurationChanged` → `CardLayoutView.refreshPinView()` 两条路径刷新输入框，旋转后只改一轴不会写坏另一轴。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（`PinPointTest` 10 项：比例读写、负/大于 1、副本、reset/sync、新旧 JSON、copy/newCopy、equals/hashCode；`PinPointMathTest` 6 项：比例换算、越界、零尺寸、往返误差 ≤1px）",
+   "device": "新 LOG 卡在 20:9、16:9、平板、横屏下默认位置都在当前屏幕约 80% 且不贴底；点位卡点击误差 ≤1px；旋转后输入框刷新，只改 X/Y 一轴另一轴不变；负偏移/超大偏移运算正确；旧 screen 格式点加载后为 (0,0)；复制粘贴、撤销/重做、任务代码 dump/apply、变量里存点、浮窗位置卡（手动执行/贴图/输入面板/列表选择/选择执行）默认值与拖动保存正常；连续编辑点位输入与打开含点卡的耗时无明显上升"
+  },
+  {
+   "id": "146",
+   "title": "浮窗提示框在无保活悬浮窗时 inflate 崩溃",
+   "points": [
+    "- 位置：`ui/custom/float_view/ToastFloatView.java`。",
+    "- 保活悬浮窗不存在时 `ToastFloatView.showToast` 退回应用上下文，而 `float_toast.xml` 的 `MaterialCardView` 要求 Material 主题，构造时 inflate 抛 `InflateException: The style on this component requires your app theme to be Theme.MaterialComponents`。",
+    "- 主题上下文取不到保活悬浮窗时，用 `ContextThemeWrapper(Application, Theme_TouchTool)` 包一层再 inflate；存在保活悬浮窗时仍用其主题上下文，保留 Activity 上的动态颜色。输出日志、任务录制提示等复用入口一并修复。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（该问题只在真机无保活悬浮窗时触发，JVM 单测无法覆盖 inflate 主题）",
+   "device": "无障碍服务已连接但保活悬浮窗未建立（如开机/服务重连后未打开主页）时运行带「输出日志」的任务或打开任务录制，提示框能正常弹出且不再崩溃"
+  },
+  {
+   "id": "147",
+   "title": "WiFi 与蓝牙双向自动连接",
+   "points": [
+    "- 位置：`bean/action/start/NetworkStartAction.java`（指定 WiFi 过滤）、`bean/action/start/BluetoothStartAction.java`（指定设备与仅连接时触发）、`bean/action/system/ConnectWifiAction.java`、`ConnectBluetoothAction.java`。",
+    "- 新增「连接 WiFi」「连接蓝牙设备」两张动作卡：只发起一次连接并在超时内等待结果，成功/超时分别走「执行」与「未达成」；WiFi 卡对已保存网络免密码，新网络需密码与安全类型。",
+    "- 连接能力由 Root 或 Shizuku 通道以 shell 身份完成：蓝牙用 A2DP/HFP 隐藏接口，WiFi 优先按 netId 连接已保存网络，未保存时回退 `cmd wifi connect-network`；设置页需选择 Root 或 Shizuku 超级用户通道。",
+    "- 触发器新增过滤针脚：网络触发器的「指定WiFi」为空时保持原行为，填写后同一段连接只触发一次；蓝牙触发器支持按设备名/MAC 筛选，并可只响应连接事件。",
+    "- 附带可导入任务包 `docs/examples/wifi-bluetooth-auto.tt`：正向/反向各一个任务，SSID 与蓝牙设备用 `WIFI_SSID_HERE`/`BT_DEVICE_HERE` 占位，导入后在卡片上替换即可。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（含 ActionContractTest 的动作注册/构造器校验）；生成的任务包已在真机完成导入，两个任务与连线/占位符正常显示",
+   "device": "启用 Root 或 Shizuku 后连上指定 WiFi 能自动连接已配对的蓝牙音频设备；蓝牙设备连上后能自动连接指定 WiFi；未启用超级用户时两张卡走「未达成」并给出提示"
+  },
+  {
+   "id": "148",
+   "title": "Root 模式下连接 WiFi/蓝牙不再误报 Shizuku",
+   "points": [
+    "- 现象：设置里已选 Root 模式，任务列表仍显示「需要开启并授权 Shizuku」。",
+    "- 根因：`ConnectWifiAction.check()` 与 `ConnectBluetoothAction.check()` 把 `PERMISSION_SUPER_USER` 硬编码为只接受 `1`（Shizuku），`2`（Root）被当成未授权；同时 `RootSuperUser` 没有连接实现，`ISuperUser` 的默认方法仍返回「请启用 Shizuku」。",
+    "- 修复：`RootSuperUser` 新增 `connectBluetooth`/`connectWifi`，通过 `su` 启动 `app_process` 辅助进程，先降权到 shell UID，再用隐藏 Binder 调 `IBluetooth.connectAllEnabledProfiles` 与 `IWifiManager.connect`；未保存的 WiFi 走 `cmd wifi connect-network`。",
+    "- 两张卡的检查改为只拦 `PERMISSION_SUPER_USER == 0`（未启用），错误文案统一为「需要 Root 或 Shizuku 超级用户权限」；删除只在 Shizuku 场景成立的 `check_need_shizuku_error`。",
+    "- 同步审计其余卡：`ExecuteShellAction`、`SystemSettingAction`、`TouchPointAction`、`LogcatStartAction`/`LogcatService` 用 `SuperUser.isValid()` 或「非 0」判断，Root 模式可通过，没有同类误报。"
+   ],
+   "verify": "`app:assembleDebug` 通过；辅助进程已在真机上以 shell 身份执行，蓝牙已配对设备列表和 WiFi 列表读取正常；Root 授权有效时走 `RootSuperUser` 辅助进程",
+   "device": "Root 模式下两张连接卡不再出现 Shizuku 文案；已配对的蓝牙设备可连接，已保存 WiFi 可免密码连接"
+  },
+  {
+   "id": "149",
+   "title": "倒立息屏防误触",
+   "points": [
+    "- 位置：`utils/sensor/InvertDetector.java`（姿态判定）、`service/InvertSleepController.java`（生命周期/亮屏快判/持续监听/熔断/取消浮层）、`service/MainAccessibilityService.java`、`service/receiver/SystemEventReceiver.java`、`ui/setting/InvertSleepDialog.java`、`res/layout/dialog_invert_sleep.xml`、`res/layout/view_invert_sleep_cancel.xml`、两套 `view_setting.xml`。",
+    "- 判据：重力向量归一化后 `u = -ay/|g|`，`u ≥ cosθ` 视为倒立（θ 默认 30°，可选 20°/45°），带 15° 释放滞回与 400ms 基础去抖；平放与横屏时 `ay≈0`，天然不触发。",
+    "- 亮屏快判：`ACTION_SCREEN_ON` 后 400ms 内连续两帧命中立即锁屏；判不出来放行，由持续监听兜底。灭屏立即注销传感器，不使用 wake-up 传感器。",
+    "- 设置页新增「防误触」分组：开关、角度、保持时长（0–3 秒）、上划取消（延迟 2 秒，上划放行）、仅桌面与锁屏生效；设置键登记在 `SettingKeys`/`SettingSaver`，竖屏与横屏布局同步。",
+    "- 防锁死与熔断：本功能息屏后 1.5 秒内再次亮屏视为主动唤醒，放行到姿态恢复；10 秒内触发 3 次暂停 30 秒；来电响铃时不判定。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest 8 项、SettingGuardTest 5 项）；真机确认设置页「防误触」分组与弹窗渲染、开关可打开、亮屏后出现「开始亮屏快判」日志",
+   "device": "倒着拿手机约 1 秒息屏；息屏后仍倒着按电源键，亮屏后立即再次息屏；紧接着再按一次放行；转正后功能恢复"
+  },
+  {
+   "id": "150",
+   "title": "倒立息屏功能卡片",
+   "points": [
+    "- 位置：`bean/action/system/InvertSleepAction.java`（新卡）、`ActionType.INVERT_SLEEP`、`ActionInfo`、`ActionMap`（系统分组）、`task_strings.xml`、`service/InvertSleepController.java`（`refresh` 改为按新参数重建判定）。",
+    "- 卡片针脚：开关（布尔，默认 true）、翻转角度（单选 20°/30°/45°，默认适中）、去抖时长（单选 立即/1/2/3 秒）、仅桌面与锁屏（布尔，默认 true）。",
+    "- 衔接方式：执行时把四个值写入 `SettingSaver` 的同一组设置键，再调 `InvertSleepController.refresh()`；服务在连且亮屏则重建检测器，服务未连只落库、连上后 `attach` 自动生效；卡片与内部设置键同源（设置页入口已由后续条目移除）。",
+    "- 默认沿用原判定：重力向量 `u = -ay/|g| ≥ cosθ`、15° 释放滞回、400ms 基础去抖 + 额外保持、亮屏快判与持续监听逻辑不变。",
+    "- 文案与说明：卡片标题/描述/针脚文案进 `task_strings.xml`，`docs/卡片使用说明.md` 增加该卡条目与真机渲染图 `docs/cards/INVERT_SLEEP.png`，文档站页面已重生成。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（ActionContractTest 覆盖新卡构造器与注册、SettingGuardTest 通过）；真机卡片渲染器生成 INVERT_SLEEP.png，卡片显示 4 个针脚与默认值",
+   "device": "任务里拖入「倒立息屏」并执行后，内部设置键更新；开关置 false 后倒立不再息屏"
+  },
+  {
+   "id": "151",
+   "title": "倒立息屏收敛为功能卡片并补强亮屏复判",
+   "points": [
+    "- 位置：`bean/action/system/InvertSleepAction.java`、`service/InvertSleepController.java`、`SettingKeys`/`SettingSaver`、两套 `view_setting.xml` 与 `ui/setting/SettingView.java`。",
+    "- 设置页移除「防误触」分组（开关、设置弹窗与摘要一并删除，`InvertSleepDialog.java`/`dialog_invert_sleep.xml` 删除），倒立息屏只保留系统分组的功能卡片作为唯一配置入口。",
+    "- 卡片保留四个针脚：开关、翻转角度（20/30/45°）、去抖时长（立即/1/2/3 秒）、仅桌面与锁屏；执行时写入 4 个内部设置键并调用 `InvertSleepController.refresh()`。",
+    "- 移除「连续唤醒放行」与「上划取消」：每次亮屏都执行快判，仍倒立即刻再次锁屏，避免息屏后在口袋中误亮屏；`INVERT_SLEEP_SLIDE_CANCEL` 键、取消浮层与 `view_invert_sleep_cancel.xml` 一并删除。",
+    "- 熔断、场景过滤、来电过滤、基础 400ms 去抖与持续监听判定逻辑保持不变。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（InvertDetectorTest、SettingGuardTest、ActionContractTest）；真机确认设置页不再出现「防误触」、卡片仍在系统分组、连续两次亮屏日志都出现「开始亮屏快判」",
+   "device": "倒立息屏后在口袋/锁屏再次亮屏，仍倒立会再次息屏；把手机转正后正常使用；卡片开关置 false 后不再息屏"
+  },
+  {
+   "id": "152",
+   "title": "倒立息屏随归属任务关闭而停止",
+   "points": [
+    "- 现象：卡片开启倒立息屏后把任务关掉，功能仍继续生效——卡片写的是持久设置，与任务状态没有关联。",
+    "- 修复：卡片开启时把顶层任务 id 写入 `INVERT_SLEEP_OWNER`；`TaskSaver` 保存/删除任务、服务重新挂载时调用 `InvertSleepController.validateOwner()`，归属任务被关闭或删除就把 `INVERT_SLEEP_ENABLED` 置 false 并停止监听。",
+    "- 旧版本没有归属信息（owner 为空）时按同一规则关闭，避免升级后继续残留；下次执行卡片会重新绑定。",
+    "- 卡片执行后的 `refresh` 也会校验归属，在被关闭的任务里手动跑卡片不会让功能常驻。"
+   ],
+   "verify": "`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或删除，停止倒立息屏」，旧状态被清掉",
+   "device": "卡片开启后关闭任务，倒立不再息屏；重新执行卡片恢复；删除任务同样停止"
+  },
+  {
+   "id": "153",
+   "title": "倒立息屏严格绑定任务连线与启用状态",
+   "points": [
+    "- 排查：卡片只有任务执行链一个入口（`refresh` 只由卡片调用），没有直接触发通道；「不连线也生效」是上一次执行写入的持久设置残留——旧校验只看归属任务是否启用，不看卡片是否还在任务里、是否接线、开关是否为真。",
+    "- 修复：`validateOwner()` 增加卡片有效性校验——归属任务里必须存在一张开关为 true、且沿执行输入回溯能挂到启用开始卡的卡片；否则关闭功能并停止监听。",
+    "- 触发点：任务保存/删除、服务重新挂载、卡片执行后的 `refresh`；编辑任务时断开或删除卡片，保存后功能随即失效。",
+    "- 限制：只沿 `ExecuteAction` 回溯，条件/循环等中间动作按已连接处理，避免误关；卡片位于工作子任务里时退化为任务级校验。"
+   ],
+   "verify": "`app:assembleDebug` 通过；真机安装后日志出现「归属任务已关闭或卡片已失效，停止倒立息屏」，说明归属任务里已找不到有效卡片",
+   "device": "卡片接在启用开始卡下并触发一次后功能开启；断开连线/删除卡片/关闭任务并保存后功能关闭；重新接好并触发可再次开启"
+  },
+  {
+   "id": "154",
+   "title": "必要权限自检（设置页手动触发）",
+   "points": [
+    "- 位置：`utils/permission/RequiredPermissionChecker.java`（检测四项必要权限）、`utils/permission/PermissionCheckResult.java`（状态码 + 逐项状态 + 缺失清单）、`ui/setting/PermissionCheckDialog.java`（弹窗与逐项跳转）、`ui/setting/SettingView.java`、两套 `res/layout/view_setting.xml`、`res/values/strings.xml`。",
+    "- 检测范围只有必要权限：无障碍服务、通知（33+ 另查 `POST_NOTIFICATIONS`，任何版本系统关闭通知也算未授予）、悬浮窗（`canDrawOverlays`）、所有文件访问（`Environment.isExternalStorageManager`）；定位/蓝牙/精确定时等非必要权限不检测。",
+    "- 时机与处理：设置页「权限设置」首行「权限自检」手动触发，非阻断——全部授予只弹 Toast；缺项按「标题：用途」列出，点条目跳对应系统授权页（33+ 通知走运行时授权框；悬浮窗优先直达本应用开关页 `MANAGE_APP_OVERLAY_PERMISSION`，该页在部分 ROM 上被声明为需要系统级权限（MIUI 的 `INTERNAL_SYSTEM_WINDOW`），此时借已有 Root/Shizuku 会话以 shell 身份启动，二者都不可用才退回悬浮窗总列表），关掉弹窗可继续使用；入口行说明在进页面/回前台时刷新为「4 项必要权限均已授予」或「缺少 N 项必要权限」。",
+    "- 输出：`PermissionCheckResult` 返回 `CODE_OK`/`CODE_MISSING` 与每项 `STATE_GRANTED`/`STATE_DENIED`；每次手动检测写一条应用日志（如 `code=1 已授予 3/4 缺少：通知权限`）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 PermissionCheckResultTest 5 项：全授予/缺一项/全缺失/单项状态/空清单）",
+   "device": "Redmi 23113RKC6C 真机：缺 3 项时弹窗列出通知/悬浮窗/所有文件访问；点通知弹系统授权框；点悬浮窗经 Root shell 直达 AppDrawOverlaySettingsActivity（普通应用启动被 MIUI 以 INTERNAL_SYSTEM_WINDOW 拒绝，intent 携带本应用包名）；授予通知后回到设置页，行说明由「缺少 3 项」自动变为「缺少 2 项」"
+  },
+  {
+   "id": "155",
+   "title": "移除智能主题（C11）",
+   "points": [
+    "- 位置：删除 `utils/theme/ThemeScheduler.java`、`ui/setting/theme/ThemeSchedulerDialog.java`、`dialog_theme_scheduler.xml`；`SettingView` 去掉入口点击与导入；两套 `view_setting.xml` 删掉「智能主题」行，并把「动态颜色」行改回本组末行圆角；`SystemEventReceiver` 去掉时段闹钟与省电模式广播；`MainAccessibilityService` 去掉服务启停时的取色/重排调用；`SettingKeys`/`SettingSaver` 删除 `THEME_SCHEDULER_STRATEGY`、`THEME_PERIOD_DAY_START`、`THEME_PERIOD_NIGHT_START` 三个键；`res/values/strings.xml` 删除 7 条相关文案。",
+    "- 行为：不再保留任何隐藏开关、回退分支或调度残留；本地的旧 MMKV 字段随之成为孤儿数据，不再被读取或写入。夜间模式与动态颜色仍由「偏好设置」里的独立开关控制。",
+    "- 文档：`AGENTS.md` 删除智能主题注意事项；本条保留在改动清单里作为移除记录。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest 校验设置键登记与两套布局同步）",
+   "device": "设置页「偏好设置」不再出现「智能主题」行，动态颜色开关圆角正常；无障碍服务启停不再排主题闹钟"
+  },
+  {
+   "id": "156",
+   "title": "清理未引用数据与构建残留",
+   "points": [
+    "- 审计范围：资源（strings/colors/dimens/styles/arrays/layout/drawable/menu/navigation/anim/xml/mipmap，带临时探针校验）、Java 类/静态常量/实例字段、`SettingDef` 与 `SettingSaver` 覆盖、依赖 import、MMKV 裸键、清单权限重复项；去注释与字符字面量后复扫，排除只在注释里出现的伪引用。",
+    "- 删除：`ConnectWifiAction` 未引用的 `SECURITY_OPEN`/`SECURITY_WPA3`/`SECURITY_WEP`、`SystemSettingAction.CHANNEL_AUTO`、`TaskerPluginReceiver.ACTION_EDIT`；`AndroidManifest.xml` 里重复声明的 `WRITE_SECURE_SETTINGS`；`app/build.gradle.kts` 的 `registerSlimJar`/`slimRhino` 与 `preBuild.dependsOn(slimRhino)`（产物无任何依赖消费，全量 jar 才是实际打包内容）。",
+    "- 保留：`keystore/`（签名材料，非废弃数据）、`CmdResult.CREATOR`（Parcelable 反射用）、LICENSE 等；审计未发现未引用资源、类、实例字段、设置键或依赖。",
+    "- 同步：README「配置与主题」行改为「配置与权限」并去掉已移除的智能主题；AGENTS 的 Rhino 段落按没有 slim 派生的事实重写。设备上可能残留已移除功能的旧 MMKV 键，仓库内已无读取方，按不保留兼容逻辑的要求未加清理代码。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（SettingGuardTest/ActionContractTest 覆盖设置键与动作契约）；`docgen --check` 通过",
+   "device": "装机后应用正常启动，设置页、连接 WiFi 卡与 Tasker 入口无异常"
+  },
+  {
+   "id": "157",
+   "title": "精确定时权限跳转直达本应用开关页",
+   "points": [
+    "- 位置：`ui/setting/SettingView.java` 精确定时开关的未授权分支。",
+    "- 现象：`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 不带包名时只打开「闹钟和提醒」的应用列表，用户还要自己找本应用。",
+    "- 修改：intent 补 `package:` 数据后直接落在 `AlarmsAndRemindersAppActivity`（本应用开关页）；应用自身启动即可直达（真机用临时强制分支验证，验证后已还原），不需要 root/Shizuku 兜底，也没有新增回退分支。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过；真机跳转到 `AlarmsAndRemindersAppActivity`",
+   "device": "未授权时点「精确定时」开关，直接打开本应用的「闹钟和提醒」开关页"
+  },
+  {
+   "id": "158",
+   "title": "任务页顶栏入口收敛与空分类提示",
+   "points": [
+    "- 位置：`ui/task/TaskView.java` 顶栏、`ui/task/TaskPageViewAdapter.java` 页容器、`res/layout/view_task.xml` 与 `view_task_page.xml`（含 `layout-land` 同名布局）。",
+    "- 顶栏：「导入任务」与「创建桌面快捷方式」收进搜索框右侧的「更多」菜单（`popup_task_menu.xml`，沿用 `Theme.TouchTool.PopupMenuRow` 样式），搜索框内只保留「清除搜索」。",
+    "- 空分类与搜索无结果时显示提示文案，并给「导入任务」次要按钮；按钮与菜单项都调 `TaskView.importTask()`，走同一条系统文件选择流程。空态由页内适配器的 `AdapterDataObserver` 切换，列表增删自动收起/展开。",
+    "- 文案：`menu_task.xml` 的 `cleanSearch` 标题由误用的 `@string/task_import` 改为新增的「清除搜索」，无障碍朗读与实际动作一致；新增 `task_search_empty`、`task_empty` 两条文案。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
+   "device": "任务页右上角为「更多」，点开有「导入任务」「创建桌面快捷方式」；分类无任务时显示「这个分类还没有任务」+「导入任务」，点击拉起系统文件选择器；搜索无结果时文案为「没找到匹配的任务」；横屏布局同样正常"
+  },
+  {
+   "id": "159",
+   "title": "标签重命名与标签弹窗优化",
+   "points": [
+    "- 入口与布局：标签管理弹窗用 `view_tag_manage_item.xml`，每条标签是「芯片 + 重命名按钮 + 删除按钮」三个独立入口；组间 16dp、组内紧贴，按钮 48dp 热区（6dp inset 保留 36dp 视觉），芯片 `maxWidth=220dp` 且超长省略，删除图标用 `colorError`；`view_tag_list_item.xml` 仍是被任务编辑、搜索历史复用的纯芯片，没有改动。",
+    "- 反馈与无障碍：空名、超过 20 字由 `TagNameUtil` 直接提示；重命名撞上已有标签先弹合并确认；删除确认带「N 个任务正在使用」（后台遍历，含子任务与任务内变量），删除后 toast；没有标签时显示空态提示；弹窗高度改为随内容收缩；两个按钮的 `contentDescription` 拼上标签名，TalkBack 可区分。",
+    "- 数据：`TagSaver.renameTag()` 改写 `TAG_DB` 列表与任务排序键，任务/子任务/任务内变量/全局变量的标签由 `Task.renameInnerTag`、`TaskSaver.renameTasksTag`、`VariableSaver.renameVariablesTag` 后台统一替换；`addTag` 改为去重并返回是否新增，读取 `TAG_DB` 时用 `LinkedHashSet` 清理存量重复项，任务/变量编辑弹窗重名改为勾选已有芯片。",
+    "- 方案文档：`docs/标签管理弹窗优化方案.md`。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
+   "device": "组间距与红桶/长名省略生效；空名提示「标签名不能为空」、重名提示「标签已存在」；重命名撞名弹合并确认；删除确认显示「1 个任务正在使用」；按钮描述为「重命名标签 9999」；任务编辑弹窗输入已有标签名会勾选原芯片且不新增"
+  },
+  {
+   "id": "160",
+   "title": "蓝图绘制与交互移植（点击助手M 分析报告 §9）",
+   "points": [
+    "- 位置：`CardLayoutView`（连线裁剪/缓存、网格批绘制、边缘自动滚动、按下态高亮、焦点脉冲）、`BlueprintGrid`（新）、`BlueprintEdgeScroll`（新）、`pin/PinView`、`card/ActionCard`、`card/DynamicPinsActionAdapter`、`utils/DisplayUtil`。",
+    "- 连线裁剪：原来两端卡片都要 `isNeedDraw()`，两张卡都在屏外时横穿屏幕的连线整条消失；改为「两张卡联合外接框（外扩 8 格）快速排除 + 逐连线 Path 包围盒精确裁剪」，可见区取 `(0,0,w,h)` 逆掉相机临时态平移后的范围，导出截图时 `capturing=true` 关闭裁剪。",
+    "- 连线缓存：`linkGeneration` 全局代际清表换成「两端槽位坐标 + 网格步长」几何版本，Path 与混合色渐变都按版本复用；缓存改两级 map（起始针脚 → 终点针脚）避免每帧拼 key，超 512/256 条时整组淘汰最久未用的起始针脚。",
+    "- 网格：逐条 `drawLine`、循环里改 `strokeWidth` 换成细线/粗线/中心线三组 `float[]` 各一次 `drawLines`；缩放后步长小于 4dp 时按 10 倍降级（最多两级），细线透明度随降级级数渐隐；默认缩放下外观与旧版一致。",
+    "- 拖动边缘自动滚动：原「每个 MOVE 事件固定 20px」换成按帧推进（16ms、48dp 感应带、2~10dp/帧、越靠边越快），停手不动也会持续滚动；拖卡片时按帧把卡片贴回指针，拖针脚/框选时同步刷新落点与选区。",
+    "- 按下态高亮：`ACTION_DOWN` 记下命中的卡片与针脚热区，画在卡片之上、框选虚框之下；抬起/取消/开始拖动即撤。针脚热区计算从 `ActionCard.getLinkAblePinView` 抽成 `getPinHitArea` 共用。",
+    "- 焦点脉冲：`focusCard` 改走相机事务（动画期间只平移画布，不再逐帧重排全部卡片），结束后触发 `ActionCard.startFocusAnim` 的闪烁。",
+    "- 针脚让位：`DynamicPinsActionAdapter` 的针脚列表配 120ms 移动动画（默认 250ms 在高缩放画布上显得迟滞），提交顺序仍回写 `action.getPins()`。",
+    "- 单手快速缩放沿用框架 `ScaleGestureDetector.setQuickScaleEnabled(true)`（双击后按住上下拖），不另写 GestureDetector 抢事件；行内文本编辑（报告 P2-9）按结论不移植。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（新增 BlueprintGridTest 4 项、BlueprintEdgeScrollTest 5 项）；真机打开蓝图、拖动卡片到边缘停手仍持续滚动、按下卡片出现高亮、无崩溃",
+   "device": "平移/缩放时跨屏连线不再消失；0.2 倍缩放下网格线不刷屏；拖动到边缘停手仍持续滚动；针脚让位动画顺滑"
+  },
+  {
+   "id": "161",
+   "title": "针脚连续让位与槽位坐标缓存（点击助手M 移植 P1/P2/P3）",
+   "points": [
+    "- 位置：`card/PinReorderTouchHelper`、`card/PinReorderMath`（新）、`card/DynamicPinsActionAdapter`、`pin/PinView`、`pin/PinSlotGeometry`（新）、`card/ActionCard`、`CardLayoutView`。",
+    "- 连续让位（P1）：拖动中把拖动方向上的相邻行按指尖位移连续让开（只写 `translationY/X`，不改行序、不调 `notifyItemMoved`），指尖走过半行高度才提交换位，剩下半段由 120ms 换位动画补完——换位那一刻该行已经在换位后的格位上，所以不会先跳回原位再滑过去。让位最多只推到九成：拖得飞快时一个事件就能推满一整行，推满会让换位动画无内容可补、平移留在原地。",
+    "- 换位判定：`ItemTouchHelper.Callback.chooseDropTarget` 的默认实现要「整行都被拖过去」才认领目标（`getMoveThreshold` 调小也换不来更早的换位），这里覆写成「拖动方向上的相邻格位」；累计拖动方向按拖动起点的格位坐标算，不能直接取 `dX/dY` 的符号（每换一次位 translation 会反号）。",
+    "- 默认针脚守卫与写回：`PinReorderMath.canMove` 拦下区间里夹着默认针脚的换位；`writeBack` 只把可拖针脚按新顺序写回它们原来的槽位，默认针脚不动，数量对不上就整体放弃并还原行序（引用比较，`Pin` 没有值语义）。",
+    "- 让位收尾：手指退回、换目标或取消拖动时让位行在 120ms 内落回原位；刚换过位的那一行位移必须留给 `DefaultItemAnimator` 当动画起点，提前清零会让它先跳回原格位再滑过去。",
+    "- 槽位缓存（P2）：`PinView` 缓存「未乘缩放、相对卡片左上角」的槽位基准坐标，绘制时只做「基准 × 缩放 + 卡片位置」，不再每条连线每帧沿父链回溯 `getX`；失效点是 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载、让位/落回位移，`USE_SLOT_CACHE` 置 false 可回旧路径。",
+    "- 每帧分配与颜色（P3）：框选/选中虚线的 `DashPathEffect`+`ComposePathEffect` 与区域 `RectF` 改成字段复用、按网格步长重建；绘制路径里的 `colorPrimaryVariant`/`colorPrimaryInverse` 改为构造时解析一次（主题变化随 View 重建）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（190 项，新增 PinReorderMathTest 7 项、PinSlotGeometryTest 4 项）；模拟器上拖动动态针脚可连续让位并换位、跨默认针脚不换位、撤销/重做各一步、松手不残留位移、两卡连线在移卡与展开收起后端点仍贴槽，无崩溃",
+   "device": "真机确认让位跟手无闪烁（与 APK 录屏对比）；0.2x/2x 缩放下拖动针脚让位方向与行高正确；横竖两向针脚列表都要试；gfxinfo 性能基线需真机取 3 次中位（模拟器数据被注入与软件渲染干扰）"
+  },
+  {
+   "id": "162",
+   "title": "修复蓝图滑动时卡片不渲染与连线消失",
+   "points": [
+    "- 位置：`CardLayoutView`（`isLinkNearViewport` 改用新增的 `getCardDrawnArea`、`dispatchDraw` 新增 `revealCardsInViewport`）。",
+    "- 连线消失：`isLinkNearViewport` 原来拿 `action.pos` 的内容坐标与视口比较，而视口用的是「子 View 摆放坐标」（内容 + 已提交偏移）。画布平移过之后两者差一个 offset：卡片在负内容坐标（如 -29,51 与 -41,102）时它们之间的连线被判成「离视口很远」整条剪掉，同屏的第一段连线因为起点卡的内容坐标恰好落在视口里而照常显示。改为按卡片实际摆放位置（`card.getX()/getY()` + 缩放后的宽高）比较。",
+    "- 卡片不渲染：平移手势期间子 View 不重排、可见性只在松手时统一重算，被平移带进可见区的卡仍是 `needDraw=false`（空显示列表），画面就只剩连线、松手才恢复。改为在 `dispatchDraw` 里按当前平移量把进入可见区的隐藏卡重新点亮；离开可见区不在临时态里做（出界卡由父容器裁剪，收尾统一重算）。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（192 项）；模拟器验证：卡片内容坐标 ≈3350、画布偏移 ≈-3000（旧逻辑必剪）时连线正常显示，慢速平移中途截图卡片随平移进入可见区即渲染；真机已装包，打开原任务复跑待确认",
+   "device": "真机复跑原任务：①两段执行连线都在；②左右滑动过程中卡片与连线同步显示、不再只剩连线；③松手后无残留位移与阴影"
+  },
+  {
+   "id": "163",
+   "title": "蓝图拖动卡片跟手优化（连续位移 + 最近格心落位）",
+   "points": [
+    "- 位置：`CardLayoutView`（`moveSelectedCardsByPointer`、`updateCardPos` 增余量参数、新增 `settleCardDragOffset`、`getActionCard`）。",
+    "- 不跟手的三个来源：①数据位置按整格推进、累计满一格才刷新视图，卡片在原地等满一格再跳一格（高密度屏一格 ≈42px）；②起拖门槛用的是「一格」而不是触摸 slop，按下后要走满一格才动；③起步那段位移会一次性补跳给卡片，松手又按截断落位，观感是「跳一下再被拉回」。",
+    "- 改法：数据位置仍只写整格（撤销与落盘不变），视觉位置额外叠加「不足一格的余量 × 缩放」，卡片从此贴着指尖连续移动；起拖门槛改用系统触摸 slop，并在真正进入拖动时重置基准（起步不补那段 slop，不跳）；松手按四舍五入落到最近格心，`settleCardDragOffset` 把余量归零；边缘滚动期间的全量刷新（`updateCardsPos`）会保留拖动中的余量，不再把卡片抹回格心。",
+    "- 顺带：`getActionCard` 改成按子 View 反向顺序（绘制顺序即 z 序）直接命中，去掉每个触摸事件都新建列表再按 `indexOfChild` 排序（`indexOfChild` 本身 O(N)，整体 O(N²logN)），卡片多时拽线/点选不再每事件掉帧。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（192 项）；模拟器实测：指针走 40px→卡片位移 30px、走 68px→51px（= 位移 × 0.75 缩放，1:1 连续），松手 2.86 格按四舍五入落到 3 格（数据坐标同步为 6,11）；真机已装包待手感确认",
+   "device": "真机拖卡手感（贴手、无跳动）、多选拖动、边缘滚动拖动、0.2x/2x 缩放下拖动；落点是否总在最近格心；拖动中连线端点是否同步跟随"
+  },
+  {
+   "id": "164",
+   "title": "获取控件信息卡显示类型下拉多选",
+   "points": [
+    "- 位置：新增 `bean/pin/pin_objects/pin_list/PinMultiSelectDropdown`（值类型，子类型 `MULTI_SELECT_DROPDOWN`）、`ui/blueprint/pin_widget/PinWidgetMultiSelectDropdown` 与 `PinWidgetMultiSelectDropdownAdapter`、`pin_widget_multi_select_dropdown.xml` / `popup_pin_multi_select_dropdown{,_item}.xml`；`PinInfo`、`PinSubType`、`GsonUtil` 注册新针脚类型；`GetNodeInfoAction` 新增「显示类型」针脚与输出过滤。",
+    "- 交互：字段显示已选类型标题（未选显示「全部」），点开锚定在字段下方的面板；面板带搜索框、可勾选、底部「清空」，勾选即时回写并回显在卡片上，不弹大对话框。选项只列本卡有对应输出的针脚类型（文本、控件身份、整数、条件、区域），没有输出的类型不出现，取「全部」时不过滤。",
+    "- 过滤：选中类型后，输出针脚按 `PinInfo` 的 Type+SubType 精确显隐；已连线的针脚始终显示，避免连线端点被藏掉。选中类型的扩展属性（原本 `hide`、半展开隐藏）临时改为显示，取消选择恢复原 `hide`，不破坏原「眼睛」三态。",
+    "- 存档：沿用 `PinMultiSelect` 的 values JSON 数组，元素为 `TYPE|SUBTYPE` 字符串；旧任务加载后字段为空、行为与改动前一致。新针脚插在「控件」针脚之后，与旧任务后续同类针脚不冲突，`reAddPins` 按值类型顺序恢复。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（197 项，新增 GetNodeInfoShowTypeTest 5 项，覆盖类型键、过滤、copy 与 Gson 往返）；模拟器（Android 14）实测：下拉面板展开、搜索无结果、清空、单选/多选后卡片只显示所选类型输出，均正常",
+   "device": "模拟器验证已覆盖字段回显、搜索、清空、单/多选过滤与撤销；真机仅需复核下拉面板在不同缩放下的位置与软键盘避让"
+  },
+  {
+   "id": "165",
+   "title": "修复添加自定义卡片时 PinReorderTouchHelper 强转崩溃",
+   "points": [
+    "- 现象：添加「自定义开始/结束」「输入配置」「动态参数」「新建列表」等使用 `CustomActionCardAdapter` / `CreateListActionAdapter` 的卡片时，`CardFactory` 构造卡片抛 `RuntimeException`，根因是 `PinReorderTouchHelper` 构造函数把适配器强转 `DynamicPinsActionAdapter`，抛 `ClassCastException`。",
+    "- 改法：构造函数按 `instanceof DynamicPinsActionAdapter` 判断，只有动态针脚列表保留连续让位能力；其它适配器退化为 `DragViewHolderHelper` 的普通拖动——`chooseDropTarget` 回默认实现、`onChildDraw` 不推让位，`onSelectedChanged` 只记录 `beginPinReorder/commitPinReorder` 撤销边界。",
+    "- 影响：动态针脚列表的连续让位逻辑不变；自定义卡片、输入配置、动态参数、列表/字典卡恢复可添加、可长按拖动排序。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（198 项，新增 PinReorderTouchHelperTest 1 项）；模拟器（Android 14）添加自定义开始卡片不再崩溃，卡片与针脚控件正常创建",
+   "device": "真机仅需复核自定义卡片/输入配置/动态参数/列表卡的长按拖动排序"
+  },
+  {
+   "id": "166",
+   "title": "蓝图加载对齐 APK：任务差分保存 + 导入预检",
+   "points": [
+    "- 位置：`TaskSave` 新增 `savedJson`，`setTask` 改为返回「是否变化」（`GsonUtil.toJson` 后与上次落盘 JSON 比对，首次懒取 `MMKV.decodeString`）；`TaskSaver.saveTask` 只在变化时回调 `onUpdate` 并重排 9 类触发器与 `InvertSleepController.validateOwner()`，新任务仍走 `onCreate`；`removeTask` 对解析失败的任务也清存档与日志；新增 `TaskImportChecker`、`ImportTaskDialog` 预检弹窗与 7 条 `task_import_problem_*` 文案。",
+    "- 行为：保存内容与上次一致时跳过写盘、不通知、不重建触发器（对齐 APK `wm1.e` + `an1.q`）；导入前把原始 JSON 与解析结果对照，提示未知动作类型/读不出来的动作/整任务读不出来/连线指向不存在的卡，点「导入」仍继续原有导入流程。",
+    "- 差异：加载仍在后台线程（APK 在主线程 `onCreateView` 同步解析）；任务缺失给 Toast 并返回（APK 抛 `IllegalArgumentException`）；保留本仓库的加密任务包与任务代码能力；导入预检与 APK 一样不校验变量。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（222 项，新增 TaskImportCheckerTest 3 项）；模拟器（Android 14，emulator-5554）安装验证：含未知动作类型的 `.tt` 以 VIEW 打开会弹「导入检查」（未知类型 1 张、动作读不出 1 个，点「导入」可继续进入导入框）；打开/返回任务后 `files/mmkv/TASK_DB` 修改时间不变（差分保存跳过写盘），拖动卡片后再返回修改时间更新（内容变化才写）",
+   "device": "真机仅需复核导入预检文案与实际丢卡一致、差分保存后重启应用任务仍能正常加载"
+  },
+  {
+   "id": "167",
+   "title": "蓝图加载与卡片/连线性能优化（视口窗口 + 批量挂载 + 内容坐标连线）",
+   "points": [
+    "- 位置：`CardLayoutView`（视口窗口/批量挂载/检查与命中）、`CardLoader`（首批即就绪 + 后台填满 + O(N) 排序）、`LinkScene`/`LinkGeometry`/`BlueprintWindow`（新增）、`CardLayoutHelper`（可复用 Path）、`pin/PinView` 与 `card/ActionCard`（懒建值控件、热区缓存）、`utils/DisplayUtil`（主题色缓存）。",
+    "- 行为：超过 80 张卡的任务只物化「视口内全部 + 视口外至多一档预取」的卡片，首批非空立即就绪（搜索定位/日志跳转不再等全量），其余按帧预算在后台填；卡片批量入树只触发一次 requestLayout；连线路径改用内容坐标（网格 × 网格 + 槽位基准，不乘缩放），平移/缩放不再重建 Path，按颜色合并后一次 drawPath；命中检测只在按下时遍历卡片，针脚热区随槽位缓存失效。",
+    "- 约束：视口内的卡一张都不回收（缩得很小时可见卡可以很多），视口外预取以 `BlueprintWindow.MAX_LIMIT` 为上限；懒建的值控件在卡片进入可见区（预取环内）补建，卡片尺寸不跳变；导出截图/整图操作在 UI 线程先物化全部卡片并定稿连线列表，收尾按视口窗口回收。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（235 项，新增 BlueprintWindowTest 4 项、LinkGeometryTest 5 项与 PinSlotGeometryTest 内容坐标 1 项）；模拟器（Android 14，emulator-5554，debug）压测-1000 任务：`BlueprintPerf load` 由 63.9s/120 张降到 633ms 首批、视口窗口填满 30s/115 张（该任务 20 列 6 格步长的密集图，可见卡就有 115 张）；600ms 级连续平移的 `gfxinfo` 由 50th 1650ms 降到 125ms、95th 200ms；卡片增删与撤销/重做、连线绘制、平移预取均正常",
+   "device": "真机 release 需按报告 §8 复测首屏/帧时间/内存；P1-2（针脚行自绘）、P1-3（ViewPool）、P1-4/P1-5（任务摘要与异步保存）、P2（Canvas LOD）未实现"
+  },
+  {
+   "id": "168",
+   "title": "蓝图千卡优化（P1-2~P2）：任务摘要与异步保存、复用池与尺寸缓存、自绘图标按钮、Canvas LOD",
+   "points": [
+    "数据层：新增 `TaskSummary`/`TaskSummarySaver`（MMKV `TASK_SUMMARY_DB`，`__schema`=2）存标题/描述/标签/创建时间/根动作数/根动作类型集合/根开始动作启用态/搜索文本；触发器重排（`getTasks(Class)`/`getOrderTasks(Class)`）、标签、搜索、列表取 id 都先读摘要，只有摘要判定含该类动作的任务才解析，`resetAllMonitor` 只遍历四类监控触发器的任务；摘要缺失的老数据由后台解析存档 **JSON 树**（不构造 Task/Action）补齐，结构变化时升 `VERSION` 整体重建。`TaskSave.getOriginTask` 按上次落盘 JSON 串缓存解析结果，触发器重建一次保存多次取 origin 只解析一次。",
+    "保存：`TaskSaver.saveTask` 只在内存里换新任务对象（`setTaskInMemory`），序列化/差分/`MMKV.encode` 全在单线程 `task-save` 执行器里做，完成回主线程回调列表与触发器；按「开始动作 JSON 摘要」的触发器签名决定是否重建 9 类触发器，有变化时在保存线程先预热 origin；删除任务后在途保存因 `saves.get(id) != save` 作废。",
+    "列表：`TaskSaver.getTaskIds(tag)` 用摘要+中文排序+自定义顺序给出有序 id，列表按「摘要动作数从少到多」解析，每解析完一条 `insert(tag, task, ids)` 插到最终位置——上千张卡的大任务最后补，首屏不等它。",
+    "卡片：窗口回收的卡片进 `cardPool`（访问序 `LinkedHashMap`，上限 16，只复用同一 Action 对象），`obtainCard` 先取池；`CardMeasureCache` 两级键（内容指纹 + 动作 id）缓存尺寸，命中且尺寸未变直接 `setMeasuredDimension`，新卡按缓存尺寸一次 `EXACTLY` 测量；卡片工具条与针脚行的 14 个 MaterialButton 换成自绘 `BlueprintIconButton`（`setIconResource`/`setChecked` 兼容，选中态走 `state_activated` + `@color/blueprint_*`，描边/填充/水波纹自绘）。",
+    "P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 LOD——已物化卡片全部回收，`dispatchDraw` 用批量 Path 画代理卡（圆角矩形 + 针脚点 + 近似连线，标题在缩放 ≥0.4 时画），点一下代理卡 `materializeLodCardAt` 只物化那一张；可见卡 ≤150 且缩放 ≥0.3 时自动退出恢复真实卡片；`prepareTaskCapture` 先退出 LOD 再全量物化，避免导出空图。"
+   ],
+   "verify": "`app:assembleDebug` 与 `testDebugUnitTest` 通过（新增 `TaskSummaryTest` 6 项、`CardMeasureCacheTest` 4 项）；模拟器（Android 14，emulator-5554，debug）压测-1000：冷启动由 12.3s + 无障碍服务 ANR 降到 5.3s 首帧且无 ANR（服务连接不再解析无触发器的大任务，仅列表解析 1 次）；生成 1000 卡任务的保存在后台串行化 2641ms，主线程零 `Choreographer` 跳帧（改前 1401 跳帧/23.4s 冻结），开关任务状态改后重启仍保持；DELAY 卡单卡创建 100~130ms → <30ms，视口 115 卡填充 25.5s → 17~18s；0.31 缩放（375 张可见）LOD 平移无 `Choreographer` 跳帧告警，点代理卡物化 1 张，`lod off` 后恢复真实卡片；卡片工具条/针脚按钮图标、锁定态、水波纹与卡片值控件均正常显示",
+   "device": "真机 release 需按报告 §8 复测首屏/帧时间/内存；LOD 为近似绘制（尺寸取实测缓存，缺缓存按网格估算），框选/拖卡需在真实卡片下操作；退出 LOD 瞬间要物化 ≤150 张卡（模拟器约 5~10s）"
+  },
+  {
+   "id": "169",
+   "title": "虚拟屏能力移植与优化方案 v3 全量落地（P0/P1/P2）",
+   "points": [
+    "- 新增纯 Java 显示核心：`DisplayProfile`（A1 建屏参数）、`DisplayCommand`（E3 按屏命令白名单）、`DisplayLease` + `DisplaySessionPool`（G1/A2 屏池与上限）、`DisplayKeepAlivePolicy`（A3 生命周期）、`DisplayRotation`（A5 方向锁定）、`WindowDumpParser`（C3 FLAG_SECURE）、`InjectResult`（B1 注入通道统计）与 `WindowedDisplaySession`（A6 窗口化）。",
+    "- `DisplayFlags` 增加兼容/默认/独占三档预设与「保留屏」标志；AIDL 从 22 起新增 `createDisplayEx/getDisplayFlags/getDisplayImePolicy/runCommandOnDisplay/setDisplayRotation`，Root 与 Shizuku 双端实现，Shizuku 侧补 `checkCaller()`（E2）。",
+    "- `DisplaySession`：消费者引用计数（无消费者不拷贝整帧）、零拷贝读、DPI-only resize 修复、profile 优先的 `syncGeometry`、黑屏/拒绝副屏探测、IME 结果回传、JPEG 参数编码。",
+    "- `TaskRunnable`：屏池租借 + 失败原因分级 + 注入通道聚合日志 + 主屏占用超时/继续/自动挪回 + 挂机保活 + 方向锁定 + 黑屏探测 + 录制；`Task`/`TaskCode` 增加任务级建屏参数与生命周期字段。",
+    "- 设置页新增建屏参数/保活/并发上限/flags 预设/主屏接管/挂机保活/预览穿透/录制/窗口化入口；任务菜单新增建屏参数与屏生命周期；运行悬浮窗新增所在屏与失败原因角标。",
+    "- 新增卡「移动应用到屏幕」（D2）与「应用流转」（F1）；「等待屏幕变化」增加 ROI/dHash/阈值；输入/粘贴卡在 IME 不可用时降级为节点 setText 或剪贴板注入。",
+    "- 测试：新增 L1 单测 DisplayProfile/DisplayCommand/DisplayLease/DisplayPolicy/DisplayRotation/WindowDumpParser/WindowedInputMapper/DisplayRouting 与夹具 FakeDisplayService，扩展 DisplayFlags/TaskDumpParser/FrameMath；新增真机契约 DisplayContractTest。",
+    "- 文档：卡片说明同步两张新卡与等待屏幕变化针脚；虚拟屏更新日志补充 v3 落地清单与剩余限制。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（274+ 用例）；新增/扩展的 JVM 单测覆盖 A1/A3/A4/B1/C2/D2/D3/E3/G1/G2；真机契约测试在无特权通道时 Assume 跳过。",
+   "device": "真机自检按《虚拟屏能力移植与优化方案》§6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。"
+  },
+  {
+   "id": "170",
+   "title": "蓝图拖卡「不跟手」修复（跟手速率按屏幕格距折算）",
+   "points": [
+    "- 位置：`CardLayoutView`（`moveSelectedCardsByPointer`、`updateCardPos`、`getCardArea`）、新增 `ui/blueprint/card/CardDragMath`（含 `Tracker`）、`ActionCard.dragRest`、`PinView.getSlotPosInContent`。",
+    "- 不跟手的原因：整格位移按未缩放的**内容网格**（`gridSize`）折算，不足一格的余量又乘了一次缩放，两处错合成「卡片位移 = 指针位移 × 缩放」——默认缩放 0.75 时卡片只走指尖的四分之三，越拖越落在后面，松手停在离指尖四分之一的地方。",
+    "- 改法：整格与余量一律按**屏幕格距**（内容网格 × 缩放）折算，`CardDragMath.Tracker.update(targetX, targetY, gridSize, scale)` 保证恒有「整格位移 × 屏幕格距 + 余量 = 指针位移」；指针坐标与卡片位置同一坐标系，起拖时 `dragTracker.start()` 对齐基准，起步那段 slop 仍不补给卡片。",
+    "- 顺带：余量换算成内容坐标写进 `ActionCard.dragRest`，`PinView.getSlotPosInContent`（连线端点）与 `getCardArea`（选中虚框/框选）都叠加它，拖动时卡片、连线、虚框一起连续走，不再「卡片在走、连线钉在格上」；锁定的卡既不写数据也不叠余量。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项；新增 `CardDragMathTest` 覆盖 0.2~2 倍缩放下 1:1 跟手、来回拖动无漂移、余量不超半格、非法格距不除零）。真机 Redmi K70（dae279cb，默认缩放 0.75、屏幕格距 31.5px）逐事件实测：指尖从拖起点走 205px 卡片同步 205px（旧实现为 154px），松手 409.5px 处按四舍五入落到 7 格（220.5px）。",
+   "device": "真机拖卡手感（0.2x/0.75x/2x 缩放）、多选拖动、拖动中连线端点与选中虚框是否贴住卡片、边缘滚动拖动、松手是否总落最近格心。"
+  },
+  {
+   "id": "171",
+   "title": "蓝图选中虚框线宽随任务变化修复（共用画笔的线宽要显式给）",
+   "points": [
+    "- 位置：`CardLayoutView.dispatchDraw`（选中/框选虚框、拖动中的临时连线）、`LinkScene.draw`。",
+    "- 原因：`linkPaint` 是画布共用的描边画笔，虚框与临时线直接沿用它当时的线宽——有连线时 `LinkScene` 画完停在「内容网格/4」，而一条连线都没有的任务里 `LinkScene` 提前返回、线宽留在 Paint 默认的 0（发丝线），于是同一份代码在不同任务里画出来一会儿粗一会儿细。",
+    "- 改法：在屏幕坐标里画的两处各自显式 `setStrokeWidth(scaledGrid / 4f)`（与缩放、与连线粗细一致），不再依赖画笔残留状态；`LinkScene` 提前返回时也把线宽还原成「内容网格/4」，不把 0 留给后续绘制。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项）。真机 Redmi K70 实测（同一缩放：虚线周期 63px、屏格 31.5px）：有连线任务与无连线任务的虚框线宽都是 8~9px（= 屏格/4）；修复前无连线任务的线宽/半周期 = 0.05（1px 发丝线），有连线任务为 0.30。",
+   "device": "0.2x/2x 缩放下虚框线宽是否仍与网格同步、任意任务（有/无连线）虚框是否一致、长按空白框选与拖动针脚时的临时线粗细。"
+  },
+  {
+   "id": "172",
+   "title": "虚拟屏残留与一键释放无效修复（启动对账 + 释放代次）",
+   "points": [
+    "- 位置：`service/display/DisplayBootstrap.java`（新增）、`DisplaySession.java`、`WindowedDisplaySession.java`、`DisplaySessionPool.java`、`IDisplayService.java`、`ShizukuService.java`、`RootDisplayBinder.java`、`ShizukuDisplayService.java`、`RootDisplayService.java`、`ShizukuSuperUser.java`、`RootSuperUser.java`、`TaskRunnable.java`、`DisplaySettingActivity.java`。",
+    "- 启动对账：新进程第一次建屏前（以及特权通道重连后）先对当前显示服务 `releaseAllDisplays()`，清理上一进程残留的旧屏；同一服务实例只做一次，建过屏后不再清理，避免误释放正在使用的屏。",
+    "- 释放可校验：`releaseAllDisplays()` 由 void 改为返回释放数量；一键释放先递增代次并失效会话，再释放特权进程里的屏，最后清空屏池并枚举系统 `touch-tool`/`touch-tool-root` 屏回传“已释放 N 块、仍有 M 块”；设置页角标同时显示池内与系统真实数量。",
+    "- 防即刻重建：`TaskRunnable` 记录本次运行的屏代次；一键释放后旧运行下一次取屏直接回退主屏并记日志，不再立刻把刚释放的屏建回来。",
+    "- 通道生命周期：Shizuku/Root 断开时清空对账标记，重连后重新对账；Shizuku 连接回调里的同步清理改为后台执行，避免阻塞主线程。"
+   ],
+   "verify": "`app:assembleDebug` 通过；`app:testDebugUnitTest` 通过（FakeDisplayService 同步 int 返回值）。真机 Xiaomi 23113RKC6C 安装 261209_2350：设置页显示“池内 0 块 · 系统 0 块”，一键释放返回实际数量；建屏后强杀 App 再启动，新进程会走一次启动对账。本机 Shizuku UserService 存在频繁断开/重连，稳定通道下的完整残留回归待复测。",
+   "device": "真机 Xiaomi 23113RKC6C / Android 17：Debug 包装机通过；窗口化建屏后 `cmd display get-displays` 可见 `touch-tool`，释放日志输出 `一键释放虚拟屏 epoch=... released=... remaining=...`。受本机 Shizuku UserService 频繁重连影响，需在稳定通道下复测“建屏→强杀→重启→自动清理”。"
+  },
+  {
+   "id": "173",
+   "title": "设置页应用列表权限（必要权限第 5 项）",
+   "points": [
+    "- 位置：`AndroidManifest.xml`（已有 `QUERY_ALL_PACKAGES` 声明）、`utils/permission/RequiredPermissionChecker.java`、`PermissionCheckResult.java`、新增 `AppListAccessPolicy.java`、`ui/setting/PermissionCheckDialog.java`、`ui/setting/SettingView.java`、两套 `res/layout/view_setting.xml`、`res/values/strings.xml`、新增 `app/src/test/.../AppListAccessPolicyTest.java`、`utils/AppUtil.java`。",
+    "- 权限：`android.permission.QUERY_ALL_PACKAGES` 是 Android 11+ 的 normal 权限，安装时授予，应用内没有运行时申请；设置页新增「应用列表权限」行与说明弹窗，权限自检从 4 项变 5 项。",
+    "- 检测：声明级 `checkSelfPermission` + 可见性启发式（`getInstalledApplications` 第三方计数为 0 且启动器可见第三方应用时判受限）；检测异常按可用处理，避免误报；厂商隐私开关（HyperOS「获取应用列表」）无公开 API，只能检测与引导。",
+    "- 交互：行状态「已授予 / 未授予或受系统限制」；点行说明用途与系统路径（应用信息 → 权限管理 → 其他权限 → 获取应用列表 → 始终允许），并跳厂商权限页（失败退回应用详情）；权限自检文案的「4 项」改为 `%1$d` 动态数量。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（新增 `AppListAccessPolicyTest` 4 条）；真机 Redmi K70（HyperOS V816）验证：新装包默认拒绝时 `resetApps: 1`、检测 `第三方=0 启动器=57 → false`，设为始终允许后 `resetApps: 418`、`第三方=343 启动器=58 → true`，行显示「已授予」，自检显示 5 项缺 4 项。",
+   "device": "低版本（API < 30）设备与 MIUI 部分裁剪场景尚未真机回归；检测限制已写入设置行文案与方案文档。"
+  }
+ ]
 }

@@ -5,17 +5,16 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.InputType;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.databinding.ActivityDisplaySettingBinding;
+import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
@@ -26,7 +25,8 @@ import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.SuperUser;
 import top.bogey.touch_tool.ui.BaseActivity;
-import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.ui.setting.widget.SettingInputDialog;
+import top.bogey.touch_tool.utils.ThreadUtil;
 
 // 虚拟屏二级设置：运行位置、建屏参数（A1）、flags 预设（A4）、屏生命周期（A3）、并发上限（A2）、
 // 主屏接管（D1）、挂机保活（E1）、预览（F3）、特权通道与诊断集中在这里。
@@ -83,9 +83,10 @@ public class DisplaySettingActivity extends BaseActivity {
             SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MODE.set(Math.min(index, DisplayKeepAlivePolicy.MODE_KEEP_MINUTES));
             refreshKeepAlive();
         });
-        binding.displayKeepAliveMinutes.setOnClickListener(v -> showNumberDialog(
-                R.string.display_keep_alive_minutes, SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get(),
-                1, 120, value -> {
+        binding.displayKeepAliveMinutes.setOnClickListener(v -> SettingInputDialog.showNumber(
+                this, R.string.display_keep_alive_minutes,
+                SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get(), 1, 120,
+                R.string.display_input_minutes_hint, value -> {
                     SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.set(value);
                     refreshKeepAlive();
                 }));
@@ -100,9 +101,10 @@ public class DisplaySettingActivity extends BaseActivity {
         });
 
         // D1 主屏接管超时与自动挪回
-        binding.displayTakeoverTimeout.setOnClickListener(v -> showNumberDialog(
-                R.string.display_main_takeover_timeout,
-                SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get(), 0, 120, value -> {
+        binding.displayTakeoverTimeout.setOnClickListener(v -> SettingInputDialog.showNumber(
+                this, R.string.display_main_takeover_timeout,
+                SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get(), 0, 120,
+                R.string.display_input_takeover_hint, value -> {
                     SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.set(value);
                     refreshTakeover();
                 }));
@@ -141,9 +143,10 @@ public class DisplaySettingActivity extends BaseActivity {
             SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP.set(index);
             refreshActivityKeep();
         });
-        binding.displayActivityKeepInterval.setOnClickListener(v -> showNumberDialog(
-                R.string.display_activity_keep_interval,
-                SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL.get(), 1, 120, value -> {
+        binding.displayActivityKeepInterval.setOnClickListener(v -> SettingInputDialog.showNumber(
+                this, R.string.display_activity_keep_interval,
+                SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL.get(), 1, 120,
+                R.string.display_input_minutes_hint, value -> {
                     SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL.set(value);
                     refreshActivityKeep();
                 }));
@@ -154,6 +157,7 @@ public class DisplaySettingActivity extends BaseActivity {
         binding.displayRefreshStatus.setOnClickListener(v -> refreshStatus());
         binding.displayReleaseAll.setOnClickListener(v -> releaseAll());
         binding.displayCompatibilityCheck.setOnClickListener(v -> CompatibilityCheckDialog.show(this));
+        binding.displayExportLog.setOnClickListener(v -> DisplayDiagnosticsExporter.exportAndShare(this));
         binding.displaySuperUserStatus.setOnClickListener(v ->
                 Toast.makeText(this, R.string.display_super_user_switch_hint, Toast.LENGTH_SHORT).show());
     }
@@ -225,9 +229,13 @@ public class DisplaySettingActivity extends BaseActivity {
         refreshing = true;
         binding.displayMaxScreensSelect.checkIndex(Math.max(0, Math.min(4, max - 1)));
         refreshing = false;
-        // 选择控件没有 setDescription：把池内实时数量放到行尾小按钮上
-        binding.displayMaxScreensSelect.setCornerText(
-                getString(R.string.display_pool_count, DisplaySessionPool.getInstance().size()));
+        // 选择控件没有 setDescription：把池内数量与系统真实屏数量放到行尾小按钮上，
+        // 进程重启后池内会归零，但系统里可能还有特权进程留下的屏
+        int pool = DisplaySessionPool.getInstance().size();
+        int real = DisplayBootstrap.countTouchToolDisplays();
+        binding.displayMaxScreensSelect.setCornerText(real >= 0
+                ? getString(R.string.display_pool_count, pool, real)
+                : getString(R.string.display_pool_count_unknown, pool));
     }
 
     private void refreshTakeover() {
@@ -299,36 +307,87 @@ public class DisplaySettingActivity extends BaseActivity {
             return;
         }
         try {
-            java.util.List<android.content.pm.PackageInfo> apps =
-                    top.bogey.touch_tool.service.TaskInfoSummary.getInstance().findApps("", false);
-            if (apps == null || apps.isEmpty()) return;
-            String[] labels = new String[apps.size()];
-            String[] packages = new String[apps.size()];
-            android.content.pm.PackageManager packageManager = getPackageManager();
-            for (int i = 0; i < apps.size(); i++) {
-                packages[i] = apps.get(i).packageName;
-                try {
-                    labels[i] = packageManager.getApplicationLabel(
-                            packageManager.getApplicationInfo(packages[i], 0)).toString();
-                } catch (Throwable e) {
-                    labels[i] = packages[i];
-                }
-            }
-            new android.app.AlertDialog.Builder(this)
+            java.util.List<android.content.pm.PackageInfo> apps = new java.util.ArrayList<>();
+            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+            root.setOrientation(android.widget.LinearLayout.VERTICAL);
+            int padding = (int) top.bogey.touch_tool.utils.DisplayUtil.dp2px(this, 20);
+            root.setPadding(padding, 0, padding, 0);
+
+            android.widget.EditText search = new android.widget.EditText(this);
+            search.setHint(R.string.display_window_search_hint);
+            search.setSingleLine(true);
+            root.addView(search);
+
+            com.google.android.material.materialswitch.MaterialSwitch systemSwitch =
+                    new com.google.android.material.materialswitch.MaterialSwitch(this);
+            systemSwitch.setText(R.string.display_window_include_system);
+            root.addView(systemSwitch);
+            // 默认包含系统应用：vivo/部分 ROM 的目标应用就是系统应用，只列第三方会选不到
+            systemSwitch.setChecked(true);
+
+            android.widget.ListView list = new android.widget.ListView(this);
+            android.widget.LinearLayout.LayoutParams listParams = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            root.addView(list, listParams);
+            top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter adapter =
+                    new top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter(this, apps);
+            list.setAdapter(adapter);
+            int height = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
+            root.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, height));
+
+            androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.display_window_select_app)
-                    .setItems(labels, (dialog, which) -> {
-                        top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.show(packages[which]);
-                        Toast.makeText(this, R.string.display_window_started, Toast.LENGTH_SHORT).show();
-                    })
+                    .setView(root)
                     .setNegativeButton(R.string.cancel, null)
-                    .show();
+                    .create();
+
+            Runnable refresh = () -> {
+                java.util.List<android.content.pm.PackageInfo> found =
+                        top.bogey.touch_tool.service.TaskInfoSummary.getInstance()
+                                .findApps(search.getText().toString(), systemSwitch.isChecked());
+                // 过滤掉只有资源/服务、没有 Activity 的包（覆盖层、驱动包等），避免选了必然启动失败
+                found.removeIf(info -> info.applicationInfo == null
+                        || info.activities == null || info.activities.length == 0);
+                found.sort(java.util.Comparator.comparing(this::appLabel,
+                        String.CASE_INSENSITIVE_ORDER));
+                apps.clear();
+                apps.addAll(found);
+                adapter.notifyDataSetChanged();
+            };
+            search.addTextChangedListener(new top.bogey.touch_tool.utils.listener.TextChangedListener() {
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    refresh.run();
+                }
+            });
+            systemSwitch.setOnCheckedChangeListener((button, checked) -> refresh.run());
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                if (position < 0 || position >= apps.size()) return;
+                String packageName = apps.get(position).packageName;
+                dialog.dismiss();
+                top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.show(packageName);
+                Toast.makeText(this, R.string.display_window_started, Toast.LENGTH_SHORT).show();
+            });
+            refresh.run();
+            dialog.show();
         } catch (Throwable e) {
             Toast.makeText(this, R.string.display_capability_unavailable_generic, Toast.LENGTH_SHORT).show();
         }
     }
 
+    private String appLabel(android.content.pm.PackageInfo info) {
+        try {
+            return getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(info.packageName, 0)).toString();
+        } catch (Throwable e) {
+            return info.packageName;
+        }
+    }
+
     private String superUserStatus() {
-        int selected = SettingSaver.PERMISSION_SUPER_USER.get();        if (selected == 0) return getString(R.string.display_super_user_disabled);
+        int selected = SettingSaver.PERMISSION_SUPER_USER.get();
+        if (selected == 0) return getString(R.string.display_super_user_disabled);
         String mode = selected == 1 ? "Shizuku模式" : "Root模式";
         ISuperUser superUser = SuperUser.getInstance();
         boolean valid = superUser != null && superUser.isValid();
@@ -354,7 +413,7 @@ public class DisplaySettingActivity extends BaseActivity {
     }
 
     private void releaseAll() {
-        new android.app.AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.display_release_all)
                 .setMessage(R.string.display_release_confirm)
                 .setPositiveButton(R.string.display_release_confirm_ok, (dialog, which) -> doReleaseAll())
@@ -364,18 +423,24 @@ public class DisplaySettingActivity extends BaseActivity {
 
     private void doReleaseAll() {
         IDisplayService service = DisplayCapability.displayService();
-        if (service == null) {
-            Toast.makeText(this, R.string.display_release_none, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            service.releaseAllDisplays();
-            DisplaySessionPool.getInstance().destroyAll();
-            DisplaySession.invalidateAll();
-            Toast.makeText(this, R.string.display_release_done, Toast.LENGTH_SHORT).show();
-        } catch (Throwable e) {
-            Toast.makeText(this, R.string.display_release_failed, Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, R.string.display_release_running, Toast.LENGTH_SHORT).show();
+        // 释放涉及跨进程 Binder 与真实屏枚举，放后台做，完成后回主线程给可校验的结果
+        ThreadUtil.execute(() -> {
+            DisplayBootstrap.ReleaseResult result = DisplayBootstrap.releaseAll(service);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!result.channelAvailable) {
+                    Toast.makeText(this, getString(R.string.display_release_no_channel_count,
+                            Math.max(0, result.remaining)), Toast.LENGTH_LONG).show();
+                } else if (result.released < 0) {
+                    Toast.makeText(this, R.string.display_release_failed, Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, getString(R.string.display_release_result,
+                            result.released, Math.max(0, result.remaining)), Toast.LENGTH_LONG).show();
+                }
+                refreshStatus();
+            });
+        });
     }
 
     private String unavailableReason() {
@@ -383,89 +448,13 @@ public class DisplaySettingActivity extends BaseActivity {
         return res == 0 ? getString(R.string.display_capability_unavailable_generic) : getString(res);
     }
 
-    // 自定义建屏参数：宽/高/DPI 三个输入框
+    // 自定义建屏参数：统一输入弹窗（24dp 内边距 / 描边输入框 / 应用-取消）
     private void showCustomProfileDialog() {
         DisplayProfile current = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get());
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) DisplayUtil.dp2px(this, 20);
-        container.setPadding(padding, padding, padding, padding);
-        EditText widthInput = numberInput(
-                current.getWidth() <= 0 ? 1280 : current.getWidth(), R.string.display_custom_width);
-        EditText heightInput = numberInput(
-                current.getHeight() <= 0 ? 720 : current.getHeight(), R.string.display_custom_height);
-        EditText dpiInput = numberInput(
-                current.getDensityDpi() <= 0 ? 240 : current.getDensityDpi(), R.string.display_custom_dpi);
-        container.addView(widthInput);
-        container.addView(heightInput);
-        container.addView(dpiInput);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.display_custom_title)
-                .setView(container)
-                .setPositiveButton(R.string.display_custom_apply, null)
-                .setNegativeButton(R.string.cancel, null)
-                .create();
-        dialog.setOnShowListener(d -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    int width = parsePositive(widthInput.getText().toString());
-                    int height = parsePositive(heightInput.getText().toString());
-                    int dpi = parsePositive(dpiInput.getText().toString());
-                    if (width <= 0 || height <= 0 || dpi <= 0) {
-                        Toast.makeText(this, R.string.display_custom_invalid, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    SettingSaver.TASK_DISPLAY_PROFILE.set(
-                            DisplayProfile.custom(width, height, dpi).toJson());
-                    Toast.makeText(this, R.string.display_custom_applied, Toast.LENGTH_SHORT).show();
-                    dialog.dismiss();
-                    refreshProfile();
-                }));
-        dialog.setOnDismissListener(d -> refreshProfile());
-        dialog.show();
-    }
-
-    private EditText numberInput(int value, int hintRes) {
-        EditText input = new EditText(this);
-        input.setHint(hintRes);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(value));
-        return input;
-    }
-
-    private int parsePositive(String text) {
-        try {
-            int value = Integer.parseInt(text.trim());
-            return value > 0 ? value : 0;
-        } catch (Throwable e) {
-            return 0;
-        }
-    }
-
-    // 数字输入弹窗：分钟数等设置项复用
-    private void showNumberDialog(int titleRes, int value, int min, int max, IntSetter setter) {
-        EditText input = numberInput(value, 0);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(titleRes)
-                .setView(input)
-                .setPositiveButton(R.string.display_custom_apply, (dialog, which) -> {
-                    int parsed;
-                    try {
-                        parsed = Integer.parseInt(input.getText().toString().trim());
-                    } catch (Throwable e) {
-                        Toast.makeText(this, R.string.display_custom_invalid, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (parsed < min || parsed > max) {
-                        Toast.makeText(this, R.string.display_custom_invalid, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    setter.set(parsed);
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
-
-    private interface IntSetter {
-        void set(int value);
+        SettingInputDialog.showCustomProfile(this, current, profile -> {
+            SettingSaver.TASK_DISPLAY_PROFILE.set(profile.toJson());
+            Toast.makeText(this, R.string.display_custom_applied, Toast.LENGTH_SHORT).show();
+            refreshProfile();
+        });
     }
 }

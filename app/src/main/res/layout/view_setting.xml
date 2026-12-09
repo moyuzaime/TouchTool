@@ -307,6 +307,17 @@
                     app:icon="@drawable/icon_folder"
                     app:title="@string/permission_setting_file_access" />
 
+                <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                    android:id="@+id/appListPermissionSetting"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="?attr/defaultOffset"
+                    android:layout_marginTop="?attr/defaultOffset"
+                    app:rowCorner="middle"
+                    app:description="@string/app_list_permission_row_granted"
+                    app:icon="@drawable/icon_apps"
+                    app:title="@string/app_list_permission_title" />
+
                 <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                     android:id="@+id/locationSwitch"
                     android:layout_width="match_parent"

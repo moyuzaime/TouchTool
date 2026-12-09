@@ -43,7 +43,8 @@ public class PermissionCheckDialog {
         logResult(activity, result);
 
         if (result.isAllGranted()) {
-            Toast.makeText(activity, R.string.permission_check_all_granted, Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, activity.getString(R.string.permission_check_all_granted,
+                    result.getItems().size()), Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -51,7 +52,7 @@ public class PermissionCheckDialog {
         // 消息与条目一起放进自定义视图：Material 对话框同时 setMessage 与 setItems 时只渲染消息，列表项不出现
         View content = LayoutInflater.from(activity).inflate(R.layout.dialog_permission_check, null);
         ((TextView) content.findViewById(R.id.message)).setText(
-                activity.getString(R.string.permission_check_message, missing.size()));
+                activity.getString(R.string.permission_check_message, result.getItems().size(), missing.size()));
         LinearLayout itemContainer = content.findViewById(R.id.items);
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
@@ -97,6 +98,7 @@ public class PermissionCheckDialog {
                 case NOTIFICATION -> openNotification(activity);
                 case OVERLAY -> openOverlay(activity);
                 case ALL_FILES -> AppUtil.requestAllFilesAccess(activity);
+                case APP_LIST -> AppUtil.gotoAppListPermission(activity);
             }
         } catch (Exception e) {
             AppLog.e(RequiredPermissionChecker.LOG_TAG, "跳转授权页失败：" + type, e);
