@@ -59,6 +59,8 @@ public class IsNodeExistAction extends CalculateAction {
 
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
+        // 按任务路由取屏：虚拟屏模式下读的是副屏节点
+        int displayId = runnable.requireDisplay();
         PinSingleSelect type = typePin.getValue();
         boolean result = false;
         NodeInfo foundNode = null;
@@ -69,7 +71,7 @@ public class IsNodeExistAction extends CalculateAction {
                 PinObject pathString = getPinValue(runnable, pathPin);
                 PinNodePathString path = new PinNodePathString(pathString.toString());
                 PinBoolean fullPath = getPinValue(runnable, fullPathPin);
-                NodeInfo nodeInfo = path.findNode(NodeInfo.getWindows(), fullPath.getValue());
+                NodeInfo nodeInfo = path.findNode(NodeInfo.getWindows(displayId), fullPath.getValue());
                 if (nodeInfo == null) break;
                 result = true;
                 foundNode = nodeInfo;
@@ -78,7 +80,7 @@ public class IsNodeExistAction extends CalculateAction {
             }
             case 1, 2 -> {
                 PinArea area = getPinValue(runnable, areaPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 List<NodeInfo> children;
                 if (type.getIndex() == 1) {
@@ -103,7 +105,7 @@ public class IsNodeExistAction extends CalculateAction {
             case 3 -> {
                 PinObject pathString = getPinValue(runnable, pathTextPin);
                 PinNodePathTextString path = new PinNodePathTextString(pathString.toString());
-                List<NodeInfo> findNodes = path.findNodes(NodeInfo.getWindows());
+                List<NodeInfo> findNodes = path.findNodes(NodeInfo.getWindows(displayId));
                 if (findNodes == null || findNodes.isEmpty()) break;
                 foundNode = findNodes.get(0);
                 foundNodes.addAll(findNodes);
@@ -115,7 +117,7 @@ public class IsNodeExistAction extends CalculateAction {
             case 4 -> {
                 PinArea area = getPinValue(runnable, areaPin);
                 PinObject className = getPinValue(runnable, classPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 List<NodeInfo> children = nodeInfo.findChildrenByClass(className.toString(), area.getValue());
                 if (children == null || children.isEmpty()) break;
@@ -129,7 +131,7 @@ public class IsNodeExistAction extends CalculateAction {
             case 5 -> {
                 PinArea area = getPinValue(runnable, areaPin);
                 PinObject desc = getPinValue(runnable, descPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 List<NodeInfo> children = nodeInfo.findChildrenByDesc(desc.toString(), area.getValue());
                 if (children == null || children.isEmpty()) break;
@@ -142,7 +144,7 @@ public class IsNodeExistAction extends CalculateAction {
             }
             case 6 -> {
                 PinPoint point = getPinValue(runnable, pointPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 NodeInfo child = nodeInfo.findUsableChild(point.getValue().x, point.getValue().y);
                 if (child == null) break;
@@ -153,7 +155,7 @@ public class IsNodeExistAction extends CalculateAction {
             }
             case 7 -> {
                 PinArea area = getPinValue(runnable, areaPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 List<NodeInfo> children = nodeInfo.findChildren(area.getValue(), true);
                 if (children == null || children.isEmpty()) break;
@@ -165,7 +167,7 @@ public class IsNodeExistAction extends CalculateAction {
                 result = true;
             }
             case 8, 9, 10 -> {
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) break;
                 List<NodeInfo> children = nodeInfo.findChildren(DisplayUtil.getScreenArea(MainApplication.getInstance()), false);
                 if (children == null || children.isEmpty()) break;

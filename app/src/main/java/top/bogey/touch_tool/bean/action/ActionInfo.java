@@ -8,8 +8,10 @@ import java.lang.reflect.Constructor;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.app.CastAppAction;
 import top.bogey.touch_tool.bean.action.app.CheckInAppAction;
 import top.bogey.touch_tool.bean.action.app.GetCurrentAppAction;
+import top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction;
 import top.bogey.touch_tool.bean.action.app.OpenAppAction;
 import top.bogey.touch_tool.bean.action.app.OpenShortcutAction;
 import top.bogey.touch_tool.bean.action.app.OpenUriSchemeAction;
@@ -101,6 +103,7 @@ import top.bogey.touch_tool.bean.action.node.ScrollContainerAction;
 import top.bogey.touch_tool.bean.action.node.TouchNodeFindAction;
 import top.bogey.touch_tool.bean.action.node.GetViewTextAction;
 import top.bogey.touch_tool.bean.action.node.ExportUiTreeAction;
+import top.bogey.touch_tool.bean.action.logic.WaitScreenChangeAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.normal.InputConfigAction;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
@@ -307,6 +310,7 @@ public class ActionInfo {
 
     // 通用动作
     private final static ActionInfo DELAY_INFO = new ActionInfo(ActionType.DELAY, DelayAction.class, R.drawable.icon_schedule, R.string.delay_action, R.string.delay_action_desc, R.string.delay_action_help, NormalActionCard.class);
+    private final static ActionInfo WAIT_SCREEN_CHANGE_INFO = new ActionInfo(ActionType.WAIT_SCREEN_CHANGE, WaitScreenChangeAction.class, R.drawable.icon_hourglass_bottom, R.string.screen_change_wait_action, R.string.screen_change_wait_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo LOG_INFO = new ActionInfo(ActionType.LOG, LoggerAction.class, R.drawable.icon_draw, R.string.log_action, R.string.log_action_desc, 0, LoggerActionCard.class);
     private final static ActionInfo STICK_INFO = new ActionInfo(ActionType.STICK, StickScreenAction.class, R.drawable.icon_note_stack, R.string.stick_screen_action, R.string.stick_screen_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CLOSE_STICK_INFO = new ActionInfo(ActionType.CLOSE_STICK, StickCloseAction.class, R.drawable.icon_note_stack, R.string.stick_close_action, R.string.stick_close_action_desc, 0, NormalActionCard.class);
@@ -332,6 +336,8 @@ public class ActionInfo {
     private final static ActionInfo CHECK_IN_APPLICATION_INFO = new ActionInfo(ActionType.CHECK_IN_APPLICATION, CheckInAppAction.class, R.drawable.icon_apps, R.string.check_in_app_action, R.string.check_in_app_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_TO_APP_INFO = new ActionInfo(ActionType.STRING_TO_APP, StringToAppAction.class, R.drawable.icon_apps, R.string.string_to_app_action, R.string.string_to_app_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_IN_APPLICATION_INFO = new ActionInfo(ActionType.WAIT_IN_APPLICATION, WaitInAppAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_in_app_action, R.string.wait_in_app_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo MOVE_APP_DISPLAY_INFO = new ActionInfo(ActionType.MOVE_APP_DISPLAY, MoveAppDisplayAction.class, R.drawable.icon_mobile, R.string.move_app_display_action, R.string.move_app_display_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo CAST_APP_INFO = new ActionInfo(ActionType.CAST_APP, CastAppAction.class, R.drawable.icon_mobile, R.string.cast_app_action, R.string.cast_app_action_desc, 0, NormalActionCard.class);
 
     // 系统动作
     private final static ActionInfo SHELL_INFO = new ActionInfo(ActionType.SHELL, ExecuteShellAction.class, R.drawable.icon_terminal, R.string.execute_shell_action, R.string.execute_shell_action_desc, 0, NormalActionCard.class);
@@ -593,6 +599,7 @@ public class ActionInfo {
 
 
             case DELAY -> DELAY_INFO;
+            case WAIT_SCREEN_CHANGE -> WAIT_SCREEN_CHANGE_INFO;
             case LOG -> LOG_INFO;
             case STICK -> STICK_INFO;
             case CLOSE_STICK -> CLOSE_STICK_INFO;
@@ -614,6 +621,8 @@ public class ActionInfo {
             case CHECK_IN_APPLICATION -> CHECK_IN_APPLICATION_INFO;
             case STRING_TO_APP -> STRING_TO_APP_INFO;
             case WAIT_IN_APPLICATION -> WAIT_IN_APPLICATION_INFO;
+            case MOVE_APP_DISPLAY -> MOVE_APP_DISPLAY_INFO;
+            case CAST_APP -> CAST_APP_INFO;
 
 
             case SHELL -> SHELL_INFO;

@@ -64,7 +64,7 @@ public class FindMultiColorsAction extends ExecuteAction {
             bitmap = source.getImage();
         } else {
             MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = service == null ? null : service.tryGetScreenShot();
+            bitmap = runnable.tryGetScreenShot();
         }
         if (bitmap == null) {
             runnable.addLog(MainApplication.getInstance().getString(R.string.find_multi_colors_action_invalid));

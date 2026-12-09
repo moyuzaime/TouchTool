@@ -19,6 +19,10 @@ public class PinMultiSelect extends PinList {
         super(PinSubType.MULTI_SELECT, pinObject);
     }
 
+    protected PinMultiSelect(PinSubType subType, PinObject pinObject) {
+        super(subType, pinObject);
+    }
+
     public PinMultiSelect(JsonObject jsonObject) {
         super(jsonObject);
     }

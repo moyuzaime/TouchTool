@@ -1,0 +1,267 @@
+package top.bogey.touch_tool.service.display;
+
+import android.view.Surface;
+
+import java.util.function.Supplier;
+
+import top.bogey.touch_tool.service.super_user.CmdResult;
+import top.bogey.touch_tool.service.super_user.shizuku.IShizukuService;
+import top.bogey.touch_tool.utils.AppLog;
+
+// Shizuku 通道的显示能力实现：只做 Binder 调用与异常兜底，建屏/注入的业务逻辑都在服务端
+public final class ShizukuDisplayService implements IDisplayService {
+    private static final String TAG = "虚拟屏";
+
+    // 每次调用都取当前绑定的服务：Shizuku 断开重连后旧引用不可再用
+    private final Supplier<IShizukuService> supplier;
+
+    public ShizukuDisplayService(Supplier<IShizukuService> supplier) {
+        this.supplier = supplier;
+    }
+
+    private IShizukuService service() {
+        return supplier == null ? null : supplier.get();
+    }
+
+    @Override
+    public int createDisplay(Surface surface, int width, int height, int densityDpi) {
+        IShizukuService service = service();
+        if (service == null) return -1;
+        try {
+            return service.createDisplay(surface, width, height, densityDpi);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "createDisplay 调用失败", e);
+            return -1;
+        }
+    }
+
+    @Override
+    public boolean resizeDisplay(int displayId, Surface surface, int width, int height, int densityDpi) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.resizeDisplay(displayId, surface, width, height, densityDpi);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "resizeDisplay 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public void releaseDisplay(int displayId) {
+        IShizukuService service = service();
+        if (service == null) return;
+        try {
+            service.releaseDisplay(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "releaseDisplay 调用失败", e);
+        }
+    }
+
+    @Override
+    public void releaseAllDisplays() {
+        IShizukuService service = service();
+        if (service == null) return;
+        try {
+            service.releaseAllDisplays();
+        } catch (Throwable e) {
+            AppLog.e(TAG, "releaseAllDisplays 调用失败", e);
+        }
+    }
+
+    @Override
+    public int startApp(int displayId, String packageName) {
+        IShizukuService service = service();
+        if (service == null) return START_NO_SERVICE;
+        try {
+            return service.startAppOnDisplay(displayId, packageName);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "startAppOnDisplay 调用失败", e);
+            return START_FAILED;
+        }
+    }
+
+    @Override
+    public boolean moveTaskToDisplay(int taskId, int displayId) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.moveTaskToDisplay(taskId, displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "moveTaskToDisplay 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public int topTaskId(int displayId) {
+        IShizukuService service = service();
+        if (service == null) return -1;
+        try {
+            return service.topTaskId(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "topTaskId 调用失败", e);
+            return -1;
+        }
+    }
+
+    @Override
+    public boolean injectTap(int displayId, int x, int y) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectTap(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectTap 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectKey(int displayId, int keyCode) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectKey(displayId, keyCode);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectKey 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectStroke(int displayId, int[] xs, int[] ys, long[] times) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectStroke(displayId, xs, ys, times);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectStroke 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean setClipboardText(String text) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.setClipboardText(text);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "setClipboardText 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public String getClipboardText() {
+        IShizukuService service = service();
+        if (service == null) return "";
+        try {
+            return service.getClipboardText();
+        } catch (Throwable e) {
+            AppLog.e(TAG, "getClipboardText 调用失败", e);
+            return "";
+        }
+    }
+
+    @Override
+    public void clearClipboard() {
+        IShizukuService service = service();
+        if (service == null) return;
+        try {
+            service.clearClipboard();
+        } catch (Throwable e) {
+            AppLog.e(TAG, "clearClipboard 调用失败", e);
+        }
+    }
+
+    @Override
+    public boolean injectKeyCombination(int displayId, int[] keyCodes) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectKeyCombination(displayId, keyCodes);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectKeyCombination 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public int createDisplayEx(Surface surface, int width, int height, int densityDpi,
+                               int flagsPreset, boolean destroyContent) {
+        IShizukuService service = service();
+        if (service == null) return -1;
+        try {
+            return service.createDisplayEx(surface, width, height, densityDpi, flagsPreset, destroyContent);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "createDisplayEx 调用失败", e);
+            return -1;
+        }
+    }
+
+    @Override
+    public int getDisplayFlags(int displayId) {
+        IShizukuService service = service();
+        if (service == null) return 0;
+        try {
+            return service.getDisplayFlags(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "getDisplayFlags 调用失败", e);
+            return 0;
+        }
+    }
+
+    @Override
+    public int getDisplayImePolicy(int displayId) {
+        IShizukuService service = service();
+        if (service == null) return -1;
+        try {
+            return service.getDisplayImePolicy(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "getDisplayImePolicy 调用失败", e);
+            return -1;
+        }
+    }
+
+    @Override
+    public CmdResult runCommandOnDisplay(int displayId, String cmd) {
+        DisplayCommand.Result result = DisplayCommand.build(displayId, cmd);
+        if (!result.allowed) return new CmdResult(false, result.reason);
+        IShizukuService service = service();
+        if (service == null) return new CmdResult(false, "Shizuku 服务未连接");
+        try {
+            String output = service.runCommandOnDisplay(displayId, result.command);
+            if (output == null) return new CmdResult(false, "命令执行失败");
+            return new CmdResult(true, output);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "runCommandOnDisplay 调用失败", e);
+            return new CmdResult(false, "Shizuku 服务连接中断");
+        }
+    }
+
+    @Override
+    public boolean setDisplayRotation(int displayId, int rotation) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.setDisplayRotation(displayId, rotation);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "setDisplayRotation 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public CmdResult runCommand(String cmd) {
+        IShizukuService service = service();
+        if (service == null) return new CmdResult(false, "Shizuku 服务未连接");
+        try {
+            return service.runCommand(cmd);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "runCommand 调用失败", e);
+            return new CmdResult(false, "Shizuku 服务连接中断");
+        }
+    }
+}

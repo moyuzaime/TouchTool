@@ -1,15 +1,18 @@
 // IShizukuService.aidl
 package top.bogey.touch_tool.service.super_user.shizuku;
 
+import android.view.Surface;
+
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shizuku.IStreamCallback;
 
 interface IShizukuService {
     void destory() = 16777114;
+
     CmdResult runCommand(String cmd) = 1;
     CmdResult runCommandWithTimeout(String cmd, int timeoutSeconds) = 2;
 
-    // 流式执行：返回流 id（<0 表示启动失败），输出通过回调逐行推回
+    // 流式执行：返回流 id（0 表示启动失败），输出通过回调逐行推回
     int startStream(String cmd, IStreamCallback callback) = 3;
     void stopStream(int id) = 4;
     boolean writeStream(int id, String text) = 5;
@@ -18,4 +21,37 @@ interface IShizukuService {
     CmdResult connectBluetooth(String target, int timeoutSeconds) = 6;
     // 连接 WiFi：securityIndex 对应客户端 R.array.connect_wifi_security
     CmdResult connectWifi(String ssid, String password, int securityIndex, int timeoutSeconds) = 7;
+
+    // 虚拟屏：surface 来自 App 进程的 ImageReader，displayId 由 shell 身份创建（0 表示失败）
+    int createDisplay(in Surface surface, int width, int height, int densityDpi) = 8;
+    boolean resizeDisplay(int displayId, in Surface surface, int width, int height, int densityDpi) = 9;
+    void releaseDisplay(int displayId) = 10;
+    // 启动包到指定屏：0 成功、-2 无启动入口、-3 启动失败、-4 用户正在主屏使用
+    int startAppOnDisplay(int displayId, String packageName) = 11;
+    boolean moveTaskToDisplay(int taskId, int displayId) = 12;
+    int topTaskId(int displayId) = 13;
+    boolean injectTap(int displayId, int x, int y) = 14;
+    boolean injectKey(int displayId, int keyCode) = 15;
+    boolean injectStroke(int displayId, in int[] xs, in int[] ys, in long[] times) = 16;
+    // 释放全部虚拟屏：App 进程重启后清理残留
+    void releaseAllDisplays() = 17;
+
+    // 剪贴板通道：shell/root 身份设置与读回，避免普通剪贴板浮层/权限限制
+    boolean setClipboardText(String text) = 18;
+    String getClipboardText() = 19;
+    void clearClipboard() = 20;
+    // 组合键（如 Ctrl+A/Ctrl+V），仅用于输入通道
+    boolean injectKeyCombination(int displayId, in int[] keyCodes) = 21;
+
+    // 以下为虚拟屏能力移植（方案 v3）新增接口，编号从 22 起，旧版本服务不认识这些事务
+    // 建屏（扩展）：flagsPreset 0 兼容 / 1 默认 / 2 独占；destroyContent 决定释放时是否销毁屏上内容
+    int createDisplayEx(in Surface surface, int width, int height, int densityDpi, int flagsPreset, boolean destroyContent) = 22;
+    // 本次建屏实际使用的 flags（取不到返回 0），供自检回显
+    int getDisplayFlags(int displayId) = 23;
+    // 屏输入法策略：-1 不可用/未知，0 无策略，1 分屏策略（结果回传 App，方案 B2）
+    int getDisplayImePolicy(int displayId) = 24;
+    // 按屏执行白名单命令（E3）：服务端再校验一次白名单与元字符
+    String runCommandOnDisplay(int displayId, String command) = 25;
+    // 锁定/恢复屏方向（A5）：rotation 0/1/2/3，-1 表示恢复自由旋转
+    boolean setDisplayRotation(int displayId, int rotation) = 26;
 }

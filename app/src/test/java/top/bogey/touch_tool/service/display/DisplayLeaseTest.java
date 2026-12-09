@@ -1,0 +1,136 @@
+package top.bogey.touch_tool.service.display;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+// 屏租借（G1）：申请/复用/上限/归还策略/超时回收，注入假时钟不依赖真实时间
+public class DisplayLeaseTest {
+    private final AtomicInteger created = new AtomicInteger();
+    private final AtomicInteger destroyed = new AtomicInteger();
+    private final List<String> destroyedKeys = new ArrayList<>();
+    private final AtomicLong now = new AtomicLong(1_000_000L);
+
+    private DisplayLease<String> lease(int max) {
+        return new DisplayLease<>(max, new DisplayLease.Factory<>() {
+            @Override
+            public String create(String key) {
+                created.incrementAndGet();
+                return "screen-" + key;
+            }
+
+            @Override
+            public void destroy(String key, String value) {
+                destroyed.incrementAndGet();
+                destroyedKeys.add(key);
+            }
+        }, now::get);
+    }
+
+    @Test
+    public void acquireCreatesThenReusesAndCountsRefs() {
+        DisplayLease<String> lease = lease(3);
+        DisplayLease.Lease<String> first = lease.acquire("a", null);
+        assertNotNull(first);
+        assertFalse(first.reused);
+        assertEquals(1, created.get());
+
+        DisplayLease.Lease<String> second = lease.acquire("a", null);
+        assertNotNull(second);
+        assertTrue(second.reused);
+        assertEquals(1, created.get());
+        assertTrue(lease.isLeased("a"));
+
+        assertEquals(1, lease.size());
+        assertFalse(lease.release(first, DisplayLease.POLICY_DESTROY, 0));
+        assertEquals(0, destroyed.get());
+        assertTrue(lease.release(second, DisplayLease.POLICY_DESTROY, 0));
+        assertEquals(1, destroyed.get());
+        assertEquals(0, lease.size());
+    }
+
+    @Test
+    public void limitReturnsNullForNewKeyButReusesExisting() {
+        DisplayLease<String> lease = lease(1);
+        assertNotNull(lease.acquire("a", null));
+        assertNotNull(lease.acquire("a", null));
+        assertNull(lease.acquire("b", null));
+        assertEquals(1, lease.size());
+    }
+
+    @Test
+    public void keepUntilIdleSweepsAfterTimeout() {
+        DisplayLease<String> lease = lease(2);
+        DisplayLease.Lease<String> item = lease.acquire("a", null);
+        lease.release(item, DisplayLease.POLICY_KEEP_UNTIL_IDLE, 0);
+        assertEquals(1, lease.size());
+        assertTrue(lease.sweep().isEmpty());
+        now.addAndGet(DisplayLease.IDLE_TIMEOUT_MS + 1);
+        assertEquals(1, lease.sweep().size());
+        assertEquals(0, lease.size());
+        assertEquals(1, destroyed.get());
+    }
+
+    @Test
+    public void keepMinutesHonoursConfiguredMinutes() {
+        DisplayLease<String> lease = lease(2);
+        DisplayLease.Lease<String> item = lease.acquire("a", null);
+        lease.release(item, DisplayLease.POLICY_KEEP_MINUTES, 2);
+        now.addAndGet(2 * 60_000L - 1);
+        assertTrue(lease.sweep().isEmpty());
+        now.addAndGet(2);
+        assertEquals(1, lease.sweep().size());
+    }
+
+    @Test
+    public void deadSessionIsEvictedAndRecreated() {
+        DisplayLease<String> lease = lease(2);
+        assertNotNull(lease.acquire("a", null));
+        assertEquals(1, created.get());
+        // 会话失效：下一次申请先销毁旧屏再新建
+        DisplayLease.Lease<String> recreated = lease.acquire("a", value -> false);
+        assertNotNull(recreated);
+        assertFalse(recreated.reused);
+        assertEquals(2, created.get());
+        assertEquals(1, destroyed.get());
+    }
+
+    @Test
+    public void releaseUnknownLeaseAndDestroyAll() {
+        DisplayLease<String> lease = lease(3);
+        DisplayLease.Lease<String> item = lease.acquire("a", null);
+        DisplayLease.Lease<String> fake = new DisplayLease.Lease<>("b", "x", false);
+        assertFalse(lease.release(fake, DisplayLease.POLICY_DESTROY, 0));
+        assertTrue(lease.destroy("a"));
+        assertFalse(lease.destroy("a"));
+        assertEquals(1, destroyed.get());
+        assertNotNull(item);
+
+        lease.acquire("c", null);
+        lease.acquire("d", null);
+        lease.destroyAll();
+        assertEquals(0, lease.size());
+        assertEquals(3, destroyed.get());
+    }
+
+    @Test
+    public void setMaxOnlyRestrictsNewScreens() {
+        DisplayLease<String> lease = lease(3);
+        lease.acquire("a", null);
+        lease.acquire("b", null);
+        lease.setMax(1);
+        assertNull(lease.acquire("c", null));
+        assertEquals(2, lease.size());
+        assertEquals(2, lease.leasedCount());
+        assertEquals(1, lease.max());
+    }
+}

@@ -19,6 +19,8 @@ public enum PinSubType {
 
     // 多选
     MULTI_SELECT,
+    // 多选下拉（点开下拉面板勾选，选中项直接回显在卡片上）
+    MULTI_SELECT_DROPDOWN,
     // 条件列表（组合条件的「类型=参数」行）
     NODE_FILTER,
 

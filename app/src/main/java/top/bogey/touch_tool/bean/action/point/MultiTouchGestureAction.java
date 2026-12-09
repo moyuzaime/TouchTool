@@ -114,7 +114,8 @@ public class MultiTouchGestureAction extends ExecuteAction {
         AtomicBoolean pause = new AtomicBoolean(true);
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service != null) {
-            service.runGesture(strokes, result -> {
+            // 按任务路由取屏：虚拟屏模式下把多指手势下发到副屏
+            service.runGesture(runnable.requireDisplay(), strokes, result -> {
                 pause.set(false);
                 runnable.resume();
             });

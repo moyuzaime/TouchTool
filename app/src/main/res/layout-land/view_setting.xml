@@ -294,6 +294,30 @@
                         app:rowCorner="middle"
                         app:title="@string/task_setting_branch_limit" />
 
+                    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                        android:id="@+id/displaySettingEntry"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="?attr/defaultOffset"
+                        android:layout_marginTop="?attr/defaultOffset"
+                        app:description="@string/display_setting_entry_desc"
+                        app:icon="@drawable/icon_mobile"
+                        app:rowCorner="middle"
+                        app:title="@string/display_setting_entry" />
+
+                    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+                        android:id="@+id/gesturePacingSelect"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="?attr/defaultOffset"
+                        android:layout_marginTop="?attr/defaultOffset"
+                        app:collapsible="true"
+                        app:description="@string/task_setting_gesture_pacing_desc"
+                        app:icon="@drawable/icon_graph_2"
+                        app:options="@array/gesture_pacing"
+                        app:rowCorner="middle"
+                        app:title="@string/task_setting_gesture_pacing" />
+
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                         android:id="@+id/volumeButtonExitSwitch"
                         android:layout_width="match_parent"
@@ -366,6 +390,17 @@
                         app:rowCorner="top"
                         app:title="@string/permission_check" />
 
+                    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                        android:id="@+id/compatibilityCheckSetting"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="?attr/defaultOffset"
+                        android:layout_marginTop="?attr/defaultOffset"
+                        app:description="@string/compatibility_check_desc"
+                        app:icon="@drawable/icon_person_check"
+                        app:rowCorner="middle"
+                        app:title="@string/compatibility_check" />
+
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
                         android:id="@+id/superUserSelect"
                         android:layout_width="match_parent"
@@ -400,7 +435,7 @@
                         android:layout_marginTop="?attr/defaultOffset"
                         app:rowCorner="middle"
                         app:description="@string/permission_setting_notification_type_sensitive_desc"
-                        app:icon="@drawable/icon_visibility"
+                        app:icon="@drawable/icon_mobile"
                         app:title="@string/permission_setting_notification_type_sensitive" />
 
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
@@ -506,7 +541,7 @@
                         app:rowCorner="top"
                         app:collapsible="true"
                         app:description="@string/blueprint_setting_card_default_desc"
-                        app:icon="@drawable/icon_visibility"
+                        app:icon="@drawable/icon_mobile"
                         app:options="@array/card_default_type"
                         app:title="@string/blueprint_setting_card_default" />
 

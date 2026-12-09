@@ -2,6 +2,7 @@ package top.bogey.touch_tool.bean.action.node;
 
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.google.gson.JsonObject;
@@ -49,6 +50,8 @@ public class TouchNodeFindAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        // 按任务路由取屏：虚拟屏模式下查找/点击副屏控件
+        int displayId = runnable.requireDisplay();
         PinSingleSelect type = typePin.getValue();
         PinBoolean longTouch = getPinValue(runnable, longPin);
         Rect screenArea = DisplayUtil.getScreenArea(MainApplication.getInstance());
@@ -63,17 +66,25 @@ public class TouchNodeFindAction extends ExecuteAction {
                 return;
             }
             AtomicBoolean pause = new AtomicBoolean(true);
-            service.runGesture(value.x, value.y, longTouch.getValue() ? 1000 : 50, result -> {
+            AtomicBoolean gestureOk = new AtomicBoolean(true);
+            long pressTime = longTouch.getValue() ? 1000 : 50;
+            service.runGesture(displayId, value.x, value.y, (int) pressTime, result -> {
+                gestureOk.set(result);
                 pause.set(false);
                 runnable.resume();
             });
             if (pause.get()) runnable.await();
+            // 无障碍点击失败：虚拟屏上用特权通道按坐标补一次
+            if (!gestureOk.get() && displayId != Display.DEFAULT_DISPLAY) {
+                if (longTouch.getValue()) runnable.injectDisplayLongPress(value.x, value.y, (int) pressTime);
+                else runnable.injectDisplayTap(value.x, value.y);
+            }
             executeNext(runnable, outPin);
             return;
         }
 
         // 其余方式先定位控件，再对命中节点执行无障碍点击/长按
-        NodeInfo target = findTarget(runnable, type.getIndex(), screenArea);
+        NodeInfo target = findTarget(runnable, type.getIndex(), screenArea, displayId);
         if (target != null && target.node != null) {
             // 命中节点可能不可点击，向上找可用父节点，找不到退回自身
             NodeInfo usableParent = target.findUsableParent();
@@ -91,8 +102,8 @@ public class TouchNodeFindAction extends ExecuteAction {
     }
 
     // 按定位方式在活动窗口内查找第一个命中节点
-    private NodeInfo findTarget(TaskRunnable runnable, int type, Rect screenArea) {
-        NodeInfo active = NodeInfo.getActiveWindow();
+    private NodeInfo findTarget(TaskRunnable runnable, int type, Rect screenArea, int displayId) {
+        NodeInfo active = NodeInfo.getActiveWindow(displayId);
         if (active == null) return null;
 
         List<NodeInfo> children;

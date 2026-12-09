@@ -69,6 +69,78 @@
                 android:text="@string/task_code_card_code" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/rowTaskDisplayMode"
+            style="@style/Theme.TouchTool.PopupMenuRow"
+            android:layout_width="match_parent">
+
+            <ImageView
+                style="@style/Theme.TouchTool.PopupMenuIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/icon_mobile" />
+
+            <TextView
+                android:id="@+id/taskDisplayModeText"
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="10000dp"
+                android:text="@string/task_menu_display_mode" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowTaskDisplayProfile"
+            style="@style/Theme.TouchTool.PopupMenuRow"
+            android:layout_width="match_parent">
+
+            <TextView
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="10000dp"
+                android:text="@string/display_profile" />
+
+            <TextView
+                android:id="@+id/taskDisplayProfileText"
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="90dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rowTaskDisplayKeepAlive"
+            style="@style/Theme.TouchTool.PopupMenuRow"
+            android:layout_width="match_parent">
+
+            <TextView
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="10000dp"
+                android:text="@string/display_keep_alive_menu" />
+
+            <TextView
+                android:id="@+id/taskDisplayKeepAliveText"
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="90dp" />
+        </LinearLayout>
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

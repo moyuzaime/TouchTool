@@ -5,7 +5,9 @@ import android.content.Context;
 import android.content.ServiceConnection;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.RemoteException;
 
 import androidx.annotation.Keep;
@@ -14,11 +16,16 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import rikka.shizuku.Shizuku;
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.service.display.ShizukuDisplayService;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 public class ShizukuSuperUser implements ISuperUser {
@@ -27,21 +34,74 @@ public class ShizukuSuperUser implements ISuperUser {
 
     private IShizukuService shizukuService = null;
     private Shizuku.UserServiceArgs ARGS;
+    // 当前 APK 的 versionCode：与运行中的 UserService 版本不一致时强制换新服务
+    private int versionCode = -1;
+
+    // 显示能力通道：只在已绑定 UserService 时可用，内部每次取当前服务引用
+    private final IDisplayService displayService = new ShizukuDisplayService(() -> shizukuService);
 
     private BooleanResultCallback callback;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private int rebindAttempt = 0;
+    private boolean rebindScheduled = false;
 
     private final ServiceConnection USER_SERVICE_CONNECTION = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
+            // 强制重绑时可能先收到旧服务的死 binder，忽略它，等新服务回调
+            if (service == null || !service.pingBinder()) {
+                AppLog.d("Shizuku", "忽略已失效的 UserService binder");
+                return;
+            }
             shizukuService = IShizukuService.Stub.asInterface(service);
+            rebindAttempt = 0;
+            rebindScheduled = false;
+            AppLog.d("Shizuku", "UserService 已连接");
+            // App 进程重启后 UserService 可能仍持有上一次的虚拟屏：连上就清理残留。
+            // 只清理残留，且在回调里完成，避免任务拿到服务后又建屏被误释放
+            try {
+                shizukuService.releaseAllDisplays();
+            } catch (Throwable e) {
+                AppLog.e("Shizuku", "清理残留虚拟屏失败", e);
+            }
             if (callback != null) callback.onResult(true);
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             shizukuService = null;
+            // 屏随服务进程一起失效：只给会话打失效标记，不在回调里做 Binder 释放
+            DisplaySession.invalidateAll();
+            scheduleRebind();
         }
     };
+
+    // 特权通道持久化：UserService 被系统/ROM 杀掉后自动重连，按 1s/2s/4s… 退避（封顶 30s）
+    private void scheduleRebind() {
+        if (rebindScheduled) return;
+        if (SettingSaver.PERMISSION_SUPER_USER.get() != 1) return;
+        if (!existShizuku()) return;
+        rebindScheduled = true;
+        int delay = Math.min(1000 << Math.min(rebindAttempt, 5), 30_000);
+        AppLog.d("Shizuku", "UserService 断开，" + delay + "ms 后重连");
+        mainHandler.postDelayed(() -> {
+            rebindScheduled = false;
+            if (shizukuService != null) return;
+            if (SettingSaver.PERMISSION_SUPER_USER.get() != 1) return;
+            if (!existShizuku()) return;
+            rebindAttempt++;
+            try {
+                if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                    bindShizukuService();
+                } else {
+                    AppLog.e("Shizuku", "重连跳过：Shizuku 权限已被撤销");
+                }
+            } catch (Throwable e) {
+                AppLog.e("Shizuku", "UserService 重连失败", e);
+                scheduleRebind();
+            }
+        }, delay);
+    }
 
     @Keep
     public ShizukuSuperUser() {
@@ -49,6 +109,7 @@ public class ShizukuSuperUser implements ISuperUser {
         PackageManager packageManager = context.getPackageManager();
         try {
             PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
+            versionCode = packageInfo.versionCode;
             ARGS = new Shizuku.UserServiceArgs(new ComponentName(context.getPackageName(), ShizukuService.class.getName()))
                     .processNameSuffix(SHIZUKU_SUFFIX)
                     .debuggable(!AppUtil.isRelease(context))
@@ -79,6 +140,8 @@ public class ShizukuSuperUser implements ISuperUser {
 
     @Override
     public void exit() {
+        rebindScheduled = false;
+        mainHandler.removeCallbacksAndMessages(null);
         if (existShizuku()) {
             try {
                 Shizuku.unbindUserService(ARGS, USER_SERVICE_CONNECTION, true);
@@ -90,7 +153,12 @@ public class ShizukuSuperUser implements ISuperUser {
 
     @Override
     public boolean isValid() {
-        return shizukuService != null;
+        return shizukuService != null && shizukuService.asBinder().isBinderAlive();
+    }
+
+    @Override
+    public IDisplayService getDisplayService() {
+        return isValid() ? displayService : null;
     }
 
     @Override
@@ -236,16 +304,43 @@ public class ShizukuSuperUser implements ISuperUser {
     }
 
     private void bindShizukuService() {
-        if (shizukuService == null) {
-            if (Shizuku.getVersion() < 12) {
-                Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
-            } else {
-                int version = Shizuku.peekUserService(ARGS, USER_SERVICE_CONNECTION);
-                if (version == -1) {
-                    Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
-                }
-            }
+        if (shizukuService != null || ARGS == null) return;
+        if (Shizuku.getVersion() < 12) {
+            Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
+            return;
         }
+        // 方案 2.7 的版本缓存坑：运行中的 UserService 可能是旧 APK 的代码（versionCode 不变时尤其明显），
+        // 版本不一致就先移除旧服务再重绑，强制用当前 APK 重新拉起
+        int runningVersion = -1;
+        try {
+            runningVersion = Shizuku.peekUserService(ARGS, USER_SERVICE_CONNECTION);
+        } catch (Throwable e) {
+            AppLog.e("Shizuku", "读取 UserService 版本失败", e);
+        }
+        if (runningVersion != -1 && versionCode > 0 && runningVersion != versionCode) {
+            AppLog.d("Shizuku", "UserService 版本不一致（运行中 " + runningVersion + "，当前 " + versionCode + "），强制重绑");
+            try {
+                Shizuku.unbindUserService(ARGS, USER_SERVICE_CONNECTION, true);
+            } catch (Throwable e) {
+                AppLog.e("Shizuku", "解绑旧 UserService 失败", e);
+            }
+            // 旧服务需要先退出（remove=true 会杀进程），稍等再绑，避免复用正在移除的记录
+            ThreadUtil.execute(() -> {
+                try {
+                    Thread.sleep(800);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                try {
+                    Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
+                } catch (Throwable e) {
+                    AppLog.e("Shizuku", "重绑 UserService 失败", e);
+                }
+            });
+            return;
+        }
+        Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
     }
 
     private void requestShizukuPermission(BooleanResultCallback callback) {

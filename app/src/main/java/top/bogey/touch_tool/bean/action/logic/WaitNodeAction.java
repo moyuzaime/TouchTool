@@ -88,6 +88,8 @@ public class WaitNodeAction extends ExecuteAction {
                 NodeFilters.area(area.getValue())
         );
 
+        // 按任务路由取屏：虚拟屏模式下等待的是副屏上的控件
+        int displayId = runnable.requireDisplay();
         PinInteger timeout = getPinValue(runnable, timeoutPin);
         PinInteger interval = getPinValue(runnable, intervalPin);
         long timeoutMs = Math.max(timeout.intValue(), 0) * 1000L;
@@ -96,9 +98,9 @@ public class WaitNodeAction extends ExecuteAction {
         // 出现模式命中时把节点带出来；消失/稳定模式不需要
         AtomicReference<NodeInfo> foundHolder = new AtomicReference<>(null);
         // 稳定模式：内容指纹连续两次一致（跨线程采样，用原子引用保存上一次）
-        AtomicLong lastFingerprint = new AtomicLong(NodeSearchUtil.fingerprint());
+        AtomicLong lastFingerprint = new AtomicLong(NodeSearchUtil.fingerprint(displayId));
 
-        BooleanSupplier sample = () -> sample(mode.getIndex(), filter, foundHolder, lastFingerprint);
+        BooleanSupplier sample = () -> sample(displayId, mode.getIndex(), filter, foundHolder, lastFingerprint);
         // 事件驱动等待（G8）：无障碍事件到达即采样判定；事件静默按间隔兜底采样；
         // 谓词在 EventWaiter 的独立单线程执行，不在无障碍回调线程跑搜索
         EventWaiter waiter = EventWaiter.subscribe(timeoutMs, waitInterval,
@@ -117,15 +119,15 @@ public class WaitNodeAction extends ExecuteAction {
     }
 
     // 一次采样：按模式判定是否达成；出现模式命中时把节点存进 holder
-    private static boolean sample(int mode, NodeFilter filter, AtomicReference<NodeInfo> foundHolder, AtomicLong lastFingerprint) {
+    private static boolean sample(int displayId, int mode, NodeFilter filter, AtomicReference<NodeInfo> foundHolder, AtomicLong lastFingerprint) {
         if (mode == 2) {
             // 界面稳定：内容指纹连续两次一致
-            long current = NodeSearchUtil.fingerprint();
+            long current = NodeSearchUtil.fingerprint(displayId);
             long last = lastFingerprint.getAndSet(current);
             return current == last;
         }
 
-        NodeInfo found = NodeSearchUtil.findFirstVerified(filter, false, 0, 1);
+        NodeInfo found = NodeSearchUtil.findFirstVerified(displayId, filter, false, 0, 1);
         if (mode == 0 && found != null) {
             foundHolder.set(found);
             return true;

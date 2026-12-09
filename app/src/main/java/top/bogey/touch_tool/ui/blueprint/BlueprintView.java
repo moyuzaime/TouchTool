@@ -49,6 +49,9 @@ import top.bogey.touch_tool.bean.action.task.CustomEndAction;
 import top.bogey.touch_tool.bean.action.task.CustomStartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.service.display.DisplayCapability;
+import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
+import top.bogey.touch_tool.service.display.DisplayProfile;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogTaskCaptureBinding;
@@ -308,6 +311,24 @@ public class BlueprintView extends Fragment {
             dismissPopup(menu.getRoot());
             openTaskCode(currTask, true);
         });
+        // 运行屏幕：跟随全局 / 主屏 / 虚拟屏，任务级覆盖全局默认
+        showDisplayModeRow(menu, currTask);
+        menu.rowTaskDisplayMode.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            showDisplayModeDialog(currTask);
+        });
+        // 建屏参数（A1）：跟随全局 / 预设 / 自定义
+        showTaskDisplayProfileRow(menu, currTask);
+        menu.rowTaskDisplayProfile.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            showTaskDisplayProfileDialog(currTask);
+        });
+        // 屏生命周期（A3）：跟随全局 / 销毁 / 保留到空闲 / 保留指定分钟
+        showTaskDisplayKeepAliveRow(menu, currTask);
+        menu.rowTaskDisplayKeepAlive.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            showTaskDisplayKeepAliveDialog(currTask);
+        });
 
         // 记录日志细节：只有顶层任务能改，卡片里打开的子任务不显示这一行
         menu.rowTaskDetailLog.setVisibility(currTask.getParent() == null ? View.VISIBLE : View.GONE);
@@ -342,6 +363,215 @@ public class BlueprintView extends Fragment {
         if (view == null) return;
         Object tag = view.getTag();
         if (tag instanceof PopupWindow popup) popup.dismiss();
+    }
+
+    // 任务菜单「运行屏幕」：显示当前生效值，点击弹出三选一（跟随全局/主屏/虚拟屏）
+    private void showDisplayModeRow(PopupBlueprintMenuBinding menu, Task task) {
+        // 无特权通道时置灰，点击给出原因提示
+        menu.rowTaskDisplayMode.setAlpha(DisplayCapability.isAvailable() ? 1f : 0.5f);
+        String text;
+        if (task.getDisplayMode() == Task.DISPLAY_MODE_VIRTUAL) {
+            text = getString(R.string.task_display_mode_virtual);
+        } else if (task.getDisplayMode() == Task.DISPLAY_MODE_MAIN) {
+            text = getString(R.string.task_display_mode_main);
+        } else {
+            int globalMode = SettingSaver.TASK_DISPLAY_MODE.get();
+            text = getString(R.string.task_display_mode_follow_global,
+                    getString(globalMode == 1 ? R.string.task_display_mode_virtual : R.string.task_display_mode_main));
+        }
+        menu.taskDisplayModeText.setText(getString(R.string.task_menu_display_mode) + "：" + text);
+    }
+
+    // 不可用时只提示原因、不弹选项（对应「无特权通道时置灰并提示」）
+    private void showDisplayModeDialog(Task task) {
+        if (!DisplayCapability.isAvailable()) {
+            Toast.makeText(requireContext(), DisplayCapability.reasonRes(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int globalMode = SettingSaver.TASK_DISPLAY_MODE.get();
+        String[] items = new String[]{
+                getString(R.string.task_display_mode_follow_global,
+                        getString(globalMode == 1 ? R.string.task_display_mode_virtual : R.string.task_display_mode_main)),
+                getString(R.string.task_display_mode_main),
+                getString(R.string.task_display_mode_virtual)
+        };
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.task_menu_display_mode)
+                .setSingleChoiceItems(items, task.getDisplayMode(), (dialog, which) -> {
+                    task.setDisplayMode(which);
+                    task.save();
+                    dialog.dismiss();
+                    // 系统未声明支持副屏只作提示，不作硬门槛（方案阶段 0）
+                    if (which == Task.DISPLAY_MODE_VIRTUAL
+                            && !DisplayCapability.hasSecondaryDisplayFeature(requireContext())) {
+                        Toast.makeText(requireContext(), R.string.display_secondary_not_declared, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
+    // 任务级建屏参数（A1）：显示当前生效值，点击选择跟随全局/预设/自定义
+    private void showTaskDisplayProfileRow(PopupBlueprintMenuBinding menu, Task task) {
+        String text;
+        String json = task.getDisplayProfile();
+        if (json == null || json.isEmpty()) {
+            text = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()).label();
+        } else {
+            text = DisplayProfile.fromJson(json).label();
+        }
+        menu.taskDisplayProfileText.setText(text);
+        menu.rowTaskDisplayProfile.setAlpha(DisplayCapability.isAvailable() ? 1f : 0.5f);
+    }
+
+    private void showTaskDisplayProfileDialog(Task task) {
+        if (!DisplayCapability.isAvailable()) {
+            Toast.makeText(requireContext(), DisplayCapability.reasonRes(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        DisplayProfile global = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get());
+        List<String> items = new ArrayList<>();
+        items.add(getString(R.string.task_display_mode_follow_global, global.label()));
+        for (DisplayProfile.Preset preset : DisplayProfile.PRESETS) items.add(preset.label());
+        items.add(getString(R.string.display_profile_custom));
+        int checked = 0;
+        String currentJson = task.getDisplayProfile();
+        DisplayProfile current = DisplayProfile.fromJson(currentJson);
+        if (currentJson != null && !currentJson.isEmpty()) {
+            if (current.getMode() == DisplayProfile.MODE_PRESET) {
+                for (int i = 0; i < DisplayProfile.PRESETS.length; i++) {
+                    DisplayProfile.Preset preset = DisplayProfile.PRESETS[i];
+                    if (preset.width == current.getWidth() && preset.height == current.getHeight()
+                            && preset.densityDpi == current.getDensityDpi()) {
+                        checked = i + 1;
+                        break;
+                    }
+                }
+            } else if (current.getMode() == DisplayProfile.MODE_CUSTOM) {
+                checked = items.size() - 1;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.display_profile)
+                .setSingleChoiceItems(items.toArray(new String[0]), checked, (dialog, which) -> {
+                    if (which == 0) {
+                        task.setDisplayProfile("");
+                        task.save();
+                        dialog.dismiss();
+                    } else if (which <= DisplayProfile.PRESETS.length) {
+                        task.setDisplayProfile(DisplayProfile.preset(which - 1).toJson());
+                        task.save();
+                        dialog.dismiss();
+                    } else {
+                        dialog.dismiss();
+                        showTaskCustomProfileDialog(task, current);
+                    }
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
+    // 自定义建屏参数：宽/高/DPI 三个输入框，范围由 DisplayProfile 归一化
+    private void showTaskCustomProfileDialog(Task task, DisplayProfile current) {
+        android.widget.LinearLayout container = new android.widget.LinearLayout(requireContext());
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int padding = (int) DisplayUtil.dp2px(requireContext(), 20);
+        container.setPadding(padding, padding, padding, padding);
+
+        android.widget.EditText widthInput = new android.widget.EditText(requireContext());
+        widthInput.setHint(R.string.display_custom_width);
+        widthInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        widthInput.setText(String.valueOf(current.getWidth() <= 0 ? 1280 : current.getWidth()));
+        android.widget.EditText heightInput = new android.widget.EditText(requireContext());
+        heightInput.setHint(R.string.display_custom_height);
+        heightInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        heightInput.setText(String.valueOf(current.getHeight() <= 0 ? 720 : current.getHeight()));
+        android.widget.EditText dpiInput = new android.widget.EditText(requireContext());
+        dpiInput.setHint(R.string.display_custom_dpi);
+        dpiInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        dpiInput.setText(String.valueOf(current.getDensityDpi() <= 0 ? 240 : current.getDensityDpi()));
+        container.addView(widthInput);
+        container.addView(heightInput);
+        container.addView(dpiInput);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.display_custom_title)
+                .setView(container)
+                .setPositiveButton(R.string.display_custom_apply, (dialog, which) -> {
+                    int width = parsePositive(widthInput.getText().toString(), 0);
+                    int height = parsePositive(heightInput.getText().toString(), 0);
+                    int dpi = parsePositive(dpiInput.getText().toString(), 0);
+                    if (width <= 0 || height <= 0 || dpi <= 0) {
+                        Toast.makeText(requireContext(), R.string.display_custom_invalid, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    task.setDisplayProfile(DisplayProfile.custom(width, height, dpi).toJson());
+                    task.save();
+                    Toast.makeText(requireContext(), R.string.display_profile_saved, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private static int parsePositive(String text, int fallback) {
+        try {
+            int value = Integer.parseInt(text.trim());
+            return value > 0 ? value : fallback;
+        } catch (Throwable e) {
+            return fallback;
+        }
+    }
+
+    // 任务级屏生命周期（A3）：跟随全局 / 销毁 / 保留到空闲 / 保留指定分钟
+    private void showTaskDisplayKeepAliveRow(PopupBlueprintMenuBinding menu, Task task) {
+        String text;
+        if (task.hasDisplayKeepAliveOverride()) {
+            text = DisplayKeepAlivePolicy.of(task.getDisplayKeepAliveMode(),
+                    task.getDisplayKeepAliveMinutes()).label();
+        } else {
+            text = getString(R.string.task_display_mode_follow_global_short);
+        }
+        menu.taskDisplayKeepAliveText.setText(text);
+        menu.rowTaskDisplayKeepAlive.setAlpha(DisplayCapability.isAvailable() ? 1f : 0.5f);
+    }
+
+    private void showTaskDisplayKeepAliveDialog(Task task) {
+        if (!DisplayCapability.isAvailable()) {
+            Toast.makeText(requireContext(), DisplayCapability.reasonRes(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        DisplayKeepAlivePolicy global = DisplayKeepAlivePolicy.of(
+                SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MODE.get(),
+                SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get());
+        int minutes = Math.max(1, SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get());
+        String[] items = new String[]{
+                getString(R.string.task_display_mode_follow_global, global.label()),
+                DisplayKeepAlivePolicy.destroy().label(),
+                DisplayKeepAlivePolicy.keepUntilIdle().label(),
+                DisplayKeepAlivePolicy.keepMinutes(minutes).label()
+        };
+        int checked = 0;
+        if (task.hasDisplayKeepAliveOverride()) {
+            checked = switch (task.getDisplayKeepAliveMode()) {
+                case DisplayKeepAlivePolicy.MODE_KEEP_UNTIL_IDLE -> 2;
+                case DisplayKeepAlivePolicy.MODE_KEEP_MINUTES -> 3;
+                default -> 1;
+            };
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.display_keep_alive)
+                .setSingleChoiceItems(items, checked, (dialog, which) -> {
+                    switch (which) {
+                        case 0 -> task.setDisplayKeepAlive(-1, 0);
+                        case 1 -> task.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_DESTROY, 0);
+                        case 2 -> task.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_KEEP_UNTIL_IDLE, 0);
+                        default -> task.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_KEEP_MINUTES, minutes);
+                    }
+                    task.save();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
     }
 
     // 任务截图：后台按原始尺寸流式生成，再给一个采样预览

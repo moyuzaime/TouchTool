@@ -77,6 +77,48 @@ public class SettingKeys {
     /// 是否启用音量键关闭任务
     public final static SettingDef<Boolean> TASK_VOLUME_KEY_STOP = new SettingDef<>("TASK_VOLUME_KEY_STOP", "任务", false, R.string.task_setting_volume_button_exit);
 
+    /// 任务默认运行屏幕（0 = 主屏，1 = 虚拟屏；任务自身的「运行屏幕」可覆盖）
+    public final static SettingDef<Integer> TASK_DISPLAY_MODE = new SettingDef<>("TASK_DISPLAY_MODE", "任务", 0, R.string.task_setting_display_mode);
+
+    /// 手势节奏（0 = 自然，1 = 瞬时；瞬时供回放/测试使用）
+    public final static SettingDef<Integer> TASK_GESTURE_PACING = new SettingDef<>("TASK_GESTURE_PACING", "任务", 0, R.string.task_setting_gesture_pacing);
+
+    /// 虚拟屏实时预览悬浮窗
+    public final static SettingDef<Boolean> TASK_DISPLAY_PREVIEW = new SettingDef<>("TASK_DISPLAY_PREVIEW", "任务", false, R.string.task_setting_display_preview);
+
+    /// 预览窗口点击穿透（F3，可选）：开启后预览只显示画面，触摸落到下面的应用
+    public final static SettingDef<Boolean> TASK_DISPLAY_PREVIEW_CLICK_THROUGH = new SettingDef<>("TASK_DISPLAY_PREVIEW_CLICK_THROUGH", "任务", false, R.string.display_preview_click_through);
+
+    /// 任务录制（C4，调试用）：把虚拟屏画面按 JPEG 序列 + 时间戳清单录到缓存目录；默认关闭
+    public final static SettingDef<Boolean> TASK_DISPLAY_RECORD = new SettingDef<>("TASK_DISPLAY_RECORD", "任务", false, R.string.display_record);
+
+    /// 建屏参数（A1）：JSON 字符串，空串表示跟随主屏
+    public final static SettingDef<String> TASK_DISPLAY_PROFILE = new SettingDef<>("TASK_DISPLAY_PROFILE", "任务", "", R.string.display_profile);
+
+    /// flags 预设（A4）：0 兼容 / 1 默认 / 2 独占
+    public final static SettingDef<Integer> TASK_DISPLAY_FLAGS_PRESET = new SettingDef<>("TASK_DISPLAY_FLAGS_PRESET", "任务", 1, R.string.display_flags_preset);
+
+    /// 并发虚拟屏上限（A2，默认 3）
+    public final static SettingDef<Integer> TASK_DISPLAY_MAX_SCREENS = new SettingDef<>("TASK_DISPLAY_MAX_SCREENS", "任务", 3, R.string.display_max_screens);
+
+    /// 屏生命周期默认策略（A3）：0 销毁 / 1 保留到空闲 / 2 保留指定分钟
+    public final static SettingDef<Integer> TASK_DISPLAY_KEEP_ALIVE_MODE = new SettingDef<>("TASK_DISPLAY_KEEP_ALIVE_MODE", "任务", 0, R.string.display_keep_alive);
+
+    /// 保留指定分钟策略的默认分钟数
+    public final static SettingDef<Integer> TASK_DISPLAY_KEEP_ALIVE_MINUTES = new SettingDef<>("TASK_DISPLAY_KEEP_ALIVE_MINUTES", "任务", 5, R.string.display_keep_alive_minutes);
+
+    /// 主屏接管超时（分钟，0 = 不超时）
+    public final static SettingDef<Integer> TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT = new SettingDef<>("TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT", "任务", 10, R.string.display_main_takeover_timeout);
+
+    /// 切走后自动把应用挪回虚拟屏（默认关闭，避免抢用户界面）
+    public final static SettingDef<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingDef<>("TASK_DISPLAY_AUTO_MOVE_BACK", "任务", false, R.string.display_auto_move_back);
+
+    /// 挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK
+    public final static SettingDef<Integer> TASK_DISPLAY_ACTIVITY_KEEP = new SettingDef<>("TASK_DISPLAY_ACTIVITY_KEEP", "任务", 0, R.string.display_activity_keep);
+
+    /// 保活活性触摸间隔（分钟）
+    public final static SettingDef<Integer> TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL = new SettingDef<>("TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL", "任务", 5, R.string.display_activity_keep_interval);
+
     public final static SettingDef<String> LLM_BASE_URL = new SettingDef<>("LLM_BASE_URL", "LLM", "https://api.openai.com/v1", R.string.llm_config_base_url);
 
     public final static SettingDef<String> LLM_MODEL = new SettingDef<>("LLM_MODEL", "LLM", "gpt-4o-mini", R.string.llm_config_model);

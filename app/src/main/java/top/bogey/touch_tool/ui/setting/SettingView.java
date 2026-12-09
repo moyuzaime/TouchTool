@@ -64,6 +64,7 @@ import top.bogey.touch_tool.databinding.PopupSettingMenuBinding;
 import top.bogey.touch_tool.databinding.ViewSettingBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskInfoSummary;
+import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.notification.NotificationService;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
@@ -302,6 +303,7 @@ public class SettingView extends Fragment {
         refreshHeroCorner((MainActivity) requireActivity());
         refreshIgnoreBattery();
         refreshPermissionCheck();
+        updateDisplaySettingSummary();
         // 系统开发者选项可能在系统设置里被改过，回来同步开关
         binding.showTouchesSwitch.setChecked(isSystemOptionEnabled(SYSTEM_OPTION_SHOW_TOUCHES));
         binding.pointerLocationSwitch.setChecked(isSystemOptionEnabled(SYSTEM_OPTION_POINTER_LOCATION));
@@ -438,6 +440,7 @@ public class SettingView extends Fragment {
 
         // 权限自检：手动触发一次必要权限检测，缺失项在弹窗里可逐项跳系统设置
         binding.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
+        binding.compatibilityCheckSetting.setOnClickListener(v -> CompatibilityCheckDialog.show(activity));
         refreshPermissionCheck();
 
         // 超级用户
@@ -631,6 +634,18 @@ public class SettingView extends Fragment {
             if (index >= 0 && index < BRANCH_LIMITS.length) SettingSaver.TASK_BRANCH_LIMIT.set(BRANCH_LIMITS[index]);
         });
         binding.branchLimitSelect.checkIndex(branchLimitIndex(SettingSaver.TASK_BRANCH_LIMIT.get()));
+
+        // 虚拟屏二级页：运行位置、特权通道、预览与建屏信息集中管理
+        binding.displaySettingEntry.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), DisplaySettingActivity.class)));
+        updateDisplaySettingSummary();
+
+        binding.gesturePacingSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            int index = group.indexOfChild(group.findViewById(checkedId));
+            SettingSaver.TASK_GESTURE_PACING.set(index);
+        });
+        binding.gesturePacingSelect.checkIndex(SettingSaver.TASK_GESTURE_PACING.get());
 
         // 音量键退出
         binding.volumeButtonExitSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_VOLUME_KEY_STOP.set(binding.volumeButtonExitSwitch.isChecked()));
@@ -951,6 +966,23 @@ public class SettingView extends Fragment {
         binding.permissionCheckSetting.setDescription(result.isAllGranted()
                 ? getString(R.string.permission_check_row_all_granted)
                 : getString(R.string.permission_check_row_missing, result.getMissing().size()));
+    }
+
+    // 虚拟屏入口摘要：运行位置 + 建屏参数 + 预览开关 + 能力状态
+    private void updateDisplaySettingSummary() {
+        if (binding == null) return;
+        String place = SettingSaver.TASK_DISPLAY_MODE.get() == 1
+                ? getString(R.string.display_status_virtual) : getString(R.string.display_status_main);
+        String preview = SettingSaver.TASK_DISPLAY_PREVIEW.get()
+                ? getString(R.string.display_status_preview_on) : getString(R.string.display_status_preview_off);
+        String summary = getString(R.string.display_status_summary, place, preview);
+        String profile = top.bogey.touch_tool.service.display.DisplayProfile
+                .fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()).label();
+        summary = summary + " · " + profile;
+        if (!DisplayCapability.isAvailable()) {
+            summary = summary + " · " + getString(R.string.display_status_unavailable);
+        }
+        binding.displaySettingEntry.setDescription(summary);
     }
 
     // LLM 入口摘要：只显示服务商/模型/Key 状态，不显示地址和 Key

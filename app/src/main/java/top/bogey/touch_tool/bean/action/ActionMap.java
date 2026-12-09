@@ -60,6 +60,7 @@ public class ActionMap {
 
             case NORMAL -> list.addAll(Arrays.asList(
                     ActionType.DELAY,
+                    ActionType.WAIT_SCREEN_CHANGE,
 
                     ActionType.LOG,
                     ActionType.STICK,
@@ -97,7 +98,10 @@ public class ActionMap {
                     ActionType.GET_CURRENT_APPLICATION,
                     ActionType.CHECK_IN_APPLICATION,
                     ActionType.STRING_TO_APP,
-                    ActionType.WAIT_IN_APPLICATION
+                    ActionType.WAIT_IN_APPLICATION,
+                    // 虚拟屏：运行中切屏（D2）与「投到虚拟屏并保持」（F1）
+                    ActionType.MOVE_APP_DISPLAY,
+                    ActionType.CAST_APP
             ));
 
             case SYSTEM -> list.addAll(Arrays.asList(

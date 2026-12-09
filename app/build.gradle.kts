@@ -1,7 +1,9 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.gradle.tasks.PackageAndroidArtifact
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 plugins {
     alias(libs.plugins.application)
@@ -9,7 +11,12 @@ plugins {
 }
 
 val pattern: DateTimeFormatter? = DateTimeFormatter.ofPattern("yyMMdd_HHmm")
-val now: String? = LocalDateTime.now().format(pattern)
+val buildTime: LocalDateTime = LocalDateTime.now()
+val versionNameText: String = buildTime.format(pattern)
+// Shizuku 用 versionCode 标识 UserService 版本：按「2020-01-01 起的天数 + 当天秒数」单调递增，
+// 每次构建都换新版本，避免更新 APK 后仍复用旧服务（方案 2.7）
+val versionCodeValue: Int = (ChronoUnit.DAYS.between(LocalDate.of(2020, 1, 1), buildTime.toLocalDate()) * 100000
+        + buildTime.hour * 3600 + buildTime.minute * 60 + buildTime.second).toInt()
 
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
@@ -21,8 +28,8 @@ configure<ApplicationExtension> {
         applicationId = "top.bogey.touch_tool"
         minSdk = common.versions.minSdk.get().toInt()
         targetSdk = common.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = now
+        versionCode = versionCodeValue
+        versionName = versionNameText
         // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -88,7 +95,7 @@ tasks.withType<PackageAndroidArtifact>().configureEach {
             val dir = outputDirectory.get().asFile
             val apk = dir.listFiles()?.firstOrNull { it.extension == "apk" } ?: return@doLast
 
-            val target = File(dir, "点击助手_${now}.APK")
+            val target = File(dir, "点击助手_${versionNameText}.APK")
             apk.copyTo(target, true)
         }
     }

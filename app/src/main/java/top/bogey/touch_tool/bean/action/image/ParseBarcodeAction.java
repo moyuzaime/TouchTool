@@ -51,7 +51,7 @@ public class ParseBarcodeAction extends ExecuteAction {
             bitmap = image.getImage();
         } else {
             MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = service.tryGetScreenShot();
+            bitmap = runnable.tryGetScreenShot();
         }
         if (bitmap == null) {
             runnable.addLog(MainApplication.getInstance().getString(R.string.parse_barcode_action_error, "图片为空"));

@@ -31,6 +31,7 @@ import top.bogey.touch_tool.bean.other.Usage;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.save.TagSaver;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.service.TaskRunnable;
@@ -39,6 +40,11 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 public class Task extends Identity implements IActionManager, ITaskManager, IVariableManager, ITagManager {
     public final static int FLAG_DEBUG = 1;
+
+    // 任务运行屏幕：0 跟随全局设置，1 主屏，2 虚拟屏；旧存档缺字段按 0 处理
+    public final static int DISPLAY_MODE_GLOBAL = 0;
+    public final static int DISPLAY_MODE_MAIN = 1;
+    public final static int DISPLAY_MODE_VIRTUAL = 2;
 
     private final long createTime;
 
@@ -50,6 +56,15 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     private final TagManager tagManager;
 
     private int flag = 0;
+
+    // 运行屏幕（任务级路由，默认跟随全局，老任务行为不变）
+    private int displayMode = DISPLAY_MODE_GLOBAL;
+
+    // 建屏参数（A1）：JSON 字符串，空串表示跟随全局默认；老存档缺字段按跟随主屏处理
+    private String displayProfile = "";
+    // 屏生命周期（A3）：-1 = 跟随全局；0 销毁 / 1 保留到空闲 / 2 保留指定分钟
+    private int displayKeepAliveMode = -1;
+    private int displayKeepAliveMinutes = 0;
 
     private transient Task parent;
 
@@ -83,6 +98,10 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         tagManager = GsonUtil.getAsObject(jsonObject, "tagManager", TagManager.class, new TagManager());
 
         flag = GsonUtil.getAsInt(jsonObject, "flag", 0);
+        displayMode = GsonUtil.getAsInt(jsonObject, "displayMode", DISPLAY_MODE_GLOBAL);
+        displayProfile = GsonUtil.getAsString(jsonObject, "displayProfile", "");
+        displayKeepAliveMode = GsonUtil.getAsInt(jsonObject, "displayKeepAliveMode", -1);
+        displayKeepAliveMinutes = GsonUtil.getAsInt(jsonObject, "displayKeepAliveMinutes", 0);
     }
 
     @Override
@@ -476,6 +495,49 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
 
     public int getFlag() {
         return flag;
+    }
+
+    // 任务运行屏幕：0 跟随全局，1 主屏，2 虚拟屏
+    public int getDisplayMode() {
+        return displayMode;
+    }
+
+    public void setDisplayMode(int displayMode) {
+        this.displayMode = displayMode;
+    }
+
+    // 本次运行是否要跑在虚拟屏上：任务级设置优先，否则跟随全局默认
+    public boolean isRunOnVirtualDisplay() {
+        if (displayMode == DISPLAY_MODE_VIRTUAL) return true;
+        if (displayMode == DISPLAY_MODE_MAIN) return false;
+        return SettingSaver.TASK_DISPLAY_MODE.get() == 1;
+    }
+
+    // 建屏参数（A1）：空串表示跟随全局默认
+    public String getDisplayProfile() {
+        return displayProfile;
+    }
+
+    public void setDisplayProfile(String displayProfile) {
+        this.displayProfile = displayProfile == null ? "" : displayProfile;
+    }
+
+    // 屏生命周期（A3）：-1 表示跟随全局
+    public boolean hasDisplayKeepAliveOverride() {
+        return displayKeepAliveMode >= 0;
+    }
+
+    public int getDisplayKeepAliveMode() {
+        return displayKeepAliveMode;
+    }
+
+    public int getDisplayKeepAliveMinutes() {
+        return displayKeepAliveMinutes;
+    }
+
+    public void setDisplayKeepAlive(int mode, int minutes) {
+        this.displayKeepAliveMode = mode < 0 ? -1 : mode;
+        this.displayKeepAliveMinutes = Math.max(0, minutes);
     }
 
     public void setFlag(int flag) {

@@ -1,25 +1,54 @@
 package top.bogey.touch_tool.service.super_user.root;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
 import android.util.Base64;
 
 import androidx.annotation.Keep;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.IRootDisplayService;
+import top.bogey.touch_tool.service.display.RootDisplayProtocol;
+import top.bogey.touch_tool.service.display.RootDisplayServer;
+import top.bogey.touch_tool.service.display.RootDisplayService;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
 import top.bogey.touch_tool.service.super_user.shell.ProcessShellStream;
 import top.bogey.touch_tool.service.super_user.shell.ShellStream;
 import top.bogey.touch_tool.utils.AppLog;
+import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 public class RootSuperUser implements ISuperUser {
+    // 常驻 root 显示助手等待 Binder 的时间；超时后 root 仍可用，只是虚拟屏不可用
+    private static final int DISPLAY_HELPER_TIMEOUT_SECONDS = 5;
+
     private boolean existRoot = false;
 
     private CommandShellSession commandShellSession;
+
+    private RootDisplayService displayService;
+    private java.lang.Process helperProcess;
+    private BroadcastReceiver binderReceiver;
+    private String helperNonce;
+    private volatile CountDownLatch binderLatch = new CountDownLatch(0);
 
     @Keep
     public RootSuperUser() {
@@ -29,16 +58,29 @@ public class RootSuperUser implements ISuperUser {
     @Override
     public void init(BooleanResultCallback callback) {
         openRootSession();
-        callback.onResult(existRoot);
+        if (!existRoot) {
+            callback.onResult(false);
+            return;
+        }
+        // 拉起常驻 root 显示助手：会短暂等待 Binder，放到后台，回调切回主线程
+        ThreadUtil.execute(() -> {
+            startDisplayHelper();
+            new Handler(Looper.getMainLooper()).post(() -> callback.onResult(true));
+        });
     }
 
     @Override
     public void exit() {
+        stopDisplayHelper();
+        closeRootSession();
+    }
+
+    // 只关 root 命令会话，不动显示助手（显示助手不该被 Shell 指令的会话恢复顺带杀掉）
+    private void closeRootSession() {
         if (commandShellSession != null) {
             commandShellSession.close();
             commandShellSession = null;
         }
-
         existRoot = false;
     }
 
@@ -58,6 +100,13 @@ public class RootSuperUser implements ISuperUser {
         if (!isValid()) openRootSession();
         if (!isValid()) return null;
         return commandShellSession.runCommand(cmd, timeoutSeconds);
+    }
+
+    // Root 模式也提供显示能力：Binder 来自 su 拉起的常驻 app_process 助手
+    @Override
+    public RootDisplayService getDisplayService() {
+        // 显示助手有自己的 Binder 死亡回调；root 命令会话超时不应连带让虚拟屏判定失效
+        return displayService;
     }
 
     @Override
@@ -127,16 +176,16 @@ public class RootSuperUser implements ISuperUser {
 
     public void openRootSession() {
         if (isValid()) return;
-        // 旧会话已失效，先清干净再重开
-        exit();
+        // 旧会话已失效，先清干净再重开（显示助手保持不动）
+        closeRootSession();
         try {
             commandShellSession = new CommandShellSession("su", this::runDetachedScript);
             CmdResult result = commandShellSession.runCommand("echo root");
             existRoot = result.getResult();
-            if (!existRoot) exit();
+            if (!existRoot) closeRootSession();
         } catch (Exception e) {
             AppLog.e(e);
-            exit();
+            closeRootSession();
         }
     }
 
@@ -145,7 +194,7 @@ public class RootSuperUser implements ISuperUser {
         try {
             ProcessBuilder builder = new ProcessBuilder("su", "-c", script);
             builder.redirectErrorStream(true);
-            Process process = builder.start();
+            java.lang.Process process = builder.start();
             // 读完输出即代表脚本结束，避免残留僵尸进程
             byte[] buffer = new byte[1024];
             while (process.getInputStream().read(buffer) != -1) {
@@ -153,6 +202,129 @@ public class RootSuperUser implements ISuperUser {
             }
         } catch (Exception e) {
             AppLog.e(e);
+        }
+    }
+
+    // 常驻 root 显示助手 -------------------------------------------------------------
+
+    private void startDisplayHelper() {
+        synchronized (this) {
+            if (displayService != null || !isValid()) return;
+            // 上次助手没连上或已死：先清掉再重开
+            stopDisplayHelper();
+            Context context = MainApplication.getInstance();
+            registerBinderReceiver(context);
+            helperNonce = UUID.randomUUID().toString().replace("-", "");
+            binderLatch = new CountDownLatch(1);
+            // 清掉旧助手（版本升级/重复 init 可能留下多个 root app_process）
+            try {
+                commandShellSession.runCommand("pkill -f " + RootDisplayServer.class.getName(), 5);
+            } catch (Throwable ignored) {
+            }
+            String command = "CLASSPATH=" + context.getPackageCodePath()
+                    + " /system/bin/app_process /system/bin " + RootDisplayServer.class.getName()
+                    + " " + helperNonce
+                    + " " + android.os.Process.myUid()
+                    + " " + android.os.Process.myPid()
+                    + " " + context.getPackageName()
+                    + " " + RootDisplayProtocol.ACTION;
+            try {
+                helperProcess = new ProcessBuilder("su", "-c", command)
+                        .redirectErrorStream(true)
+                        .start();
+                ThreadUtil.execute(() -> readHelperOutput(helperProcess));
+                boolean ready = binderLatch.await(DISPLAY_HELPER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                AppLog.d("RootDisplay", ready ? "root 显示助手已连接" : "root 显示助手等待 Binder 超时");
+            } catch (Throwable e) {
+                AppLog.e("RootDisplay", "启动 root 显示助手失败", e);
+            }
+        }
+    }
+
+    private void registerBinderReceiver(Context context) {
+        if (binderReceiver != null) return;
+        binderReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context receiverContext, Intent intent) {
+                try {
+                    if (helperNonce == null
+                            || !helperNonce.equals(intent.getStringExtra(RootDisplayProtocol.EXTRA_NONCE))) return;
+                    Bundle extras = intent.getExtras();
+                    IBinder binder = extras == null ? null : extras.getBinder(RootDisplayProtocol.EXTRA_BINDER);
+                    if (binder == null || !binder.pingBinder()) return;
+                    IRootDisplayService service = IRootDisplayService.Stub.asInterface(binder);
+                    if (displayService != null) {
+                        binderLatch.countDown();
+                        return;
+                    }
+                    binder.linkToDeath(() -> {
+                        displayService = null;
+                        DisplaySession.invalidateAll();
+                        AppLog.e("RootDisplay", "root 显示助手已断开");
+                    }, 0);
+                    displayService = new RootDisplayService(() -> service, cmd -> runCommand(cmd));
+                    binderLatch.countDown();
+                } catch (Throwable e) {
+                    AppLog.e("RootDisplay", "接收 root 显示助手失败", e);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(RootDisplayProtocol.ACTION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(binderReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            context.registerReceiver(binderReceiver, filter);
+        }
+    }
+
+    private void readHelperOutput(java.lang.Process process) {
+        if (process == null) return;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                AppLog.d("RootDisplay", line);
+            }
+        } catch (Throwable e) {
+            AppLog.e("RootDisplay", "读取 root 助手输出失败", e);
+        } finally {
+            if (process == helperProcess) {
+                displayService = null;
+                DisplaySession.invalidateAll();
+            }
+        }
+    }
+
+    private void stopDisplayHelper() {
+        synchronized (this) {
+            if (displayService != null) {
+                try {
+                    displayService.releaseAllDisplays();
+                } catch (Throwable ignored) {
+                }
+            }
+            displayService = null;
+            // su 进程销毁不一定带走 app_process 子进程：按类名显式清理一次
+            try {
+                if (commandShellSession != null && commandShellSession.isValid()) {
+                    commandShellSession.runCommand("pkill -f " + RootDisplayServer.class.getName(), 5);
+                }
+            } catch (Throwable ignored) {
+            }
+            if (binderReceiver != null) {
+                try {
+                    MainApplication.getInstance().unregisterReceiver(binderReceiver);
+                } catch (Throwable ignored) {
+                }
+                binderReceiver = null;
+            }
+            if (helperProcess != null) {
+                try {
+                    helperProcess.destroy();
+                } catch (Throwable ignored) {
+                }
+                helperProcess = null;
+            }
+            helperNonce = null;
         }
     }
 }

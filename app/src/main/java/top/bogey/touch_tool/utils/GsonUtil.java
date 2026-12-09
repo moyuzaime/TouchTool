@@ -15,6 +15,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelectDropdown;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.save.model.LiteRTModel;
@@ -34,6 +35,7 @@ public class GsonUtil {
                 .registerTypeAdapter(PinList.class, new PinList.PinListSerializer())
                 .registerTypeAdapter(PinApplications.class, new PinList.PinListSerializer())
                 .registerTypeAdapter(PinMultiSelect.class, new PinList.PinListSerializer())
+                .registerTypeAdapter(PinMultiSelectDropdown.class, new PinList.PinListSerializer())
                 .registerTypeAdapter(PinNodeFilterList.class, new PinList.PinListSerializer())
                 .registerTypeAdapter(PinMap.class, new PinMap.PinMapSerializer())
                 .registerTypeAdapter(PinImage.class, new PinImage.PinImageSerializer())

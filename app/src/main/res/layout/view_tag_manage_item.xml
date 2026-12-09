@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_marginEnd="16dp"
-    android:layout_marginBottom="?attr/defaultPadding"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:layout_marginBottom="?attr/defaultPadding">
 
+    <!-- 芯片尾部预留 66dp，把重命名、删除两个按钮收进芯片内部 -->
     <com.google.android.material.chip.Chip
         android:id="@+id/tagChip"
         style="@style/Widget.Material3.Chip.Filter"
@@ -15,33 +14,39 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:maxWidth="220dp" />
+        android:maxWidth="220dp"
+        app:chipEndPadding="66dp" />
 
-    <!-- 48dp 热区，6dp inset 让背景与 ripple 仍是 36dp -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/renameButton"
-        style="?attr/iconButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:contentDescription="@string/tag_rename"
-        android:insetLeft="6dp"
-        android:insetRight="6dp"
-        android:insetTop="6dp"
-        android:insetBottom="6dp"
-        app:icon="@drawable/icon_edit"
-        app:iconTint="?attr/colorOnSurfaceVariant" />
+    <!-- 两个操作按钮叠在芯片尾部：点击各自生效，芯片本身仍负责跳分类/打标签 -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="6dp"
+        android:orientation="horizontal">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/deleteButton"
-        style="?attr/iconButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:contentDescription="@string/tag_delete"
-        android:insetLeft="6dp"
-        android:insetRight="6dp"
-        android:insetTop="6dp"
-        android:insetBottom="6dp"
-        app:icon="@drawable/icon_delete"
-        app:iconTint="?attr/colorError" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/renameButton"
+            style="?attr/iconButton"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="@string/tag_rename"
+            android:padding="6dp"
+            app:icon="@drawable/icon_edit"
+            app:iconSize="20dp"
+            app:iconTint="?attr/colorOnSurfaceVariant" />
 
-</LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/deleteButton"
+            style="?attr/iconButton"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="@string/tag_delete"
+            android:padding="6dp"
+            app:icon="@drawable/icon_delete"
+            app:iconSize="20dp"
+            app:iconTint="?attr/colorError" />
+
+    </LinearLayout>
+
+</FrameLayout>

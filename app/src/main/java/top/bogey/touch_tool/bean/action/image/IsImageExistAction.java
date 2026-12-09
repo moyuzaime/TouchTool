@@ -57,7 +57,7 @@ public class IsImageExistAction extends CalculateAction {
             bitmap = source.getImage();
         } else {
             MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = service.tryGetScreenShot();
+            bitmap = runnable.tryGetScreenShot();
         }
         PinImage template = getPinValue(runnable, templatePin);
         PinNumber<?> similarity = getPinValue(runnable, similarityPin);

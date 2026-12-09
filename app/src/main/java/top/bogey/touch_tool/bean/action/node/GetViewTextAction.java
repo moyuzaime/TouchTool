@@ -39,7 +39,7 @@ public class GetViewTextAction extends ExecuteAction {
             return;
         }
 
-        NodeInfo active = NodeInfo.getActiveWindow();
+        NodeInfo active = NodeInfo.getActiveWindow(runnable.requireDisplay());
         if (active == null) {
             textPin.getValue(PinString.class).setValue("");
             executeNext(runnable, outPin);

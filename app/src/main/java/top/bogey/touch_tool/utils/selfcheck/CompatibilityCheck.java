@@ -1,0 +1,417 @@
+package top.bogey.touch_tool.utils.selfcheck;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import java.lang.reflect.Method;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.display.DisplayCapability;
+import top.bogey.touch_tool.service.display.DisplayFlags;
+import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
+import top.bogey.touch_tool.service.display.DisplayProfile;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.service.super_user.CmdResult;
+import top.bogey.touch_tool.service.super_user.ISuperUser;
+import top.bogey.touch_tool.service.super_user.SuperUser;
+import top.bogey.touch_tool.utils.AppLog;
+import top.bogey.touch_tool.utils.app.LaunchEntryResolver;
+
+// 兼容性自检（E4）：结果结构化（code/severity/detail），同时输出可粘贴的 JSON；
+// 内置「已知 ROM 特征 → 建议 flags 预设」，供用户一键应用（配合 A4）。
+public final class CompatibilityCheck {
+    // 自检 JSON 用不转义 HTML 的 Gson：报告要直接贴给开发者，不能出现 \u003d 这类转义
+    private static final com.google.gson.Gson REPORT_GSON =
+            new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+    public enum Severity {
+        PASS, WARN, FAIL, SKIP
+    }
+
+    public static final class Item {
+        public final String code;
+        public final String name;
+        public final Severity severity;
+        public final String detail;
+
+        Item(String code, String name, Severity severity, String detail) {
+            this.code = code;
+            this.name = name;
+            this.severity = severity;
+            this.detail = detail;
+        }
+
+        public boolean pass() {
+            return severity == Severity.PASS || severity == Severity.WARN;
+        }
+    }
+
+    // 探针返回值：明确给出等级与说明，不再按字符串前缀猜结果
+    public static final class CheckResult {
+        public final Severity severity;
+        public final String detail;
+
+        public CheckResult(Severity severity, String detail) {
+            this.severity = severity;
+            this.detail = detail;
+        }
+
+        public static CheckResult pass(String detail) {
+            return new CheckResult(Severity.PASS, detail);
+        }
+
+        public static CheckResult warn(String detail) {
+            return new CheckResult(Severity.WARN, detail);
+        }
+
+        public static CheckResult fail(String detail) {
+            return new CheckResult(Severity.FAIL, detail);
+        }
+
+        public static CheckResult skip(String detail) {
+            return new CheckResult(Severity.SKIP, detail);
+        }
+    }
+
+    public static final class Report {
+        public final List<Item> items = new ArrayList<>();
+        public final long time = System.currentTimeMillis();
+        // 建议的 flags 预设（A4）：0 兼容 / 1 默认 / 2 独占
+        public int suggestedFlagsPreset = DisplayFlags.PRESET_DEFAULT;
+        public String suggestion = "";
+
+        public int count(Severity severity) {
+            int count = 0;
+            for (Item item : items) if (item.severity == severity) count++;
+            return count;
+        }
+
+        public int passed() {
+            int count = 0;
+            for (Item item : items) if (item.pass()) count++;
+            return count;
+        }
+
+        public int failed() {
+            return count(Severity.FAIL);
+        }
+
+        // 兼容旧调用：纯文本报告（调试用）
+        public String toText() {
+            StringBuilder builder = new StringBuilder();
+            builder.append("TouchTool 兼容性自检 ")
+                    .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(time)))
+                    .append('\n');
+            builder.append("设备: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                    .append(" / Android ").append(Build.VERSION.RELEASE)
+                    .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+            for (Item item : items) {
+                builder.append('[').append(item.severity).append("] ")
+                        .append(codeName(item)).append(": ").append(item.detail).append('\n');
+            }
+            builder.append("结论: ").append(passed()).append(" 项通过 / ").append(failed()).append(" 项失败\n");
+            if (!suggestion.isEmpty()) builder.append("建议: ").append(suggestion).append('\n');
+            return builder.toString();
+        }
+
+        // 结构化报告（E4/TC-E4-01）：自检弹窗、归档文件名 selfcheck_<设备>_<时间>.json
+        public String toJson() {
+            JsonObject root = new JsonObject();
+            root.addProperty("tool", "TouchTool");
+            root.addProperty("time", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+                    .format(new Date(time)));
+            JsonObject device = new JsonObject();
+            device.addProperty("manufacturer", Build.MANUFACTURER);
+            device.addProperty("brand", Build.BRAND);
+            device.addProperty("model", Build.MODEL);
+            device.addProperty("product", Build.PRODUCT);
+            device.addProperty("release", Build.VERSION.RELEASE);
+            device.addProperty("sdk", Build.VERSION.SDK_INT);
+            device.addProperty("rom", romTag());
+            root.add("device", device);
+
+            JsonArray array = new JsonArray();
+            for (Item item : items) {
+                JsonObject object = new JsonObject();
+                object.addProperty("code", item.code);
+                object.addProperty("name", item.name);
+                object.addProperty("severity", item.severity.name());
+                object.addProperty("detail", item.detail);
+                array.add(object);
+            }
+            root.add("checks", array);
+
+            JsonObject summary = new JsonObject();
+            summary.addProperty("pass", count(Severity.PASS));
+            summary.addProperty("warn", count(Severity.WARN));
+            summary.addProperty("fail", count(Severity.FAIL));
+            summary.addProperty("skip", count(Severity.SKIP));
+            root.add("summary", summary);
+            root.addProperty("suggestedFlagsPreset", suggestedFlagsPreset);
+            root.addProperty("suggestion", suggestion);
+            return REPORT_GSON.toJson(root);
+        }
+
+        private static String codeName(Item item) {
+            return item.name + "(" + item.code + ")";
+        }
+    }
+
+    private CompatibilityCheck() {
+    }
+
+    public static Report run() {
+        Report report = new Report();
+        Context context = MainApplication.getInstance();
+        add(report, "android", "Android 版本", () -> Build.VERSION.SDK_INT >= 30
+                ? CheckResult.pass("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
+                : CheckResult.fail("Android " + Build.VERSION.RELEASE + "，虚拟屏需要 Android 11+"));
+        add(report, "a11y", "无障碍服务", () -> {
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            return service != null ? CheckResult.pass("已连接") : CheckResult.fail("未连接/未启用");
+        });
+        add(report, "super_user", "超级用户通道", () -> {
+            ISuperUser superUser = SuperUser.getInstance();
+            if (superUser == null) return CheckResult.fail("未启用");
+            boolean valid = superUser.isValid();
+            return valid
+                    ? CheckResult.pass(superUser.getClass().getSimpleName() + " 已连接")
+                    : CheckResult.fail(superUser.getClass().getSimpleName() + " 未连接");
+        });
+        add(report, "display_channel", "虚拟屏能力", () -> {
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null) return CheckResult.fail("无 Root/Shizuku 显示通道");
+            return CheckResult.pass("可用（" + service.getClass().getSimpleName() + "）");
+        });
+        add(report, "secondary_display", "副屏特性声明", () -> context.getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS)
+                ? CheckResult.pass("已声明")
+                : CheckResult.warn("未声明（只作提示，仍可尝试建屏）"));
+        add(report, "overlay", "悬浮窗权限", () -> Settings.canDrawOverlays(context)
+                ? CheckResult.pass("已授予") : CheckResult.warn("未授予：预览/悬浮窗不可用"));
+        if (Build.VERSION.SDK_INT >= 33) {
+            add(report, "notification", "通知权限", () -> context.checkSelfPermission(
+                    Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    ? CheckResult.pass("已授予") : CheckResult.warn("未授予"));
+        }
+        add(report, "launch_entry", "启动入口解析", () -> {
+            Intent intent = LaunchEntryResolver.resolve(context, "com.android.settings", null);
+            return intent == null ? CheckResult.fail("无法解析 com.android.settings")
+                    : CheckResult.pass("com.android.settings 可解析");
+        });
+        // B1：三条注入通道分别展示，不再笼统写「可用」
+        add(report, "inject_a11y", "注入通道-无障碍手势", () -> {
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            if (service == null) return CheckResult.fail("无障碍服务未连接");
+            return CheckResult.pass("可用（按屏手势 API " + (DisplayCapability.isApiSupported() ? "支持" : "降级") + "）");
+        });
+        add(report, "inject_privileged", "注入通道-特权注入", () -> {
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null) return CheckResult.skip("无特权通道");
+            boolean shizuku = service instanceof top.bogey.touch_tool.service.display.ShizukuDisplayService;
+            return CheckResult.pass(shizuku ? "Shizuku InputManager 定向注入" : "Root 助手 input -d");
+        });
+        add(report, "inject_shell", "注入通道-input -d", () -> {
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null) return CheckResult.skip("无特权通道");
+            try {
+                var result = service.runCommand("input --help");
+                boolean ok = result != null && result.getResult();
+                return ok ? CheckResult.pass("shell input 可用") : CheckResult.fail("input 命令不可用");
+            } catch (Throwable e) {
+                return CheckResult.fail("input 探测异常：" + e.getMessage());
+            }
+        });
+        // A4/B2：隐藏接口可用性（只检查方法是否存在，不实际调用）
+        add(report, "hidden_user_activity", "隐藏接口 userActivity", () -> {
+            boolean exists = methodExists(PowerManager.class, "userActivity",
+                    int.class, long.class, int.class, int.class);
+            return exists ? CheckResult.pass("存在（按屏保活可用）")
+                    : CheckResult.warn("不存在：按屏保活降级，依赖挂机保活设置");
+        });
+        add(report, "hidden_ime_policy", "隐藏接口 setDisplayImePolicy", () -> {
+            boolean exists = methodExists(android.hardware.display.DisplayManager.class,
+                    "setDisplayImePolicy", int.class, int.class);
+            return exists ? CheckResult.pass("存在")
+                    : CheckResult.warn("不存在（Android 14/17 已移除）：输入法可能弹主屏，卡级降级为 setText/剪贴板");
+        });
+        add(report, "hidden_input_manager", "隐藏接口 InputManager", () -> {
+            boolean exists = methodExists(ClassForName.inputManager(), "getInstance");
+            return exists ? CheckResult.pass("存在（Shizuku 定向注入可用）")
+                    : CheckResult.warn("不存在：退回 input -d");
+        });
+        add(report, "battery_whitelist", "电池优化白名单", () -> {
+            try {
+                PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                boolean ignoring = powerManager != null
+                        && powerManager.isIgnoringBatteryOptimizations(context.getPackageName());
+                return ignoring ? CheckResult.pass("已加入") : CheckResult.warn("未加入：长时间挂机可能被系统杀");
+            } catch (Throwable e) {
+                return CheckResult.warn("无法检测");
+            }
+        });
+        add(report, "display_build", "虚拟屏建屏/取帧", CompatibilityCheck::displayProbe);
+        add(report, "clipboard", "剪贴板通道", CompatibilityCheck::clipboardProbe);
+
+        report.suggestedFlagsPreset = suggestFlagsPreset(report);
+        report.suggestion = suggestionText(report.suggestedFlagsPreset);
+        // E4/§6.11：报告落盘为 selfcheck_<设备>_<时间>.json，同时写 logcat 便于脚本采集
+        String json = report.toJson();
+        AppLog.d("虚拟屏", "兼容性自检 JSON: " + json);
+        try {
+            java.io.File dir = new java.io.File(context.getCacheDir(), "selfcheck");
+            if (dir.exists() || dir.mkdirs()) {
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+                        .format(new java.util.Date(report.time));
+                java.io.File file = new java.io.File(dir,
+                        "selfcheck_" + Build.MODEL + "_" + stamp + ".json");
+                try (java.io.FileWriter writer = new java.io.FileWriter(file)) {
+                    writer.write(json);
+                }
+                AppLog.d("虚拟屏", "自检报告已保存：" + file);
+            }
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "保存自检报告失败", e);
+        }
+        return report;
+    }
+
+    private static void add(Report report, String code, String name, Probe probe) {
+        try {
+            CheckResult result = probe.run();
+            report.items.add(new Item(code, name, result.severity, result.detail));
+        } catch (Throwable e) {
+            report.items.add(new Item(code, name, Severity.FAIL, "异常：" + e));
+        }
+    }
+
+    // 建屏探针：用当前设置（A1 profile + A4 预设）真实建一次屏，回显 flags 与 IME 策略
+    private static CheckResult displayProbe() {
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) return CheckResult.skip("无显示通道");
+        DisplaySession session = null;
+        try {
+            int[] main = DisplaySession.mainMetrics();
+            DisplayProfile profile = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get());
+            int preset = DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get());
+            session = DisplaySession.create(service, profile, preset,
+                    DisplayKeepAlivePolicy.destroy(), main[0], main[1], main[2]);
+            String flags = session.getActualFlags() == 0 ? "未知"
+                    : String.format("0x%08X", session.getActualFlags());
+            String ime = switch (session.getImePolicy()) {
+                case 1 -> "分屏策略已生效";
+                case 0 -> "无策略";
+                default -> "不可用（系统移除）";
+            };
+            // TC-A1-02：只改 DPI（尺寸不变）也必须真正下发 resizeDisplay
+            boolean dpiOnly = session.resize(session.getWidth(), session.getHeight(),
+                    session.getDensityDpi() == 320 ? 240 : 320);
+            // TC-E3-01：白名单命令能取到该屏信息（用活动栈 dumpsys，避免 window dumpsys 在部分 ROM 上很慢）
+            boolean commandOk = false;
+            try {
+                CmdResult dump = service.runCommandOnDisplay(session.getDisplayId(),
+                        "dumpsys activity activities");
+                commandOk = dump != null && dump.getResult();
+            } catch (Throwable ignored) {
+            }
+            return CheckResult.pass("建屏成功 displayId=" + session.getDisplayId()
+                    + "，参数 " + profile.label() + "，" + session.getWidth() + "×" + session.getHeight()
+                    + "@" + session.getDensityDpi() + "，flags=" + flags + "，IME " + ime
+                    + "，DPI-only resize=" + (dpiOnly ? "成功" : "失败")
+                    + "，按屏命令=" + (commandOk ? "可用" : "不可用"));
+        } catch (Throwable e) {
+            return CheckResult.fail("建屏失败：" + e.getMessage());
+        } finally {
+            if (session != null) session.release();
+        }
+    }
+
+    private static CheckResult clipboardProbe() {
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) return CheckResult.skip("无显示通道");
+        boolean set = service.setClipboardText("touch_tool_selfcheck");
+        String read = service.getClipboardText();
+        // Android 13+ 后台进程读剪贴板可能被限制；能设置成功即视为通道可用
+        return set
+                ? CheckResult.pass("可设置（读回" + (read == null || read.isEmpty() ? "受系统限制" : "=" + read) + "）")
+                : CheckResult.fail("不可用（set=false）");
+    }
+
+    // 已知 ROM 特征 → 建议预设：建屏失败或厂商常见抢焦点问题时给「兼容」，其余给「默认」
+    static int suggestFlagsPreset(Report report) {
+        boolean buildFailed = false;
+        for (Item item : report.items) {
+            if ("display_build".equals(item.code) && item.severity == Severity.FAIL) buildFailed = true;
+        }
+        if (buildFailed) return DisplayFlags.PRESET_COMPAT;
+        String rom = romTag();
+        if (rom.contains("huawei") || rom.contains("honor")) return DisplayFlags.PRESET_COMPAT;
+        if (rom.contains("xiaomi") && Build.VERSION.SDK_INT >= 34) return DisplayFlags.PRESET_DEFAULT;
+        return DisplayFlags.PRESET_DEFAULT;
+    }
+
+    private static String suggestionText(int preset) {
+        return switch (preset) {
+            case DisplayFlags.PRESET_COMPAT -> "建议使用「兼容」flags 预设：当前机型可能在建屏/焦点上有问题，"
+                    + "可在本页点「恢复默认 flags」右侧的建议预设一键应用";
+            case DisplayFlags.PRESET_EXCLUSIVE -> "建议使用「独占」flags 预设";
+            default -> "建议保持「默认」flags 预设；若主屏焦点异常，改选「兼容」";
+        };
+    }
+
+    static String romTag() {
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(Locale.ROOT);
+        String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(Locale.ROOT);
+        String product = Build.PRODUCT == null ? "" : Build.PRODUCT.toLowerCase(Locale.ROOT);
+        if (manufacturer.contains("xiaomi") || brand.contains("xiaomi") || brand.contains("redmi")
+                || brand.contains("poco") || product.contains("hyperos")) return "xiaomi";
+        if (manufacturer.contains("huawei") || brand.contains("honor")) return "huawei";
+        if (manufacturer.contains("samsung")) return "samsung";
+        if (manufacturer.contains("oppo") || manufacturer.contains("realme") || brand.contains("oneplus"))
+            return "oppo";
+        if (manufacturer.contains("vivo") || brand.contains("iqoo")) return "vivo";
+        if (manufacturer.contains("google")) return "google";
+        return manufacturer.isEmpty() ? "unknown" : manufacturer;
+    }
+
+    private static boolean methodExists(Class<?> clazz, String name, Class<?>... parameterTypes) {
+        if (clazz == null) return false;
+        try {
+            clazz.getDeclaredMethod(name, parameterTypes);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private interface Probe {
+        CheckResult run() throws Throwable;
+    }
+
+    // 单独抽出来，方便方法不存在时返回 null 而不是抛异常
+    private static final class ClassForName {
+        static Class<?> inputManager() {
+            try {
+                return Class.forName("android.hardware.input.InputManager");
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+    }
+}

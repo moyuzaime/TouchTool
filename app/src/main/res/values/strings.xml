@@ -186,6 +186,9 @@
 
     <string name="multi_select">多选</string>
     <string name="multi_select_search">搜索选项</string>
+    <string name="multi_select_all">全部</string>
+    <string name="multi_select_empty">无匹配选项</string>
+    <string name="multi_select_clear">清空</string>
 
     <string name="search_card_count">%d/%d</string>
 
@@ -225,6 +228,7 @@
     <string name="pin_list">列表</string>
     <string name="pin_list_app">应用列表</string>
     <string name="pin_multi_select">多选</string>
+    <string name="pin_multi_select_dropdown">多选下拉</string>
 
     <string name="pin_map">字典</string>
 
@@ -513,6 +517,139 @@
 
     <string name="task_setting_branch_limit">并行分支上限</string>
     <string name="task_setting_branch_limit_desc">单次任务运行最多同时跑几条分支（并行/异步）。超出上限的分支按「未启动」处理并记入日志；选「不限制」则不拦截，只受线程池容量约束</string>
+
+    <string name="task_setting_display_mode">默认运行屏幕</string>
+    <string name="task_setting_display_mode_desc">新建任务默认在主屏还是虚拟屏运行。虚拟屏需要 Root 或 Shizuku 特权通道：任务在另一块屏上打开、点击、读屏，主屏不受打扰；单个任务可在「运行屏幕」里覆盖该默认值</string>
+    <string name="task_setting_gesture_pacing">手势节奏</string>
+    <string name="task_setting_gesture_pacing_desc">自然：落指前随机停顿、按住时长与轨迹轻微随机化，更像真人；瞬时：不加随机化，适合回放/测试</string>
+    <string name="task_setting_display_preview">虚拟屏实时预览</string>
+    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时，用悬浮窗显示约 2fps 的实时画面；会增加少量耗电</string>
+    <string name="display_setting_entry">虚拟屏</string>
+    <string name="display_setting_entry_desc">运行位置、特权通道、实时预览与建屏信息</string>
+    <string name="display_setting_title">虚拟屏设置</string>
+    <string name="display_group_run">运行位置</string>
+    <string name="display_group_channel">特权通道</string>
+    <string name="display_group_screen">画面与建屏</string>
+    <string name="display_group_keep_alive">挂机保活</string>
+    <string name="display_group_diagnose">诊断</string>
+    <string name="display_super_user_status">Root/Shizuku 状态</string>
+    <string name="display_super_user_status_desc">未启用</string>
+    <string name="display_capability_status">虚拟屏能力</string>
+    <string name="display_capability_status_desc">检测中…</string>
+    <string name="display_build_info">建屏参数</string>
+    <string name="display_build_info_desc">尺寸/密度跟随主屏，每任务一块屏</string>
+    <string name="display_release_all">释放所有虚拟屏</string>
+    <string name="display_release_all_desc">清理残留虚拟屏（不影响主屏）</string>
+    <string name="display_release_done">已释放</string>
+    <string name="display_release_none">当前没有可用的显示通道</string>
+    <string name="display_refresh_status">刷新状态</string>
+    <string name="display_refresh_status_desc">重新检测特权通道与虚拟屏能力</string>
+    <string name="display_status_summary">%1$s · 预览%2$s</string>
+    <string name="display_status_virtual">虚拟屏</string>
+    <string name="display_status_main">主屏</string>
+    <string name="display_status_preview_on">开</string>
+    <string name="display_status_preview_off">关</string>
+    <string name="display_status_unavailable">虚拟屏不可用</string>
+    <string name="display_super_user_switch_hint">在「设置 → 超级用户」切换 Root/Shizuku 模式</string>
+    <string name="display_super_user_disabled">未启用（需要 Root 或 Shizuku）</string>
+    <string name="display_super_user_connected">已连接</string>
+    <string name="display_super_user_disconnected">未连接/未授权</string>
+    <string name="display_capability_available">可用</string>
+    <string name="display_capability_unavailable">不可用：%1$s</string>
+    <string name="display_capability_unavailable_generic">显示通道不可用</string>
+    <string name="display_build_info_detail">跟随主屏、每任务一块屏</string>
+    <string name="display_release_failed">释放失败，请稍后重试</string>
+    <string name="display_release_confirm">会关闭当前所有虚拟屏上正在运行的应用，主屏不受影响。继续？</string>
+    <string name="display_release_confirm_ok">释放</string>
+    <string name="screen_change_wait_action">等待屏幕变化</string>
+    <string name="screen_change_wait_action_desc">等待画面出现变化、整页切换或画面稳定；支持 ROI 与变化阈值，超时走结束针脚</string>
+    <string name="screen_change_wait_action_type">等待类型</string>
+    <string name="screen_change_wait_action_timeout">超时(秒)</string>
+    <string name="screen_change_wait_action_roi">比较区域</string>
+    <string name="screen_change_wait_action_threshold">变化格阈值</string>
+    <string name="compatibility_check">兼容性自检</string>
+    <string name="compatibility_check_desc">检查系统版本、无障碍、Root/Shizuku、虚拟屏、悬浮窗、通知、启动入口与剪贴板通道，结果可复制</string>
+    <string name="compatibility_check_running">正在自检…</string>
+    <string name="compatibility_check_copy">复制报告</string>
+
+    <!-- 虚拟屏 -->
+    <string name="display_unavailable_api_low">虚拟屏需要 Android 11 及以上系统</string>
+    <string name="display_unavailable_no_super_user">虚拟屏需要 Root 或 Shizuku 特权通道</string>
+    <string name="display_secondary_not_declared">系统未声明支持副屏，部分应用可能无法在虚拟屏运行</string>
+    <string name="task_menu_display_mode">运行屏幕</string>
+    <string name="task_display_mode_follow_global">跟随全局（当前：%1$s）</string>
+    <string name="task_display_mode_follow_global_short">跟随全局</string>
+    <string name="task_display_mode_main">主屏</string>
+    <string name="task_display_mode_virtual">虚拟屏</string>
+
+    <!-- 虚拟屏能力移植（方案 v3） -->
+    <string name="display_profile">建屏参数</string>
+    <string name="display_keep_alive_menu">屏生命周期</string>
+    <string name="display_profile_desc">跟随主屏或指定分辨率/DPI。预设档位直接可用；自定义可输入任意尺寸与密度</string>
+    <string name="display_profile_follow_main">跟随主屏</string>
+    <string name="display_profile_custom">自定义…</string>
+    <string name="display_profile_custom_label">自定义 %1$d×%2$d@%3$d</string>
+    <string name="display_custom_title">自定义建屏参数</string>
+    <string name="display_custom_width">宽度（240–7680）</string>
+    <string name="display_custom_height">高度（240–7680）</string>
+    <string name="display_custom_dpi">DPI（72–640）</string>
+    <string name="display_custom_invalid">参数不合法，请检查范围</string>
+    <string name="display_custom_apply">应用</string>
+    <string name="display_custom_applied">建屏参数已更新，下次建屏生效</string>
+    <string name="display_flags_preset">flags 兼容模式</string>
+    <string name="display_flags_preset_desc">只提供三档预设：建屏成功但主屏焦点异常时试「兼容」；需要独立焦点时试「独占」</string>
+    <string name="display_flags_reset">恢复默认 flags</string>
+    <string name="display_flags_reset_desc">把 flags 预设一键恢复为「默认」，无需重启特权服务</string>
+    <string name="display_flags_reset_done">已恢复默认 flags 预设</string>
+    <string name="display_apply_suggested">应用建议预设</string>
+    <string name="display_actual_flags">本次建屏 flags</string>
+    <string name="display_actual_flags_none">尚未建屏</string>
+    <string name="display_max_screens">并发虚拟屏上限</string>
+    <string name="display_max_screens_desc">同时存在的虚拟屏数量上限，超限任务回退主屏并记原因（默认 3）</string>
+    <string name="display_pool_count">池内 %1$d 块</string>
+    <string name="display_keep_alive">屏幕生命周期</string>
+    <string name="display_keep_alive_desc">任务结束后销毁屏，或保留屏上应用继续运行一段时间（保留策略会增加耗电）</string>
+    <string name="display_keep_alive_minutes">保留分钟数</string>
+    <string name="display_keep_alive_minutes_desc">「保留指定分钟」策略的时长，到点由屏池自动回收</string>
+    <string name="display_keep_alive_minutes_value">保留 %1$d 分钟</string>
+    <string name="display_minutes_dialog_title">输入分钟数</string>
+    <string name="display_main_takeover_timeout">主屏占用超时</string>
+    <string name="display_main_takeover_timeout_desc">因主屏占用暂停超过该分钟数后自动取消任务并记录原因（0 = 不超时）</string>
+    <string name="display_auto_move_back">切走后自动挪回虚拟屏</string>
+    <string name="display_auto_move_back_desc">用户切走主屏应用后自动把任务挪回虚拟屏；会抢占界面，默认关闭</string>
+    <string name="display_activity_keep">挂机保活</string>
+    <string name="display_activity_keep_desc">按代价从低到高：前台服务 + 电池优化白名单 / 定期活性触摸 / PARTIAL_WAKE_LOCK。绝不使用会点亮主屏的全局唤醒</string>
+    <string name="display_activity_keep_interval">活性触摸间隔（分钟）</string>
+    <string name="display_activity_keep_interval_desc">定期 startApp 做一次活性触摸的间隔</string>
+    <string name="display_battery_whitelist">加入电池优化白名单</string>
+    <string name="display_battery_whitelist_desc">跳转系统页面，允许应用在后台长时间运行</string>
+    <string name="display_battery_whitelist_done">已加入白名单</string>
+    <string name="display_battery_whitelist_failed">无法发起白名单申请，请手动设置</string>
+    <string name="display_profile_saved">建屏参数已保存</string>
+    <string name="display_badge_virtual">屏%1$d</string>
+    <string name="display_main_takeover_badge">主屏占用</string>
+    <string name="display_continue">继续</string>
+    <string name="display_move_to_main">移回主屏</string>
+    <string name="display_move_to_virtual">移到虚拟屏</string>
+    <string name="display_move_failed">当前通道不支持运行中切屏</string>
+    <string name="display_failure_badge">%1$s</string>
+    <string name="display_preview_zoom_hint">双指缩放、拖动移动预览窗</string>
+    <string name="display_preview_click_through">预览点击穿透</string>
+    <string name="display_preview_click_through_desc">开启后预览窗只显示画面，触摸会落到下面的应用；此时无法拖动预览窗，请用任务结束自动关闭</string>
+    <string name="display_record">录制虚拟屏（JPEG 序列）</string>
+    <string name="display_record_desc">调试用：把虚拟屏画面每 0.5 秒存一帧到应用缓存目录，并写时间戳清单与任务日志对齐；默认关闭，注意画面可能包含隐私</string>
+    <string name="display_window_mode">窗口化虚拟屏（实验）</string>
+    <string name="display_window_mode_desc">把一个应用投到可触摸的悬浮窗里（TextureView 直接承载虚拟屏 Surface），不用切换主屏就能看和点；窗口尺寸变化时自动同步屏尺寸</string>
+    <string name="display_window_select_app">选择要投到窗口的应用</string>
+    <string name="display_window_started">已在悬浮窗里启动</string>
+
+    <!-- 虚拟屏动作卡（D2 切屏 / F1 应用流转） -->
+    <string name="move_app_display_action">移动应用到屏幕</string>
+    <string name="move_app_display_action_desc">运行中把应用任务移到主屏或虚拟屏：切回主屏会释放虚拟屏；切到虚拟屏会自动租一块屏并继续按屏执行</string>
+    <string name="move_app_display_action_target">目标屏幕</string>
+    <string name="move_app_display_action_app">应用（可留空沿用当前虚拟屏应用）</string>
+    <string name="cast_app_action">应用流转（投到虚拟屏并保持）</string>
+    <string name="cast_app_action_desc">把应用投到虚拟屏并保持运行：任务结束后屏保留到空闲再回收，主屏不可见；可在虚拟屏设置里一键收回</string>
 
     <!-- 设置-蓝图设置 -->
     <string name="blueprint_setting">蓝图设置</string>

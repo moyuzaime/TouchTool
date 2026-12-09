@@ -1,5 +1,15 @@
 package top.bogey.touch_tool.service;
 
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.os.PowerManager;
+import android.view.Display;
+
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
@@ -15,6 +25,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
@@ -22,11 +33,26 @@ import top.bogey.touch_tool.bean.other.log.ActionLog;
 import top.bogey.touch_tool.bean.other.log.DateTimeLog;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.other.log.NormalLog;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.display.DisplayCapability;
+import top.bogey.touch_tool.service.display.DisplayFailureReason;
+import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
+import top.bogey.touch_tool.service.display.DisplayProfile;
+import top.bogey.touch_tool.service.display.DisplayRecorder;
+import top.bogey.touch_tool.service.display.DisplayRotation;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplaySessionPool;
+import top.bogey.touch_tool.service.display.DisplayFlags;
+import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.service.display.InjectResult;
+import top.bogey.touch_tool.service.display.WindowDumpParser;
+import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.audio.AppMuter;
 import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
 
@@ -73,6 +99,31 @@ public class TaskRunnable implements Runnable {
     // 分支线程可能同时往父运行的缓存日志里追加，读的时候取快照
     private final List<LogInfo> cacheLogList = Collections.synchronizedList(new ArrayList<>());
 
+    // 目标屏幕：默认主屏，任务选择虚拟屏时在第一次需要手机动作时懒创建
+    private volatile int displayId = Display.DEFAULT_DISPLAY;
+    // 屏池租约（A2/G1）：会话由 DisplaySessionPool 统一申请/归还
+    private DisplaySessionPool.Leased displayLeased;
+    // 虚拟屏上启动过、需要恢复音量的目标包
+    private volatile String mutedAppPackage;
+    // 虚拟屏上启动的 App 包名：用户在主屏打开它时暂停任务
+    private volatile String displayAppPackage;
+    private volatile boolean mainTakeoverPaused;
+    // 建屏失败后本次运行不再重试，避免每个动作都卡在同样的失败上
+    private boolean displayFallback = false;
+    private final Object displayLock = new Object();
+    // 失败原因分级（D3）：运行态列表/自检汇总用，只记首个原因
+    private volatile DisplayFailureReason displayFailure = DisplayFailureReason.NONE;
+    private volatile String displayFailureDetail = "";
+    // 注入通道聚合（B1）：任务结束写一行日志
+    private final InjectResult.Stats injectStats = new InjectResult.Stats();
+    // 建屏后的黑屏探测只排一次
+    private final AtomicBoolean renderProbeScheduled = new AtomicBoolean(false);
+    // E1 保活：定期「活性触摸」线程与 PARTIAL_WAKE_LOCK（绝不使用会点亮主屏的全局唤醒）
+    private volatile Thread keepAliveThread;
+    private volatile PowerManager.WakeLock displayWakeLock;
+    // 任务录制（C4）：JPEG 序列 + 时间戳清单，任务结束停止
+    private volatile top.bogey.touch_tool.service.display.DisplayRecorder recorder;
+
     private boolean logged = false;
     private final Stack<LogInfo> logStack = new Stack<>();
     private final Stack<Integer> logStackIndex = new Stack<>();
@@ -101,6 +152,7 @@ public class TaskRunnable implements Runnable {
     @Override
     public void run() {
         started = true;
+        CURRENT.set(this);
         long execStartNanos = System.nanoTime();            // 执行耗时打点起点（压测用）
         if (startAction instanceof InnerStartAction) {
             cacheLog = true;
@@ -142,6 +194,7 @@ public class TaskRunnable implements Runnable {
             }
         } finally {
             thread.setName(oldThreadName);
+            CURRENT.remove();
             // 正常跑完（非被停止）时打印执行耗时；被 stop() 置 interrupt 的不计
             if (!interrupt) {
                 long execMs = (System.nanoTime() - execStartNanos) / 1_000_000;
@@ -173,6 +226,14 @@ public class TaskRunnable implements Runnable {
     private void finishOnce() {
         if (!finished.compareAndSet(false, true)) return;
         interrupt = true;
+        // 注入通道聚合（B1）：结束时写一行，不逐次刷日志
+        reportInjectStats();
+        stopRecorder();
+        stopActivityKeepAlive();
+        // 先还声，再释放屏/回调
+        releaseMutedApp();
+        // 任务级虚拟屏统一在这里释放；分支共享根运行的屏，只由根运行释放
+        releaseDisplayAsync();
         for (ITaskListener listener : new ArrayList<>(listeners)) {
             if (listener == null) continue;
             // 先摘掉再回调：与 addListener 的「已收尾立即补一次」互斥，避免同一个监听被回调两次
@@ -225,6 +286,792 @@ public class TaskRunnable implements Runnable {
     public String getRunId() {
         return runId;
     }
+
+    // 显示路由 --------------------------------------------------------------------- start
+
+    // 当前线程正在跑的任务：无障碍手势在系统回调里拿不到 runnable，用线程级引用把注入通道记到任务上
+    private static final ThreadLocal<TaskRunnable> CURRENT = new ThreadLocal<>();
+
+    public static TaskRunnable current() {
+        return CURRENT.get();
+    }
+
+    public static void recordInjectForCurrent(InjectResult result) {
+        TaskRunnable runnable = CURRENT.get();
+        if (runnable != null) runnable.recordInject(result);
+    }
+
+    // 当前运行的目标屏：分支沿用根运行的屏，避免同一任务内跨屏
+    public int getDisplayId() {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) return rootRunnable.getDisplayId();
+        return displayId;
+    }
+
+    // 任务级建屏参数（A1）：任务自己配了就用任务的，否则用全局默认
+    public DisplayProfile resolveDisplayProfile() {
+        String json = task == null ? null : task.getDisplayProfile();
+        if (json == null || json.isEmpty()) {
+            try {
+                json = SettingSaver.TASK_DISPLAY_PROFILE.get();
+            } catch (Throwable ignored) {
+            }
+        }
+        return DisplayProfile.fromJson(json);
+    }
+
+    // 任务级生命周期策略（A3）：任务没配就跟随全局默认
+    public DisplayKeepAlivePolicy resolveKeepAlivePolicy() {
+        if (task != null && task.hasDisplayKeepAliveOverride()) {
+            return DisplayKeepAlivePolicy.of(task.getDisplayKeepAliveMode(), task.getDisplayKeepAliveMinutes());
+        }
+        try {
+            return DisplayKeepAlivePolicy.of(SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MODE.get(),
+                    SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get());
+        } catch (Throwable e) {
+            return DisplayKeepAlivePolicy.destroy();
+        }
+    }
+
+    // 实验性 flags 预设（A4）：全局设置，误配时设置页一键恢复默认
+    public int resolveFlagsPreset() {
+        try {
+            return DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get());
+        } catch (Throwable e) {
+            return DisplayFlags.PRESET_DEFAULT;
+        }
+    }
+
+    // 取当前运行的目标屏：需要虚拟屏时从屏池租借，失败回退主屏并记原因，不阻塞任务
+    public int requireDisplay() {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) return rootRunnable.requireDisplay();
+
+        synchronized (displayLock) {
+            if (displayId != Display.DEFAULT_DISPLAY) {
+                DisplaySession session = getDisplaySessionLocked();
+                // 特权服务断开后会话会被标记失效：丢弃旧屏并尝试重建（方案阶段 7）
+                if (session != null && session.isUsable() && DisplayCapability.hasDisplayService()) {
+                    // 主屏旋转/分屏变化时跟随调整虚拟屏尺寸与截图方向
+                    session.syncGeometry(false);
+                    return displayId;
+                }
+                AppLog.e("虚拟屏", "特权服务已断开或会话失效，丢弃旧虚拟屏并尝试重建");
+                releaseDisplayLocked();
+            }
+            if (displayFallback) return displayId;
+            if (task == null || !task.isRunOnVirtualDisplay()) return displayId;
+
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null) {
+                displayFallback = true;
+                recordDisplayFailure(DisplayFailureReason.NO_CHANNEL, "需要 Root 或 Shizuku 特权通道");
+                addLog("虚拟屏不可用：需要 Root 或 Shizuku 特权通道，已回退主屏");
+                return displayId;
+            }
+            DisplayProfile profile = resolveDisplayProfile();
+            DisplayKeepAlivePolicy policy = resolveKeepAlivePolicy();
+            int flagsPreset = resolveFlagsPreset();
+            DisplaySessionPool.Leased leased = null;
+            Throwable lastError = null;
+            // 特权服务刚重绑时可能有短暂的 DeadObject：稍等后重试一次再判定失败
+            for (int attempt = 0; attempt < 2 && leased == null; attempt++) {
+                try {
+                    leased = DisplaySessionPool.getInstance().acquire(profile, flagsPreset, policy);
+                    if (leased == null) lastError = new IllegalStateException("达到并发上限 "
+                            + DisplaySessionPool.maxScreens() + " 或建屏失败");
+                } catch (Throwable e) {
+                    lastError = e;
+                }
+                if (leased == null && attempt == 0 && DisplayCapability.hasDisplayService()) {
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+            if (leased != null) {
+                displayLeased = leased;
+                displayId = leased.getDisplayId();
+                addLog("已在虚拟屏上运行，displayId=" + displayId + "，参数 " + profile.label()
+                        + "，" + policy.label());
+                startActivityKeepAlive();
+                startRecorderIfNeeded();
+                try {
+                    if (SettingSaver.TASK_DISPLAY_PREVIEW.get()) {
+                        top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.show(this);
+                    }
+                } catch (Throwable ignored) {
+                }
+                // 收尾与建屏并发时（停止/取消排队），建完就归还，避免屏泄漏
+                if (isFinished() || isStopped()) releaseDisplay();
+            } else {
+                displayFallback = true;
+                AppLog.e("虚拟屏", "创建虚拟屏失败", lastError);
+                recordDisplayFailure(DisplayFailureReason.CREATE_FAILED,
+                        lastError == null ? "未知原因" : lastError.getMessage());
+                addLog("创建虚拟屏失败，已回退主屏：" + (lastError == null ? "未知原因" : lastError.getMessage()));
+            }
+            return displayId;
+        }
+    }
+
+    // 强制获取（或复用）一块虚拟屏：不要求任务本身配置为「虚拟屏」，供 D2 切屏 / F1 应用流转使用；
+    // policyOverride 非空时用调用方策略建屏（例如「投出去并保持」用保留到空闲）。
+    public int requireDisplayForced(DisplayKeepAlivePolicy policyOverride) {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) return rootRunnable.requireDisplayForced(policyOverride);
+        synchronized (displayLock) {
+            if (displayId != Display.DEFAULT_DISPLAY) {
+                DisplaySession session = getDisplaySessionLocked();
+                if (session != null && session.isUsable() && DisplayCapability.hasDisplayService()) {
+                    session.syncGeometry(false);
+                    return displayId;
+                }
+                releaseDisplayLocked();
+            }
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null) {
+                recordDisplayFailure(DisplayFailureReason.NO_CHANNEL, "需要 Root 或 Shizuku 特权通道");
+                return Display.DEFAULT_DISPLAY;
+            }
+            DisplayProfile profile = resolveDisplayProfile();
+            DisplayKeepAlivePolicy policy = policyOverride != null ? policyOverride : resolveKeepAlivePolicy();
+            DisplaySessionPool.Leased leased = null;
+            Throwable lastError = null;
+            for (int attempt = 0; attempt < 2 && leased == null; attempt++) {
+                try {
+                    leased = DisplaySessionPool.getInstance().acquire(profile, resolveFlagsPreset(), policy);
+                    if (leased == null) lastError = new IllegalStateException("达到并发上限或建屏失败");
+                } catch (Throwable e) {
+                    lastError = e;
+                }
+                if (leased == null && attempt == 0 && DisplayCapability.hasDisplayService()) {
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+            if (leased == null) {
+                recordDisplayFailure(DisplayFailureReason.CREATE_FAILED,
+                        lastError == null ? "未知原因" : lastError.getMessage());
+                addLog("创建虚拟屏失败：" + (lastError == null ? "未知原因" : lastError.getMessage()));
+                return Display.DEFAULT_DISPLAY;
+            }
+            displayLeased = leased;
+            displayId = leased.getDisplayId();
+            addLog("已租借虚拟屏 displayId=" + displayId + "，参数 " + profile.label() + "，" + policy.label());
+            startActivityKeepAlive();
+            startRecorderIfNeeded();
+            try {
+                if (SettingSaver.TASK_DISPLAY_PREVIEW.get()) {
+                    top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.show(this);
+                }
+            } catch (Throwable ignored) {
+            }
+            if (isFinished() || isStopped()) releaseDisplay();
+            return displayId;
+        }
+    }
+
+    public int requireDisplayForced() {
+        return requireDisplayForced(null);
+    }
+
+
+    public Bitmap tryGetScreenShot() {
+        int current = requireDisplay();
+        if (current != Display.DEFAULT_DISPLAY) {
+            DisplaySession session = getDisplaySession();
+            if (session == null) return null;
+            Object consumer = new Object();
+            // 截图只在取帧期间持有消费者引用：取完立即释放，挂机时不额外拷贝
+            session.addConsumer(consumer);
+            try {
+                // 截图前强制核对一次尺寸/旋转，保证画面与无障碍坐标同为逻辑方向
+                session.syncGeometry(true);
+                // 刚建屏时第一帧还没到：最多等 1 秒，避免第一次截图拿到空图
+                long deadline = System.currentTimeMillis() + 1000;
+                while (!session.hasFrame() && System.currentTimeMillis() < deadline && !isCurrentInterrupt()) {
+                    try {
+                        Thread.sleep(50);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+                return session.latestFrameBitmap();
+            } finally {
+                session.removeConsumer(consumer);
+            }
+        }
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        return service == null ? null : service.tryGetScreenShot();
+    }
+
+    // 注入通道记录（B1）：统一聚合到任务，结束写一行
+    public void recordInject(InjectResult result) {
+        if (result == null) return;
+        injectStats.record(result);
+    }
+
+    // 无障碍手势结果：由 MainAccessibilityService 在回调里上报
+    public void recordAccessibilityGesture(boolean ok, long elapsedMs, String detail) {
+        recordInject(ok ? InjectResult.ok(InjectResult.Channel.ACCESSIBILITY, elapsedMs)
+                : InjectResult.failed(InjectResult.Channel.ACCESSIBILITY, elapsedMs, detail));
+    }
+
+    private InjectResult doInject(PrintKind kind, Runnable action, int displayId) {
+        long start = System.currentTimeMillis();
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) {
+            InjectResult result = InjectResult.none("无特权通道");
+            recordInject(result);
+            recordDisplayFailure(DisplayFailureReason.INJECT_FAILED, "无特权通道");
+            return result;
+        }
+        boolean ok = false;
+        try {
+            action.run();
+            ok = true;
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "注入失败", e);
+        }
+        // Root 助手只有 input -d；Shizuku 侧有定向 InputManager 路径（失败再退回 input -d）
+        InjectResult.Channel channel = service instanceof top.bogey.touch_tool.service.display.RootDisplayService
+                ? InjectResult.Channel.SHELL : InjectResult.Channel.PRIVILEGED;
+        InjectResult result = ok ? InjectResult.ok(channel, System.currentTimeMillis() - start)
+                : InjectResult.failed(channel, System.currentTimeMillis() - start, kind.label);
+        recordInject(result);
+        if (!ok) recordDisplayFailure(DisplayFailureReason.INJECT_FAILED, kind.label);
+        return result;
+    }
+
+    private enum PrintKind {
+        TAP("点击"), LONG_PRESS("长按"), STROKE("滑动"), KEY("按键");
+
+        private final String label;
+
+        PrintKind(String label) {
+            this.label = label;
+        }
+    }
+
+    // 按键：系统按键按焦点窗口路由，虚拟屏只能通过特权通道执行 input -d
+    public InjectResult injectDisplayKey(int keyCode) {
+        int current = requireDisplay();
+        if (current == Display.DEFAULT_DISPLAY) return InjectResult.none("主屏不需要特权按键");
+        return doInject(PrintKind.KEY, () -> DisplayCapability.displayService().injectKey(current, keyCode), current);
+    }
+
+    // 无障碍手势失败后的兜底：按坐标点击
+    public InjectResult injectDisplayTap(int x, int y) {
+        int current = requireDisplay();
+        if (current == Display.DEFAULT_DISPLAY) return InjectResult.none("主屏不需要特权注入");
+        return doInject(PrintKind.TAP, () -> DisplayCapability.displayService().injectTap(current, x, y), current);
+    }
+
+    // 无障碍手势失败后的兜底：按坐标长按（按下—保持—抬起）
+    public InjectResult injectDisplayLongPress(int x, int y, int durationMs) {
+        int current = requireDisplay();
+        if (current == Display.DEFAULT_DISPLAY) return InjectResult.none("主屏不需要特权注入");
+        int hold = Math.max(durationMs, 100);
+        return doInject(PrintKind.LONG_PRESS, () -> DisplayCapability.displayService()
+                .injectStroke(current, new int[]{x, x}, new int[]{y, y}, new long[]{0, hold}), current);
+    }
+
+    // 无障碍手势失败后的兜底：把路径（取第一根手指）转成逐点注入
+    public InjectResult injectDisplayStrokeFromPath(List<PinTouchPath.PathPart> parts, float timeScale, int offsetX, int offsetY) {
+        int current = requireDisplay();
+        if (current == Display.DEFAULT_DISPLAY || parts == null || parts.isEmpty()) {
+            return InjectResult.none("没有可注入的轨迹");
+        }
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) {
+            recordDisplayFailure(DisplayFailureReason.INJECT_FAILED, "无特权通道");
+            return InjectResult.none("无特权通道");
+        }
+
+        int fingerId = -1;
+        List<Integer> xs = new ArrayList<>();
+        List<Integer> ys = new ArrayList<>();
+        List<Long> times = new ArrayList<>();
+        long time = 0;
+        float scale = timeScale <= 0 ? 1f : timeScale;
+        for (PinTouchPath.PathPart part : parts) {
+            if (fingerId < 0) {
+                for (PinTouchPath.PathPoint point : part.getPoints()) {
+                    fingerId = point.getId();
+                    break;
+                }
+            }
+            if (fingerId < 0) continue;
+            time += Math.max(1, (long) (part.getTime() / scale));
+            PinTouchPath.PathPoint point = part.getPoint(fingerId);
+            if (point == null) continue;
+            xs.add(Math.max(0, point.x + offsetX));
+            ys.add(Math.max(0, point.y + offsetY));
+            times.add(xs.size() == 1 ? 0 : time);
+        }
+        if (xs.isEmpty()) return InjectResult.none("没有可注入的轨迹");
+        int[] xArray = new int[xs.size()];
+        int[] yArray = new int[ys.size()];
+        long[] timeArray = new long[times.size()];
+        for (int i = 0; i < xs.size(); i++) {
+            xArray[i] = xs.get(i);
+            yArray[i] = ys.get(i);
+            timeArray[i] = times.get(i);
+        }
+        if (xs.size() == 1) {
+            return doInject(PrintKind.TAP, () -> service.injectTap(current, xArray[0], yArray[0]), current);
+        }
+        return doInject(PrintKind.STROKE,
+                () -> service.injectStroke(current, xArray, yArray, timeArray), current);
+    }
+
+    private DisplaySession getDisplaySessionLocked() {
+        DisplaySessionPool.Leased leased = displayLeased;
+        return leased == null ? null : leased.session;
+    }
+
+    private DisplaySession getDisplaySession() {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) return rootRunnable.getDisplaySession();
+        synchronized (displayLock) {
+            return getDisplaySessionLocked();
+        }
+    }
+
+    // 预览/录制等消费者：持有时才会拷贝整帧（C1）
+    public void addFrameConsumer(Object token) {
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.addConsumer(token);
+    }
+
+    public void removeFrameConsumer(Object token) {
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.removeConsumer(token);
+    }
+
+    // IME 策略结果（B2）：-1 表示当前系统已移除该隐藏接口，输入法可能弹在主屏
+    private final AtomicBoolean imeFallbackLogged = new AtomicBoolean(false);
+
+    public boolean isDisplayImeLocal() {
+        DisplaySession session = getDisplaySession();
+        return session != null && session.getImePolicy() == 1;
+    }
+
+    // 卡级降级标记：只记一次，避免每个输入动作刷一行日志
+    public void logImeFallbackIfNeeded() {
+        DisplaySession session = getDisplaySession();
+        if (session == null || session.getImePolicy() == 1) return;
+        if (imeFallbackLogged.compareAndSet(false, true)) {
+            addLog("IME 不可用（当前系统无分屏输入法策略），已降级为节点 setText / 剪贴板注入");
+        }
+    }
+
+    // 最近一帧的帧时间戳（虚拟屏）；主屏返回 0
+    public long getFreshFrameTimestamp() {
+        DisplaySession session = getDisplaySession();
+        return session == null ? 0 : session.getLastFrameTimestamp();
+    }
+
+    // 图片/OCR 坐标 → 当前屏逻辑坐标（C5）：
+    // 图片针脚会按当前屏尺寸缩放，OCR 返回的是位图像素；建屏参数（A1）改变尺寸/DPI 后，
+    // 必须按位图与目标屏的实际尺寸换算，否则 OCR 点到的是旧比例的位置。
+    public android.graphics.Rect mapImageAreaToDisplay(android.graphics.Rect area, Bitmap bitmap) {
+        if (area == null) return null;
+        if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+            return area;
+        }
+        int targetWidth;
+        int targetHeight;
+        DisplaySession session = getDisplaySession();
+        if (session != null) {
+            targetWidth = session.getWidth();
+            targetHeight = session.getHeight();
+        } else {
+            int[] main = DisplaySession.mainMetrics();
+            targetWidth = main[0];
+            targetHeight = main[1];
+        }
+        float scaleX = (float) targetWidth / bitmap.getWidth();
+        float scaleY = (float) targetHeight / bitmap.getHeight();
+        if (Math.abs(scaleX - 1f) < 0.001f && Math.abs(scaleY - 1f) < 0.001f) return area;
+        android.graphics.Rect mapped = new android.graphics.Rect(
+                Math.round(area.left * scaleX), Math.round(area.top * scaleY),
+                Math.round(area.right * scaleX), Math.round(area.bottom * scaleY));
+        mapped.left = Math.max(0, mapped.left);
+        mapped.top = Math.max(0, mapped.top);
+        mapped.right = Math.min(targetWidth, Math.max(mapped.left, mapped.right));
+        mapped.bottom = Math.min(targetHeight, Math.max(mapped.top, mapped.bottom));
+        return mapped;
+    }
+
+    // 主屏真实尺寸与密度
+    private int[] getMainDisplayMetrics() {
+        return DisplaySession.mainMetrics();
+    }
+
+    // 释放虚拟屏：任务结束、被停止、异常都从这里收尾；屏池按 A3 策略决定销毁或保留
+    public void releaseDisplay() {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) {
+            rootRunnable.releaseDisplay();
+            return;
+        }
+        synchronized (displayLock) {
+            releaseDisplayLocked();
+        }
+    }
+
+    private void releaseDisplayLocked() {
+        top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.dismissFor(this);
+        stopRecorder();
+        stopActivityKeepAlive();
+        DisplaySessionPool.Leased leased = displayLeased;
+        displayLeased = null;
+        displayId = Display.DEFAULT_DISPLAY;
+        if (leased == null) return;
+        try {
+            DisplaySessionPool.getInstance().release(leased);
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "释放虚拟屏失败", e);
+        }
+    }
+
+    // 收尾路径可能在主线程（取消排队中的运行）触发，释放放后台做，别卡 UI
+    private void releaseDisplayAsync() {
+        if (!isRoot()) return;
+        ThreadUtil.execute(this::releaseDisplay);
+    }
+
+    // 失败原因分级（D3）：只保留首个原因，避免后续回退把根因覆盖掉
+    public void recordDisplayFailure(DisplayFailureReason reason, String detail) {
+        if (reason == null || reason == DisplayFailureReason.NONE) return;
+        if (displayFailure == DisplayFailureReason.NONE) {
+            displayFailure = reason;
+            displayFailureDetail = detail == null ? "" : detail;
+            addLog("虚拟屏失败原因：" + reason.logLine(detail));
+        }
+    }
+
+    public DisplayFailureReason getDisplayFailure() {
+        return displayFailure;
+    }
+
+    public String getDisplayFailureDetail() {
+        return displayFailureDetail;
+    }
+
+    // 注入聚合行（B1）：任务结束前写一次，不逐次刷日志
+    private void reportInjectStats() {
+        try {
+            if (injectStats.hasData()) {
+                addLog(injectStats.summary());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // 启动到虚拟屏后的方向锁定（A5）：读目标 Activity 的 screenOrientation，锁成横屏/竖屏
+    public void applyDisplayRotation(String packageName, String activityClass) {
+        DisplaySession session = getDisplaySession();
+        if (session == null || packageName == null) return;
+        if (!DisplayRotation.isSupported(Build.VERSION.SDK_INT)) {
+            AppLog.d("虚拟屏", "系统版本低于 Android 12，方向锁定降级为主屏跟随");
+            return;
+        }
+        try {
+            PackageManager packageManager = MainApplication.getInstance().getPackageManager();
+            Intent launchIntent = activityClass == null
+                    ? packageManager.getLaunchIntentForPackage(packageName) : null;
+            ComponentName component = launchIntent != null && launchIntent.getComponent() != null
+                    ? launchIntent.getComponent()
+                    : new ComponentName(packageName, activityClass == null ? "" : activityClass);
+            ActivityInfo info = packageManager.getActivityInfo(component, 0);
+            int rotation = DisplayRotation.fromScreenOrientation(info.screenOrientation);
+            if (rotation == DisplayRotation.ROTATION_UNKNOWN) {
+                // 跟随系统/传感器时不锁定，避免和 App 自己的旋转打架
+                return;
+            }
+            boolean ok = session.applyRotationLock(rotation);
+            if (ok) {
+                addLog("已按目标应用方向锁定虚拟屏 rotation=" + rotation);
+            } else {
+                addLog("方向锁定下发失败，虚拟屏继续跟随主屏");
+            }
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "方向锁定失败", e);
+        }
+    }
+
+    // 黑屏/拒绝副屏探测（C3）：先看顶层窗口是否 FLAG_SECURE，再等首帧采样结果
+    public void probeRenderState(String packageName) {
+        DisplaySession session = getDisplaySession();
+        if (session == null) return;
+        if (!renderProbeScheduled.compareAndSet(false, true)) return;
+        final int probeDisplayId = session.getDisplayId();
+        ThreadUtil.execute(() -> {
+            try {
+                // 顶层窗口 FLAG_SECURE：安全页只能黑屏，先给明确结论
+                IDisplayService displayService = DisplayCapability.displayService();
+                if (displayService != null) {
+                    CmdResult dump = displayService.runCommandOnDisplay(probeDisplayId, "dumpsys window windows");
+                    String output = dump == null || !dump.getResult() ? null : dump.getOutput();
+                    if (output != null && WindowDumpParser.isTopWindowSecure(output, probeDisplayId)) {
+                        session.markSecureWindow();
+                        addLog("虚拟屏：目标窗口设置了 FLAG_SECURE，画面必然黑屏；"
+                                + "这是系统安全限制，建议改用主屏 + 无障碍");
+                        return;
+                    }
+                }
+                session.startRenderProbe();
+                long deadline = System.currentTimeMillis() + 7000;
+                while (System.currentTimeMillis() < deadline && !isStopped() && !isFinished()) {
+                    if (!session.isRenderProbeActive()) break;
+                    try {
+                        Thread.sleep(200);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
+                DisplaySession.RenderProbe result = session.getRenderProbeResult();
+                if (result == DisplaySession.RenderProbe.BLACK) {
+                    recordDisplayFailure(DisplayFailureReason.REFUSE_SECONDARY_DISPLAY, packageName);
+                    addLog("虚拟屏黑屏检测：连续全黑帧且窗口非 FLAG_SECURE，该应用可能拒绝在副屏渲染；"
+                            + "建议改为主屏 + 无障碍执行");
+                } else if (result == DisplaySession.RenderProbe.SECURE) {
+                    addLog("虚拟屏：FLAG_SECURE 安全页，只能黑屏，无法绕过");
+                }
+            } catch (Throwable e) {
+                AppLog.e("虚拟屏", "黑屏探测失败", e);
+            } finally {
+                renderProbeScheduled.set(false);
+            }
+        });
+    }
+
+    // E1 保活：前台服务/白名单由设置页引导，这里负责「定期活性触摸」与最后的 PARTIAL_WAKE_LOCK
+    private void startActivityKeepAlive() {
+        stopActivityKeepAlive();
+        int mode;
+        try {
+            mode = SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP.get();
+        } catch (Throwable e) {
+            return;
+        }
+        if (mode == 3) acquireDisplayWakeLock();
+        if (mode != 2 && mode != 3) return;
+        int intervalMinutes = Math.max(1, SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL.get());
+        Thread thread = new Thread(() -> {
+            while (!isFinished() && !isStopped() && getDisplayId() != Display.DEFAULT_DISPLAY) {
+                try {
+                    Thread.sleep(intervalMinutes * 60_000L);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (isFinished() || isStopped()) return;
+                String packageName = displayAppPackage;
+                IDisplayService service = DisplayCapability.displayService();
+                if (packageName == null || service == null) continue;
+                // 定期 startApp 做「活性触摸」：能力已具备，不会点亮主屏
+                try {
+                    int code = service.startApp(getDisplayId(), packageName);
+                    AppLog.d("虚拟屏", "保活活性触摸 " + packageName + " -> " + code);
+                } catch (Throwable e) {
+                    AppLog.e("虚拟屏", "保活活性触摸失败", e);
+                }
+            }
+        }, "display-keep-alive");
+        thread.setDaemon(true);
+        keepAliveThread = thread;
+        thread.start();
+    }
+
+    private void acquireDisplayWakeLock() {
+        try {
+            PowerManager powerManager = (PowerManager) MainApplication.getInstance()
+                    .getSystemService(Context.POWER_SERVICE);
+            if (powerManager == null) return;
+            // 只申请 PARTIAL_WAKE_LOCK（保持 CPU、不点亮屏）；绝不用会被点亮主屏的全局唤醒
+            PowerManager.WakeLock wakeLock = powerManager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK, "TouchTool:virtual-display");
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire();
+            displayWakeLock = wakeLock;
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "获取虚拟屏保活唤醒锁失败", e);
+        }
+    }
+
+    private void stopActivityKeepAlive() {
+        Thread thread = keepAliveThread;
+        keepAliveThread = null;
+        if (thread != null) thread.interrupt();
+        PowerManager.WakeLock wakeLock = displayWakeLock;
+        displayWakeLock = null;
+        if (wakeLock != null) {
+            try {
+                if (wakeLock.isHeld()) wakeLock.release();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    // 任务录制（C4）：全局开关打开且确实在虚拟屏上时才录
+    private void startRecorderIfNeeded() {
+        if (getDisplayId() == Display.DEFAULT_DISPLAY) return;
+        try {
+            if (!SettingSaver.TASK_DISPLAY_RECORD.get()) return;
+        } catch (Throwable e) {
+            return;
+        }
+        if (recorder != null && recorder.isRunning()) return;
+        DisplayRecorder newRecorder = new DisplayRecorder(this);
+        newRecorder.start();
+        recorder = newRecorder;
+    }
+
+    private void stopRecorder() {
+        top.bogey.touch_tool.service.display.DisplayRecorder current = recorder;
+        recorder = null;
+        if (current != null) {
+            try {
+                current.stop();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    // 运行中切屏（D2）：把当前虚拟屏上的应用任务挪到主屏，或把主屏任务挪回虚拟屏
+    public boolean moveAppToMainDisplay() {
+        IDisplayService service = DisplayCapability.displayService();
+        int current = getDisplayId();
+        if (service == null || current == Display.DEFAULT_DISPLAY) return false;
+        int taskId = service.topTaskId(current);
+        if (taskId <= 0) return false;
+        boolean moved = service.moveTaskToDisplay(taskId, Display.DEFAULT_DISPLAY);
+        if (moved) {
+            addLog("已把应用从虚拟屏移回主屏");
+            // 切回主屏后本次运行不再自动建屏，否则下一个按屏动作又会把应用挪回虚拟屏
+            displayFallback = true;
+            releaseDisplay();
+        } else {
+            addLog("切换到主屏失败：当前通道不支持移动任务");
+        }
+        return moved;
+    }
+
+    // 把主屏上的目标应用挪到虚拟屏（D2 切屏 / F1 应用流转）：必要时临时租一块屏
+    public boolean moveAppToVirtualDisplay(String packageName) {
+        String target = packageName == null || packageName.isEmpty() ? displayAppPackage : packageName;
+        if (target == null || target.isEmpty()) {
+            addLog("切到虚拟屏失败：没有指定应用包名");
+            return false;
+        }
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) {
+            recordDisplayFailure(DisplayFailureReason.NO_CHANNEL, "需要 Root 或 Shizuku 特权通道");
+            return false;
+        }
+        int displayId = requireDisplayForced(DisplayKeepAlivePolicy.keepUntilIdle());
+        if (displayId == Display.DEFAULT_DISPLAY) return false;
+        try {
+            CmdResult dump = service.runCommandOnDisplay(Display.DEFAULT_DISPLAY,
+                    "dumpsys activity activities");
+            String output = dump == null || !dump.getResult() ? null : dump.getOutput();
+            int taskId = output == null ? -1 : top.bogey.touch_tool.service.display.TaskDumpParser
+                    .topTaskIdOfPackage(output, Display.DEFAULT_DISPLAY, target);
+            if (taskId <= 0) {
+                addLog("切到虚拟屏失败：主屏找不到 " + target + " 的任务");
+                return false;
+            }
+            boolean moved = service.moveTaskToDisplay(taskId, displayId);
+            if (moved) {
+                displayAppPackage = target;
+                // 回到虚拟屏后恢复按屏路由
+                displayFallback = false;
+                addLog("已把 " + target + " 从主屏挪到虚拟屏");
+            } else {
+                addLog("切到虚拟屏失败：当前通道不支持移动任务");
+            }
+            return moved;
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "切到虚拟屏失败", e);
+            return false;
+        }
+    }
+
+    // 把主屏上误启动的目标应用挪回虚拟屏（D1「自动挪回」/D2）：只动目标包，别把桌面挪走
+    public boolean moveAppToDisplay() {
+        IDisplayService service = DisplayCapability.displayService();
+        int current = requireDisplay();
+        if (service == null || current == Display.DEFAULT_DISPLAY) return false;
+        String packageName = displayAppPackage;
+        if (packageName != null) {
+            try {
+                CmdResult dump = service.runCommandOnDisplay(Display.DEFAULT_DISPLAY,
+                        "dumpsys activity activities");
+                String output = dump == null || !dump.getResult() ? null : dump.getOutput();
+                String topPackage = output == null ? null
+                        : top.bogey.touch_tool.service.display.TaskDumpParser
+                        .topVisiblePackage(output, Display.DEFAULT_DISPLAY);
+                if (!packageName.equals(topPackage)) return false;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        int taskId = service.topTaskId(Display.DEFAULT_DISPLAY);
+        if (taskId <= 0) return false;
+        boolean moved = service.moveTaskToDisplay(taskId, current);
+        if (moved) addLog("已把主屏应用挪回虚拟屏");
+        return moved;
+    }
+
+    // 记录虚拟屏上启动的 App 并静音；切换目标 App 时先恢复上一个
+    public void trackMutedApp(String packageName) {
+        if (packageName == null || packageName.equals(mutedAppPackage)) return;
+        releaseMutedApp();
+        AppMuter.mute(packageName);
+        mutedAppPackage = packageName;
+    }
+
+    public void releaseMutedApp() {
+        String packageName = mutedAppPackage;
+        mutedAppPackage = null;
+        if (packageName != null) AppMuter.restore(packageName);
+    }
+
+    // 预览悬浮窗取当前虚拟屏的一帧（调用方已持有消费者引用）
+    public android.graphics.Bitmap getPreviewFrame() {
+        DisplaySession session = getDisplaySession();
+        return session == null ? null : session.latestFrameBitmap();
+    }
+
+    public void setDisplayAppPackage(String packageName) {
+        this.displayAppPackage = packageName;
+    }
+
+    public String getDisplayAppPackage() {
+        return displayAppPackage;
+    }
+
+    public boolean isMainTakeoverPaused() {
+        return mainTakeoverPaused;
+    }
+
+    public void setMainTakeoverPaused(boolean paused) {
+        mainTakeoverPaused = paused;
+    }
+
+    // 显示路由 --------------------------------------------------------------------- end
 
     public void addListener(ITaskListener listener) {
         if (listener == null) return;

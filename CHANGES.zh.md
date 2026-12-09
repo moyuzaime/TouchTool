@@ -1656,3 +1656,71 @@ docs(plan): 方案文档按章节自动切分到 docs/plan/
 - 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（192 项）；模拟器实测：指针走 40px→卡片位移 30px、走 68px→51px（= 位移 × 0.75 缩放，1:1 连续），松手 2.86 格按四舍五入落到 3 格（数据坐标同步为 6,11）；真机已装包待手感确认
 
 - 待真机验证：真机拖卡手感（贴手、无跳动）、多选拖动、边缘滚动拖动、0.2x/2x 缩放下拖动；落点是否总在最近格心；拖动中连线端点是否同步跟随
+
+## 164. 获取控件信息卡显示类型下拉多选
+
+- 位置：新增 `bean/pin/pin_objects/pin_list/PinMultiSelectDropdown`（值类型，子类型 `MULTI_SELECT_DROPDOWN`）、`ui/blueprint/pin_widget/PinWidgetMultiSelectDropdown` 与 `PinWidgetMultiSelectDropdownAdapter`、`pin_widget_multi_select_dropdown.xml` / `popup_pin_multi_select_dropdown{,_item}.xml`；`PinInfo`、`PinSubType`、`GsonUtil` 注册新针脚类型；`GetNodeInfoAction` 新增「显示类型」针脚与输出过滤。
+- 交互：字段显示已选类型标题（未选显示「全部」），点开锚定在字段下方的面板；面板带搜索框、可勾选、底部「清空」，勾选即时回写并回显在卡片上，不弹大对话框。选项只列本卡有对应输出的针脚类型（文本、控件身份、整数、条件、区域），没有输出的类型不出现，取「全部」时不过滤。
+- 过滤：选中类型后，输出针脚按 `PinInfo` 的 Type+SubType 精确显隐；已连线的针脚始终显示，避免连线端点被藏掉。选中类型的扩展属性（原本 `hide`、半展开隐藏）临时改为显示，取消选择恢复原 `hide`，不破坏原「眼睛」三态。
+- 存档：沿用 `PinMultiSelect` 的 values JSON 数组，元素为 `TYPE|SUBTYPE` 字符串；旧任务加载后字段为空、行为与改动前一致。新针脚插在「控件」针脚之后，与旧任务后续同类针脚不冲突，`reAddPins` 按值类型顺序恢复。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（197 项，新增 GetNodeInfoShowTypeTest 5 项，覆盖类型键、过滤、copy 与 Gson 往返）；模拟器（Android 14）实测：下拉面板展开、搜索无结果、清空、单选/多选后卡片只显示所选类型输出，均正常
+
+- 待真机验证：模拟器验证已覆盖字段回显、搜索、清空、单/多选过滤与撤销；真机仅需复核下拉面板在不同缩放下的位置与软键盘避让
+
+## 165. 修复添加自定义卡片时 PinReorderTouchHelper 强转崩溃
+
+- 现象：添加「自定义开始/结束」「输入配置」「动态参数」「新建列表」等使用 `CustomActionCardAdapter` / `CreateListActionAdapter` 的卡片时，`CardFactory` 构造卡片抛 `RuntimeException`，根因是 `PinReorderTouchHelper` 构造函数把适配器强转 `DynamicPinsActionAdapter`，抛 `ClassCastException`。
+- 改法：构造函数按 `instanceof DynamicPinsActionAdapter` 判断，只有动态针脚列表保留连续让位能力；其它适配器退化为 `DragViewHolderHelper` 的普通拖动——`chooseDropTarget` 回默认实现、`onChildDraw` 不推让位，`onSelectedChanged` 只记录 `beginPinReorder/commitPinReorder` 撤销边界。
+- 影响：动态针脚列表的连续让位逻辑不变；自定义卡片、输入配置、动态参数、列表/字典卡恢复可添加、可长按拖动排序。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（198 项，新增 PinReorderTouchHelperTest 1 项）；模拟器（Android 14）添加自定义开始卡片不再崩溃，卡片与针脚控件正常创建
+
+- 待真机验证：真机仅需复核自定义卡片/输入配置/动态参数/列表卡的长按拖动排序
+
+## 166. 蓝图加载对齐 APK：任务差分保存 + 导入预检
+
+- 位置：`TaskSave` 新增 `savedJson`，`setTask` 改为返回「是否变化」（`GsonUtil.toJson` 后与上次落盘 JSON 比对，首次懒取 `MMKV.decodeString`）；`TaskSaver.saveTask` 只在变化时回调 `onUpdate` 并重排 9 类触发器与 `InvertSleepController.validateOwner()`，新任务仍走 `onCreate`；`removeTask` 对解析失败的任务也清存档与日志；新增 `TaskImportChecker`、`ImportTaskDialog` 预检弹窗与 7 条 `task_import_problem_*` 文案。
+- 行为：保存内容与上次一致时跳过写盘、不通知、不重建触发器（对齐 APK `wm1.e` + `an1.q`）；导入前把原始 JSON 与解析结果对照，提示未知动作类型/读不出来的动作/整任务读不出来/连线指向不存在的卡，点「导入」仍继续原有导入流程。
+- 差异：加载仍在后台线程（APK 在主线程 `onCreateView` 同步解析）；任务缺失给 Toast 并返回（APK 抛 `IllegalArgumentException`）；保留本仓库的加密任务包与任务代码能力；导入预检与 APK 一样不校验变量。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（222 项，新增 TaskImportCheckerTest 3 项）；模拟器（Android 14，emulator-5554）安装验证：含未知动作类型的 `.tt` 以 VIEW 打开会弹「导入检查」（未知类型 1 张、动作读不出 1 个，点「导入」可继续进入导入框）；打开/返回任务后 `files/mmkv/TASK_DB` 修改时间不变（差分保存跳过写盘），拖动卡片后再返回修改时间更新（内容变化才写）
+
+- 待真机验证：真机仅需复核导入预检文案与实际丢卡一致、差分保存后重启应用任务仍能正常加载
+
+## 167. 蓝图加载与卡片/连线性能优化（视口窗口 + 批量挂载 + 内容坐标连线）
+
+- 位置：`CardLayoutView`（视口窗口/批量挂载/检查与命中）、`CardLoader`（首批即就绪 + 后台填满 + O(N) 排序）、`LinkScene`/`LinkGeometry`/`BlueprintWindow`（新增）、`CardLayoutHelper`（可复用 Path）、`pin/PinView` 与 `card/ActionCard`（懒建值控件、热区缓存）、`utils/DisplayUtil`（主题色缓存）。
+- 行为：超过 80 张卡的任务只物化「视口内全部 + 视口外至多一档预取」的卡片，首批非空立即就绪（搜索定位/日志跳转不再等全量），其余按帧预算在后台填；卡片批量入树只触发一次 requestLayout；连线路径改用内容坐标（网格 × 网格 + 槽位基准，不乘缩放），平移/缩放不再重建 Path，按颜色合并后一次 drawPath；命中检测只在按下时遍历卡片，针脚热区随槽位缓存失效。
+- 约束：视口内的卡一张都不回收（缩得很小时可见卡可以很多），视口外预取以 `BlueprintWindow.MAX_LIMIT` 为上限；懒建的值控件在卡片进入可见区（预取环内）补建，卡片尺寸不跳变；导出截图/整图操作在 UI 线程先物化全部卡片并定稿连线列表，收尾按视口窗口回收。
+
+- 验证：`app:assembleDebug` 通过；`testDebugUnitTest` 通过（235 项，新增 BlueprintWindowTest 4 项、LinkGeometryTest 5 项与 PinSlotGeometryTest 内容坐标 1 项）；模拟器（Android 14，emulator-5554，debug）压测-1000 任务：`BlueprintPerf load` 由 63.9s/120 张降到 633ms 首批、视口窗口填满 30s/115 张（该任务 20 列 6 格步长的密集图，可见卡就有 115 张）；600ms 级连续平移的 `gfxinfo` 由 50th 1650ms 降到 125ms、95th 200ms；卡片增删与撤销/重做、连线绘制、平移预取均正常
+
+- 待真机验证：真机 release 需按报告 §8 复测首屏/帧时间/内存；P1-2（针脚行自绘）、P1-3（ViewPool）、P1-4/P1-5（任务摘要与异步保存）、P2（Canvas LOD）未实现
+
+## 168. 蓝图千卡优化（P1-2~P2）：任务摘要与异步保存、复用池与尺寸缓存、自绘图标按钮、Canvas LOD
+
+数据层：新增 `TaskSummary`/`TaskSummarySaver`（MMKV `TASK_SUMMARY_DB`，`__schema`=2）存标题/描述/标签/创建时间/根动作数/根动作类型集合/根开始动作启用态/搜索文本；触发器重排（`getTasks(Class)`/`getOrderTasks(Class)`）、标签、搜索、列表取 id 都先读摘要，只有摘要判定含该类动作的任务才解析，`resetAllMonitor` 只遍历四类监控触发器的任务；摘要缺失的老数据由后台解析存档 **JSON 树**（不构造 Task/Action）补齐，结构变化时升 `VERSION` 整体重建。`TaskSave.getOriginTask` 按上次落盘 JSON 串缓存解析结果，触发器重建一次保存多次取 origin 只解析一次。
+保存：`TaskSaver.saveTask` 只在内存里换新任务对象（`setTaskInMemory`），序列化/差分/`MMKV.encode` 全在单线程 `task-save` 执行器里做，完成回主线程回调列表与触发器；按「开始动作 JSON 摘要」的触发器签名决定是否重建 9 类触发器，有变化时在保存线程先预热 origin；删除任务后在途保存因 `saves.get(id) != save` 作废。
+列表：`TaskSaver.getTaskIds(tag)` 用摘要+中文排序+自定义顺序给出有序 id，列表按「摘要动作数从少到多」解析，每解析完一条 `insert(tag, task, ids)` 插到最终位置——上千张卡的大任务最后补，首屏不等它。
+卡片：窗口回收的卡片进 `cardPool`（访问序 `LinkedHashMap`，上限 16，只复用同一 Action 对象），`obtainCard` 先取池；`CardMeasureCache` 两级键（内容指纹 + 动作 id）缓存尺寸，命中且尺寸未变直接 `setMeasuredDimension`，新卡按缓存尺寸一次 `EXACTLY` 测量；卡片工具条与针脚行的 14 个 MaterialButton 换成自绘 `BlueprintIconButton`（`setIconResource`/`setChecked` 兼容，选中态走 `state_activated` + `@color/blueprint_*`，描边/填充/水波纹自绘）。
+P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 LOD——已物化卡片全部回收，`dispatchDraw` 用批量 Path 画代理卡（圆角矩形 + 针脚点 + 近似连线，标题在缩放 ≥0.4 时画），点一下代理卡 `materializeLodCardAt` 只物化那一张；可见卡 ≤150 且缩放 ≥0.3 时自动退出恢复真实卡片；`prepareTaskCapture` 先退出 LOD 再全量物化，避免导出空图。
+
+- 验证：`app:assembleDebug` 与 `testDebugUnitTest` 通过（新增 `TaskSummaryTest` 6 项、`CardMeasureCacheTest` 4 项）；模拟器（Android 14，emulator-5554，debug）压测-1000：冷启动由 12.3s + 无障碍服务 ANR 降到 5.3s 首帧且无 ANR（服务连接不再解析无触发器的大任务，仅列表解析 1 次）；生成 1000 卡任务的保存在后台串行化 2641ms，主线程零 `Choreographer` 跳帧（改前 1401 跳帧/23.4s 冻结），开关任务状态改后重启仍保持；DELAY 卡单卡创建 100~130ms → <30ms，视口 115 卡填充 25.5s → 17~18s；0.31 缩放（375 张可见）LOD 平移无 `Choreographer` 跳帧告警，点代理卡物化 1 张，`lod off` 后恢复真实卡片；卡片工具条/针脚按钮图标、锁定态、水波纹与卡片值控件均正常显示
+
+- 待真机验证：真机 release 需按报告 §8 复测首屏/帧时间/内存；LOD 为近似绘制（尺寸取实测缓存，缺缓存按网格估算），框选/拖卡需在真实卡片下操作；退出 LOD 瞬间要物化 ≤150 张卡（模拟器约 5~10s）
+
+## 169. 虚拟屏能力移植与优化方案 v3 全量落地（P0/P1/P2）
+
+- 新增纯 Java 显示核心：`DisplayProfile`（A1 建屏参数）、`DisplayCommand`（E3 按屏命令白名单）、`DisplayLease` + `DisplaySessionPool`（G1/A2 屏池与上限）、`DisplayKeepAlivePolicy`（A3 生命周期）、`DisplayRotation`（A5 方向锁定）、`WindowDumpParser`（C3 FLAG_SECURE）、`InjectResult`（B1 注入通道统计）与 `WindowedDisplaySession`（A6 窗口化）。
+- `DisplayFlags` 增加兼容/默认/独占三档预设与「保留屏」标志；AIDL 从 22 起新增 `createDisplayEx/getDisplayFlags/getDisplayImePolicy/runCommandOnDisplay/setDisplayRotation`，Root 与 Shizuku 双端实现，Shizuku 侧补 `checkCaller()`（E2）。
+- `DisplaySession`：消费者引用计数（无消费者不拷贝整帧）、零拷贝读、DPI-only resize 修复、profile 优先的 `syncGeometry`、黑屏/拒绝副屏探测、IME 结果回传、JPEG 参数编码。
+- `TaskRunnable`：屏池租借 + 失败原因分级 + 注入通道聚合日志 + 主屏占用超时/继续/自动挪回 + 挂机保活 + 方向锁定 + 黑屏探测 + 录制；`Task`/`TaskCode` 增加任务级建屏参数与生命周期字段。
+- 设置页新增建屏参数/保活/并发上限/flags 预设/主屏接管/挂机保活/预览穿透/录制/窗口化入口；任务菜单新增建屏参数与屏生命周期；运行悬浮窗新增所在屏与失败原因角标。
+- 新增卡「移动应用到屏幕」（D2）与「应用流转」（F1）；「等待屏幕变化」增加 ROI/dHash/阈值；输入/粘贴卡在 IME 不可用时降级为节点 setText 或剪贴板注入。
+- 测试：新增 L1 单测 DisplayProfile/DisplayCommand/DisplayLease/DisplayPolicy/DisplayRotation/WindowDumpParser/WindowedInputMapper/DisplayRouting 与夹具 FakeDisplayService，扩展 DisplayFlags/TaskDumpParser/FrameMath；新增真机契约 DisplayContractTest。
+- 文档：卡片说明同步两张新卡与等待屏幕变化针脚；虚拟屏更新日志补充 v3 落地清单与剩余限制。
+
+- 验证：`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（274+ 用例）；新增/扩展的 JVM 单测覆盖 A1/A3/A4/B1/C2/D2/D3/E3/G1/G2；真机契约测试在无特权通道时 Assume 跳过。
+
+- 待真机验证：真机自检按《虚拟屏能力移植与优化方案》§6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。

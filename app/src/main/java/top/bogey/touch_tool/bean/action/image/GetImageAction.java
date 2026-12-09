@@ -51,7 +51,7 @@ public class GetImageAction extends ExecuteOrCalculateAction {
         Rect areaRect = area.getValue();
         MainAccessibilityService service = MainApplication.getInstance().getService();
 
-        Bitmap bitmap = service.tryGetScreenShot();
+        Bitmap bitmap = runnable.tryGetScreenShot();
         Bitmap clipBitmap = DisplayUtil.safeClipBitmap(bitmap, areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
         if (clipBitmap != null) {
             imagePin.getValue(PinImage.class).setImage(clipBitmap);

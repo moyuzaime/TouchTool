@@ -93,6 +93,10 @@ public class TaskCode {
         object.addProperty("title", title);
         object.addProperty("description", "");
         object.addProperty("flag", 0);
+        object.addProperty("displayMode", Task.DISPLAY_MODE_GLOBAL);
+        object.addProperty("displayProfile", "");
+        object.addProperty("displayKeepAliveMode", -1);
+        object.addProperty("displayKeepAliveMinutes", 0);
         object.add("tags", new JsonArray());
         object.add("variables", new JsonArray());
         object.add("tasks", new JsonArray());
@@ -138,6 +142,10 @@ public class TaskCode {
         parsed.title = getStringOrDefault(object, "title", "");
         parsed.description = getStringOrDefault(object, "description", "");
         parsed.flag = getIntOrDefault(object, "flag", 0);
+        parsed.displayMode = getIntOrDefault(object, "displayMode", Task.DISPLAY_MODE_GLOBAL);
+        parsed.displayProfile = getStringOrDefault(object, "displayProfile", "");
+        parsed.displayKeepAliveMode = getIntOrDefault(object, "displayKeepAliveMode", -1);
+        parsed.displayKeepAliveMinutes = getIntOrDefault(object, "displayKeepAliveMinutes", 0);
         parsed.tags = getStrings(object, "tags");
         parsed.variables = parseVariables(object, variableIds);
 
@@ -191,6 +199,9 @@ public class TaskCode {
         task.setTitle(parsed.title);
         task.setDescription(parsed.description);
         task.setFlag(parsed.flag);
+        task.setDisplayMode(parsed.displayMode);
+        task.setDisplayProfile(parsed.displayProfile);
+        task.setDisplayKeepAlive(parsed.displayKeepAliveMode, parsed.displayKeepAliveMinutes);
         task.setTags(new ArrayList<>(parsed.tags));
 
         // 动作整体替换
@@ -388,6 +399,10 @@ public class TaskCode {
         object.addProperty("title", task.getTitle() == null ? "" : task.getTitle());
         object.addProperty("description", task.getDescription() == null ? "" : task.getDescription());
         object.addProperty("flag", task.getFlag());
+        object.addProperty("displayMode", task.getDisplayMode());
+        object.addProperty("displayProfile", task.getDisplayProfile());
+        object.addProperty("displayKeepAliveMode", task.getDisplayKeepAliveMode());
+        object.addProperty("displayKeepAliveMinutes", task.getDisplayKeepAliveMinutes());
 
         JsonArray tags = new JsonArray();
         for (String tag : task.getTags()) tags.add(tag);
@@ -520,6 +535,10 @@ public class TaskCode {
         private String title;
         private String description;
         private int flag;
+        private int displayMode = Task.DISPLAY_MODE_GLOBAL;
+    private String displayProfile = "";
+    private int displayKeepAliveMode = -1;
+    private int displayKeepAliveMinutes = 0;
         private List<String> tags = new ArrayList<>();
         private List<Variable> variables = new ArrayList<>();
         private List<Action> actions = new ArrayList<>();

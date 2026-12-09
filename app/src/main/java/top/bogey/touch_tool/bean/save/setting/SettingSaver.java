@@ -77,6 +77,30 @@ public class SettingSaver {
     public final static SettingSave<Boolean> TASK_RESET_DETAIL_LOG = new SettingSave<>(SettingKeys.TASK_RESET_DETAIL_LOG);
     /// 是否启用音量键关闭任务
     public final static SettingSave<Boolean> TASK_VOLUME_KEY_STOP = new SettingSave<>(SettingKeys.TASK_VOLUME_KEY_STOP);
+    /// 任务默认运行屏幕（0 = 主屏，1 = 虚拟屏）
+    public final static SettingSave<Integer> TASK_DISPLAY_MODE = new SettingSave<>(SettingKeys.TASK_DISPLAY_MODE);
+    public final static SettingSave<Integer> TASK_GESTURE_PACING = new SettingSave<>(SettingKeys.TASK_GESTURE_PACING);
+    public final static SettingSave<Boolean> TASK_DISPLAY_PREVIEW = new SettingSave<>(SettingKeys.TASK_DISPLAY_PREVIEW);
+    /// 预览窗口点击穿透（F3）
+    public final static SettingSave<Boolean> TASK_DISPLAY_PREVIEW_CLICK_THROUGH = new SettingSave<>(SettingKeys.TASK_DISPLAY_PREVIEW_CLICK_THROUGH);
+    /// 任务录制（C4）
+    public final static SettingSave<Boolean> TASK_DISPLAY_RECORD = new SettingSave<>(SettingKeys.TASK_DISPLAY_RECORD);
+    /// 建屏参数（A1，JSON 字符串，空串 = 跟随主屏）
+    public final static SettingSave<String> TASK_DISPLAY_PROFILE = new SettingSave<>(SettingKeys.TASK_DISPLAY_PROFILE);
+    /// flags 预设（A4）
+    public final static SettingSave<Integer> TASK_DISPLAY_FLAGS_PRESET = new SettingSave<>(SettingKeys.TASK_DISPLAY_FLAGS_PRESET);
+    /// 并发虚拟屏上限（A2）
+    public final static SettingSave<Integer> TASK_DISPLAY_MAX_SCREENS = new SettingSave<>(SettingKeys.TASK_DISPLAY_MAX_SCREENS);
+    /// 屏生命周期默认策略（A3）
+    public final static SettingSave<Integer> TASK_DISPLAY_KEEP_ALIVE_MODE = new SettingSave<>(SettingKeys.TASK_DISPLAY_KEEP_ALIVE_MODE);
+    public final static SettingSave<Integer> TASK_DISPLAY_KEEP_ALIVE_MINUTES = new SettingSave<>(SettingKeys.TASK_DISPLAY_KEEP_ALIVE_MINUTES);
+    /// 主屏接管超时（D1）
+    public final static SettingSave<Integer> TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT = new SettingSave<>(SettingKeys.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT);
+    /// 切走后自动挪回虚拟屏（D1）
+    public final static SettingSave<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingSave<>(SettingKeys.TASK_DISPLAY_AUTO_MOVE_BACK);
+    /// 挂机保活方式（E1）
+    public final static SettingSave<Integer> TASK_DISPLAY_ACTIVITY_KEEP = new SettingSave<>(SettingKeys.TASK_DISPLAY_ACTIVITY_KEEP);
+    public final static SettingSave<Integer> TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL = new SettingSave<>(SettingKeys.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL);
 
     // 云端 LLM（OpenAI 兼容协议三件套）
     public final static SettingSave<String> LLM_BASE_URL = new SettingSave<>(SettingKeys.LLM_BASE_URL);

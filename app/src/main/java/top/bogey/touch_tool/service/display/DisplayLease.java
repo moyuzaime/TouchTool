@@ -1,0 +1,179 @@
+package top.bogey.touch_tool.service.display;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+
+// 屏资源租借（G1）：申请 / 归还 / 超时 / 上限，纯 Java 实现（时钟注入，单测不依赖真实时间）。
+// 一个「键」对应一块可复用的屏；同一键的并发租约共享同一块屏，按引用计数归还。
+public final class DisplayLease<T> {
+    // 归还策略（与 A3 一致）：立即销毁 / 保留到空闲超时 / 保留指定分钟
+    public static final int POLICY_DESTROY = 0;
+    public static final int POLICY_KEEP_UNTIL_IDLE = 1;
+    public static final int POLICY_KEEP_MINUTES = 2;
+
+    // 空闲回收默认时长：保留到空闲策略下，最后一次归还后 5 分钟回收
+    public static final long IDLE_TIMEOUT_MS = 5 * 60_000L;
+
+    public interface Factory<T> {
+        T create(String key);
+
+        void destroy(String key, T value);
+    }
+
+    // 一次租约：value 是屏会话，key 是屏参数键
+    public static final class Lease<T> {
+        public final String key;
+        public final T value;
+        public final boolean reused;
+
+        Lease(String key, T value, boolean reused) {
+            this.key = key;
+            this.value = value;
+            this.reused = reused;
+        }
+    }
+
+    private static final class Entry<T> {
+        final String key;
+        final T value;
+        int refs;
+        long keepUntil;
+
+        Entry(String key, T value) {
+            this.key = key;
+            this.value = value;
+        }
+    }
+
+    private final Factory<T> factory;
+    private final LongSupplier clock;
+    private final Map<String, Entry<T>> entries = new LinkedHashMap<>();
+    private int max;
+    private long idleTimeoutMs = IDLE_TIMEOUT_MS;
+
+    public DisplayLease(int max, Factory<T> factory, LongSupplier clock) {
+        this.factory = factory;
+        this.clock = clock == null ? System::currentTimeMillis : clock;
+        this.max = Math.max(1, max);
+    }
+
+    // 申请：命中且存活则复用，否则新建；达到上限返回 null（调用方回退主屏并记原因）
+    public synchronized Lease<T> acquire(String key, Predicate<T> alive) {
+        Entry<T> entry = entries.get(key);
+        if (entry != null && alive != null && !alive.test(entry.value)) {
+            destroyEntry(entry);
+            entry = null;
+        }
+        boolean reused = entry != null;
+        if (entry == null) {
+            if (entries.size() >= max) return null;
+            T value = factory.create(key);
+            if (value == null) return null;
+            entry = new Entry<>(key, value);
+            entries.put(key, entry);
+        }
+        entry.refs++;
+        entry.keepUntil = 0;
+        return new Lease<>(key, entry.value, reused);
+    }
+
+    // 归还：最后一个租约归还后按策略立即销毁或保留到超时；返回是否已销毁
+    public synchronized boolean release(Lease<T> lease, int policy, int keepMinutes) {
+        if (lease == null) return false;
+        Entry<T> entry = entries.get(lease.key);
+        if (entry == null || entry.value != lease.value) return false;
+        if (entry.refs > 0) entry.refs--;
+        if (entry.refs > 0) return false;
+        long now = clock.getAsLong();
+        switch (policy) {
+            case POLICY_KEEP_UNTIL_IDLE -> {
+                entry.keepUntil = now + Math.max(0, idleTimeoutMs);
+                return false;
+            }
+            case POLICY_KEEP_MINUTES -> {
+                entry.keepUntil = now + Math.max(0, keepMinutes) * 60_000L;
+                return false;
+            }
+            default -> {
+                destroyEntry(entry);
+                return true;
+            }
+        }
+    }
+
+    // 定期回收超时未再申请的屏：返回仍存活被销毁的 value 列表（供调用方清理屏上状态）
+    public synchronized List<T> sweep() {
+        long now = clock.getAsLong();
+        List<T> destroyed = new ArrayList<>();
+        List<Entry<T>> snapshot = new ArrayList<>(entries.values());
+        for (Entry<T> entry : snapshot) {
+            if (entry.refs == 0 && entry.keepUntil > 0 && now >= entry.keepUntil) {
+                destroyed.add(entry.value);
+                destroyEntry(entry);
+            }
+        }
+        return destroyed;
+    }
+
+    // 强制销毁某块屏（失效重建、一键释放全部虚拟屏）
+    public synchronized boolean destroy(String key) {
+        Entry<T> entry = entries.get(key);
+        if (entry == null) return false;
+        destroyEntry(entry);
+        return true;
+    }
+
+    public synchronized void destroyAll() {
+        for (Entry<T> entry : new ArrayList<>(entries.values())) {
+            destroyEntry(entry);
+        }
+    }
+
+    // 会话是否仍被租用（自检/统计用）
+    public synchronized boolean isLeased(String key) {
+        Entry<T> entry = entries.get(key);
+        return entry != null && entry.refs > 0;
+    }
+
+    public synchronized T peek(String key) {
+        Entry<T> entry = entries.get(key);
+        return entry == null ? null : entry.value;
+    }
+
+    public synchronized int size() {
+        return entries.size();
+    }
+
+    public synchronized int leasedCount() {
+        int count = 0;
+        for (Entry<T> entry : entries.values()) {
+            if (entry.refs > 0) count++;
+        }
+        return count;
+    }
+
+    public synchronized int max() {
+        return max;
+    }
+
+    // 上限随设置变化：调小后不回收已有屏，只限制后续新建
+    public synchronized void setMax(int max) {
+        this.max = Math.max(1, max);
+    }
+
+    public synchronized void setIdleTimeout(long idleTimeoutMs) {
+        this.idleTimeoutMs = Math.max(0, idleTimeoutMs);
+    }
+
+    private void destroyEntry(Entry<T> entry) {
+        entries.remove(entry.key);
+        try {
+            factory.destroy(entry.key, entry.value);
+        } catch (Throwable ignored) {
+        }
+    }
+}

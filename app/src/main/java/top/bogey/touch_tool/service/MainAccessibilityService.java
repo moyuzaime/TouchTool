@@ -1608,7 +1608,11 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     public void runGesture(int displayId, Set<GestureDescription.StrokeDescription> strokeDescriptions, BooleanResultCallback callback) {
+        // 注入通道观测（B1）：任务线程调用时把无障碍手势的成败记到当前任务上
+        TaskRunnable currentTask = TaskRunnable.current();
+        long startedAt = SystemClock.uptimeMillis();
         if (strokeDescriptions == null || strokeDescriptions.isEmpty()) {
+            if (currentTask != null) currentTask.recordAccessibilityGesture(false, 0, "空手势");
             if (callback != null) callback.onResult(false);
             return;
         }
@@ -1618,6 +1622,10 @@ public class MainAccessibilityService extends AccessibilityService {
             builder.setDisplayId(displayId);
         } else if (displayId != Display.DEFAULT_DISPLAY) {
             // 低版本没有按屏手势，不能把副屏坐标当主屏坐标下发
+            if (currentTask != null) {
+                currentTask.recordAccessibilityGesture(false,
+                        SystemClock.uptimeMillis() - startedAt, "低版本不支持按屏手势");
+            }
             if (callback != null) callback.onResult(false);
             return;
         }
@@ -1628,12 +1636,20 @@ public class MainAccessibilityService extends AccessibilityService {
             @Override
             public void onCompleted(GestureDescription gestureDescription) {
                 super.onCompleted(gestureDescription);
+                if (currentTask != null) {
+                    currentTask.recordAccessibilityGesture(true,
+                            SystemClock.uptimeMillis() - startedAt, null);
+                }
                 if (callback != null) callback.onResult(true);
             }
 
             @Override
             public void onCancelled(GestureDescription gestureDescription) {
                 super.onCancelled(gestureDescription);
+                if (currentTask != null) {
+                    currentTask.recordAccessibilityGesture(false,
+                            SystemClock.uptimeMillis() - startedAt, "手势被系统取消");
+                }
                 if (callback != null) callback.onResult(false);
             }
         }, null);

@@ -24,6 +24,8 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
     private static final long SETTLE_DURATION = 120L;
 
     private final ActionCard card;
+    // 只有动态针脚列表支持连续让位；自定义卡片/列表卡的适配器只走通用拖动
+    @Nullable
     private final DynamicPinsActionAdapter rowAdapter;
 
     // 正在让位的相邻行
@@ -42,7 +44,7 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
     public PinReorderTouchHelper(int dragDirs, IDragAbleRecycleViewAdapter adapter, ActionCard card) {
         super(dragDirs, adapter);
         this.card = card;
-        this.rowAdapter = (DynamicPinsActionAdapter) adapter;
+        this.rowAdapter = adapter instanceof DynamicPinsActionAdapter dynamicAdapter ? dynamicAdapter : null;
     }
 
     // 指尖走过半行就换位：前一半是相邻行跟着指尖让开，后一半交给 120ms 的换位动画补完
@@ -56,6 +58,8 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
     public RecyclerView.ViewHolder chooseDropTarget(@NonNull RecyclerView.ViewHolder selected,
                                                     @NonNull List<RecyclerView.ViewHolder> dropTargets,
                                                     int curX, int curY) {
+        if (rowAdapter == null) return super.chooseDropTarget(selected, dropTargets, curX, curY);
+
         int from = selected.getBindingAdapterPosition();
         if (from == RecyclerView.NO_POSITION) return null;
 
@@ -71,6 +75,12 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
     @Override
     public void onSelectedChanged(@Nullable RecyclerView.ViewHolder viewHolder, int actionState) {
         super.onSelectedChanged(viewHolder, actionState);
+        // 通用适配器没有让位能力，只记录一次拖动的撤销边界
+        if (rowAdapter == null) {
+            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) card.beginPinReorder();
+            else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) card.commitPinReorder();
+            return;
+        }
         if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
             draggedHolder = viewHolder;
             draggedPosition = viewHolder == null ? RecyclerView.NO_POSITION : viewHolder.getBindingAdapterPosition();
@@ -95,6 +105,7 @@ public class PinReorderTouchHelper extends DragViewHolderHelper {
                             int actionState, boolean isCurrentlyActive) {
         super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
         // 只在实际拖动的那一帧推让位；抬手后的归位动画交给 ItemTouchHelper 自己
+        if (rowAdapter == null) return;
         if (actionState != ItemTouchHelper.ACTION_STATE_DRAG || !isCurrentlyActive) return;
         updateLetGap(recyclerView, viewHolder, dX, dY);
     }

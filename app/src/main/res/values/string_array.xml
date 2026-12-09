@@ -231,6 +231,71 @@
         <item>不限制</item>
     </string-array>
 
+    <!-- 任务默认运行屏幕：0=主屏，1=虚拟屏 -->
+    <string-array name="task_display_mode">
+        <item>主屏</item>
+        <item>虚拟屏</item>
+    </string-array>
+
+    <!-- 建屏参数（A1）：前 4 项与 DisplayProfile.PRESETS 对应，最后一项为自定义 -->
+    <string-array name="display_profile">
+        <item>跟随主屏</item>
+        <item>1280×720@240</item>
+        <item>1920×1080@320</item>
+        <item>2560×1440@420</item>
+        <item>自定义…</item>
+    </string-array>
+
+    <!-- flags 预设（A4）：0 兼容 / 1 默认 / 2 独占 -->
+    <string-array name="display_flags_preset">
+        <item>兼容（去 TRUSTED/OWN_FOCUS）</item>
+        <item>默认</item>
+        <item>独占（OWN_FOCUS + 不抢焦点）</item>
+    </string-array>
+
+    <!-- 屏生命周期（A3）：0 销毁 / 1 保留到空闲 / 2 保留指定分钟 -->
+    <string-array name="display_keep_alive">
+        <item>任务结束销毁</item>
+        <item>保留到空闲</item>
+        <item>保留指定分钟</item>
+    </string-array>
+
+    <!-- 并发虚拟屏上限（A2）：显示值 = 下标 + 1 -->
+    <string-array name="display_max_screens">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
+    <!-- 挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK -->
+    <string-array name="display_activity_keep">
+        <item>关闭</item>
+        <item>前台服务 + 白名单引导</item>
+        <item>定期活性触摸</item>
+        <item>唤醒锁（仅保 CPU）</item>
+    </string-array>
+
+    <!-- 运行中切屏目标（D2）：0 主屏 / 1 虚拟屏 -->
+    <string-array name="display_move_target">
+        <item>主屏</item>
+        <item>虚拟屏</item>
+    </string-array>
+
+    <!-- 手势节奏：0 = 自然（随机化），1 = 瞬时（回放/测试） -->
+    <string-array name="gesture_pacing">
+        <item>自然</item>
+        <item>瞬时</item>
+    </string-array>
+
+    <!-- 等待屏幕变化：0 = 画面变化，1 = 换页，2 = 画面稳定 -->
+    <string-array name="screen_change_type">
+        <item>画面变化</item>
+        <item>页面切换</item>
+        <item>画面稳定</item>
+    </string-array>
+
     <string-array name="restart_type">
         <item>重新执行</item>
         <item>放弃执行</item>

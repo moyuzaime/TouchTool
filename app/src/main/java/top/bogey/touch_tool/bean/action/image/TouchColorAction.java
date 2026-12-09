@@ -58,7 +58,8 @@ public class TouchColorAction extends ExecuteAction {
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         MainAccessibilityService service = MainApplication.getInstance().getService();
-        Bitmap bitmap = service.tryGetScreenShot();
+        // 虚拟屏模式下截图取画面帧、点击下发到副屏
+        Bitmap bitmap = runnable.tryGetScreenShot();
 
         PinColor template = getPinValue(runnable, templatePin);
         PinNumber<?> similarity = getPinValue(runnable, similarityPin);
@@ -100,6 +101,7 @@ public class TouchColorAction extends ExecuteAction {
 
     private void touch(TaskRunnable runnable, Rect rect) {
         MainAccessibilityService service = MainApplication.getInstance().getService();
+        int displayId = runnable.requireDisplay();
         PinBoolean random = getPinValue(runnable, offsetPin);
         PinValueArea longTime = getPinValue(runnable, longTimePin);
         int longTimeValue = longTime.getRandomValue();
@@ -108,11 +110,11 @@ public class TouchColorAction extends ExecuteAction {
         if (random.getValue()) {
             int x = rect.left + (int) (Math.random() * rect.width());
             int y = rect.top + (int) (Math.random() * rect.height());
-            service.runGesture(x, y, pressTime, null);
+            service.runGesture(displayId, x, y, pressTime, null);
             runnable.sleep(pressTime);
             TouchPathFloatView.showGesture(x, y);
         } else {
-            service.runGesture(rect.centerX(), rect.centerY(), pressTime, null);
+            service.runGesture(displayId, rect.centerX(), rect.centerY(), pressTime, null);
             runnable.sleep(pressTime);
             TouchPathFloatView.showGesture(rect.centerX(), rect.centerY());
         }

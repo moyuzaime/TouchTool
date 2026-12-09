@@ -2,6 +2,7 @@ package top.bogey.touch_tool.bean.action.node;
 
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.google.gson.JsonObject;
@@ -21,6 +22,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.gesture.GesturePacing;
 
 public class NodeTouchAction extends ExecuteAction {
     private final transient Pin nodePin = new Pin(new PinNode(), R.string.pin_node);
@@ -55,19 +57,23 @@ public class NodeTouchAction extends ExecuteAction {
                         PinValueArea longTime = getPinValue(runnable, longTimePin);
                         int longTimeValue = longTime.getRandomValue();
                         if (longTimeValue > 0) {
-                            // 按住目标控件中心持续 longTime 毫秒
-                            int x = targetInfo.area.centerX();
-                            int y = targetInfo.area.centerY();
+                            // 按住目标控件中心持续 longTime 毫秒（落点/时长做拟人化）
+                            GesturePacing.beforeGesture(runnable);
+                            android.graphics.Point paced = GesturePacing.offsetInRect(targetInfo.area, 12);
+                            int x = paced.x;
+                            int y = paced.y;
+                            int pressTime = GesturePacing.pressDuration(longTimeValue);
                             Path path = new Path();
                             path.moveTo(x, y);
                             path.lineTo(x + 1, y);
-                            GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path, 0, longTimeValue);
+                            GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path, 0, pressTime);
 
                             AtomicBoolean pause = new AtomicBoolean(true);
                             AtomicBoolean success = new AtomicBoolean(false);
                             MainAccessibilityService service = MainApplication.getInstance().getService();
                             if (service != null) {
-                                service.runGesture(Collections.singleton(stroke), result -> {
+                                // 长按手势要下发到任务所在屏
+                                service.runGesture(runnable.requireDisplay(), Collections.singleton(stroke), result -> {
                                     success.set(result);
                                     pause.set(false);
                                     runnable.resume();
@@ -76,6 +82,12 @@ public class NodeTouchAction extends ExecuteAction {
                                 pause.set(false);
                             }
                             if (pause.get()) runnable.await();
+                            // 无障碍长按失败：虚拟屏上用特权通道按坐标补一次
+                            if (!success.get() && runnable.getDisplayId() != Display.DEFAULT_DISPLAY
+                                    && runnable.injectDisplayLongPress(x, y, pressTime).ok) {
+                                executeNext(runnable, outPin);
+                                return;
+                            }
                             if (success.get()) {
                                 executeNext(runnable, outPin);
                                 return;
@@ -87,6 +99,7 @@ public class NodeTouchAction extends ExecuteAction {
                             }
                         }
                     } else {
+                        GesturePacing.beforeGesture(runnable);
                         if (targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                             executeNext(runnable, outPin);
                             return;

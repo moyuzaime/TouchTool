@@ -19,8 +19,11 @@ public class EventBus {
     // 传感器变化（参数：类型序号、float[] 通道值、精度）
     public final static String EVENT_SENSOR_CHANGED = "sensor.changed";
 
-    // 无障碍界面事件（G8，参数：事件类型、包名、eventTime）：已按类型节流，订阅方只入队不做重活
+    // 无障碍界面事件（G8，参数：事件类型、包名、eventTime、displayId）：已按类型节流，订阅方只入队不做重活
     public final static String EVENT_A11Y_EVENT = "a11y.event";
+
+    // 无障碍窗口变化（参数：displayId）：虚拟屏上的窗口列表变了，等待/快照类动作据此刷新
+    public final static String EVENT_A11Y_WINDOWS_CHANGED = "a11y.windows.changed";
 
     private static EventEmitter emitter;
 

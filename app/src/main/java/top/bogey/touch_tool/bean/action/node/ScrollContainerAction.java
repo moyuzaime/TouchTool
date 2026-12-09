@@ -39,6 +39,8 @@ public class ScrollContainerAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        // 按任务路由取屏：滚动与内容指纹都读目标屏
+        int displayId = runnable.requireDisplay();
         PinSingleSelect direction = getPinValue(runnable, directionPin);
         PinInteger count = getPinValue(runnable, countPin);
         PinInteger interval = getPinValue(runnable, intervalPin);
@@ -49,7 +51,7 @@ public class ScrollContainerAction extends ExecuteAction {
             PinNode node = getPinValue(runnable, containerPin);
             container = node.getNodeInfo();
         } else {
-            container = ScrollerUtil.findScrollableWindow();
+            container = ScrollerUtil.findScrollableWindow(displayId);
         }
 
         boolean forward = direction.getIndex() == 0;
@@ -58,20 +60,20 @@ public class ScrollContainerAction extends ExecuteAction {
 
         if (count.intValue() <= 0) {
             // 滚到底：连续两次内容指纹一致即认为到底
-            long last = NodeSearchUtil.fingerprint();
+            long last = NodeSearchUtil.fingerprint(displayId);
             for (int i = 0; i < MAX_SCROLL_TO_END; i++) {
                 if (runnable.isCurrentInterrupt()) return;
-                if (!ScrollerUtil.scrollOnce(container, forward, true)) break;
+                if (!ScrollerUtil.scrollOnce(container, forward, true, displayId)) break;
                 scrolled = true;
                 runnable.sleep(waitInterval);
-                long current = NodeSearchUtil.fingerprint();
+                long current = NodeSearchUtil.fingerprint(displayId);
                 if (current == last) break;
                 last = current;
             }
         } else {
             for (int i = 0; i < count.intValue(); i++) {
                 if (runnable.isCurrentInterrupt()) return;
-                if (!ScrollerUtil.scrollOnce(container, forward, true)) {
+                if (!ScrollerUtil.scrollOnce(container, forward, true, displayId)) {
                     runnable.addLog(MainApplication.getInstance().getString(R.string.scroll_action_failed));
                     break;
                 }

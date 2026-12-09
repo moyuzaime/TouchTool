@@ -51,12 +51,13 @@ public class ReplayUiAction extends ExecuteAction {
         }
 
         // 逐步：先等待间隔，再点击该坐标（阻塞到手势完成）
+        int displayId = runnable.requireDisplay();
         for (UiStep step : steps) {
             if (runnable.isCurrentInterrupt()) return;
             if (step.getDelay() > 0) runnable.sleep(step.getDelay());
 
             AtomicBoolean pause = new AtomicBoolean(true);
-            service.runGesture(step.getX(), step.getY(), 50, result -> {
+            service.runGesture(displayId, step.getX(), step.getY(), 50, result -> {
                 pause.set(false);
                 runnable.resume();
             });

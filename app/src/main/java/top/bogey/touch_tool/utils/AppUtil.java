@@ -33,6 +33,8 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.SparseArray;
+import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -63,6 +65,7 @@ import java.nio.ByteOrder;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -818,9 +821,13 @@ public class AppUtil {
     }
 
     public static List<AccessibilityNodeInfo> getWindows(AccessibilityService service) {
+        return getWindows(service, Display.DEFAULT_DISPLAY);
+    }
+
+    // 按屏取窗口根节点：Android 11+ 用 getWindowsOnAllDisplays 读副屏窗口，低版本只支持主屏
+    public static List<AccessibilityNodeInfo> getWindows(AccessibilityService service, int displayId) {
         List<AccessibilityNodeInfo> windows = new ArrayList<>();
-        List<AccessibilityWindowInfo> list = service.getWindows();
-        for (AccessibilityWindowInfo window : list) {
+        for (AccessibilityWindowInfo window : getWindowInfos(service, displayId)) {
             if (window == null) continue;
             if (window.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
             AccessibilityNodeInfo root = window.getRoot();
@@ -829,6 +836,37 @@ public class AppUtil {
             windows.add(root);
         }
         return windows;
+    }
+
+    // 指定屏的原始窗口列表（含无障碍浮层），供按屏取激活窗口使用
+    public static List<AccessibilityWindowInfo> getWindowInfos(AccessibilityService service, int displayId) {
+        if (service == null) return Collections.emptyList();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            SparseArray<List<AccessibilityWindowInfo>> all = service.getWindowsOnAllDisplays();
+            if (all == null) return Collections.emptyList();
+            List<AccessibilityWindowInfo> list = all.get(displayId);
+            return list == null ? Collections.emptyList() : list;
+        }
+        if (displayId != Display.DEFAULT_DISPLAY) return Collections.emptyList();
+        List<AccessibilityWindowInfo> windows = service.getWindows();
+        return windows == null ? Collections.emptyList() : windows;
+    }
+
+    // 指定屏的「活动窗口」根节点：getRootInActiveWindow 只返回主屏，副屏要从该屏窗口里挑
+    public static AccessibilityNodeInfo getActiveWindow(AccessibilityService service, int displayId) {
+        if (service == null) return null;
+        if (displayId == Display.DEFAULT_DISPLAY) return service.getRootInActiveWindow();
+        AccessibilityNodeInfo fallback = null;
+        for (AccessibilityWindowInfo window : getWindowInfos(service, displayId)) {
+            if (window == null) continue;
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null) continue;
+            if (window.isActive()) return root;
+            // 没有激活窗口时取该屏最上层的 App 窗口兜底
+            fallback = root;
+        }
+        return fallback;
     }
     // 通过安全设置重绑无障碍服务：先摘掉自己再写回，可让系统重新拉起服务
     public static boolean canWriteSecureSettings(Context context) {

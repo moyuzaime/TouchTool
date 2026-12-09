@@ -13,6 +13,7 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.AppUtil;
 
 public class ExportUiTreeAction extends ExecuteAction {
     private final transient Pin xmlPin = new Pin(new PinString(), R.string.export_ui_tree_action_xml, true);
@@ -36,7 +37,7 @@ public class ExportUiTreeAction extends ExecuteAction {
             return;
         }
 
-        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        AccessibilityNodeInfo root = AppUtil.getActiveWindow(service, runnable.requireDisplay());
         if (root == null) {
             xmlPin.getValue(PinString.class).setValue("");
             executeNext(runnable, outPin);

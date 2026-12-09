@@ -48,8 +48,11 @@ public class PinTouchPath extends PinScaleAble<String> {
 
     // 返回手势路径，这个手势是平滑的，不会出现突然跳变的情况
     public Set<GestureDescription.StrokeDescription> getStrokes(float timeScale, int offsetX, int offsetY) {
-        List<PathPart> paths = getPathParts(EAnchor.TOP_LEFT);
+        return getStrokes(getPathParts(EAnchor.TOP_LEFT), timeScale, offsetX, offsetY);
+    }
 
+    // 从给定轨迹生成平滑手势（供拟人化节奏改写后的路径使用）
+    public Set<GestureDescription.StrokeDescription> getStrokes(List<PathPart> paths, float timeScale, int offsetX, int offsetY) {
         List<Path> pathList = new ArrayList<>();
         List<Integer> times = new ArrayList<>();
         Map<Integer, Path> prePathMap = new HashMap<>();
@@ -94,8 +97,11 @@ public class PinTouchPath extends PinScaleAble<String> {
     // 返回手势路径，这个手势是不平滑的，会出现突然跳变的情况，能更好的模拟真人手势
     @RequiresApi(api = Build.VERSION_CODES.O)
     public List<Set<GestureDescription.StrokeDescription>> getStrokesList(float timeScale, int offsetX, int offsetY) {
-        List<PathPart> paths = getPathParts(EAnchor.TOP_LEFT);
+        return getStrokesList(getPathParts(EAnchor.TOP_LEFT), timeScale, offsetX, offsetY);
+    }
 
+    // 从给定轨迹生成不平滑手势（供拟人化节奏改写后的路径使用）
+    public List<Set<GestureDescription.StrokeDescription>> getStrokesList(List<PathPart> paths, float timeScale, int offsetX, int offsetY) {
         List<Set<GestureDescription.StrokeDescription>> strokes = new ArrayList<>();
         Map<Integer, Point> prePointMap = new HashMap<>();
         Map<Integer, GestureDescription.StrokeDescription> preStrokeMap = new HashMap<>();

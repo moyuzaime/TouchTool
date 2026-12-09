@@ -104,6 +104,8 @@ public class FindNodeAction extends FindExecuteAction {
 
     @Override
     public boolean find(TaskRunnable runnable) {
+        // 按任务路由取屏：虚拟屏模式下读的是副屏节点
+        int displayId = runnable.requireDisplay();
         PinSingleSelect type = typePin.getValue();
         PinList nodes = nodesPin.getValue();
         // 超时重试会多次进入，先清空避免结果累加
@@ -116,13 +118,13 @@ public class FindNodeAction extends FindExecuteAction {
                 PinObject pathString = getPinValue(runnable, pathPin);
                 PinNodePathString path = new PinNodePathString(pathString.toString());
                 PinBoolean fullPath = getPinValue(runnable, fullPathPin);
-                NodeInfo nodeInfo = path.findNode(NodeInfo.getWindows(), fullPath.getValue());
+                NodeInfo nodeInfo = path.findNode(NodeInfo.getWindows(displayId), fullPath.getValue());
                 if (nodeInfo == null) return false;
                 return accept(nodeInfo, nodes);
             }
             case 1, 2 -> {
                 PinArea area = getPinValue(runnable, areaPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
 
                 List<NodeInfo> children;
@@ -142,25 +144,25 @@ public class FindNodeAction extends FindExecuteAction {
             case 3 -> {
                 PinObject pathString = getPinValue(runnable, pathTextPin);
                 PinNodePathTextString path = new PinNodePathTextString(pathString.toString());
-                return accept(path.findNodes(NodeInfo.getWindows()), nodes);
+                return accept(path.findNodes(NodeInfo.getWindows(displayId)), nodes);
             }
             case 4 -> {
                 PinArea area = getPinValue(runnable, areaPin);
                 PinObject className = getPinValue(runnable, classPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
                 return accept(nodeInfo.findChildrenByClass(className.toString(), area.getValue()), nodes);
             }
             case 5 -> {
                 PinArea area = getPinValue(runnable, areaPin);
                 PinObject desc = getPinValue(runnable, descPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
                 return accept(nodeInfo.findChildrenByDesc(desc.toString(), area.getValue()), nodes);
             }
             case 6 -> {
                 PinPoint point = getPinValue(runnable, pointPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
                 NodeInfo child = nodeInfo.findUsableChild(point.getValue().x, point.getValue().y);
                 if (child == null) return false;
@@ -168,12 +170,12 @@ public class FindNodeAction extends FindExecuteAction {
             }
             case 7 -> {
                 PinArea area = getPinValue(runnable, areaPin);
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
                 return accept(nodeInfo.findChildren(area.getValue(), true), nodes);
             }
             case 8, 9, 10 -> {
-                NodeInfo nodeInfo = NodeInfo.getActiveWindow();
+                NodeInfo nodeInfo = NodeInfo.getActiveWindow(displayId);
                 if (nodeInfo == null) return false;
                 List<NodeInfo> children = nodeInfo.findChildren(DisplayUtil.getScreenArea(MainApplication.getInstance()), false);
                 if (children == null || children.isEmpty()) return false;
@@ -192,6 +194,7 @@ public class FindNodeAction extends FindExecuteAction {
 
     // 组合条件搜索：正则/状态/深度/子控件数 AND 组合，可先滚动再找；命中后做失效校验
     private boolean findCombo(TaskRunnable runnable, PinList nodes) {
+        int displayId = runnable.requireDisplay();
         String textPattern = getPinValue(runnable, filterTextPin).toString();
         String descPattern = getPinValue(runnable, filterDescPin).toString();
         String idPattern = getPinValue(runnable, filterIdPin).toString();
@@ -225,7 +228,7 @@ public class FindNodeAction extends FindExecuteAction {
 
         boolean breadthFirst = order.getIndex() == 1;
         int limit = Math.max(maxCount.intValue(), 1);
-        List<NodeInfo> found = searchWithFastPath(idPattern, filter, breadthFirst, limit);
+        List<NodeInfo> found = searchWithFastPath(idPattern, filter, breadthFirst, limit, displayId);
 
         PinBoolean scrollFind = getPinValue(runnable, scrollFindPin);
         if (found.isEmpty() && scrollFind.getValue()) {
@@ -233,39 +236,39 @@ public class FindNodeAction extends FindExecuteAction {
             PinInteger times = getPinValue(runnable, scrollTimesPin);
             // 滚动方向：0 向下（内容上移）、1 向上
             boolean forward = direction.getIndex() == 0;
-            NodeInfo container = scrollContainer();
+            NodeInfo container = scrollContainer(displayId);
             int maxTimes = Math.max(times.intValue(), 1);
             for (int i = 0; i < maxTimes; i++) {
                 if (runnable.isCurrentInterrupt()) return false;
-                if (!ScrollerUtil.scrollOnce(container, forward, true)) break;
+                if (!ScrollerUtil.scrollOnce(container, forward, true, displayId)) break;
                 runnable.sleep(400);
-                found = searchWithFastPath(idPattern, filter, breadthFirst, limit);
+                found = searchWithFastPath(idPattern, filter, breadthFirst, limit, displayId);
                 if (!found.isEmpty()) break;
             }
         }
 
         // 命中校验：首个结果失效说明控件已被移除，重搜一次
         if (!found.isEmpty() && found.get(0).isStale()) {
-            found = searchWithFastPath(idPattern, filter, breadthFirst, limit);
+            found = searchWithFastPath(idPattern, filter, breadthFirst, limit, displayId);
         }
         return accept(found, nodes);
     }
 
     // 精确 id 先走 viewId 快路径，命中不了再全树搜索
-    private List<NodeInfo> searchWithFastPath(String idPattern, NodeFilter filter, boolean breadthFirst, int limit) {
+    private List<NodeInfo> searchWithFastPath(String idPattern, NodeFilter filter, boolean breadthFirst, int limit, int displayId) {
         List<NodeInfo> found = new ArrayList<>();
         if (idPattern != null && !idPattern.isEmpty()) {
-            found = NodeSearchUtil.searchByViewId(idPattern, filter, limit);
+            found = NodeSearchUtil.searchByViewId(displayId, idPattern, filter, limit);
         }
         if (found.isEmpty()) {
-            found = NodeSearchUtil.searchWindows(filter, breadthFirst, 0, limit);
+            found = NodeSearchUtil.searchWindows(displayId, filter, breadthFirst, 0, limit);
         }
         return found;
     }
 
     // 滚动查找的容器：可滚动窗口优先，找不到就返回 null 靠整屏手势
-    private NodeInfo scrollContainer() {
-        for (NodeInfo window : NodeInfo.getWindows()) {
+    private NodeInfo scrollContainer(int displayId) {
+        for (NodeInfo window : NodeInfo.getWindows(displayId)) {
             if (window != null && window.node != null && window.node.isScrollable()) return window;
         }
         return null;

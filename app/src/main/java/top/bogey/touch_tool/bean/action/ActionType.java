@@ -53,6 +53,7 @@ public enum ActionType {
 
     // 通用任务
     DELAY,
+    WAIT_SCREEN_CHANGE,
     LOG,
     STICK,
     CLOSE_STICK,
@@ -80,6 +81,9 @@ public enum ActionType {
     CHECK_IN_APPLICATION,
     STRING_TO_APP,
     WAIT_IN_APPLICATION,
+    // 虚拟屏：运行中切屏（D2）与「投到虚拟屏并保持」（F1）
+    MOVE_APP_DISPLAY,
+    CAST_APP,
 
     // 系统动作
     SHELL,

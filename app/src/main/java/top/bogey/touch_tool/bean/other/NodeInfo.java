@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.bean.other;
 
 import android.graphics.Rect;
+import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
@@ -258,8 +259,13 @@ public class NodeInfo extends SimpleNodeInfo implements ITreeNodeData {
     }
 
     public static List<NodeInfo> getWindows() {
+        return getWindows(Display.DEFAULT_DISPLAY);
+    }
+
+    // 按屏取窗口根节点：蓝图选择器/预览固定用主屏，任务动作传 runnable.getDisplayId()
+    public static List<NodeInfo> getWindows(int displayId) {
         List<NodeInfo> rootNodes = new ArrayList<>();
-        for (AccessibilityNodeInfo window : AppUtil.getWindows(MainApplication.getInstance().getService())) {
+        for (AccessibilityNodeInfo window : AppUtil.getWindows(MainApplication.getInstance().getService(), displayId)) {
             rootNodes.add(new NodeInfo(window));
         }
         return rootNodes;
@@ -271,17 +277,27 @@ public class NodeInfo extends SimpleNodeInfo implements ITreeNodeData {
     }
 
     public static List<NodeInfo> snapshotWindows() {
+        return snapshotWindows(Display.DEFAULT_DISPLAY);
+    }
+
+    // 按屏物化整棵树，供读取当前屏快照的动作使用
+    public static List<NodeInfo> snapshotWindows(int displayId) {
         List<NodeInfo> roots = new ArrayList<>();
-        for (AccessibilityNodeInfo window : AppUtil.getWindows(MainApplication.getInstance().getService())) {
+        for (AccessibilityNodeInfo window : AppUtil.getWindows(MainApplication.getInstance().getService(), displayId)) {
             roots.add(new NodeInfo(window).snapshot());
         }
         return roots;
     }
 
     public static NodeInfo getActiveWindow() {
+        return getActiveWindow(Display.DEFAULT_DISPLAY);
+    }
+
+    // 按屏取活动窗口：主屏用 getRootInActiveWindow，副屏从该屏窗口里挑激活/最上层 App 窗口
+    public static NodeInfo getActiveWindow(int displayId) {
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null || !service.isEnabled()) return null;
-        AccessibilityNodeInfo window = service.getRootInActiveWindow();
+        AccessibilityNodeInfo window = AppUtil.getActiveWindow(service, displayId);
         return window == null ? null : new NodeInfo(window);
     }
 
