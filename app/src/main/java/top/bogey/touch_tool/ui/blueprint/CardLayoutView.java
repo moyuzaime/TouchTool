@@ -3192,6 +3192,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             }
             linkPaint.setPathEffect(dragCornerEffect);
             linkPaint.setColor(colorPrimaryInverse);
+            // 临时线画在屏幕坐标里，线宽也得显式给：linkPaint 是共用的，没现成连线时
+            // LinkScene 会提前返回、把线宽留在默认的 0（发丝线），拖出来的线会细得看不见
+            linkPaint.setStrokeWidth(scaledGrid / 4f);
 
             if (dragOnPin != null) {
                 Pin pin = dragOnPin.getPin();
@@ -3243,6 +3246,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             }
             linkPaint.setPathEffect(selectPathEffect);
             linkPaint.setColor(colorPrimaryVariant);
+            // 虚框画在屏幕坐标里，线宽必须显式给：linkPaint 是共用的，画完连线时它停在「内容网格/4」，
+            // 而任务里一条连线都没有时 LinkScene 会提前返回、线宽留在默认的 0，
+            // 结果同一份代码在不同任务里画出来的虚框一会儿粗一会儿是发丝线
+            linkPaint.setStrokeWidth(scaledGrid / 4f);
             if (touchState == TouchState.TOUCH_SELECT_AREA) {
                 selectLinkArea.set(selectArea);
             } else {

@@ -159,8 +159,11 @@ final class LinkScene {
               Set<ActionCard> selected, PathEffect cornerEffect, ColorFilter selectedFilter,
               boolean capturing) {
         if (items.isEmpty()) {
+            // 一条线都没有时也要把 paint 还原成「画完连线」的样子：这个 paint 是画布共用的，
+            // 留着默认线宽 0 会让后面用它画的虚框/临时线变成发丝线
             linkPaint.setShader(null);
             linkPaint.setColorFilter(null);
+            linkPaint.setStrokeWidth(gridSize / 4f);
             return;
         }
         if (capturing) {
