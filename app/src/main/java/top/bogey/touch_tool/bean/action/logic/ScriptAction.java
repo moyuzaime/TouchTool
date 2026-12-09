@@ -89,6 +89,10 @@ public class ScriptAction extends ExecuteAction implements SyncAction {
         return errorPin;
     }
 
+    public Pin getElsePin() {
+        return elsePin;
+    }
+
     @Override
     public void sync(Task context) {
         // 暂无需要同步的配置项

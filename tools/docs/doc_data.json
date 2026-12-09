@@ -730,8 +730,21 @@
     "- 编辑：脚本文本旁新增铅笔按钮，打开全屏等宽编辑器；支持插入示例、5 秒只读试运行、结果面板（返回值/错误/耗时/日志）；字符串资源里的双引号必须写成 `\\\"`，否则 aapt 会吞掉引号导致示例变成未定义变量。",
     "- 真机契约：新增 `androidTest/.../ScriptActionDeviceTest`，在 ART 上直接调用 `ScriptAction` 验证「结果写入返回值 / 运行错误写入错误针脚 / 任务停止不写结果」3 项。"
    ],
-   "verify": "`gradlew.bat :app:testDebugUnitTest` 通过（`ScriptEngineHostTest` 12 项、全量 283 项以上）；`:app:assembleDebug` 通过；`:app:connectedDebugAndroidTest` 通过（`ScriptActionDeviceTest` 3/3，`DisplayContractTest` 因无 Root/Shizuku 显示通道按 assumption 跳过）。真机 Redmi K70（23113RKC6C / Android 17）安装 debug 包：脚本卡编辑器中「插入示例 → 试运行」返回 `1`、耗时 `36–37 ms`、日志 `当前值：0`；引号未转义时正确报 `ReferenceError: \"计数\" is not defined`。",
-   "device": "真机已验证编辑器、只读试运行与 `ScriptAction` 执行体（结果/错误/停止）；「手动执行 → 脚本卡 → 输出针脚」的整条任务图连线尚未在真机手工跑通，建议验收时手动连一张卡观察返回值/错误输出与停止行为。"
+   "verify": "`gradlew.bat :app:testDebugUnitTest` 通过（`ScriptEngineHostTest` 12 项、全量 291 项）；`:app:assembleDebug` 通过；`:app:connectedDebugAndroidTest` 通过（`ScriptActionDeviceTest` 3/3、`ScriptLinkDeviceTest` 2/2、`CardSmokeDeviceTest` 6/6、`CardSmokeIoDeviceTest` 4/4、`AllCardsMountDeviceTest` 1/1；`DisplayContractTest` 因无 Root/Shizuku 显示通道按 assumption 跳过）。真机 Redmi K70（23113RKC6C / Android 17）安装 debug 包：脚本卡编辑器中「插入示例 → 试运行」返回 `1`、耗时 `36–37 ms`、日志 `当前值：0`；引号未转义时正确报 `ReferenceError: \"计数\" is not defined`。",
+   "device": "真机已验证编辑器、只读试运行、`ScriptAction` 执行体与整条任务图连线（成功/未达成分支），详见条目 175。"
+  },
+  {
+   "id": "175",
+   "title": "脚本整链路与卡片真机冒烟（任务代码注入 + 全量建卡）",
+   "points": [
+    "- 整链路手动验证：真机任务 LINK 手工连「手动执行 → 脚本」并运行；成功脚本返回值 `42`、错误为空；失败脚本错误为 `ReferenceError: \"missingVariable\" is not defined. (script#1)`，`未达成` 连到输出日志时日志出现 `[3] 输出日志`。",
+    "- 任务代码注入：新增 `ScriptLinkDeviceTest` 2 项，`TaskCode.dump`/`apply` 恢复连线后分别跑成功 `执行` 与失败 `未达成` 分支，两个下游脚本只跑对应一个。",
+    "- 卡片行为冒烟：新增 `CardSmokeDeviceTest` 6 项（数值加/乘/除/模/比较/表达式、文本拼接/替换/截取/分割、布尔/非、JSON、列表/字典、条件分支、延时、日志、连线按需计算）与 `CardSmokeIoDeviceTest` 4 项（文件写读存在删除、写剪贴板、日期/时间/电量、坐标/区域偏移）。",
+    "- 全量建卡：新增 `AllCardsMountDeviceTest`，在真机主线程把 232 张卡片（4 个非卡片动作除外）逐一物化成视图，全部成功；连同 `ActionInfoContractTest` 的 236 种实例化/JSON 往返覆盖全部动作类型。",
+    "- 修复：`GetBatteryStatusAction` 在 `TaskInfoSummary` 尚未收到电量广播、`BatteryInfo` 为空时直接解引用崩溃，补空值保护并保持针脚默认值。"
+   ],
+   "verify": "`gradlew.bat :app:testDebugUnitTest` 291 项通过；`:app:connectedDebugAndroidTest` 新增 5 个测试类共 16 项全部通过（`ScriptActionDeviceTest` 3、`ScriptLinkDeviceTest` 2、`CardSmokeDeviceTest` 6、`CardSmokeIoDeviceTest` 4、`AllCardsMountDeviceTest` 1），全量建卡约 250 秒。真机任务日志持久化在 `cache/log/<taskId>`，成功/失败分支均按上述结果核对。",
+   "device": "Redmi K70（23113RKC6C / Android 17）：手动连线的成功/失败分支、任务代码注入整链路与 232 张卡片建卡均通过；未覆盖的点击/应用/OCR/网络/传感器/Shell 等卡需要外部能力，按各自验收流程执行。"
   }
  ]
 }

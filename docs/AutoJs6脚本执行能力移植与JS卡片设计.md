@@ -493,6 +493,10 @@ api.wait(1) / api.notify()          → IllegalMonitorStateException（Object.wa
 | `app/src/main/res/values/task_strings.xml` | 卡片与编辑器文案 |
 | `app/src/test/java/top/bogey/touch_tool/utils/script/ScriptEngineHostTest.java` | 12 项 JVM 测试 |
 | `app/src/androidTest/java/top/bogey/touch_tool/bean/action/logic/ScriptActionDeviceTest.java` | 3 项真机执行契约（结果/错误/停止） |
+| `app/src/androidTest/java/top/bogey/touch_tool/bean/action/logic/ScriptLinkDeviceTest.java` | 2 项任务代码注入整链路（成功/未达成分支） |
+| `app/src/androidTest/java/top/bogey/touch_tool/bean/action/CardSmokeDeviceTest.java` | 6 项纯逻辑卡片行为冒烟 + 连线按需计算 |
+| `app/src/androidTest/java/top/bogey/touch_tool/bean/action/CardSmokeIoDeviceTest.java` | 4 项 I/O/设备卡片行为冒烟 |
+| `app/src/androidTest/java/top/bogey/touch_tool/bean/action/AllCardsMountDeviceTest.java` | 232 张卡片全量挂载（真机主线程建卡） |
 
 ### 5.2 测试结果
 
@@ -503,15 +507,24 @@ api.wait(1) / api.notify()          → IllegalMonitorStateException（Object.wa
   - 日志：`当前值：0`
   - 同时验证了 `const`、模板字符串、`api.getVariable`、`api.log`、顶层 `return`、只读沙箱与错误面板（先插入未转义示例时正确报 `ReferenceError: "计数" is not defined`，说明行号与错误回显可用）。
 - **真机 instrumented test**：`ScriptActionDeviceTest` 3/3 通过（结果 `42` 写入返回值、运行错误写入错误针脚、任务停止时不写结果），直接覆盖 `ScriptAction` 在 ART 上的执行体；`DisplayContractTest` 的 2 项因本机无 Root/Shizuku 显示通道按 assumption 跳过（非失败）。
-- **构建**：`:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:connectedDebugAndroidTest` 通过；APK 增量约 1.4MB（Rhino jar 直接进 dex，方案文档原估 ≤1.5MB）。
+- **整链路手动验证**：在真机任务 `LINK` 中手工连「手动执行 → 脚本」，保存后点运行：
+  - 成功脚本 `return 42`：任务日志为 `[1] 手动执行`、`[2] 脚本`，脚本卡返回值 `42`、错误为空；
+  - 失败脚本 `return missingVariable`：脚本卡返回值为空、错误为 `ReferenceError: "missingVariable" is not defined. (script#1)`，日志出现「脚本执行失败」，并把 `未达成` 连到 `输出日志` 时日志里出现 `[3] 输出日志`，证明未达成分支被执行。
+  - 任务日志直接读自 `cache/log/<taskId>`（MMKV 风格 UTF-16），不是只看界面提示。
+- **任务代码注入整链路**：`ScriptLinkDeviceTest` 2/2 通过（成功走 `执行`、失败走 `未达成`，两个下游脚本只跑对应一个），覆盖 `TaskCode.dump → apply` 后连线恢复与分支路由。
+- **卡片冒烟**：`CardSmokeDeviceTest` 6/6、`CardSmokeIoDeviceTest` 4/4 通过，覆盖数值加/乘/除/模/比较/表达式、文本拼接/替换/截取/分割、布尔组合/非、JSON 解析、列表/字典构造、条件分支、延时、日志、文件写读存在删除、写剪贴板、日期/时间/电量、坐标/区域偏移，以及一条「手动执行 → 输出日志 ← 对象转文本 ← 数值相加」的按需计算任务。
+- **全部卡片**：`ActionInfoContractTest` 覆盖 236 种动作的真机实例化与 JSON 往返；新增 `AllCardsMountDeviceTest` 在真机主线程把 232 张卡片（4 个非卡片动作除外）逐一建视图，全部成功（约 250 秒）。
+- **真机发现并修复**：`GetBatteryStatusAction` 在 `TaskInfoSummary` 尚未收到电量广播时对 `BatteryInfo` 空引用，补空值保护；其余冒烟失败均为测试环境/语义预期，不是产品缺陷（见 5.3）。
+- **构建**：`:app:testDebugUnitTest`、`:app:assembleDebug` 通过；新增 5 个真机测试类逐类通过（全量同进程套件在本机偶发 instrumentation 启动后不进用例，改用逐类运行取证）。APK 增量约 1.4MB（Rhino jar 直接进 dex，方案文档原估 ≤1.5MB）。
 
 ### 5.3 已知缺口
 
-1. **蓝图连线路径未手工跑通**：真机已用 `ScriptActionDeviceTest` 直接调用卡片执行体验证结果/错误/停止，编辑器与试运行也已验证；「手动执行 → 脚本卡 → 输出针脚」的整条任务图连线尚未在真机手工跑通（蓝图连线手势在测试机上未稳定命中），建议验收时手动连一张「手动执行 → 脚本」观察返回值/日志。
+1. **行为覆盖边界**：236 种动作已做真机实例化、JSON 往返与建卡冒烟，但逐卡行为只覆盖 21 种纯逻辑/I/O 卡与脚本/条件分支；点击、应用、OCR、网络、传感器、Shell 等卡需要外部能力或真实交互，仍以各自文档/手工任务验收。全量建卡测试约 250 秒，未放进每次提交的快速门禁。
 2. **ES6 不完整**：无 `async/await`、模块、类字段等；文档已写明。
 3. **无脚本文件导入/导出**、无语法高亮、无独立控制台。
 4. **HTTP 阻塞**：`HttpUtil` 调用期间不能响应停止，只受剩余超时约束。
 5. **gson 在白名单内**：当前没有可达的 gson 实例，属于预留；后续若收紧白名单需重新评审。
+6. **个别卡片的既定约束**：子串卡按 1 基、含首含尾取子串（`1..4` 得 `abcd`）；读剪贴板卡依赖保活悬浮窗获得焦点（Android 10+ 限制），无悬浮窗时按设计返回 `null`；动态针脚卡建卡必须在有 Looper 的主线程进行。
 
 ---
 
