@@ -453,7 +453,8 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     // 槽位在内容坐标里的位置（未乘缩放）：数据位置 × 网格 + 槽位基准。
-    // 连线路径用内容坐标构建，缩放只改画布矩阵，因此缩放不再重建任何 Path
+    // 连线路径用内容坐标构建，缩放只改画布矩阵，因此缩放不再重建任何 Path。
+    // 卡片拖动中的视觉余量也要加上：卡片视图已经按「整格 + 余量」在走，端点不跟就会分离
     public PointF getSlotPosInContent(float gridSize, PointF out) {
         if (card == null) {
             out.set(0, 0);
@@ -463,8 +464,8 @@ public abstract class PinView extends FrameLayout implements PinListener {
         Point pos = card.getAction().getPos();
         float gridX = pos == null ? 0 : pos.x;
         float gridY = pos == null ? 0 : pos.y;
-        out.set(PinSlotGeometry.contentPos(gridX, gridSize, slotBase.x),
-                PinSlotGeometry.contentPos(gridY, gridSize, slotBase.y));
+        out.set(PinSlotGeometry.contentPos(gridX, gridSize, slotBase.x) + card.getDragRestX(),
+                PinSlotGeometry.contentPos(gridY, gridSize, slotBase.y) + card.getDragRestY());
         return out;
     }
 

@@ -76,6 +76,11 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     private String lastPosText;             // 坐标文本缓存：平移时内容不变，避免每帧 setText 分配
     private static final float SHADOW_ELEVATION = 8f;   // 默认阴影高度，平移期临时置 0
 
+    // 拖动中不足一格的视觉余量（内容坐标，未乘缩放）：数据位置只写整格，卡片视图位置额外叠这段余量。
+    // 连线端点与选中虚框按「数据位置」换算，必须把这段余量一起算进去，否则拖动时它们会落在格上、
+    // 和卡片分离。非拖动状态恒为 0。
+    private float dragRestX, dragRestY;
+
     // 三色只解析一次缓存字段，选中/取消选中复用，避免反复走 getAttrColor
     private final int colorSurfaceVariant;
     private final int colorPrimaryVariant;
@@ -356,6 +361,25 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
                 posView.setText(text);
             }
         }
+    }
+
+    // 拖动中的视觉余量（内容坐标）：卡片视图位置叠在整格上，连线/虚框换算时也要带上
+    public void setDragRest(float x, float y) {
+        dragRestX = x;
+        dragRestY = y;
+    }
+
+    public void clearDragRest() {
+        dragRestX = 0f;
+        dragRestY = 0f;
+    }
+
+    public float getDragRestX() {
+        return dragRestX;
+    }
+
+    public float getDragRestY() {
+        return dragRestY;
     }
 
     @Override

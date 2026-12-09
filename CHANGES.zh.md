@@ -1724,3 +1724,14 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（274+ 用例）；新增/扩展的 JVM 单测覆盖 A1/A3/A4/B1/C2/D2/D3/E3/G1/G2；真机契约测试在无特权通道时 Assume 跳过。
 
 - 待真机验证：真机自检按《虚拟屏能力移植与优化方案》§6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。
+
+## 170. 蓝图拖卡「不跟手」修复（跟手速率按屏幕格距折算）
+
+- 位置：`CardLayoutView`（`moveSelectedCardsByPointer`、`updateCardPos`、`getCardArea`）、新增 `ui/blueprint/card/CardDragMath`（含 `Tracker`）、`ActionCard.dragRest`、`PinView.getSlotPosInContent`。
+- 不跟手的原因：整格位移按未缩放的**内容网格**（`gridSize`）折算，不足一格的余量又乘了一次缩放，两处错合成「卡片位移 = 指针位移 × 缩放」——默认缩放 0.75 时卡片只走指尖的四分之三，越拖越落在后面，松手停在离指尖四分之一的地方。
+- 改法：整格与余量一律按**屏幕格距**（内容网格 × 缩放）折算，`CardDragMath.Tracker.update(targetX, targetY, gridSize, scale)` 保证恒有「整格位移 × 屏幕格距 + 余量 = 指针位移」；指针坐标与卡片位置同一坐标系，起拖时 `dragTracker.start()` 对齐基准，起步那段 slop 仍不补给卡片。
+- 顺带：余量换算成内容坐标写进 `ActionCard.dragRest`，`PinView.getSlotPosInContent`（连线端点）与 `getCardArea`（选中虚框/框选）都叠加它，拖动时卡片、连线、虚框一起连续走，不再「卡片在走、连线钉在格上」；锁定的卡既不写数据也不叠余量。
+
+- 验证：`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（283 项；新增 `CardDragMathTest` 覆盖 0.2~2 倍缩放下 1:1 跟手、来回拖动无漂移、余量不超半格、非法格距不除零）。真机 Redmi K70（dae279cb，默认缩放 0.75、屏幕格距 31.5px）逐事件实测：指尖从拖起点走 205px 卡片同步 205px（旧实现为 154px），松手 409.5px 处按四舍五入落到 7 格（220.5px）。
+
+- 待真机验证：真机拖卡手感（0.2x/0.75x/2x 缩放）、多选拖动、拖动中连线端点与选中虚框是否贴住卡片、边缘滚动拖动、松手是否总落最近格心。

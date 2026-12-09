@@ -75,6 +75,7 @@ import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.card.CardDragMath;
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinCachedView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -173,7 +174,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final List<CachedPin> cachedPins = new ArrayList<>();
 
     private float startX, startY, realStartX, realStartY;
-    private float lastX, lastY, realLastX, realLastY;
+    private float lastX, lastY;
+    // 拖卡跟手换算：整格位移 + 不足一格的视觉余量（按屏幕像素折算，见 CardDragMath）
+    private final CardDragMath.Tracker dragTracker = new CardDragMath.Tracker();
     private boolean movingTouch = false;
 
     private float offsetX, offsetY, scale;
@@ -1950,6 +1953,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         int cardW = card.getWidth();
         int cardH = card.getHeight();
 
+        // 余量同时记到卡片上（换算成内容坐标）：连线端点与选中虚框按数据位置换算，
+        // 不带上这段余量就会「卡片在走、连线和虚框还钉在格上」
+        if (scale > 0f) card.setDragRest(restX / scale, restY / scale);
+        else card.clearDragRest();
+
         boolean visible;
         boolean wasVisible = card.isNeedDraw();
         if (cardW <= 0 || cardH <= 0) {
@@ -2257,8 +2265,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             out.setEmpty();
             return out;
         }
-        float cardX = cardPos.x * gridSize;
-        float cardY = cardPos.y * gridSize;
+        // 拖动中的卡还带着不足一格的余量：框选/选中虚框要按它的视觉位置算，否则虚框落后卡片半格
+        float restX = card.getDragRestX() * scale;
+        float restY = card.getDragRestY() * scale;
+        float cardX = cardPos.x * gridSize + restX;
+        float cardY = cardPos.y * gridSize + restY;
         float cardWidth = card.getWidth() * scale;
         float cardHeight = card.getHeight() * scale;
         out.set(cardX, cardY, cardX + cardWidth, cardY + cardHeight);
@@ -2418,8 +2429,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
                 lastX = x;
                 lastY = y;
-                realLastX = realX;
-                realLastY = realY;
+                dragTracker.start(realX, realY);
                 touchX = x;
                 touchY = y;
 
@@ -2518,8 +2528,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                             // 一次手势记一条：起点在真正开始拖动时取
                             if (dragStartPositions == null) dragStartPositions = captureSelectedPositions();
                             // 起步前已经走掉的那段 slop 不再补给卡片：拖动基准从这里重新算，卡片不跳
-                            realLastX = realX;
-                            realLastY = realY;
+                            dragTracker.start(realX, realY);
                         }
                         case TOUCH_PIN -> {
                             touchState = TouchState.TOUCH_DRAG_PIN;
@@ -2569,8 +2578,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     startY = lastY = event.getY(remainIndex);
                     touchX = lastX;
                     touchY = lastY;
-                    realStartX = realLastX = lastX - offsetX;
-                    realStartY = realLastY = lastY - offsetY;
+                    realStartX = lastX - offsetX;
+                    realStartY = lastY - offsetY;
+                    dragTracker.start(realStartX, realStartY);
                     movingTouch = false;
                     touchState = TouchState.TOUCH_DRAG_BACKGROUND;
                 }
@@ -2761,13 +2771,14 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 选中卡片按网格跟随指针：位移取整写进动作坐标，普通拖动与边缘滚动共用
     private void moveSelectedCardsByPointer(float x, float y) {
-        // 指尖在内容坐标里的位置（未乘缩放）
+        // 指尖在屏幕坐标里的位置：内容坐标 × 缩放 + 偏移，与卡片位置的坐标系一致。
+        // 换算交给 CardDragMath.Tracker：它按「屏幕格距 = 内容网格 × 缩放」折算整格与余量，
+        // 拿未缩放的内容网格折算会让卡片以 scale 倍速跟手（默认 0.75 → 慢四分之一，越拖越落后）
         float targetX = x - offsetX;
         float targetY = y - offsetY;
-        // 数据位置按整格推进：四舍五入到最近的格心，不足一格的余量留在 realLast 里，下一帧接着算。
-        // 用四舍五入而不是截断，松手时卡片只往回拉不到半格，落点就是视觉上最近的那一格
-        int dx = Math.round((targetX - realLastX) / gridSize);
-        int dy = Math.round((targetY - realLastY) / gridSize);
+        dragTracker.update(targetX, targetY, gridSize, scale);
+        int dx = dragTracker.getDx();
+        int dy = dragTracker.getDy();
         if (dx != 0 || dy != 0) {
             selectedCards.forEach(card -> {
                 Action action = card.getAction();
@@ -2776,15 +2787,17 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 if (dx != 0) pos.x += dx;
                 if (dy != 0) pos.y += dy;
             });
-            realLastX += dx * gridSize;
-            realLastY += dy * gridSize;
         }
 
-        // 视觉位置 = 整格位置 + 不足一格的余量（乘缩放换算到屏幕）：卡片贴着指尖连续走，
+        // 视觉位置 = 整格位置 + 不足一格的余量（屏幕像素）：卡片贴着指尖连续走，
         // 不再「等满一格才跳一次」；数据坐标仍是整格，撤销/落盘只看整格
-        dragRestX = (targetX - realLastX) * scale;
-        dragRestY = (targetY - realLastY) * scale;
-        selectedCards.forEach(card -> updateCardPos(card, dragRestX, dragRestY));
+        dragRestX = dragTracker.getRestX();
+        dragRestY = dragTracker.getRestY();
+        // 锁定的卡不参与位移：余量也不能叠上去，否则它会在格上左右微晃
+        selectedCards.forEach(card -> {
+            if (card == null || card.getAction() == null || card.getAction().isLocked()) return;
+            updateCardPos(card, dragRestX, dragRestY);
+        });
     }
 
     // 拖动结束时把不足一格的视觉余量归零：数据位置已经是整格，卡片落回格心

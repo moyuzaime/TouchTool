@@ -18,6 +18,7 @@
 4. 真机专属行为（真实传感器、厂商 ROM 差异、真实无障碍事件分发）默认在真机上验证；真机不在线时才说明待验证项。
 5. **改动完成自动装机（默认真机）**：构建（含单测）通过后，默认把 debug APK 装到在线真机并在真机上做操作验证——`adb devices` 里取非 `emulator-*` 的在线设备 serial，`adb -s <真机 serial> install -r app/build/outputs/apk/debug/app-debug.apk`。仅当真机不在线（或用户明确要求）时才回退模拟器：启动 `D:\AndroidDev\sdk\emulator\emulator.exe -avd touchtool`（已在运行则直接复用），等 `adb devices` 里出现 `emulator-*` 后安装，并说明回退原因。装完报告装到了哪个设备（型号/serial，多台在线时列出来）；真机安装被拒绝（未开 USB 安装、签名冲突等）时说明原因，不静默改走模拟器。安装前不用询问。
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
+7. **UI 文档同步**：新增或改动界面/交互组件（按钮、弹窗、选择组、多选浮层、悬浮窗等）时，必须同步更新 `docs/UI组件说明.md` 与对应截图；截图原图放 `docs/ui/images/src/`，在 `docs/ui/annotations.json` 登记红框编号后运行 `python tools/docs/annotate_ui.py`，并用 `--check` 校验。
 
 ## 注意事项
 
@@ -87,7 +88,7 @@
 
 - **针脚槽位坐标**：`PinView.getSlotPosInLayout` 用缓存的基准坐标（未乘缩放、相对卡片左上角），绘制时只做「基准 × 缩放 + 卡片位置」，不再沿父链逐层回溯。失效点只有 `PinView.onLayout`、`ActionCard.onLayout`、列表换行挂载（`ViewHolder.refresh`）、让位/落回的位移；给某一行 `setTranslationY/X` 之后必须调 `invalidateSlotCache()`，否则连线端点会停在该行的旧位置。`PinView.USE_SLOT_CACHE` 置 false 可回到旧路径。
 
-- **蓝图拖卡跟手**：卡片的数据位置只写整格（`action.pos`），视觉位置 = 整格 + `dragRestX/Y`（不足一格的余量 × 缩放），`moveSelectedCardsByPointer` 必须同时更新这两者，否则卡片就会「等满一格再跳一格」。`updateCardPos(card)` 在拖动中会带上该余量（`updateCardsPos` 的全量刷新不能把卡片抹回格心），松手由 `settleCardDragOffset` 归零并四舍五入落到最近格心。起拖门槛是系统触摸 slop 而不是一格；进入 `TOUCH_DRAG_CARD` 时把 `realLastX/Y` 重置到当前指针，避免起步补跳那段 slop。`getActionCard` 按子 View 反向顺序命中（子 View 顺序即 z 序），不要改回每次事件新建列表再按 `indexOfChild` 排序。
+- **蓝图拖卡跟手**：卡片的数据位置只写整格（`action.pos`），视觉位置 = 整格 + `dragRest`（不足一格的余量，屏幕像素），`moveSelectedCardsByPointer` 必须同时更新这两者，否则卡片就会「等满一格再跳一格」。整格位移与余量一律按**屏幕格距**（内容网格 × 缩放，`CardDragMath.Tracker.update(targetX, targetY, gridSize, scale)`）折算——拿未缩放的内容网格折算，卡片会以 scale 倍速跟手（默认缩放 0.75 就比指尖慢四分之一，即「卡片移动不跟手」：指尖早走出卡片外，松手也补不回来）。`updateCardPos(card, restX, restY)` 会把余量换算成内容坐标写进 `ActionCard.dragRest`，`PinView.getSlotPosInContent` 与 `getCardArea` 都叠上它，否则拖动时连线端点与选中虚框会钉在格上、和卡片分离。`updateCardPos(card)` 在拖动中会带上该余量（`updateCardsPos` 的全量刷新不能把卡片抹回格心），松手由 `settleCardDragOffset` 归零并四舍五入落到最近格心；锁定的卡既不写数据也不叠余量。起拖门槛是系统触摸 slop 而不是一格；进入 `TOUCH_DRAG_CARD` 时用 `dragTracker.start` 把上次落格位置重置到当前指针，避免起步补跳那段 slop。`getActionCard` 按子 View 反向顺序命中（子 View 顺序即 z 序），不要改回每次事件新建列表再按 `indexOfChild` 排序。
 
 - **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
 
