@@ -26,6 +26,7 @@ import java.util.Objects;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.logic.ScriptAction;
 import top.bogey.touch_tool.bean.action.number.MathExpressionAction;
 import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
 import top.bogey.touch_tool.bean.action.variable.GetOrSetVariableAction;
@@ -58,6 +59,7 @@ import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByCu
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByVariableDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_edit_text.SelectEditTextDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_icon.SelectIconDialog;
+import top.bogey.touch_tool.ui.blueprint.selecter.select_script.ScriptEditDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
@@ -154,6 +156,12 @@ public class PinWidgetString extends PinWidget<PinString> {
 
         binding.editText.setCustomSelectionActionModeCallback(callback);
         binding.editText.setCustomInsertionActionModeCallback(callback);
+
+        // 脚本卡的脚本文本：卡内保留快速编辑，右侧按钮打开等宽编辑器和只读试运行
+        if (card.getAction() instanceof ScriptAction action && pinView.getPin() == action.getScriptPin()) {
+            initScript();
+            return;
+        }
 
         switch (pinBase.getSubType()) {
             case URL -> {
@@ -371,6 +379,30 @@ public class PinWidgetString extends PinWidget<PinString> {
     @Override
     protected void initCustom() {
 
+    }
+
+    // 脚本文本：卡内多行快速编辑 + 「编辑脚本」全屏编辑器（等宽、示例、只读试运行）
+    private void initScript() {
+        binding.editText.setEnabled(true);
+        binding.editText.setText(pinBase.getValue());
+        binding.editText.setSingleLine(false);
+        binding.editText.setMaxLines(10);
+        binding.editText.setInputType(binding.editText.getInputType() | EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE);
+        binding.editText.addTextChangedListener(new TextChangedListener() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                pinBase.setValue(s.toString());
+                pinView.getPin().notifyValueUpdated(card.getTask());
+            }
+        });
+
+        binding.pickButton.setVisibility(VISIBLE);
+        binding.pickButton.setIconResource(R.drawable.icon_edit);
+        binding.pickButton.setOnClickListener(v -> {
+            pinView.beginValueEdit();
+            new ScriptEditDialog(getContext(), pinBase.getValue(), text -> binding.editText.setText(text))
+                    .show(pinView::commitValueEdit);
+        });
     }
 
     private String getRingtoneName(String path) {

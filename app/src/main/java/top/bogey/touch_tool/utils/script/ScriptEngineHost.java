@@ -12,7 +12,8 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 // 脚本引擎宿主（C2）：每次执行独立 Context；指令计数 + 截止时间 + 停止标志三重中断；
-// ClassShutter 只放行脚本 API 包、java.lang 包装类型与 gson；安全标准对象去掉 Packages/getClass/反射
+// ClassShutter 只放行脚本 API 包、java.lang 包装类型与 gson；安全标准对象去掉 Packages/getClass/反射。
+// Rhino 走解释模式（-1）：Android/ART 不能加载 Rhino 生成的 JVM 字节码，优化级别 0 及以上会在真机失败
 public class ScriptEngineHost {
     // 单次执行的指令阈值：死循环在这个粒度被 observeInstructionCount 拦下
     private final static int INSTRUCTION_LIMIT = 10_000;
@@ -28,6 +29,10 @@ public class ScriptEngineHost {
         protected Context makeContext() {
             Context context = super.makeContext();
             context.setInstructionObserverThreshold(INSTRUCTION_LIMIT);
+            // -1 = 解释执行；Android 上 Rhino 无法 defineClass 生成的 JVM 字节码
+            context.setOptimizationLevel(-1);
+            // ES6：支持 let/const、箭头函数、模板字符串等常用语法
+            context.setLanguageVersion(Context.VERSION_ES6);
             return context;
         }
 
@@ -77,9 +82,18 @@ public class ScriptEngineHost {
     private ScriptEngineHost() {
     }
 
-    // 执行脚本：bindings 注入作用域；timeoutMs<=0 不限制时间（指令计数仍生效）；stopped 可空
+    // 执行脚本（程序模式）：返回最后一条表达式的值；bindings 注入作用域；timeoutMs<=0 不限制时间，stopped 可空
     public static Result execute(String script, Map<String, Object> bindings, long timeoutMs, BooleanSupplier stopped) {
-        if (script == null || script.isEmpty()) return new Result(null, "脚本为空");
+        return run(script, bindings, timeoutMs, stopped, false);
+    }
+
+    // 执行脚本（函数体模式）：脚本可直接 return，返回值作为结果；适合卡片里「脚本产出结果」的用法
+    public static Result executeFunction(String script, Map<String, Object> bindings, long timeoutMs, BooleanSupplier stopped) {
+        return run(script, bindings, timeoutMs, stopped, true);
+    }
+
+    private static Result run(String script, Map<String, Object> bindings, long timeoutMs, BooleanSupplier stopped, boolean functionBody) {
+        if (script == null || script.trim().isEmpty()) return new Result(null, "脚本为空");
 
         Context context = FACTORY.enterContext();
         try {
@@ -93,7 +107,9 @@ public class ScriptEngineHost {
                 ScriptableObject.putProperty(scope, entry.getKey(), value);
             }
 
-            Object result = context.evaluateString(scope, script, "script", 1, null);
+            // 函数体模式包一层 IIFE：顶层 return 变成合法返回，行号不额外偏移（包装前缀与首行同一行）
+            String source = functionBody ? "(function(){" + script + "\n})()" : script;
+            Object result = context.evaluateString(scope, source, "script", 1, null);
             return new Result(Context.toString(result), null);
         } catch (RhinoException e) {
             // 脚本语法/运行错误：message 是脚本侧错误，不回显宿主凭据

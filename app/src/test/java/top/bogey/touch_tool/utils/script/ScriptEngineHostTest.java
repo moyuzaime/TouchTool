@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.utils.script;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -28,6 +29,45 @@ public class ScriptEngineHostTest {
         ScriptEngineHost.Result result = ScriptEngineHost.execute("api.greet('world');", Map.of("api", new TestApi()), 3000, null);
         assertTrue(result.error, result.success());
         assertTrue(result.value.contains("hello world"));
+    }
+
+    // 函数体模式：脚本顶层可以直接 return，返回值即结果
+    @Test
+    public void functionBodySupportsReturn() {
+        ScriptEngineHost.Result result = ScriptEngineHost.executeFunction("var a = 20; return a + 22;", Map.of(), 3000, null);
+        assertTrue(result.error, result.success());
+        assertEquals("42", result.value);
+    }
+
+    // 函数体模式：没有 return 时结果为 undefined（卡片显示为无返回值）
+    @Test
+    public void functionBodyWithoutReturnIsUndefined() {
+        ScriptEngineHost.Result result = ScriptEngineHost.executeFunction("var a = 1;", Map.of(), 3000, null);
+        assertTrue(result.error, result.success());
+        assertEquals("undefined", result.value);
+    }
+
+    // ES6 常用语法：let/const、箭头函数、模板字符串
+    @Test
+    public void es6SyntaxIsSupported() {
+        String script = "const list = [1, 2, 3]; let sum = list.map(x => x * 2).reduce((a, b) => a + b, 0); return `${sum}`;";
+        ScriptEngineHost.Result result = ScriptEngineHost.executeFunction(script, Map.of(), 3000, null);
+        assertTrue(result.error, result.success());
+        assertEquals("12", result.value);
+    }
+
+    // 函数体模式同样受沙箱限制：反射 / 文件 / 进程都不可达
+    @Test
+    public void functionBodyKeepsSandbox() {
+        String[] attempts = {
+                "return new java.io.File('/etc/passwd');",
+                "return java.lang.Runtime.getRuntime().exec('ls');",
+                "return this.getClass();",
+        };
+        for (String attempt : attempts) {
+            ScriptEngineHost.Result result = ScriptEngineHost.executeFunction(attempt, Map.of(), 3000, null);
+            assertFalse("应被拒的脚本：" + attempt + " → " + result.value, result.success());
+        }
     }
 
     // 死循环在指令阈值触发中断

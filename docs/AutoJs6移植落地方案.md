@@ -136,7 +136,7 @@
 | # | 条目 | 原优先级 | 状态 | 落点 / 缺口 | 验证 |
 |---|---|---|---|---|---|
 | C1 | 契约一致性测试 | P2 | 已落地 | `ActionContractTest`（构造器/类型注册/分组唯一）+ 真机 `ActionInfoContractTest`（G13） | JVM 4 项 / 真机 2 项已验 |
-| C2 | Rhino 脚本卡 | P3 | 已落地 | `utils/script/ScriptEngineHost`（指令/时间/停止三上限 + 白名单）、`script/api/ScriptApi`、`logic/ScriptAction` | JVM 8 项 / 待真机 |
+| C2 | Rhino 脚本卡 | P3 | 已落地 | `utils/script/ScriptEngineHost`（解释模式 + ES6 + 指令/时间/停止三上限 + 白名单）、`script/api/ScriptApi`、`logic/ScriptAction`、`ui/blueprint/selecter/select_script/ScriptEditDialog`（全屏编辑器 + 只读试运行）；对照分析见 `docs/AutoJs6脚本执行能力移植与JS卡片设计.md` | JVM 12 项 / 真机编辑器试运行通过（任务连线待验） |
 | C3 | 宿主能力限额 | P2 | 已落地 | `McpEndpoint`（并发 4 / 120 次每分 / 1MB / 错误码） | JVM 9 项 |
 | C4 | OCR 参数面 | P2 | 已落地 | `OcrModelConfig`（det/boxScore/unclip）、`OcrParamsDialog`；独立配置页决定不做（§6-12） | 待真机 |
 | C5 | STT 语音识别 | P3 | 已落地 | `system/SpeechRecognizeAction`（平台 SpeechRecognizer + RECORD_AUDIO 运行时权限） | 待真机 |
@@ -283,7 +283,7 @@
 | 生态入口 | B14 桌面创建/点击运行/删除失效/改名同步；B12 Tasker 各版本插件列表与触发 |
 | MCP | Claude Desktop 列出并调用工具、限流与并发表现；G11 带 waitMs/resultVariable 的调用拿到变量 |
 | 数据 | C8 `.ttp` 跨设备导入、错口令不崩溃；G1 补强后 10MB 响应落盘完整 |
-| 脚本 | C2 简单脚本读变量/发 HTTP/写日志；死循环超时中止且任务线程恢复；APK 增量 ≤1.5MB |
+| 脚本 | C2 简单脚本读变量/发 HTTP/写日志；死循环超时中止且任务线程恢复；编辑器插入示例后试运行返回 1/日志正确；任务停止时不写结果；APK 增量 ≤1.5MB |
 | 语音 | C5 授权后识别短句、未授权/无网络/超时走失败分支、连续两次调用无残留监听 |
 | 调度 | C7 现有时间/日出日落/自动备份/延迟删除不回归；cron 到点执行并重排；重启后恢复、错过只补一次；dumpsys alarm 耗电 |
 | 主题 | C11 换壁纸后主题色跟随、关闭后不跟随；时段切换与手动夜间设置不打架；取色主线程开销 |
@@ -293,7 +293,7 @@
 - **MCP 无鉴权**：`/mcp` 只要能访问到端口即可调用手动任务，只适用于本机/内网；不要暴露到公网。
 - **Tasker 接收器导出**：任何应用都能发 `FIRE_SETTING` 触发用户配置过的手动任务；不接受来自不可信应用的任务配置。
 - **加密任务包**：混淆级（PBKDF2 + AES-GCM），防随手改，不防有意破解。
-- **脚本沙箱（C2）**：已落地为白名单沙箱（指令/时间/停止三上限 + `ClassShutter` 白名单 + 安全标准对象），单测覆盖八类逃逸；后续动白名单/API 需重新评审，错误信息不回显宿主凭据。
+- **脚本沙箱（C2）**：白名单沙箱固定解释模式（ART 不能加载 Rhino 生成的 JVM 字节码）+ ES6，指令/时间/停止三上限 + `ClassShutter` 白名单 + 安全标准对象，JVM 12 项覆盖程序/函数体两种模式的逃逸；试运行用只读 API（拒绝写变量/执行任务/POST），`api.sleep` 避开 `Object.wait` 解析；后续动白名单/API 需重新评审，错误信息不回显宿主凭据。
 
 ---
 
@@ -330,7 +330,7 @@
 | B14 | `external/shortcut/{ShortcutManager,ShortcutActivity}.java` | `utils/ShortcutUtil`、`ui/shortcut/*` |
 | B15 | `core/pref/keys/*`、`core/pref/{SettingsRegistry,SettingsJson}.kt` | `bean/save/setting/{SettingKeys,SettingSaver}` |
 | C1 | 自查（无直接来源） | `app/src/test/.../ActionContractTest` |
-| C2 | Rhino 用法（`runtime/api/modules/script/`） | `utils/script/ScriptEngineHost`、`script/api/ScriptApi`、`logic/ScriptAction` |
+| C2 | `rhino/AndroidContextFactory.kt`、`engine/RhinoJavaScriptEngine.kt`（解释模式/指令观察/ES6） | `utils/script/ScriptEngineHost`、`script/api/ScriptApi`、`logic/ScriptAction`、`select_script/ScriptEditDialog` |
 | C4 | OCR 参数（`core/ocr/`） | `bean/save/model/OcrModelConfig`、`OcrParamsDialog` |
 | C5 | `plugin-api/stt-api/`（仅参考接口形态） | `system/SpeechRecognizeAction`（平台 SpeechRecognizer） |
 | C6 | `runtime/ScriptExecution.kt` 生命周期抽象 | `service/TaskExecutionRegistry`、`ITaskExeObserver` |

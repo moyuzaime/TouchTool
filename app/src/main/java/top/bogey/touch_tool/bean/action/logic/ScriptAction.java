@@ -3,8 +3,6 @@ package top.bogey.touch_tool.bean.action.logic;
 import com.google.gson.JsonObject;
 
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -18,11 +16,10 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.script.api.ScriptApi;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.script.ScriptEngineHost;
 
 // 脚本卡（C2）：Rhino 沙箱执行 JavaScript，指令计数 + 截止时间 + 停止标志三重上限；
-// 脚本不上主线程，运行在后台线程，结果/错误写输出针脚，失败走「未达成」
+// 脚本在任务线程同步执行（动作本来就不在主线程），用 return 产出结果，失败走「未达成」
 public class ScriptAction extends ExecuteAction implements SyncAction {
     private final transient Pin scriptPin = new Pin(new PinString(), R.string.script_action_script);
     private final transient Pin timeoutPin = new Pin(new PinInteger(3), R.string.script_action_timeout, false, false, true);
@@ -48,26 +45,19 @@ public class ScriptAction extends ExecuteAction implements SyncAction {
         long timeoutMs = Math.max(timeout.intValue(), 1) * 1000L;
         long deadline = System.currentTimeMillis() + timeoutMs;
 
-        AtomicReference<ScriptEngineHost.Result> resultRef = new AtomicReference<>();
-        AtomicBoolean pause = new AtomicBoolean(true);
-        // 后台线程执行：脚本（含死循环）只受指令计数与截止时间约束，不阻塞主线程
-        ThreadUtil.execute(() -> {
-            try {
-                ScriptApi api = new ScriptApi(runnable, deadline, runnable::isCurrentInterrupt);
-                resultRef.set(ScriptEngineHost.execute(script.getValue(), Map.of("api", api), timeoutMs, runnable::isCurrentInterrupt));
-            } catch (Throwable e) {
-                resultRef.set(new ScriptEngineHost.Result(null, String.valueOf(e)));
-            } finally {
-                pause.set(false);
-                runnable.resume();
-            }
-        });
-        if (pause.get()) runnable.await();
+        // 同步执行：任务线程本来就不是主线程，Rhino 的解释器 + 指令观察器足以响应超时与停止，
+        // 不再另起线程等待，避免「脚本已结束、任务线程才进入暂停」的竞态
+        ScriptEngineHost.Result result;
+        try {
+            ScriptApi api = new ScriptApi(runnable, deadline, runnable::isCurrentInterrupt);
+            result = ScriptEngineHost.executeFunction(script.getValue(), Map.of("api", api), timeoutMs, runnable::isCurrentInterrupt);
+        } catch (Throwable e) {
+            result = new ScriptEngineHost.Result(null, String.valueOf(e));
+        }
 
         // 任务被停止直接返回：不写结果针脚
         if (runnable.isCurrentInterrupt()) return;
 
-        ScriptEngineHost.Result result = resultRef.get();
         if (result == null) {
             resultPin.getValue(PinString.class).setValue("");
             errorPin.getValue(PinString.class).setValue("脚本执行结果为空");
@@ -84,6 +74,11 @@ public class ScriptAction extends ExecuteAction implements SyncAction {
             runnable.addLog(MainApplication.getInstance().getString(R.string.script_action_error, result.error));
             executeNext(runnable, elsePin);
         }
+    }
+
+    // 供卡片控件识别脚本针脚并打开专用编辑器
+    public Pin getScriptPin() {
+        return scriptPin;
     }
 
     @Override

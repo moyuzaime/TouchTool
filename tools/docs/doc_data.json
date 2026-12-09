@@ -718,6 +718,19 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（新增 `AppListAccessPolicyTest` 4 条）；真机 Redmi K70（HyperOS V816）验证：新装包默认拒绝时 `resetApps: 1`、检测 `第三方=0 启动器=57 → false`，设为始终允许后 `resetApps: 418`、`第三方=343 启动器=58 → true`，行显示「已授予」，自检显示 5 项缺 4 项。",
    "device": "低版本（API < 30）设备与 MIUI 部分裁剪场景尚未真机回归；检测限制已写入设置行文案与方案文档。"
+  },
+  {
+   "id": "174",
+   "title": "脚本卡执行语义与编辑体验补强（解释模式 + return + 试运行）",
+   "points": [
+    "- 位置：`utils/script/ScriptEngineHost.java`、`bean/action/logic/ScriptAction.java`、`script/api/ScriptApi.java`、新增 `ui/blueprint/selecter/select_script/ScriptEditDialog.java` 与 `res/layout/dialog_script_edit.xml`、`ui/blueprint/pin_widget/PinWidgetString.java`、`res/values/task_strings.xml`、`docs/AutoJs6脚本执行能力移植与JS卡片设计.md`。",
+    "- 引擎：Context 显式 `setOptimizationLevel(-1)`（ART 不能加载 Rhino 生成的 JVM 字节码）并设 `VERSION_ES6`；新增 `executeFunction` 用 IIFE 包一层，脚本顶层可直接 `return`，行号不偏移。",
+    "- 线程：脚本改为在任务线程同步执行，去掉「另起线程 + await/resume」的写法，避免脚本已结束、任务线程才进入暂停的竞态。",
+    "- API：`api.wait` 改名为 `api.sleep`——Rhino 会把 `wait` 解析到 `Object.wait(long)` 并抛 `IllegalMonitorStateException`；HTTP 超时取卡片剩余时间，调用后再 `checkStop()`；试运行用只读 API（拒绝写变量、执行任务、POST）。",
+    "- 编辑：脚本文本旁新增铅笔按钮，打开全屏等宽编辑器；支持插入示例、5 秒只读试运行、结果面板（返回值/错误/耗时/日志）；字符串资源里的双引号必须写成 `\\\"`，否则 aapt 会吞掉引号导致示例变成未定义变量。"
+   ],
+   "verify": "`gradlew.bat :app:testDebugUnitTest` 通过（`ScriptEngineHostTest` 12 项、全量 283 项以上）；`:app:assembleDebug` 通过。真机 Redmi K70（23113RKC6C / Android 17）安装 debug 包：脚本卡编辑器中「插入示例 → 试运行」返回 `1`、耗时 `37 ms`、日志 `当前值：0`；引号未转义时正确报 `ReferenceError: \"计数\" is not defined`。",
+   "device": "真机已验证编辑器与只读试运行；「手动执行 → 脚本卡 → 输出针脚」的完整任务连线尚未在真机跑通，建议验收时手动连一张卡观察返回值/错误输出与停止行为。"
   }
  ]
 }

@@ -1049,6 +1049,18 @@
     <string name="script_action_result">返回值</string>
     <string name="script_action_error_pin">错误输出</string>
     <string name="script_action_error">脚本执行失败：%1$s</string>
+    <string name="script_edit_title">编辑脚本</string>
+    <string name="script_edit_hint">Rhino 沙箱 · ES6 · 用 return 返回结果</string>
+    <string name="script_edit_sample">插入示例</string>
+    <string name="script_edit_test">试运行</string>
+    <string name="script_edit_testing">运行中…</string>
+    <string name="script_edit_test_hint">试运行最多 5 秒；只读沙箱：不能写变量、执行任务或发 POST</string>
+    <string name="script_edit_result">返回值：%1$s</string>
+    <string name="script_edit_no_result">无返回值（脚本没有 return）</string>
+    <string name="script_edit_error">错误：%1$s</string>
+    <string name="script_edit_logs">日志：</string>
+    <string name="script_edit_elapsed">耗时 %1$d ms</string>
+    <string name="script_edit_sample_code">// 读取全局变量「计数」，加一后返回\nconst n = Number(api.getVariable(\"计数\") || \"0\");\napi.log(`当前值：${n}`);\nreturn String(n + 1);</string>
 
     <!-- 语音识别（C5） -->
     <string name="speech_recognize_action">语音识别</string>

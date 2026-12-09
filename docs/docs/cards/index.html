@@ -683,16 +683,18 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/logic/ScriptAction.java" target="_blank" rel="noopener noreferrer">ScriptAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/SCRIPT.png" alt="SCRIPT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：执行一段 Rhino JavaScript。每次执行使用独立沙箱上下文，脚本通过注入的 <code>api</code> 对象访问变量、任务、日志、HTTP 与只读节点查询；同时受「指令数上限（1 万条）+ 超时 + 任务停止」三重约束，超时、指令超限或脚本抛错时走「未达成」并写入「错误输出」；任务被停止时直接返回，不写结果针脚也不走「未达成」。沙箱只放行脚本 API 白名单（java.lang 包装类型与 gson），反射、文件、进程与原生网络入口均被禁止。</li>
+<li><strong>用途</strong>：执行一段 Rhino JavaScript（解释模式 + ES6）。每次执行使用独立沙箱上下文，脚本通过注入的 <code>api</code> 对象访问变量、任务、日志、HTTP 与只读节点查询；同时受「指令数上限（1 万条）+ 超时 + 任务停止」三重约束，超时、指令超限或脚本抛错时走「未达成」并写入「错误输出」；任务被停止时直接返回，不写结果针脚也不走「未达成」。沙箱只放行脚本 API 白名单（java.lang 包装类型与 gson），反射、文件、进程与原生网络入口均被禁止。</li>
+<li><strong>编辑方式</strong>：卡内可直接改脚本文本（最多 10 行）；点脚本文本旁的铅笔按钮打开全屏编辑器（等宽字体、插入示例、试运行、错误面板）。</li>
+<li><strong>试运行</strong>：最多 5 秒，使用只读沙箱——不能写变量、执行任务或发 POST；结果显示返回值、耗时与日志，适合先验证语法和 <code>api</code> 调用。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：收到后执行脚本。</li>
 <li>执行（输出，执行）：脚本执行成功时继续。</li>
 <li>未达成（输出，执行）：超时、指令超限或脚本抛错时继续；任务被停止时不执行。</li>
-<li>脚本文本（输入，文本）：JavaScript 源码，<code>api</code> 为注入对象：<code>api.log(text)</code>、<code>api.getVariable(key)</code>、<code>api.setVariable(key,value)</code>、<code>api.runTask(key)</code>、<code>api.httpGet(url)</code>、<code>api.httpPost(url,body)</code>、<code>api.queryNodesByText(pattern,limit)</code>、<code>api.queryNodesById(pattern,limit)</code>、<code>api.wait(millis)</code>。</li>
-<li>超时（秒）（输入，整数，隐藏）：最长执行秒数，默认 3。</li>
-<li>返回值（输出，文本）：脚本 <code>return</code> 值的字符串形式。</li>
+<li>脚本文本（输入，文本）：JavaScript 源码，<code>api</code> 为注入对象：<code>api.log(text)</code>、<code>api.getVariable(key)</code>、<code>api.setVariable(key,value)</code>、<code>api.runTask(key)</code>、<code>api.httpGet(url)</code>、<code>api.httpPost(url,body)</code>、<code>api.queryNodesByText(pattern,limit)</code>、<code>api.queryNodesById(pattern,limit)</code>、<code>api.sleep(millis)</code>。</li>
+<li>超时（秒）（输入，整数，隐藏）：最长执行秒数，默认 3；脚本内 HTTP 的等待不会超过这个剩余时间。</li>
+<li>返回值（输出，文本）：脚本 <code>return</code> 值的字符串形式；没有 <code>return</code> 时为空。</li>
 <li>错误输出（输出，文本）：异常信息或超时/停止原因。</li>
-<li><strong>示例</strong>：<code>var n = Number(api.getVariable("计数") || "0"); return String(n + 1);</code> 读取计数并加一；长循环里用 <code>api.wait(500)</code> 让脚本能响应任务停止。</li>
+<li><strong>示例</strong>：</li>
 </ul>
 <h3 id="card-INPUT_CONFIG" style="margin-top:2rem;">配置面板（<code>ActionType.INPUT_CONFIG</code>）</h3>
 <ul>

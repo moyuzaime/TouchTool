@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
@@ -26,16 +27,30 @@ import top.bogey.touch_tool.utils.tree.NodeFilters;
 import top.bogey.touch_tool.utils.tree.NodeSearchUtil;
 
 // 脚本 API（C2 白名单内的宿主能力）：读写变量、执行任务、日志、HTTP、只读节点查询、可中断等待。
-// 所有方法只暴露基础类型，脚本侧拿不到 TaskRunnable 等宿主对象；等待与执行都受截止时间约束
+// 所有方法只暴露基础类型，脚本侧拿不到 TaskRunnable 等宿主对象；等待与执行都受截止时间约束。
+// 试运行用只读模式：日志进回调、不允许写变量/执行任务/POST，避免编辑期产生副作用
 public class ScriptApi {
     private final TaskRunnable runnable;
     private final long deadline;
     private final BooleanSupplier stopped;
+    private final Consumer<String> logger;
+    private final boolean readOnly;
 
     public ScriptApi(TaskRunnable runnable, long deadline, BooleanSupplier stopped) {
+        this(runnable, deadline, stopped, null, false);
+    }
+
+    public ScriptApi(TaskRunnable runnable, long deadline, BooleanSupplier stopped, Consumer<String> logger, boolean readOnly) {
         this.runnable = runnable;
         this.deadline = deadline;
         this.stopped = stopped;
+        this.logger = logger;
+        this.readOnly = readOnly;
+    }
+
+    // 编辑器「试运行」用：无任务运行时、只读、日志走回调
+    public static ScriptApi preview(long timeoutMs, Consumer<String> logger) {
+        return new ScriptApi(null, System.currentTimeMillis() + Math.max(timeoutMs, 1), null, logger, true);
     }
 
     // 中止检查：超时或被停止时抛 Error，由 ScriptEngineHost 转成错误结果
@@ -44,8 +59,9 @@ public class ScriptApi {
         if (deadline > 0 && System.currentTimeMillis() > deadline) throw new Error("脚本执行超时");
     }
 
-    // 可中断等待：受同一截止时间约束，50ms 粒度响应停止
-    public void wait(int millis) {
+    // 可中断等待：受同一截止时间约束，50ms 粒度响应停止。
+    // 方法名不能用 wait：Rhino 会把它解析到 Object.wait(long) 而抛 IllegalMonitorStateException
+    public void sleep(int millis) {
         long target = System.currentTimeMillis() + Math.max(millis, 0);
         while (true) {
             checkStop();
@@ -60,10 +76,11 @@ public class ScriptApi {
         }
     }
 
-    // 写日志：空 runnable（JVM 场景）时忽略
+    // 写日志：优先给试运行回调；正式运行时写任务日志；JVM 场景两者都没有时忽略
     public void log(String text) {
-        if (runnable == null || text == null) return;
-        runnable.addLog(text);
+        if (text == null) return;
+        if (logger != null) logger.accept(text);
+        else if (runnable != null) runnable.addLog(text);
     }
 
     // 读全局变量：按 id 或名字找，返回字符串形式；找不到返回 null
@@ -75,6 +92,10 @@ public class ScriptApi {
 
     // 写全局变量：按 id 或名字找，值按变量类型转换；找不到返回 false
     public boolean setVariable(String key, String value) {
+        if (readOnly) {
+            log("试运行只读：不允许写变量");
+            return false;
+        }
         Variable variable = findVariable(key);
         if (variable == null || value == null) return false;
         PinObject pinValue = variable.getValue();
@@ -96,6 +117,10 @@ public class ScriptApi {
 
     // 执行任务：按 id 或标题找手动执行入口，主线程启动；返回是否已启动
     public boolean runTask(String key) {
+        if (readOnly) {
+            log("试运行只读：不允许执行任务");
+            return false;
+        }
         Task task = findManualTask(key);
         if (task == null) return false;
         ManualStartAction startAction = null;
@@ -155,11 +180,26 @@ public class ScriptApi {
 
     private String http(String method, String url, String body) {
         checkStop();
+        if (readOnly && "POST".equals(method)) {
+            log("试运行只读：不允许 POST");
+            return null;
+        }
         if (url == null || url.isEmpty()) {
             log("脚本 HTTP 失败：地址为空");
             return null;
         }
-        HttpUtil.HttpResponse response = HttpUtil.request(method, url, body, null, 30, false, true, null);
+        // 网络超时不能超过卡片剩余时间，否则脚本会等满宿主默认的 30 秒
+        int timeoutSec = 30;
+        if (deadline > 0) {
+            long remainMs = deadline - System.currentTimeMillis();
+            if (remainMs <= 0) {
+                log("脚本 HTTP 失败：执行已超时");
+                return null;
+            }
+            timeoutSec = (int) Math.max(1, Math.min(30, remainMs / 1000));
+        }
+        HttpUtil.HttpResponse response = HttpUtil.request(method, url, body, null, timeoutSec, false, true, null);
+        checkStop();
         if (response == null || response.error != null) {
             log("脚本 HTTP 失败：" + (response == null ? "无响应" : response.error));
             return null;
