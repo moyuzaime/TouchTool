@@ -6,15 +6,15 @@
 
 - 技术栈：Android / Java、ViewBinding、Material3、RecyclerView + ItemTouchHelper、data-binding 布局。
 - 构建：`gradlew.bat :app:assembleDebug`。本机需先设置 `JAVA_HOME`（本机实际路径 `C:\Program Files\Android\Android Studio\jbr`）。
-- 提交信息风格：`feat(scope): 中文标题` + 中文正文要点；默认**不推送**。
+- 提交信息风格：`feat(scope): 中文标题` + 中文正文要点；默认推送到 `fork` 的 `test` 分支（`git push fork HEAD:test`），除非另有说明。
 - 功能与改动清单见 `CHANGES.zh.md`。
-- 远端：`origin` = 上游 `https://github.com/mr-bogey/TouchTool`，`fork` = 本项目 `https://github.com/moyuzaime/TouchTool`；取上游改动用 `git fetch origin`，推送只推 `fork`。
+- 远端：`origin` = 上游 `https://github.com/mr-bogey/TouchTool`，`fork` = 本项目 `https://github.com/moyuzaime/TouchTool`；取上游改动用 `git fetch origin`，推送只推 `fork`，默认推 `test` 分支。
 
 ## 约定
 
 1. **不要改动共享基类来做单项功能**：功能相近但归属不同的代码，宁可复制过来，也不要让两者互相继承。
 2. 保持项目既有写法与风格，代码方法加简短中文注释。
-3. 提交保持未推送状态，除非明确要求推送。
+3. 提交默认推送到 `fork` 的 `test` 分支（`git push fork HEAD:test`），除非明确说明推其它分支或暂不推送；`origin` 只用于取上游改动。
 4. 真机专属行为（真实传感器、厂商 ROM 差异、真实无障碍事件分发）默认在真机上验证；真机不在线时才说明待验证项。
 5. **改动完成自动装机（默认真机）**：构建（含单测）通过后，默认把 debug APK 装到在线真机并在真机上做操作验证——`adb devices` 里取非 `emulator-*` 的在线设备 serial，`adb -s <真机 serial> install -r app/build/outputs/apk/debug/app-debug.apk`。仅当真机不在线（或用户明确要求）时才回退模拟器：启动 `D:\AndroidDev\sdk\emulator\emulator.exe -avd touchtool`（已在运行则直接复用），等 `adb devices` 里出现 `emulator-*` 后安装，并说明回退原因。装完报告装到了哪个设备（型号/serial，多台在线时列出来）；真机安装被拒绝（未开 USB 安装、签名冲突等）时说明原因，不静默改走模拟器。安装前不用询问。
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
