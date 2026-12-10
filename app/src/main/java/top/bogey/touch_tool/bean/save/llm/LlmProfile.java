@@ -146,7 +146,7 @@ public class LlmProfile {
         LlmProvider provider = getProvider();
         String providerName = provider.getDisplayName(context);
         String modelName = model == null || model.isEmpty() ? context.getString(R.string.llm_config_no_model) : model;
-        String keyState = hasApiKey()
+        String keyState = hasStoredApiKey()
                 ? context.getString(R.string.llm_config_key_configured)
                 : context.getString(R.string.llm_config_key_unconfigured);
         return context.getString(R.string.llm_config_summary, providerName, modelName, keyState);

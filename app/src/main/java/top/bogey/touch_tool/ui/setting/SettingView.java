@@ -25,6 +25,7 @@ import android.view.MenuItem;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.PopupWindow;
@@ -62,6 +63,8 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogLogBinding;
 import top.bogey.touch_tool.databinding.PopupSettingMenuBinding;
 import top.bogey.touch_tool.databinding.ViewSettingBinding;
+import top.bogey.touch_tool.databinding.ViewSettingPermissionBlockBinding;
+import top.bogey.touch_tool.databinding.ViewSettingTaskBlockBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.display.DisplayCapability;
@@ -92,6 +95,19 @@ public class SettingView extends Fragment {
     private static final String SYSTEM_OPTION_POINTER_LOCATION = "pointer_location";
 
     private ViewSettingBinding binding;
+
+    // 权限设置 / 任务设置两组是惰性区块：首帧只 inflate 上半页，这两组在首帧画完后补上
+    private ViewSettingPermissionBlockBinding permissionBlock;
+    private ViewSettingTaskBlockBinding taskBlock;
+
+    // 权限自检缓存：设置页每次显示都要读，而检测要枚举两遍已安装应用（本机 341 个三方包），
+    // 一律放后台算并缓存 30 秒，onCreateView 与 onResume 的重复调用合并成一次
+    private static final long PERMISSION_CACHE_MS = 30_000L;
+    private static volatile PermissionCheckResult permissionCache;
+    private static volatile long permissionCacheAt;
+    private boolean permissionChecking;
+    // LLM 摘要缓存：只在配置对话框打开/保存后失效，进页面时不必为一行字解一次 Keystore
+    private String llmSummary;
 
     private final MenuProvider menuProvider = new MenuProvider() {
 
@@ -292,9 +308,17 @@ public class SettingView extends Fragment {
     }
 
     @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        // 视图销毁时丢掉惰性区块的绑定：旋转/重建后会走一遍全新的 onCreateView
+        permissionBlock = null;
+        taskBlock = null;
+    }
+
+    @Override
     public void onResume() {
         // 从系统设置返回后同步文件访问权限开关
-        binding.fileAccessSwitch.setChecked(top.bogey.touch_tool.utils.AppUtil.hasAllFilesAccess());
+        if (permissionBlock != null) permissionBlock.fileAccessSwitch.setChecked(top.bogey.touch_tool.utils.AppUtil.hasAllFilesAccess());
         super.onResume();
         // 从系统设置返回后刷新服务状态、角标权限与忽略电量
         if (binding == null || !isAdded()) return;
@@ -427,235 +451,21 @@ public class SettingView extends Fragment {
                             }
                         }
                         if (flag) AppUtil.deleteFile(activity.getCacheDir());
-                        binding.cleanCacheButton.setDescription(getString(R.string.app_setting_clean_cache_desc, AppUtil.getCacheDirsSizeString(activity)));
+                        refreshCacheSizeAsync();
                     })
                     .setNegativeButton(R.string.cancel, null)
                     .setMultiChoiceItems(names, isChecked, (dialog, which, checked) -> isChecked[which] = checked)
                     .show();
         });
-        binding.cleanCacheButton.setDescription(getString(R.string.app_setting_clean_cache_desc, AppUtil.getCacheDirsSizeString(activity)));
+        refreshCacheSizeAsync();
 
         // 系统辅助：开发者选项里的点按反馈与指针位置
         initDeveloperSettings();
 
         // 权限自检：手动触发一次必要权限检测，缺失项在弹窗里可逐项跳系统设置
-        binding.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
-        binding.compatibilityCheckSetting.setOnClickListener(v -> CompatibilityCheckDialog.show(activity));
-        binding.appListPermissionSetting.setOnClickListener(v -> showAppListPermission(activity));
-        refreshPermissionCheck();
-
-        // 超级用户
-        binding.superUserSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (isChecked) {
-                View view = group.findViewById(checkedId);
-                int index = group.indexOfChild(view);
-                SettingSaver.PERMISSION_SUPER_USER.set(index);
-
-                // 尝试超级用户
-                ISuperUser instance = SuperUser.getInstance();
-                if (instance != null) {
-                    instance.init(result -> {
-                        if (!result) {
-                            SettingSaver.PERMISSION_SUPER_USER.set(0);
-                            binding.superUserSelect.checkIndex(0);
-
-                            if (instance instanceof ShizukuSuperUser) Toast.makeText(activity, R.string.permission_setting_super_user_no_shizuku, Toast.LENGTH_SHORT).show();
-                            else if (instance instanceof RootSuperUser) Toast.makeText(activity, R.string.permission_setting_super_user_no_root, Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                }
-                refreshNotificationCmd();
-                refreshHeroCorner(activity);
-            }
-        });
-        binding.superUserSelect.checkIndex(SettingSaver.PERMISSION_SUPER_USER.get());
-
-        // 通知来源
-        binding.notificationTypeSelect.checkIndex(SettingSaver.PERMISSION_NOTIFICATION.get());
-        binding.notificationTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (isChecked) {
-                View view = group.findViewById(checkedId);
-                int index = group.indexOfChild(view);
-                if (index == 0) {
-                    SettingSaver.PERMISSION_NOTIFICATION.set(0);
-                    activity.stopService(new Intent(activity, NotificationService.class));
-                } else {
-                    if (NotificationService.isEnabled()) {
-                        SettingSaver.PERMISSION_NOTIFICATION.set(1);
-                    } else {
-                        NotificationService.requestConnect(activity);
-                        SettingSaver.PERMISSION_NOTIFICATION.set(0);
-                        binding.notificationTypeSelect.checkIndex(0);
-                    }
-                }
-                refreshNotificationCmd();
-            }
-        });
-
-        binding.notificationTypeCmd.setOnClickListener(v -> {
-            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.permission_setting_notification_type_sensitive_dialog_title)
-                    .setMessage(R.string.permission_setting_notification_type_sensitive_dialog_message);
-            String cmd = String.format("appops set %s RECEIVE_SENSITIVE_NOTIFICATIONS allow", requireActivity().getPackageName());
-            if (SuperUser.getInstance().isValid()) {
-                builder.setPositiveButton(R.string.setting_execute_shell, (dialog, which) -> SuperUser.getInstance().runCommand(cmd))
-                        .setNegativeButton(R.string.setting_copy_shell, (dialog, which) -> AppUtil.copyToClipboard(requireContext(), cmd))
-                        .setNeutralButton(R.string.cancel, null)
-                        .show();
-            } else {
-                builder.setPositiveButton(R.string.setting_copy_shell, (dialog, which) -> AppUtil.copyToClipboard(requireContext(), cmd))
-                        .setNegativeButton(R.string.cancel, null)
-                        .show();
-            }
-        });
-        refreshNotificationCmd();
-
-        // 精确定时
-        AlarmManager alarmManager = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
-        binding.alarmSwitch.setOnSwitchClickListener(v -> {
-            if (binding.alarmSwitch.isChecked()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (alarmManager.canScheduleExactAlarms()) {
-                        SettingSaver.PERMISSION_EXACT_ALARM.set(true);
-                    } else {
-                        // 带包名直达本应用的「闹钟和提醒」开关页；不带包名只会落在应用列表
-                        Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + activity.getPackageName()));
-                        startActivity(intent);
-                        binding.alarmSwitch.setChecked(false);
-                    }
-                } else {
-                    binding.alarmSwitch.setChecked(true);
-                }
-            } else {
-                SettingSaver.PERMISSION_EXACT_ALARM.set(false);
-            }
-            if (binding.alarmSwitch.isChecked()) {
-                MainAccessibilityService service = MainApplication.getInstance().getService();
-                if (service != null && service.isEnabled()) {
-                    service.resetAllAlarm();
-                }
-            }
-        });
-        binding.alarmSwitch.setChecked(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms() && SettingSaver.PERMISSION_EXACT_ALARM.get());
-        binding.alarmSwitch.setVisibility(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? View.VISIBLE : View.GONE);
-
-        // 蓝牙监听
-        binding.bluetoothSwitch.setOnSwitchClickListener(v -> {
-            if (binding.bluetoothSwitch.isChecked()) {
-                binding.bluetoothSwitch.setChecked(false);
-                activity.launcherBluetooth((code, data) -> {
-                    boolean enable = code == Activity.RESULT_OK;
-                    SettingSaver.PERMISSION_BLUETOOTH.set(enable);
-                    binding.bluetoothSwitch.setChecked(enable);
-                });
-            } else {
-                SettingSaver.PERMISSION_BLUETOOTH.set(false);
-            }
-        });
-        binding.bluetoothSwitch.setChecked(SettingSaver.PERMISSION_BLUETOOTH.get());
-
-        // 定位
-        // 文件访问权限开关：仅反映系统授权状态，应用无法自行撤销或授予，点击统一跳系统页
-        binding.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
-        binding.fileAccessSwitch.setOnSwitchClickListener(v -> {
-            binding.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
-            AppUtil.requestAllFilesAccess(requireContext());
-        });
-        binding.locationSwitch.setOnSwitchClickListener(v -> {
-            if (binding.locationSwitch.isChecked()) {
-                binding.locationSwitch.setChecked(false);
-                activity.launcherFineLocation((code, data) -> {
-                    boolean enable = code == Activity.RESULT_OK;
-                    enable &= activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-                    SettingSaver.PERMISSION_LOCATION.set(enable);
-                    binding.locationSwitch.setChecked(enable);
-                    if (enable) {
-                        TaskInfoSummary.getInstance().setWifiInfo(AppUtil.getWifiInfo(activity));
-                    }
-                });
-            } else {
-                SettingSaver.PERMISSION_LOCATION.set(false);
-            }
-        });
-        binding.locationSwitch.setChecked(SettingSaver.PERMISSION_LOCATION.get());
-
-        // 自动重启无障碍：服务掉线时回前台自动重绑
-        binding.autoRestartSwitch.setChecked(SettingSaver.APP_AUTO_RESTART_SERVICE.get());
-        binding.autoRestartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = binding.autoRestartSwitch.isChecked();
-            SettingSaver.APP_AUTO_RESTART_SERVICE.set(enabled);
-            if (enabled) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.app_setting_auto_reload)
-                        .setMessage(R.string.app_setting_auto_reload_desc)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
-            }
-        });
-
-        // 开机自启
-        binding.autoStartSwitch.setChecked(SettingSaver.APP_AUTO_START.get());
-        binding.autoStartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = binding.autoStartSwitch.isChecked();
-            SettingSaver.APP_AUTO_START.set(enabled);
-            if (enabled) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.app_setting_auto_start)
-                        .setMessage(R.string.app_setting_auto_start_desc)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
-            }
-        });
 
 
         // 手势轨迹
-        binding.showTouchSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_GESTURE_TRACE.set(binding.showTouchSwitch.isChecked()));
-        binding.showTouchSwitch.setChecked(SettingSaver.TASK_GESTURE_TRACE.get());
-
-        // 标记目标区域
-        binding.showTargetAreaSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_TARGET_MARK.set(binding.showTargetAreaSwitch.isChecked()));
-        binding.showTargetAreaSwitch.setChecked(SettingSaver.TASK_TARGET_MARK.get());
-
-        // 任务提示
-        binding.taskTipsSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RUNNING_TIPS.set(binding.taskTipsSwitch.isChecked()));
-        binding.taskTipsSwitch.setChecked(SettingSaver.TASK_RUNNING_TIPS.get());
-
-        // 详细日志
-        binding.detailLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_DETAIL_LOG.set(binding.detailLogSwitch.isChecked()));
-        binding.detailLogSwitch.setChecked(SettingSaver.TASK_DETAIL_LOG.get());
-
-        // 日志重置
-        binding.resetLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RESET_DETAIL_LOG.set(binding.resetLogSwitch.isChecked()));
-        binding.resetLogSwitch.setChecked(SettingSaver.TASK_RESET_DETAIL_LOG.get());
-
-        // 并行分支上限
-        binding.branchLimitSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) return;
-            int index = group.indexOfChild(group.findViewById(checkedId));
-            if (index >= 0 && index < BRANCH_LIMITS.length) SettingSaver.TASK_BRANCH_LIMIT.set(BRANCH_LIMITS[index]);
-        });
-        binding.branchLimitSelect.checkIndex(branchLimitIndex(SettingSaver.TASK_BRANCH_LIMIT.get()));
-
-        // 虚拟屏二级页：运行位置、特权通道、预览与建屏信息集中管理
-        binding.displaySettingEntry.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), DisplaySettingActivity.class)));
-        updateDisplaySettingSummary();
-
-        binding.gesturePacingSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) return;
-            int index = group.indexOfChild(group.findViewById(checkedId));
-            SettingSaver.TASK_GESTURE_PACING.set(index);
-        });
-        binding.gesturePacingSelect.checkIndex(SettingSaver.TASK_GESTURE_PACING.get());
-
-        // 音量键退出
-        binding.volumeButtonExitSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_VOLUME_KEY_STOP.set(binding.volumeButtonExitSwitch.isChecked()));
-        binding.volumeButtonExitSwitch.setChecked(SettingSaver.TASK_VOLUME_KEY_STOP.get());
-
-        // LLM 配置：一个入口管理服务商预设、Key、测试连接与多套配置
-        binding.llmConfigSetting.setOnClickListener(v ->
-                LlmConfigDialog.show(requireContext(), this::updateLlmSummary));
-        updateLlmSummary();
 
         // 卡片默认展开状态
         binding.cardTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -673,10 +483,7 @@ public class SettingView extends Fragment {
 
 
         // 手动执行悬浮窗
-        binding.manualPlaySetting.setOnClickListener(v -> {
-            NavController controller = Navigation.findNavController(MainApplication.getInstance().getActivity(), R.id.conView);
-            controller.navigate(SettingViewDirections.actionSettingToSettingPlayView());
-        });
+        binding.manualPlaySetting.setOnClickListener(v -> MainActivity.openSettingPlayView());
 
         // 小窗优化
         binding.supportFreeFormSwitch.setOnSwitchClickListener(v -> SettingSaver.FREE_FORM_OPTIMIZE.set(binding.supportFreeFormSwitch.isChecked()));
@@ -711,7 +518,245 @@ public class SettingView extends Fragment {
             return true;
         });
 
+
+        // 权限设置 / 任务设置两组共 22 行，首帧不 inflate：首帧只画上半页，切页与冷启动都不再等整页构建
+        binding.permissionBlockStub.setOnInflateListener((stub, inflated) -> {
+            permissionBlock = ViewSettingPermissionBlockBinding.bind(inflated);
+            bindPermissionBlock(activity);
+        });
+        binding.taskBlockStub.setOnInflateListener((stub, inflated) -> {
+            taskBlock = ViewSettingTaskBlockBinding.bind(inflated);
+            bindTaskBlock();
+        });
+        scheduleDeferredBlocks();
         return binding.getRoot();
+    }
+
+    // 权限设置分组：整组挂在 ViewStub 上，首次补页时才 inflate，这里只负责绑事件与回显
+    private void bindPermissionBlock(@NonNull MainActivity activity) {
+        if (permissionBlock == null) return;
+        permissionBlock.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
+        permissionBlock.compatibilityCheckSetting.setOnClickListener(v -> CompatibilityCheckDialog.show(activity));
+        permissionBlock.appListPermissionSetting.setOnClickListener(v -> showAppListPermission(activity));
+        refreshPermissionCheck();
+
+        // 超级用户
+        permissionBlock.superUserSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (isChecked) {
+                View view = group.findViewById(checkedId);
+                int index = group.indexOfChild(view);
+                SettingSaver.PERMISSION_SUPER_USER.set(index);
+
+                // 尝试超级用户
+                ISuperUser instance = SuperUser.getInstance();
+                if (instance != null) {
+                    instance.init(result -> {
+                        if (!result) {
+                            SettingSaver.PERMISSION_SUPER_USER.set(0);
+                            permissionBlock.superUserSelect.checkIndex(0);
+
+                            if (instance instanceof ShizukuSuperUser) Toast.makeText(activity, R.string.permission_setting_super_user_no_shizuku, Toast.LENGTH_SHORT).show();
+                            else if (instance instanceof RootSuperUser) Toast.makeText(activity, R.string.permission_setting_super_user_no_root, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+                refreshNotificationCmd();
+                refreshHeroCorner(activity);
+            }
+        });
+        permissionBlock.superUserSelect.checkIndex(SettingSaver.PERMISSION_SUPER_USER.get());
+
+        // 通知来源
+        permissionBlock.notificationTypeSelect.checkIndex(SettingSaver.PERMISSION_NOTIFICATION.get());
+        permissionBlock.notificationTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (isChecked) {
+                View view = group.findViewById(checkedId);
+                int index = group.indexOfChild(view);
+                if (index == 0) {
+                    SettingSaver.PERMISSION_NOTIFICATION.set(0);
+                    activity.stopService(new Intent(activity, NotificationService.class));
+                } else {
+                    if (NotificationService.isEnabled()) {
+                        SettingSaver.PERMISSION_NOTIFICATION.set(1);
+                    } else {
+                        NotificationService.requestConnect(activity);
+                        SettingSaver.PERMISSION_NOTIFICATION.set(0);
+                        permissionBlock.notificationTypeSelect.checkIndex(0);
+                    }
+                }
+                refreshNotificationCmd();
+            }
+        });
+
+        permissionBlock.notificationTypeCmd.setOnClickListener(v -> {
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.permission_setting_notification_type_sensitive_dialog_title)
+                    .setMessage(R.string.permission_setting_notification_type_sensitive_dialog_message);
+            String cmd = String.format("appops set %s RECEIVE_SENSITIVE_NOTIFICATIONS allow", requireActivity().getPackageName());
+            if (SuperUser.getInstance().isValid()) {
+                builder.setPositiveButton(R.string.setting_execute_shell, (dialog, which) -> SuperUser.getInstance().runCommand(cmd))
+                        .setNegativeButton(R.string.setting_copy_shell, (dialog, which) -> AppUtil.copyToClipboard(requireContext(), cmd))
+                        .setNeutralButton(R.string.cancel, null)
+                        .show();
+            } else {
+                builder.setPositiveButton(R.string.setting_copy_shell, (dialog, which) -> AppUtil.copyToClipboard(requireContext(), cmd))
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+            }
+        });
+        refreshNotificationCmd();
+
+        // 精确定时
+        AlarmManager alarmManager = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
+        permissionBlock.alarmSwitch.setOnSwitchClickListener(v -> {
+            if (permissionBlock.alarmSwitch.isChecked()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (alarmManager.canScheduleExactAlarms()) {
+                        SettingSaver.PERMISSION_EXACT_ALARM.set(true);
+                    } else {
+                        // 带包名直达本应用的「闹钟和提醒」开关页；不带包名只会落在应用列表
+                        Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + activity.getPackageName()));
+                        startActivity(intent);
+                        permissionBlock.alarmSwitch.setChecked(false);
+                    }
+                } else {
+                    permissionBlock.alarmSwitch.setChecked(true);
+                }
+            } else {
+                SettingSaver.PERMISSION_EXACT_ALARM.set(false);
+            }
+            if (permissionBlock.alarmSwitch.isChecked()) {
+                MainAccessibilityService service = MainApplication.getInstance().getService();
+                if (service != null && service.isEnabled()) {
+                    service.resetAllAlarm();
+                }
+            }
+        });
+        permissionBlock.alarmSwitch.setChecked(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms() && SettingSaver.PERMISSION_EXACT_ALARM.get());
+        permissionBlock.alarmSwitch.setVisibility(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? View.VISIBLE : View.GONE);
+
+        // 蓝牙监听
+        permissionBlock.bluetoothSwitch.setOnSwitchClickListener(v -> {
+            if (permissionBlock.bluetoothSwitch.isChecked()) {
+                permissionBlock.bluetoothSwitch.setChecked(false);
+                activity.launcherBluetooth((code, data) -> {
+                    boolean enable = code == Activity.RESULT_OK;
+                    SettingSaver.PERMISSION_BLUETOOTH.set(enable);
+                    permissionBlock.bluetoothSwitch.setChecked(enable);
+                });
+            } else {
+                SettingSaver.PERMISSION_BLUETOOTH.set(false);
+            }
+        });
+        permissionBlock.bluetoothSwitch.setChecked(SettingSaver.PERMISSION_BLUETOOTH.get());
+
+        // 定位
+        // 文件访问权限开关：仅反映系统授权状态，应用无法自行撤销或授予，点击统一跳系统页
+        permissionBlock.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
+        permissionBlock.fileAccessSwitch.setOnSwitchClickListener(v -> {
+            permissionBlock.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
+            AppUtil.requestAllFilesAccess(requireContext());
+        });
+        permissionBlock.locationSwitch.setOnSwitchClickListener(v -> {
+            if (permissionBlock.locationSwitch.isChecked()) {
+                permissionBlock.locationSwitch.setChecked(false);
+                activity.launcherFineLocation((code, data) -> {
+                    boolean enable = code == Activity.RESULT_OK;
+                    enable &= activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    SettingSaver.PERMISSION_LOCATION.set(enable);
+                    permissionBlock.locationSwitch.setChecked(enable);
+                    if (enable) {
+                        TaskInfoSummary.getInstance().setWifiInfo(AppUtil.getWifiInfo(activity));
+                    }
+                });
+            } else {
+                SettingSaver.PERMISSION_LOCATION.set(false);
+            }
+        });
+        permissionBlock.locationSwitch.setChecked(SettingSaver.PERMISSION_LOCATION.get());
+
+        // 自动重启无障碍：服务掉线时回前台自动重绑
+        permissionBlock.autoRestartSwitch.setChecked(SettingSaver.APP_AUTO_RESTART_SERVICE.get());
+        permissionBlock.autoRestartSwitch.setOnSwitchClickListener(v -> {
+            boolean enabled = permissionBlock.autoRestartSwitch.isChecked();
+            SettingSaver.APP_AUTO_RESTART_SERVICE.set(enabled);
+            if (enabled) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.app_setting_auto_reload)
+                        .setMessage(R.string.app_setting_auto_reload_desc)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+        });
+
+        // 开机自启
+        permissionBlock.autoStartSwitch.setChecked(SettingSaver.APP_AUTO_START.get());
+        permissionBlock.autoStartSwitch.setOnSwitchClickListener(v -> {
+            boolean enabled = permissionBlock.autoStartSwitch.isChecked();
+            SettingSaver.APP_AUTO_START.set(enabled);
+            if (enabled) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.app_setting_auto_start)
+                        .setMessage(R.string.app_setting_auto_start_desc)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+        });
+    }
+
+    // 任务设置分组：同上，惰性 inflate
+    private void bindTaskBlock() {
+        if (taskBlock == null) return;
+        taskBlock.showTouchSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_GESTURE_TRACE.set(taskBlock.showTouchSwitch.isChecked()));
+        taskBlock.showTouchSwitch.setChecked(SettingSaver.TASK_GESTURE_TRACE.get());
+
+        // 标记目标区域
+        taskBlock.showTargetAreaSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_TARGET_MARK.set(taskBlock.showTargetAreaSwitch.isChecked()));
+        taskBlock.showTargetAreaSwitch.setChecked(SettingSaver.TASK_TARGET_MARK.get());
+
+        // 任务提示
+        taskBlock.taskTipsSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RUNNING_TIPS.set(taskBlock.taskTipsSwitch.isChecked()));
+        taskBlock.taskTipsSwitch.setChecked(SettingSaver.TASK_RUNNING_TIPS.get());
+
+        // 详细日志
+        taskBlock.detailLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_DETAIL_LOG.set(taskBlock.detailLogSwitch.isChecked()));
+        taskBlock.detailLogSwitch.setChecked(SettingSaver.TASK_DETAIL_LOG.get());
+
+        // 日志重置
+        taskBlock.resetLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RESET_DETAIL_LOG.set(taskBlock.resetLogSwitch.isChecked()));
+        taskBlock.resetLogSwitch.setChecked(SettingSaver.TASK_RESET_DETAIL_LOG.get());
+
+        // 并行分支上限
+        taskBlock.branchLimitSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            int index = group.indexOfChild(group.findViewById(checkedId));
+            if (index >= 0 && index < BRANCH_LIMITS.length) SettingSaver.TASK_BRANCH_LIMIT.set(BRANCH_LIMITS[index]);
+        });
+        taskBlock.branchLimitSelect.checkIndex(branchLimitIndex(SettingSaver.TASK_BRANCH_LIMIT.get()));
+
+        // 虚拟屏二级页：运行位置、特权通道、预览与建屏信息集中管理
+        taskBlock.displaySettingEntry.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), DisplaySettingActivity.class)));
+        updateDisplaySettingSummary();
+
+        taskBlock.gesturePacingSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            int index = group.indexOfChild(group.findViewById(checkedId));
+            SettingSaver.TASK_GESTURE_PACING.set(index);
+        });
+        taskBlock.gesturePacingSelect.checkIndex(SettingSaver.TASK_GESTURE_PACING.get());
+
+        // 音量键退出
+        taskBlock.volumeButtonExitSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_VOLUME_KEY_STOP.set(taskBlock.volumeButtonExitSwitch.isChecked()));
+        taskBlock.volumeButtonExitSwitch.setChecked(SettingSaver.TASK_VOLUME_KEY_STOP.get());
+
+        // LLM 配置：一个入口管理服务商预设、Key、测试连接与多套配置
+        taskBlock.llmConfigSetting.setOnClickListener(v -> {
+            // 打开配置页就先作废摘要，保存后回调里重新算一遍
+            llmSummary = null;
+            LlmConfigDialog.show(requireContext(), this::updateLlmSummary);
+        });
+        updateLlmSummary();
     }
 
     // 版本号弹窗：查看应用内日志，纯文本展示时间、分类、标签与内容，可按分类筛选
@@ -888,9 +933,10 @@ public class SettingView extends Fragment {
     }
 
     private void refreshNotificationCmd() {
+        if (permissionBlock == null) return;
         int notificationType = SettingSaver.PERMISSION_NOTIFICATION.get();
         boolean version = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM;
-        binding.notificationTypeCmd.setVisibility(notificationType == 1 && version ? View.VISIBLE : View.GONE);
+        permissionBlock.notificationTypeCmd.setVisibility(notificationType == 1 && version ? View.VISIBLE : View.GONE);
     }
 
     // 有写安全设置权限时角标是重启图标，没有时是写入权限的图标，两者同一套淡底配色
@@ -949,12 +995,35 @@ public class SettingView extends Fragment {
     }
 
     // 权限自检行：说明区显示当前必要权限的检测结果（每次手动检测的日志由弹窗侧记录）；
-    // 同时刷新应用列表行，避免一次 onResume 里重复枚举两次已安装应用
+    // 同时刷新应用列表行。检测要枚举两遍已安装应用，统一放后台算，主线程只负责回填
     private void refreshPermissionCheck() {
         if (binding == null) return;
-        PermissionCheckResult result = RequiredPermissionChecker.check(requireContext());
+        PermissionCheckResult cached = permissionCache;
+        if (cached != null && System.currentTimeMillis() - permissionCacheAt < PERMISSION_CACHE_MS) {
+            applyPermissionResult(cached);
+            return;
+        }
+        if (permissionChecking) return;
+        permissionChecking = true;
+        View root = binding.getRoot();
+        Context context = requireContext().getApplicationContext();
+        ThreadUtil.execute(() -> {
+            PermissionCheckResult result = RequiredPermissionChecker.check(context);
+            permissionCache = result;
+            permissionCacheAt = System.currentTimeMillis();
+            root.post(() -> {
+                permissionChecking = false;
+                if (binding == null || !isAdded()) return;
+                applyPermissionResult(result);
+            });
+        });
+    }
+
+    // 把检测结果写回两行说明（只在主线程调用）
+    private void applyPermissionResult(@NonNull PermissionCheckResult result) {
+        if (permissionBlock == null) return;
         int total = result.getItems().size();
-        binding.permissionCheckSetting.setDescription(result.isAllGranted()
+        permissionBlock.permissionCheckSetting.setDescription(result.isAllGranted()
                 ? getString(R.string.permission_check_row_all_granted, total)
                 : getString(R.string.permission_check_row_missing, result.getMissing().size()));
 
@@ -965,9 +1034,53 @@ public class SettingView extends Fragment {
                 break;
             }
         }
-        binding.appListPermissionSetting.setDescription(getString(appListGranted
+        permissionBlock.appListPermissionSetting.setDescription(getString(appListGranted
                 ? R.string.app_list_permission_row_granted
                 : R.string.app_list_permission_row_denied));
+    }
+
+    // 清理缓存行的大小要递归遍历缓存目录，放后台算完回填，别卡首帧
+    private void refreshCacheSizeAsync() {
+        if (binding == null) return;
+        View root = binding.getRoot();
+        Context context = requireContext().getApplicationContext();
+        ThreadUtil.execute(() -> {
+            String text = context.getString(R.string.app_setting_clean_cache_desc, AppUtil.getCacheDirsSizeString(context));
+            root.post(() -> {
+                if (binding == null || !isAdded()) return;
+                binding.cleanCacheButton.setDescription(text);
+            });
+        });
+    }
+
+    // 首帧画完再补两组惰性区块：第一帧只量/画上半页，补页发生在页面已经可见之后
+    private void scheduleDeferredBlocks() {
+        View root = binding.getRoot();
+        root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                ViewTreeObserver observer = root.getViewTreeObserver();
+                if (observer.isAlive()) observer.removeOnPreDrawListener(this);
+                root.post(SettingView.this::inflateDeferredBlocks);
+                return true;
+            }
+        });
+    }
+
+    // 补齐两组惰性区块，并把依赖它们的两行说明刷新一遍
+    private void inflateDeferredBlocks() {
+        if (binding == null || !isAdded()) return;
+        if (permissionBlock == null && binding.permissionBlockStub.getParent() != null) {
+            binding.permissionBlockStub.inflate();
+        }
+        if (taskBlock == null && binding.taskBlockStub.getParent() != null) {
+            binding.taskBlockStub.inflate();
+        }
+        refreshNotificationCmd();
+        refreshPermissionCheck();
+        updateDisplaySettingSummary();
+        updateLlmSummary();
+        if (permissionBlock != null) permissionBlock.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
     }
 
     // 应用列表权限说明弹窗：normal 权限没有授权框，这里只解释用途与系统路径
@@ -981,31 +1094,44 @@ public class SettingView extends Fragment {
                 .show();
     }
 
-    // 虚拟屏入口摘要：运行位置 + 建屏参数 + 预览开关 + 能力状态
+    // 虚拟屏入口摘要：运行位置 + 建屏参数 + 预览开关 + 能力状态。
+    // 能力探测要走一次 Shizuku/Root 通道（跨进程），放后台算完回填，别占主线程
     private void updateDisplaySettingSummary() {
-        if (binding == null) return;
-        String place = SettingSaver.TASK_DISPLAY_MODE.get() == 1
-                ? getString(R.string.display_status_virtual) : getString(R.string.display_status_main);
-        String preview = SettingSaver.TASK_DISPLAY_PREVIEW.get()
-                ? getString(R.string.display_status_preview_on) : getString(R.string.display_status_preview_off);
-        String summary = getString(R.string.display_status_summary, place, preview);
-        String profile = top.bogey.touch_tool.service.display.DisplayProfile
-                .fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()).label();
-        summary = summary + " · " + profile;
-        if (!DisplayCapability.isAvailable()) {
-            summary = summary + " · " + getString(R.string.display_status_unavailable);
-        }
-        binding.displaySettingEntry.setDescription(summary);
+        if (binding == null || taskBlock == null) return;
+        View root = binding.getRoot();
+        Context context = requireContext().getApplicationContext();
+        ThreadUtil.execute(() -> {
+            String place = SettingSaver.TASK_DISPLAY_MODE.get() == 1
+                    ? context.getString(R.string.display_status_virtual) : context.getString(R.string.display_status_main);
+            String preview = SettingSaver.TASK_DISPLAY_PREVIEW.get()
+                    ? context.getString(R.string.display_status_preview_on) : context.getString(R.string.display_status_preview_off);
+            String summary = context.getString(R.string.display_status_summary, place, preview);
+            String profile = top.bogey.touch_tool.service.display.DisplayProfile
+                    .fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()).label();
+            summary = summary + " · " + profile;
+            if (!DisplayCapability.isAvailable()) {
+                summary = summary + " · " + context.getString(R.string.display_status_unavailable);
+            }
+            String text = summary;
+            root.post(() -> {
+                if (binding == null || !isAdded() || taskBlock == null) return;
+                taskBlock.displaySettingEntry.setDescription(text);
+            });
+        });
     }
 
-    // LLM 入口摘要：只显示服务商/模型/Key 状态，不显示地址和 Key
+    // LLM 入口摘要：只显示服务商/模型/Key 状态，不显示地址和 Key；
+    // Key 状态只看密文（hasStoredApiKey），不为了一行字去解一次 Keystore
     private void updateLlmSummary() {
-        if (binding == null) return;
-        LlmProfile profile = LlmConfigSaver.getInstance().getActiveProfile();
-        if (profile == null || !profile.hasApiKey()) {
-            binding.llmConfigSetting.setDescription(getString(R.string.llm_config_unconfigured));
-        } else {
-            binding.llmConfigSetting.setDescription(profile.getSummary(requireContext()));
+        if (binding == null || taskBlock == null) return;
+        if (llmSummary != null) {
+            taskBlock.llmConfigSetting.setDescription(llmSummary);
+            return;
         }
+        LlmProfile profile = LlmConfigSaver.getInstance().getActiveProfile();
+        llmSummary = (profile == null || !profile.hasStoredApiKey())
+                ? getString(R.string.llm_config_unconfigured)
+                : profile.getSummary(requireContext());
+        taskBlock.llmConfigSetting.setDescription(llmSummary);
     }
 }

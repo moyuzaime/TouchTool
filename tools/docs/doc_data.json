@@ -745,6 +745,19 @@
    ],
    "verify": "`gradlew.bat :app:testDebugUnitTest` 291 项通过；`:app:connectedDebugAndroidTest` 新增 5 个测试类共 16 项全部通过（`ScriptActionDeviceTest` 3、`ScriptLinkDeviceTest` 2、`CardSmokeDeviceTest` 6、`CardSmokeIoDeviceTest` 4、`AllCardsMountDeviceTest` 1），全量建卡约 250 秒。真机任务日志持久化在 `cache/log/<taskId>`，成功/失败分支均按上述结果核对。",
    "device": "Redmi K70（23113RKC6C / Android 17）：手动连线的成功/失败分支、任务代码注入整链路与 232 张卡片建卡均通过；未覆盖的点击/应用/OCR/网络/传感器/Shell 等卡需要外部能力，按各自验收流程执行。"
+  },
+  {
+   "id": "176",
+   "title": "底部三 Tab 页常驻不重建：任务↔设置切页长帧从 350ms 降到 100ms 以内",
+   "points": [
+    "- 结构：三个底部 Tab 页从导航图拆出，由 `MainActivity` 常驻持有（`add`/`hide`/`show` + `setMaxLifecycle`），切页只做显示切换与 300ms 滑动动画，不再销毁重建视图；蓝图、虚拟屏、模型管理三个二级页仍走导航图，入口收敛为 `MainActivity.openBlueprint` / `openSettingPlayView` / `openModelManagerView`，导航起点换成无界面的 `HomeFragment`。",
+    "- 重活挪出主线程：设置页的缓存目录大小、必要权限自检（两遍已安装应用枚举，结果缓存 30 秒并与 `onResume` 合并）、虚拟屏能力探测（Shizuku 跨进程）全部改后台算完回填；LLM 摘要只看密文（`hasStoredApiKey`）不再解 Keystore，并做实例内缓存。",
+    "- 首帧减负：设置页「权限设置」「任务设置」两组共 22 行抽成 `view_setting_permission_block.xml` / `view_setting_task_block.xml`，用 `ViewStub` 在首帧画完后补齐；竖屏与 `layout-land` 两套布局同步，`SettingGuardTest` 仍校验两边 id 一致。",
+    "- 反馈与转场：目标页视图还没建时先显示一帧骨架顶栏再建页滑入，动画在目标页视图就绪后才开始，不再出现「半程滑入」；同时修掉程序化同步选中项时 `BottomNavigationView` 撤销选中（返回后指示器停在旧页）的问题。",
+    "- 实测（Redmi K70 / debug 包，`dumpsys gfxinfo` 单次切页）：任务→设置 350ms 单帧 → 101ms（首次绘制）/ 22ms；设置→任务 117–150ms → 20–26ms 且无 >40ms 帧；任务→工具 48ms → 48–69ms。"
+   ],
+   "verify": "`gradlew.bat :app:testDebugUnitTest :app:assembleDebug` 通过；真机连测 6 次切页无 200ms 以上长帧；返回键、蓝图页往返、设置页滚动、横竖屏切换均手工验证通过。",
+   "device": "无障碍服务启用下的任务实际执行、悬浮窗批量选择模式、深链 `INTENT_KEY_OPEN_TASK`、进程被回收后的 Tab 状态恢复尚未逐项验证。"
   }
  ]
 }

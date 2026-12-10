@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Objects;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
@@ -55,7 +56,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         holder.refresh(tasks.get(position));
-        // 预取即将可见的任务，点进蓝图时缓存大概率命中
+        // 棰勫彇鍗冲皢鍙鐨勪换鍔★紝鐐硅繘钃濆浘鏃剁紦瀛樺ぇ姒傜巼鍛戒腑
         for (int i = 1; i <= 3 && position + i < tasks.size(); i++) {
             TaskSaver.getInstance().prefetch(tasks.get(position + i).getId());
         }
@@ -120,7 +121,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
         notifyDataSetChanged();
     }
 
-    // 增量加载：先清空（等 id 列表出来），再逐条 append，行按传入顺序落位
+    // 澧為噺鍔犺浇锛氬厛娓呯┖锛堢瓑 id 鍒楄〃鍑烘潵锛夛紝鍐嶉€愭潯 append锛岃鎸変紶鍏ラ『搴忚惤浣?
     public void reset(@NonNull String tag) {
         this.tag = tag;
         this.tasks = new ArrayList<>();
@@ -140,8 +141,8 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     }
 
     /**
-     * 解析完成一条就插到它的最终位置：id 列表已经定好顺序，先解析完的小任务先出现，
-     * 上千张卡的大任务后到时插回它该在的位置（列表不用等它）。
+     * 瑙ｆ瀽瀹屾垚涓€鏉″氨鎻掑埌瀹冪殑鏈€缁堜綅缃細id 鍒楄〃宸茬粡瀹氬ソ椤哄簭锛屽厛瑙ｆ瀽瀹岀殑灏忎换鍔″厛鍑虹幇锛?
+     * 涓婂崈寮犲崱鐨勫ぇ浠诲姟鍚庡埌鏃舵彃鍥炲畠璇ュ湪鐨勪綅缃紙鍒楄〃涓嶇敤绛夊畠锛夈€?
      */
     public void insert(@NonNull String tag, Task task, List<String> order) {
         if (!Objects.equals(this.tag, tag) || task == null) return;
@@ -220,8 +221,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                         }
                     }
 
-                    NavController controller = Navigation.findNavController(MainApplication.getInstance().getActivity(), R.id.conView);
-                    controller.navigate(TaskViewDirections.actionTaskToBlueprint(task.getId()));
+                    MainActivity.openBlueprint(task.getId());
                 }
             });
 
@@ -247,7 +247,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                 dialog.setCallback(result -> {
                     if (result) {
                         task.save();
-                        // 桌面上已固定的快捷方式跟着改名
+                        // 妗岄潰涓婂凡鍥哄畾鐨勫揩鎹锋柟寮忚窡鐫€鏀瑰悕
                         ShortcutUtil.updateLabel(context, task);
                     }
                 });

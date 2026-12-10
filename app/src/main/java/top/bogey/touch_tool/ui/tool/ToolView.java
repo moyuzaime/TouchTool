@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.databinding.ViewToolBinding;
@@ -67,10 +68,7 @@ public class ToolView extends Fragment {
                     }
                 }
             }
-            case TOOL_MODEL_MANAGER -> {
-                NavController controller = Navigation.findNavController(MainApplication.getInstance().getActivity(), R.id.conView);
-                controller.navigate(ToolViewDirections.actionToolToModelManagerView());
-            }
+            case TOOL_MODEL_MANAGER -> MainActivity.openModelManagerView();
             case TOOL_PACKAGE_ACTIVITY -> {
                 if (!checkService()) return;
                 new AppInfoFloatView(context).show();
@@ -87,10 +85,10 @@ public class ToolView extends Fragment {
         }
     }
 
-    // 无障碍服务没起来时悬浮窗加不进去，点了会没反应，这里先判断并提示
+    // 鏃犻殰纰嶆湇鍔℃病璧锋潵鏃舵偓娴獥鍔犱笉杩涘幓锛岀偣浜嗕細娌″弽搴旓紝杩欓噷鍏堝垽鏂苟鎻愮ず
     private static boolean checkService() {
         MainAccessibilityService service = MainApplication.getInstance().getService();
-        // 仅非空不够：服务被系统停用后单例还在，但窗口 token 已失效，加窗口会抛 BadToken
+        // 浠呴潪绌轰笉澶燂細鏈嶅姟琚郴缁熷仠鐢ㄥ悗鍗曚緥杩樺湪锛屼絾绐楀彛 token 宸插け鏁堬紝鍔犵獥鍙ｄ細鎶?BadToken
         if (service != null && service.isConnected()) return true;
         Toast.makeText(MainApplication.getInstance(), R.string.app_setting_enable_error, Toast.LENGTH_SHORT).show();
         return false;
