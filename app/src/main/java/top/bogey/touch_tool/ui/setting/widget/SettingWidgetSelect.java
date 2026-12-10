@@ -90,7 +90,7 @@ public class SettingWidgetSelect extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        // 构造期就隐藏按钮组的话，之后再展开只会画出背景、画不出文字；等首次测量布局完成、正式绘制前再折叠
+        // 等首次测量布局完成再折叠：构造期容器宽度还是 0，展开动画测不出按钮组高度
         if (collapsible && !collapsedOnce) {
             collapsedOnce = true;
             getViewTreeObserver().addOnPreDrawListener(new OnPreDrawListener() {

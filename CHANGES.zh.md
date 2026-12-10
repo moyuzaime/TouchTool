@@ -1818,3 +1818,14 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（291 项）；真机 debug 包冒烟：非虚拟化任务打开蓝图、多次平移无崩溃且无 `viewport gap` 告警；临时把 `BlueprintWindow.VIRTUALIZE_THRESHOLD` 置 0 强制走虚拟化，同一任务打开/平移/重进，日志 `window keep=6 visible=4→5 cards=1→6 queue=5→0` 正常、无 gap 告警，验完已改回 80。
 
 - 待真机验证：双指缩放（`ScaleGestureDetector`/`onScaleEnd`）无法用 adb 单指手势覆盖，未验证；阴影切换的观感差（平移中无阴影、抬手后约 30 个灰阶的整屏跳变）需高帧率录屏才能量化；卡片数 >80 的真实大任务未构造，窗口回收/补卡路径由强制虚拟化的 6 卡任务代理验证。
+
+## 178. 设置页选择组选项文字整条不可见：opticalCenterEnabled 在首次布局前写坏内边距
+
+- 现象：设置页「自动备份」「并行分支上限」「手势节奏」「通知来源」「超级用户」等选择组展开后只看到黑色/白色胶囊，选项文字（含选中项与未选中项）整条不可见；折叠时行说明里的当前档位文字正常。
+- 原因：选择组胶囊按钮来自 `widget_setting_select_button_horizontal.xml` / `widget_setting_select_button_vertical.xml`，两者设了 `app:opticalCenterEnabled="true"`。Material 1.14 的 `MaterialButton.setOpticalCenterEnabled(true)` 会 post 一次 `updatePaddingsAndSizeForWidthAnimation()`，它直接读 `originalPaddingStart/End`（此时仍是 `Integer.MIN_VALUE`）写左右 padding；可折叠行先收起、展开时先 `measure` 后布局，post 一定先于首次 `onLayout`，于是左右内边距被写成约 -21 亿像素，文字整条被推到按钮外，背景与点击不受影响。
+- 修复：两个按钮布局删除 `app:opticalCenterEnabled`，并在文件头加注释防止再加回；`SettingWidgetSelect` 的折叠时机注释改为说明「构造期宽度为 0、展开动画测不出高度」。
+- 界面：胶囊按钮恢复等宽；选中项为主题色实心 + 对比色文字，未选中项为浅色底 + 主题色文字，浅色/夜间、竖屏/横屏均可见。
+
+- 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）安装 debug 包验证：自动备份四项（不备份 / 1天 / 3天 / 7天）、通知来源两项（无障碍 / 通知服务）文字均可见，点选「1天」后选中项变实心、折叠说明显示「1天」，再改回「不备份」；添加卡片选择窗的「预设 / 任务 / 变量」与左侧「开始 / 事件 / 逻辑 …」分组文字均可见；夜间模式与横屏重复验证通过；旋转与夜间设置已恢复。
+
+- 待真机验证：其他厂商 ROM 的 Material 库实现未逐台复测；系统字号放大到最大时选项文字是否仍完整未单独回归；`opticalCenterEnabled` 的光学居中效果未保留（该项只影响几个像素的视觉居中，本次以文字可见为先）。

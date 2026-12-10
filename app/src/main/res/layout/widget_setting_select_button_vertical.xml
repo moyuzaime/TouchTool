@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 不要加 app:opticalCenterEnabled：MDC 1.14 会在首次 onLayout 前用 Integer.MIN_VALUE 当 padding 基准，文字会被推到屏幕外 -->
 <com.google.android.material.button.MaterialButton xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     style="?attr/materialButtonStyle"
@@ -17,5 +18,4 @@
     app:autoSizeStepGranularity="1sp"
     app:autoSizeTextType="uniform"
     app:iconGravity="textStart"
-    app:iconTint="@color/button_container_check"
-    app:opticalCenterEnabled="true" />
+    app:iconTint="@color/button_container_check" />

@@ -62,6 +62,8 @@
 
 - **设置页的两套布局**：设置页同时有 `res/layout/view_setting.xml` 与 `res/layout-land/view_setting.xml`，`SettingView` 用 `ViewSettingBinding` 绑定每个行 id；只往一套里加行时，另一套创建页面会因绑定字段为 null 直接空指针崩溃（`fileAccessSwitch`、`branchLimitSelect` 都踩过），加行必须两边同步。
 
+- **选择组按钮不要开 opticalCenterEnabled**：`SettingWidgetSelect` 的胶囊按钮来自 `widget_setting_select_button_horizontal.xml` / `..._vertical.xml`，两者都不设 `app:opticalCenterEnabled`。Material 1.14 读入该属性为 true 时会 post 一次 `updatePaddingsAndSizeForWidthAnimation()`，此时 `originalPaddingStart/End` 仍是 `Integer.MIN_VALUE`，左右内边距会被写成约 -21 亿像素，选项文字整条被推到按钮外（背景、选中态、点击都正常，只“看不见文字”）；可折叠行先收起、展开时先 `measure` 后布局，每次都会踩到。新增选择组样式不要加回该属性。
+
 - **按展开状态收起输出针脚**：要让一张卡默认少显示几个输出，直接给扩展针脚加 `hide`（`Pin(..., true, false, true)`），眼睛按钮的三态就变成「不展开=只剩已连线 / 半展开=非 hide 针脚 / 全展开=全部」；新卡默认展开状态跟随全局「卡片展开状态」设置，需要单卡紧凑就用眼睛切半展开（随卡片保存）。`hide` 只影响显示，针脚本身、取值和已有连线都不受影响。
 
 - **显示类型下拉多选**：`PinSubType.MULTI_SELECT_DROPDOWN` / `PinMultiSelectDropdown` / `PinWidgetMultiSelectDropdown` 是「点开下拉面板勾选、选中项回显在卡片上」的多选值；选项（`selectObjects`）由动作在构造时填充，只加本卡有输出的类型，Gson 只存 values，`copy()` 必须同时带上选项，否则撤销换值后控件会没有选项。`GetNodeInfoAction` 的「显示类型」空值不筛选，选中后按 `PinInfo` 的 Type+SubType 精确过滤输出，已连线针脚始终显示；选中类型的 `hide` 会被临时清掉（半展开也显示该类型全部输出），取消选择恢复。
