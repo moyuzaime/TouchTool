@@ -72,7 +72,13 @@ public class RootSuperUser implements ISuperUser {
 
     @Override
     public void exit() {
-        stopDisplayHelper();
+        // 屏还在被任务/悬浮窗使用时保留显示助手：无障碍服务重启（HyperOS 会周期性重绑）
+        // 不该把正在跑的虚拟屏一起带走，否则表现就是「屏用着用着突然没了」
+        if (top.bogey.touch_tool.service.display.DisplaySessionPool.getInstance().hasLiveLease()) {
+            AppLog.d("RootDisplay", "服务退出但虚拟屏仍在使用，保留显示助手");
+        } else {
+            stopDisplayHelper();
+        }
         closeRootSession();
     }
 

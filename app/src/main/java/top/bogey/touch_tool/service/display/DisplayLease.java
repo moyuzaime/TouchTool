@@ -81,6 +81,39 @@ public final class DisplayLease<T> {
         return new Lease<>(key, entry.value, reused);
     }
 
+    // 强制复用「池里已有的任意一块活屏」：参数不同也复用，保证同一时刻只有一块虚拟屏
+    public synchronized Lease<T> acquireAny(Predicate<T> alive) {
+        for (Entry<T> entry : entries.values()) {
+            if (entry.value == null) continue;
+            if (alive != null && !alive.test(entry.value)) continue;
+            entry.refs++;
+            entry.keepUntil = 0;
+            return new Lease<>(entry.key, entry.value, true);
+        }
+        return null;
+    }
+
+    // 仍被租用的屏（refs>0）：窗口化预览与自检优先复用这一块，不再单独建屏
+    public synchronized T peekLeased(Predicate<T> alive) {
+        for (Entry<T> entry : entries.values()) {
+            if (entry.refs > 0 && entry.value != null && (alive == null || alive.test(entry.value))) {
+                return entry.value;
+            }
+        }
+        return null;
+    }
+
+    // 达到上限时先踢掉一块「空闲留池」的屏（refs==0），给新租约腾位置；返回是否踢掉
+    public synchronized boolean evictIdle() {
+        for (Entry<T> entry : new ArrayList<>(entries.values())) {
+            if (entry.refs == 0) {
+                destroyEntry(entry);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // 归还：最后一个租约归还后按策略立即销毁或保留到超时；返回是否已销毁
     public synchronized boolean release(Lease<T> lease, int policy, int keepMinutes) {
         if (lease == null) return false;
@@ -105,18 +138,27 @@ public final class DisplayLease<T> {
         }
     }
 
-    // 定期回收超时未再申请的屏：返回仍存活被销毁的 value 列表（供调用方清理屏上状态）
-    public synchronized List<T> sweep() {
+    // 定期回收超时未再申请的屏：返回仍存活被销毁的 value 列表（供调用方清理屏上状态）。
+    // recyclable 判 false 的屏先续一个超时周期，等下次 sweep 再看（例如屏上还有应用在跑）。
+    public synchronized List<T> sweep(Predicate<T> recyclable) {
         long now = clock.getAsLong();
         List<T> destroyed = new ArrayList<>();
         List<Entry<T>> snapshot = new ArrayList<>(entries.values());
         for (Entry<T> entry : snapshot) {
-            if (entry.refs == 0 && entry.keepUntil > 0 && now >= entry.keepUntil) {
-                destroyed.add(entry.value);
-                destroyEntry(entry);
+            if (entry.refs != 0 || entry.keepUntil <= 0 || now < entry.keepUntil) continue;
+            if (recyclable != null && entry.value != null && !recyclable.test(entry.value)) {
+                entry.keepUntil = now + idleTimeoutMs;
+                continue;
             }
+            destroyed.add(entry.value);
+            destroyEntry(entry);
         }
         return destroyed;
+    }
+
+    // 定期回收超时未再申请的屏（不额外判断屏上是否还有应用）
+    public synchronized List<T> sweep() {
+        return sweep(null);
     }
 
     // 强制销毁某块屏（失效重建、一键释放全部虚拟屏）

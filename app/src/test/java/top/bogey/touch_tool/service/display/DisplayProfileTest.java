@@ -62,11 +62,13 @@ public class DisplayProfileTest {
     }
 
     @Test
-    public void poolKeyDiffersByResolutionAndFlags() {
+    public void poolKeyOnlyDependsOnProfileAndFlags() {
         DisplayProfile profile = DisplayProfile.preset(1);
-        String key = profile.poolKey(1080, 2400, 480, 1, true);
-        assertFalse(key.equals(profile.poolKey(1080, 2400, 480, 0, true)));
-        assertFalse(key.equals(profile.poolKey(1080, 2400, 480, 1, false)));
-        assertEquals(key, profile.poolKey(1080, 2400, 480, 1, true));
+        String key = profile.poolKey(1);
+        // flags 预设不同才是不同的屏
+        assertFalse(key.equals(profile.poolKey(0)));
+        // 同一个参数档位永远返回同一个键（主屏旋转/分屏、是否销毁内容都不再制造第二块屏）
+        assertEquals(key, profile.poolKey(1));
+        assertFalse(key.equals(DisplayProfile.preset(0).poolKey(1)));
     }
 }

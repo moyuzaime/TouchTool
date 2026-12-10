@@ -21,11 +21,13 @@ import java.util.Locale;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.DisplayProfile;
 import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplaySessionPool;
 import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
@@ -301,17 +303,19 @@ public final class CompatibilityCheck {
         }
     }
 
-    // 建屏探针：用当前设置（A1 profile + A4 预设）真实建一次屏，回显 flags 与 IME 策略
+    // 建屏探针：池里已有在用的屏就复用它（自检不再另建第二块），没有才建一块、测完释放
     private static CheckResult displayProbe() {
         IDisplayService service = DisplayCapability.displayService();
         if (service == null) return CheckResult.skip("无显示通道");
-        DisplaySession session = null;
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        boolean reused = pool.hasLiveLease();
+        DisplaySessionPool.Leased leased = null;
         try {
-            int[] main = DisplaySession.mainMetrics();
             DisplayProfile profile = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get());
             int preset = DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get());
-            session = DisplaySession.create(service, profile, preset,
-                    DisplayKeepAlivePolicy.destroy(), main[0], main[1], main[2]);
+            leased = pool.acquire(profile, preset, DisplayKeepAlivePolicy.destroy());
+            if (leased == null) return CheckResult.fail("建屏失败：屏池已满或特权通道不可用");
+            DisplaySession session = leased.session;
             String flags = session.getActualFlags() == 0 ? "未知"
                     : String.format("0x%08X", session.getActualFlags());
             String ime = switch (session.getImePolicy()) {
@@ -319,9 +323,13 @@ public final class CompatibilityCheck {
                 case 0 -> "无策略";
                 default -> "不可用（系统移除）";
             };
-            // TC-A1-02：只改 DPI（尺寸不变）也必须真正下发 resizeDisplay
-            boolean dpiOnly = session.resize(session.getWidth(), session.getHeight(),
-                    session.getDensityDpi() == 320 ? 240 : 320);
+            // TC-A1-02：只改 DPI（尺寸不变）也必须真正下发 resizeDisplay。
+            // 复用任务正在用的屏时跳过，避免自检改掉任务的尺寸。
+            boolean dpiOnly = false;
+            if (!reused) {
+                dpiOnly = session.resize(session.getWidth(), session.getHeight(),
+                        session.getDensityDpi() == 320 ? 240 : 320);
+            }
             // TC-E3-01：白名单命令能取到该屏信息（用活动栈 dumpsys，避免 window dumpsys 在部分 ROM 上很慢）
             boolean commandOk = false;
             try {
@@ -330,15 +338,17 @@ public final class CompatibilityCheck {
                 commandOk = dump != null && dump.getResult();
             } catch (Throwable ignored) {
             }
-            return CheckResult.pass("建屏成功 displayId=" + session.getDisplayId()
+            return CheckResult.pass((reused ? "复用现有虚拟屏" : "建屏成功")
+                    + " displayId=" + session.getDisplayId()
                     + "，参数 " + profile.label() + "，" + session.getWidth() + "×" + session.getHeight()
                     + "@" + session.getDensityDpi() + "，flags=" + flags + "，IME " + ime
-                    + "，DPI-only resize=" + (dpiOnly ? "成功" : "失败")
-                    + "，按屏命令=" + (commandOk ? "可用" : "不可用"));
+                    + "，DPI-only resize=" + (reused ? "跳过（复用中）" : dpiOnly ? "成功" : "失败")
+                    + "，按屏命令=" + (commandOk ? "可用" : "不可用")
+                    + "，系统内本应用虚拟屏=" + DisplayBootstrap.countTouchToolDisplays() + " 块");
         } catch (Throwable e) {
             return CheckResult.fail("建屏失败：" + e.getMessage());
         } finally {
-            if (session != null) session.release();
+            if (leased != null) pool.release(leased);
         }
     }
 

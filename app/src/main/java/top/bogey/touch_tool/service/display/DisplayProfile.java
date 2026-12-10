@@ -129,11 +129,11 @@ public final class DisplayProfile {
         return new Resolution(width, height, densityDpi <= 0 ? fallbackDpi : densityDpi);
     }
 
-    // 屏池键：参数完全一致才复用（resize 成本高，不混用）
-    public String poolKey(int mainWidth, int mainHeight, int mainDensityDpi, int flagsPreset, boolean destroyContent) {
-        Resolution resolution = resolve(mainWidth, mainHeight, mainDensityDpi);
-        return resolution.width + "x" + resolution.height + "@" + resolution.densityDpi
-                + "|flags=" + flagsPreset + "|destroy=" + destroyContent;
+    // 屏池键：只由「参数档位 + flags 预设」决定，不掺主屏当前尺寸/旋转、也不掺是否销毁内容。
+    // 主屏尺寸变化由 DisplaySession.syncGeometry() 的 resize 吃掉，屏池据此保证「同一参数只有一块屏」。
+    public String poolKey(int flagsPreset) {
+        return "mode=" + mode + "|" + width + "x" + height + "@" + densityDpi
+                + "|flags=" + flagsPreset;
     }
 
     public String toJson() {

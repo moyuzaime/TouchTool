@@ -151,7 +151,7 @@ public class DisplaySettingActivity extends BaseActivity {
                     refreshActivityKeep();
                 }));
         binding.displayBatteryWhitelist.setOnClickListener(v -> requestBatteryWhitelist());
-        // A6 窗口化：选一个应用投到可触摸的悬浮窗
+        // A6 悬浮窗：把当前这一块虚拟屏镜像到可触摸的悬浮窗里
         binding.displayWindowMode.setOnClickListener(v -> showWindowedAppPicker());
 
         binding.displayRefreshStatus.setOnClickListener(v -> refreshStatus());
@@ -300,7 +300,7 @@ public class DisplaySettingActivity extends BaseActivity {
         }
     }
 
-    // A6 窗口化：选一个第三方应用投到悬浮窗（TextureView 承载虚拟屏 Surface）
+    // A6 悬浮窗：把应用投到当前这块虚拟屏，并在悬浮窗里镜像显示（不再另建第二块屏）
     private void showWindowedAppPicker() {
         if (!DisplayCapability.isAvailable()) {
             Toast.makeText(this, unavailableReason(), Toast.LENGTH_SHORT).show();

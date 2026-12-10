@@ -62,9 +62,11 @@ public final class DisplayBootstrap {
         ThreadUtil.execute(() -> ensureClean(service));
     }
 
-    // 建屏前对账：当前服务实例第一次调用时释放旧进程留下的屏；失败不阻止本次建屏
+    // 建屏前对账：当前服务实例第一次调用时释放旧进程留下的屏；
+    // 池里还有正在租用的屏时一律跳过，避免把任务正在用的屏一起释放（表现为「建好又消失、又多一块」）
     public static void ensureClean(IDisplayService service) {
         if (service == null || CREATED_IN_PROCESS) return;
+        if (DisplaySessionPool.getInstance().hasLiveLease()) return;
         synchronized (CLEAN_LOCK) {
             if (CLEANED.containsKey(service)) return;
             try {
@@ -79,6 +81,7 @@ public final class DisplayBootstrap {
                     AppLog.d(TAG, "启动清理残留虚拟屏 released=" + released
                             + " remaining=" + remaining);
                 }
+                logInventory("启动清理后");
             } catch (Throwable e) {
                 AppLog.e(TAG, "启动清理残留虚拟屏异常", e);
             }
@@ -113,6 +116,7 @@ public final class DisplayBootstrap {
         int remaining = countTouchToolDisplays();
         AppLog.d(TAG, "一键释放虚拟屏 epoch=" + epoch + " released=" + released
                 + " remaining=" + remaining);
+        logInventory("一键释放后");
         return new ReleaseResult(released, remaining, service != null);
     }
 
@@ -130,13 +134,43 @@ public final class DisplayBootstrap {
             int count = 0;
             for (Display display : manager.getDisplays()) {
                 if (display == null) continue;
-                String name = display.getName();
-                if (name != null && name.startsWith(DISPLAY_NAME_PREFIX)) count++;
+                if (isTouchToolDisplay(display.getName())) count++;
             }
             return count;
         } catch (Throwable e) {
             AppLog.e(TAG, "读取系统虚拟屏数量失败", e);
             return -1;
+        }
+    }
+
+    // 是否本应用建的屏（Shizuku/Root 两个命名都以 touch-tool 开头）
+    public static boolean isTouchToolDisplay(String name) {
+        return name != null && name.startsWith(DISPLAY_NAME_PREFIX);
+    }
+
+    // 打一行「系统里现在有几块本应用的屏、各是多少分辨率」：出现多块屏时据此定位是谁建的
+    public static void logInventory(String reason) {
+        try {
+            Context context = MainApplication.getInstance();
+            if (context == null) return;
+            DisplayManager manager =
+                    (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+            if (manager == null) return;
+            StringBuilder builder = new StringBuilder();
+            int count = 0;
+            for (Display display : manager.getDisplays()) {
+                if (display == null || !isTouchToolDisplay(display.getName())) continue;
+                android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+                display.getRealMetrics(metrics);
+                if (count > 0) builder.append('、');
+                builder.append('#').append(display.getDisplayId())
+                        .append(' ').append(metrics.widthPixels).append('×').append(metrics.heightPixels);
+                count++;
+            }
+            AppLog.d(TAG, "虚拟屏清单[" + reason + "] " + count + " 块"
+                    + (count == 0 ? "" : "：" + builder));
+        } catch (Throwable e) {
+            AppLog.e(TAG, "读取虚拟屏清单失败", e);
         }
     }
 

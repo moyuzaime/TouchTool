@@ -899,7 +899,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/OpenAppAction.java" target="_blank" rel="noopener noreferrer">OpenAppAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/OPEN_APP.png" alt="OPEN_APP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务运行在虚拟屏时：纯包名由特权通道启动到该屏；带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（「额外信息(Bundle)」是 ActivityOptions，暂不带到虚拟屏）；目标 App 正在主屏前台时跳过虚拟屏启动、不挪动用户界面；启动失败会回退到主屏并记入任务日志。</li>
+<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务运行在虚拟屏时：同一时刻只有一块虚拟屏（参数不同的请求复用同一块）；纯包名由特权通道启动到该屏；带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（「额外信息(Bundle)」是 ActivityOptions，暂不带到虚拟屏）；目标 App 正在主屏前台时跳过虚拟屏启动、不挪动用户界面；启动失败会回退到主屏并记入任务日志。虚拟屏不会把目标应用静音：启动前只把历史遗留的 <code>PLAY_AUDIO=ignore</code> 修回默认值，声音照常播放。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
@@ -995,7 +995,7 @@
 <h3 id="card-CAST_APP" style="margin-top:2rem;">应用流转（<code>ActionType.CAST_APP</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/CastAppAction.java" target="_blank" rel="noopener noreferrer">CastAppAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>用途</strong>：把应用投到虚拟屏并保持运行（对应虚拟屏能力方案的 F1「应用流转」）。屏按「保留到空闲」策略租借：任务结束后屏上应用继续运行，主屏看不到；到空闲超时由屏池自动回收，也可在「设置 → 任务设置 → 虚拟屏 → 释放所有虚拟屏」一键收回。目标应用正在主屏前台时跳过（不挪走用户界面），走「未达成」。</li>
+<li><strong>用途</strong>：把应用投到虚拟屏并保持运行（对应虚拟屏能力方案的 F1「应用流转」）。屏按「保留到空闲」策略租借：任务结束后屏上应用继续运行，主屏看不到；到空闲超时由屏池自动回收（屏上还有应用在跑时只续期、不回收），也可在「设置 → 任务设置 → 虚拟屏 → 释放所有虚拟屏」一键收回。同一时刻只存在一块虚拟屏，不会为流转另建第二块；目标应用不会被静音（启动前只把历史遗留的 <code>PLAY_AUDIO=ignore</code> 修回默认）。目标应用正在主屏前台时跳过（不挪走用户界面），走「未达成」。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：投屏并启动成功。</li>

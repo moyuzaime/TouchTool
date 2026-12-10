@@ -626,7 +626,7 @@
     <string name="display_actual_flags">本次建屏 flags</string>
     <string name="display_actual_flags_none">尚未建屏</string>
     <string name="display_max_screens">并发虚拟屏上限</string>
-    <string name="display_max_screens_desc">同时存在的虚拟屏数量上限，超限任务回退主屏并记原因（默认 3）</string>
+    <string name="display_max_screens_desc">同一时刻只保留一块虚拟屏：参数不同也复用同一块，只有池里没有活屏时才按当前参数建屏</string>
     <string name="display_pool_count">池内 %1$d 块 · 系统 %2$d 块</string>
     <string name="display_pool_count_unknown">池内 %1$d 块</string>
     <string name="display_keep_alive">屏幕生命周期</string>
@@ -665,16 +665,17 @@
     <string name="display_preview_click_through_desc">开启后预览窗只显示画面，触摸会落到下面的应用；此时无法拖动预览窗，请用任务结束自动关闭</string>
     <string name="display_record">录制虚拟屏（JPEG 序列）</string>
     <string name="display_record_desc">调试用：把虚拟屏画面每 0.5 秒存一帧到应用缓存目录，并写时间戳清单与任务日志对齐；默认关闭，注意画面可能包含隐私</string>
-    <string name="display_window_mode">窗口化虚拟屏（实验）</string>
-    <string name="display_window_mode_desc">把一个应用投到可触摸的悬浮窗里（TextureView 直接承载虚拟屏 Surface），不用切换主屏就能看和点；窗口尺寸变化时自动同步屏尺寸</string>
-    <string name="display_window_select_app">选择要投到窗口的应用</string>
+    <string name="display_window_mode">虚拟屏悬浮窗（实验）</string>
+    <string name="display_window_mode_desc">镜像显示当前这一块虚拟屏（不另建屏），在悬浮窗里就能看和点；点按/滑动按窗口坐标反算注入同一块屏</string>
+    <string name="display_window_select_app">选择要在悬浮窗里查看的应用</string>
     <string name="display_window_search_hint">搜索应用名称或包名</string>
     <string name="display_window_include_system">显示系统应用</string>
-    <string name="display_window_no_channel">没有可用的显示通道，无法窗口化</string>
+    <string name="display_window_no_channel">没有可用的显示通道，无法显示悬浮窗</string>
     <string name="display_window_a11y_missing">无障碍服务未连接，无法显示窗口</string>
-    <string name="display_window_build_failed">窗口化建屏失败，请检查特权通道或改用预览</string>
+    <string name="display_window_build_failed">建屏失败，请检查特权通道或改用预览</string>
     <string name="display_window_app_failed">启动失败：%1$s 可能没有可启动入口</string>
-    <string name="display_window_started">已在悬浮窗里启动</string>
+    <string name="display_window_started">已在悬浮窗里打开</string>
+    <string name="display_window_released">虚拟屏已释放，悬浮窗已关闭</string>
 
     <!-- 虚拟屏动作卡（D2 切屏 / F1 应用流转） -->
     <string name="move_app_display_action">移动应用到屏幕</string>

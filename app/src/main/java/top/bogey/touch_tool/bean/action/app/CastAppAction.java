@@ -15,6 +15,7 @@ import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplayFailureReason;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.utils.audio.AppMuter;
 
 // 「应用流转」入口（F1）：把某个 App 投到虚拟屏并保持运行（屏按「保留到空闲」策略留池），
 // 任务结束不必带着 App 一起消失；可随时在设置页「释放所有虚拟屏」一键收回。
@@ -55,10 +56,11 @@ public class CastAppAction extends ExecuteAction {
             executeNext(runnable, elsePin);
             return;
         }
+        // 虚拟屏不再静音目标应用：投屏前把历史遗留的 PLAY_AUDIO=ignore 修回默认值
+        AppMuter.ensureAudible(packageName);
         int code = service.startApp(displayId, packageName);
         if (code == IDisplayService.START_OK) {
-            runnable.trackMutedApp(packageName);
-            runnable.setDisplayAppPackage(packageName);
+            runnable.trackDisplayApp(packageName);
             runnable.applyDisplayRotation(packageName, null);
             runnable.probeRenderState(packageName);
             runnable.addLog("已把 " + packageName + " 投到虚拟屏 displayId=" + displayId

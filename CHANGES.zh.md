@@ -1862,3 +1862,15 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）force-stop 后多次 `am start -W` COLD 890~1000ms，logcat `TaskList: 自定义卡: 9 条, 首条 159~655ms, 全部 451~940ms`；切到「未分类」立即截图可见居中环形进度；空分组加载完仍显示空分类提示。
 
 - 待真机验证：只在 debug 包 + 上述真机验证；release 构建未单独计时。解析并发窗口 4 是为了不占满公共线程池，任务特别多时全部补完仍要数百毫秒。
+
+## 182. 虚拟屏单屏约束、生命周期与目标应用声音
+
+- 位置：`service/display/DisplaySessionPool.java`、`DisplayLease.java`、`DisplayBootstrap.java`、`DisplayProfile.java`、`DisplayWindowFloatView.java`（新增 `DisplayTouchMap`，删除 `WindowedDisplaySession`）、`service/TaskRunnable.java`、`bean/action/app/OpenAppAction.java`、`CastAppAction.java`、`utils/audio/AppMuter.java`、`utils/selfcheck/CompatibilityCheck.java`。
+- 单屏：屏池键只由「参数档位 + flags 预设」决定，`acquire` 先复用池里任意一块活屏，参数不同的请求也复用（记日志），同一时刻最多一块虚拟屏；上限被空闲屏占满时先 `evictIdle` 回收。
+- 取消第二块小窗屏：`WindowedDisplaySession`（按悬浮窗 300dp 单独建屏）删除；悬浮窗改为镜像当前虚拟屏的帧（`ImageView` + 消费者引用计数 + `DisplayTouchMap` 反算注入），关窗只释放它自己建的屏；兼容性自检改为向屏池租借/复用，不再另建屏。
+- 生命周期：`ensureClean` 在池里还有租约时跳过（通道重连不再释放正在用的屏）；`sweep` 对屏上仍有应用的留池屏只续期不回收；任务收尾若屏上还有本次启动的应用，改用 `releaseKeeping` 保留到空闲，避免「任务结束屏和声音一起消失」。
+- 声音：删掉启动/流转到虚拟屏时的 `PLAY_AUDIO=ignore`，改为启动前 `AppMuter.ensureAudible()` 把遗留 ignore 修回 default；`restore/recover` 命令失败时保留账本等下次修复；建屏/释放/任务收尾打一行「虚拟屏清单[原因] N 块：#id 宽×高」。
+
+- 验证：`gradlew.bat :app:compileDebugJavaWithJavac :app:testDebugUnitTest` 通过（新增 `DisplayTouchMapTest`，`DisplayProfileTest.poolKeyOnlyDependsOnProfileAndFlags` 覆盖单屏键）；真机验证步骤：跑虚拟屏任务后 `adb shell dumpsys display | grep touch-tool` 只应有一块，`appops get <pkg> PLAY_AUDIO` 不应为 ignore，任务结束后屏上应用仍在跑时屏保留到空闲。
+
+- 待真机验证：Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道只按同一套 IDisplayService 走，未单独复测。

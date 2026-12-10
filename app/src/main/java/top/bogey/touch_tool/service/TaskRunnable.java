@@ -106,8 +106,8 @@ public class TaskRunnable implements Runnable {
     private DisplaySessionPool.Leased displayLeased;
     // 本次运行开始时的虚拟屏代次：一键释放后旧运行不再自动建屏，避免刚释放又建一块
     private volatile long displayEpoch;
-    // 虚拟屏上启动过、需要恢复音量的目标包
-    private volatile String mutedAppPackage;
+    // 已经做过「恢复声音」检查的目标包：同一个包只查一次 appop
+    private volatile String audibleCheckedPackage;
     // 虚拟屏上启动的 App 包名：用户在主屏打开它时暂停任务
     private volatile String displayAppPackage;
     private volatile boolean mainTakeoverPaused;
@@ -236,8 +236,6 @@ public class TaskRunnable implements Runnable {
         reportInjectStats();
         stopRecorder();
         stopActivityKeepAlive();
-        // 先还声，再释放屏/回调
-        releaseMutedApp();
         // 任务级虚拟屏统一在这里释放；分支共享根运行的屏，只由根运行释放
         releaseDisplayAsync();
         for (ITaskListener listener : new ArrayList<>(listeners)) {
@@ -759,12 +757,35 @@ public class TaskRunnable implements Runnable {
         stopActivityKeepAlive();
         DisplaySessionPool.Leased leased = displayLeased;
         displayLeased = null;
+        int releasedId = displayId;
         displayId = Display.DEFAULT_DISPLAY;
         if (leased == null) return;
         try {
+            // 屏上还有本次任务启动的应用：不连带销毁，改成「保留到空闲」，
+            // 否则任务一收尾，屏和正在播放的声音会一起消失（用户看到的第二类「屏没了」）
+            if (leased.policy != null
+                    && leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY
+                    && hasTaskOnDisplay(leased.session)) {
+                DisplaySessionPool.getInstance().releaseKeeping(leased);
+                addLog("虚拟屏上仍有应用在运行，屏保留到空闲（displayId=" + releasedId + "）");
+                return;
+            }
             DisplaySessionPool.getInstance().release(leased);
         } catch (Throwable e) {
             AppLog.e("虚拟屏", "释放虚拟屏失败", e);
+        }
+        DisplayBootstrap.logInventory("任务结束");
+    }
+
+    // 屏上是否还有任务栈：决定收尾时能不能连带销毁这块屏
+    private boolean hasTaskOnDisplay(DisplaySession session) {
+        if (session == null || !session.isUsable()) return false;
+        IDisplayService service = DisplayCapability.displayService();
+        if (service == null) return false;
+        try {
+            return service.topTaskId(session.getDisplayId()) > 0;
+        } catch (Throwable e) {
+            return false;
         }
     }
 
@@ -1061,18 +1082,20 @@ public class TaskRunnable implements Runnable {
         }
     }
 
-    // 记录虚拟屏上启动的 App 并静音；切换目标 App 时先恢复上一个
-    public void trackMutedApp(String packageName) {
-        if (packageName == null || packageName.equals(mutedAppPackage)) return;
-        releaseMutedApp();
-        AppMuter.mute(packageName);
-        mutedAppPackage = packageName;
-    }
-
-    public void releaseMutedApp() {
-        String packageName = mutedAppPackage;
-        mutedAppPackage = null;
-        if (packageName != null) AppMuter.restore(packageName);
+    // 记录虚拟屏上启动的 App 并保证它有声音：虚拟屏不再把目标应用静音，
+    // 这里只把历史遗留的 PLAY_AUDIO=ignore 修回默认值（同一个包只查一次）。
+    public void trackDisplayApp(String packageName) {
+        if (packageName == null || packageName.isEmpty()) return;
+        displayAppPackage = packageName;
+        if (packageName.equals(audibleCheckedPackage)) return;
+        String previous = audibleCheckedPackage;
+        audibleCheckedPackage = packageName;
+        try {
+            AppMuter.ensureAudible(packageName);
+        } catch (Throwable e) {
+            audibleCheckedPackage = previous;
+            AppLog.e("虚拟屏", "恢复应用声音失败：" + packageName, e);
+        }
     }
 
     // 预览悬浮窗取当前虚拟屏的一帧（调用方已持有消费者引用）

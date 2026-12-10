@@ -34,6 +34,7 @@ import top.bogey.touch_tool.service.display.TaskDumpParser;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.app.LaunchEntryResolver;
+import top.bogey.touch_tool.utils.audio.AppMuter;
 
 public class OpenAppAction extends ExecuteAction {
 
@@ -192,6 +193,8 @@ public class OpenAppAction extends ExecuteAction {
                                    String activityClass, String actionString, Intent intent, Bundle params) {
         IDisplayService displayService = DisplayCapability.displayService();
         if (displayService == null) return false;
+        // 虚拟屏不再静音目标应用：启动前把历史遗留的 PLAY_AUDIO=ignore 修回默认值
+        AppMuter.ensureAudible(packageName);
 
         boolean customIntent = activityClass != null
                 || (actionString != null && !actionString.isEmpty())
@@ -208,8 +211,7 @@ public class OpenAppAction extends ExecuteAction {
             String command = AmStartCommand.build(displayId, intent, params);
             CmdResult result = displayService.runCommand(command);
             if (isAmSuccess(result)) {
-                runnable.trackMutedApp(packageName);
-                runnable.setDisplayAppPackage(packageName);
+                runnable.trackDisplayApp(packageName);
                 String activity = intent.getComponent() == null ? activityClass
                         : intent.getComponent().getClassName();
                 runnable.applyDisplayRotation(packageName, activity);
@@ -223,8 +225,7 @@ public class OpenAppAction extends ExecuteAction {
 
         int code = displayService.startApp(displayId, packageName);
         if (code == IDisplayService.START_OK) {
-            runnable.trackMutedApp(packageName);
-            runnable.setDisplayAppPackage(packageName);
+            runnable.trackDisplayApp(packageName);
             // A5 方向锁定 + C3 黑屏/拒绝副屏探测：都在启动成功后异步做，不阻塞任务
             runnable.applyDisplayRotation(packageName, activityClass);
             runnable.probeRenderState(packageName);
