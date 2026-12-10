@@ -25,6 +25,9 @@ public class A11yServiceController {
 
     // 同一时刻只允许一次重启流程
     private final static AtomicBoolean working = new AtomicBoolean(false);
+    // 前台触发的重启去重：Activity 连续两次 onResume 只排一次后台重启
+    private final static AtomicBoolean scheduled = new AtomicBoolean(false);
+    private static volatile long lastScheduleAt = 0;
     private static volatile long lastHealAt = 0;
 
     // 本服务在启用列表里的组件名。
@@ -54,6 +57,28 @@ public class A11yServiceController {
             // 解绑回调里立刻重挂常常仍落在系统缓存里，稍等一下再动手
             sleep(400);
             restart(appContext);
+        });
+    }
+
+    // 前台恢复用的非阻塞入口：真正重启放后台线程，主线程只登记一次
+    // （restart 里有 2s 解绑等待 + 3s 重绑等待，不能放在 onResume 里）
+    public static void scheduleRestart(Context context) {
+        long now = System.currentTimeMillis();
+        if (now - lastScheduleAt < 1000) return;
+        if (!scheduled.compareAndSet(false, true)) return;
+        lastScheduleAt = now;
+
+        Context appContext = context.getApplicationContext();
+        ThreadUtil.execute(() -> {
+            try {
+                // 给系统一次自行重绑的机会：已经连上就不拆服务
+                sleep(300);
+                MainAccessibilityService service = MainApplication.getInstance().getService();
+                if (service != null && service.isConnected()) return;
+                restart(appContext);
+            } finally {
+                scheduled.set(false);
+            }
         });
     }
 

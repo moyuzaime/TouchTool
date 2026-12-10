@@ -151,6 +151,9 @@ public class SettingKeys {
     /// 蓝图最后打开的子分组
     public final static SettingDef<String> BLUEPRINT_LAST_SUB_GROUP = new SettingDef<>("BLUEPRINT_LAST_SUB_GROUP", "蓝图", "", 0);
 
+    /// 任务页最后停留的分组
+    public final static SettingDef<String> TASK_LAST_GROUP = new SettingDef<>("TASK_LAST_GROUP", "任务", "", 0);
+
     /// 蓝图卡片搜索展开状态
     public final static SettingDef<Boolean> BLUEPRINT_CARD_SEARCH_EXPAND = new SettingDef<>("BLUEPRINT_CARD_SEARCH_EXPAND", "蓝图", false, 0);
 

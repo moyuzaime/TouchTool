@@ -38,6 +38,7 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.other.Usage;
 import top.bogey.touch_tool.bean.save.SearchHistorySaver;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaveListener;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -63,11 +64,16 @@ public class TaskView extends Fragment implements TaskSaveListener {
 
     private ViewTaskBinding binding;
     private MenuItem searchMenuItem = null;
+    // 标签补齐并恢复完之前不记录选中项；恢复时的程序化选中也不能回写
+    private boolean trackingTag = false;
+    private boolean restoringTag = false;
 
     boolean selecting = false;
     Set<String> selected = new HashSet<>();
 
     private TaskPageViewAdapter adapter;
+    // 列表首屏加载完成回调：主界面据此把「设置」页预热挪到列表就绪之后，避免抢主线程
+    private Runnable listReadyCallback;
 
     private final MenuProvider menuProvider = new MenuProvider() {
 
@@ -139,6 +145,13 @@ public class TaskView extends Fragment implements TaskSaveListener {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        // 蓝图返回等场景不会重建视图，但标签列表可能已被刷新；回前台时再兜底恢复一次
+        if (binding != null) binding.tabBox.post(this::restoreSelectedTag);
+    }
+
+    @Override
     public void onDestroyView() {
         saveSelectedTag();
         TaskSaver.getInstance().removeListener(this);
@@ -156,6 +169,11 @@ public class TaskView extends Fragment implements TaskSaveListener {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        // 进程被回收后静态字段丢失，从设置里取回上次停留的分组
+        if (lastSelectedTag == null) {
+            String savedTag = SettingSaver.TASK_LAST_GROUP.get();
+            if (savedTag != null && !savedTag.isEmpty()) lastSelectedTag = savedTag;
+        }
         MainActivity activity = (MainActivity) requireActivity();
         activity.getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), callback);
 
@@ -201,8 +219,35 @@ public class TaskView extends Fragment implements TaskSaveListener {
         binding.moreButton.setOnClickListener(v -> showMoreMenu());
 
         adapter = new TaskPageViewAdapter(this);
+        adapter.setOnLoadFinishedListener(() -> {
+            if (listReadyCallback == null) return;
+            Runnable callback = listReadyCallback;
+            listReadyCallback = null;   // 只通知一次
+            callback.run();
+        });
         binding.tasksBox.setAdapter(adapter);
         new TabLayoutMediator(binding.tabBox, binding.tasksBox, (tab, position) -> tab.setText(adapter.tags.get(position))).attach();
+        // 用户切分组时立即记住：进程被停掉后也能从设置里恢复上次停留的分组
+        binding.tabBox.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                if (!trackingTag || restoringTag) return;
+                // 搜索态只有一个「搜索词」标签，不能当成用户分组写进设置
+                if (!binding.searchBar.getText().toString().isEmpty()) return;
+                CharSequence text = tab.getText();
+                if (text == null || text.length() == 0) return;
+                lastSelectedTag = text.toString();
+                SettingSaver.TASK_LAST_GROUP.set(lastSelectedTag);
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+            }
+        });
         resetTags();
 
         binding.tagButton.setOnClickListener(v -> new TagView(requireContext(), this).show());
@@ -319,11 +364,26 @@ public class TaskView extends Fragment implements TaskSaveListener {
                 root.post(() -> {
                     if (!isAdded()) return;
                     if (!binding.searchBar.getText().toString().isEmpty()) return;   // 已进搜索，丢弃
-                    adapter.setTags(tags);
-                    // 先同步恢复（TabLayoutMediator 的 tab 补齐在 notify 内同步完成），
-                    // 再下一帧兜底一次；同步恢复保证第一帧就是原分组，不会先闪第一个分组
-                    restoreSelectedTag();
-                    binding.tabBox.post(this::restoreSelectedTag);
+                    // 补齐 tab 与恢复选中期间不让选择监听把中间态写回设置
+                    restoringTag = true;
+                    try {
+                        adapter.setTags(tags);
+                        // 先同步恢复（TabLayoutMediator 的 tab 补齐在 notify 内同步完成），
+                        // 再下一帧兜底一次；同步恢复保证第一帧就是原分组，不会先闪第一个分组
+                        restoreSelectedTag();
+                    } finally {
+                        restoringTag = false;
+                    }
+                    binding.tabBox.post(() -> {
+                        if (!isAdded()) return;
+                        restoringTag = true;
+                        try {
+                            restoreSelectedTag();
+                        } finally {
+                            restoringTag = false;
+                            trackingTag = true;
+                        }
+                    });
                     if (searchMenuItem != null) searchMenuItem.setVisible(false);
                 });
             });
@@ -357,12 +417,19 @@ public class TaskView extends Fragment implements TaskSaveListener {
         return tab.getText().toString();
     }
 
+    // 列表首屏加载完成时回调（只回调一次）
+    public void setOnListReady(Runnable callback) {
+        listReadyCallback = callback;
+    }
+
     // 离开页面/进蓝图时保存当前分组；搜索态不保存，避免把搜索词当成不存在的分组
-    private void saveSelectedTag() {
+    public void saveSelectedTag() {
         if (binding == null) return;
         if (!binding.searchBar.getText().toString().isEmpty()) return;
         String tag = getCurrentTag();
-        if (tag != null && !tag.isEmpty()) lastSelectedTag = tag;
+        if (tag == null || tag.isEmpty()) return;
+        lastSelectedTag = tag;
+        SettingSaver.TASK_LAST_GROUP.set(tag);
     }
 
     // 分组列表异步刷新完成后，恢复到进入蓝图前的分组；标签已删除时回退到第一个分组
@@ -372,7 +439,14 @@ public class TaskView extends Fragment implements TaskSaveListener {
             TabLayout.Tab tab = binding.tabBox.getTabAt(i);
             if (tab == null || tab.getText() == null) continue;
             if (lastSelectedTag.equals(tab.getText().toString())) {
-                if (binding.tabBox.getSelectedTabPosition() != i) binding.tabBox.selectTab(tab);
+                if (binding.tabBox.getSelectedTabPosition() == i) return;
+                boolean prev = restoringTag;
+                restoringTag = true;
+                try {
+                    binding.tabBox.selectTab(tab);
+                } finally {
+                    restoringTag = prev;
+                }
                 return;
             }
         }
@@ -385,6 +459,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
             if (tab == null || tab.getText() == null) continue;
             if (tag.equals(tab.getText().toString())) {
                 lastSelectedTag = tag;
+                SettingSaver.TASK_LAST_GROUP.set(tag);
                 binding.tabBox.selectTab(tab);
             }
         }

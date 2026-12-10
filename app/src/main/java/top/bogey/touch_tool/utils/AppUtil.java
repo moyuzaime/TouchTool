@@ -891,4 +891,9 @@ public class AppUtil {
     public static boolean restartAccessibilityService(Context context) {
         return top.bogey.touch_tool.service.A11yServiceController.restart(context);
     }
+
+    // 前台恢复用：只登记后台重启，不阻塞主线程（onResume 里不能等解绑/重绑）
+    public static void scheduleAccessibilityRestart(Context context) {
+        top.bogey.touch_tool.service.A11yServiceController.scheduleRestart(context);
+    }
 }

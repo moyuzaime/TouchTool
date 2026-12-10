@@ -21,6 +21,7 @@ public class BootReceiver extends BroadcastReceiver {
         } catch (Throwable e) {
             AppLog.e("开机自启", "拉起界面失败", e);
         }
-        AppUtil.restartAccessibilityService(context);
+        // 开机广播不能阻塞主线程等解绑/重绑，交给后台线程处理
+        AppUtil.scheduleAccessibilityRestart(context);
     }
 }

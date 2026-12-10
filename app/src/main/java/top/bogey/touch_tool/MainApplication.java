@@ -17,6 +17,7 @@ import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.ThreadUtil;
 
 public class MainApplication extends Application implements Thread.UncaughtExceptionHandler {
     private static MainApplication instance;
@@ -53,8 +54,8 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         SettingSaver.APP_RUN_TIMES.add();
         SettingSaver.getInstance().init(this);
 
-        // 创建外部存储的应用专属目录，方便用户自行往里放文件
-        AppUtil.initExternalDir(this);
+        // 创建外部存储的应用专属目录，方便用户自行往里放文件；只是 mkdirs，放后台线程别占首帧
+        ThreadUtil.execute(() -> AppUtil.initExternalDir(this));
 
         handler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(this);

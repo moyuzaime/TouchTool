@@ -784,6 +784,42 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）安装 debug 包验证：自动备份四项（不备份 / 1天 / 3天 / 7天）、通知来源两项（无障碍 / 通知服务）文字均可见，点选「1天」后选中项变实心、折叠说明显示「1天」，再改回「不备份」；添加卡片选择窗的「预设 / 任务 / 变量」与左侧「开始 / 事件 / 逻辑 …」分组文字均可见；夜间模式与横屏重复验证通过；旋转与夜间设置已恢复。",
    "device": "其他厂商 ROM 的 Material 库实现未逐台复测；系统字号放大到最大时选项文字是否仍完整未单独回归；`opticalCenterEnabled` 的光学居中效果未保留（该项只影响几个像素的视觉居中，本次以文字可见为先）。"
+  },
+  {
+   "id": "179",
+   "title": "冷启动/回前台卡顿：无障碍重启的解绑与重绑等待移出主线程",
+   "points": [
+    "- 现象：强停应用或无障碍服务掉线后重新打开，首屏绘制前会卡住数秒。真机 `am start -W` COLD 6.9s，logcat 里 `MessageMonitor` 报 `onResume took 3024ms`、`Choreographer Skipped 369 frames`；服务已启用但没有连上时，每次回到前台都会再卡一次。",
+    "- 原因：`MainActivity.onResume` 直接调用 `A11yServiceController.restart`，内部 `waitUnbound(2s)` + `waitBound(3s)` 都在主线程；服务未连接时启动必走这条同步路径，服务刚连上时 `onResume` 被再次触发还会再走一次。",
+    "- 修复：`A11yServiceController` 新增 `scheduleRestart`：1 秒去重 + `scheduled` 单飞标志，后台线程延迟 300ms 再检查，服务已连接就不拆；`MainActivity.onResume` 与 `BootReceiver` 改走 `AppUtil.scheduleAccessibilityRestart`。`restart` 本身仍是设置页手动重启与自愈逻辑使用的同步实现。",
+    "- 结果：真机冷启动 6.9s → 0.93~0.97s，热启动 203ms；把服务从启用列表移除后启动同样不卡，8 秒内后台把服务写回启用列表。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）force-stop 后连续两次 `am start -W` COLD 926ms / 969ms；无障碍服务从启用列表移除后启动 971ms，8 秒内服务重新出现在启用列表；logcat 不再出现 `onResume took` 与 `Skipped 369 frames`。",
+   "device": "未在无 WRITE_SECURE_SETTINGS、未开 Shizuku/Root 的机型上逐台验证；`restart` 失败时的恢复原值兜底未改动。"
+  },
+  {
+   "id": "180",
+   "title": "退出蓝图后任务分组跳回第一个：进入前记住当前分组并落盘",
+   "points": [
+    "- 现象：任务页切到非首个分组后打开任务蓝图，返回任务页时顶部分组标签回到第一个分组。",
+    "- 原因：蓝图是导航二级页，`TaskView` 不经过 `onPause`；`lastSelectedTag` 只在离开页面/视图销毁时写入，`onCreateView` 恢复不到当前分组就停在 TabLayout 默认的第一个。进程被回收后静态字段还会丢失。",
+    "- 修复：任务列表点击进入蓝图前显式 `saveSelectedTag()`；`TaskView` 增加 `TabLayout.OnTabSelectedListener`，用户切组时立即写 `SettingSaver.TASK_LAST_GROUP`，进页面时读回；`onResume` 与标签列表刷新后都用 `restoreSelectedTag()` 兜底，恢复期间用 `restoringTag` 抑制监听回写，避免中间态覆盖设置。",
+    "- 结果：真机「自动任务」分组打开/退出蓝图后保持该分组；force-stop 后重开仍恢复到该分组；切到「首页跳过」后直接 force-stop，重开也恢复到「首页跳过」。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机切到「自动任务」打开任务 666 蓝图再返回，选中项保持「自动任务」；force-stop 后重开仍为「自动任务」；切到「首页跳过」后 force-stop，重开恢复「首页跳过」；旋转手机与任务/工具/任务切 Tab 后均保持原分组。",
+   "device": "分组被重命名或删除时仍按原逻辑回退第一个分组；首次安装时 `TASK_LAST_GROUP` 为空，不恢复。"
+  },
+ {
+   "id": "181",
+   "title": "任务卡片加载：并发解析 + 加载态占位，列表不再空白后逐张蹦出",
+   "points": [
+    "- 现象：冷启动和切换分组时，任务列表先空一屏，卡片再一张张淡入；解析期间还会闪一下「该分类没有任务」。",
+    "- 原因：`TaskPageViewAdapter.refresh` 在单条后台线程里串行反序列化整任务（真机 logcat 单个任务 60~480ms），每条 `notifyItemInserted` 都触发一次布局与入场动画；`reset` 先把列表清空，`updateEmptyState` 在解析途中就按 0 条显示空分类提示；主界面首帧后 1200ms 固定预热「设置」页（`commitNow` 建整页），正好压在列表首屏上，真机实测主线程卡 700ms；`BaseActivity.onStart` 还在主线程读写无障碍安全设置。",
+    "- 修复：列表改为「并发窗口 4」解析，解析完一条就插到它在 id 列表里的最终位置，顺带把删除/切组后的过期回调按 generation 丢弃；`TaskPageItemRecyclerViewAdapter` 增加 loading 态，页面一建就显示环形进度，只有解析结束仍为空才显示空分类提示与导入按钮；`MainActivity` 的「设置」页预热改成任务列表首屏就绪后再延 400ms（另留 5s 兜底），不再和卡片解析抢主线程；`BaseActivity.restartAccessibilityServiceBySecurePermission` 的 `Settings.Secure` 读写移到后台线程，Toast 仍回主线程。",
+    "- 结果：真机 debug 包冷启动 `am start -W` COLD 约 0.85~1.0s；logcat `TaskList` 记录首条 0.15~0.65s、全部 0.45~0.94s（改前实测首条 0.73s、全部 1.23s 以上）；切分组先显示环形进度，不再闪「该分类没有任务」；设置页预热不再插入列表首屏。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）force-stop 后多次 `am start -W` COLD 890~1000ms，logcat `TaskList: 自定义卡: 9 条, 首条 159~655ms, 全部 451~940ms`；切到「未分类」立即截图可见居中环形进度；空分组加载完仍显示空分类提示。",
+   "device": "只在 debug 包 + 上述真机验证；release 构建未单独计时。解析并发窗口 4 是为了不占满公共线程池，任务特别多时全部补完仍要数百毫秒。"
   }
  ]
 }

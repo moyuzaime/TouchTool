@@ -323,20 +323,28 @@ public class BaseActivity extends AppCompatActivity {
         // 是否有权限去重启无障碍服务
         if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return;
 
-        // 看一下服务有没有开启
-        if (AppUtil.isAccessibilityServiceEnabled(this)) return;
+        // 读写安全设置是跨进程调用，实测能卡住主线程几百毫秒（打断首帧与列表加载），放后台线程做
+        Context appContext = getApplicationContext();
+        top.bogey.touch_tool.utils.ThreadUtil.execute(() -> {
+            try {
+                // 看一下服务有没有开启
+                if (AppUtil.isAccessibilityServiceEnabled(appContext)) return;
 
-        Toast.makeText(this, R.string.app_setting_reload_tips, Toast.LENGTH_SHORT).show();
-        // 没有开启去开启
-        String serviceName = String.format("%s/%s", getPackageName(), SelectToSpeakService.class.getName());
-        String enabledService = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (enabledService == null) enabledService = "";
-        Set<String> services = new HashSet<>(Arrays.asList(enabledService.split(":")));
-        services.remove("");
-        services.add(serviceName);
-        enabledService = TextUtils.join(":", services);
-        Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabledService);
-        Settings.Secure.putInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+                runOnUiThread(() -> Toast.makeText(appContext, R.string.app_setting_reload_tips, Toast.LENGTH_SHORT).show());
+                // 没有开启去开启
+                String serviceName = String.format("%s/%s", appContext.getPackageName(), SelectToSpeakService.class.getName());
+                String enabledService = Settings.Secure.getString(appContext.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                if (enabledService == null) enabledService = "";
+                Set<String> services = new HashSet<>(Arrays.asList(enabledService.split(":")));
+                services.remove("");
+                services.add(serviceName);
+                enabledService = TextUtils.join(":", services);
+                Settings.Secure.putString(appContext.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabledService);
+                Settings.Secure.putInt(appContext.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            } catch (Throwable e) {
+                AppLog.e("无障碍服务", "自动开启失败", e);
+            }
+        });
     }
 
     public boolean stopAccessibilityServiceBySecurePermission() {

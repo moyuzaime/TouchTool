@@ -128,6 +128,8 @@ public class SettingSaver {
     public final static SettingSave<Boolean> APP_LOG_EVENT = new SettingSave<>(SettingKeys.APP_LOG_EVENT);
     /// 蓝图最后打开的子分组
     public final static SettingSave<String> BLUEPRINT_LAST_SUB_GROUP = new SettingSave<>(SettingKeys.BLUEPRINT_LAST_SUB_GROUP);
+    /// 任务页最后停留的分组
+    public final static SettingSave<String> TASK_LAST_GROUP = new SettingSave<>(SettingKeys.TASK_LAST_GROUP);
     /// 蓝图卡片搜索展开状态
     public final static SettingSave<Boolean> BLUEPRINT_CARD_SEARCH_EXPAND = new SettingSave<>(SettingKeys.BLUEPRINT_CARD_SEARCH_EXPAND);
     /// 蓝图卡片默认展开状态

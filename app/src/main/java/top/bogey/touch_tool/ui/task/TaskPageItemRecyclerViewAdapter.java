@@ -41,6 +41,9 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
 
     private String tag;
     private List<Task> tasks = new ArrayList<>();
+    // 本页是否还在解析任务：加载中不显示「该分类没有任务」，改显示进度
+    private boolean loading = false;
+    private Runnable stateListener;
 
     public TaskPageItemRecyclerViewAdapter(TaskView taskView) {
         this.taskView = taskView;
@@ -56,7 +59,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         holder.refresh(tasks.get(position));
-        // 棰勫彇鍗冲皢鍙鐨勪换鍔★紝鐐硅繘钃濆浘鏃剁紦瀛樺ぇ姒傜巼鍛戒腑
+        // 预取即将可见的任务，点进蓝图时缓存大概率命中
         for (int i = 1; i <= 3 && position + i < tasks.size(); i++) {
             TaskSaver.getInstance().prefetch(tasks.get(position + i).getId());
         }
@@ -121,11 +124,38 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
         notifyDataSetChanged();
     }
 
-    // 澧為噺鍔犺浇锛氬厛娓呯┖锛堢瓑 id 鍒楄〃鍑烘潵锛夛紝鍐嶉€愭潯 append锛岃鎸変紶鍏ラ『搴忚惤浣?
-    public void reset(@NonNull String tag) {
+    // 增量加载：先进入加载中（清空本页并显示进度），解析完一条补一条，最后结束加载状态
+    public void beginLoad(@NonNull String tag) {
         this.tag = tag;
         this.tasks = new ArrayList<>();
+        this.loading = true;
         notifyDataSetChanged();
+        notifyLoadState();
+    }
+
+    // 本页解析结束：此时还空才是真的没有任务，空分类提示由这时显示
+    public void endLoad() {
+        if (!loading) return;
+        loading = false;
+        notifyLoadState();
+    }
+
+    public boolean isLoading() {
+        return loading;
+    }
+
+    // 页面刚建、数据还没来：先进入加载中，避免列表空白；随后由 beginLoad 正式接管
+    public void setLoading(boolean loading) {
+        this.loading = loading;
+    }
+
+    // 加载状态变化回调（空状态/进度显隐由 ViewHolder 统一处理）
+    public void setStateListener(Runnable stateListener) {
+        this.stateListener = stateListener;
+    }
+
+    private void notifyLoadState() {
+        if (stateListener != null) stateListener.run();
     }
 
     public void append(@NonNull String tag, Task task) {
@@ -141,8 +171,8 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     }
 
     /**
-     * 瑙ｆ瀽瀹屾垚涓€鏉″氨鎻掑埌瀹冪殑鏈€缁堜綅缃細id 鍒楄〃宸茬粡瀹氬ソ椤哄簭锛屽厛瑙ｆ瀽瀹岀殑灏忎换鍔″厛鍑虹幇锛?
-     * 涓婂崈寮犲崱鐨勫ぇ浠诲姟鍚庡埌鏃舵彃鍥炲畠璇ュ湪鐨勪綅缃紙鍒楄〃涓嶇敤绛夊畠锛夈€?
+     * 解析完一条就插到它的最终位置：id 列表已经定好顺序，先解析完的小任务先出现，
+     * 上千张卡的大任务后到时就插回它该在的位置（列表不用等它）。
      */
     public void insert(@NonNull String tag, Task task, List<String> order) {
         if (!Objects.equals(this.tag, tag) || task == null) return;
@@ -221,6 +251,9 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                         }
                     }
 
+                    // 进入蓝图不会触发 TaskView.onPause，先手动记住当前分组，
+                    // 蓝图返回后视图重建时才恢复得回来
+                    taskView.saveSelectedTag();
                     MainActivity.openBlueprint(task.getId());
                 }
             });
@@ -247,7 +280,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                 dialog.setCallback(result -> {
                     if (result) {
                         task.save();
-                        // 妗岄潰涓婂凡鍥哄畾鐨勫揩鎹锋柟寮忚窡鐫€鏀瑰悕
+                        // 桌面上已固定的快捷方式跟着改名
                         ShortcutUtil.updateLabel(context, task);
                     }
                 });

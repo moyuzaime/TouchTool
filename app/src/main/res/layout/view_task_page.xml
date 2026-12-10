@@ -49,4 +49,16 @@
 
     </LinearLayout>
 
+    <!-- 分组数据还在解析：列表为空时显示进度，替代原来的空白与「该分类没有任务」误提示 -->
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/loadingBox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:visibility="gone"
+        app:indicatorSize="40dp"
+        app:trackCornerRadius="2dp"
+        app:trackThickness="4dp" />
+
 </FrameLayout>

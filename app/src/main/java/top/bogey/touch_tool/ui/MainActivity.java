@@ -54,8 +54,10 @@ public class MainActivity extends FloatViewActivity {
     private static final int[] TAB_IDS = {TAB_TASK, TAB_TOOL, TAB_SETTING};
     // 底部导航栏显隐动画时长，与 nav 转场动画保持一致
     private static final long NAV_BAR_ANIM_DURATION = 300L;
-    // 首帧后空闲预热「设置」页的延时：把第一次切页的构建成本挪到用户还在看任务列表时
-    private static final long TAB_WARM_UP_DELAY = 1200L;
+    // 列表就绪后预热「设置」页的延时：留一点余量，不和首屏动画抢同一帧
+    private static final long TAB_WARM_UP_DELAY = 400L;
+    // 列表迟迟没就绪时的兜底预热延时
+    private static final long TAB_WARM_UP_FALLBACK_DELAY = 5000L;
 
     private ActivityMainBinding binding;
     private final Map<Integer, Fragment> tabFragments = new LinkedHashMap<>();
@@ -99,7 +101,8 @@ public class MainActivity extends FloatViewActivity {
             if (service != null && service.isConnected()) return;
         }
         pendingRebind = false;
-        AppUtil.restartAccessibilityService(this);
+        // 重启流程包含解绑/重绑等待，放到后台线程，避免每次回前台都卡住首帧
+        AppUtil.scheduleAccessibilityRestart(this);
     }
 
     @Override
@@ -220,7 +223,19 @@ public class MainActivity extends FloatViewActivity {
         // 首次创建：只建「任务」页，其余按需创建
         currentTabId = View.NO_ID;
         showTab(TAB_TASK, false);
-        binding.getRoot().postDelayed(warmUpRunnable, TAB_WARM_UP_DELAY);
+        scheduleWarmUpSetting();
+    }
+
+    // 预热「设置」页：等任务列表首屏加载完再建。固定 1200ms 延时经常和列表卡片解析撞车，
+    // 主线程被设置页的构建挡住，卡片会晚出现一秒左右（真机实测卡 700ms）
+    private void scheduleWarmUpSetting() {
+        Fragment fragment = tabFragments.get(TAB_TASK);
+        if (fragment instanceof TaskView taskView) {
+            // 列表就绪后再留一小段余量，让首屏动画先播完
+            taskView.setOnListReady(() -> binding.getRoot().postDelayed(warmUpRunnable, TAB_WARM_UP_DELAY));
+        }
+        // 列表迟迟没就绪时的兜底，避免设置页永远不预热
+        binding.getRoot().postDelayed(warmUpRunnable, TAB_WARM_UP_FALLBACK_DELAY);
     }
 
     // 切换 Tab：目标页已建好就直接切，没建过则先给一帧骨架反馈再把建页推迟到下一帧
