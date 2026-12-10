@@ -208,6 +208,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final RectF viewportTmp = new RectF();           // 视口（内容坐标），供加载排序复用
     private final Set<String> windowKeepIds = new HashSet<>();   // 窗口内动作 id，复用避免每次 new
     private final List<String> windowPrefetchIds = new ArrayList<>(); // 视口外、窗口内的预取候选
+    private final RectF windowTmpRect = new RectF();        // 动作矩形临时量（窗口判定/缺口检查复用）
+    private boolean shadowRestoreScheduled = false;         // 阴影恢复已排到下一帧
     private final RectF lastRefreshVp = new RectF();        // 上次刷新窗口时的视口，用于去重
     private boolean panUpdateScheduled = false;             // 平移/缩放/边缘滚动的卡片更新合并到下一帧
     // 平移方向预取：临时态期间按当前偏移补建进入窗口的卡片，长距离滑动不再只有线没有卡
@@ -392,6 +394,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 touchState = TouchState.TOUCH_NONE;
                 loader.reorderRemaining();              // 缩放结束重排未物化队列
                 refreshMaterializedWindow();            // 虚拟化：按新视口重算窗口
+                logViewportGaps("scale");               // 缩放后视口里不该出现「有动作没卡片」
             }
         });
         // 单手快速缩放：框架的 quick scale（双击后按住上下拖）已能完成，
@@ -1549,13 +1552,50 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return BlueprintWindow.windowLimit(visible);
     }
 
-    // 动作的估算矩形（3×2 格）是否落在当前物化窗口里
+    // 动作在「子 View 坐标」里的矩形：屏幕坐标 = 本矩形 + (offsetX, offsetY)。
+    // 尺寸优先用实测值（CardMeasureCache，未乘缩放），没量过才退回 3×2 格的旧估算——
+    // 估算值比真实卡片小得多，拿它判窗口会让「左上角刚出屏、身体还在屏上」的卡被当成视口外回收掉
+    private void actionWindowRect(Action action, float g, RectF out) {
+        out.setEmpty();
+        Point pos = action == null ? null : action.getPos();
+        if (pos == null) return;
+        long packed = ActionCard.measuredSizeOf(action.getId());
+        float width, height;
+        if (packed != 0) {
+            width = (float) (packed >> 32) * scale;
+            height = (float) (int) packed * scale;
+        } else {
+            width = 3f * g;
+            height = 2f * g;
+        }
+        float left = pos.x * g;
+        float top = pos.y * g;
+        out.set(left, top, left + Math.max(width, 1f), top + Math.max(height, 1f));
+    }
+
+    // 动作的真实矩形（含实测尺寸）是否落在当前物化窗口里
     private boolean isInWindow(Action action, float g) {
-        Point pos = action.getPos();
-        if (pos == null) return false;
+        actionWindowRect(action, g, windowTmpRect);
+        if (windowTmpRect.isEmpty()) return false;
         return BlueprintWindow.intersects(windowAreaContent.left, windowAreaContent.top,
                 windowAreaContent.right, windowAreaContent.bottom,
-                pos.x * g, pos.y * g, pos.x * g + 3 * g, pos.y * g + 2 * g);
+                windowTmpRect.left, windowTmpRect.top, windowTmpRect.right, windowTmpRect.bottom);
+    }
+
+    // 卡片视图当前是否真的压在屏幕上（临时态里子 View 停在起点，画布平移量要一起算）。
+    // 窗口矩形只是估算，回收前必须用这条「事实」兜底，否则滑一下就会有卡凭空消失
+    private boolean cardIntersectsViewport(ActionCard card) {
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) return true;                 // 还没布局，宁可保留
+        if (card.getWidth() <= 0 || card.getHeight() <= 0) return true;
+        float panX = cameraTransient ? offsetX - cameraBaseOffsetX : 0f;
+        float panY = cameraTransient ? offsetY - cameraBaseOffsetY : 0f;
+        float left = card.getX() + panX;
+        float top = card.getY() + panY;
+        float right = left + card.getWidth() * card.getScaleX();
+        float bottom = top + card.getHeight() * card.getScaleY();
+        return left < width && right > 0 && top < height && bottom > 0;
     }
 
     /**
@@ -1579,13 +1619,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         for (int i = 0, size = allActions.size(); i < size; i++) {
             Action action = allActions.get(i);
             if (action == null) continue;
-            Point pos = action.getPos();
-            if (pos == null) continue;
-            float left = pos.x * g;
-            float top = pos.y * g;
-            float right = left + 3 * g;
-            float bottom = top + 2 * g;
-            if (BlueprintWindow.intersects(viewLeft, viewTop, viewRight, viewBottom, left, top, right, bottom)) {
+            // 按实测尺寸判可见：估算的 3×2 格比真实卡片小，会把「压着屏幕边缘」的卡挡在视口外
+            actionWindowRect(action, g, windowTmpRect);
+            if (windowTmpRect.isEmpty()) continue;
+            if (BlueprintWindow.intersects(viewLeft, viewTop, viewRight, viewBottom,
+                    windowTmpRect.left, windowTmpRect.top, windowTmpRect.right, windowTmpRect.bottom)) {
                 windowKeepIds.add(action.getId());
                 visible++;
             } else if (isInWindow(action, g)) {
@@ -1603,6 +1641,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             List<String> remove = null;
             for (String id : cards.keySet()) {
                 if (windowKeepIds.contains(id)) continue;
+                // 兜底：窗口矩形仍是估算（预算截断/尺寸缺失时会被判成窗外），卡片视图实际压着屏幕就必须留
+                ActionCard card = cards.get(id);
+                if (card != null && cardIntersectsViewport(card)) {
+                    windowKeepIds.add(id);
+                    continue;
+                }
                 if (remove == null) remove = new ArrayList<>();
                 remove.add(id);
             }
@@ -1632,6 +1676,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         if (duringPan) materializeInWindow(PAN_PREFETCH_BATCH);
         else scheduleMaterializeFlush();
+        // 收尾那次窗口刷新才打点：平移中的预取每 100ms 一次，打出来只会淹掉 logcat
+        if (!duringPan) {
+            android.util.Log.d("BlueprintPerf", "window keep=" + windowKeepIds.size()
+                    + " visible=" + visible + " cards=" + cards.size() + " queue=" + materializeQueue.size());
+        }
     }
 
     // ===== 卡片复用池 =====
@@ -2077,17 +2126,23 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float top = -panDy;
         float right = left + width;
         float bottom = top + height;
+        float g = getScaleGridSize();
+        // 子 View 停在临时态起点，点亮后它会被落在「数据位置 + 本次基准」，判可见也得按这个位置算
+        float baseX = cameraTransient ? cameraBaseOffsetX : offsetX;
+        float baseY = cameraTransient ? cameraBaseOffsetY : offsetY;
         for (ActionCard card : cards.values()) {
             if (card == null || card.isNeedDraw()) continue;
             float cardWidth = card.getWidth() * scale;
             float cardHeight = card.getHeight() * scale;
             if (cardWidth <= 0f || cardHeight <= 0f) continue;
-            float cardLeft = card.getX();
-            float cardTop = card.getY();
+            // 隐藏卡的 getX/getY 可能停在更早一次的偏移上（窗外卡不刷新位置），
+            // 拿陈旧坐标判可见性就是「该亮的不亮」；按数据位置 + 本次基准算它真正会落在哪里
+            Point pos = card.getAction().getPos();
+            if (pos == null) continue;
+            float cardLeft = pos.x * g + baseX;
+            float cardTop = pos.y * g + baseY;
             if (cardLeft < right && cardLeft + cardWidth > left
                     && cardTop < bottom && cardTop + cardHeight > top) {
-                // 离屏卡在收尾重算时被跳过（视口外不刷新位置），它的坐标可能还停在更早一次的偏移上；
-                // 点亮前必须先按本次相机落位，否则它会出现在旧位置、和按当前偏移画的连线错开
                 updateCardPos(card);
             }
         }
@@ -2103,7 +2158,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         cameraTransient = true;
         cameraBaseOffsetX = offsetX;
         cameraBaseOffsetY = offsetY;
-        setCardsShadowEnabled(false);   // 临时态期间关阴影
+        // 临时态期间关阴影：投影合成是 RenderThread 的固定成本。SHADOW_OFF_DURING_PAN 置 false
+        // 可整体对比「阴影常驻」时的表现（阴影切换本身是一次整屏变化，也会被看成闪）
+        if (SHADOW_OFF_DURING_PAN) setCardsShadowEnabled(false);
     }
 
     // 退出临时态：把临时平移量一次性落到卡片上（视觉上连续，不跳）。
@@ -2111,10 +2168,65 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void commitCameraTransient() {
         if (!cameraTransient) return;
         cameraTransient = false;
-        setCardsShadowEnabled(true);    // 松手恢复阴影
         updateCardsPos();               // 此时已退出临时态，偏移会真正写进卡片
         loader.reorderRemaining();      // 平移结束重排未物化队列
+        // 预取（prefetchForPan）会把 lastRefreshVp 提前写成本次窗口：先停手再松手时偏移与预取时一致，
+        // 不去重就会整段跳过窗口重算，最后一段进入视口的卡永远留在队列里（表现为「滑一下卡就没了」）
+        lastRefreshVp.setEmpty();
         refreshMaterializedWindow();    // 虚拟化：按新视口重算窗口
+        flushWindowQueue();             // 窗口被跳过/预算截断时也要把已入队的卡补出来
+        restoreShadowsAfterSettle();    // 阴影单独占一帧恢复，别和上面的全量重排挤在同一帧
+        logViewportGaps("commit");
+    }
+
+    // 阴影恢复排到下一帧：本帧已经做了全量重排 + 窗口刷新，再叠 N 张卡的投影重建必然掉帧
+    private void restoreShadowsAfterSettle() {
+        if (shadowRestoreScheduled) return;
+        shadowRestoreScheduled = true;
+        postOnAnimation(() -> {
+            shadowRestoreScheduled = false;
+            // 期间又进了临时态（新手势/动画接力），保持关闭，等那一次收尾再恢复
+            if (cameraTransient) return;
+            setCardsShadowEnabled(true);
+        });
+    }
+
+    // 队列兜底：窗口重算被去重跳过或预算截断时，已入队的卡片不会被任何人取出来
+    private void flushWindowQueue() {
+        if (!virtualize || materializeQueue.isEmpty()) return;
+        android.util.Log.d("BlueprintPerf", "flush queue=" + materializeQueue.size() + " cards=" + cards.size());
+        scheduleMaterializeFlush();
+    }
+
+    // 视口里应该有卡、实际却没有视图（或视图停在隐藏态）的动作。正常应为 0，
+    // 一旦打出来就说明「卡片被隐藏」——是判窗口还是掉 needDraw 一眼能看出来。
+    // 「没有视图」只在队列已空时才可疑：物化是分帧的，刚换完窗口时排队的卡本来就还没建出来
+    private void logViewportGaps(String where) {
+        if (task == null || allActions.isEmpty() || !loader.isReady()) return;
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        float g = getScaleGridSize();
+        boolean queued = !materializeQueue.isEmpty();
+        List<String> gaps = null;
+        for (int i = 0, size = allActions.size(); i < size; i++) {
+            Action action = allActions.get(i);
+            if (action == null) continue;
+            actionWindowRect(action, g, windowTmpRect);
+            if (windowTmpRect.isEmpty()) continue;
+            if (!BlueprintWindow.intersects(0, 0, width, height,
+                    windowTmpRect.left + offsetX, windowTmpRect.top + offsetY,
+                    windowTmpRect.right + offsetX, windowTmpRect.bottom + offsetY)) continue;
+            ActionCard card = cards.get(action.getId());
+            if (card != null && card.isNeedDraw()) continue;
+            if (card == null && queued) continue;
+            if (gaps == null) gaps = new ArrayList<>();
+            gaps.add(action.getId() + (card == null ? "(无视图)" : "(隐藏)"));
+        }
+        if (gaps != null) {
+            android.util.Log.w("BlueprintPerf", "viewport gap@" + where + " " + gaps.size() + "/" + allActions.size()
+                    + ": " + gaps.subList(0, Math.min(6, gaps.size())));
+        }
     }
 
     // 相机只允许一个写者：新手势/缩放/缩放条开始时先停掉在途平移动画（收尾交给调用方决定）
@@ -3332,6 +3444,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         pressedPin = null;
         invalidate();
     }
+
+    // 平移期间关阴影是性能取舍（投影合成是 RenderThread 的固定成本），但这个开关本身会让
+    // 整屏在抬手那一帧发生一次「阴影集体出现」的变化，被看成闪。置 false 即阴影常驻，便于对比
+    private static final boolean SHADOW_OFF_DURING_PAN = true;
 
     // 平移期间关闭可见卡片的硬件阴影，松手恢复；离屏卡本来就是透明且不绘制，直接跳过
     private void setCardsShadowEnabled(boolean enabled) {

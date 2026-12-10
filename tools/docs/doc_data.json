@@ -758,6 +758,20 @@
    ],
    "verify": "`gradlew.bat :app:testDebugUnitTest :app:assembleDebug` 通过；真机连测 6 次切页无 200ms 以上长帧；返回键、蓝图页往返、设置页滚动、横竖屏切换均手工验证通过。",
    "device": "无障碍服务启用下的任务实际执行、悬浮窗批量选择模式、深链 `INTENT_KEY_OPEN_TASK`、进程被回收后的 Tab 状态恢复尚未逐项验证。"
+  },
+  {
+   "id": "177",
+   "title": "蓝图平移/缩放的「卡片被隐藏」与阴影闪烁：窗口按实测尺寸判定 + 收尾强制重算",
+   "points": [
+    "- 位置：`ui/blueprint/CardLayoutView.java`（`actionWindowRect`/`isInWindow`/`cardIntersectsViewport`/`applyWindow`/`revealCardsInViewport`/`commitCameraTransient`/`restoreShadowsAfterSettle`/`flushWindowQueue`/`logViewportGaps`）。",
+    "- 窗口判定改用实测尺寸：`applyWindow`/`isInWindow` 过去按「3×2 格」估算矩形判视口与预取，估算值比真实卡片小得多，左上角刚出屏、身体还压着屏幕的卡会被当成视口外回收（`removeView` + 进复用池）。现在优先取 `ActionCard.measuredSizeOf`（未乘缩放，按 `scale` 折算），没量过才退回 3×2 格；回收前再用 `cardIntersectsViewport`（卡片实际屏幕矩形，临时态叠画布平移量）兜底，压着屏幕的一律保留。",
+    "- 平移收尾必须重算窗口：`prefetchForPan` 会把 `lastRefreshVp` 提前写成本次窗口，先停手再松手时偏移与预取时一致，`refreshMaterializedWindow` 的去重条件会整段跳过窗口重算，最后进入视口的卡永远留在队列里。`commitCameraTransient` 现在先 `lastRefreshVp.setEmpty()` 再刷新，并用 `flushWindowQueue` 兜底取一次队列。",
+    "- 点亮前先落位：`revealCardsInViewport` 不再用隐藏卡陈旧的 `getX/getY` 判相交（窗外卡不刷新位置），改按「数据位置 × 屏幕格距 + 相机基准」算它真正会落在哪里，再 `updateCardPos`。",
+    "- 阴影恢复分帧：平移期关阴影保留（`SHADOW_OFF_DURING_PAN` 可整体切换为阴影常驻），但恢复动作从收尾同一帧改到 `postOnAnimation` 的下一帧，避免「N 张卡 elevation 0→8 + 全量重排 + 窗口刷新」挤在一帧。",
+    "- 埋点（`BlueprintPerf` 标签）：窗口刷新打 `keep/visible/cards/queue`，`viewport gap@commit|scale` 在「视口内有动作却没有可见卡片」时 `Log.w`（无视图只在队列已空时才算缺口），队列兜底 flush 单独打一行。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（291 项）；真机 debug 包冒烟：非虚拟化任务打开蓝图、多次平移无崩溃且无 `viewport gap` 告警；临时把 `BlueprintWindow.VIRTUALIZE_THRESHOLD` 置 0 强制走虚拟化，同一任务打开/平移/重进，日志 `window keep=6 visible=4→5 cards=1→6 queue=5→0` 正常、无 gap 告警，验完已改回 80。",
+   "device": "双指缩放（`ScaleGestureDetector`/`onScaleEnd`）无法用 adb 单指手势覆盖，未验证；阴影切换的观感差（平移中无阴影、抬手后约 30 个灰阶的整屏跳变）需高帧率录屏才能量化；卡片数 >80 的真实大任务未构造，窗口回收/补卡路径由强制虚拟化的 6 卡任务代理验证。"
   }
  ]
 }
