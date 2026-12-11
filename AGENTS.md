@@ -19,6 +19,7 @@
 5. **改动完成自动装机（默认真机）**：构建（含单测）通过后，默认把 debug APK 装到在线真机并在真机上做操作验证——`adb devices` 里取非 `emulator-*` 的在线设备 serial，`adb -s <真机 serial> install -r app/build/outputs/apk/debug/app-debug.apk`。仅当真机不在线（或用户明确要求）时才回退模拟器：启动 `D:\AndroidDev\sdk\emulator\emulator.exe -avd touchtool`（已在运行则直接复用），等 `adb devices` 里出现 `emulator-*` 后安装，并说明回退原因。装完报告装到了哪个设备（型号/serial，多台在线时列出来）；真机安装被拒绝（未开 USB 安装、签名冲突等）时说明原因，不静默改走模拟器。安装前不用询问。
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
 7. **UI 文档同步**：新增或改动界面/交互组件（按钮、弹窗、选择组、多选浮层、悬浮窗等）时，必须同步更新 `docs/UI组件说明.md` 与对应截图；截图原图放 `docs/ui/images/src/`，在 `docs/ui/annotations.json` 登记红框编号后运行 `python tools/docs/annotate_ui.py`，并用 `--check` 校验。
+8. **虚拟屏说明同步**：`docs/虚拟屏使用说明.md` 由 `tools/docs/gen_display_guide.py` 根据代码事实（设置页布局/文案、建屏参数、flags、屏生命周期、失败原因、动作卡、预览与录制参数）与 `tools/docs/display_guide_data.json` 生成。改这些来源后执行 `./gradlew.bat generateDocs`；`./gradlew.bat checkDocs` 会校验说明是否漂移。新增/修改档位时若数据键对不上，生成会直接报错并指出要补哪一项。
 
 ## 注意事项
 

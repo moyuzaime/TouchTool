@@ -23,6 +23,8 @@ TouchTool 是一款 Android 自动化点击工具，通过无障碍服务实现�
 
 全部动作卡片的用途、针脚含义、使用示例与真机渲染图见 [卡片使用说明.md](docs/卡片使用说明.md)（文档站页面由 `tools/docs/gen_cards_html.py` 从该文档生成，源文件 `docs/docs/cards/index.html`，部署后路径 `/TouchTool/docs/cards/`）。
 
+虚拟屏的运行条件、设置项、建屏参数、动作卡与排障见 [虚拟屏使用说明.md](docs/虚拟屏使用说明.md)（由 `tools/docs/gen_display_guide.py` 从代码事实与 `tools/docs/display_guide_data.json` 生成，改完执行 `generateDocs`，`checkDocs` 会校验漂移）。
+
 ## 其他功能特性
 
 - **屏幕录制**：记录屏幕操作并生成自动化脚本

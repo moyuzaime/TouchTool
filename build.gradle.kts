@@ -43,3 +43,24 @@ tasks.register<Exec>("checkPlanDocs") {
     workingDir = rootDir
     commandLine("python", "tools/docs/split_doc.py", "docs/AutoJs6移植落地方案.md", "--out", "docs/plan", "--check")
 }
+
+// 虚拟屏使用说明：由代码事实（设置页布局/文案、建屏参数、flags、生命周期、失败原因、动作卡）
+// + tools/docs/display_guide_data.json 生成；改实现后重跑即可，避免手写说明和代码漂移。
+tasks.register<Exec>("generateDisplayDocs") {
+    group = "documentation"
+    description = "按代码事实与数据重新生成 docs/虚拟屏使用说明.md"
+    workingDir = rootDir
+    commandLine("python", "tools/docs/gen_display_guide.py", "--generate")
+}
+
+// 校验虚拟屏使用说明是否与代码/数据同步（代码改了没重新生成会失败）
+tasks.register<Exec>("checkDisplayDocs") {
+    group = "verification"
+    description = "校验 docs/虚拟屏使用说明.md 与代码/数据是否一致（需要 python）"
+    workingDir = rootDir
+    commandLine("python", "tools/docs/gen_display_guide.py", "--check")
+}
+
+// 一条命令跑完全部文档：generateDocs 生成两份，checkDocs 校验两份
+tasks.named("generateDocs") { dependsOn("generateDisplayDocs") }
+tasks.named("checkDocs") { dependsOn("checkDisplayDocs") }
