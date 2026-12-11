@@ -226,11 +226,17 @@ public class TaskView extends Fragment implements TaskSaveListener {
             callback.run();
         });
         binding.tasksBox.setAdapter(adapter);
-        new TabLayoutMediator(binding.tabBox, binding.tasksBox, (tab, position) -> tab.setText(adapter.tags.get(position))).attach();
+        // 关掉跨分组平滑滚动：点远处分组时 ViewPager2 会逐页滑过去，中间分组跟着被创建、解析，
+        // 标签下划线和内容也会错开；这里改成瞬时切到目标分组
+        new TabLayoutMediator(binding.tabBox, binding.tasksBox, true, false, (tab, position) -> tab.setText(adapter.tags.get(position))).attach();
         // 用户切分组时立即记住：进程被停掉后也能从设置里恢复上次停留的分组
         binding.tabBox.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
+                // 页面已经是瞬时切换了，但 Material 选中标签时仍会让下划线从旧分组滑过去，
+                // 这里把下划线直接定位到目标分组，保证与内容同步（选中态/设置写入不受影响）
+                binding.tabBox.setScrollPosition(tab.getPosition(), 0f, true, true);
+
                 if (!trackingTag || restoringTag) return;
                 // 搜索态只有一个「搜索词」标签，不能当成用户分组写进设置
                 if (!binding.searchBar.getText().toString().isEmpty()) return;

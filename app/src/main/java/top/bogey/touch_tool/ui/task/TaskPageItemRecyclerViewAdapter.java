@@ -7,40 +7,64 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.start.StartAction;
-import top.bogey.touch_tool.bean.base.Identity;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaveListener;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.bean.save.task.TaskSummary;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemActionBinding;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.custom.dialog.EditTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.ShortcutUtil;
 import top.bogey.touch_tool.utils.ui.IDragAbleRecycleViewAdapter;
 
+/**
+ * 任务列表某一页的条目适配器。
+ *
+ * <p>切分组时先按展示顺序把所有位置一次性占好（标题/描述/日期/开始动作取 {@link TaskSummary}，
+ * 不需要解析任务），解析完一条就在原位置回填内容，条目顺序从头到尾不变：
+ * 后解析的大任务不会再挤到前面把整列顶下去，首屏也不会有一堆插入动画叠在一起。
+ */
 public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPageItemRecyclerViewAdapter.ViewHolder> implements TaskSaveListener, IDragAbleRecycleViewAdapter {
+    // 一个列表位：task 为空表示还在解析，用 summary 先占住位置
+    private static final class Slot {
+        final String id;
+        final TaskSummary summary;
+        Task task;
+
+        Slot(String id, TaskSummary summary, Task task) {
+            this.id = id;
+            this.summary = summary;
+            this.task = task;
+        }
+    }
+
     private final TaskView taskView;
     private ItemTouchHelper helper;
 
     private String tag;
-    private List<Task> tasks = new ArrayList<>();
+    private final List<Slot> slots = new ArrayList<>();
+    // id -> 槽位下标：回填/更新/删除都是 O(1)，不再每次线性查找
+    private final Map<String, Integer> slotIndex = new HashMap<>();
+    // id -> 展示顺序：只用来给「加载期间新建的任务」定位插入点
+    private final Map<String, Integer> orderIndex = new HashMap<>();
     // 本页是否还在解析任务：加载中不显示「该分类没有任务」，改显示进度
     private boolean loading = false;
     private Runnable stateListener;
@@ -58,85 +82,139 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.refresh(tasks.get(position));
-        // 预取即将可见的任务，点进蓝图时缓存大概率命中
-        for (int i = 1; i <= 3 && position + i < tasks.size(); i++) {
-            TaskSaver.getInstance().prefetch(tasks.get(position + i).getId());
+        Slot slot = slots.get(position);
+        holder.refresh(slot);
+        // 本页还在解析时，所有任务都已经在排队了，再预取只会把线程池挤满（提交被拒后回填就永远到不了）；
+        // 解析完之后热缓存里已有这些任务，预取也只是命中缓存，留着给滚动时被淘汰的任务用
+        if (loading) return;
+        for (int i = 1; i <= 3 && position + i < slots.size(); i++) {
+            Slot next = slots.get(position + i);
+            if (next.task == null) continue;
+            TaskSaver.getInstance().prefetch(next.id);
         }
     }
 
     @Override
     public int getItemCount() {
-        return tasks.size();
+        return slots.size();
     }
 
     @Override
     public void onCreate(Task task) {
-        if (TaskSaver.matchTag(tag, task.getTags())) {
-            tasks.add(task);
-            AppUtil.runOnUiThread(() -> notifyItemInserted(tasks.size() - 1));
-        }
+        AppUtil.runOnUiThread(() -> insert(task));
     }
 
     @Override
     public void onUpdate(Task task) {
-        int index = tasks.indexOf(task);
-        if (index != -1) {
-            if (TaskSaver.matchTag(tag, task.getTags())) {
-                tasks.set(index, task);
-                AppUtil.runOnUiThread(() -> notifyItemChanged(index));
-            } else {
-                onRemove(task);
+        AppUtil.runOnUiThread(() -> {
+            Integer index = slotIndex.get(task.getId());
+            if (index == null || index < 0 || index >= slots.size()) {
+                insert(task);
+                return;
             }
-        } else {
-            onCreate(task);
-        }
+            if (TaskSaver.matchTag(tag, task.getTags())) {
+                slots.get(index).task = task;
+                notifyItemChanged(index);
+            } else {
+                removeAt(index);
+            }
+        });
     }
 
     @Override
     public void onRemove(Task task) {
-        int index = tasks.indexOf(task);
-        if (index != -1) {
-            tasks.remove(index);
-            AppUtil.runOnUiThread(() -> notifyItemRemoved(index));
-        }
+        AppUtil.runOnUiThread(() -> {
+            Integer index = slotIndex.get(task.getId());
+            if (index != null) removeAt(index);
+        });
     }
 
-    public void setTasks(@NonNull String tag, List<Task> tasks) {
+    /**
+     * 开一页：按展示顺序一次性占好全部位置，之后只回填内容，列表不再增删移动。
+     *
+     * @param ids       展示顺序（与列表最终顺序一致）
+     * @param summaries 与 ids 一一对应的摘要，用于占位渲染，可能为 null（很老的任务还没摘要）
+     */
+    public void beginLoad(@NonNull String tag, @NonNull List<String> ids, @NonNull List<TaskSummary> summaries) {
         this.tag = tag;
-        List<String> order = TagSaver.getInstance().getTaskOrder(tag);
-        if (order != null) {
-            List<Task> orderTasks = new ArrayList<>();
-            for (String id : order) {
-                for (Task task : tasks) {
-                    if (id.equals(task.getId())) {
-                        orderTasks.add(task);
-                        tasks.remove(task);
-                        break;
-                    }
-                }
-            }
-            tasks.addAll(0, orderTasks);
-        } else {
-            AppUtil.chineseSort(tasks, Identity::getTitle);
-        }
-        this.tasks = tasks;
-        notifyDataSetChanged();
-    }
-
-    // 增量加载：先进入加载中（清空本页并显示进度），解析完一条补一条，最后结束加载状态
-    public void beginLoad(@NonNull String tag) {
-        this.tag = tag;
-        this.tasks = new ArrayList<>();
         this.loading = true;
+        slots.clear();
+        slotIndex.clear();
+        orderIndex.clear();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (id == null || slotIndex.containsKey(id)) continue;
+            slotIndex.put(id, slots.size());
+            orderIndex.put(id, i);
+            slots.add(new Slot(id, i < summaries.size() ? summaries.get(i) : null, null));
+        }
         notifyDataSetChanged();
         notifyLoadState();
     }
 
-    // 本页解析结束：此时还空才是真的没有任务，空分类提示由这时显示
+    /**
+     * 解析完成：按 id 原位回填，条目位置与顺序保持不变。
+     * 不在占位里的任务（加载期间新建/导入）才走插入。
+     */
+    public void fill(@NonNull String tag, @NonNull Task task) {
+        if (!Objects.equals(this.tag, tag)) return;
+        Integer index = slotIndex.get(task.getId());
+        if (index == null || index < 0 || index >= slots.size()) {
+            insert(task);
+            return;
+        }
+        slots.get(index).task = task;
+        notifyItemChanged(index);
+    }
+
+    /**
+     * 把任务插到它该在的位置：orderIndex 里有就二分找落点（O(log n)），没有就追加到末尾。
+     * 旧实现每插一条都要在循环里用 order.indexOf 扫一遍，单次 O(n²)、整体 O(n³)，
+     * 且跑在主线程上，任务多时会把列表页卡住。
+     */
+    private void insert(@NonNull Task task) {
+        if (tag == null || task == null || !TaskSaver.matchTag(tag, task.getTags())) return;
+        Integer existing = slotIndex.get(task.getId());
+        if (existing != null && existing >= 0 && existing < slots.size()) {
+            slots.get(existing).task = task;
+            notifyItemChanged(existing);
+            return;
+        }
+        int index = slots.size();
+        Integer myOrder = orderIndex.get(task.getId());
+        if (myOrder != null) {
+            int low = 0, high = slots.size();
+            while (low < high) {
+                int mid = (low + high) >>> 1;
+                Integer midOrder = orderIndex.get(slots.get(mid).id);
+                if (midOrder != null && midOrder < myOrder) low = mid + 1;
+                else high = mid;
+            }
+            index = low;
+        }
+        slots.add(index, new Slot(task.getId(), null, task));
+        reindex(index);
+        notifyItemInserted(index);
+    }
+
+    /**
+     * 解析结束：正常情况下所有占位都已回填，解析失败的（任务被删/读不出来）摘掉，
+     * 避免留下永远转圈的骨架卡；空分类提示由 ViewHolder 统一处理。
+     */
     public void endLoad() {
         if (!loading) return;
         loading = false;
+        boolean dropped = false;
+        for (int i = slots.size() - 1; i >= 0; i--) {
+            if (slots.get(i).task == null) {
+                slots.remove(i);
+                dropped = true;
+            }
+        }
+        if (dropped) {
+            rebuildIndex();
+            notifyDataSetChanged();
+        }
         notifyLoadState();
     }
 
@@ -158,61 +236,18 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
         if (stateListener != null) stateListener.run();
     }
 
-    public void append(@NonNull String tag, Task task) {
-        if (!Objects.equals(this.tag, tag) || task == null) return;
-        int index = indexOfTask(task.getId());
-        if (index >= 0) {
-            tasks.set(index, task);
-            notifyItemChanged(index);
-            return;
-        }
-        tasks.add(task);
-        notifyItemInserted(tasks.size() - 1);
-    }
-
-    /**
-     * 解析完一条就插到它的最终位置：id 列表已经定好顺序，先解析完的小任务先出现，
-     * 上千张卡的大任务后到时就插回它该在的位置（列表不用等它）。
-     */
-    public void insert(@NonNull String tag, Task task, List<String> order) {
-        if (!Objects.equals(this.tag, tag) || task == null) return;
-        int existing = indexOfTask(task.getId());
-        if (existing >= 0) {
-            tasks.set(existing, task);
-            notifyItemChanged(existing);
-            return;
-        }
-        int index = tasks.size();
-        int myOrder = order == null ? -1 : order.indexOf(task.getId());
-        if (myOrder >= 0) {
-            index = 0;
-            for (int i = 0; i < tasks.size(); i++) {
-                int other = order.indexOf(tasks.get(i).getId());
-                if (other >= 0 && other < myOrder) index = i + 1;
-            }
-        }
-        tasks.add(index, task);
-        notifyItemInserted(index);
-    }
-
-    private int indexOfTask(String taskId) {
-        for (int i = 0; i < tasks.size(); i++) {
-            Task task = tasks.get(i);
-            if (task != null && taskId.equals(task.getId())) return i;
-        }
-        return -1;
-    }
-
     public void setHelper(ItemTouchHelper helper) {
         this.helper = helper;
     }
 
     @Override
     public void swap(int from, int to) {
-        tasks.add(to, tasks.remove(from));
+        if (from < 0 || to < 0 || from >= slots.size() || to >= slots.size() || from == to) return;
+        slots.add(to, slots.remove(from));
+        rebuildIndex();
         List<String> order = new ArrayList<>();
-        for (Task task : tasks) {
-            order.add(task.getId());
+        for (Slot slot : slots) {
+            order.add(slot.id);
         }
         TagSaver.getInstance().setTaskOrder(tag, order);
         notifyItemMoved(from, to);
@@ -221,6 +256,38 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     @Override
     public boolean isLongPressDragEnabled() {
         return false;
+    }
+
+    // 删除一个槽位后，后面的下标整体前移，重建映射
+    private void removeAt(int index) {
+        slotIndex.remove(slots.get(index).id);
+        slots.remove(index);
+        reindex(index);
+        notifyItemRemoved(index);
+    }
+
+    private void reindex(int from) {
+        for (int i = Math.max(0, from); i < slots.size(); i++) {
+            slotIndex.put(slots.get(i).id, i);
+        }
+    }
+
+    private void rebuildIndex() {
+        slotIndex.clear();
+        for (int i = 0; i < slots.size(); i++) {
+            slotIndex.put(slots.get(i).id, i);
+        }
+    }
+
+    // 与 TagManager.getTagString 一致的逗号拼接（占位阶段还没有 Task 对象可用）
+    private static String tagText(List<String> tags) {
+        if (tags == null || tags.isEmpty()) return "";
+        StringBuilder builder = new StringBuilder();
+        for (String tag : tags) {
+            if (builder.length() > 0) builder.append(',');
+            builder.append(tag);
+        }
+        return builder.toString();
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
@@ -234,14 +301,16 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             context = binding.getRoot().getContext();
 
             binding.getRoot().setOnClickListener(v -> {
-                int position = getBindingAdapterPosition();
-                Task task = tasks.get(position);
+                Slot slot = slotAt(getBindingAdapterPosition());
+                // 还在解析的占位卡先不响应，避免拿到空任务
+                if (slot == null || slot.task == null) return;
+                Task task = slot.task;
 
                 if (taskView.selecting) {
                     if (!taskView.selected.remove(task.getId())) {
                         taskView.selected.add(task.getId());
                     }
-                    notifyItemChanged(position);
+                    notifyItemChanged(getBindingAdapterPosition());
                 } else {
                     if (AppUtil.isRelease(context)) {
                         MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -259,8 +328,9 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             });
 
             binding.getRoot().setOnLongClickListener(v -> {
-                int position = getBindingAdapterPosition();
-                Task task = tasks.get(position);
+                Slot slot = slotAt(getBindingAdapterPosition());
+                if (slot == null || slot.task == null) return true;
+                Task task = slot.task;
 
                 if (!taskView.selecting) {
                     taskView.showBottomBar();
@@ -272,8 +342,9 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             });
 
             binding.editButton.setOnClickListener(v -> {
-                int position = getBindingAdapterPosition();
-                Task task = tasks.get(position);
+                Slot slot = slotAt(getBindingAdapterPosition());
+                if (slot == null || slot.task == null) return;
+                Task task = slot.task;
 
                 EditTaskDialog dialog = new EditTaskDialog(context, task);
                 dialog.setTitle(context.getString(R.string.task_update));
@@ -288,15 +359,65 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             });
 
             binding.enableSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                int position = getBindingAdapterPosition();
-                Task task = tasks.get(position);
+                Slot slot = slotAt(getBindingAdapterPosition());
+                // 占位卡没有任务对象，开关在绑定占位时是禁用的，这里只做兜底
+                if (slot == null || slot.task == null) return;
+                Task task = slot.task;
                 if (task.isEnable() == isChecked) return;
                 task.setEnable(isChecked);
                 task.save();
             });
         }
 
-        public void refresh(Task task) {
+        private Slot slotAt(int position) {
+            if (position < 0 || position >= slots.size()) return null;
+            return slots.get(position);
+        }
+
+        public void refresh(@NonNull Slot slot) {
+            if (slot.task == null) {
+                bindPlaceholder(slot);
+            } else {
+                bindTask(slot.task);
+            }
+            binding.getRoot().setChecked(taskView.selected.contains(slot.id));
+        }
+
+        // 占位：先用摘要把卡片画出来（解析完成后原位换真实内容，卡片高度不会大跳）
+        private void bindPlaceholder(@NonNull Slot slot) {
+            TaskSummary summary = slot.summary;
+            String title = summary == null || summary.getTitle() == null ? "" : summary.getTitle();
+            binding.taskName.setText(title);
+
+            String desc = summary == null ? null : summary.getDescription();
+            binding.taskDesc.setVisibility(desc == null || desc.isEmpty() ? View.GONE : View.VISIBLE);
+            binding.taskDesc.setText(desc);
+
+            binding.actionsBox.removeAllViews();
+            List<TaskSummary.StartInfo> starts = summary == null ? new ArrayList<>() : summary.getStarts();
+            for (TaskSummary.StartInfo start : starts) {
+                ViewTaskPageItemActionBinding actionBinding = ViewTaskPageItemActionBinding.inflate(LayoutInflater.from(context), binding.actionsBox, true);
+                // 动作描述要解析任务后才拿得到，先占一行高度
+                actionBinding.taskDesc.setText(R.string.task_loading);
+                actionBinding.enableSwitch.setChecked(start.isEnable());
+                actionBinding.enableSwitch.setEnabled(false);
+            }
+
+            binding.timeText.setText(AppUtil.formatDate(context, summary == null ? 0 : summary.getCreateTime(), true));
+
+            String tagString = tagText(summary == null ? null : summary.getTags());
+            binding.taskTag.setText(tagString);
+            binding.taskTag.setVisibility(tagString.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+
+            boolean enable = summary != null && summary.isEnable();
+            if (binding.enableSwitch.isChecked() != enable) binding.enableSwitch.setChecked(enable);
+            binding.enableSwitch.setEnabled(false);
+            binding.enableSwitchBox.setVisibility(starts.isEmpty() ? View.GONE : View.VISIBLE);
+            binding.errorText.setVisibility(View.GONE);
+        }
+
+        // 解析完成后的真实卡片
+        private void bindTask(@NonNull Task task) {
             binding.taskName.setText(task.getTitle());
             binding.taskDesc.setVisibility((task.getDescription() == null || task.getDescription().isEmpty()) ? View.GONE : View.VISIBLE);
             binding.taskDesc.setText(task.getDescription());
@@ -322,6 +443,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             binding.taskTag.setVisibility(tagString.isEmpty() ? View.INVISIBLE : View.VISIBLE);
 
             if (binding.enableSwitch.isChecked() != task.isEnable()) binding.enableSwitch.setChecked(task.isEnable());
+            binding.enableSwitch.setEnabled(true);
             binding.enableSwitchBox.setVisibility(startActions.isEmpty() ? View.GONE : View.VISIBLE);
 
             ActionCheckResult result = new ActionCheckResult();
@@ -332,8 +454,6 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             } else {
                 binding.errorText.setVisibility(View.GONE);
             }
-
-            binding.getRoot().setChecked(taskView.selected.contains(task.getId()));
         }
     }
 }

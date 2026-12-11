@@ -121,6 +121,8 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
             // 页面刚建、列表还没数据：先显示进度，别给用户一块空白
             adapter.setLoading(true);
             binding.tasksBox.setAdapter(adapter);
+            // 列表位是先占好再回填的，位置不会变，插入/移动动画只会让卡片在首屏叠成一团
+            binding.tasksBox.setItemAnimator(null);
             DragViewHolderHelper helper = new DragViewHolderHelper(DragViewHolderHelper.HORIZONTAL | DragViewHolderHelper.VERTICAL, adapter);
             ItemTouchHelper touchHelper = new ItemTouchHelper(helper);
             touchHelper.attachToRecyclerView(binding.tasksBox);
@@ -152,17 +154,27 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
             final boolean searchMode = searching;
             final int generation = ++loadGeneration;
             final long startedAt = SystemClock.uptimeMillis();
-            // 大任务反序列化可能很慢：先按摘要取有序 id 出骨架，再并发解析、解析完一条补一条，
-            // 列表首帧不再等全部任务解析完（上千张卡的任务只影响它自己那一格）
+            // 大任务反序列化可能很慢：先按展示顺序用摘要把整页位置占好，再并发解析、解析完一条原位回填。
+            // 后解析出来的大任务不会再把前面的卡片挤下去，首屏也就不会整列重排
             ThreadUtil.execute(() -> {
                 TaskSaver saver = TaskSaver.getInstance();
                 List<String> ids = searchMode ? saver.searchTaskIds(tag) : saver.getTaskIds(tag);
+                // 占位要标题/描述/日期/开始动作，全部读摘要，不解析任务
+                TaskSummarySaver summarySaver = TaskSummarySaver.getInstance();
+                List<TaskSummary> summaries = new ArrayList<>(ids.size());
+                for (String id : ids) summaries.add(summarySaver.get(id));
                 List<String> loadOrder = sortByActionCount(ids);
                 root.post(() -> {
                     if (generation != loadGeneration) return;   // 已切到别的 tag，丢弃过期结果
-                    adapter.beginLoad(tag);
+                    // 先同步占好整页位置再开始解析：解析回调都排在这次 post 之后，回填不会找不到槽位
+                    adapter.beginLoad(tag, ids, summaries);
+                    // 隔一帧再开始解析：让占位骨架先渲染出来，否则所有回填会和首帧布局
+                    // 挤在同一帧里，首屏先空白一段时间再一次性出现
+                    root.postDelayed(() -> {
+                        if (generation != loadGeneration) return;
+                        loadTasks(tag, loadOrder, generation, startedAt);
+                    }, 32);
                 });
-                loadTasks(tag, ids, loadOrder, generation, startedAt);
             });
         }
 
@@ -180,8 +192,8 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         }
 
         // 并发解析：同时解析的任务不超过 PARSE_WINDOW 个，完成一条立刻补下一条，
-        // 比原来一条一条串行解析快数倍；仍按动作数从少到多提交，首屏先出小任务
-        private void loadTasks(String tag, List<String> ids, List<String> order, int generation, long startedAt) {
+        // 比原来一条一条串行解析快数倍；仍按动作数从少到多提交，小任务先回填出来
+        private void loadTasks(String tag, List<String> order, int generation, long startedAt) {
             TaskSaver saver = TaskSaver.getInstance();
             final int total = order.size();
             if (total == 0) {
@@ -204,7 +216,8 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
                         // loadAsync 命中内存缓存时回调在后台线程，统一回主线程改列表
                         root.post(() -> {
                             if (generation != loadGeneration) return;
-                            adapter.insert(tag, task, ids);
+                            // 原位回填：位置在 beginLoad 时已经占好，这里不改动任何条目的顺序
+                            adapter.fill(tag, task);
                             firstAt.compareAndSet(0, SystemClock.uptimeMillis());
                         });
                     }
