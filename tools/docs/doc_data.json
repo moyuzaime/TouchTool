@@ -845,6 +845,18 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机：工具页显示新入口，空态与刷新正常；临时安装声明该 action 的示例插件后刷新出现列表，点行打开 MIUI「应用信息」页，卸载后刷新恢复空态。",
    "device": "Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包 `top.bogey.touch_tool.debug`；示例插件为临时测试包，已卸载；真实 OCR 插件应用与协议行为未验证。"
+  },
+  {
+   "id": "185",
+   "title": "「已安装插件」支持 YOLO 插件协议并合并展示",
+   "points": [
+    "- 位置：`ui/tool/plugin/InstalledPluginType.java`、`InstalledPlugin.java`、`InstalledPluginLoader.java`、`InstalledPluginAdapter.java`、`InstalledPluginView.java`、`res/layout/view_tool_installed_plugin_item.xml`、`AndroidManifest.xml`、`res/values/strings.xml`。",
+    "- 识别：插件协议从单一 OCR action 改为枚举 `top.bogey.ocr.OcrService` 与 `top.bogey.yolo`，按包名合并；同一应用多个服务或同时支持两种协议只保留一条，OCR 插件保持原逻辑可用。",
+    "- 展示：列表新增类型标签「OCR 插件」「YOLO 插件」「OCR / YOLO 插件」，空态文案改为 OCR / YOLO；点击行仍用 `ACTION_APPLICATION_DETAILS_SETTINGS` 跳系统应用详情页。",
+    "- 清单：`<queries>` 增加 `top.bogey.yolo` action，避免 Android 11+ 包可见性过滤；文档同步更新 `docs/UI组件说明.md` 第 8 节与列表/空态截图。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70：已安装 `top.bogey.yolo`（260302_2019）时「已安装插件」显示 Yolo / YOLO 插件 / top.bogey.yolo，点行打开 MIUI「应用信息」页；临时安装 OCR 示例插件后两行同时出现且 OCR 行可跳转，卸载后 YOLO 行保留；临时禁用 YOLO 包刷新显示新空态，恢复启用后刷新恢复列表。",
+   "device": "Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包 `top.bogey.touch_tool.debug`；OCR 示例插件已卸载，YOLO 包已恢复启用；YOLO 插件的模型 AIDL 调用未接入。"
   }
  ]
 }

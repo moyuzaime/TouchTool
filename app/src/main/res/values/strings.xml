@@ -347,9 +347,12 @@
     <string name="model_manager">模型管理</string>
     <string name="installed_plugin">已安装插件</string>
     <string name="installed_plugin_empty">未安装插件</string>
-    <string name="installed_plugin_empty_desc">安装支持 OCR 插件协议的应用后，会显示在这里</string>
+    <string name="installed_plugin_empty_desc">安装支持 OCR / YOLO 插件协议的应用后，会显示在这里</string>
     <string name="installed_plugin_refresh">刷新</string>
     <string name="installed_plugin_open_detail_failed">无法打开应用详情页</string>
+    <string name="installed_plugin_kind_ocr">OCR</string>
+    <string name="installed_plugin_kind_yolo">YOLO</string>
+    <string name="installed_plugin_kind">%1$s 插件</string>
 
 
     <!-- 模型管理 -->

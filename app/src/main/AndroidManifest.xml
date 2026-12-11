@@ -73,6 +73,9 @@
         <intent>
             <action android:name="top.bogey.ocr.OcrService" />
         </intent>
+        <intent>
+            <action android:name="top.bogey.yolo" />
+        </intent>
     </queries>
 
     <application

@@ -1,6 +1,5 @@
 package top.bogey.touch_tool.ui.tool.plugin;
 
-import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -48,10 +47,10 @@ public class InstalledPluginView extends Fragment {
         return binding.getRoot();
     }
 
-    // 重新枚举已安装的 OCR 插件应用，并按结果切换列表/空态
+    // 重新枚举已安装的 OCR / YOLO 插件应用，并按结果切换列表/空态
     private void refresh() {
         if (binding == null) return;
-        List<ApplicationInfo> plugins = InstalledPluginLoader.load(requireContext());
+        List<InstalledPlugin> plugins = InstalledPluginLoader.load(requireContext());
         adapter.refresh(plugins);
         boolean empty = plugins.isEmpty();
         binding.emptyBox.setVisibility(empty ? View.VISIBLE : View.GONE);

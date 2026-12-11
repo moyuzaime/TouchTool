@@ -18,7 +18,7 @@ import top.bogey.touch_tool.databinding.ViewToolInstalledPluginItemBinding;
 import top.bogey.touch_tool.utils.AppUtil;
 
 public class InstalledPluginAdapter extends RecyclerView.Adapter<InstalledPluginAdapter.ViewHolder> {
-    private final List<ApplicationInfo> plugins = new ArrayList<>();
+    private final List<InstalledPlugin> plugins = new ArrayList<>();
 
     @NonNull
     @Override
@@ -36,7 +36,7 @@ public class InstalledPluginAdapter extends RecyclerView.Adapter<InstalledPlugin
         return plugins.size();
     }
 
-    public void refresh(List<ApplicationInfo> pluginList) {
+    public void refresh(List<InstalledPlugin> pluginList) {
         plugins.clear();
         plugins.addAll(pluginList);
         notifyDataSetChanged();
@@ -57,16 +57,18 @@ public class InstalledPluginAdapter extends RecyclerView.Adapter<InstalledPlugin
             binding.getRoot().setOnClickListener(v -> {
                 int index = getBindingAdapterPosition();
                 if (index == RecyclerView.NO_POSITION) return;
-                ApplicationInfo applicationInfo = plugins.get(index);
-                if (!AppUtil.gotoAppDetailView(context, applicationInfo.packageName)) {
+                InstalledPlugin plugin = plugins.get(index);
+                if (!AppUtil.gotoAppDetailView(context, plugin.getApplicationInfo().packageName)) {
                     Toast.makeText(context, R.string.installed_plugin_open_detail_failed, Toast.LENGTH_SHORT).show();
                 }
             });
         }
 
-        public void refresh(ApplicationInfo applicationInfo) {
+        public void refresh(InstalledPlugin plugin) {
+            ApplicationInfo applicationInfo = plugin.getApplicationInfo();
             binding.icon.setImageDrawable(applicationInfo.loadIcon(packageManager));
             binding.title.setText(applicationInfo.loadLabel(packageManager));
+            binding.pluginType.setText(plugin.getTypeLabel(context));
             binding.packageName.setText(applicationInfo.packageName);
         }
     }
