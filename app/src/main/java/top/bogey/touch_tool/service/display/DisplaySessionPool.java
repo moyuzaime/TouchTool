@@ -192,6 +192,16 @@ public final class DisplaySessionPool {
         return lease.max();
     }
 
+    // 屏池变更回调：设置页「并发虚拟屏上限」角标据此实时刷新。
+    // 回调可能在任务线程/回收线程触发，UI 侧自行切主线程；不要回调里再调本类。
+    public void addOnChangedListener(Runnable listener) {
+        lease.addChangeListener(listener);
+    }
+
+    public void removeOnChangedListener(Runnable listener) {
+        lease.removeChangeListener(listener);
+    }
+
     // 池里仍被租用/留池的屏对应的会话（自检汇总用）
     public int admittedCount() {
         return lease.leasedCount();

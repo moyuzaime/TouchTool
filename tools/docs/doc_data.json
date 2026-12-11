@@ -834,6 +834,19 @@
    "verify": "`gradlew.bat :app:compileDebugJavaWithJavac :app:testDebugUnitTest` 通过（新增 `DisplayTouchMapTest`，`DisplayProfileTest.poolKeyOnlyDependsOnProfileAndFlags` 覆盖单屏键）；真机验证步骤：跑虚拟屏任务后 `adb shell dumpsys display | grep touch-tool` 只应有一块，`appops get <pkg> PLAY_AUDIO` 不应为 ignore，任务结束后屏上应用仍在跑时屏保留到空闲。",
    "device": "Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道只按同一套 IDisplayService 走，未单独复测。"
   },
+ {
+   "id": "183",
+   "title": "release 构建被 lint 拦下：Shizuku 反射取 ActivityTaskManager 显式抑制",
+   "points": [
+    "- 现象：`gradlew :app:assembleRelease` 在 `lintVitalRelease` 失败，报 `ShizukuService.java:1005 Reflective access to getService is forbidden when targeting API 37 [BlockedPrivateApi]`，只能加 `-x lintVitalRelease` 绕过。",
+    "- 原因：targetSdk 37 起 lint 对隐藏 API 反射查得更严；这段反射本来就用 try/catch 兜底，拿不到会退回 `dumpsys activity activities` 解析。",
+    "- 修复：`activityTaskManager()` 加 `@SuppressLint(\"BlockedPrivateApi\")` 并注明兜底路径，release 构建恢复正常。",
+    "- 结果：`assembleRelease` 通过；同时补上 `signingConfigs`（读 `keystore/keystore.properties`，STORE_FILE 相对 keystore/），有该文件时 release 直接用仓库密钥签名、产物可直接安装，文件缺失时退回未签名构建不阻断打包。",
+    "- 另加 `-PappIdSuffix=.rel`：release 可生成 `top.bogey.touch_tool.rel`、桌面名「点击助手Rel」的并存包（不传时仍是原包名），产物文件名也带后缀，避免与默认包互相覆盖。"
+   ],
+   "verify": "`gradlew.bat :app:assembleRelease` BUILD SUCCESSFUL，产物 `app/build/outputs/apk/release/app-release-unsigned.apk` 约 32.2MB（debug 约 35.8MB）。",
+   "device": "签名证书 CN=TouchTool（SHA-256 A42142BE…）；设备上已装的旧 release 包（261020_1312）是 CN=Base 证书，覆盖安装会 INSTALL_FAILED_UPDATE_INCOMPATIBLE，需先卸载旧包（会丢旧包数据）。"
+  },
   {
    "id": "184",
    "title": "工具页新增「已安装插件」入口与 OCR 插件列表",
@@ -857,6 +870,18 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70：已安装 `top.bogey.yolo`（260302_2019）时「已安装插件」显示 Yolo / YOLO 插件 / top.bogey.yolo，点行打开 MIUI「应用信息」页；临时安装 OCR 示例插件后两行同时出现且 OCR 行可跳转，卸载后 YOLO 行保留；临时禁用 YOLO 包刷新显示新空态，恢复启用后刷新恢复列表。",
    "device": "Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包 `top.bogey.touch_tool.debug`；OCR 示例插件已卸载，YOLO 包已恢复启用；YOLO 插件的模型 AIDL 调用未接入。"
+  },
+  {
+   "id": "186",
+   "title": "设置页「池内 / 系统」角标实时刷新",
+   "points": [
+    "- 位置：`service/display/DisplayLease.java`、`DisplaySessionPool.java`、`ui/setting/DisplaySettingActivity.java`、`app/src/test/.../DisplayLeaseTest.java`、`docs/虚拟屏更新日志.md`、`tools/docs/display_guide_data.json`。",
+    "- 事件源：`DisplayLease` 新增 `addChangeListener/removeChangeListener`，申请、复用、归还销毁、空闲回收、强制销毁时通知一次，`DisplaySessionPool` 转发；设置页同时注册 `DisplayManager.DisplayListener`（只订阅 `onDisplayAdded/onDisplayRemoved`），跨进程与上一进程残留的屏增删也能即时反映。",
+    "- 刷新策略：所有触发统一走 300ms 去抖合并，页面可见期间叠加 2 秒兜底轮询；`onResume` 订阅、`onPause` 全部注销并清空回调，后台不轮询、不持有 Activity。",
+    "- 稳态零开销：角标文本未变化时不调用 `setCornerText`（该方法每次都会重建背景并 `setText`），只在数值变化时记一行「角标刷新 池内=… 系统=…」；「刷新状态」保留为手动兜底。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（292 项，`DisplayLeaseTest` 新增 `changeListenerFiresOnMutationsAndStopsAfterRemoval`）。真机 Xiaomi 23113RKC6C（Android 17，serial dae279cb，debug 包，Root 模式）：设置页打开为「池内 0 块 · 系统 0 块」，在页面停留状态下点「虚拟屏悬浮窗（实验）」选「设置」建屏，logcat `建屏 displayId=88` 23:13:10.431 → `角标刷新 池内=1 系统=1` 23:13:10.842（约 411ms），截图确认角标变为「池内 1 块 · 系统 1 块」；关窗 `释放虚拟屏 displayId=88` 23:13:25.705 → `角标刷新 池内=0 系统=0` 23:13:26.022（约 317ms）归零，全程未离开页面。两次时延都贴近 300ms 去抖窗口，与「漏事件由 2 秒轮询兜住」的设计一致。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道走同一套 `IDisplayService` 与系统显示事件，未单独复测。通道瞬断后「池内 1 / 系统 0」的短暂不一致仍会如实显示，池记录由下次取屏清理。"
   }
  ]
 }

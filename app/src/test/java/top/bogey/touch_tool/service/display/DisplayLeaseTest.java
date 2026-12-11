@@ -133,4 +133,36 @@ public class DisplayLeaseTest {
         assertEquals(2, lease.leasedCount());
         assertEquals(1, lease.max());
     }
+
+    // 变更回调：申请/复用/归还销毁/强制销毁各通知一次，注销后不再通知
+    @Test
+    public void changeListenerFiresOnMutationsAndStopsAfterRemoval() {
+        DisplayLease<String> lease = lease(2);
+        AtomicInteger events = new AtomicInteger();
+        Runnable listener = events::incrementAndGet;
+        lease.addChangeListener(listener);
+
+        DisplayLease.Lease<String> first = lease.acquire("a", null);
+        assertNotNull(first);
+        assertEquals(1, events.get());
+
+        DisplayLease.Lease<String> second = lease.acquire("a", null);
+        assertNotNull(second);
+        assertEquals(2, events.get());
+
+        // 归还一个租约还没销毁（refs 仍 > 0），不通知；最后一个归还销毁时才通知
+        assertFalse(lease.release(second, DisplayLease.POLICY_DESTROY, 0));
+        assertEquals(2, events.get());
+        assertTrue(lease.release(first, DisplayLease.POLICY_DESTROY, 0));
+        assertEquals(3, events.get());
+
+        assertNotNull(lease.acquire("b", null));
+        assertEquals(4, events.get());
+        assertTrue(lease.destroy("b"));
+        assertEquals(5, events.get());
+
+        lease.removeChangeListener(listener);
+        assertNotNull(lease.acquire("c", null));
+        assertEquals(5, events.get());
+    }
 }

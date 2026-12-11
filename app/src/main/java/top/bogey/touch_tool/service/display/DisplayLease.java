@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
@@ -52,6 +53,9 @@ public final class DisplayLease<T> {
     private final Factory<T> factory;
     private final LongSupplier clock;
     private final Map<String, Entry<T>> entries = new LinkedHashMap<>();
+    // 变更回调（设置页「池内」角标据此实时刷新）：只通知数量/租借状态可能变化的时刻。
+    // 回调在 synchronized 块内触发，监听器只做转发（如 post 到主线程），不要再回调本类。
+    private final CopyOnWriteArrayList<Runnable> changeListeners = new CopyOnWriteArrayList<>();
     private int max;
     private long idleTimeoutMs = IDLE_TIMEOUT_MS;
 
@@ -59,6 +63,25 @@ public final class DisplayLease<T> {
         this.factory = factory;
         this.clock = clock == null ? System::currentTimeMillis : clock;
         this.max = Math.max(1, max);
+    }
+
+    // 注册/注销变更回调：屏池的数量或租借状态变化时通知（设置页角标实时刷新用）
+    public void addChangeListener(Runnable listener) {
+        if (listener != null) changeListeners.addIfAbsent(listener);
+    }
+
+    public void removeChangeListener(Runnable listener) {
+        if (listener != null) changeListeners.remove(listener);
+    }
+
+    private void notifyChanged() {
+        for (Runnable listener : changeListeners) {
+            try {
+                listener.run();
+            } catch (Throwable ignored) {
+                // 监听器异常不影响屏池本身
+            }
+        }
     }
 
     // 申请：命中且存活则复用，否则新建；达到上限返回 null（调用方回退主屏并记原因）
@@ -78,6 +101,7 @@ public final class DisplayLease<T> {
         }
         entry.refs++;
         entry.keepUntil = 0;
+        notifyChanged();
         return new Lease<>(key, entry.value, reused);
     }
 
@@ -88,6 +112,7 @@ public final class DisplayLease<T> {
             if (alive != null && !alive.test(entry.value)) continue;
             entry.refs++;
             entry.keepUntil = 0;
+            notifyChanged();
             return new Lease<>(entry.key, entry.value, true);
         }
         return null;
@@ -108,6 +133,7 @@ public final class DisplayLease<T> {
         for (Entry<T> entry : new ArrayList<>(entries.values())) {
             if (entry.refs == 0) {
                 destroyEntry(entry);
+                notifyChanged();
                 return true;
             }
         }
@@ -122,20 +148,23 @@ public final class DisplayLease<T> {
         if (entry.refs > 0) entry.refs--;
         if (entry.refs > 0) return false;
         long now = clock.getAsLong();
+        boolean destroyed;
         switch (policy) {
             case POLICY_KEEP_UNTIL_IDLE -> {
                 entry.keepUntil = now + Math.max(0, idleTimeoutMs);
-                return false;
+                destroyed = false;
             }
             case POLICY_KEEP_MINUTES -> {
                 entry.keepUntil = now + Math.max(0, keepMinutes) * 60_000L;
-                return false;
+                destroyed = false;
             }
             default -> {
                 destroyEntry(entry);
-                return true;
+                destroyed = true;
             }
         }
+        notifyChanged();
+        return destroyed;
     }
 
     // 定期回收超时未再申请的屏：返回仍存活被销毁的 value 列表（供调用方清理屏上状态）。
@@ -153,6 +182,7 @@ public final class DisplayLease<T> {
             destroyed.add(entry.value);
             destroyEntry(entry);
         }
+        if (!destroyed.isEmpty()) notifyChanged();
         return destroyed;
     }
 
@@ -166,13 +196,16 @@ public final class DisplayLease<T> {
         Entry<T> entry = entries.get(key);
         if (entry == null) return false;
         destroyEntry(entry);
+        notifyChanged();
         return true;
     }
 
     public synchronized void destroyAll() {
+        boolean had = !entries.isEmpty();
         for (Entry<T> entry : new ArrayList<>(entries.values())) {
             destroyEntry(entry);
         }
+        if (had) notifyChanged();
     }
 
     // 会话是否仍被租用（自检/统计用）
