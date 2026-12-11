@@ -107,6 +107,22 @@
 <li>触发界面（输出，应用）：触发时刚退出的应用与界面。</li>
 <li><strong>示例</strong>：退出游戏后自动执行「清理后台并恢复媒体音量」任务。</li>
 </ul>
+<h3 id="card-APPLICATION_FREEFORM_START" style="margin-top:2rem;">应用进入小窗时执行（<code>ActionType.APPLICATION_FREEFORM_START</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/ApplicationFreeformStartAction.java" target="_blank" rel="noopener noreferrer">ApplicationFreeformStartAction.java</a>（卡片：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/APPLICATION_FREEFORM_START.png" alt="APPLICATION_FREEFORM_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：选定应用以系统小窗（自由窗口，<code>mode=freeform</code>）出现在主屏时执行一次；只在「进入小窗」的边沿触发，停留在小窗期间不重复触发，离开小窗不触发。检测走特权通道的 <code>dumpsys activity activities</code> 快照，需要 Root 或 Shizuku；分屏、画中画不算小窗。</li>
+<li><strong>针脚</strong>：</li>
+<li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
+<li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
+<li>中断条件（输入，布尔）：为真时，任务运行每执行一步都会被打断并停止本次运行。默认关闭。</li>
+<li>执行时显示（输入，布尔）：为真时，本次触发的运行会显示在运行列表悬浮窗中。默认关闭。</li>
+<li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
+<li>应用或界面（输入，应用列表）：触发范围，选定应用进入小窗时执行；选「通用」表示任意应用，此时其余条目作为排除项。默认未选应用，需要至少选一个。</li>
+<li>触发应用（输出，应用）：触发时进入小窗的应用。</li>
+<li><strong>注意</strong>：触发本身只负责启动任务，不会自动搬屏；要「直接转入虚拟屏」需要在任务里接「移动应用到屏幕（虚拟屏）」。主屏小窗被系统收成小窗后任务若处于 D1 暂停，可以在虚拟屏设置里打开「小窗出现时自动收进虚拟屏」，由功能层自动搬移并恢复，无需触发器。</li>
+<li><strong>示例</strong>：选「笔记」，连「移动应用到屏幕（虚拟屏）」，把主屏小窗里的笔记收进虚拟屏继续用。</li>
+</ul>
 <h3 id="card-TIME_START" style="margin-top:2rem;">定时执行（<code>ActionType.TIME_START</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/TimeStartAction.java" target="_blank" rel="noopener noreferrer">TimeStartAction.java</a>（卡片：NormalActionCard）</li>
@@ -979,6 +995,20 @@
 <li>检查间隔(ms)（输入，整数，隐藏）：每次检查之间的间隔，默认 100 毫秒。</li>
 <li>应用或界面（输入，应用列表）：等待命中的应用或界面列表。</li>
 <li><strong>示例</strong>：应用或界面选某应用，超时填 10000，应用启动完成后走「执行」分支继续点击，超时走「未达成」分支提示失败。</li>
+</ul>
+<h3 id="card-WAIT_FREEFORM" style="margin-top:2rem;">等待应用进入小窗（<code>ActionType.WAIT_FREEFORM</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/WaitFreeformAction.java" target="_blank" rel="noopener noreferrer">WaitFreeformAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/WAIT_FREEFORM.png" alt="WAIT_FREEFORM" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：等待选定应用以系统小窗（自由窗口）出现在主屏。按检查间隔查询窗口模式快照（服务端有 1 秒 <code>dumpsys</code> 缓存），命中立即走「执行」，超时走「未达成」；不依赖全局小窗检测开关，但需要 Root 或 Shizuku 特权通道。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：流程控制信号，收到后开始等待。</li>
+<li>执行（输出，执行）：等到应用进入小窗后沿此针脚继续。</li>
+<li>未达成（输出，执行）：超时或特权通道不可用时沿此针脚继续。</li>
+<li>超时(ms)（输入，整数，隐藏）：最长等待时间，默认 3000 毫秒。</li>
+<li>检查间隔(ms)（输入，整数，隐藏）：每次检查之间的间隔，默认 100 毫秒；服务端有缓存，可适当调大。</li>
+<li>应用（输入，应用）：要等待的应用；不选或选「通用」时不会命中。</li>
+<li><strong>示例</strong>：先「打开应用」再「等待应用进入小窗」，用户手动把应用收成小窗后走「执行」接「移动应用到屏幕（虚拟屏）」，超时走「未达成」记日志并结束。</li>
 </ul>
 <h3 id="card-MOVE_APP_DISPLAY" style="margin-top:2rem;">移动应用到屏幕（<code>ActionType.MOVE_APP_DISPLAY</code>）</h3>
 <ul>

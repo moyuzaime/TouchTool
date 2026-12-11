@@ -98,6 +98,10 @@ public class SettingSaver {
     public final static SettingSave<Integer> TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT = new SettingSave<>(SettingKeys.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT);
     /// 切走后自动挪回虚拟屏（D1）
     public final static SettingSave<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingSave<>(SettingKeys.TASK_DISPLAY_AUTO_MOVE_BACK);
+    /// 小窗出现时自动收进虚拟屏（D1 扩展）
+    public final static SettingSave<Boolean> TASK_DISPLAY_SMALL_WINDOW_TAKEOVER = new SettingSave<>(SettingKeys.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER);
+    /// 小窗收进前等待秒数（0 = 立即）
+    public final static SettingSave<Integer> TASK_DISPLAY_SMALL_WINDOW_DELAY = new SettingSave<>(SettingKeys.TASK_DISPLAY_SMALL_WINDOW_DELAY);
     /// 挂机保活方式（E1）
     public final static SettingSave<Integer> TASK_DISPLAY_ACTIVITY_KEEP = new SettingSave<>(SettingKeys.TASK_DISPLAY_ACTIVITY_KEEP);
     public final static SettingSave<Integer> TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL = new SettingSave<>(SettingKeys.TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL);

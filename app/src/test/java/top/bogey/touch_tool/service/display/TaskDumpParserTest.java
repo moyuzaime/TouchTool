@@ -1,7 +1,9 @@
 package top.bogey.touch_tool.service.display;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -65,5 +67,57 @@ public class TaskDumpParserTest {
                 + "  * Task{1 #8 type=standard A=10:com.same U=0 visible=false}\n"
                 + "  * Task{2 #9 type=standard A=10:com.same U=0 visible=true}\n";
         assertEquals(9, TaskDumpParser.topTaskIdOfPackage(dump, 1, "com.same"));
+    }
+
+    // P0 小窗检测：任务头的 mode= 与顶层 Activity
+    @Test
+    public void parsesFreeformWindowTask() {
+        String dump = "Display #0 (activities from top to bottom):\n"
+                + "  * Task{2a7c513 #3542 type=standard A=10288:com.miui.notes U=0 visible=true visibleRequested=true mode=freeform translucent=false sz=1}\n"
+                + "    topResumedActivity=ActivityRecord{236198007 u0 com.miui.notes/.notesui.feature.note.presentation.list.AINoteListActivity t3542}\n"
+                + "  * Task{111 #50 type=home U=0 visible=true}\n";
+        WindowTaskInfo info = TaskDumpParser.topWindowTask(dump, 0);
+        assertNotNull(info);
+        assertEquals("com.miui.notes", info.packageName);
+        assertEquals(".notesui.feature.note.presentation.list.AINoteListActivity", info.activityName);
+        assertEquals(3542, info.taskId);
+        assertEquals(WindowTaskInfo.MODE_FREEFORM, info.windowingMode);
+        assertTrue(info.isFreeform());
+    }
+
+    @Test
+    public void mapsOtherWindowingModes() {
+        assertEquals(WindowTaskInfo.MODE_FULLSCREEN, TaskDumpParser.windowingModeOfRaw("fullscreen"));
+        assertEquals(WindowTaskInfo.MODE_FREEFORM, TaskDumpParser.windowingModeOfRaw("freeform"));
+        assertEquals(WindowTaskInfo.MODE_MULTI_WINDOW, TaskDumpParser.windowingModeOfRaw("multi-window"));
+        assertEquals(WindowTaskInfo.MODE_MULTI_WINDOW, TaskDumpParser.windowingModeOfRaw("split-screen"));
+        assertEquals(WindowTaskInfo.MODE_PINNED, TaskDumpParser.windowingModeOfRaw("pinned"));
+        assertEquals(WindowTaskInfo.MODE_UNKNOWN, TaskDumpParser.windowingModeOfRaw("unknown-mode"));
+        assertEquals(WindowTaskInfo.MODE_UNKNOWN, TaskDumpParser.windowingModeOfRaw(null));
+
+        String line = "  * Task{1 #2 type=standard A=10:com.same U=0 visible=true mode=multi-window}";
+        assertEquals(WindowTaskInfo.MODE_MULTI_WINDOW, TaskDumpParser.windowingModeOf(line));
+        assertEquals(WindowTaskInfo.MODE_UNKNOWN,
+                TaskDumpParser.windowingModeOf("  * Task{1 #2 type=standard A=10:com.same U=0 visible=true}"));
+    }
+
+    @Test
+    public void topWindowTaskHandlesMissingOrUnknownData() {
+        assertNull(TaskDumpParser.topWindowTask(null, 0));
+        assertNull(TaskDumpParser.topWindowTask("", 0));
+        assertNull(TaskDumpParser.topWindowTask(DUMP, 5));
+
+        // 老 ROM 没有 mode= 字段：包名/任务 id 仍可取，模式按未知处理
+        WindowTaskInfo info = TaskDumpParser.topWindowTask(DUMP, 0);
+        assertNotNull(info);
+        assertEquals("top.bogey.touch_tool.debug", info.packageName);
+        assertEquals(51, info.taskId);
+        assertEquals(WindowTaskInfo.MODE_UNKNOWN, info.windowingMode);
+        // 桌面任务没有 A= 时包名为空，模式仍可读（这一行没有 mode=，按未知处理）
+        WindowTaskInfo home = TaskDumpParser.topWindowTask(
+                "Display #0 (activities from top to bottom):\n"
+                        + "  * Task{4d4e5f6 #1 type=home U=0 visible=true}\n", 0);
+        assertNotNull(home);
+        assertNull(home.packageName);
     }
 }

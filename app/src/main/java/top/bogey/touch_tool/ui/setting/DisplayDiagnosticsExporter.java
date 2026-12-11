@@ -93,6 +93,10 @@ public final class DisplayDiagnosticsExporter {
                 .append(" 分钟\n");
         builder.append("切走后自动挪回：")
                 .append(SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get() ? "开启" : "关闭").append('\n');
+        builder.append("小窗自动收进虚拟屏：")
+                .append(SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get() ? "开启" : "关闭")
+                .append("；等待 ").append(SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get())
+                .append(" 秒\n");
         builder.append("实时预览：").append(SettingSaver.TASK_DISPLAY_PREVIEW.get() ? "开启" : "关闭")
                 .append("；点击穿透：")
                 .append(SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get() ? "开启" : "关闭")

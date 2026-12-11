@@ -276,6 +276,16 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     }
 
     @Override
+    public WindowTaskInfo topWindowTask(int displayId) {
+        checkCaller();
+        // 复用 1 秒缓存 dumpsys：小窗检测会按事件 + 轮询查询
+        return onCommandThread(() -> {
+            String dump = activityDump();
+            return dump == null ? null : TaskDumpParser.topWindowTask(dump, displayId);
+        }, null, TIMEOUT_DISPLAY_MS);
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         checkCaller();
         return execOnCommandThread("input -d " + displayId + " tap " + x + " " + y);

@@ -64,6 +64,11 @@ public interface IDisplayService {
     // 指定屏顶部任务 id，取不到返回 -1
     int topTaskId(int displayId);
 
+    // 指定屏顶部可见任务的窗口信息（P0）：包名/Activity/任务 id/窗口模式；取不到返回 null
+    default WindowTaskInfo topWindowTask(int displayId) {
+        return null;
+    }
+
     boolean injectTap(int displayId, int x, int y);
 
     boolean injectKey(int displayId, int keyCode);

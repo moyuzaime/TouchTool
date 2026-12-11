@@ -152,6 +152,17 @@ public class DisplaySettingActivity extends BaseActivity {
                 }));
         binding.displayAutoMoveBackSwitch.setOnSwitchClickListener(v ->
                 SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(binding.displayAutoMoveBackSwitch.isChecked()));
+        // D1 扩展：主屏小窗（freeform）出现时自动收进虚拟屏
+        binding.displaySmallWindowTakeoverSwitch.setOnSwitchClickListener(v ->
+                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(
+                        binding.displaySmallWindowTakeoverSwitch.isChecked()));
+        binding.displaySmallWindowDelay.setOnClickListener(v -> SettingInputDialog.showNumber(
+                this, R.string.display_small_window_delay,
+                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get(), 0, 10,
+                R.string.display_input_seconds_hint, value -> {
+                    SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.set(value);
+                    refreshTakeover();
+                }));
 
         // 预览与点击穿透（F3）
         binding.displayPreviewSwitch.setOnSwitchClickListener(v ->
@@ -337,6 +348,11 @@ public class DisplaySettingActivity extends BaseActivity {
         binding.displayTakeoverTimeout.setDescription(minutes <= 0
                 ? getString(R.string.display_main_takeover_timeout_desc)
                 : getString(R.string.display_keep_alive_minutes_value, minutes));
+        binding.displaySmallWindowTakeoverSwitch.setChecked(
+                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get());
+        binding.displaySmallWindowDelay.setDescription(getString(
+                R.string.display_small_window_delay_value,
+                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get()));
     }
 
     private void refreshFlags() {

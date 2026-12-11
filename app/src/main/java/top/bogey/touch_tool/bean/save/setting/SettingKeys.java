@@ -113,6 +113,12 @@ public class SettingKeys {
     /// 切走后自动把应用挪回虚拟屏（默认关闭，避免抢用户界面）
     public final static SettingDef<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingDef<>("TASK_DISPLAY_AUTO_MOVE_BACK", "任务", false, R.string.display_auto_move_back);
 
+    /// 小窗出现时自动收进虚拟屏（默认关闭，避免抢用户界面）
+    public final static SettingDef<Boolean> TASK_DISPLAY_SMALL_WINDOW_TAKEOVER = new SettingDef<>("TASK_DISPLAY_SMALL_WINDOW_TAKEOVER", "任务", false, R.string.display_small_window_takeover);
+
+    /// 小窗收进前等待秒数（0 表示立即）
+    public final static SettingDef<Integer> TASK_DISPLAY_SMALL_WINDOW_DELAY = new SettingDef<>("TASK_DISPLAY_SMALL_WINDOW_DELAY", "任务", 2, R.string.display_small_window_delay);
+
     /// 挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK
     public final static SettingDef<Integer> TASK_DISPLAY_ACTIVITY_KEEP = new SettingDef<>("TASK_DISPLAY_ACTIVITY_KEEP", "任务", 0, R.string.display_activity_keep);
 

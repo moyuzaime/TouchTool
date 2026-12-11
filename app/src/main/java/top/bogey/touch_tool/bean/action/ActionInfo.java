@@ -17,6 +17,7 @@ import top.bogey.touch_tool.bean.action.app.OpenShortcutAction;
 import top.bogey.touch_tool.bean.action.app.OpenUriSchemeAction;
 import top.bogey.touch_tool.bean.action.app.StringToAppAction;
 import top.bogey.touch_tool.bean.action.app.WaitInAppAction;
+import top.bogey.touch_tool.bean.action.app.WaitFreeformAction;
 import top.bogey.touch_tool.bean.action.area.AreaFromIntegerAction;
 import top.bogey.touch_tool.bean.action.area.AreaOffsetAction;
 import top.bogey.touch_tool.bean.action.area.AreaToIntegerAction;
@@ -143,6 +144,7 @@ import top.bogey.touch_tool.bean.action.point.TouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchPointAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationQuitStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationStartAction;
+import top.bogey.touch_tool.bean.action.start.ApplicationFreeformStartAction;
 import top.bogey.touch_tool.bean.action.start.BatteryStartAction;
 import top.bogey.touch_tool.bean.action.start.BluetoothStartAction;
 import top.bogey.touch_tool.bean.action.start.BroadcastStartAction;
@@ -259,6 +261,7 @@ public class ActionInfo {
     private final static ActionInfo MANUAL_START_INFO = new ActionInfo(ActionType.MANUAL_START, ManualStartAction.class, R.drawable.icon_waving_hand, R.string.manual_start_action, R.string.manual_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo APPLICATION_START_INFO = new ActionInfo(ActionType.APPLICATION_START, ApplicationStartAction.class, R.drawable.icon_widgets, R.string.application_start_action, R.string.application_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo APPLICATION_QUIT_START_INFO = new ActionInfo(ActionType.APPLICATION_QUIT_START, ApplicationQuitStartAction.class, R.drawable.icon_output, R.string.application_quit_start_action, R.string.application_quit_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo APPLICATION_FREEFORM_START_INFO = new ActionInfo(ActionType.APPLICATION_FREEFORM_START, ApplicationFreeformStartAction.class, R.drawable.icon_mobile, R.string.application_freeform_start_action, R.string.application_freeform_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TIME_START_INFO = new ActionInfo(ActionType.TIME_START, TimeStartAction.class, R.drawable.icon_timer, R.string.time_start_action, R.string.time_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo NOTIFICATION_START_INFO = new ActionInfo(ActionType.NOTIFICATION_START, NotificationStartAction.class, R.drawable.icon_notifications, R.string.notification_start_action, R.string.notification_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo NETWORK_START_INFO = new ActionInfo(ActionType.NETWORK_START, NetworkStartAction.class, R.drawable.icon_globe, R.string.network_start_action, R.string.network_start_action_desc, 0, NormalActionCard.class);
@@ -336,6 +339,7 @@ public class ActionInfo {
     private final static ActionInfo CHECK_IN_APPLICATION_INFO = new ActionInfo(ActionType.CHECK_IN_APPLICATION, CheckInAppAction.class, R.drawable.icon_apps, R.string.check_in_app_action, R.string.check_in_app_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STRING_TO_APP_INFO = new ActionInfo(ActionType.STRING_TO_APP, StringToAppAction.class, R.drawable.icon_apps, R.string.string_to_app_action, R.string.string_to_app_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_IN_APPLICATION_INFO = new ActionInfo(ActionType.WAIT_IN_APPLICATION, WaitInAppAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_in_app_action, R.string.wait_in_app_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo WAIT_FREEFORM_INFO = new ActionInfo(ActionType.WAIT_FREEFORM, WaitFreeformAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_freeform_action, R.string.wait_freeform_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MOVE_APP_DISPLAY_INFO = new ActionInfo(ActionType.MOVE_APP_DISPLAY, MoveAppDisplayAction.class, R.drawable.icon_mobile, R.string.move_app_display_action, R.string.move_app_display_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CAST_APP_INFO = new ActionInfo(ActionType.CAST_APP, CastAppAction.class, R.drawable.icon_mobile, R.string.cast_app_action, R.string.cast_app_action_desc, 0, NormalActionCard.class);
 
@@ -552,6 +556,7 @@ public class ActionInfo {
             case MANUAL_START -> MANUAL_START_INFO;
             case APPLICATION_START -> APPLICATION_START_INFO;
             case APPLICATION_QUIT_START -> APPLICATION_QUIT_START_INFO;
+            case APPLICATION_FREEFORM_START -> APPLICATION_FREEFORM_START_INFO;
             case TIME_START -> TIME_START_INFO;
             case NOTIFICATION_START -> NOTIFICATION_START_INFO;
             case NETWORK_START -> NETWORK_START_INFO;
@@ -621,6 +626,7 @@ public class ActionInfo {
             case CHECK_IN_APPLICATION -> CHECK_IN_APPLICATION_INFO;
             case STRING_TO_APP -> STRING_TO_APP_INFO;
             case WAIT_IN_APPLICATION -> WAIT_IN_APPLICATION_INFO;
+            case WAIT_FREEFORM -> WAIT_FREEFORM_INFO;
             case MOVE_APP_DISPLAY -> MOVE_APP_DISPLAY_INFO;
             case CAST_APP -> CAST_APP_INFO;
 

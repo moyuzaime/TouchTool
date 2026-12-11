@@ -20,6 +20,7 @@ public class FakeDisplayService implements IDisplayService {
     public int imePolicyResult = -1;
     public boolean rotateResult = true;
     public CmdResult commandResult = new CmdResult(true, "");
+    public WindowTaskInfo windowTaskInfo;
 
     @Override
     public int createDisplay(Surface surface, int width, int height, int densityDpi) {
@@ -69,6 +70,12 @@ public class FakeDisplayService implements IDisplayService {
     public int topTaskId(int displayId) {
         calls.add("topTaskId " + displayId);
         return 1;
+    }
+
+    @Override
+    public WindowTaskInfo topWindowTask(int displayId) {
+        calls.add("topWindowTask " + displayId);
+        return windowTaskInfo;
     }
 
     @Override

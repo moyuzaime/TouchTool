@@ -5,6 +5,7 @@ public enum ActionType {
     MANUAL_START,
     APPLICATION_START,
     APPLICATION_QUIT_START,
+    APPLICATION_FREEFORM_START,
     TIME_START,
     NOTIFICATION_START,
     NETWORK_START,
@@ -81,6 +82,7 @@ public enum ActionType {
     CHECK_IN_APPLICATION,
     STRING_TO_APP,
     WAIT_IN_APPLICATION,
+    WAIT_FREEFORM,
     // 虚拟屏：运行中切屏（D2）与「投到虚拟屏并保持」（F1）
     MOVE_APP_DISPLAY,
     CAST_APP,

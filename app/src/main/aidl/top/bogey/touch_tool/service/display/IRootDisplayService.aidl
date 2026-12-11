@@ -2,6 +2,8 @@ package top.bogey.touch_tool.service.display;
 
 import android.view.Surface;
 
+import top.bogey.touch_tool.service.display.WindowTaskInfo;
+
 // Root 模式常驻显示服务：由 su 拉起的 app_process 进程实现，App 通过广播拿到 Binder
 interface IRootDisplayService {
     int createDisplay(in Surface surface, int width, int height, int densityDpi);
@@ -42,4 +44,7 @@ interface IRootDisplayService {
     String runCommandOnDisplay(int displayId, String command);
 
     boolean setDisplayRotation(int displayId, int rotation);
+
+    // 指定屏顶部可见任务的窗口信息（P0）：小窗（freeform）检测用，取不到返回 null
+    WindowTaskInfo topWindowTask(int displayId);
 }

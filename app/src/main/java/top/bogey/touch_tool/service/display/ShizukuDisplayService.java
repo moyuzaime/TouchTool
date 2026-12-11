@@ -107,6 +107,18 @@ public final class ShizukuDisplayService implements IDisplayService {
     }
 
     @Override
+    public WindowTaskInfo topWindowTask(int displayId) {
+        IShizukuService service = service();
+        if (service == null) return null;
+        try {
+            return service.topWindowTask(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "topWindowTask 调用失败", e);
+            return null;
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IShizukuService service = service();
         if (service == null) return false;

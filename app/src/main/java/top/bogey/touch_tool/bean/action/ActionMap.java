@@ -16,6 +16,7 @@ public class ActionMap {
                     ActionType.MANUAL_START,
                     ActionType.APPLICATION_START,
                     ActionType.APPLICATION_QUIT_START,
+                    ActionType.APPLICATION_FREEFORM_START,
                     ActionType.TIME_START,
                     ActionType.COUNTDOWN_START,
                     ActionType.CRON_TRIGGER,
@@ -99,6 +100,7 @@ public class ActionMap {
                     ActionType.CHECK_IN_APPLICATION,
                     ActionType.STRING_TO_APP,
                     ActionType.WAIT_IN_APPLICATION,
+                    ActionType.WAIT_FREEFORM,
                     // 虚拟屏：运行中切屏（D2）与「投到虚拟屏并保持」（F1）
                     ActionType.MOVE_APP_DISPLAY,
                     ActionType.CAST_APP

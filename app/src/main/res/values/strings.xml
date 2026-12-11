@@ -653,6 +653,14 @@
     <string name="display_main_takeover_timeout_desc">因主屏占用暂停超过该分钟数后自动取消任务并记录原因（0 = 不超时）</string>
     <string name="display_auto_move_back">切走后自动挪回虚拟屏</string>
     <string name="display_auto_move_back_desc">用户切走主屏应用后自动把任务挪回虚拟屏；会抢占界面，默认关闭</string>
+    <string name="display_small_window_takeover">小窗出现时自动收进虚拟屏</string>
+    <string name="display_small_window_takeover_desc">任务在虚拟屏使用的 App 被你在主屏收成小窗后，自动搬回虚拟屏并继续任务；只处理该任务自己的目标 App，默认关闭</string>
+    <string name="display_small_window_delay">小窗收进前等待</string>
+    <string name="display_small_window_delay_desc">进入小窗后等待该秒数再搬，避免你还在调整小窗；0 表示立即</string>
+    <string name="display_small_window_delay_value">%1$d 秒</string>
+    <string name="display_input_seconds_hint">秒（0 = 立即，最大 10）</string>
+    <string name="display_small_window_pending_badge">主屏占用·等待小窗</string>
+    <string name="display_small_window_moving_badge">主屏占用·收进中</string>
     <string name="display_activity_keep">挂机保活</string>
     <string name="display_activity_keep_desc">按代价从低到高：前台服务 + 电池优化白名单 / 定期活性触摸 / PARTIAL_WAKE_LOCK。绝不使用会点亮主屏的全局唤醒</string>
     <string name="display_activity_keep_interval">活性触摸间隔（分钟）</string>

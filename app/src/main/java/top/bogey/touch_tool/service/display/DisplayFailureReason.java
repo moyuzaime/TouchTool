@@ -10,7 +10,8 @@ public enum DisplayFailureReason {
     REFUSE_SECONDARY_DISPLAY(4, "拒绝副屏", "该应用拒绝在副屏渲染，建议改为主屏 + 无障碍"),
     MAIN_IN_USE(5, "主屏占用", "该应用正在主屏前台，任务已暂停等待你切走"),
     SYSTEM_RECYCLED(6, "被系统回收", "屏被系统回收，已尝试重建"),
-    INJECT_FAILED(7, "注入失败", "三条注入通道都失败，检查特权通道与无障碍服务");
+    INJECT_FAILED(7, "注入失败", "三条注入通道都失败，检查特权通道与无障碍服务"),
+    FREEFORM_TAKEOVER_FAILED(8, "小窗收进失败", "当前通道不支持移动任务，任务保持暂停");
 
     private final int code;
     private final String label;

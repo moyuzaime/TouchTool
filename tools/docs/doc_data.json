@@ -809,7 +809,7 @@
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机切到「自动任务」打开任务 666 蓝图再返回，选中项保持「自动任务」；force-stop 后重开仍为「自动任务」；切到「首页跳过」后 force-stop，重开恢复「首页跳过」；旋转手机与任务/工具/任务切 Tab 后均保持原分组。",
    "device": "分组被重命名或删除时仍按原逻辑回退第一个分组；首次安装时 `TASK_LAST_GROUP` 为空，不恢复。"
   },
- {
+  {
    "id": "181",
    "title": "任务卡片加载：并发解析 + 加载态占位，列表不再空白后逐张蹦出",
    "points": [
@@ -834,7 +834,7 @@
    "verify": "`gradlew.bat :app:compileDebugJavaWithJavac :app:testDebugUnitTest` 通过（新增 `DisplayTouchMapTest`，`DisplayProfileTest.poolKeyOnlyDependsOnProfileAndFlags` 覆盖单屏键）；真机验证步骤：跑虚拟屏任务后 `adb shell dumpsys display | grep touch-tool` 只应有一块，`appops get <pkg> PLAY_AUDIO` 不应为 ignore，任务结束后屏上应用仍在跑时屏保留到空闲。",
    "device": "Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道只按同一套 IDisplayService 走，未单独复测。"
   },
- {
+  {
    "id": "183",
    "title": "release 构建被 lint 拦下：Shizuku 反射取 ActivityTaskManager 显式抑制",
    "points": [
@@ -893,6 +893,20 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机契约 `SafeStaggeredGridLayoutManagerDeviceTest` 通过——同一顺序（铺满一屏 → detach → attach → `onScrollStateChanged(IDLE)`）下原版仍抛 `Index 0 out of bounds for length 0`，兜底版不抛且命中日志；真机核对任务列表、工具页、加卡选择窗的渲染与滚动正常。",
    "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`；实机没有直接复现「切分组时滚停」这一路，复现与修复由上述契约测试证明（跑 `connectedDebugAndroidTest` 会卸载 debug 包，其分包数据随之清空）。"
+  },
+  {
+   "id": "188",
+   "title": "小窗自动收进虚拟屏（主屏小窗接管 P0–P3）",
+   "points": [
+    "- 位置：`service/display/WindowTaskInfo.java`、`IShizukuService.aidl`/`IRootDisplayService.aidl`、`service/display/TaskDumpParser.java`、`ShizukuService.java`、`RootDisplayBinder.java`、`utils/app/SmallWindowTracker.java`、`utils/app/SmallWindowWatch.java`、`utils/app/MainScreenWatch.java`、`bean/action/start/ApplicationFreeformStartAction.java`、`bean/action/app/WaitFreeformAction.java`、`SettingKeys`/`SettingSaver`、`ui/setting/DisplaySettingActivity.java`、`res/layout/activity_display_setting.xml`",
+    "- 特权层：新增 `WindowTaskInfo` Parcelable 与 `topWindowTask(displayId)`（Shizuku 事务 id 27、Root AIDL 同签名），从 `dumpsys activity activities` 缓存取指定屏顶部可见任务的包名/界面/任务 id/窗口模式；分屏、画中画、全屏分开映射，`freeform` 才是小窗。",
+    "- 检测：`SmallWindowTracker` 只抛进入/离开两个边沿；`SmallWindowWatch` 在窗口变化时 300ms 合并查询并每秒兜底轮询，服务重连只建立基线不补触发。",
+    "- 功能层：D1 暂停后若目标 App 被收成小窗且开关打开，等延迟后调用 `moveAppToDisplay()` 搬回虚拟屏并 `forceResume()`；搬移中/刚搬完有 1.5s 去重，提前离开小窗、手动继续、任务停止会取消延迟，失败保持暂停并记录 `FREEFORM_TAKEOVER_FAILED`。",
+    "- 卡片：新增开始动作 `APPLICATION_FREEFORM_START`（选应用，触发时输出应用）与等待动作 `WAIT_FREEFORM`（轮询窗口模式走执行/未达成）；设置新增「小窗出现时自动收进虚拟屏」（默认关）与「小窗收进前等待」（默认 2 秒，0–10）。",
+    "- 运行态：悬浮窗角标显示「主屏占用·等待小窗」「主屏占用·收进中」，失败走 `DisplayFailureReason` 8；诊断报告导出两个新设置。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest checkDocs` 通过；`SmallWindowTrackerTest` 覆盖进入/离开/切换应用/分屏画中画/重连基线。真机 Redmi K70（serial dae279cb，Android 17，Root 模式）：主屏小窗 `com.miui.notes mode=2` 被检测 → 触发器执行 → `建屏 displayId=90` → `移动任务 3560 到屏 90`，笔记从小窗跑到虚拟屏；「等待应用进入小窗」卡片在选择器中可见。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包；小窗检测与触发卡用 Root 通道验证。功能层自动搬移与延迟取消（P2）未在设备上做长驻任务端到端手工验证，代码路径与触发卡共用 `moveAppToDisplay`/`forceResume`。"
   }
  ]
 }

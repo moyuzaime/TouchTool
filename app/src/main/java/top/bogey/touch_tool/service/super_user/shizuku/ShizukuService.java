@@ -48,6 +48,7 @@ import top.bogey.touch_tool.service.display.DisplayRotation;
 import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.display.ShellContext;
 import top.bogey.touch_tool.service.display.TaskDumpParser;
+import top.bogey.touch_tool.service.display.WindowTaskInfo;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
 import top.bogey.touch_tool.service.super_user.shell.ProcessShellStream;
@@ -450,6 +451,17 @@ public class ShizukuService extends IShizukuService.Stub {
             return -1;
         }, -1);
         return taskId == null ? -1 : taskId;
+    }
+
+    @Override
+    public WindowTaskInfo topWindowTask(int displayId) {
+        checkCaller();
+        // 复用 1 秒缓存：小窗检测会按事件 + 轮询查询，避免每次都跑一遍 dumpsys
+        return runOnCommandThread(() -> {
+            CmdResult dump = activityDump();
+            if (dump == null || !dump.getResult()) return null;
+            return TaskDumpParser.topWindowTask(dump.getOutput(), displayId);
+        }, null);
     }
 
     @Override

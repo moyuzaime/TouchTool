@@ -25,6 +25,9 @@
 
     <string name="application_quit_start_action">退出应用时执行</string>
     <string name="application_quit_start_action_desc">退出对应应用时自动执行</string>
+    <string name="application_freeform_start_action">应用进入小窗时执行</string>
+    <string name="application_freeform_start_action_desc">选定应用以系统小窗（自由窗口）打开时执行一次；可在任务里用「移动应用到屏幕」把它收进虚拟屏</string>
+    <string name="application_freeform_start_action_app">触发应用</string>
 
     <string name="time_start_action">定时执行</string>
     <string name="time_start_action_desc">在设定的时间执行</string>
@@ -230,6 +233,9 @@
 
     <string name="wait_in_app_action">等待在应用内</string>
     <string name="wait_in_app_action_desc">等待当前处于某个应用或界面内</string>
+    <string name="wait_freeform_action">等待应用进入小窗</string>
+    <string name="wait_freeform_action_desc">等到选定应用以系统小窗（自由窗口）打开时走「执行」，超时走「未达成」</string>
+    <string name="wait_freeform_action_app">应用</string>
 
     <!-- 动作-System -->
     <string name="execute_shell_action">执行Shell命令</string>

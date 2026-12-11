@@ -29,6 +29,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.ApplicationQuitStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationStartAction;
+import top.bogey.touch_tool.bean.action.start.ApplicationFreeformStartAction;
 import top.bogey.touch_tool.bean.action.start.BatteryStartAction;
 import top.bogey.touch_tool.bean.action.start.BluetoothStartAction;
 import top.bogey.touch_tool.bean.action.start.BroadcastStartAction;
@@ -97,6 +98,9 @@ public class TaskInfoSummary {
     private LogcatInfo logcatInfo;
     private String lastClipboard;
     private List<NotworkState> networkState;
+    // 当前主屏小窗（freeform）应用（P1）：进入/离开时由 SmallWindowWatch 更新
+    private volatile String freeformPackage;
+    private volatile String freeformActivity;
 
     public void resetApps() {
         apps.clear();
@@ -484,6 +488,27 @@ public class TaskInfoSummary {
 
     public PackageActivity getPackageActivity() {
         return packageActivity;
+    }
+
+    // 小窗（freeform）进入边沿（P1）：记录当前小窗应用并触发「应用进入小窗」开始动作
+    public void onFreeformEnter(String packageName, String activityName) {
+        if (packageName == null || packageName.isEmpty()) return;
+        freeformPackage = packageName;
+        freeformActivity = activityName;
+        tryStartActions(ApplicationFreeformStartAction.class);
+    }
+
+    public void onFreeformExit() {
+        freeformPackage = null;
+        freeformActivity = null;
+    }
+
+    public String getFreeformPackage() {
+        return freeformPackage;
+    }
+
+    public String getFreeformActivity() {
+        return freeformActivity;
     }
 
     public PackageActivity getLastPackageActivity() {

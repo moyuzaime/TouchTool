@@ -11,8 +11,72 @@ public final class TaskDumpParser {
     private static final Pattern TASK_COMPONENT = Pattern.compile("I=([^\\s}/]+)/");
     // 任务头里的任务 id：#51
     private static final Pattern TASK_ID = Pattern.compile("\\* Task\\{[^#]*#(\\d+)");
+    // 任务头里的窗口模式：mode=fullscreen / mode=freeform / mode=multi-window ...
+    private static final Pattern TASK_MODE = Pattern.compile("\\bmode=([A-Za-z0-9_-]+)");
+    // 顶层 Activity：topResumedActivity=ActivityRecord{... u0 pkg/.Activity t51}
+    private static final Pattern TASK_TOP_ACTIVITY =
+            Pattern.compile("topResumedActivity=ActivityRecord\\{[^}]*?\\s([\\w.]+)/([^\\s}]+)");
 
     private TaskDumpParser() {
+    }
+
+    // 指定屏顶部可见任务的窗口信息（P0）：取第一条 visible=true 的任务头，解析包名/任务 id/窗口模式；
+    // 找不到任务或 dump 为空返回 null（调用方按「未知」处理，不触发小窗逻辑）
+    public static WindowTaskInfo topWindowTask(String dump, int displayId) {
+        if (dump == null || dump.isEmpty()) return null;
+        String header = "Display #" + displayId + " (activities from top to bottom):";
+        boolean inDisplay = false;
+        String[] lines = dump.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
+            if (trimmed.startsWith("Display #")) {
+                inDisplay = trimmed.equals(header);
+                continue;
+            }
+            if (!inDisplay || !trimmed.startsWith("* Task{") || !trimmed.contains("visible=true")) continue;
+            // topResumedActivity 通常在任务头后面几行；没取到就留空，不影响包名/模式判定
+            String activityName = null;
+            for (int j = i + 1; j < lines.length; j++) {
+                String next = lines[j].trim();
+                if (next.startsWith("* Task{")) break;
+                Matcher matcher = TASK_TOP_ACTIVITY.matcher(next);
+                if (matcher.find()) {
+                    activityName = matcher.group(2);
+                    break;
+                }
+            }
+            return new WindowTaskInfo(taskPackage(trimmed), activityName,
+                    taskIdOf(trimmed), windowingModeOf(trimmed));
+        }
+        return null;
+    }
+
+    // 把任务头的 mode= 文本映射成 WindowTaskInfo.MODE_*：小窗=freeform，分屏=multi-window，画中画=pinned
+    public static int windowingModeOf(String taskLine) {
+        if (taskLine == null) return WindowTaskInfo.MODE_UNKNOWN;
+        Matcher matcher = TASK_MODE.matcher(taskLine);
+        return matcher.find() ? windowingModeOfRaw(matcher.group(1)) : WindowTaskInfo.MODE_UNKNOWN;
+    }
+
+    public static int windowingModeOfRaw(String raw) {
+        if (raw == null) return WindowTaskInfo.MODE_UNKNOWN;
+        return switch (raw) {
+            case "fullscreen" -> WindowTaskInfo.MODE_FULLSCREEN;
+            case "freeform" -> WindowTaskInfo.MODE_FREEFORM;
+            case "multi-window", "multi_window", "split-screen", "split_screen" -> WindowTaskInfo.MODE_MULTI_WINDOW;
+            case "pinned" -> WindowTaskInfo.MODE_PINNED;
+            default -> WindowTaskInfo.MODE_UNKNOWN;
+        };
+    }
+
+    private static int taskIdOf(String taskLine) {
+        Matcher matcher = TASK_ID.matcher(taskLine);
+        if (!matcher.find()) return -1;
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     public static String topVisiblePackage(String dump, int displayId) {

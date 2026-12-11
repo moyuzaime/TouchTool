@@ -108,6 +108,18 @@ public final class RootDisplayService implements IDisplayService {
     }
 
     @Override
+    public WindowTaskInfo topWindowTask(int displayId) {
+        IRootDisplayService service = service();
+        if (service == null) return null;
+        try {
+            return service.topWindowTask(displayId);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root topWindowTask 调用失败", e);
+            return null;
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IRootDisplayService service = service();
         if (service == null) return false;

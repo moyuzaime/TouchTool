@@ -1929,3 +1929,16 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机契约 `SafeStaggeredGridLayoutManagerDeviceTest` 通过——同一顺序（铺满一屏 → detach → attach → `onScrollStateChanged(IDLE)`）下原版仍抛 `Index 0 out of bounds for length 0`，兜底版不抛且命中日志；真机核对任务列表、工具页、加卡选择窗的渲染与滚动正常。
 
 - 待真机验证：真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`；实机没有直接复现「切分组时滚停」这一路，复现与修复由上述契约测试证明（跑 `connectedDebugAndroidTest` 会卸载 debug 包，其分包数据随之清空）。
+
+## 188. 小窗自动收进虚拟屏（主屏小窗接管 P0–P3）
+
+- 位置：`service/display/WindowTaskInfo.java`、`IShizukuService.aidl`/`IRootDisplayService.aidl`、`service/display/TaskDumpParser.java`、`ShizukuService.java`、`RootDisplayBinder.java`、`utils/app/SmallWindowTracker.java`、`utils/app/SmallWindowWatch.java`、`utils/app/MainScreenWatch.java`、`bean/action/start/ApplicationFreeformStartAction.java`、`bean/action/app/WaitFreeformAction.java`、`SettingKeys`/`SettingSaver`、`ui/setting/DisplaySettingActivity.java`、`res/layout/activity_display_setting.xml`
+- 特权层：新增 `WindowTaskInfo` Parcelable 与 `topWindowTask(displayId)`（Shizuku 事务 id 27、Root AIDL 同签名），从 `dumpsys activity activities` 缓存取指定屏顶部可见任务的包名/界面/任务 id/窗口模式；分屏、画中画、全屏分开映射，`freeform` 才是小窗。
+- 检测：`SmallWindowTracker` 只抛进入/离开两个边沿；`SmallWindowWatch` 在窗口变化时 300ms 合并查询并每秒兜底轮询，服务重连只建立基线不补触发。
+- 功能层：D1 暂停后若目标 App 被收成小窗且开关打开，等延迟后调用 `moveAppToDisplay()` 搬回虚拟屏并 `forceResume()`；搬移中/刚搬完有 1.5s 去重，提前离开小窗、手动继续、任务停止会取消延迟，失败保持暂停并记录 `FREEFORM_TAKEOVER_FAILED`。
+- 卡片：新增开始动作 `APPLICATION_FREEFORM_START`（选应用，触发时输出应用）与等待动作 `WAIT_FREEFORM`（轮询窗口模式走执行/未达成）；设置新增「小窗出现时自动收进虚拟屏」（默认关）与「小窗收进前等待」（默认 2 秒，0–10）。
+- 运行态：悬浮窗角标显示「主屏占用·等待小窗」「主屏占用·收进中」，失败走 `DisplayFailureReason` 8；诊断报告导出两个新设置。
+
+- 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest checkDocs` 通过；`SmallWindowTrackerTest` 覆盖进入/离开/切换应用/分屏画中画/重连基线。真机 Redmi K70（serial dae279cb，Android 17，Root 模式）：主屏小窗 `com.miui.notes mode=2` 被检测 → 触发器执行 → `建屏 displayId=90` → `移动任务 3560 到屏 90`，笔记从小窗跑到虚拟屏；「等待应用进入小窗」卡片在选择器中可见。
+
+- 待真机验证：真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包；小窗检测与触发卡用 Root 通道验证。功能层自动搬移与延迟取消（P2）未在设备上做长驻任务端到端手工验证，代码路径与触发卡共用 `moveAppToDisplay`/`forceResume`。

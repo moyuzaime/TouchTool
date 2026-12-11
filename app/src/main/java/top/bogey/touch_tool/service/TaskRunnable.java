@@ -117,6 +117,12 @@ public class TaskRunnable implements Runnable {
     // 失败原因分级（D3）：运行态列表/自检汇总用，只记首个原因
     private volatile DisplayFailureReason displayFailure = DisplayFailureReason.NONE;
     private volatile String displayFailureDetail = "";
+    // 小窗接管状态（P3）：运行态角标显示「等待小窗 / 收进中 / 失败」
+    public enum SmallWindowState {
+        NONE, PENDING, MOVING, FAILED
+    }
+
+    private volatile SmallWindowState smallWindowState = SmallWindowState.NONE;
     // 注入通道聚合（B1）：任务结束写一行日志
     private final InjectResult.Stats injectStats = new InjectResult.Stats();
     // 建屏后的黑屏探测只排一次
@@ -803,6 +809,20 @@ public class TaskRunnable implements Runnable {
             displayFailureDetail = detail == null ? "" : detail;
             addLog("虚拟屏失败原因：" + reason.logLine(detail));
         }
+    }
+
+    // 小窗接管成功后清掉上次失败标记，避免运行角标一直显示旧原因
+    public void clearDisplayFailure() {
+        displayFailure = DisplayFailureReason.NONE;
+        displayFailureDetail = "";
+    }
+
+    public SmallWindowState getSmallWindowState() {
+        return smallWindowState;
+    }
+
+    public void setSmallWindowState(SmallWindowState state) {
+        smallWindowState = state == null ? SmallWindowState.NONE : state;
     }
 
     public DisplayFailureReason getDisplayFailure() {

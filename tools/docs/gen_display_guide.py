@@ -295,7 +295,7 @@ def parse_keepalive(rel, default_minutes):
 def parse_failure_reasons(rel):
     text = read(rel)
     reasons = []
-    for match in re.finditer(r"^\s{4}([A-Z_]+)\((\d+),\s*\"([^\"]*)\",\s*\"([^\"]*)\"\),?\s*$", text, re.M):
+    for match in re.finditer(r"^\s{4}([A-Z_]+)\((\d+),\s*\"([^\"]*)\",\s*\"([^\"]*)\"\)\s*[;,]\s*$", text, re.M):
         name, code, label, advice = match.groups()
         reasons.append({"const": name, "code": int(code), "label": label, "advice": advice})
     require(reasons, f"{rel} 里没有解析到失败原因枚举")
@@ -448,6 +448,9 @@ def build_facts(sources):
     keepalive_minutes = sources["defs"]["TASK_DISPLAY_KEEP_ALIVE_MINUTES"]["default"]
     takeover = sources["defs"]["TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT"]["default"]
     takeover_range = sources["activity"]["ranges"].get("TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT", (0, 0))
+    small_window_delay = sources["defs"]["TASK_DISPLAY_SMALL_WINDOW_DELAY"]["default"]
+    small_window_range = sources["activity"]["ranges"].get("TASK_DISPLAY_SMALL_WINDOW_DELAY", (0, 10))
+    small_window_switch = "开" if sources["defs"]["TASK_DISPLAY_SMALL_WINDOW_TAKEOVER"]["default"] else "关"
     keepalive_range = sources["activity"]["ranges"].get("TASK_DISPLAY_KEEP_ALIVE_MINUTES", (1, 120))
     return {
         "min_sdk": f"{android_name}（API {api}）",
@@ -461,6 +464,10 @@ def build_facts(sources):
         "takeover_timeout_default": str(takeover),
         "takeover_timeout_min": str(takeover_range[0]),
         "takeover_timeout_max": str(takeover_range[1]),
+        "small_window_switch_default": small_window_switch,
+        "small_window_delay_default": str(small_window_delay),
+        "small_window_delay_min": str(small_window_range[0]),
+        "small_window_delay_max": str(small_window_range[1]),
         "preview_fps_focused": str(preview["fps_focused"]),
         "preview_fps_background": str(preview["fps_background"]),
         "preview_focus_seconds": str(preview["focus_seconds"]),

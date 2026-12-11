@@ -5,6 +5,7 @@ import android.view.Surface;
 
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shizuku.IStreamCallback;
+import top.bogey.touch_tool.service.display.WindowTaskInfo;
 
 interface IShizukuService {
     void destory() = 16777114;
@@ -54,4 +55,6 @@ interface IShizukuService {
     String runCommandOnDisplay(int displayId, String command) = 25;
     // 锁定/恢复屏方向（A5）：rotation 0/1/2/3，-1 表示恢复自由旋转
     boolean setDisplayRotation(int displayId, int rotation) = 26;
+    // 指定屏顶部可见任务的窗口信息（P0）：小窗（freeform）检测用，取不到返回 null
+    WindowTaskInfo topWindowTask(int displayId) = 27;
 }

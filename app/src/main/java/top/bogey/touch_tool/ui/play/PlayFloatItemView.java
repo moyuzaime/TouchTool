@@ -168,8 +168,15 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
         }
         String text = null;
         if (current.isMainTakeoverPaused()) {
-            text = getContext().getString(R.string.display_main_takeover_badge)
-                    + "·" + getContext().getString(R.string.display_continue);
+            TaskRunnable.SmallWindowState smallWindow = current.getSmallWindowState();
+            if (smallWindow == TaskRunnable.SmallWindowState.MOVING) {
+                text = getContext().getString(R.string.display_small_window_moving_badge);
+            } else if (smallWindow == TaskRunnable.SmallWindowState.PENDING) {
+                text = getContext().getString(R.string.display_small_window_pending_badge);
+            } else {
+                text = getContext().getString(R.string.display_main_takeover_badge)
+                        + "·" + getContext().getString(R.string.display_continue);
+            }
         } else {
             DisplayFailureReason failure = current.getDisplayFailure();
             int displayId = current.getDisplayId();

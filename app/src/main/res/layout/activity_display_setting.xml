@@ -138,6 +138,29 @@
                 app:rowCorner="middle"
                 app:title="@string/display_auto_move_back" />
 
+            <!-- D1 扩展：主屏小窗（freeform）自动收进虚拟屏 -->
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+                android:id="@+id/displaySmallWindowTakeoverSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="?attr/defaultOffset"
+                android:layout_marginTop="?attr/defaultOffset"
+                app:description="@string/display_small_window_takeover_desc"
+                app:icon="@drawable/icon_mobile"
+                app:rowCorner="middle"
+                app:title="@string/display_small_window_takeover" />
+
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                android:id="@+id/displaySmallWindowDelay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="?attr/defaultOffset"
+                android:layout_marginTop="?attr/defaultOffset"
+                app:description="@string/display_small_window_delay_desc"
+                app:icon="@drawable/icon_timer"
+                app:rowCorner="bottom"
+                app:title="@string/display_small_window_delay" />
+
             <Space
                 android:layout_width="match_parent"
                 android:layout_height="?attr/defaultPadding" />

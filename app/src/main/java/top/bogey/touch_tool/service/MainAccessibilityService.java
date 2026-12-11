@@ -150,6 +150,8 @@ public class MainAccessibilityService extends AccessibilityService {
         if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             // 窗口列表变化按屏通知：虚拟屏上的等待/快照类动作据此刷新
             EventBus.emit(EventBus.EVENT_A11Y_WINDOWS_CHANGED, displayId);
+            // 主屏窗口变化可能来自系统小窗：交给检测器判断 freeform（P1/P2）
+            if (mainDisplay) top.bogey.touch_tool.utils.app.SmallWindowWatch.onWindowsChanged();
         }
         // 事件驱动等待（G8）：按类型节流后上总线，洪泛的窗口内容变化最多 10 次/秒
         if (a11yEventThrottle.allow(eventType)) {
@@ -271,11 +273,13 @@ public class MainAccessibilityService extends AccessibilityService {
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "onServiceConnected 异常", e);
         }
+        top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceConnected();
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
         connected.setValue(false);
+        top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         // 解绑后传感器与浮层都要停，避免拿着失效的服务实例继续判定
         InvertSleepController.detach();
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
@@ -316,6 +320,7 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
             connected.setValue(false);
             setEnabled(false);
