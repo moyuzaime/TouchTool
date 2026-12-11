@@ -15,7 +15,7 @@
         android:paddingEnd="0dp"
         android:paddingBottom="96dp"
         android:scrollbars="none"
-        app:layoutManager="androidx.recyclerview.widget.StaggeredGridLayoutManager"
+        app:layoutManager="top.bogey.touch_tool.utils.ui.SafeStaggeredGridLayoutManager"
         app:spanCount="4"
         tools:listitem="@layout/view_task_page_item" />
 

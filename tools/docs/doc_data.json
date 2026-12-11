@@ -882,6 +882,17 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（292 项，`DisplayLeaseTest` 新增 `changeListenerFiresOnMutationsAndStopsAfterRemoval`）。真机 Xiaomi 23113RKC6C（Android 17，serial dae279cb，debug 包，Root 模式）：设置页打开为「池内 0 块 · 系统 0 块」，在页面停留状态下点「虚拟屏悬浮窗（实验）」选「设置」建屏，logcat `建屏 displayId=88` 23:13:10.431 → `角标刷新 池内=1 系统=1` 23:13:10.842（约 411ms），截图确认角标变为「池内 1 块 · 系统 1 块」；关窗 `释放虚拟屏 displayId=88` 23:13:25.705 → `角标刷新 池内=0 系统=0` 23:13:26.022（约 317ms）归零，全程未离开页面。两次时延都贴近 300ms 去抖窗口，与「漏事件由 2 秒轮询兜住」的设计一致。",
    "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道走同一套 `IDisplayService` 与系统显示事件，未单独复测。通道瞬断后「池内 1 / 系统 0」的短暂不一致仍会如实显示，池记录由下次取屏清理。"
+  },
+  {
+   "id": "187",
+   "title": "瀑布流滚停崩溃（StaggeredGridLayoutManager 间隙检查越界）",
+   "points": [
+    "- 位置：`utils/ui/SafeStaggeredGridLayoutManager.java`、`res/layout` 与 `res/layout-land` 的 `view_task_page.xml`、`view_task.xml`、`view_tool.xml`、`view_tool_model_manager.xml`、`dialog_select_action.xml`、`dialog_select_activity.xml`、`app/src/androidTest/.../SafeStaggeredGridLayoutManagerDeviceTest.java`。",
+    "- 原因：RecyclerView 1.2.1（material 1.14.0 传递解析）滚停时 `onScrollStateChanged → checkForGaps → hasGapsToFix → checkSpanForGap → Span.getStartLine()`，最后一跳直接取 `mViews.get(0)`；列表 detach（ViewPager2 回收分组页）时库只清各 span、子 View 还挂着，重新 attach 后只要有一次滚动状态回到 IDLE，就先于布局检查间隙并抛 `IndexOutOfBoundsException: Index 0 out of bounds for length 0`。上游 androidx-main 至今同一写法，升级版本不会修。",
+    "- 处理：六个瀑布流列表的 `app:layoutManager` 全部换成 `SafeStaggeredGridLayoutManager`，只在 `onScrollStateChanged` 里接住这次检查并写一行「滚停检查间隙越界，已跳过」日志；布局阶段的间隙修复与 `isAutoMeasureEnabled` 保持原样，wrap_content 列表（工具页、模型管理、应用选择）的测量行为不变。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机契约 `SafeStaggeredGridLayoutManagerDeviceTest` 通过——同一顺序（铺满一屏 → detach → attach → `onScrollStateChanged(IDLE)`）下原版仍抛 `Index 0 out of bounds for length 0`，兜底版不抛且命中日志；真机核对任务列表、工具页、加卡选择窗的渲染与滚动正常。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`；实机没有直接复现「切分组时滚停」这一路，复现与修复由上述契约测试证明（跑 `connectedDebugAndroidTest` 会卸载 debug 包，其分包数据随之清空）。"
   }
  ]
 }
