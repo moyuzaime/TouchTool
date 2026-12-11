@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service.super_user.shizuku;
 
+import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -999,6 +1000,9 @@ public class ShizukuService extends IShizukuService.Stub {
         }
     }
 
+    // 反射拿系统服务：targetSdk 37 下 lint 会按 BlockedPrivateApi 拦 release 构建，
+    // 这里本来就用 try/catch 兜底（拿不到就退回 dumpsys 解析），所以显式抑制
+    @SuppressLint("BlockedPrivateApi")
     private Object activityTaskManager() {
         try {
             Class<?> clazz = Class.forName("android.app.ActivityTaskManager");
