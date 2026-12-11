@@ -241,15 +241,18 @@ public class MainActivity extends FloatViewActivity {
     // 切换 Tab：目标页已建好就直接切，没建过则先给一帧骨架反馈再把建页推迟到下一帧
     private void selectTab(int id, boolean animate) {
         if (id == currentTabId) return;
+        // 容器被二级页盖住时一律不播切页动画：View 动画在不可见容器里不会推进，
+        // 会挂起到容器重新可见的那一帧才补播，表现为返回时「闪一下、像重新加载」
+        boolean playAnim = animate && binding.tabBox.getVisibility() == View.VISIBLE;
         if (tabFragments.containsKey(id)) {
-            showTab(id, animate);
+            showTab(id, playAnim);
             return;
         }
         // 建页会阻塞主线程一两百毫秒，这一帧先把目标页的顶栏画出来，避免「点了没反应」
         showTabSkeleton(id);
         binding.getRoot().post(() -> {
             if (isFinishing() || isDestroyed()) return;
-            showTab(id, animate);
+            showTab(id, playAnim);
             hideTabSkeleton();
         });
     }
@@ -358,10 +361,19 @@ public class MainActivity extends FloatViewActivity {
         });
         syncMenuSelection(currentTabId == View.NO_ID ? TAB_TASK : currentTabId);
 
-        // 返回键：非「任务」Tab 时先回「任务」页，与原先「Tab 在导航返回栈里」的行为一致
+        // 返回键：栈顶是二级页时先交给导航栈弹栈；只剩 Tab 页时，非「任务」Tab 先回「任务」页，
+        // 与原先「Tab 在导航返回栈里」的行为一致
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                // 二级页（蓝图/虚拟屏/模型管理/已安装插件）压栈时不能走下面的 Tab 兜底：
+                // 否则返回键会被用来切 Tab、导航栈不动，用户看到的是「按一次没反应，再按一次直接落到任务页」
+                if (hasSecondPage()) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                    return;
+                }
                 if (currentTabId != View.NO_ID && currentTabId != TAB_TASK) {
                     selectTab(TAB_TASK, true);
                     return;
@@ -371,6 +383,14 @@ public class MainActivity extends FloatViewActivity {
                 setEnabled(true);
             }
         });
+    }
+
+    // 导航栈顶是否停在二级页（导航图起始目的地是只有占位界面的 HomeFragment）
+    private static boolean hasSecondPage() {
+        NavController controller = navController();
+        if (controller == null) return false;
+        NavDestination destination = controller.getCurrentDestination();
+        return destination != null && destination.getId() != R.id.tab_home;
     }
 
     // 二级页的目的地监听：NavHostFragment 的视图在 onCreate 之后才挂上，只能等 onStart 再绑，
