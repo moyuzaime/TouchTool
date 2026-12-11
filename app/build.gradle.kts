@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.application)
@@ -17,6 +18,23 @@ val versionNameText: String = buildTime.format(pattern)
 // 每次构建都换新版本，避免更新 APK 后仍复用旧服务（方案 2.7）
 val versionCodeValue: Int = (ChronoUnit.DAYS.between(LocalDate.of(2020, 1, 1), buildTime.toLocalDate()) * 100000
         + buildTime.hour * 3600 + buildTime.minute * 60 + buildTime.second).toInt()
+
+// release 签名：读仓库里 keystore/keystore.properties（STORE_FILE 相对该目录）。
+// 文件缺失时 release 仍按未签名构建，不阻断打包。
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore/keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+val releaseStoreFile = keystoreProperties.getProperty("STORE_FILE")
+        ?.let { rootProject.file("keystore/$it") }
+val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
+
+// 可选：`-PappIdSuffix=.rel` 让 release 与设备上已装的上游包并存（包名与桌面名都加后缀）。
+// 不传时保持原包名，便于日后直接替换旧包。
+val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmpty()
+val appLabelSuffix: String = appIdSuffix.removePrefix(".")
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
@@ -46,6 +64,17 @@ configure<ApplicationExtension> {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties.getProperty("STORE_PASSWORD")
+                keyAlias = keystoreProperties.getProperty("KEY_ALIAS")
+                keyPassword = keystoreProperties.getProperty("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
 
         debug {
@@ -56,7 +85,15 @@ configure<ApplicationExtension> {
 
         release {
             isMinifyEnabled = false
-            resValue("string", "app_name", "点击助手")
+            // -PappIdSuffix=.rel 时以「点击助手Rel」并存安装；默认仍是「点击助手」
+            if (appIdSuffix.isNotEmpty()) {
+                applicationIdSuffix = appIdSuffix
+                resValue("string", "app_name", "点击助手$appLabelSuffix")
+            } else {
+                resValue("string", "app_name", "点击助手")
+            }
+            // 有 keystore.properties 时用仓库里的 release 密钥签名，产物可直接安装
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -95,7 +132,8 @@ tasks.withType<PackageAndroidArtifact>().configureEach {
             val dir = outputDirectory.get().asFile
             val apk = dir.listFiles()?.firstOrNull { it.extension == "apk" } ?: return@doLast
 
-            val target = File(dir, "点击助手_${versionNameText}.APK")
+            // 并存包在文件名里带上后缀，避免与默认包名的产物互相覆盖
+            val target = File(dir, "点击助手${appLabelSuffix}_${versionNameText}.APK")
             apk.copyTo(target, true)
         }
     }
