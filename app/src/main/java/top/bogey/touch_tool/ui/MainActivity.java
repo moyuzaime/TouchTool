@@ -434,6 +434,13 @@ public class MainActivity extends FloatViewActivity {
         controller.navigate(R.id.modelManagerView);
     }
 
+    // 打开已安装插件页（工具 Tab 的二级页）
+    public static void openInstalledPluginView() {
+        NavController controller = navController();
+        if (controller == null) return;
+        controller.navigate(R.id.installedPluginView);
+    }
+
     @Override
     public boolean onSupportNavigateUp() {
         NavController controller = navController();

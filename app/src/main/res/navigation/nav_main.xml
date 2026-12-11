@@ -37,4 +37,11 @@
         android:id="@+id/modelManagerView"
         android:name="top.bogey.touch_tool.ui.tool.model_manager.ModelManagerView"
         android:label="ModelManagerView" />
+
+    <!-- 工具页 → 已安装插件页 -->
+    <fragment
+        android:id="@+id/installedPluginView"
+        android:name="top.bogey.touch_tool.ui.tool.plugin.InstalledPluginView"
+        android:label="@string/installed_plugin"
+        tools:layout="@layout/view_tool_installed_plugin" />
 </navigation>

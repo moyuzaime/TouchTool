@@ -119,6 +119,32 @@
         {"n": 4, "x": 20, "y": 2570, "w": 1400, "h": 85},
         {"n": 5, "x": 20, "y": 2630, "w": 1400, "h": 340}
       ]
+    },
+    {
+      "source": "tools-installed-plugin.png",
+      "out": "tools-installed-plugin.png",
+      "crop": [0, 130, 1440, 1040],
+      "boxes": [
+        {"n": 1, "x": 28, "y": 400, "w": 678, "h": 140}
+      ]
+    },
+    {
+      "source": "tools-installed-plugin-list.png",
+      "out": "tools-installed-plugin-list.png",
+      "crop": [0, 130, 1440, 800],
+      "boxes": [
+        {"n": 1, "x": 28, "y": 260, "w": 1384, "h": 194},
+        {"n": 2, "x": 1268, "y": 32, "w": 172, "h": 172}
+      ]
+    },
+    {
+      "source": "tools-installed-plugin-empty.png",
+      "out": "tools-installed-plugin-empty.png",
+      "crop": [0, 130, 1440, 2350],
+      "boxes": [
+        {"n": 1, "x": 230, "y": 1375, "w": 980, "h": 555},
+        {"n": 2, "x": 537, "y": 1958, "w": 365, "h": 168}
+      ]
     }
   ]
 }

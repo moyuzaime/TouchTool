@@ -1874,3 +1874,14 @@ P2 Canvas LOD：视口内可见卡 >150 或缩放 <0.3 时 `updateLodMode` 进 L
 - 验证：`gradlew.bat :app:compileDebugJavaWithJavac :app:testDebugUnitTest` 通过（新增 `DisplayTouchMapTest`，`DisplayProfileTest.poolKeyOnlyDependsOnProfileAndFlags` 覆盖单屏键）；真机验证步骤：跑虚拟屏任务后 `adb shell dumpsys display | grep touch-tool` 只应有一块，`appops get <pkg> PLAY_AUDIO` 不应为 ignore，任务结束后屏上应用仍在跑时屏保留到空闲。
 
 - 待真机验证：Redmi K70（23113RKC6C / Android 17，serial dae279cb）Root 通道验证；Shizuku 通道只按同一套 IDisplayService 走，未单独复测。
+
+## 184. 工具页新增「已安装插件」入口与 OCR 插件列表
+
+- 位置：`ui/tool/ToolView.java`、`ui/tool/plugin/InstalledPluginView.java`、`InstalledPluginAdapter.java`、`InstalledPluginLoader.java`、`res/navigation/nav_main.xml`、`res/layout/view_tool_installed_plugin*.xml`、`utils/AppUtil.java`。
+- 数据源：`PackageManager.queryIntentServices` 按 action `top.bogey.ocr.OcrService`（与清单 `<queries>` 一致）枚举已安装插件，同包多个服务只保留一条并按应用名称排序。
+- 列表展示应用图标、名称与包名，整行点击用 `ACTION_APPLICATION_DETAILS_SETTINGS` + `package:` 打开系统应用详情页，打不开时 Toast；工具页新增「已安装插件」卡（`tt://open_tool?installed_plugin` 深链），列表页右上角与空态都提供刷新，无插件时显示图标、说明与刷新按钮。
+- 文档：`docs/UI组件说明.md` 第 8 节与 `docs/ui/images/tools-installed-plugin*.png` 三张截图。
+
+- 验证：`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机：工具页显示新入口，空态与刷新正常；临时安装声明该 action 的示例插件后刷新出现列表，点行打开 MIUI「应用信息」页，卸载后刷新恢复空态。
+
+- 待真机验证：Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包 `top.bogey.touch_tool.debug`；示例插件为临时测试包，已卸载；真实 OCR 插件应用与协议行为未验证。

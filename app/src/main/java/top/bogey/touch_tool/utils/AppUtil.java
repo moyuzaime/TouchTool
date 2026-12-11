@@ -156,12 +156,20 @@ public class AppUtil {
     }
 
     public static void gotoAppDetailView(Context context) {
+        gotoAppDetailView(context, context.getPackageName());
+    }
+
+    // 打开任意包的应用详情页；系统没有该页面时返回 false，由调用方提示
+    public static boolean gotoAppDetailView(Context context, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return false;
         try {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + context.getPackageName()));
+            intent.setData(Uri.parse("package:" + packageName));
             context.startActivity(intent);
+            return true;
         } catch (Exception e) {
             AppLog.e(e);
+            return false;
         }
     }
 

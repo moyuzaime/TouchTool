@@ -34,6 +34,7 @@ public class ToolView extends Fragment {
     public static final String TOOL_COLOR_PICKER = "color_picker";
     public static final String TOOL_RUNNING_LOG = "running_log";
     public static final String TOOL_MODEL_MANAGER = "model_manager";
+    public static final String TOOL_INSTALLED_PLUGIN = "installed_plugin";
 
     @Nullable
     @Override
@@ -43,6 +44,7 @@ public class ToolView extends Fragment {
         List<ToolItem> items = new ArrayList<>();
         items.add(new ToolItem(TOOL_CAPTURE_SERVICE, R.drawable.icon_videocam, R.string.capture_service));
         items.add(new ToolItem(TOOL_MODEL_MANAGER, R.drawable.icon_detection_and_zone, R.string.model_manager));
+        items.add(new ToolItem(TOOL_INSTALLED_PLUGIN, R.drawable.icon_extension, R.string.installed_plugin));
         items.add(new ToolItem(TOOL_PACKAGE_ACTIVITY, R.drawable.icon_apps, R.string.package_activity));
         items.add(new ToolItem(TOOL_NODE_PICKER, R.drawable.icon_widgets, R.string.node_picker));
         items.add(new ToolItem(TOOL_COLOR_PICKER, R.drawable.icon_palette, R.string.color_picker));
@@ -69,6 +71,7 @@ public class ToolView extends Fragment {
                 }
             }
             case TOOL_MODEL_MANAGER -> MainActivity.openModelManagerView();
+            case TOOL_INSTALLED_PLUGIN -> MainActivity.openInstalledPluginView();
             case TOOL_PACKAGE_ACTIVITY -> {
                 if (!checkService()) return;
                 new AppInfoFloatView(context).show();
