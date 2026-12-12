@@ -28,8 +28,9 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -38,7 +39,9 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.service.capture.CaptureService;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.sensor.FlipDetector;
+import top.bogey.touch_tool.utils.sensor.InvertConfig;
 import top.bogey.touch_tool.utils.sensor.InvertDetector;
+import top.bogey.touch_tool.utils.sensor.InvertRuleSet;
 
 /**
  * 传感器/媒体/电源类事件前台服务：托管传感器监听、媒体键回调、音量键长按（Android 15+）与安装卸载广播，
@@ -67,17 +70,9 @@ public class MonitorService extends Service {
     private final static long PROXIMITY_COOLDOWN = 1000;
     private final static long LIGHT_COOLDOWN = 2000;
 
-    // 倒立判定：亮屏快判抢在用户操作前判一次，持续监听按基础去抖确认
-    private final static long INVERT_QUICK_WINDOW = 400;
-    private final static int INVERT_QUICK_HITS = 2;
-    // 持续监听的确认时长：只要 200 毫秒内一直在倒立带内就触发，不要求长时间保持姿势
-    private final static long INVERT_BASE_DWELL = 200;
+    // 倒立判定：姿态状态节流更新，触发按每张启用卡片的参数各跑一条规则
     // 姿态状态更新间隔：供「倒立条件」针脚实时求值，纯赋值不触发任务
     private final static long INVERT_STATE_INTERVAL = 100;
-    // 熔断：窗口内触发次数达到阈值就暂停，避免异常循环反复息屏
-    private final static long INVERT_FUSE_WINDOW = 10_000;
-    private final static int INVERT_FUSE_THRESHOLD = 3;
-    private final static long INVERT_FUSE_PAUSE = 30_000;
     private final static long RING_CHECK_INTERVAL = 500;
     private final static float ACC_FILTER = 0.25f;
     // 传感器首帧可能是 HAL 缓存的旧数据（息屏/亮屏切换时），超过这个时长就丢弃
@@ -101,14 +96,10 @@ public class MonitorService extends Service {
 
     // 翻转方向由朝向状态机判定：朝上/朝下/过渡带 + 稳定窗口 + 冷却，结果以方向掩码随事件带出
     private final FlipDetector flipDetector = new FlipDetector(FLIP_COOLDOWN);
-    // 倒立判定：按角度档各一个判定器，各自维护 armed 与候选计时，避免不同档位互相干扰
-    private final InvertDetector[] invertDetectors = createInvertDetectors();
-    private final int[] invertQuickHits = new int[InvertDetector.ANGLE_DEGREES.length];
-    // 亮屏快判窗口起点，-1 表示不在快判
-    private long invertQuickStartAt = -1;
+    // 倒立判定规则：每张启用卡片按参数去重后一条，参数来自卡片针脚（任务保存/删除时整体替换）
+    private final static InvertRuleSet invertRules = new InvertRuleSet();
+    private final static Map<String, Map<String, InvertConfig>> invertConfigs = new ConcurrentHashMap<>();
     private long invertStateAt;
-    private long invertPausedUntil;
-    private final List<Long> invertFireTimes = new ArrayList<>();
     private long ringCheckedAt = -1;
     private boolean ringing;
     private BroadcastReceiver screenReceiver;
@@ -278,25 +269,43 @@ public class MonitorService extends Service {
 
     // 倒立 --------------------------------------------------------------------------------- start
 
-    private static InvertDetector[] createInvertDetectors() {
-        InvertDetector[] detectors = new InvertDetector[InvertDetector.ANGLE_DEGREES.length];
-        for (int i = 0; i < detectors.length; i++) {
-            detectors[i] = new InvertDetector(InvertDetector.ANGLE_DEGREES[i], INVERT_BASE_DWELL);
+    // 卡片参数：任务保存/删除时整体替换该任务下启用卡片的判定参数（动作 id -> 参数）
+    public static void updateInvertConfigs(String taskId, Map<String, InvertConfig> configs) {
+        if (taskId == null || taskId.isEmpty()) return;
+        if (configs == null || configs.isEmpty()) {
+            invertConfigs.remove(taskId);
+        } else {
+            invertConfigs.put(taskId, new LinkedHashMap<>(configs));
+            AppLog.d("倒立", "卡片参数更新：" + configs.size() + " 张");
         }
-        return detectors;
+        rebuildInvertRules();
     }
 
-    // 亮屏：开启一次快判窗口，抢在用户操作前判掉「仍倒立」的场景
+    public static void clearInvertConfigs() {
+        invertConfigs.clear();
+        invertRules.setConfigs(List.of());
+    }
+
+    // 参数按签名去重：参数相同的卡片共用一条规则
+    private static void rebuildInvertRules() {
+        List<InvertConfig> configs = new ArrayList<>();
+        for (Map<String, InvertConfig> taskConfigs : invertConfigs.values()) {
+            configs.addAll(taskConfigs.values());
+        }
+        invertRules.setConfigs(configs);
+    }
+
+    // 亮屏：给每条规则打开一次快判窗口，抢在用户操作前判掉「仍倒立」的场景
     private void onScreenOn() {
-        invertQuickStartAt = SystemClock.elapsedRealtime();
-        Arrays.fill(invertQuickHits, 0);
         invertStateAt = 0;
+        invertRules.onScreenOn(SystemClock.elapsedRealtime());
     }
 
     /**
      * 倒立判定分两条通道：
      * 状态通道——节流更新当前姿态，供「倒立条件」针脚实时求值，纯赋值不触发任务；
-     * 触发通道——按角度档各跑一个判定器，命中后带档位上报，由 ready() 过滤出对应任务。
+     * 触发通道——按每张启用卡片的参数（角度档/释放滞回/持续确认/快判窗口/熔断）各跑一条规则，
+     * 命中后带参数签名上报，ready() 只响应自己这组参数的事件。
      */
     private void handleInvert(SensorEvent event, float x, float y, float z, long now) {
         // 息屏/亮屏切换时 HAL 可能给缓存的旧帧，按时间戳丢弃
@@ -312,58 +321,16 @@ public class MonitorService extends Service {
             handler.post(() -> TaskInfoSummary.getInstance().updateInvertInfo(u));
         }
 
-        if (now < invertPausedUntil) return;
         if (isRinging()) return;
 
-        // 亮屏快判：窗口内连续命中指定帧数即触发；快判期间不走持续监听
-        if (invertQuickStartAt >= 0) {
-            if (now - invertQuickStartAt > INVERT_QUICK_WINDOW) {
-                invertQuickStartAt = -1;
-                Arrays.fill(invertQuickHits, 0);
-            } else {
-                for (int i = 0; i < invertQuickHits.length; i++) {
-                    if (!inBand(u, i)) {
-                        invertQuickHits[i] = 0;
-                        continue;
-                    }
-                    if (++invertQuickHits[i] < INVERT_QUICK_HITS) continue;
-                    invertQuickHits[i] = 0;
-                    // 快判已经息过屏：让持续监听等姿态离开倒立带后再重新允许触发
-                    for (InvertDetector detector : invertDetectors) detector.disarm();
-                    fireInvert(u, i, true, now);
-                    break;
-                }
-                return;
-            }
+        InvertRuleSet.Result result = invertRules.update(x, y, z, u, now);
+        for (InvertRuleSet.Pause pause : result.pauses()) {
+            AppLog.d("倒立", "触发过于频繁，暂停 " + Math.max(0, pause.pauseMs() / 1000) + " 秒");
         }
-
-        // 持续监听：命中的档位随事件带出，ready() 只响应自己那一档
-        for (int i = 0; i < invertDetectors.length; i++) {
-            if (!invertDetectors[i].update(x, y, z, now)) continue;
-            fireInvert(u, i, false, now);
+        for (InvertRuleSet.Fire fire : result.fires()) {
+            AppLog.d("倒立", (fire.fromScreenOn() ? "亮屏判定为倒立" : "持续倒立") + "：" + InvertDetector.ANGLE_DEGREES[fire.angleIndex()] + "° 档");
+            handler.post(() -> TaskInfoSummary.getInstance().triggerInvert(fire.u(), fire.angleIndex(), fire.fromScreenOn(), fire.signature()));
         }
-    }
-
-    private boolean inBand(float u, int angleIndex) {
-        return u >= (float) Math.cos(Math.toRadians(InvertDetector.ANGLE_DEGREES[angleIndex]));
-    }
-
-    // 触发通道：熔断检查通过后抛到主线程（tryStartActions 在主线程，且要同步读到来源与档位）
-    private void fireInvert(float u, int angleIndex, boolean fromScreenOn, long now) {
-        if (fused(now)) return;
-        invertFireTimes.add(now);
-        AppLog.d("倒立", (fromScreenOn ? "亮屏判定为倒立" : "持续倒立") + "：" + InvertDetector.ANGLE_DEGREES[angleIndex] + "° 档");
-        handler.post(() -> TaskInfoSummary.getInstance().triggerInvert(u, angleIndex, fromScreenOn));
-    }
-
-    // 熔断：窗口内触发次数达到阈值说明出现异常循环，暂停一段时间
-    private boolean fused(long now) {
-        invertFireTimes.removeIf(time -> now - time > INVERT_FUSE_WINDOW);
-        if (invertFireTimes.size() < INVERT_FUSE_THRESHOLD) return false;
-        invertPausedUntil = now + INVERT_FUSE_PAUSE;
-        invertFireTimes.clear();
-        AppLog.d("倒立", "触发过于频繁，暂停 30 秒");
-        return true;
     }
 
     // 来电响铃时不判定，避免倒着拿接不到电话；结果缓存一小段时间，避免每帧查 AudioManager

@@ -48,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -104,6 +105,7 @@ import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
+import top.bogey.touch_tool.utils.sensor.InvertConfig;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
 import top.bogey.touch_tool.utils.timing.TimedTask;
 
@@ -1116,10 +1118,25 @@ public class MainAccessibilityService extends AccessibilityService {
             });
         }
         MonitorService.refresh(this);
+        replaceInvertConfigs(task);
+    }
+
+    // 倒立卡片的判定参数：启用中的卡片把参数推给监控服务，停用/删除的任务移除自己的参数
+    private void replaceInvertConfigs(Task task) {
+        Map<String, InvertConfig> configs = new LinkedHashMap<>();
+        // 删除流程里任务已经不在存档中，这里只做清理
+        if (TaskSaver.getInstance().getTask(task.getId()) != null) {
+            for (Action action : task.getActions(InvertStartAction.class)) {
+                InvertStartAction startAction = (InvertStartAction) action;
+                if (startAction.isEnable()) configs.put(startAction.getId(), startAction.getInvertConfig());
+            }
+        }
+        MonitorService.updateInvertConfigs(task.getId(), configs);
     }
 
     private void resetAllMonitor() {
         MonitorService.clearAllKeys();
+        MonitorService.clearInvertConfigs();
         // 只解析「摘要里含监控类触发器」的任务：没有这类触发器的任务（比如上千张卡的业务任务）
         // 在服务连接时完全不反序列化，避免冷启动被整任务解析拖住
         java.util.Set<Task> tasks = new java.util.LinkedHashSet<>();

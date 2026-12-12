@@ -25,10 +25,10 @@ public class InvertDetector {
     // 倒立候选开始时间，-1 表示当前不在候选
     private long candidateSince = -1;
 
-    public InvertDetector(float triggerDeg, long dwellMs) {
+    public InvertDetector(float triggerDeg, float releaseDeg, long dwellMs) {
         this.triggerCos = (float) Math.cos(Math.toRadians(triggerDeg));
-        // 释放角比触发角大 15°：阈值附近抖动时不会反复息屏
-        this.releaseCos = (float) Math.cos(Math.toRadians(triggerDeg + 15f));
+        // 释放角比触发角大 releaseDeg：阈值附近抖动时不会反复触发；0 表示离开触发带即可重新武装
+        this.releaseCos = (float) Math.cos(Math.toRadians(triggerDeg + Math.max(0f, releaseDeg)));
         this.dwellMs = Math.max(dwellMs, 0);
     }
 

@@ -659,14 +659,14 @@ public class TaskInfoSummary {
 
     // 姿态更新：只赋值，不触发任务（「倒立状态」卡据此读当前姿态）
     public void updateInvertInfo(float u) {
-        invertInfo = new InvertInfo(u, -1, false);
+        invertInfo = new InvertInfo(u, -1, false, null);
     }
 
-    // 倒立触发：先写入本次姿态、命中的角度档与来源，再启动倒立开始卡；
-    // ready() 在 runTask 前同步执行，读得到这三个字段
-    public void triggerInvert(float u, int angleIndex, boolean fromScreenOn) {
+    // 倒立触发：先写入本次姿态、命中的角度档、来源与判定参数签名，再启动倒立开始卡；
+    // ready() 在 runTask 前同步执行，读得到这几个字段
+    public void triggerInvert(float u, int angleIndex, boolean fromScreenOn, String signature) {
         invertFromScreenOn = fromScreenOn;
-        invertInfo = new InvertInfo(u, angleIndex, fromScreenOn);
+        invertInfo = new InvertInfo(u, angleIndex, fromScreenOn, signature);
         tryStartActions(InvertStartAction.class);
     }
 
@@ -780,8 +780,9 @@ public class TaskInfoSummary {
     // 倒立姿态：u = -y/|g|，1 = 完全倒立（顶部朝下），0 = 竖直，-1 = 完全正立。
     // 平放时 |y| 接近 0，u 接近 0，天然不在倒立带内。
     // angleIndex 为本次命中的角度档（-1 表示只是姿态更新、不是触发）；
-    // fromScreenOn 只对触发有意义：亮屏快判命中为 true，姿态更新时为 false。
-    public record InvertInfo(float u, int angleIndex, boolean fromScreenOn) {
+    // fromScreenOn 只对触发有意义：亮屏快判命中为 true，姿态更新时为 false；
+    // signature 是本次触发所用判定参数的指纹（姿态更新时为 null），卡片只响应与自己参数一致的事件。
+    public record InvertInfo(float u, int angleIndex, boolean fromScreenOn, String signature) {
         // 偏离完全倒立的角度：0° = 完全倒立，180° = 正立
         public float deviationDegrees() {
             return (float) Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, u))));

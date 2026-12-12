@@ -413,6 +413,12 @@
     <string name="invert_start_action_angle">翻转角度</string>
     <string name="invert_start_action_scope">仅桌面与锁屏</string>
     <string name="invert_start_action_wake">亮屏时立即复判</string>
+    <string name="invert_start_action_release">释放滞回(°)</string>
+    <string name="invert_start_action_dwell">持续确认(ms)</string>
+    <string name="invert_start_action_quick_window">亮屏快判窗口(ms)</string>
+    <string name="invert_start_action_fuse_window">熔断窗口(s)</string>
+    <string name="invert_start_action_fuse_count">熔断次数</string>
+    <string name="invert_start_action_fuse_pause">熔断暂停(s)</string>
     <string name="invert_start_action_angle_value">偏离角度</string>
 
     <string name="invert_state_action">倒立状态</string>
