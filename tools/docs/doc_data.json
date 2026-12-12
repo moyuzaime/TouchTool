@@ -1037,6 +1037,19 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（`InvertDetectorTest` 9 项）。真机 Redmi K70（serial dae279cb）安装 debug 包后打开任务 22：老任务的「倒立开始」卡由存档里的旧文案「严格（20°）」刷新为「严格（30°）」（档位不变），下拉列出 严格（30°）/适中（40°）/宽松（55°），卡片其余针脚与默认值不变。",
    "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。真实姿态的触发时序未在本轮验证（无法物理翻转设备）：需要手持倒立确认「倒立开始 → 熄屏」比升级前更早触发、30°/40°/55° 三档的落点差异，以及口袋内倒置的误触频率。"
+  },
+  {
+   "id": "198",
+   "title": "虚拟屏悬浮窗/预览窗方向跟随画面",
+   "points": [
+    "- 位置：`service/display/DisplaySession.java`、`utils/float_window_manager/FloatWindow.java`、`ui/custom/float_view/DisplayWindowFloatView.java`、`ui/custom/float_view/DisplayPreviewFloatView.java`。",
+    "- 方向来源：`DisplaySession.getDisplayRotation()` 读 `Display.getRotation()`；窗口化悬浮窗打开应用时按目标应用 `screenOrientation` 把虚拟屏锁到对应 `user-rotation`（横屏应用锁 90°，只改显示方向、不改屏尺寸），之后窗口与画面一起转。",
+    "- 窗口化悬浮窗：`windowSize()` 按旋转后的逻辑宽高决定窗口方向——横屏时窗口宽 > 高（宽取屏宽 85%、上限 560dp），竖屏维持 300dp 宽；`tick` 每秒比较方向，变化时用新增的 `FloatWindow.setSize(tag, width, height)` 运行时改窗口尺寸。",
+    "- 预览窗：横屏 190×110dp、竖屏 110×190dp，`tick` 检测方向变化后同样走 `FloatWindow.setSize`。",
+    "- 绘制：帧是物理方向，两个悬浮窗在 `drawFrame` 里按 `Display.getRotation()` 旋转画布（90/270 交换可用宽高），把画面转正后等比铺进窗口；`FloatWindow` 新增运行时改尺寸的 `setSize`。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过。真机 Redmi K70（serial dae279cb，Root 模式）：①窗口化悬浮窗打开 A6 启动器（竖屏），虚拟屏 rotation 0、窗口 1008×2240（竖屏）；②打开王者荣耀（横屏应用），虚拟屏锁到 rotation 1，窗口变为 1224×550（横屏），游戏画面正立铺满窗口（修复前画面是侧着的竖条）；关闭窗口后无残留虚拟屏。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。预览窗方向跟随需要任务运行在虚拟屏（任务 666 的延时卡在打开应用之前），本轮未现场回归预览窗；窗口化悬浮窗路径已验证。"
   }
  ]
 }
