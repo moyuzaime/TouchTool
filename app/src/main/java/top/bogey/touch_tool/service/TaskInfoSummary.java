@@ -42,6 +42,7 @@ import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
+import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
@@ -92,6 +93,12 @@ public class TaskInfoSummary {
     private VariableChangeInfo variableChangeInfo;
     private PendingHttpRequest pendingHttpRequest;
     private SensorInfo sensorInfo;
+    // 倒立姿态：MonitorService 节流更新（纯赋值，不触发任务），供「倒立状态」卡读当前姿态。
+    // 与倒立开始卡的触发事件是两条通道，互不影响。
+    private volatile InvertInfo invertInfo;
+    // 最近一次倒立触发是否由亮屏快判发起（true 多为口袋/通知误亮屏，false 为亮屏期间持续倒立）。
+    // 姿态更新不会覆盖它，只有真正的触发才更新，所以状态卡在触发之后任意时刻读到的都是那次触发的来源。
+    private volatile boolean invertFromScreenOn;
     private AppInstallInfo appInstallInfo;
     private VolumeKeyInfo volumeKeyInfo;
     private MediaButtonInfo mediaButtonInfo;
@@ -622,8 +629,45 @@ public class TaskInfoSummary {
     }
 
     public void setSensorInfo(int type, float value, int direction) {
-        sensorInfo = new SensorInfo(type, value, direction);
-        tryStartActions(SensorStartAction.class);
+        SensorInfo snapshot = new SensorInfo(type, value, direction);
+        sensorInfo = snapshot;
+        tryStartSensorActions(snapshot);
+    }
+
+    // 传感器触发要带事件快照：ready() 在主线程判定，runTask 会把任务丢线程池，
+    // execute() 时 sensorInfo 可能已被后续的其它传感器事件覆盖
+    private void tryStartSensorActions(SensorInfo snapshot) {
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null || !service.isEnabled()) return;
+
+        for (Task task : TaskSaver.getInstance().getTasks(SensorStartAction.class)) {
+            for (Action action : task.getActions(SensorStartAction.class)) {
+                SensorStartAction startAction = (SensorStartAction) action;
+                if (startAction.isEnable() && startAction.ready()) service.runTask(task, startAction, snapshot);
+            }
+        }
+    }
+
+    public InvertInfo getInvertInfo() {
+        return invertInfo;
+    }
+
+    // 最近一次倒立触发是否由亮屏快判发起；从未触发过时为 false
+    public boolean isInvertFromScreenOn() {
+        return invertFromScreenOn;
+    }
+
+    // 姿态更新：只赋值，不触发任务（「倒立状态」卡据此读当前姿态）
+    public void updateInvertInfo(float u) {
+        invertInfo = new InvertInfo(u, -1, false);
+    }
+
+    // 倒立触发：先写入本次姿态、命中的角度档与来源，再启动倒立开始卡；
+    // ready() 在 runTask 前同步执行，读得到这三个字段
+    public void triggerInvert(float u, int angleIndex, boolean fromScreenOn) {
+        invertFromScreenOn = fromScreenOn;
+        invertInfo = new InvertInfo(u, angleIndex, fromScreenOn);
+        tryStartActions(InvertStartAction.class);
     }
 
     public AppInstallInfo getAppInstallInfo() {
@@ -731,6 +775,22 @@ public class TaskInfoSummary {
 
     // direction 仅翻转使用：FlipDetector 的方向掩码，其它类型为 0
     public record SensorInfo(int type, float value, int direction) {
+    }
+
+    // 倒立姿态：u = -y/|g|，1 = 完全倒立（顶部朝下），0 = 竖直，-1 = 完全正立。
+    // 平放时 |y| 接近 0，u 接近 0，天然不在倒立带内。
+    // angleIndex 为本次命中的角度档（-1 表示只是姿态更新、不是触发）；
+    // fromScreenOn 只对触发有意义：亮屏快判命中为 true，姿态更新时为 false。
+    public record InvertInfo(float u, int angleIndex, boolean fromScreenOn) {
+        // 偏离完全倒立的角度：0° = 完全倒立，180° = 正立
+        public float deviationDegrees() {
+            return (float) Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, u))));
+        }
+
+        // 是否落在给定触发角的倒立带内
+        public boolean inBand(float triggerDeg) {
+            return u >= (float) Math.cos(Math.toRadians(triggerDeg));
+        }
     }
 
     public record AppInstallInfo(String action, String packageName) {

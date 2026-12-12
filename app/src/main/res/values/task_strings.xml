@@ -403,14 +403,24 @@
     <string name="switch_screen_action_desc">打开或关闭屏幕</string>
     <string name="switch_screen_action_switch">开关</string>
 
-    <string name="invert_sleep_action">倒立息屏</string>
-    <string name="invert_sleep_action_desc">倒立时自动息屏；亮屏后仍倒立会继续息屏</string>
-    <string name="invert_sleep_action_help">执行时把开关、翻转角度、去抖时长与生效范围写入功能设置，并通知倒立息屏控制器按新参数重建判定；该功能只在这里配置。每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏；无障碍服务未启用时只保存设置，服务可用后自动生效。</string>
-    <string name="invert_sleep_action_enable">开关</string>
-    <string name="invert_sleep_action_angle">翻转角度</string>
-    <string name="invert_sleep_action_dwell">去抖时长</string>
-    <string name="invert_sleep_action_scope">仅桌面与锁屏</string>
-    <string name="invert_sleep_action_no_service">倒立息屏：无障碍服务未启用，设置已保存，服务可用后生效</string>
+    <string name="screen_off_action">熄屏</string>
+    <string name="screen_off_action_desc">熄屏但不锁屏（需 root 或 Shizuku），不可用时降级为锁屏</string>
+    <string name="screen_off_action_mode">模式</string>
+    <string name="screen_off_action_result">是否成功</string>
+
+    <string name="invert_start_action">倒立开始</string>
+    <string name="invert_start_action_desc">手机竖直倒立时触发；亮屏后仍倒立会再次触发</string>
+    <string name="invert_start_action_angle">翻转角度</string>
+    <string name="invert_start_action_scope">仅桌面与锁屏</string>
+    <string name="invert_start_action_wake">亮屏时立即复判</string>
+    <string name="invert_start_action_angle_value">偏离角度</string>
+
+    <string name="invert_state_action">倒立状态</string>
+    <string name="invert_state_action_desc">读取当前姿态：是否倒立与偏离角度</string>
+    <string name="invert_state_action_angle">翻转角度</string>
+    <string name="invert_state_action_invert">是否倒立</string>
+    <string name="invert_state_action_from_screen">亮屏触发</string>
+    <string name="invert_state_action_degree">偏离角度</string>
 
     <string name="get_screen_status_action">获取屏幕状态</string>
     <string name="get_screen_status_action_desc">获取屏幕当前开关或锁定状态</string>

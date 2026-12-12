@@ -160,6 +160,7 @@ import top.bogey.touch_tool.bean.action.start.VariableChangeStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.action.start.CountdownStartAction;
 import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
+import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
@@ -197,7 +198,8 @@ import top.bogey.touch_tool.bean.action.system.GetScreenStatusAction;
 import top.bogey.touch_tool.bean.action.system.GetTimeAction;
 import top.bogey.touch_tool.bean.action.system.GetVolumeAction;
 import top.bogey.touch_tool.bean.action.system.GetWifiInfoAction;
-import top.bogey.touch_tool.bean.action.system.InvertSleepAction;
+import top.bogey.touch_tool.bean.action.system.InvertStateAction;
+import top.bogey.touch_tool.bean.action.system.ScreenOffAction;
 import top.bogey.touch_tool.bean.action.system.PlayRingtoneAction;
 import top.bogey.touch_tool.bean.action.system.ReadFromClipboardAction;
 import top.bogey.touch_tool.bean.action.system.SendNotificationAction;
@@ -276,7 +278,8 @@ public class ActionInfo {
     private final static ActionInfo HTTP_SERVER_START_INFO = new ActionInfo(ActionType.HTTP_SERVER_START, HttpServerStartAction.class, R.drawable.icon_globe, R.string.http_server_start_action, R.string.http_server_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo COUNTDOWN_START_INFO = new ActionInfo(ActionType.COUNTDOWN_START, CountdownStartAction.class, R.drawable.icon_timer, R.string.countdown_start_action, R.string.countdown_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SUNRISE_SUNSET_START_INFO = new ActionInfo(ActionType.SUNRISE_SUNSET_START, SunriseSunsetStartAction.class, R.drawable.icon_calendar_month, R.string.sunrise_sunset_start_action, R.string.sunrise_sunset_start_action_desc, 0, NormalActionCard.class);
-    private final static ActionInfo SENSOR_START_INFO = new ActionInfo(ActionType.SENSOR_START, SensorStartAction.class, R.drawable.icon_mobile_vibrate, R.string.sensor_start_action, R.string.sensor_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SENSOR_START_INFO = new ActionInfo(ActionType.SENSOR_START, SensorStartAction.class, R.drawable.icon_mobile_vibrate, R.string.sensor_start_action, R.string.sensor_start_action_desc, R.string.sensor_start_action_help, NormalActionCard.class);
+    private final static ActionInfo INVERT_START_INFO = new ActionInfo(ActionType.INVERT_START, InvertStartAction.class, R.drawable.icon_mobile_vibrate, R.string.invert_start_action, R.string.invert_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo VOLUME_KEY_START_INFO = new ActionInfo(ActionType.VOLUME_KEY_START, VolumeKeyStartAction.class, R.drawable.icon_volume, R.string.volume_key_start_action, R.string.volume_key_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MEDIA_BUTTON_START_INFO = new ActionInfo(ActionType.MEDIA_BUTTON_START, MediaButtonStartAction.class, R.drawable.icon_play_arrow, R.string.media_button_start_action, R.string.media_button_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo APPLICATION_INSTALLED_START_INFO = new ActionInfo(ActionType.APPLICATION_INSTALLED_START, ApplicationInstalledStartAction.class, R.drawable.icon_apps, R.string.application_installed_start_action, R.string.application_installed_start_action_desc, 0, NormalActionCard.class);
@@ -360,8 +363,9 @@ public class ActionInfo {
     private final static ActionInfo READ_FROM_CLIPBOARD_INFO = new ActionInfo(ActionType.READ_FROM_CLIPBOARD, ReadFromClipboardAction.class, R.drawable.icon_content_paste, R.string.read_from_clipboard_action, R.string.read_from_clipboard_action_desc, 0, NormalActionCard.class);
 
     private final static ActionInfo SWITCH_SCREEN_INFO = new ActionInfo(ActionType.SWITCH_SCREEN, SwitchScreenAction.class, R.drawable.icon_mobile, R.string.switch_screen_action, R.string.switch_screen_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SCREEN_OFF_INFO = new ActionInfo(ActionType.SCREEN_OFF, ScreenOffAction.class, R.drawable.icon_lock, R.string.screen_off_action, R.string.screen_off_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo INVERT_STATE_INFO = new ActionInfo(ActionType.INVERT_STATE, InvertStateAction.class, R.drawable.icon_mobile, R.string.invert_state_action, R.string.invert_state_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo GET_SCREEN_STATUS_INFO = new ActionInfo(ActionType.GET_SCREEN_STATUS, GetScreenStatusAction.class, R.drawable.icon_mobile, R.string.get_screen_status_action, R.string.get_screen_status_action_desc, 0, NormalActionCard.class);
-    private final static ActionInfo INVERT_SLEEP_INFO = new ActionInfo(ActionType.INVERT_SLEEP, InvertSleepAction.class, R.drawable.icon_lock, R.string.invert_sleep_action, R.string.invert_sleep_action_desc, R.string.invert_sleep_action_help, NormalActionCard.class);
 
     private final static ActionInfo SWITCH_CAPTURE_INFO = new ActionInfo(ActionType.SWITCH_CAPTURE, SwitchCaptureAction.class, R.drawable.icon_screen_record, R.string.capture_switch_action, R.string.capture_switch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CHECK_CAPTURE_READY_INFO = new ActionInfo(ActionType.CHECK_CAPTURE_READY, CheckCaptureReadyAction.class, R.drawable.icon_screen_record, R.string.check_capture_ready_action, R.string.check_capture_ready_action_desc, 0, NormalActionCard.class);
@@ -562,6 +566,7 @@ public class ActionInfo {
             case NETWORK_START -> NETWORK_START_INFO;
             case BATTERY_START -> BATTERY_START_INFO;
             case SCREEN_START -> SCREEN_START_INFO;
+            case INVERT_START -> INVERT_START_INFO;
             case BLUETOOTH_START -> BLUETOOTH_START_INFO;
             case RECEIVED_SHARE_START -> RECEIVED_SHARE_START_INFO;
             case BROADCAST_START -> BROADCAST_START_INFO;
@@ -647,8 +652,9 @@ public class ActionInfo {
             case READ_FROM_CLIPBOARD -> READ_FROM_CLIPBOARD_INFO;
 
             case SWITCH_SCREEN -> SWITCH_SCREEN_INFO;
+            case SCREEN_OFF -> SCREEN_OFF_INFO;
+            case INVERT_STATE -> INVERT_STATE_INFO;
             case GET_SCREEN_STATUS -> GET_SCREEN_STATUS_INFO;
-            case INVERT_SLEEP -> INVERT_SLEEP_INFO;
 
             case SWITCH_CAPTURE -> SWITCH_CAPTURE_INFO;
             case CHECK_CAPTURE_READY -> CHECK_CAPTURE_READY_INFO;

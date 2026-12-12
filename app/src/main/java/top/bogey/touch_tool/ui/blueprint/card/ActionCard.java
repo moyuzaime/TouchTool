@@ -643,6 +643,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     @Override
     public void onPinChanged(Pin pin) {
         pinViews.forEach((id, pinView) -> pinView.expand(action.getExpandType()));
+        // 针脚显隐（showAble）会改变卡片高度，而测量缓存的内容指纹里不含显隐状态：
+        // 不清缓存就会沿用旧尺寸重绘，把刚显示出来的针脚整行裁掉
+        clearMeasureCache();
+        requestLayout();
         check();
     }
 

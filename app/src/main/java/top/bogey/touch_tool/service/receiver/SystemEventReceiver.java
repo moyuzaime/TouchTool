@@ -21,7 +21,6 @@ import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
-import top.bogey.touch_tool.service.InvertSleepController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.ui.InstantActivity;
@@ -52,13 +51,10 @@ public class SystemEventReceiver extends BroadcastReceiver {
 
             case Intent.ACTION_SCREEN_ON -> {
                 TaskInfoSummary.getInstance().onPhoneStateChanged();
-                // 亮屏后先判一次是否倒立，命中立即息屏
-                InvertSleepController.onScreenOn();
             }
 
             case Intent.ACTION_SCREEN_OFF -> {
                 TaskInfoSummary.getInstance().onPhoneStateChanged();
-                InvertSleepController.onScreenOff();
             }
 
             case Intent.ACTION_USER_PRESENT -> TaskInfoSummary.getInstance().onPhoneStateChanged();

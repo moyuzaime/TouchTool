@@ -237,19 +237,4 @@ public class SettingKeys {
     /// 手动执行悬浮窗收起时宽度
     public final static SettingDef<Integer> MANUAL_PLAY_VIEW_ZOOM_SIZE = new SettingDef<>("MANUAL_PLAY_VIEW_ZOOM_SIZE", "悬浮窗", 1, R.string.preference_setting_manual_play_close_size);
 
-
-    /// 倒立息屏：功能开关（只由「倒立息屏」功能卡片写入）
-    public final static SettingDef<Boolean> INVERT_SLEEP_ENABLED = new SettingDef<>("INVERT_SLEEP_ENABLED", "应用", false, 0);
-
-    /// 倒立息屏：允许偏离完全倒立的角度档位（0=严格 20°、1=适中 30°、2=宽松 45°，只由功能卡片写入）
-    public final static SettingDef<Integer> INVERT_SLEEP_ANGLE = new SettingDef<>("INVERT_SLEEP_ANGLE", "应用", 1, 0);
-
-    /// 倒立息屏：倒立需保持的额外秒数（0=立即，基础 400ms 去抖始终生效，只由功能卡片写入）
-    public final static SettingDef<Integer> INVERT_SLEEP_DWELL = new SettingDef<>("INVERT_SLEEP_DWELL", "应用", 0, 0);
-
-    /// 倒立息屏：只在桌面与锁屏界面生效（只由功能卡片写入）
-    public final static SettingDef<Boolean> INVERT_SLEEP_SCOPE = new SettingDef<>("INVERT_SLEEP_SCOPE", "应用", true, 0);
-
-    /// 倒立息屏：最后一次开启该功能的顶层任务 id（任务关闭或删除后功能随之关闭）
-    public final static SettingDef<String> INVERT_SLEEP_OWNER = new SettingDef<>("INVERT_SLEEP_OWNER", "应用", "", 0);
 }

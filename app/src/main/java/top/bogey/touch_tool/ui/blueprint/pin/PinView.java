@@ -295,18 +295,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     public void refreshPin() {
         if (slotView != null) slotView.setLinked(pin.isLinked());
 
-        TextView textView = getTitleView();
-        if (textView != null) {
-            textView.setVisibility(VISIBLE);
-            textView.setText(pin.getTitle());
-            if (pin.getTitle() == null || pin.getTitle().isEmpty()) {
-                if (pin.isVertical()) {
-                    textView.setText(R.string.pin_execute);
-                } else {
-                    textView.setVisibility(GONE);
-                }
-            }
-        }
+        refreshTitle();
 
         refreshCopyButton();
 
@@ -380,7 +369,24 @@ public abstract class PinView extends FrameLayout implements PinListener {
         if (widget != null) widget.refreshValue();
     }
 
+    // 针脚标题可能随值变化（如传感器阈值按类型显示默认值与生效下限），所以 expand 也要走一遍
+    private void refreshTitle() {
+        TextView textView = getTitleView();
+        if (textView == null) return;
+
+        textView.setVisibility(VISIBLE);
+        textView.setText(pin.getTitle());
+        if (pin.getTitle() == null || pin.getTitle().isEmpty()) {
+            if (pin.isVertical()) {
+                textView.setText(R.string.pin_execute);
+            } else {
+                textView.setVisibility(GONE);
+            }
+        }
+    }
+
     public void expand(Action.ExpandType expandType) {
+        refreshTitle();
         if (pin instanceof AlwaysShowPin) return;
         if (pin instanceof NotShowPin) {
             setVisibility(GONE);
@@ -555,7 +561,13 @@ public abstract class PinView extends FrameLayout implements PinListener {
             editBeforeValue = null;
             if (editingPinView == this) editingPinView = null;
         }
-        post(this::init);
+        post(() -> {
+            init();
+            // 整值替换会换掉值控件（如布尔↔倒立条件），尺寸与内容指纹都可能变；
+            // 不清测量缓存的话卡片会沿用旧尺寸重绘，表现为值控件整块空白
+            ActionCard.clearMeasureCache();
+            if (card != null) card.requestLayout();
+        });
     }
 
     @Override

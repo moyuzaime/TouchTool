@@ -905,7 +905,14 @@
     <string name="sensor_start_action_type">传感器类型</string>
     <string name="sensor_start_action_direction">翻转方向</string>
     <string name="sensor_start_action_threshold">阈值</string>
+    <!-- 阈值针脚标题：按传感器类型带出默认值与生效下限（低于下限的抖动会被服务端丢弃，不会上报） -->
+    <string name="sensor_start_action_threshold_shake">阈值（默认 20，最低 8）</string>
+    <string name="sensor_start_action_threshold_proximity">阈值（默认 1，距离 0~5）</string>
+    <string name="sensor_start_action_threshold_light">阈值（默认 100，最低 1）</string>
+    <string name="sensor_start_action_threshold_flip">阈值（翻转不校验）</string>
     <string name="sensor_start_action_value">传感器值</string>
+    <string name="sensor_start_action_scope">仅桌面与锁屏</string>
+    <string name="sensor_start_action_help">类型决定判定方式：摇一摇按加速度模长（阈值默认 20 m/s²）、接近按测到的距离（阈值默认 1 cm，越近越小）、光线按照度（阈值默认 100 lux）、翻转按方向过滤且不受阈值影响。阈值留空（0）时使用各类型的默认值。服务端只挡掉明显无意义的抖动，阈值可以往低调。勾选「仅桌面与锁屏」后只在桌面和锁屏触发，避免应用内误触。</string>
 
     <string name="volume_key_start_action">音量键</string>
     <string name="volume_key_start_action_desc">长按音量键时开始执行（经无障碍按键事件兜底；音量减与「音量按键关闭任务」设置互斥）</string>

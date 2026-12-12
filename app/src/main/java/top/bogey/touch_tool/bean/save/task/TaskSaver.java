@@ -30,7 +30,6 @@ import top.bogey.touch_tool.bean.other.Usage;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.InvertSleepController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.utils.AppLog;
@@ -518,8 +517,6 @@ public class TaskSaver {
             service.replaceMonitor(task);
             service.replaceLogcat(task);
         }
-        // 任务被关闭/删除后，归属于它的倒立息屏功能随之关闭
-        InvertSleepController.validateOwner();
     }
 
     /** 等待在途保存写完（生命周期兜底；不要在 UI 线程长时间阻塞） */
@@ -566,8 +563,6 @@ public class TaskSaver {
         }
 
         LogSaver.getInstance().clearLog(id);
-        // 归属任务被删除后关闭倒立息屏
-        InvertSleepController.validateOwner();
     }
 
     public List<Usage> getTaskUses(String id) {

@@ -73,6 +73,7 @@ import top.bogey.touch_tool.bean.action.start.UdpReceiveStartAction;
 import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.action.start.CountdownStartAction;
 import top.bogey.touch_tool.bean.action.start.SunriseSunsetStartAction;
+import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
@@ -280,8 +281,6 @@ public class MainAccessibilityService extends AccessibilityService {
     public boolean onUnbind(Intent intent) {
         connected.setValue(false);
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
-        // 解绑后传感器与浮层都要停，避免拿着失效的服务实例继续判定
-        InvertSleepController.detach();
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
         EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
@@ -366,8 +365,6 @@ public class MainAccessibilityService extends AccessibilityService {
             resetAllCron();
             resetAllMonitor();
             resetAllLogcat();
-            // 倒立息屏：随服务启停挂载/卸载
-            InvertSleepController.attach(this);
             initTTS();
             SuperUser.getInstance().init(result -> {
                 if (result) top.bogey.touch_tool.utils.ThreadUtil.execute(top.bogey.touch_tool.utils.audio.AppMuter::recover);
@@ -376,8 +373,6 @@ public class MainAccessibilityService extends AccessibilityService {
         } else {
             if (systemEventReceiver != null) systemEventReceiver.unregister();
             systemEventReceiver = null;
-
-            InvertSleepController.detach();
 
             if (tts != null) tts.shutdown();
             tts = null;
@@ -458,8 +453,17 @@ public class MainAccessibilityService extends AccessibilityService {
         return runTask(task, startAction, listener, null);
     }
 
+    // 传感器类触发器带上事件快照：ready() 在主线程判定，execute() 在线程池，中间可能夹进别的传感器事件
+    public TaskRunnable runTask(Task task, StartAction startAction, TaskInfoSummary.SensorInfo sensorInfo) {
+        return runTask(task, startAction, null, null, sensorInfo);
+    }
+
     // parent 不为空表示这是一条分支：父运行暂停/恢复时同步传给分支，各分支入口不用各写一遍
     public TaskRunnable runTask(Task task, StartAction startAction, ITaskListener listener, TaskRunnable parent) {
+        return runTask(task, startAction, listener, parent, null);
+    }
+
+    public TaskRunnable runTask(Task task, StartAction startAction, ITaskListener listener, TaskRunnable parent, TaskInfoSummary.SensorInfo sensorInfo) {
         cleanInterruptTask();
 
         if (task == null || startAction == null) return null;
@@ -469,7 +473,7 @@ public class MainAccessibilityService extends AccessibilityService {
             if (isTaskRunning(task, startAction)) return null;
         }
 
-        TaskRunnable runnable = new TaskRunnable(task, startAction);
+        TaskRunnable runnable = new TaskRunnable(task, startAction, sensorInfo);
         // 若当前任务有分支日志收集器（并行/异步分支），把本 runnable 的缓存日志也登记进去
         if (listener != null) runnable.addListener(listener);
 
@@ -1074,9 +1078,9 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 传感器/媒体/电源监控 ----------------------------------------------------------------------------- start
 
-    // 由 MonitorService 托管的四类开始动作：触发器重排与全量重扫都按这份清单过滤任务
+    // 由 MonitorService 托管的开始动作：触发器重排与全量重扫都按这份清单过滤任务
     private static final List<Class<? extends StartAction>> MONITOR_START_CLASSES = List.of(
-            SensorStartAction.class, VolumeKeyStartAction.class, MediaButtonStartAction.class, ApplicationInstalledStartAction.class);
+            SensorStartAction.class, InvertStartAction.class, VolumeKeyStartAction.class, MediaButtonStartAction.class, ApplicationInstalledStartAction.class);
 
     // 四类监控开始动作统一走 MonitorService 键控注册：启用的保活、停用的释放
     public void replaceMonitor(Task task) {

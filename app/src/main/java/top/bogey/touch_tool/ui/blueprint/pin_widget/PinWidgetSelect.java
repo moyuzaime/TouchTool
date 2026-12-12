@@ -45,6 +45,9 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
                 pinBase.setValue(adapter.getItem(position));
                 binding.spinner.setText(pinBase.getValue());
                 pinView.getPin().notifyValueUpdated(card.getTask());
+                // 下拉值可能决定其它针脚的显隐（如「传感器类型=翻转」才显示「翻转方向」），
+                // 必须让卡片重新按 showAble 求值一遍，否则切了类型那几个针脚依旧是隐藏的
+                card.onPinChanged(pinView.getPin());
                 popup.dismiss();
             });
             popup.show();

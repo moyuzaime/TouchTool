@@ -29,6 +29,7 @@ public class ActionMap {
                     ActionType.NETWORK_START,
                     ActionType.BATTERY_START,
                     ActionType.SCREEN_START,
+                    ActionType.INVERT_START,
                     ActionType.BLUETOOTH_START,
                     ActionType.RECEIVED_SHARE_START,
                     ActionType.BROADCAST_START,
@@ -113,8 +114,9 @@ public class ActionMap {
                     ActionType.SYSTEM_SETTING,
 
                     ActionType.SWITCH_SCREEN,
+                    ActionType.SCREEN_OFF,
+                    ActionType.INVERT_STATE,
                     ActionType.GET_SCREEN_STATUS,
-                    ActionType.INVERT_SLEEP,
 
                     ActionType.SWITCH_CAPTURE,
                     ActionType.CHECK_CAPTURE_READY,

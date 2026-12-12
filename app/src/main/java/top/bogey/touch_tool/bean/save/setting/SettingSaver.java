@@ -190,13 +190,6 @@ public class SettingSaver {
     /// 手动执行悬浮窗收起时宽度
     public final static SettingSave<Integer> MANUAL_PLAY_VIEW_ZOOM_SIZE = new SettingSave<>(SettingKeys.MANUAL_PLAY_VIEW_ZOOM_SIZE);
 
-    /// 倒立息屏
-    public final static SettingSave<Boolean> INVERT_SLEEP_ENABLED = new SettingSave<>(SettingKeys.INVERT_SLEEP_ENABLED);
-    public final static SettingSave<Integer> INVERT_SLEEP_ANGLE = new SettingSave<>(SettingKeys.INVERT_SLEEP_ANGLE);
-    public final static SettingSave<Integer> INVERT_SLEEP_DWELL = new SettingSave<>(SettingKeys.INVERT_SLEEP_DWELL);
-    public final static SettingSave<Boolean> INVERT_SLEEP_SCOPE = new SettingSave<>(SettingKeys.INVERT_SLEEP_SCOPE);
-    public final static SettingSave<String> INVERT_SLEEP_OWNER = new SettingSave<>(SettingKeys.INVERT_SLEEP_OWNER);
-
     public void init(Activity activity) {
         APP_HIDE_ACTIVITY_BACKGROUND.handle(activity);
         NIGHT_MODE.handle();

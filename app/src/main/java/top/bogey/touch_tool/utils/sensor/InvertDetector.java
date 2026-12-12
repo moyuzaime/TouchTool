@@ -7,6 +7,9 @@ package top.bogey.touch_tool.utils.sensor;
  */
 public class InvertDetector {
     public final static float GRAVITY_EARTH = 9.80665f;
+    // 角度档：下标与 R.array.invert_angle 逐位对应（0=严格 20°、1=适中 30°、2=宽松 45°）
+    public final static int[] ANGLE_DEGREES = {20, 30, 45};
+    public final static int DEFAULT_ANGLE_INDEX = 1;
     // 重力模长窗口：甩动、自由落体、碰撞瞬态的数据不可信，直接丢弃
     private final static float MIN_MAG = GRAVITY_EARTH * 0.75f;
     private final static float MAX_MAG = GRAVITY_EARTH * 1.25f;
@@ -57,6 +60,12 @@ public class InvertDetector {
     // 重新武装并清掉候选计时（用户取消、姿态恢复时调用）
     public void reset() {
         armed = true;
+        candidateSince = -1;
+    }
+
+    // 外部已经确认过触发（如亮屏快判命中）时调用：保持未武装，直到明显离开倒立带才重新允许触发
+    public void disarm() {
+        armed = false;
         candidateSince = -1;
     }
 

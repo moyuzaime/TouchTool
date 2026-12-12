@@ -366,7 +366,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/SensorStartAction.java" target="_blank" rel="noopener noreferrer">SensorStartAction.java</a>（卡片：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/SENSOR_START.png" alt="SENSOR_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：摇一摇、翻转、接近或光线强度满足条件时执行，输出当前传感器值；翻转可按屏幕朝向变化的方向过滤，阈值为 0 时使用各类型默认值。</li>
+<li><strong>用途</strong>：摇一摇、翻转、接近或光线强度满足条件时执行，输出当前传感器值；翻转可按屏幕朝向变化的方向过滤；阈值留空（0）时用各类型默认值。服务端只挡掉明显无意义的抖动，阈值可以往低调。</li>
 <li><strong>针脚</strong>：</li>
 <li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
 <li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
@@ -375,8 +375,9 @@
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>传感器类型（输入，单选，不可连线）：摇一摇 / 翻转 / 接近 / 光线。</li>
 <li>翻转方向（输入，单选，不可连线，仅翻转时显示）：屏幕朝上 → 屏幕朝下 / 屏幕朝下 → 屏幕朝上 / 任意方向 → 屏幕朝下，默认最后一项。「朝下」要求设备正面与水平面夹角不超过 15°（z 轴重力分量 ≤ -9.47 m/s²，平放约 -9.8；16.6° 约 -9.4、20° 约 -9.2、30° 约 -8.5、52° 约 -6.0 都只算过渡带，不会触发），「朝上」只要屏幕不再朝下即可（z ≥ -2）；朝向需稳定约 0.3 秒才触发，手持竖直、走动、甩动落在过渡带不算。「屏幕朝上 → 屏幕朝下」要求变化前明确朝上，「任意方向 → 屏幕朝下」不要求之前的朝向（竖着拿时直接扣下也算），只看变化后是否真正扣平。同一朝向停留不重复触发，两次翻转间隔不足 1.5 秒时后一次忽略。</li>
-<li>阈值（输入，浮点，隐藏，不可连线）：触发阈值，0 表示用默认值（摇一摇 20 / 翻转不校验 / 接近 1 / 光线 100），值大于等于阈值才触发。</li>
-<li>传感器值（输出，浮点）：触发时的传感器值；翻转时为触发瞬间的重力 z 轴分量（屏幕朝上约 +9.8、朝下约 -9.8）。</li>
+<li>阈值（输入，浮点，隐藏，不可连线）：触发阈值，0 表示用默认值（摇一摇 20 m/s² / 翻转不校验 / 接近 1 cm / 光线 100 lux）。摇一摇与光线是「大于等于」，接近是「小于等于」——上报的是测到的距离，越近越小。针脚标题会随当前类型带出默认值与生效下限（摇一摇「默认 20，最低 8」、光线「默认 100，最低 1」、接近「默认 1，距离 0~5」、翻转「翻转不校验」），低于下限的抖动会被服务端直接丢弃、不会上报。</li>
+<li>仅桌面与锁屏（输入，布尔，不可连线）：为真时只在桌面与锁屏触发，避免应用内摇动误触。默认关闭，即任何界面都能触发。</li>
+<li>传感器值（输出，浮点）：触发时的传感器值：摇一摇为加速度模长（m/s²）、光线为照度（lux）、接近为测到的距离（cm）、翻转为本次命中的方向掩码（1 = 朝上→朝下、2 = 朝下→朝上、4 = 任意→朝下，一次迁移可同时命中多项）。</li>
 <li><strong>示例</strong>：摇一摇手机触发「截屏并分享」任务；把手机扣在桌上（类型=翻转、翻转方向=任意方向 → 屏幕朝下）触发「锁屏」任务；拿起手机（类型=翻转、翻转方向=屏幕朝下 → 屏幕朝上）触发「亮屏」任务。</li>
 </ul>
 <h3 id="card-VOLUME_KEY_START" style="margin-top:2rem;">音量键（<code>ActionType.VOLUME_KEY_START</code>）</h3>
@@ -1207,19 +1208,44 @@
 <li>是否竖屏（输出，布尔）：当前是否为竖屏。</li>
 <li><strong>示例</strong>：锁屏状态接「如果」判断，等于「息屏」时先执行「开关屏幕」唤醒再继续。</li>
 </ul>
-<h3 id="card-INVERT_SLEEP" style="margin-top:2rem;">倒立息屏（<code>ActionType.INVERT_SLEEP</code>）</h3>
+<h3 id="card-SCREEN_OFF" style="margin-top:2rem;">熄屏（<code>ActionType.SCREEN_OFF</code>）</h3>
 <ul>
-<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/InvertSleepAction.java" target="_blank" rel="noopener noreferrer">InvertSleepAction.java</a>（卡片类型：NormalActionCard）</li>
-<li><strong>渲染图</strong>：<img src="../../cards/INVERT_SLEEP.png" alt="INVERT_SLEEP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：把「倒立息屏」功能的开关、翻转角度、去抖时长与生效范围写入功能设置（该功能唯一的配置入口，设置页已不再提供），并通知 <code>InvertSleepController</code> 按新参数重建判定。功能由无障碍服务托管：每次亮屏都会先判定是否仍倒立，仍倒立就继续息屏（口袋中误亮屏同样处理）；无障碍未启用时卡片只保存设置，服务可用后自动生效。卡片会把功能归属到当前顶层任务，并要求卡片仍<strong>接在启用的开始卡下</strong>——任务关闭/删除、卡片删除/断开连线或开关改为 false 后，功能会在下次保存或服务重连时自动关闭；要开启只需接好连线并让任务触发一次。</li>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/ScreenOffAction.java" target="_blank" rel="noopener noreferrer">ScreenOffAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SCREEN_OFF.png" alt="SCREEN_OFF" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：熄屏。与「开关屏幕」的区别是能<strong>只熄屏不锁屏</strong>（亮屏后回到原界面），需要 root 或 Shizuku；做不到时按所选模式降级。三档模式：自动（优先 root 只熄屏，失败降级无障碍锁屏）、只熄屏（仅 root，不可用时不执行并输出失败）、强制锁屏（仅无障碍，需 Android 9+）。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
-<li>开关（输入，布尔）：true 开启倒立息屏，false 关闭，默认 true。</li>
-<li>翻转角度（输入，单选，不可连线）：允许偏离完全倒立的角度，严格 20° / 适中 30° / 宽松 45°，默认适中。</li>
-<li>去抖时长（输入，单选，不可连线）：在基础 400 毫秒去抖之上额外保持的时间，立即（400 毫秒）/ 1 秒 / 2 秒 / 3 秒，默认立即。</li>
-<li>仅桌面与锁屏（输入，布尔）：true 时只在桌面与锁屏界面生效，应用内不触发，默认 true。</li>
-<li><strong>示例</strong>：在「回到家」任务里执行本卡（开关 true、角度适中、去抖立即），离家时再执行一次并把开关设为 false；想让视频、导航界面同样生效时，把「仅桌面与锁屏」设为 false。</li>
+<li>模式（输入，单选，不可连线）：自动 / 只熄屏 / 强制锁屏，默认自动。</li>
+<li>是否成功（输出，布尔）：本次使用的通道是否真的执行成功。</li>
+<li><strong>示例</strong>：倒立开始 → 熄屏（自动）；有 root 时亮屏回原界面，没有时退化为锁屏。</li>
+</ul>
+<h3 id="card-INVERT_START" style="margin-top:2rem;">倒立开始（<code>ActionType.INVERT_START</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/InvertStartAction.java" target="_blank" rel="noopener noreferrer">InvertStartAction.java</a>（卡片类型：NormalActionCard，事件组）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/INVERT_START.png" alt="INVERT_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：手机竖直倒立时启动任务。姿态判定由 <code>MonitorService</code> 承担：亮屏瞬间做一次 400 毫秒内的快判（口袋误亮屏会立刻再判定），亮屏期间持续监听倒立保持。本卡<strong>只负责触发</strong>，不执行息屏——息屏请接“熄屏”或“开关屏幕”卡。触发一次后必须明显离开倒立带（释放角比触发角大 15°）才会再次触发；10 秒内触发 3 次会熔断暂停 30 秒；来电响铃时不判定。启停随任务与开始卡自带的“启用”针脚走，不再需要额外的归属绑定。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输出，执行）：触发后沿此针脚继续后续动作。</li>
+<li>翻转角度（输入，单选，不可连线）：允许偏离完全倒立的角度，严格 20° / 适中 30° / 宽松 45°，默认适中。不同任务的档位互不干扰。</li>
+<li>仅桌面与锁屏（输入，布尔，不可连线）：true 时只在桌面与锁屏界面触发，应用内倒立不触发，默认 true。</li>
+<li>亮屏时立即复判（输入，布尔，不可连线）：true 时参与亮屏快判，false 时只在亮屏期间持续倒立才触发，默认 true。</li>
+<li>偏离角度（输出，浮点）：本次触发时偏离完全倒立的角度（0 = 完全倒立）。</li>
+<li><strong>示例</strong>：倒立开始 → 熄屏（自动）。需要「保持 2 秒仍倒立才息屏」时接「延时 2000」→「倒立状态」→「如果」（是否倒立），是分支接熄屏。</li>
+</ul>
+<h3 id="card-INVERT_STATE" style="margin-top:2rem;">倒立状态（<code>ActionType.INVERT_STATE</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/InvertStateAction.java" target="_blank" rel="noopener noreferrer">InvertStateAction.java</a>（卡片类型：NormalActionCard，系统组）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/INVERT_STATE.png" alt="INVERT_STATE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：读取手机当前姿态并写入输出针脚。倒立开始卡只上报一次触发事件，无法表达「过一会儿还倒着吗」；本卡用于「延时后复判」。姿态由 <code>MonitorService</code> 约 100 毫秒节流更新（纯赋值、不触发任务），所以延时之后读到的是延时后的真实姿态，而不是触发瞬间的值。从未收到姿态（无障碍服务未启用、设备没有重力传感器）时输出 false 与 180。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
+<li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
+<li>翻转角度（输入，单选，不可连线）：严格 20° / 适中 30° / 宽松 45°，默认适中，「是否倒立」按这一档判定。</li>
+<li>是否倒立（输出，布尔）：当前姿态是否落在该档的倒立带内。</li>
+<li>亮屏触发（输出，布尔）：最近一次「倒立开始」触发是否由亮屏快判发起。true 通常意味着口袋或通知把屏幕点亮后又判到仍倒立，false 表示是亮屏期间持续倒立确认的（多为主动使用）。该值单独保存，不会被姿态刷新覆盖；从未触发过时为 false。</li>
+<li>偏离角度（输出，浮点）：当前偏离完全倒立的角度（0 = 完全倒立，180 = 正立）。</li>
+<li><strong>示例</strong>：倒立开始 → 延时 2000 → 倒立状态（适中）→ 如果（是否倒立）→ 熄屏（自动）。转正后延时结束时判断为否，不会误熄屏。想区分误触与主动使用时，把「亮屏触发」接「如果」：为 true 时只震动提示、不熄屏，为 false 时再熄屏。</li>
 </ul>
 <h3 id="card-SWITCH_CAPTURE" style="margin-top:2rem;">屏幕录制开关（<code>ActionType.SWITCH_CAPTURE</code>）</h3>
 <ul>

@@ -58,8 +58,8 @@
    "id": "118",
    "title": "文档模板生成 --generate（AutoJs6 移植补强 G5）",
    "points": [
-    "- 位置：`tools/docs/docgen.py`、`tools/docs/doc_data.json`、`tools/docs/templates/changes.md.tpl`、根 `build.gradle.kts`（`generateDocs`）。",
-    "- `CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `doc_data.json` + `string.Template` 渲染生成；`--generate` 重新生成整份文档（旧条目原样作为归档段），`--check` 增「生成结果与工作区文件逐字节一致」，数据缺字段/重复 id 报错并指行号；结构 lint 与 SHA-256 基线保留。",
+    "- 位置：`tools/docs/docgen.py`、`tools/docs/doc_data.json`、`tools/docs/templates/changelog.md.tpl`、根 `build.gradle.kts`（`generateDocs`）。",
+    "- `更新日志.md` 的 `<!-- docgen:auto -->` 之后由 `doc_data.json` + `string.Template` 渲染生成；`--generate` 重新生成整份文档（旧条目原样作为归档段），`--check` 增「生成结果与工作区文件逐字节一致」，数据缺字段/重复 id 报错并指行号；结构 lint 与 SHA-256 基线保留。",
     "- 本轮起的条目（113+）全部进数据文件。"
    ],
    "verify": "`python tools/docs/docgen.py --check` 通过（含生成一致性）"
@@ -537,7 +537,7 @@
     "- 入口与布局：标签管理弹窗用 `view_tag_manage_item.xml`，每条标签是「芯片 + 重命名按钮 + 删除按钮」三个独立入口；组间 16dp、组内紧贴，按钮 48dp 热区（6dp inset 保留 36dp 视觉），芯片 `maxWidth=220dp` 且超长省略，删除图标用 `colorError`；`view_tag_list_item.xml` 仍是被任务编辑、搜索历史复用的纯芯片，没有改动。",
     "- 反馈与无障碍：空名、超过 20 字由 `TagNameUtil` 直接提示；重命名撞上已有标签先弹合并确认；删除确认带「N 个任务正在使用」（后台遍历，含子任务与任务内变量），删除后 toast；没有标签时显示空态提示；弹窗高度改为随内容收缩；两个按钮的 `contentDescription` 拼上标签名，TalkBack 可区分。",
     "- 数据：`TagSaver.renameTag()` 改写 `TAG_DB` 列表与任务排序键，任务/子任务/任务内变量/全局变量的标签由 `Task.renameInnerTag`、`TaskSaver.renameTasksTag`、`VariableSaver.renameVariablesTag` 后台统一替换；`addTag` 改为去重并返回是否新增，读取 `TAG_DB` 时用 `LinkedHashSet` 清理存量重复项，任务/变量编辑弹窗重名改为勾选已有芯片。",
-    "- 方案文档：`docs/标签管理弹窗优化方案.md`。"
+    "- 方案文档：已并入 `更新日志.md`（原《标签管理弹窗优化方案》已完成）。"
    ],
    "verify": "`app:assembleDebug` 通过；`testDebugUnitTest` 通过（170 项）；`docgen --check` 通过",
    "device": "组间距与红桶/长名省略生效；空名提示「标签名不能为空」、重名提示「标签已存在」；重命名撞名弹合并确认；删除确认显示「1 个任务正在使用」；按钮描述为「重命名标签 9999」；任务编辑弹窗输入已有标签名会勾选原芯片且不新增"
@@ -657,7 +657,7 @@
   },
   {
    "id": "169",
-   "title": "虚拟屏能力移植与优化方案 v3 全量落地（P0/P1/P2）",
+   "title": "虚拟屏 v3 能力全量落地（P0/P1/P2）",
    "points": [
     "- 新增纯 Java 显示核心：`DisplayProfile`（A1 建屏参数）、`DisplayCommand`（E3 按屏命令白名单）、`DisplayLease` + `DisplaySessionPool`（G1/A2 屏池与上限）、`DisplayKeepAlivePolicy`（A3 生命周期）、`DisplayRotation`（A5 方向锁定）、`WindowDumpParser`（C3 FLAG_SECURE）、`InjectResult`（B1 注入通道统计）与 `WindowedDisplaySession`（A6 窗口化）。",
     "- `DisplayFlags` 增加兼容/默认/独占三档预设与「保留屏」标志；AIDL 从 22 起新增 `createDisplayEx/getDisplayFlags/getDisplayImePolicy/runCommandOnDisplay/setDisplayRotation`，Root 与 Shizuku 双端实现，Shizuku 侧补 `checkCaller()`（E2）。",
@@ -666,10 +666,10 @@
     "- 设置页新增建屏参数/保活/并发上限/flags 预设/主屏接管/挂机保活/预览穿透/录制/窗口化入口；任务菜单新增建屏参数与屏生命周期；运行悬浮窗新增所在屏与失败原因角标。",
     "- 新增卡「移动应用到屏幕」（D2）与「应用流转」（F1）；「等待屏幕变化」增加 ROI/dHash/阈值；输入/粘贴卡在 IME 不可用时降级为节点 setText 或剪贴板注入。",
     "- 测试：新增 L1 单测 DisplayProfile/DisplayCommand/DisplayLease/DisplayPolicy/DisplayRotation/WindowDumpParser/WindowedInputMapper/DisplayRouting 与夹具 FakeDisplayService，扩展 DisplayFlags/TaskDumpParser/FrameMath；新增真机契约 DisplayContractTest。",
-    "- 文档：卡片说明同步两张新卡与等待屏幕变化针脚；虚拟屏更新日志补充 v3 落地清单与剩余限制。"
+    "- 文档：卡片说明同步两张新卡与等待屏幕变化针脚；更新日志补充 v3 落地清单与剩余限制。"
    ],
    "verify": "`gradlew.bat :app:assembleDebug` 与 `:app:testDebugUnitTest` 通过（274+ 用例）；新增/扩展的 JVM 单测覆盖 A1/A3/A4/B1/C2/D2/D3/E3/G1/G2；真机契约测试在无特权通道时 Assume 跳过。",
-   "device": "真机自检按《虚拟屏能力移植与优化方案》§6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。"
+   "device": "真机自检按原虚拟屏方案 §6.3 十步执行；本机 Xiaomi 23113RKC6C / Android 17 安装 debug 包并打开虚拟屏设置页验证。"
   },
   {
    "id": "170",
@@ -723,7 +723,7 @@
    "id": "174",
    "title": "脚本卡执行语义与编辑体验补强（解释模式 + return + 试运行）",
    "points": [
-    "- 位置：`utils/script/ScriptEngineHost.java`、`bean/action/logic/ScriptAction.java`、`script/api/ScriptApi.java`、新增 `ui/blueprint/selecter/select_script/ScriptEditDialog.java` 与 `res/layout/dialog_script_edit.xml`、`ui/blueprint/pin_widget/PinWidgetString.java`、`res/values/task_strings.xml`、`docs/AutoJs6脚本执行能力移植与JS卡片设计.md`。",
+    "- 位置：`utils/script/ScriptEngineHost.java`、`bean/action/logic/ScriptAction.java`、`script/api/ScriptApi.java`、新增 `ui/blueprint/selecter/select_script/ScriptEditDialog.java` 与 `res/layout/dialog_script_edit.xml`、`ui/blueprint/pin_widget/PinWidgetString.java`、`res/values/task_strings.xml`。",
     "- 引擎：Context 显式 `setOptimizationLevel(-1)`（ART 不能加载 Rhino 生成的 JVM 字节码）并设 `VERSION_ES6`；新增 `executeFunction` 用 IIFE 包一层，脚本顶层可直接 `return`，行号不偏移。",
     "- 线程：脚本改为在任务线程同步执行，去掉「另起线程 + await/resume」的写法，避免脚本已结束、任务线程才进入暂停的竞态。",
     "- API：`api.wait` 改名为 `api.sleep`——Rhino 会把 `wait` 解析到 `Object.wait(long)` 并抛 `IllegalMonitorStateException`；HTTP 超时取卡片剩余时间，调用后再 `checkStop()`；试运行用只读 API（拒绝写变量、执行任务、POST）。",
@@ -875,7 +875,7 @@
    "id": "186",
    "title": "设置页「池内 / 系统」角标实时刷新",
    "points": [
-    "- 位置：`service/display/DisplayLease.java`、`DisplaySessionPool.java`、`ui/setting/DisplaySettingActivity.java`、`app/src/test/.../DisplayLeaseTest.java`、`docs/虚拟屏更新日志.md`、`tools/docs/display_guide_data.json`。",
+    "- 位置：`service/display/DisplayLease.java`、`DisplaySessionPool.java`、`ui/setting/DisplaySettingActivity.java`、`app/src/test/.../DisplayLeaseTest.java`、`更新日志.md`、`tools/docs/display_guide_data.json`。",
     "- 事件源：`DisplayLease` 新增 `addChangeListener/removeChangeListener`，申请、复用、归还销毁、空闲回收、强制销毁时通知一次，`DisplaySessionPool` 转发；设置页同时注册 `DisplayManager.DisplayListener`（只订阅 `onDisplayAdded/onDisplayRemoved`），跨进程与上一进程残留的屏增删也能即时反映。",
     "- 刷新策略：所有触发统一走 300ms 去抖合并，页面可见期间叠加 2 秒兜底轮询；`onResume` 订阅、`onPause` 全部注销并清空回调，后台不轮询、不持有 Activity。",
     "- 稳态零开销：角标文本未变化时不调用 `setCornerText`（该方法每次都会重建背景并 `setText`），只在数值变化时记一行「角标刷新 池内=… 系统=…」；「刷新状态」保留为手动兜底。"
@@ -907,6 +907,36 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest checkDocs` 通过；`SmallWindowTrackerTest` 覆盖进入/离开/切换应用/分屏画中画/重连基线。真机 Redmi K70（serial dae279cb，Android 17，Root 模式）：主屏小窗 `com.miui.notes mode=2` 被检测 → 触发器执行 → `建屏 displayId=90` → `移动任务 3560 到屏 90`，笔记从小窗跑到虚拟屏；「等待应用进入小窗」卡片在选择器中可见。",
    "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb），debug 包；小窗检测与触发卡用 Root 通道验证。功能层自动搬移与延迟取消（P2）未在设备上做长驻任务端到端手工验证，代码路径与触发卡共用 `moveAppToDisplay`/`forceResume`。"
+  },
+  {
+   "id": "189",
+   "title": "倒立息屏改为触发卡 + 熄屏卡 + 倒立状态卡",
+   "points": [
+    "- 位置：`service/MonitorService.java`（倒立检测下沉）、`service/TaskInfoSummary.java`（`InvertInfo` 状态与触发通道）、`bean/action/start/InvertStartAction.java`、`bean/action/system/ScreenOffAction.java`、`bean/action/system/InvertStateAction.java`、`ActionType`/`ActionInfo`/`ActionMap`、`res/values/task_strings.xml`、`res/values/string_array.xml`、`service/MainAccessibilityService.java`（`MONITOR_START_CLASSES` 增至 5 类）、`service/receiver/SystemEventReceiver.java`、`bean/save/task/TaskSaver.java`、`SettingKeys`/`SettingSaver`、`utils/sensor/InvertDetector.java`、`ui/blueprint/pin/PinView.java`。",
+    "- 检测：`MonitorService` 按角度档各维护一个 `InvertDetector`（复用既有纯逻辑与单测）；亮屏广播开启 400ms 快判（连续 2 帧命中），亮屏期间持续监听并按档上报；熔断 10 秒 3 次暂停 30 秒；来电响铃不判定；姿态值 `volatile` 节流约 100ms 更新，供状态卡读取，不进触发器遍历。",
+    "- 三张卡：`INVERT_START`（事件组，翻转角度/仅桌面与锁屏/亮屏时立即复判 + 偏离角输出，只触发不熄屏）、`SCREEN_OFF`（系统组，自动/只熄屏/强制锁屏三档：root/Shizuku `input keyevent 223` 优先、失败降级无障碍 `GLOBAL_ACTION_LOCK_SCREEN`，带是否成功输出）、`INVERT_STATE`（系统组，读当前姿态输出是否倒立/亮屏触发/偏离角；「亮屏触发」取自触发时单独保存的字段，不被约 100ms 的姿态更新覆盖，供「延时后复判」与误触区分）。",
+    "- 删除：`InvertSleepController`、`InvertSleepAction`、`ActionType.INVERT_SLEEP`、5 个 `INVERT_SLEEP_*` 设置键、`TaskSaver` 的 `validateOwner` 调用、`SystemEventReceiver` 的事件转发、控制器 attach/detach；`invert_sleep_dwell` 删除、`invert_sleep_angle` 改名 `invert_angle`。归属与启停改由触发器自身语义（`isEnable` + `replaceMonitor`）承担。",
+    "- 顺带修复：`PinView.onValueReplaced` 整值替换后只 `init()` 不清卡片测量缓存，会沿用旧尺寸重绘导致值控件整块空白；现在 `init()` 后清 `ActionCard.clearMeasureCache()` 并 `requestLayout()`。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 debug 包动作选择器里「倒立开始」在事件组、「熄屏」与「倒立状态」在系统组，三张卡针脚渲染正确；老任务（升级前含 `INVERT_SLEEP` 卡）加载不崩、该卡消失",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17 / serial dae279cb，debug 包 `top.bogey.touch_tool.debug`）。待真机翻转验证：倒立约 1 秒息屏、亮屏后仍倒立再次息屏、转正恢复、连续亮屏熔断、20°/30°/45° 三档互不干扰、熄屏卡有/无 root 的通道差异、「延时 + 倒立状态 + 如果」在延时期间转正不误熄屏"
+  },
+  {
+   "id": "190",
+   "title": "传感器开始卡优化（阈值下限、默认阈值单一源、值语义、事件快照与针脚显隐修复）",
+   "points": [
+    "- 位置：`service/MonitorService.java`、`bean/action/start/SensorStartAction.java`、`service/TaskInfoSummary.java`、`service/MainAccessibilityService.java`、`service/TaskRunnable.java`、`bean/action/ActionInfo.java`、`res/values/strings.xml`、`ui/blueprint/pin_widget/PinWidgetSelect.java`、`ui/blueprint/card/ActionCard.java`。",
+    "- 阈值下限：服务端原来先卡一道硬编码门槛（摇一摇 20 m/s²、光线 100 lux），用户的阈值针脚只能调高不能调低。现改为 `SHAKE_REPORT_FLOOR = 8` / `LIGHT_REPORT_FLOOR = 1`，判定权交给 `SensorStartAction.ready()`；默认阈值抽成 `MonitorService.DEFAULT_*_THRESHOLD` 单一事实源，消除三处重复。默认行为不变。",
+    "- 类型码与文案：`ready()` 里的 `0/1/2/3` 魔法数字改用 `MonitorService.SENSOR_*` 常量；`SENSOR_START_INFO` 补 help，说明各类型判定方式、阈值可往低调、翻转不受阈值影响。",
+    "- 阈值针脚提示：`ThresholdPin` 按当前传感器类型 override `getTitle()`，标题直接带出默认值与生效下限（摇一摇「默认 20，最低 8」、光线「默认 100，最低 1」、接近「默认 1，距离 0~5」、翻转「翻转不校验」）；`PinView` 抽出 `refreshTitle()` 并在 `expand()` 里调用，切换类型后标题立即跟着变。低于服务端门槛的值现在可以生效这一点由「最低 N」体现，完整规则仍见卡片帮助。",
+    "- 新增「仅桌面与锁屏」针脚（不可连线，默认 false 保持「任何界面都触发」的既有行为），判定复用桌面/锁屏判断。针脚放在浮点针脚之后，老任务恢复时不会抢占已取值。",
+    "- 值针脚语义：翻转不再是重力 z 轴（约 -9.8，用户无法理解），改为输出本次命中的方向掩码（1/2/4，与 `FlipDetector` 一致）；接近改上报真实距离并硬编码 1 的旧值为实测值，`ready()` 对应改为「距离 ≤ 阈值」（越近越小）。",
+    "- 事件快照：`TaskRunnable` 新增 `SensorInfo` 快照，`tryStartActions` 对传感器改为 `tryStartSensorActions(snapshot)` 并透传 `runTask` 新重载，`execute()` 优先用快照。修掉「ready() 在主线程读、execute() 在线程池读同一字段，中间夹进别的传感器事件就输出错值」的竞态。",
+    "- 顺带修复：下拉值变更后只 `notifyValueUpdated`，没通知卡片重新按 `showAble` 求值；且 `ActionCard.onPinChanged` 不清卡片测量缓存，而测量指纹不含针脚显隐状态——两处叠加导致「传感器类型」从摇一摇切到翻转后，「翻转方向」针脚一直不显示（沿用旧卡片高度被裁掉）。现在下拉变更后调 `card.onPinChanged`，`onPinChanged` 里清 `clearMeasureCache()` 并 `requestLayout()`。",
+    "- 方向掩码的产出（`FlipDetector` 三掩码）、`SensorInfo.direction` 字段与 `directionPin` 的消费方式保持不变。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 debug 包：传感器卡显示「翻转方向 / 阈值 / 仅桌面与锁屏 / 传感器值」全部针脚，类型切到「翻转」时「翻转方向」正确出现、切到其它类型时隐藏；「倒立开始」「熄屏」「倒立状态」三卡不受影响",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17 / serial dae279cb，debug 包 `top.bogey.touch_tool.debug`）。待真机验证：摇一摇阈值设 10（低于旧的 20 门槛）能触发、光线阈值设 50 能触发；接近卡输出实测距离且默认阈值仍能触发；翻转卡输出方向掩码 1/2/4；勾选「仅桌面与锁屏」后应用内摇动不触发、桌面触发；连续触发时 `execute()` 输出的传感器值与触发事件一致（不再串值）"
   }
  ]
 }

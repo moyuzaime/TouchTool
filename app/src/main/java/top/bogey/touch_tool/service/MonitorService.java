@@ -12,6 +12,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioManager;
 import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.net.Uri;
@@ -19,12 +20,16 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -33,6 +38,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.service.capture.CaptureService;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.sensor.FlipDetector;
+import top.bogey.touch_tool.utils.sensor.InvertDetector;
 
 /**
  * 传感器/媒体/电源类事件前台服务：托管传感器监听、媒体键回调、音量键长按（Android 15+）与安装卸载广播，
@@ -47,13 +53,34 @@ public class MonitorService extends Service {
     public final static int SENSOR_PROXIMITY = 2;
     public final static int SENSOR_LIGHT = 3;
 
-    // 事件触发默认阈值与冷却
-    private final static float SHAKE_THRESHOLD = 20f;   // 加速度模长 m/s²
-    private final static float LIGHT_THRESHOLD = 100f;  // 勒克斯
+    // 卡片侧的业务阈值默认值：阈值针脚留空（<=0）时按这些值判定，判定在 SensorStartAction.ready() 里做
+    public final static float DEFAULT_SHAKE_THRESHOLD = 20f;      // 加速度模长 m/s²
+    public final static float DEFAULT_PROXIMITY_THRESHOLD = 1f;   // 距离 cm（越近越小）
+    public final static float DEFAULT_LIGHT_THRESHOLD = 100f;     // 勒克斯
+
+    // 服务端只做「上报门槛」：压掉明显无意义的抖动，判定权交给卡上的阈值针脚。
+    // 门槛必须低于卡上可能配置的任何阈值，否则用户把阈值调低也不会生效（原来摇一摇/光线分别卡在 20/100）。
+    private final static float SHAKE_REPORT_FLOOR = 8f;
+    private final static float LIGHT_REPORT_FLOOR = 1f;
     private final static long SHAKE_COOLDOWN = 1000;
     private final static long FLIP_COOLDOWN = 1500;
     private final static long PROXIMITY_COOLDOWN = 1000;
     private final static long LIGHT_COOLDOWN = 2000;
+
+    // 倒立判定：亮屏快判抢在用户操作前判一次，持续监听按基础去抖确认
+    private final static long INVERT_QUICK_WINDOW = 400;
+    private final static int INVERT_QUICK_HITS = 2;
+    private final static long INVERT_BASE_DWELL = 400;
+    // 姿态状态更新间隔：供「倒立条件」针脚实时求值，纯赋值不触发任务
+    private final static long INVERT_STATE_INTERVAL = 100;
+    // 熔断：窗口内触发次数达到阈值就暂停，避免异常循环反复息屏
+    private final static long INVERT_FUSE_WINDOW = 10_000;
+    private final static int INVERT_FUSE_THRESHOLD = 3;
+    private final static long INVERT_FUSE_PAUSE = 30_000;
+    private final static long RING_CHECK_INTERVAL = 500;
+    private final static float ACC_FILTER = 0.25f;
+    // 传感器首帧可能是 HAL 缓存的旧数据（息屏/亮屏切换时），超过这个时长就丢弃
+    private final static long SENSOR_STALE_NS = 300_000_000L;
 
     // 键控注册表：只要存在任一启用的监控类开始动作就保活
     private final static Set<String> activeKeys = ConcurrentHashMap.newKeySet();
@@ -73,9 +100,21 @@ public class MonitorService extends Service {
 
     // 翻转方向由朝向状态机判定：朝上/朝下/过渡带 + 稳定窗口 + 冷却，结果以方向掩码随事件带出
     private final FlipDetector flipDetector = new FlipDetector(FLIP_COOLDOWN);
+    // 倒立判定：按角度档各一个判定器，各自维护 armed 与候选计时，避免不同档位互相干扰
+    private final InvertDetector[] invertDetectors = createInvertDetectors();
+    private final int[] invertQuickHits = new int[InvertDetector.ANGLE_DEGREES.length];
+    // 亮屏快判窗口起点，-1 表示不在快判
+    private long invertQuickStartAt = -1;
+    private long invertStateAt;
+    private long invertPausedUntil;
+    private final List<Long> invertFireTimes = new ArrayList<>();
+    private long ringCheckedAt = -1;
+    private boolean ringing;
+    private BroadcastReceiver screenReceiver;
     // 翻转优先用平台融合的重力向量，原始加速度含运动分量（走动/甩动）会被误判成朝向
     private boolean useGravitySensor;
-    private float filteredZ = Float.NaN;
+    // 加速度兜底的三轴低通状态（翻转用 z，倒立用 y 与模长）
+    private float accX = Float.NaN, accY = Float.NaN, accZ = Float.NaN;
     // onStartCommand 每次 refresh 都会进来，事件源只注册一次
     private boolean monitorStarted;
 
@@ -127,6 +166,7 @@ public class MonitorService extends Service {
         startSensors();
         startMediaSession();
         startPackageReceiver();
+        startScreenReceiver();
     }
 
     private void startSensors() {
@@ -138,7 +178,7 @@ public class MonitorService extends Service {
             public void onSensorChanged(SensorEvent event) {
                 switch (event.sensor.getType()) {
                     case Sensor.TYPE_ACCELEROMETER -> handleAccelerometer(event);
-                    case Sensor.TYPE_GRAVITY -> handleFlip(event.values[2], System.currentTimeMillis());
+                    case Sensor.TYPE_GRAVITY -> handleGravity(event);
                     case Sensor.TYPE_PROXIMITY -> handleProximity(event);
                     case Sensor.TYPE_LIGHT -> handleLight(event);
                 }
@@ -160,21 +200,31 @@ public class MonitorService extends Service {
         if (light != null) sensorManager.registerListener(sensorListener, light, SensorManager.SENSOR_DELAY_NORMAL);
     }
 
-    // 摇一摇：加速度模长超过阈值；翻转走 handleFlip（优先取重力传感器）
+    // 摇一摇：加速度模长超过阈值；没有重力传感器时，翻转与倒立都用低通后的加速度兜底
     private void handleAccelerometer(SensorEvent event) {
         float x = event.values[0];
         float y = event.values[1];
         float z = event.values[2];
-        long now = System.currentTimeMillis();
+        long now = SystemClock.elapsedRealtime();
 
         float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
-        if (magnitude >= SHAKE_THRESHOLD && now - lastShakeTime >= SHAKE_COOLDOWN) {
+        if (magnitude >= SHAKE_REPORT_FLOOR && now - lastShakeTime >= SHAKE_COOLDOWN) {
             lastShakeTime = now;
             postSensor(SENSOR_SHAKE, magnitude);
         }
 
-        // 没有重力传感器时才用加速度兜底：一阶低通滤掉运动分量
-        if (!useGravitySensor) handleFlip(filterZ(z), now);
+        if (!useGravitySensor) {
+            filterAcceleration(x, y, z);
+            handleFlip(accZ, now);
+            handleInvert(event, accX, accY, accZ, now);
+        }
+    }
+
+    // 重力向量：翻转看 z 轴（平放朝向），倒立看 y 轴与模长（顶部朝下）
+    private void handleGravity(SensorEvent event) {
+        long now = SystemClock.elapsedRealtime();
+        handleFlip(event.values[2], now);
+        handleInvert(event, event.values[0], event.values[1], event.values[2], now);
     }
 
     // 翻转：喂一次重力 z 轴采样，命中方向时上报（值即触发时的 z 轴分量）
@@ -184,27 +234,33 @@ public class MonitorService extends Service {
     }
 
     // 加速度兜底滤波：时间常数约 80 毫秒，保留重力、压掉走动/甩动的短时抖动
-    private float filterZ(float z) {
-        if (Float.isNaN(filteredZ)) filteredZ = z;
-        else filteredZ += (z - filteredZ) * 0.25f;
-        return filteredZ;
+    private void filterAcceleration(float x, float y, float z) {
+        if (Float.isNaN(accX)) {
+            accX = x;
+            accY = y;
+            accZ = z;
+            return;
+        }
+        accX += (x - accX) * ACC_FILTER;
+        accY += (y - accY) * ACC_FILTER;
+        accZ += (z - accZ) * ACC_FILTER;
     }
 
     private void handleProximity(SensorEvent event) {
         float value = event.values[0];
-        long now = System.currentTimeMillis();
-        // 靠近时为近（值接近 0），远离时为远（值接近最大量程）；只在靠近时触发
+        long now = SystemClock.elapsedRealtime();
+        // 靠近时为近（值接近 0），远离时为远（值接近最大量程）；只在靠近时触发，值即测到的距离
         boolean near = value < 5f || value < event.sensor.getMaximumRange() / 2f;
         if (near && now - lastProximityTime >= PROXIMITY_COOLDOWN) {
             lastProximityTime = now;
-            postSensor(SENSOR_PROXIMITY, 1f);
+            postSensor(SENSOR_PROXIMITY, value);
         }
     }
 
     private void handleLight(SensorEvent event) {
         float lux = event.values[0];
-        long now = System.currentTimeMillis();
-        if (lux >= LIGHT_THRESHOLD && now - lastLightTime >= LIGHT_COOLDOWN) {
+        long now = SystemClock.elapsedRealtime();
+        if (lux >= LIGHT_REPORT_FLOOR && now - lastLightTime >= LIGHT_COOLDOWN) {
             lastLightTime = now;
             postSensor(SENSOR_LIGHT, lux);
         }
@@ -218,6 +274,120 @@ public class MonitorService extends Service {
     private void postSensor(int type, float value, int direction) {
         handler.post(() -> TaskInfoSummary.getInstance().setSensorInfo(type, value, direction));
     }
+
+    // 倒立 --------------------------------------------------------------------------------- start
+
+    private static InvertDetector[] createInvertDetectors() {
+        InvertDetector[] detectors = new InvertDetector[InvertDetector.ANGLE_DEGREES.length];
+        for (int i = 0; i < detectors.length; i++) {
+            detectors[i] = new InvertDetector(InvertDetector.ANGLE_DEGREES[i], INVERT_BASE_DWELL);
+        }
+        return detectors;
+    }
+
+    // 亮屏：开启一次快判窗口，抢在用户操作前判掉「仍倒立」的场景
+    private void onScreenOn() {
+        invertQuickStartAt = SystemClock.elapsedRealtime();
+        Arrays.fill(invertQuickHits, 0);
+        invertStateAt = 0;
+    }
+
+    /**
+     * 倒立判定分两条通道：
+     * 状态通道——节流更新当前姿态，供「倒立条件」针脚实时求值，纯赋值不触发任务；
+     * 触发通道——按角度档各跑一个判定器，命中后带档位上报，由 ready() 过滤出对应任务。
+     */
+    private void handleInvert(SensorEvent event, float x, float y, float z, long now) {
+        // 息屏/亮屏切换时 HAL 可能给缓存的旧帧，按时间戳丢弃
+        if (SystemClock.elapsedRealtimeNanos() - event.timestamp > SENSOR_STALE_NS) return;
+
+        float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
+        if (magnitude < InvertDetector.GRAVITY_EARTH * 0.75f || magnitude > InvertDetector.GRAVITY_EARTH * 1.25f) return;
+        // u = -y/|g|：1 = 完全倒立（顶部朝下），0 = 竖直，-1 = 正立；平放时天然接近 0
+        float u = -y / magnitude;
+
+        if (now - invertStateAt >= INVERT_STATE_INTERVAL) {
+            invertStateAt = now;
+            handler.post(() -> TaskInfoSummary.getInstance().updateInvertInfo(u));
+        }
+
+        if (now < invertPausedUntil) return;
+        if (isRinging()) return;
+
+        // 亮屏快判：窗口内连续命中指定帧数即触发；快判期间不走持续监听
+        if (invertQuickStartAt >= 0) {
+            if (now - invertQuickStartAt > INVERT_QUICK_WINDOW) {
+                invertQuickStartAt = -1;
+                Arrays.fill(invertQuickHits, 0);
+            } else {
+                for (int i = 0; i < invertQuickHits.length; i++) {
+                    if (!inBand(u, i)) {
+                        invertQuickHits[i] = 0;
+                        continue;
+                    }
+                    if (++invertQuickHits[i] < INVERT_QUICK_HITS) continue;
+                    invertQuickHits[i] = 0;
+                    // 快判已经息过屏：让持续监听等姿态离开倒立带后再重新允许触发
+                    for (InvertDetector detector : invertDetectors) detector.disarm();
+                    fireInvert(u, i, true, now);
+                    break;
+                }
+                return;
+            }
+        }
+
+        // 持续监听：命中的档位随事件带出，ready() 只响应自己那一档
+        for (int i = 0; i < invertDetectors.length; i++) {
+            if (!invertDetectors[i].update(x, y, z, now)) continue;
+            fireInvert(u, i, false, now);
+        }
+    }
+
+    private boolean inBand(float u, int angleIndex) {
+        return u >= (float) Math.cos(Math.toRadians(InvertDetector.ANGLE_DEGREES[angleIndex]));
+    }
+
+    // 触发通道：熔断检查通过后抛到主线程（tryStartActions 在主线程，且要同步读到来源与档位）
+    private void fireInvert(float u, int angleIndex, boolean fromScreenOn, long now) {
+        if (fused(now)) return;
+        invertFireTimes.add(now);
+        AppLog.d("倒立", (fromScreenOn ? "亮屏判定为倒立" : "持续倒立") + "：" + InvertDetector.ANGLE_DEGREES[angleIndex] + "° 档");
+        handler.post(() -> TaskInfoSummary.getInstance().triggerInvert(u, angleIndex, fromScreenOn));
+    }
+
+    // 熔断：窗口内触发次数达到阈值说明出现异常循环，暂停一段时间
+    private boolean fused(long now) {
+        invertFireTimes.removeIf(time -> now - time > INVERT_FUSE_WINDOW);
+        if (invertFireTimes.size() < INVERT_FUSE_THRESHOLD) return false;
+        invertPausedUntil = now + INVERT_FUSE_PAUSE;
+        invertFireTimes.clear();
+        AppLog.d("倒立", "触发过于频繁，暂停 30 秒");
+        return true;
+    }
+
+    // 来电响铃时不判定，避免倒着拿接不到电话；结果缓存一小段时间，避免每帧查 AudioManager
+    private boolean isRinging() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - ringCheckedAt < RING_CHECK_INTERVAL) return ringing;
+        ringCheckedAt = now;
+        AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        ringing = audio != null && audio.getMode() == AudioManager.MODE_RINGTONE;
+        return ringing;
+    }
+
+    // 亮屏广播：开启一次倒立快判（口袋误亮屏时立刻再息屏）
+    private void startScreenReceiver() {
+        screenReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) onScreenOn();
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+    }
+
+    // 倒立 --------------------------------------------------------------------------------- end
 
     private void startMediaSession() {
         MediaSessionManager manager = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
@@ -277,6 +447,14 @@ public class MonitorService extends Service {
             } catch (Exception ignored) {
             }
             packageReceiver = null;
+        }
+
+        if (screenReceiver != null) {
+            try {
+                unregisterReceiver(screenReceiver);
+            } catch (Exception ignored) {
+            }
+            screenReceiver = null;
         }
 
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);

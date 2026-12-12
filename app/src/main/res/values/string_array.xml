@@ -790,18 +790,17 @@
         <item>英文（en-US）</item>
     </string-array>
 
-    <!-- 倒立息屏角度档位：与 INVERT_SLEEP_ANGLE 的下标对应（0=严格 20°、1=适中 30°、2=宽松 45°） -->
-    <string-array name="invert_sleep_angle">
+    <!-- 倒立角度档位：与 InvertDetector.ANGLE_DEGREES 的下标逐位对应（0=严格 20°、1=适中 30°、2=宽松 45°） -->
+    <string-array name="invert_angle">
         <item>严格（20°）</item>
         <item>适中（30°）</item>
         <item>宽松（45°）</item>
     </string-array>
 
-    <!-- 倒立息屏保持时长：与 INVERT_SLEEP_DWELL 的下标对应（0=基础 400ms 去抖，其余为额外秒数） -->
-    <string-array name="invert_sleep_dwell">
-        <item>立即（400 毫秒）</item>
-        <item>1 秒</item>
-        <item>2 秒</item>
-        <item>3 秒</item>
+    <!-- 熄屏模式：与 ScreenOffAction 的模式下标对应（0=自动、1=只熄屏、2=强制锁屏） -->
+    <string-array name="screen_off_mode">
+        <item>自动（优先只熄屏）</item>
+        <item>只熄屏（需 root）</item>
+        <item>强制锁屏</item>
     </string-array>
 </resources>

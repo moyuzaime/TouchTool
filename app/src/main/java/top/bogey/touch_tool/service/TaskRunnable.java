@@ -137,14 +137,28 @@ public class TaskRunnable implements Runnable {
     private final Stack<LogInfo> logStack = new Stack<>();
     private final Stack<Integer> logStackIndex = new Stack<>();
 
+    // 触发时的事件快照：传感器这类「主线程判定、线程池执行」的触发器靠它拿到触发瞬间的值，
+    // 否则 execute() 读 TaskInfoSummary 时可能已被后续事件覆盖
+    private final TaskInfoSummary.SensorInfo sensorInfo;
+
     public TaskRunnable(Task task, StartAction startAction) {
+        this(task, startAction, null);
+    }
+
+    public TaskRunnable(Task task, StartAction startAction, TaskInfoSummary.SensorInfo sensorInfo) {
         this.task = task;
         this.startAction = startAction;
+        this.sensorInfo = sensorInfo;
         this.displayEpoch = DisplayBootstrap.epoch();
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
         String title = task.getTitle();
         if (title == null || title.isEmpty()) title = task.getId();
         this.runId = title + "#" + RUN_SEQ.incrementAndGet();
+    }
+
+    // 触发时的传感器事件快照；非传感器触发器为 null
+    public TaskInfoSummary.SensorInfo getSensorInfo() {
+        return sensorInfo;
     }
 
     // 重复执行最多的前几个动作，用于定位成环点
