@@ -14,13 +14,13 @@ public class InvertConfigTest {
                 InvertConfig.DEFAULT_FUSE_COUNT, InvertConfig.DEFAULT_FUSE_PAUSE_MS);
     }
 
-    // 默认值：释放 15°、持续 200ms、快判 400ms、熔断默认关闭（窗口 0 秒、次数 5、暂停 30 秒）
+    // 默认值：释放 3°、持续 200ms、快判 400ms、熔断默认关闭（窗口 0 秒、次数 5、暂停 30 秒）
     @Test
     public void defaultsMatchCardParameters() {
         InvertConfig config = defaults();
         assertEquals(1, config.angleIndex());
         assertEquals(40, config.triggerDeg());
-        assertEquals(15, config.releaseDeg());
+        assertEquals(3, config.releaseDeg());
         assertEquals(200, config.dwellMs());
         assertEquals(400, config.quickWindowMs());
         assertEquals(0, config.fuseWindowMs());

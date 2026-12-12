@@ -6,9 +6,9 @@ package top.bogey.touch_tool.utils.sensor;
  * 用来把「监控服务按某组参数判定出的事件」和「卡片自己的参数」对上。
  */
 public final class InvertConfig {
-    // 默认值与参数化之前的内置判定一致：释放滞回 15°、持续确认 200ms、快判窗口 400ms；
+    // 默认值：释放滞回 3°、持续确认 200ms、快判窗口 400ms；
     // 熔断默认关闭（窗口 0 秒、次数 5），熔断窗口与次数任一为 0 都不熔断
-    public static final int DEFAULT_RELEASE_DEG = 15;
+    public static final int DEFAULT_RELEASE_DEG = 3;
     public static final int DEFAULT_DWELL_MS = 200;
     public static final int DEFAULT_QUICK_WINDOW_MS = 400;
     public static final int DEFAULT_FUSE_WINDOW_MS = 0;
