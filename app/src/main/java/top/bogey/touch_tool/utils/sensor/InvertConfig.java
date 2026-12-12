@@ -6,12 +6,13 @@ package top.bogey.touch_tool.utils.sensor;
  * 用来把「监控服务按某组参数判定出的事件」和「卡片自己的参数」对上。
  */
 public final class InvertConfig {
-    // 默认值与参数化之前的内置判定一致：释放滞回 15°、持续确认 200ms、快判窗口 400ms、10 秒 3 次暂停 30 秒
+    // 默认值与参数化之前的内置判定一致：释放滞回 15°、持续确认 200ms、快判窗口 400ms；
+    // 熔断默认关闭（窗口 0 秒、次数 5），熔断窗口与次数任一为 0 都不熔断
     public static final int DEFAULT_RELEASE_DEG = 15;
     public static final int DEFAULT_DWELL_MS = 200;
     public static final int DEFAULT_QUICK_WINDOW_MS = 400;
-    public static final int DEFAULT_FUSE_WINDOW_MS = 10_000;
-    public static final int DEFAULT_FUSE_COUNT = 3;
+    public static final int DEFAULT_FUSE_WINDOW_MS = 0;
+    public static final int DEFAULT_FUSE_COUNT = 5;
     public static final int DEFAULT_FUSE_PAUSE_MS = 30_000;
 
     // 可调上界：超出按边界取值（熔断窗口/暂停在卡上以秒填写，换算成毫秒后再夹紧）
@@ -62,11 +63,12 @@ public final class InvertConfig {
         return quickWindowMs;
     }
 
+    // 熔断统计窗口；0 表示不熔断（与 fuseCount 任一为 0 即可）
     public int fuseWindowMs() {
         return fuseWindowMs;
     }
 
-    // 0 表示不熔断
+    // 熔断次数；0 表示不熔断（与 fuseWindowMs 任一为 0 即可）
     public int fuseCount() {
         return fuseCount;
     }

@@ -48,10 +48,19 @@ public final class InvertRuleSet {
             this.triggerCos = (float) Math.cos(Math.toRadians(config.triggerDeg()));
         }
 
-        // 熔断：窗口内触发次数达到阈值就暂停一段时间；fuseCount 为 0 表示不熔断
+        // 熔断是否开启：窗口与次数任一为 0 都表示不熔断
+        boolean fuseEnabled() {
+            return config.fuseCount() > 0 && config.fuseWindowMs() > 0;
+        }
+
+        // 熔断：窗口内触发次数达到阈值就暂停一段时间
         boolean fused(long now) {
+            if (!fuseEnabled()) {
+                // 不熔断也顺手清掉计数，避免长时间运行后列表一直增长
+                fireTimes.clear();
+                return false;
+            }
             fireTimes.removeIf(time -> now - time > config.fuseWindowMs());
-            if (config.fuseCount() <= 0) return false;
             if (fireTimes.size() < config.fuseCount()) return false;
             pausedUntil = now + config.fusePauseMs();
             fireTimes.clear();

@@ -9,7 +9,7 @@ import org.junit.Test;
 
 import java.util.List;
 
-// 倒立触发规则集：默认参数与参数化之前一致（200ms 持续确认、400ms 快判窗口、15° 滞回、熔断），
+// 倒立触发规则集：默认参数为 200ms 持续确认、400ms 快判窗口、15° 滞回、熔断默认关闭，
 // 并按参数签名把事件路由到对应卡片
 public class InvertRuleSetTest {
     private final static float G = 9.8f;
@@ -134,6 +134,19 @@ public class InvertRuleSetTest {
         assertTrue(feed(set, INVERTED, 32_500).fires().isEmpty());
         assertTrue(feed(set, UPRIGHT, 33_100).fires().isEmpty());
         assertEquals(1, feed(set, INVERTED, 33_200).fires().size());
+    }
+
+    // 默认熔断关闭（窗口 0 秒、次数 5）：连续多次触发都不熔断
+    @Test
+    public void defaultConfigNeverFuses() {
+        InvertRuleSet set = new InvertRuleSet();
+        set.setConfigs(List.of(defaults()));
+        for (int i = 0; i < 6; i++) {
+            long now = i * 1000L;
+            assertTrue(feed(set, INVERTED, now).fires().isEmpty());
+            assertEquals(1, feed(set, INVERTED, now + 200).fires().size());
+            feed(set, UPRIGHT, now + 400);
+        }
     }
 
     // 熔断次数为 0 时不熔断

@@ -14,17 +14,17 @@ public class InvertConfigTest {
                 InvertConfig.DEFAULT_FUSE_COUNT, InvertConfig.DEFAULT_FUSE_PAUSE_MS);
     }
 
-    // 默认值与参数化之前一致：释放 15°、持续 200ms、快判 400ms、10 秒 3 次暂停 30 秒
+    // 默认值：释放 15°、持续 200ms、快判 400ms、熔断默认关闭（窗口 0 秒、次数 5、暂停 30 秒）
     @Test
-    public void defaultsMatchPreviousBehavior() {
+    public void defaultsMatchCardParameters() {
         InvertConfig config = defaults();
         assertEquals(1, config.angleIndex());
         assertEquals(40, config.triggerDeg());
         assertEquals(15, config.releaseDeg());
         assertEquals(200, config.dwellMs());
         assertEquals(400, config.quickWindowMs());
-        assertEquals(10_000, config.fuseWindowMs());
-        assertEquals(3, config.fuseCount());
+        assertEquals(0, config.fuseWindowMs());
+        assertEquals(5, config.fuseCount());
         assertEquals(30_000, config.fusePauseMs());
     }
 
@@ -48,13 +48,15 @@ public class InvertConfigTest {
         assertEquals(defaults(), defaults());
         assertEquals(defaults().hashCode(), defaults().hashCode());
 
-        assertNotEquals(defaults().signature(), new InvertConfig(0, 15, 200, 400, 10_000, 3, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 30, 200, 400, 10_000, 3, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 15, 0, 400, 10_000, 3, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 15, 200, 0, 10_000, 3, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 15, 200, 400, 5_000, 3, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 15, 200, 400, 10_000, 5, 30_000).signature());
-        assertNotEquals(defaults().signature(), new InvertConfig(1, 15, 200, 400, 10_000, 3, 60_000).signature());
+        InvertConfig base = new InvertConfig(1, 15, 200, 400, 10_000, 3, 30_000);
+        assertEquals(base.signature(), new InvertConfig(1, 15, 200, 400, 10_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(0, 15, 200, 400, 10_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 30, 200, 400, 10_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 15, 0, 400, 10_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 15, 200, 0, 10_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 15, 200, 400, 5_000, 3, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 15, 200, 400, 10_000, 5, 30_000).signature());
+        assertNotEquals(base.signature(), new InvertConfig(1, 15, 200, 400, 10_000, 3, 60_000).signature());
     }
 
     // 熔断次数 0 表示不熔断，是合法配置
@@ -62,5 +64,13 @@ public class InvertConfigTest {
     public void zeroFuseCountIsKept() {
         InvertConfig config = new InvertConfig(1, 15, 200, 400, 10_000, 0, 30_000);
         assertEquals(0, config.fuseCount());
+    }
+
+    // 熔断窗口 0 表示不熔断，是默认配置
+    @Test
+    public void zeroFuseWindowIsKept() {
+        InvertConfig config = new InvertConfig(1, 15, 200, 400, 0, 5, 30_000);
+        assertEquals(0, config.fuseWindowMs());
+        assertEquals(5, config.fuseCount());
     }
 }
