@@ -2,16 +2,16 @@
 # -*- coding: utf-8 -*-
 """文档校验流水线：结构 lint + 基线校验 + 模板生成（纯离线，只依赖 Python 3 标准库）。
 
-本仓库的 CHANGES/README 是单语言手写文档，没有 AutoJs6 那种 lang JSON 可做翻译对齐，
+本仓库的 更新日志/README 是单语言手写文档，没有 AutoJs6 那种 lang JSON 可做翻译对齐，
 所以这里对应的是「结构校验 + SHA-256 基线 + 模板生成」：
-- CHANGES.zh.md 里 `<!-- docgen:auto -->` 之后的条目由 doc_data.json + 模板渲染生成，
+- 更新日志.md 里 `<!-- docgen:auto -->` 之后的条目由 doc_data.json + 模板渲染生成，
   --check 会把生成结果与工作区文件逐字节比对，手改生成段会报错；
 - 标记之前的旧条目原样作为归档段，改归档段仍由 SHA-256 基线拦截。
 
 用法：
   python tools/docs/docgen.py --check         # 结构 + 基线 + 生成一致性校验
   python tools/docs/docgen.py --record-sync   # 人工审核后重录基线
-  python tools/docs/docgen.py --generate      # 按模板与数据重新生成 CHANGES.zh.md
+  python tools/docs/docgen.py --generate      # 按模板与数据重新生成 更新日志.md
   python tools/docs/docgen.py --stats         # 输出文档规模统计
 """
 
@@ -27,9 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "docs"
 BASELINE = TOOLS / "doc_baseline.json"
 DATA = TOOLS / "doc_data.json"
-TEMPLATE = TOOLS / "templates" / "changes.md.tpl"
-CHANGES = ROOT / "CHANGES.zh.md"
-DOCS = ["CHANGES.zh.md", "README.md"]
+TEMPLATE = TOOLS / "templates" / "changelog.md.tpl"
+CHANGES = ROOT / "更新日志.md"
+DOCS = ["更新日志.md", "README.md"]
 
 # 生成段标记：之前的文本是归档段（原样保留），之后的条目由模板 + 数据渲染
 MARKER = "<!-- docgen:auto -->"
@@ -257,7 +257,7 @@ def render_entry(entry):
 
 
 def render_document(archive, entries):
-    """按模板渲染整份 CHANGES.zh.md：头部 + 归档段 + 标记 + 生成段，末尾统一单换行。"""
+    """按模板渲染整份 更新日志.md：头部 + 归档段 + 标记 + 生成段，末尾统一单换行。"""
     template = string.Template(TEMPLATE.read_text(encoding="utf-8"))
     entries_text = "\n\n".join(render_entry(entry) for entry in entries)
     rendered = template.substitute(archive=archive, entries=entries_text)
@@ -265,7 +265,7 @@ def render_document(archive, entries):
 
 
 def split_document(report):
-    """把当前 CHANGES.zh.md 拆成（归档段、生成段原文）：归档段=模板头部之后的标记前文本。"""
+    """把当前 更新日志.md 拆成（归档段、生成段原文）：归档段=模板头部之后的标记前文本。"""
     if not CHANGES.exists():
         report.error(CHANGES.name, 0, "文档不存在")
         return None, None
@@ -318,11 +318,11 @@ def generate():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CHANGES/README 结构校验、基线与模板生成")
+    parser = argparse.ArgumentParser(description="更新日志/README 结构校验、基线与模板生成")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true", help="校验结构、基线并确认生成段一致")
     group.add_argument("--record-sync", action="store_true", help="人工审核后重录基线")
-    group.add_argument("--generate", action="store_true", help="按模板与 doc_data.json 重新生成 CHANGES.zh.md")
+    group.add_argument("--generate", action="store_true", help="按模板与 doc_data.json 重新生成 更新日志.md")
     group.add_argument("--stats", action="store_true", help="输出文档规模统计")
     args = parser.parse_args()
 

@@ -7,7 +7,7 @@
 - 技术栈：Android / Java、ViewBinding、Material3、RecyclerView + ItemTouchHelper、data-binding 布局。
 - 构建：`gradlew.bat :app:assembleDebug`。本机需先设置 `JAVA_HOME`（本机实际路径 `C:\Program Files\Android\Android Studio\jbr`）。
 - 提交信息风格：`feat(scope): 中文标题` + 中文正文要点；默认推送到 `fork` 的 `test` 分支（`git push fork HEAD:test`），除非另有说明。
-- 功能与改动清单见 `CHANGES.zh.md`。
+- 功能与改动清单见 `更新日志.md`（总更新日志，本仓库唯一更新日志）。
 - 远端：`origin` = 上游 `https://github.com/mr-bogey/TouchTool`，`fork` = 本项目 `https://github.com/moyuzaime/TouchTool`；取上游改动用 `git fetch origin`，推送只推 `fork`，默认推 `test` 分支。
 
 ## 约定
@@ -20,6 +20,7 @@
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md`。
 7. **UI 文档同步**：新增或改动界面/交互组件（按钮、弹窗、选择组、多选浮层、悬浮窗等）时，必须同步更新 `docs/UI组件说明.md` 与对应截图；截图原图放 `docs/ui/images/src/`，在 `docs/ui/annotations.json` 登记红框编号后运行 `python tools/docs/annotate_ui.py`，并用 `--check` 校验。
 8. **虚拟屏说明同步**：`docs/虚拟屏使用说明.md` 由 `tools/docs/gen_display_guide.py` 根据代码事实（设置页布局/文案、建屏参数、flags、屏生命周期、失败原因、动作卡、预览与录制参数）与 `tools/docs/display_guide_data.json` 生成。改这些来源后执行 `./gradlew.bat generateDocs`；`./gradlew.bat checkDocs` 会校验说明是否漂移。新增/修改档位时若数据键对不上，生成会直接报错并指出要补哪一项。
+9. **所有改动写入总更新日志**：新增、修改、修复都记录到 `更新日志.md`（唯一更新日志）——条目加到 `tools/docs/doc_data.json`，执行 `./gradlew.bat generateDocs` 生成生成段，`./gradlew.bat checkDocs` 校验；不要另建分散的更新日志文档。
 
 ## 注意事项
 
@@ -93,15 +94,15 @@
 
 - **蓝图拖卡跟手**：卡片的数据位置只写整格（`action.pos`），视觉位置 = 整格 + `dragRest`（不足一格的余量，屏幕像素），`moveSelectedCardsByPointer` 必须同时更新这两者，否则卡片就会「等满一格再跳一格」。整格位移与余量一律按**屏幕格距**（内容网格 × 缩放，`CardDragMath.Tracker.update(targetX, targetY, gridSize, scale)`）折算——拿未缩放的内容网格折算，卡片会以 scale 倍速跟手（默认缩放 0.75 就比指尖慢四分之一，即「卡片移动不跟手」：指尖早走出卡片外，松手也补不回来）。`updateCardPos(card, restX, restY)` 会把余量换算成内容坐标写进 `ActionCard.dragRest`，`PinView.getSlotPosInContent` 与 `getCardArea` 都叠上它，否则拖动时连线端点与选中虚框会钉在格上、和卡片分离。`updateCardPos(card)` 在拖动中会带上该余量（`updateCardsPos` 的全量刷新不能把卡片抹回格心），松手由 `settleCardDragOffset` 归零并四舍五入落到最近格心；锁定的卡既不写数据也不叠余量。起拖门槛是系统触摸 slop 而不是一格；进入 `TOUCH_DRAG_CARD` 时用 `dragTracker.start` 把上次落格位置重置到当前指针，避免起步补跳那段 slop。`getActionCard` 按子 View 反向顺序命中（子 View 顺序即 z 序），不要改回每次事件新建列表再按 `indexOfChild` 排序。
 
-- **文档生成段**：`CHANGES.zh.md` 的 `<!-- docgen:auto -->` 之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changes.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
+- **文档生成段**：`更新日志.md` 的生成段标记之后由 `tools/docs/doc_data.json`（条目 id/title/points/verify/device）+ `templates/changelog.md.tpl` 渲染生成，改条目改数据文件后跑 `python tools/docs/docgen.py --generate`（或 `generateDocs`）；`--check` 会把生成结果与工作区文件逐字节比对，手改生成段会被拦；`--record-sync` 重录 SHA-256 基线（覆盖归档段改动）。数据 id 唯一、points 非空，校验错误带行号。文档站页面 `docs/docs/cards/index.html` 由 `tools/docs/gen_cards_html.py` 从 `docs/卡片使用说明.md` 生成（`--check` 比对），改卡片说明后要重跑；`docs/docs/` 其余页面（actions/custom/getting-started）是早期 Docusaurus 产物、已带过时提示条，不要手动维护。
 
-- **方案文档的章节切分**：`docs/plan/` 由 `docs/AutoJs6移植落地方案.md` 自动切分生成（`tools/docs/split_doc.py`，按 `##` 切、章节内保留原层级与编号，README 为索引），源文档是唯一事实源，产物带自动生成标记不要手改；改完源文档跑 `splitPlanDocs`（带 `--prune` 清改名残留），`checkPlanDocs` 校验产物是否漂移。卡片说明的 `docs/parts/` 是早期拆分稿，与卡片说明主文档不同步，改说明时以 `docs/卡片使用说明.md` 为准。
+- **卡片说明的早期拆分稿**：`docs/parts/` 是早期拆分稿，与卡片说明主文档不同步，改说明时以 `docs/卡片使用说明.md` 为准。
 
 - **Rhino 脚本引擎依赖**：`app/libs/rhino-1.7.15.jar` vendored（约 1.4MB），`implementation(files("libs/rhino-1.7.15.jar"))` 直接进 dex；AGP 9.4 的文件型 `runtimeOnly(files(...))` 依赖不会进 dex（本地文件依赖只有 `implementation` 会参与 dex 打包），vendored jar 一律用 `implementation(files(...))`。测试源码要引 rhino 需额外 `testImplementation(files("libs/rhino-1.7.15.jar"))`（implementation 不进 test 编译类路径）。
 
 - **脚本沙箱**：`ScriptEngineHost` 每次执行独立 `Context`，固定 `setOptimizationLevel(-1)`（ART 不能加载 Rhino 生成的 JVM 字节码）与 `VERSION_ES6`，`observeInstructionCount`（阈值 1 万条）+ 截止时间 + 停止标志三重上限，结束 `Context.exit()`；`ClassShutter` 只放行 `top.bogey.touch_tool.script.api.*`、java.lang 包装类型与 gson，`initSafeStandardObjects` 去掉 Packages/getClass/反射；绑定对象必须是白名单包内的类（否则方法调用被挡）。`execute` 是程序模式（最后一条表达式的值），`executeFunction` 用 IIFE 包一层让顶层 `return` 合法（卡片用后者）。`ScriptApi` 只暴露基础类型方法（变量/任务/日志/HTTP/节点查询/`sleep`），方法名避开 `Object` 的同名方法（`wait` 会被 Rhino 解析到 `Object.wait` 并抛 `IllegalMonitorStateException`）；改白名单或 API 需重新过安全评审，错误信息不回显宿主凭据。
 
-- **脚本卡**：`ScriptAction` 在任务线程同步执行（不另起线程 + await，避免脚本已结束、任务线程才进入暂停的竞态），结果写「返回值/错误输出」，失败走「未达成」，任务停止时不写针脚也不走出口；`api.http*` 的超时取卡片剩余时间，不突破截止时间。脚本文本仍是 `PinString`（未新增针脚子类型，存量任务无需迁移），`PinWidgetString` 用 `action.getScriptPin() == pinView.getPin()` 识别并给铅笔按钮，打开 `ScriptEditDialog`（全屏等宽编辑器、插入示例、5 秒只读试运行，只读 API 拒绝写变量/执行任务/POST）。卡片说明与 UI 说明分别在 `docs/卡片使用说明.md` 与 `docs/UI组件说明.md`，AutoJs6 对照分析见 `docs/AutoJs6脚本执行能力移植与JS卡片设计.md`；真机契约在 `app/src/androidTest/.../ScriptLinkDeviceTest`（任务代码注入成功/未达成分支 2 项）与 `.../ScriptActionDeviceTest`（结果/错误/停止 3 项），整条「手动执行 → 脚本」连线已在真机任务 LINK 手工跑通并核对任务日志。
+- **脚本卡**：`ScriptAction` 在任务线程同步执行（不另起线程 + await，避免脚本已结束、任务线程才进入暂停的竞态），结果写「返回值/错误输出」，失败走「未达成」，任务停止时不写针脚也不走出口；`api.http*` 的超时取卡片剩余时间，不突破截止时间。脚本文本仍是 `PinString`（未新增针脚子类型，存量任务无需迁移），`PinWidgetString` 用 `action.getScriptPin() == pinView.getPin()` 识别并给铅笔按钮，打开 `ScriptEditDialog`（全屏等宽编辑器、插入示例、5 秒只读试运行，只读 API 拒绝写变量/执行任务/POST）。卡片说明与 UI 说明分别在 `docs/卡片使用说明.md` 与 `docs/UI组件说明.md`，移植过程与沙箱取舍见 `更新日志.md`；真机契约在 `app/src/androidTest/.../ScriptLinkDeviceTest`（任务代码注入成功/未达成分支 2 项）与 `.../ScriptActionDeviceTest`（结果/错误/停止 3 项），整条「手动执行 → 脚本」连线已在真机任务 LINK 手工跑通并核对任务日志。
 
 - **卡片真机冒烟**：`CardSmokeDeviceTest` 覆盖数值/文本/布尔/JSON/列表/字典/条件/延时/日志与连线按需计算，`CardSmokeIoDeviceTest` 覆盖文件/写剪贴板/日期时间/电量/坐标区域，`AllCardsMountDeviceTest` 在真机主线程把 232 张卡片逐一建视图（约 250 秒，不进快速门禁）。动态针脚卡与带 RecyclerView 的卡必须在有 Looper 的主线程建卡，否则抛 `Animators may only be run on Looper threads`；读剪贴板卡依赖保活悬浮窗拿焦点，无悬浮窗返回 `null` 是既定行为；子串卡按 1 基、含首含尾取子串。`GetBatteryStatusAction` 在 `BatteryInfo` 为空时直接返回，保持针脚默认值，避免服务刚启动时崩溃。
 

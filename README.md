@@ -4,7 +4,7 @@
 
 TouchTool 是一款 Android 自动化点击工具，通过无障碍服务实现自动点击、屏幕录制、OCR 识别等功能，帮助用户实现手机操作的自动化。
 
-> **本仓库是 [mr-bogey/TouchTool](https://github.com/mr-bogey/TouchTool) 的分支（`test` 分支）**：上游功能全量保留，另外补了若干移植功能与修复。逐项清单（含代码位置、与原版差异）见 [CHANGES.zh.md](CHANGES.zh.md)；开发约定见 [AGENTS.md](AGENTS.md)。同步上游用 `git fetch origin`，推送只推 fork。
+> **本仓库是 [mr-bogey/TouchTool](https://github.com/mr-bogey/TouchTool) 的分支（`test` 分支）**：上游功能全量保留，另外补了若干移植功能与修复。逐项清单（含代码位置、与原版差异、虚拟屏记录与待验证项）见 [更新日志.md](更新日志.md)（本仓库唯一更新日志）；开发约定见 [AGENTS.md](AGENTS.md)。同步上游用 `git fetch origin`，推送只推 fork。
 
 ## 本分支的改动
 
@@ -24,6 +24,22 @@ TouchTool 是一款 Android 自动化点击工具，通过无障碍服务实现�
 全部动作卡片的用途、针脚含义、使用示例与真机渲染图见 [卡片使用说明.md](docs/卡片使用说明.md)（文档站页面由 `tools/docs/gen_cards_html.py` 从该文档生成，源文件 `docs/docs/cards/index.html`，部署后路径 `/TouchTool/docs/cards/`）。
 
 虚拟屏的运行条件、设置项、建屏参数、动作卡与排障见 [虚拟屏使用说明.md](docs/虚拟屏使用说明.md)（由 `tools/docs/gen_display_guide.py` 从代码事实与 `tools/docs/display_guide_data.json` 生成，改完执行 `generateDocs`，`checkDocs` 会校验漂移）。
+
+## 文档结构
+
+| 位置 | 内容 |
+|---|---|
+| [README.md](README.md) | 项目说明、本分支改动概览、构建方式 |
+| [AGENTS.md](AGENTS.md) | 开发约定与注意事项（改代码前必读） |
+| [更新日志.md](更新日志.md) | **总更新日志**：本分支全部功能改动、虚拟屏记录、已知差异与待验证项；后续所有更新、改动、修复都写这里 |
+| [卡片代码.md](卡片代码.md) | 任务代码/卡片代码的字段含义、校验规则与常用操作 |
+| [构建环境.md](构建环境.md) | 本机构建环境、SDK/JDK 与常见构建问题 |
+| [docs/卡片使用说明.md](docs/卡片使用说明.md) | 全部动作卡片的用途、针脚与示例（文档站页面由它生成） |
+| [docs/UI组件说明.md](docs/UI组件说明.md) | 界面组件、弹窗与截图标注规范 |
+| [docs/虚拟屏使用说明.md](docs/虚拟屏使用说明.md) | 虚拟屏运行条件、设置项、建屏参数、动作卡与排障 |
+| [docs/Material3-Expressive-改造方案.md](docs/Material3-Expressive-改造方案.md) | Material 3 Expressive 改造方案（部分落地，剩余项见文末「实施进展」） |
+| [docs/Mika虚拟屏移植分析.md](docs/Mika虚拟屏移植分析.md)、[docs/Mika虚拟屏移植实现说明.md](docs/Mika虚拟屏移植实现说明.md)、[docs/Mika增强功能实现说明.md](docs/Mika增强功能实现说明.md) | 虚拟屏能力的来源分析、落地范围与体验增强实现说明 |
+| [docs/reports/](docs/reports/) | 「点击助手 M」APK 逆向分析与蓝图链路解析报告 |
 
 ## 其他功能特性
 
