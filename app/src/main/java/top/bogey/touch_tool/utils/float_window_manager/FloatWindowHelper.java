@@ -271,13 +271,21 @@ public class FloatWindowHelper {
 
     // 设置窗口位置
     void setRelativePoint(EAnchor anchor, EAnchor gravity, Point relativePoint) {
-        Rect showArea = getShowArea();
+        setRelativePoint(anchor, gravity, relativePoint, viewParent.getWidth(), viewParent.getHeight());
+    }
+
+    // 按给定窗口宽高摆位：运行时改尺寸后要用新宽高重算，
+    // 否则右对齐/居中的窗口会按旧尺寸定位，变宽时被撑出屏幕或偏离中心
+    void setRelativePoint(EAnchor anchor, EAnchor gravity, Point relativePoint, int width, int height) {
+        if (width <= 0) width = viewParent.getWidth();
+        if (height <= 0) height = viewParent.getHeight();
+        Rect showArea = getShowArea(width, height);
         showArea.sort();
         config.anchor = anchor;
         config.gravity = gravity;
         config.location = relativePoint;
         Point gravityPoint = getGravityPoint();
-        Point offset = getAnchorOffset();
+        Point offset = config.anchor.getAnchorOffset(width, height);
         params.x = Math.clamp(gravityPoint.x + relativePoint.x + offset.x, showArea.left, showArea.right);
         params.y = Math.clamp(gravityPoint.y + relativePoint.y + offset.y, showArea.top, showArea.bottom);
         manager.updateViewLayout(viewParent, params);
@@ -304,6 +312,10 @@ public class FloatWindowHelper {
     }
 
     Rect getShowArea() {
+        return getShowArea(viewParent.getWidth(), viewParent.getHeight());
+    }
+
+    Rect getShowArea(int width, int height) {
         Size size = DisplayUtil.getScreenSize(context);
         int statusBar = DisplayUtil.getStatusBarHeight(viewParent, params);
 
@@ -313,8 +325,8 @@ public class FloatWindowHelper {
         showArea.right -= config.border.right;
         showArea.bottom -= config.border.bottom;
 
-        showArea.right -= viewParent.getWidth();
-        showArea.bottom -= viewParent.getHeight();
+        showArea.right -= width;
+        showArea.bottom -= height;
 
         return showArea;
     }

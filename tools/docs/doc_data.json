@@ -1050,6 +1050,19 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过。真机 Redmi K70（serial dae279cb，Root 模式）：①窗口化悬浮窗打开 A6 启动器（竖屏），虚拟屏 rotation 0、窗口 1008×2240（竖屏）；②打开王者荣耀（横屏应用），虚拟屏锁到 rotation 1，窗口变为 1224×550（横屏），游戏画面正立铺满窗口（修复前画面是侧着的竖条）；关闭窗口后无残留虚拟屏。",
    "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。预览窗方向跟随需要任务运行在虚拟屏（任务 666 的延时卡在打开应用之前），本轮未现场回归预览窗；窗口化悬浮窗路径已验证。"
+  },
+  {
+   "id": "199",
+   "title": "修复虚拟屏预览/悬浮窗画面倒转 180°",
+   "points": [
+    "- 位置：`ui/custom/float_view/DisplayPreviewFloatView.java`、`ui/custom/float_view/DisplayWindowFloatView.java`、`utils/float_window_manager/FloatWindow.java`、`utils/float_window_manager/FloatWindowHelper.java`。",
+    "- 问题：虚拟屏锁定横屏（user-rotation 1）后，预览窗与窗口化悬浮窗里的画面上下颠倒 180°（文字与按钮倒置），但 `screencap -d <屏>` 抓到的虚拟屏本身是正的。",
+    "- 原因：ImageReader 帧是显示输出缓冲的自然方向，合成器已把逻辑画面按 rotation 旋进缓冲；`drawFrame` 又同向转了 `rotation*90`，等于转了两次，表现为倒转 180°。",
+    "- 处理：两个悬浮窗的 `drawFrame` 改为反向补偿 `canvas.rotate(-rotation * 90f)`，rotation=0 仍走不旋转分支。",
+    "- 顺带修复：`FloatWindow.setSize` 改窗口尺寸后按原锚点用新宽高重新摆位（`FloatWindowHelper.setRelativePoint` 增加带宽高的重载），否则右上锚点的预览窗从竖屏 110×190dp 变横屏 190×110dp 时保持旧 x，右边缘被撑到屏幕外。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过。真机 Redmi K70（serial dae279cb，Root 模式）：①任务 666 打开王者荣耀（虚拟屏锁 rotation 1），预览窗画面正立，窗口 `(775,228)(665x385)` 完整在屏内（修复前 `(1055,88)(665x385)`，右边缘 1720 被裁掉）；②虚拟屏悬浮窗（屏 #144）画面正立、窗口居中完整可见，关闭后虚拟屏正常释放。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。只验证了 rotation 1（横屏应用）这条路径；rotation 2（反向竖屏）与 rotation 3（反向横屏）的落点未实测。虚拟屏录制与任务截图仍输出帧的物理方向（横屏应用会侧躺），未在本轮处理。"
   }
  ]
 }

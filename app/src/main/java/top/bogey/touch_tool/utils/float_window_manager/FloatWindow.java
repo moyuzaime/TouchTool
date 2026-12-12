@@ -166,7 +166,9 @@ public class FloatWindow {
         if (helper == null) return;
         helper.params.width = Math.max(1, width);
         helper.params.height = Math.max(1, height);
-        helper.manager.updateViewLayout(helper.viewParent, helper.params);
+        // 用新尺寸重新摆位：右对齐/居中的窗口不会因为变宽被撑出屏幕（updateViewLayout 由这里统一做）
+        helper.setRelativePoint(helper.config.anchor, helper.config.gravity, helper.config.location,
+                helper.params.width, helper.params.height);
     }
 
     private static String checkTag(String tag) {

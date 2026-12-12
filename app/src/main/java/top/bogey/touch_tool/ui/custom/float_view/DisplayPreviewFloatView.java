@@ -242,7 +242,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
                 dstRect.set(left, top, left + width, top + height);
                 canvas.drawBitmap(frame, null, dstRect, null);
             } else {
-                // 帧是物理方向：按显示旋转把画面转正，横屏时预览窗与画面一致
+                // 帧是显示输出缓冲的自然方向：user-rotation 锁定后合成器按 rotation 把逻辑画面旋进缓冲，
+                // 这里要反向补偿（画布顺时针为正，rotation=1 时转 -90°），否则画面会倒转 180°
                 boolean swap = rotation == 1 || rotation == 3;
                 // 旋转画布后视图可用宽高对调；dst 仍按帧原始宽高算，否则会再对调一次变成竖条
                 float availableWidth = swap ? viewHeight : viewWidth;
@@ -254,7 +255,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
                 dstRect.set(-width / 2, -height / 2, width / 2, height / 2);
                 canvas.save();
                 canvas.translate(viewWidth / 2f, viewHeight / 2f);
-                canvas.rotate(rotation * 90f);
+                canvas.rotate(-rotation * 90f);
                 canvas.drawBitmap(frame, null, dstRect, null);
                 canvas.restore();
             }
