@@ -46,8 +46,10 @@ import top.bogey.touch_tool.service.display.DisplayCommand;
 import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.DisplayRotation;
 import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.service.display.ITaskStackCallback;
 import top.bogey.touch_tool.service.display.ShellContext;
 import top.bogey.touch_tool.service.display.TaskDumpParser;
+import top.bogey.touch_tool.service.display.TaskStackWatcher;
 import top.bogey.touch_tool.service.display.WindowTaskInfo;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
@@ -94,6 +96,12 @@ public class ShizukuService extends IShizukuService.Stub {
     private volatile int appUid = -1;
     private volatile boolean appUidResolved = false;
 
+    // 任务栈事件（H1）：注册一个 TaskStackListener，把主屏栈顶变化推回 App
+    private final Object taskStackLock = new Object();
+    private TaskStackWatcher taskStackWatcher;
+    private ITaskStackCallback taskStackCallback;
+    private String lastTaskStackKey;
+
     // Shizuku 以 Context 构造服务时传入的 App 上下文，仅用于包管理与包名伪装
     private final Context context;
 
@@ -118,6 +126,10 @@ public class ShizukuService extends IShizukuService.Stub {
 
     @Override
     public void destory() {
+        try {
+            unregisterTaskStackListener(null);
+        } catch (Throwable ignored) {
+        }
         for (ProcessShellStream stream : streams.values()) {
             stream.kill();
         }
@@ -401,6 +413,9 @@ public class ShizukuService extends IShizukuService.Stub {
     public boolean moveTaskToDisplay(int taskId, int displayId) {
         checkCaller();
         Boolean result = runOnCommandThread(() -> {
+            // 优先走官方 shell 命令：Android 17 上反射 moveTaskToDisplay 可能返回成功但实际不搬
+            CmdResult shellMoved = runCommand("cmd activity display move-stack " + taskId + " " + displayId);
+            if (shellMoved != null && shellMoved.getResult()) return true;
             Object service = activityTaskManager();
             if (service == null) return false;
             // 不同系统版本的方法名不同：moveTaskToDisplay / moveRootTaskToDisplay
@@ -465,6 +480,63 @@ public class ShizukuService extends IShizukuService.Stub {
     }
 
     @Override
+    public void registerTaskStackListener(ITaskStackCallback callback) {
+        checkCaller();
+        if (callback == null) {
+            unregisterTaskStackListener(null);
+            return;
+        }
+        synchronized (taskStackLock) {
+            taskStackCallback = callback;
+            if (taskStackWatcher == null) {
+                TaskStackWatcher watcher = new TaskStackWatcher(this::onTaskStackChanged);
+                if (TaskStackWatcher.register(watcher)) {
+                    taskStackWatcher = watcher;
+                } else {
+                    AppLog.e(TAG_DISPLAY, "TaskStackListener 注册失败，继续用无障碍/轮询兜底");
+                }
+            }
+        }
+    }
+
+    @Override
+    public void unregisterTaskStackListener(ITaskStackCallback callback) {
+        TaskStackWatcher watcher;
+        synchronized (taskStackLock) {
+            taskStackCallback = null;
+            watcher = taskStackWatcher;
+            taskStackWatcher = null;
+            lastTaskStackKey = null;
+        }
+        if (watcher != null) TaskStackWatcher.unregister(watcher);
+    }
+
+    // 任务栈变化：查询主屏栈顶（dumpsys），去重后推回 App；查询失败不回调
+    private void onTaskStackChanged() {
+        ITaskStackCallback callback;
+        synchronized (taskStackLock) {
+            callback = taskStackCallback;
+        }
+        if (callback == null) return;
+        WindowTaskInfo info = runOnCommandThread(() -> {
+            CmdResult dump = activityDump();
+            if (dump == null || !dump.getResult()) return null;
+            return TaskDumpParser.topWindowTask(dump.getOutput(), Display.DEFAULT_DISPLAY);
+        }, null);
+        if (info == null || info.packageName == null || info.packageName.isEmpty()) return;
+        String key = info.taskId + "|" + info.packageName + "|" + info.activityName;
+        synchronized (taskStackLock) {
+            if (key.equals(lastTaskStackKey)) return;
+            lastTaskStackKey = key;
+        }
+        try {
+            callback.onTaskStackChanged(Display.DEFAULT_DISPLAY, info.taskId, info.packageName, info.activityName);
+        } catch (Throwable e) {
+            AppLog.e(TAG_DISPLAY, "任务栈回调失败", e);
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         checkCaller();
         Boolean result = runOnCommandThread(() -> {
@@ -504,6 +576,49 @@ public class ShizukuService extends IShizukuService.Stub {
             return cmdResult != null && cmdResult.getResult();
         }, Boolean.FALSE);
         return Boolean.TRUE.equals(result);
+    }
+
+    // 分步触摸注入（预览悬浮窗实时拖拽用）：DOWN/MOVE/UP 各自一次 Binder 调用，MOVE 由客户端 8ms 节流。
+    // 不走命令线程，避免 dumpsys/am 占住线程时拖动事件排队。
+    private volatile long touchDownTime = 0L;
+
+    @Override
+    public boolean injectDown(int displayId, float x, float y) {
+        checkCaller();
+        long now = SystemClock.uptimeMillis();
+        touchDownTime = now;
+        return injectMotionEvent(displayId, MotionEvent.ACTION_DOWN, x, y, now, now);
+    }
+
+    @Override
+    public boolean injectMove(int displayId, float x, float y) {
+        checkCaller();
+        long downTime = touchDownTime;
+        if (downTime == 0L) return false;
+        return injectMotionEvent(displayId, MotionEvent.ACTION_MOVE, x, y, downTime, SystemClock.uptimeMillis());
+    }
+
+    @Override
+    public boolean injectUp(int displayId, float x, float y) {
+        checkCaller();
+        long downTime = touchDownTime;
+        touchDownTime = 0L;
+        if (downTime == 0L) return false;
+        return injectMotionEvent(displayId, MotionEvent.ACTION_UP, x, y, downTime, SystemClock.uptimeMillis());
+    }
+
+    private boolean injectMotionEvent(int displayId, int action, float x, float y, long downTime, long eventTime) {
+        MotionEvent event = null;
+        try {
+            event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0);
+            setEventDisplayId(event, displayId);
+            return injectInputEvent(event);
+        } catch (Throwable e) {
+            AppLog.e(TAG_DISPLAY, "分步触摸注入失败 action=" + action, e);
+            return false;
+        } finally {
+            if (event != null) event.recycle();
+        }
     }
 
     @Override

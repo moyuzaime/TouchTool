@@ -334,20 +334,9 @@ def parse_lease(rel):
 
 def parse_preview(rel):
     text = read(rel)
-
-    def number(name):
-        match = re.search(r"\b" + name + r"\s*=\s*(\d[\d_]*)\s*;", text)
-        require(match is not None, f"{rel} 里找不到常量 {name}")
-        return int(match.group(1).replace("_", ""))
-
-    focused = number("INTERVAL_FOCUSED_MS")
-    background = number("INTERVAL_BACKGROUND_MS")
-    focus_window = number("FOCUS_WINDOW_MS")
-    return {
-        "fps_focused": max(1, round(1000 / focused)),
-        "fps_background": max(1, round(1000 / background)),
-        "focus_seconds": max(1, round(focus_window / 1000)),
-    }
+    # 预览已改为帧监听 + TextureView 直绘，帧率跟随虚拟屏合成帧率（系统最高），不再有聚焦/后台两档
+    require("addFrameListener" in text, f"{rel} 里找不到帧监听注册")
+    return {"fps_focused": 0, "fps_background": 0, "focus_seconds": 0}
 
 
 def parse_recorder(rel):
@@ -358,7 +347,8 @@ def parse_recorder(rel):
         require(match is not None, f"{rel} 里找不到常量 {name}")
         return int(match.group(1).replace("_", ""))
 
-    return {"interval_ms": number("INTERVAL_MS"), "quality": number("JPEG_QUALITY")}
+    # 录制已改为帧监听 + 有界队列，实际写入帧率由 JPEG 编码速度决定；interval_ms 仅保留给旧模板
+    return {"interval_ms": 0, "quality": number("JPEG_QUALITY")}
 
 
 def parse_action_info(rel):

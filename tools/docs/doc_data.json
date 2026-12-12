@@ -937,6 +937,106 @@
    ],
    "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 debug 包：传感器卡显示「翻转方向 / 阈值 / 仅桌面与锁屏 / 传感器值」全部针脚，类型切到「翻转」时「翻转方向」正确出现、切到其它类型时隐藏；「倒立开始」「熄屏」「倒立状态」三卡不受影响",
    "device": "真机 Redmi K70（23113RKC6C / Android 17 / serial dae279cb，debug 包 `top.bogey.touch_tool.debug`）。待真机验证：摇一摇阈值设 10（低于旧的 20 门槛）能触发、光线阈值设 50 能触发；接近卡输出实测距离且默认阈值仍能触发；翻转卡输出方向掩码 1/2/4；勾选「仅桌面与锁屏」后应用内摇动不触发、桌面触发；连续触发时 `execute()` 输出的传感器值与触发事件一致（不再串值）"
+  },
+  {
+   "id": "191",
+   "title": "应用列表权限补齐厂商运行时申请与跨 ROM 兜底",
+   "points": [
+    "- 位置：`AndroidManifest.xml`、新增 `utils/permission/AppListPermissionHelper.java`、`ui/BaseActivity.java`、`utils/permission/RequiredPermissionChecker.java`、`ui/setting/PermissionCheckDialog.java`、`ui/setting/SettingView.java`、`utils/AppUtil.java`、`res/values/strings.xml`、`docs/UI组件说明.md`、`docs/ui/annotations.json` 与 `docs/ui/images/{src/,}dialog-app-list.png`。",
+    "- 权限：清单增加 `com.android.permission.GET_INSTALLED_APPS`；`QUERY_ALL_PACKAGES` 仍是 Android 11+ 的 normal 权限，安装时授予，不做运行时申请。`AppListPermissionHelper` 用 `getPermissionInfo` 探测 OEM 权限是否存在，区分 `OEM_UNDEFINED` / `OEM_DENIED` / `OEM_GRANTED`；不再只靠“列表只有自己”判断。",
+    "- 请求：`BaseActivity.launcherAppListPermission` 复用现有 `permissionLauncher`，只有 OEM 权限存在且未授予才发起申请；AOSP/EMUI 等未定义该权限、或 `QUERY_ALL_PACKAGES` 未授予时直接回调 CANCELED，由调用方跳转。MIUI/HyperOS 用 `com.lbe.security.miui` 判定，失败退回 `miui.intent.action.APP_PERM_EDITOR`；其他 ROM 没有经过验证的厂商入口，退回应用详情页。",
+    "- 检测与缓存：`RequiredPermissionChecker.isAppListEnabled` 先看 OEM 权限，DENIED 直接判缺失；未定义才走原有 `AppListAccessPolicy` 的声明级 + 可见性计数启发式。`SettingView` 的 30 秒权限缓存增加 OEM 状态签名，授权/撤销后立即失效，行状态与自检数量同步刷新。",
+    "- 交互：设置页应用列表说明弹窗在 OEM 权限存在时显示「立即授权 / 去设置 / 取消」；权限自检的 APP_LIST 行也优先走运行时申请，成功 Toast「应用列表权限已授予」。",
+    "- 范围：没有为 ColorOS/Flyme 添加未验证的厂商 intent；ColorOS/OriginOS 走同一 `GET_INSTALLED_APPS` 路径，Flyme 仍以真机验证为准；鸿蒙 HAP 识别代码不参与权限申请。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；真机 Redmi K70（HyperOS / Android 17）：设置页应用列表行显示未授予；点行→「立即授权」→ 系统弹窗「允许…获取已安装的应用信息」→「始终允许」→ 行变「已授予」并 Toast；`pm revoke` 后回桌面再回应用，行恢复未授予；权限自检显示 5 项缺 2 项，点「应用列表权限」再次弹系统框，授权后缺 1 项；「去设置」进入 `com.miui.securitycenter` 的应用权限页。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17 / serial dae279cb，debug 包 `top.bogey.touch_tool.debug`）。未覆盖：ColorOS/OriginOS、EMUI/鸿蒙、Flyme、AOSP 模拟器的运行时弹窗差异；这些 ROM 上仅保证权限不存在时不发请求、存在时走同一申请路径。"
+  },
+  {
+   "id": "192",
+   "title": "虚拟屏落地：按屏命令收紧、移动卡接管/停放、锁屏归因与回收熔断",
+   "points": [
+    "- 位置：`service/display/DisplayCommand.java`、`bean/action/app/MoveAppDisplayAction.java`、`service/TaskRunnable.java`、`service/display/TaskDumpParser.java`、`service/display/RootDisplayBinder.java`、`service/super_user/shizuku/ShizukuService.java`、`service/display/TaskStackWatcher.java`、`service/display/TaskStackBridge.java`、`service/display/ITaskStackCallback.aidl`、`service/super_user/shizuku/IShizukuService.aidl`、`service/display/IRootDisplayService.aidl`、`libs/task-stack-stub.jar`、`utils/app/MainScreenWatch.java`、`res/values/strings.xml`、`res/values/string_array.xml`、`app/src/test/.../DisplayCommandTest.java`、`app/src/test/.../TaskDumpParserTest.java`、`docs/卡片使用说明.md`、`tools/docs/display_guide_data.json`。",
+    "- 按屏命令：`screencap` 从 `DisplayCommand.ALLOWED` 移除并单独拒绝，原因写「需要 SurfaceFlinger display id，按屏命令通道暂不支持」；`screencap -d` 只认 `dumpsys SurfaceFlinger --display-id` 的 64 位 id，逻辑 displayId（含 0）实测会报 `Display Id 'N' is not valid`，虚拟屏截图继续走 ImageReader。",
+    "- 移动卡：新增「移回主屏后」单选针脚（接管（保持前台）/ 停放（恢复原应用），默认接管）；`MoveAppDisplayAction` 只对目标=主屏生效，旧任务加载时该针脚取默认值。",
+    "- 停放恢复：`TaskRunnable.moveAppToMainDisplay(boolean park)` 在搬移前用 `TaskDumpParser.topResumedComponent` 记录主屏 `topResumedActivity`，搬完释放屏后 `am start -n` 恢复原组件，并延迟 1.5 秒再补一次，覆盖拆屏触发的焦点重算；跳过被搬走包、桌面/SystemUI/设置，组件形态做正则校验。",
+    "- 移动任务：`ShizukuService` / `RootDisplayBinder` 的 `moveTaskToDisplay` 改为先执行 `cmd activity display move-stack <taskId> <displayId>`，失败再退回反射。Android 17 上反射可能返回成功但实际不搬，导致「移动应用到屏幕」空转、屏被保留。",
+    "- 时序：`moveAppToMainDisplay` 先等最多 2 秒让 `topTaskId` 出现（打开应用后任务创建有延迟），避免「打开应用」刚返回就搬屏、`topTaskId` 取到 -1 走失败分支。",
+    "- 锁屏归因：`probeRenderState` 在判定 `BLACK` 前先查 `KeyguardManager.isKeyguardLocked()`，锁屏时只写「Keyguard 覆盖虚拟屏，请解锁」，不再记 `REFUSE_SECONDARY_DISPLAY`。",
+    "- 回收熔断：`MainScreenWatch` 对「切走后自动挪回虚拟屏」计数，同一任务连续 3 次仍被抢回就停止自动挪回并提示改主屏，静默 5 分钟后重新计数；用户点「继续」清零。",
+    "- 任务栈事件：新增 `ITaskStackCallback`，Shizuku/Root 两条 AIDL 加 register/unregister；特权进程注册隐藏 `TaskStackListener`（编译期 `libs/task-stack-stub.jar` 桩，运行时系统类），主屏栈顶变化查询 `dumpsys` 后回推 App。App 侧 `TaskStackBridge` 挂到 `DisplayBootstrap`，事件转到 `MainScreenWatch.onMainPackage` 与 `SmallWindowWatch.onWindowsChanged`；注册失败时保留无障碍 + 1 秒轮询兜底。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；`DisplayCommandTest` 断言 `screencap` 被拒且原因含 `SurfaceFlinger`，`input -d` 注入不变；`TaskDumpParserTest` 新增 `topResumedComponent` 4 项断言。真机（debug 包，切到 Shizuku 通道以加载新 UserService）：移动卡新增「移回主屏后」针脚含接管/停放两项；**停放**运行后日志出现「已恢复原前台应用 top.bogey.touch_tool.debug/...MainActivity」，时钟任务留在主屏后台，虚拟屏销毁；**接管**运行后时钟成为主屏 `topResumedActivity`，虚拟屏销毁；两次均无 `touch-tool-root` 残留。锁屏实测（任务代码：手动执行→打开应用→延时 10 秒，运行屏幕=虚拟屏，等虚拟屏出现后立刻锁屏）：虚拟屏截图仍显示时钟，任务日志只有建屏/旋转/保活，没有「Keyguard 覆盖虚拟屏」也没有「拒绝副屏」——该 ROM 上锁屏不遮住这块虚拟屏，Keyguard 分支未被触发。熔断实测：同一任务 3 次「主屏打开时钟→切走」后，第 3 次自动挪回日志出现「已连续 3 次把应用挪回虚拟屏，停止自动挪回；建议改为主屏执行」。任务栈事件实测（Shizuku）：日志出现「任务栈监听已注册（Binder）」「任务栈事件已接入」；打开时钟后收到「任务栈事件 display=0 task=3613 pkg=com.android.deskclock」。隔离验证：完整关闭无障碍会走 `setEnabled(false)` → `stopAllTask` + `SuperUser.exit`，任务与显示通道一起销毁，无法只靠 TaskStack；改为临时注释 a11y 的 `MainScreenWatch.onMainPackage`（服务保持在线）后，TaskStack 事件下 pause/resume/auto 均出现，已还原。注意 `TaskStackListener` 回桌面未产生 launcher 事件，切到 QQ 才恢复，说明仍需无障碍兜底。Root 通道：root helper 注册 TaskStack、打开时钟回调正常；`touch-tool-root` 单屏建立；设置页角标在屏释放后仍显示「池内 1 / 系统 0」的瞬时不一致。`assembleRelease` 成功（约 32.3MB），`TaskStackWatcher`/`ITaskStackCallback` 保留，隐藏 API 桩未打包。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17 / serial dae279cb，debug 包 `top.bogey.touch_tool.debug`，Shizuku 模式）。已验：新针脚渲染/两项选项/选中停放回显、任务级运行屏幕=虚拟屏、park 恢复原前台、takeover 置前、移动后虚拟屏销毁；锁屏实测虚拟屏仍显示时钟（未黑屏、未误判拒绝副屏）；熔断 3 次触发已验（第 3 次日志出现停止自动挪回提示）；TaskStack 事件已用临时抑制 a11y 路径验证 pause/resume/auto；Root 通道 TaskStack 已接入并收到回调，182 单屏/生命周期基础已验、音频未验，186 角标释放后「池内 1/系统 0」瞬时不一致；`assembleRelease` 通过。"
+  },
+  {
+   "id": "193",
+   "title": "截图行填充优化：按行整块压紧替代逐像素解包",
+   "points": [
+    "- 位置：新增 `service/capture/RgbaImagePacker.java`、`service/capture/CaptureService.java`、`app/src/test/java/top/bogey/touch_tool/service/capture/RgbaImagePackerTest.java`。",
+    "- 问题：MediaProjection 截图的 ImageReader 帧在部分机型 `rowStride` 带行尾 padding，原实现逐像素解包 RGBA 再用 `setPixels` 写回，1080p 约 260 万次 Java 循环（实测约 100ms），且发生在 `CaptureBinder.getScreenShot()` 的 synchronized 路径上，并发截图全部串行排队。",
+    "- 处理：新增纯 Java `RgbaImagePacker.pack()`，按行把有效像素整块搬进复用缓冲、跳过行尾 padding，最后一次 `Bitmap.copyPixelsFromBuffer` 写满；`CaptureService` 复用 `packedFrame` 缓冲避免每帧分配，无 padding 时仍走原来的整块快路径；`pixelStride != 4` 直接失败返回 null 并记日志，避免错位花屏；末行不带 padding 或缓冲截断时补 0。",
+    "- 测试：`RgbaImagePackerTest` 覆盖无 padding、行 padding、末行无 padding、截断补 0、非法参数/目标容量不足。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；`RgbaImagePackerTest` 5 项通过。真机 Redmi K70（serial dae279cb）安装 debug 包并冷启动 `MainActivity` 正常，`AndroidRuntime` 无崩溃；MediaProjection 截图路径需录屏授权后手动验证（连续截图/OCR 无花屏、耗时较旧实现下降）。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`；已装并启动冒烟通过。截图性能/花屏需用户在设备上授权录屏后确认，本轮未触发 CaptureService 的 ImageReader 路径。"
+  },
+  {
+   "id": "194",
+   "title": "悬浮窗预览直绘与逐点触摸注入（P0-2/P0-3）",
+   "points": [
+    "- 位置：`service/display/DisplaySession.java`、`service/display/DisplayTouchMap.java`、`service/display/IDisplayService.java`、`service/display/ShizukuDisplayService.java`、`service/display/RootDisplayService.java`、`service/display/RootDisplayBinder.java`、`service/super_user/shizuku/ShizukuService.java`、`IShizukuService.aidl`、`IRootDisplayService.aidl`、`ui/custom/float_view/DisplayWindowFloatView.java`、`app/src/test/.../DisplayTouchMapTest.java`。",
+    "- 出帧：`DisplaySession` 新增 `setMaxFps/addFrameListener/removeFrameListener`；预览悬浮窗显示时收到 30fps、关闭后恢复 10fps；帧监听走双缓冲（绘制期间下一帧写另一块），回调在收帧线程执行，监听者同时计入消费者，没人看时不拷整帧。",
+    "- 渲染：`DisplayWindowFloatView` 从「ImageView 轮询 100ms 拉帧」改为「TextureView + 硬件 Canvas 直绘」：收帧线程 `lockHardwareCanvas` 把帧 blit 到 TextureView 的 Surface，主线程不再参与画面；上一帧没画完直接丢新帧，避免收帧线程排队。",
+    "- 注入：`IDisplayService`/两条 AIDL 新增 `injectDown/injectMove/injectUp`；Shizuku 通道在 shell 进程用 `InputManager.injectInputEvent` 分步注入（DOWN 记 downTime，MOVE/UP 沿用），Root 通道没有 InputManager 注入、明确返回 false 由悬浮窗回退整段 tap/stroke；`DisplayWindowFloatView` 改为 DOWN/MOVE/UP 逐点注入、MOVE 8ms 节流，DOWN/UP 失败时回退旧的 tap/stroke。",
+    "- 坐标：`DisplayTouchMap` 新增带 rotation 的重载（MIUI 横屏副屏按 90/270 换算物理坐标并夹紧边界）；悬浮窗读取 `Display.getRotation()` 后传入。",
+    "- 测试：`DisplayTouchMapTest` 新增 90/270 中心、180、非法 rotation 与边界夹紧用例。",
+    "- 任务预览（`DisplayPreviewFloatView`）本轮尝试同样接入帧监听，但预览窗 110×190dp 小窗上的 TextureView 出现显示尺寸异常（画面只占窗口局部），已回退为原 ImageView 轮询；`DisplaySession.addFrameListener` 与 `TaskRunnable.addFrameListener/setPreviewMaxFps` 基础设施保留，待预览窗布局单独调整后再接入。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过；`DisplayTouchMapTest` 4 项通过。真机 Redmi K70（serial dae279cb，Root 通道）：①窗口化悬浮窗（A6 启动器，屏 #119）出画面、静止两帧一致、点击后约 135 万像素变化；②任务运行在虚拟屏（屏 #130，1440×3200）时打开窗口化悬浮窗（王者荣耀）：TIMI 启动画面正常显示，点击画面进入更新公告页，点击公告「更新」按钮画面变化（窗口坐标→屏坐标映射正确）；关闭悬浮窗后设置页正常。任务预览（运行屏幕=虚拟屏 + 预览开）能弹出预览窗；`dumpsys window` 确认窗口记录为 `(1055,88)(385x665)`（尺寸正常），但窗口内画面只显示右侧局部——原因在横屏游戏下 ImageReader 帧内容/旋转变换，不是预览窗布局或 TextureView；回退原 ImageView 轮询后同样显示该局部，出帧旋转问题留待专项处理。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`，当前为 Root 模式。Shizuku 通道的分步注入（injectDown/Move/Up）代码已接入但本轮未切换到 Shizuku 验证；横屏虚拟屏（3200×1440）的 rotation 补偿未在悬浮窗触摸路径复核（本轮窗口化验证用的是竖屏 1440×3200；任务首次运行时曾出现横屏 3200×1440，但未在该状态打开窗口化悬浮窗）。"
+  },
+  {
+   "id": "195",
+   "title": "虚拟屏方向锁定不再改动尺寸（修复帧只剩局部内容）",
+   "points": [
+    "- 位置：`service/display/DisplaySession.java`、`service/display/DisplayFlags.java`、`app/src/test/java/top/bogey/touch_tool/service/display/DisplayFlagsTest.java`。",
+    "- 问题：`applyRotationLock` 在 `user-rotation lock` 后调 `syncGeometry(true)`，把虚拟屏 surface resize 成对调尺寸（1440×3200 → 3200×1440）；横屏应用（王者荣耀）在横屏帧中只占右侧局部，预览/录制/截图帧内容不完整。",
+    "- 处理：方向锁定只下发 `user-rotation`，不再 resize；`syncGeometry` 不再按 `rotationLock` 对调宽高；默认 flags 去掉 `ROTATES_WITH_CONTENT`，虚拟屏保持建屏尺寸（跟随主屏 1440×3200），应用横屏时由 user-rotation 旋转显示。",
+    "- 验证：录制帧从 3200×1440（内容右侧局部）变为 1440×3200（TIMI 画面完整）；预览窗显示完整画面；`DisplayFlagsTest` 7 项通过。",
+    "- 遗留：ImageReader 帧仍是物理方向（未旋转），横屏应用的识别/注入坐标是否需要按 `Display.getRotation()` 补偿，需要专项验证。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（`DisplayFlagsTest` 7 项、`DisplayTouchMapTest` 4 项）。真机 Redmi K70（serial dae279cb，Root 模式）：任务 666（打开王者荣耀）运行在虚拟屏 #135，录制帧由修复前的 3200×1440（TIMI 画面只占右侧局部）变为 1440×3200（TIMI 画面完整）；任务预览窗同步显示完整画面。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。虚拟屏 #135 的 `mBaseDisplayInfo` 为 1440×3200/rotation 0，`mOverrideDisplayInfo` 为 3200×1440/rotation 1（user-rotation 锁定 90°）。横屏应用在帧坐标与逻辑坐标之间的识别/注入一致性未验证。"
+  },
+  {
+   "id": "196",
+   "title": "虚拟屏预览/录制/出帧跟随系统最高帧率",
+   "points": [
+    "- 位置：`service/display/DisplaySession.java`、`service/display/DisplayRecorder.java`、`service/TaskRunnable.java`、`ui/custom/float_view/DisplayWindowFloatView.java`、`ui/custom/float_view/DisplayPreviewFloatView.java`、`res/values/strings.xml`。",
+    "- 出帧：`DisplaySession.maxFps` 默认改为 0（跟随系统），新增 `effectiveMaxFps()` 读虚拟屏刷新率（取不到退回主屏/60）；收帧节流按该值执行。",
+    "- 预览：`DisplayPreviewFloatView` 从 ImageView 轮询改为帧监听 + TextureView 硬件 Canvas 直绘（收帧线程绘制、主线程不参与），统一 `setMaxFps(0)`。",
+    "- 窗口化：`DisplayWindowFloatView` 不再固定 30fps，跟随系统最高；关闭后恢复 0。",
+    "- 录制：`DisplayRecorder` 从 500ms 轮询改为帧监听 + 有界队列（容量 4，队列满丢最旧一帧），JPEG 编码在录制线程，取帧跟随最高帧率。",
+    "- 截图：任务截图走 `latestFrameBitmap`/共享帧，随收帧上限提高到系统最高。",
+    "- 文案：设置页预览描述从「约 2fps」改为「系统最高帧率（受虚拟屏合成帧率限制）」。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过。真机 Redmi K70（serial dae279cb，Root 模式）：窗口化悬浮窗（A6 启动器，屏 #136）画面完整，间隔 400ms 两帧截图窗口区域约 180 万像素变化（帧监听直绘持续驱动）；关闭后无残留虚拟屏。预览窗/录制的最高帧率需任务运行在虚拟屏（任务 666 的延时卡在打开应用之前，本轮未现场回归）。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。虚拟屏帧率上限取 `Display.getRefreshRate()`（虚拟屏 60Hz）；录制受 JPEG 编码速度限制，队列满时丢最旧帧。"
+  },
+  {
+   "id": "197",
+   "title": "倒立开始卡放宽触发门槛",
+   "points": [
+    "- 位置：`utils/sensor/InvertDetector.java`、`service/MonitorService.java`、`res/values/string_array.xml`、`app/src/test/java/top/bogey/touch_tool/utils/sensor/InvertDetectorTest.java`、`docs/卡片使用说明.md`。",
+    "- 角度档整体放宽 10°：`InvertDetector.ANGLE_DEGREES` 由 20°/30°/45° 改为 30°/40°/55°，`invert_angle` 文案与注释同步；「倒立开始」「倒立状态」两卡共用该数组，档位下标与默认档（适中）不变，存量任务无需迁移。",
+    "- 持续时长：`MonitorService.INVERT_BASE_DWELL` 由 400 毫秒改为 200 毫秒，落在倒立带内连续 200 毫秒即触发。",
+    "- 判定结构不变：释放角仍比触发角大 15°、亮屏快判仍是 400 毫秒窗口内连续 2 帧、10 秒内触发 3 次熔断暂停 30 秒、来电响铃不判定，「仅桌面与锁屏」与「亮屏时立即复判」的默认值与语义不变。",
+    "- 老任务兼容：`PinSingleSelect` 的选项随针脚一起序列化，老任务里存的是旧档位文案；两张卡在 `(JsonObject)` 构造器里按原下标把选项刷成当前 `R.array.invert_angle`，档位不变、文案不再停留在旧值。",
+    "- 单测：`InvertDetectorTest` 增加 39°/41°/56° 夹具，覆盖「39° 在默认档触发、在严格档不触发」「41° 只在宽松档触发」「56° 三档都不触发」。"
+   ],
+   "verify": "`gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 通过（`InvertDetectorTest` 9 项）。真机 Redmi K70（serial dae279cb）安装 debug 包后打开任务 22：老任务的「倒立开始」卡由存档里的旧文案「严格（20°）」刷新为「严格（30°）」（档位不变），下拉列出 严格（30°）/适中（40°）/宽松（55°），卡片其余针脚与默认值不变。",
+   "device": "真机 Redmi K70（23113RKC6C / Android 17，serial dae279cb）debug 包 `top.bogey.touch_tool.debug`。真实姿态的触发时序未在本轮验证（无法物理翻转设备）：需要手持倒立确认「倒立开始 → 熄屏」比升级前更早触发、30°/40°/55° 三档的落点差异，以及口袋内倒置的误触频率。"
   }
  ]
 }

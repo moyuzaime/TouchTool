@@ -119,6 +119,28 @@ public final class ShizukuDisplayService implements IDisplayService {
     }
 
     @Override
+    public void registerTaskStackListener(ITaskStackCallback callback) {
+        IShizukuService service = service();
+        if (service == null) return;
+        try {
+            service.registerTaskStackListener(callback);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "registerTaskStackListener 调用失败", e);
+        }
+    }
+
+    @Override
+    public void unregisterTaskStackListener(ITaskStackCallback callback) {
+        IShizukuService service = service();
+        if (service == null) return;
+        try {
+            service.unregisterTaskStackListener(callback);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "unregisterTaskStackListener 调用失败", e);
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IShizukuService service = service();
         if (service == null) return false;
@@ -150,6 +172,42 @@ public final class ShizukuDisplayService implements IDisplayService {
             return service.injectStroke(displayId, xs, ys, times);
         } catch (Throwable e) {
             AppLog.e(TAG, "injectStroke 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectDown(int displayId, float x, float y) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectDown(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectDown 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectMove(int displayId, float x, float y) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectMove(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectMove 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectUp(int displayId, float x, float y) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectUp(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectUp 调用失败", e);
             return false;
         }
     }

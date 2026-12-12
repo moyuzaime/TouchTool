@@ -158,6 +158,8 @@ dependencies {
     implementation(libs.zxinglite)
     implementation(libs.tinypinyin)
     implementation(libs.hiddenapibypass)
+    // 编译期隐藏 API 桩（不打包）：android.app.TaskStackListener，运行时由系统提供
+    compileOnly(files("libs/task-stack-stub.jar"))
 
     implementation(libs.litert)
 

@@ -19,7 +19,7 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 
 /**
- * 必要权限自检：无障碍服务、通知、悬浮窗、所有文件访问四项。
+ * 必要权限自检：无障碍服务、通知、悬浮窗、所有文件访问、应用列表五项。
  * 只检测必要权限，不处理定位/蓝牙/精确定时等非必要权限；只做检测与返回，不弹窗、不跳转。
  */
 public class RequiredPermissionChecker {
@@ -74,18 +74,25 @@ public class RequiredPermissionChecker {
         return AppUtil.hasAllFilesAccess();
     }
 
-    // 应用列表权限：Android 11+ 的包可见性。声明级 + 可见性启发式，
-    // 厂商隐私开关（MIUI/HyperOS 的「获取应用列表」）没有公开 API，检测失败按可用处理，避免误报
+    // 应用列表权限：Android 11+ 包可见性 + 国内 ROM 的“获取应用列表”运行时权限。
+    // 厂商权限存在但未授予时直接判缺失；不存在时退回“声明级 + 可见性启发式”，避免 AOSP 误报。
     public static boolean isAppListEnabled(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true;
         try {
-            boolean declared = context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES)
-                    == PackageManager.PERMISSION_GRANTED;
+            int oemState = AppListPermissionHelper.getOemPermissionState(context);
+            if (oemState == AppListPermissionHelper.OEM_DENIED) {
+                AppLog.d(LOG_TAG, "应用列表检测：厂商 GET_INSTALLED_APPS 未授予");
+                return false;
+            }
+
+            boolean declared = AppListPermissionHelper.hasQueryAllPackages(context);
             int installed = countThirdPartyApps(context, false);
             int launchers = countThirdPartyApps(context, true);
             boolean available = AppListAccessPolicy.isAvailable(declared, installed, launchers);
             AppLog.d(LOG_TAG, "应用列表检测：declared=" + declared
-                    + " 第三方=" + installed + " 启动器=" + launchers + " → " + available);
+                    + " oem=" + oemState
+                    + " 第三方=" + installed
+                    + " 启动器=" + launchers + " → " + available);
             return available;
         } catch (Exception e) {
             AppLog.e(LOG_TAG, "检测应用列表状态失败", e);

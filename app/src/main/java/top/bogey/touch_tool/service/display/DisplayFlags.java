@@ -43,7 +43,9 @@ public final class DisplayFlags {
 
     // 按系统版本、是否可信、flags 预设与释放策略拼装 flags（建屏时定死，运行中改不了）
     public static int of(int sdk, boolean trusted, int preset, boolean destroyContent) {
-        int flags = PUBLIC | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | ROTATES_WITH_CONTENT;
+        // 固定方向：不带 ROTATES_WITH_CONTENT，虚拟屏保持建屏尺寸（跟随主屏），
+        // 应用请求横屏时由系统在屏内旋转窗口，避免虚拟屏被转成横屏后 ImageReader 帧只剩局部内容
+        int flags = PUBLIC | OWN_CONTENT_ONLY | SUPPORTS_TOUCH;
         if (destroyContent) flags |= DESTROY_CONTENT_ON_REMOVAL;
         if (sdk >= 33) {
             flags |= TOUCH_FEEDBACK_DISABLED;

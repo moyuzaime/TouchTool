@@ -7,8 +7,10 @@ package top.bogey.touch_tool.utils.sensor;
  */
 public class InvertDetector {
     public final static float GRAVITY_EARTH = 9.80665f;
-    // 角度档：下标与 R.array.invert_angle 逐位对应（0=严格 20°、1=适中 30°、2=宽松 45°）
-    public final static int[] ANGLE_DEGREES = {20, 30, 45};
+    // 角度档：下标与 R.array.invert_angle 逐位对应（0=严格 30°、1=适中 40°、2=宽松 55°）
+    // 三档都取较宽的值：手持倒立时手机平面通常相对重力方向再倾斜 20°~40°，
+    // 窄带会要求「摆得正」才触发；宽带的代价由释放滞回与熔断兜住
+    public final static int[] ANGLE_DEGREES = {30, 40, 55};
     public final static int DEFAULT_ANGLE_INDEX = 1;
     // 重力模长窗口：甩动、自由落体、碰撞瞬态的数据不可信，直接丢弃
     private final static float MIN_MAG = GRAVITY_EARTH * 0.75f;

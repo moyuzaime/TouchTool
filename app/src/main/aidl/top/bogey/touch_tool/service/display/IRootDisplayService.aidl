@@ -3,6 +3,7 @@ package top.bogey.touch_tool.service.display;
 import android.view.Surface;
 
 import top.bogey.touch_tool.service.display.WindowTaskInfo;
+import top.bogey.touch_tool.service.display.ITaskStackCallback;
 
 // Root 模式常驻显示服务：由 su 拉起的 app_process 进程实现，App 通过广播拿到 Binder
 interface IRootDisplayService {
@@ -47,4 +48,13 @@ interface IRootDisplayService {
 
     // 指定屏顶部可见任务的窗口信息（P0）：小窗（freeform）检测用，取不到返回 null
     WindowTaskInfo topWindowTask(int displayId);
+
+    // 任务栈变化回调（H1）：特权进程注册 TaskStackListener，变化时把主屏顶部任务推回 App
+    void registerTaskStackListener(ITaskStackCallback callback);
+    void unregisterTaskStackListener(ITaskStackCallback callback);
+
+    // 分步触摸注入（预览悬浮窗实时拖拽用）；Root 通道没有 InputManager 注入，返回 false 由客户端回退 tap/stroke
+    boolean injectDown(int displayId, float x, float y);
+    boolean injectMove(int displayId, float x, float y);
+    boolean injectUp(int displayId, float x, float y);
 }

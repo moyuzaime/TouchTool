@@ -10,14 +10,17 @@ import org.junit.Test;
 // 按屏命令（E3）：白名单、参数注入与命令注入防护
 public class DisplayCommandTest {
     @Test
-    public void inputAndScreencapGetDisplayFlag() {
+    public void inputGetsDisplayFlagAndScreencapRejected() {
         DisplayCommand.Result tap = DisplayCommand.build(3, "input tap 100 200");
         assertTrue(tap.allowed);
         assertEquals("input -d 3 tap 100 200", tap.command);
 
+        // screencap 的 -d 是 SurfaceFlinger 物理 display id，不是逻辑 displayId：
+        // 直接注入会报 "Display Id '3' is not valid"，所以按屏命令通道不放行。
         DisplayCommand.Result capture = DisplayCommand.build(3, "screencap -p /sdcard/a.png");
-        assertTrue(capture.allowed);
-        assertEquals("screencap -d 3 -p /sdcard/a.png", capture.command);
+        assertFalse(capture.allowed);
+        assertNull(capture.command);
+        assertTrue(capture.reason.contains("SurfaceFlinger"));
     }
 
     @Test

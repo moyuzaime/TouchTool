@@ -159,6 +159,16 @@ public class FloatWindow {
         }
     }
 
+    // 运行时改窗口尺寸（横竖屏切换时让窗口跟随画面方向）
+    public static void setSize(String tag, int width, int height) {
+        tag = checkTag(tag);
+        FloatWindowHelper helper = getHelper(tag);
+        if (helper == null) return;
+        helper.params.width = Math.max(1, width);
+        helper.params.height = Math.max(1, height);
+        helper.manager.updateViewLayout(helper.viewParent, helper.params);
+    }
+
     private static String checkTag(String tag) {
         if (tag == null) {
             return DEFAULT_TAG;

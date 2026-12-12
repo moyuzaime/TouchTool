@@ -98,11 +98,27 @@ public class PermissionCheckDialog {
                 case NOTIFICATION -> openNotification(activity);
                 case OVERLAY -> openOverlay(activity);
                 case ALL_FILES -> AppUtil.requestAllFilesAccess(activity);
-                case APP_LIST -> AppUtil.gotoAppListPermission(activity);
+                case APP_LIST -> openAppListPermission(activity);
             }
         } catch (Exception e) {
             AppLog.e(RequiredPermissionChecker.LOG_TAG, "跳转授权页失败：" + type, e);
             AppUtil.gotoAppDetailView(activity);
+        }
+    }
+
+    // 应用列表权限：国内 ROM 若定义了 GET_INSTALLED_APPS，优先弹系统运行时授权框；
+    // AOSP/EMUI 等没有该权限，或用户拒绝时，退回厂商权限页/应用详情页。
+    private static void openAppListPermission(Activity activity) {
+        if (activity instanceof BaseActivity baseActivity) {
+            baseActivity.launcherAppListPermission((code, data) -> {
+                if (code == Activity.RESULT_OK) {
+                    Toast.makeText(activity, R.string.app_list_permission_granted, Toast.LENGTH_SHORT).show();
+                } else {
+                    AppUtil.gotoAppListPermission(activity);
+                }
+            });
+        } else {
+            AppUtil.gotoAppListPermission(activity);
         }
     }
 

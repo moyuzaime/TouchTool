@@ -11,20 +11,24 @@ import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.AppLog;
 
-// 任务录制（C4）：低成本 JPEG 序列 + 时间戳清单，与任务日志对齐时间轴；默认关闭，录制目录在应用缓存。
-// 使用 ImageReader 帧（不抢 Surface），所以可以和预览同时开；窗口化模式（A6）下不录制。
+// 任务录制（C4）：低成本 JPEG 序列 + 时间戳清单，与任务日志对齐时间轴；默认关闭，录制目录在应用外部缓存。
+// 取帧走 DisplaySession 的帧监听（系统最高帧率），有界队列吸收编码跟不上产生的积压，队列满时丢最旧一帧。
 public final class DisplayRecorder {
     private static final String TAG = "虚拟屏";
-    private static final long INTERVAL_MS = 500;
+    // 队列容量：编码 3200×1440 的 JPEG 一帧约 20~40ms，4 帧足够吸收短时抖动
+    private static final int QUEUE_CAPACITY = 4;
     private static final int JPEG_QUALITY = 80;
 
     private final TaskRunnable runnable;
-    private final Object consumerToken = new Object();
+    private final LinkedBlockingQueue<Bitmap> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
+    private final DisplaySession.FrameListener frameListener = this::onFrame;
     private volatile boolean running;
     private Thread thread;
     private File directory;
@@ -57,8 +61,9 @@ public final class DisplayRecorder {
                 return;
             }
             timeline = new FileWriter(new File(directory, "timeline.jsonl"), true);
-            // 录制是帧消费者：持有期间才拷贝整帧（C1）
-            runnable.addFrameConsumer(consumerToken);
+            // 录制是帧消费者：帧监听按系统最高帧率收帧，编码在录制线程做
+            runnable.addFrameListener(frameListener);
+            runnable.setMaxFps(0);
             running = true;
             thread = new Thread(this::loop, "display-recorder");
             thread.setDaemon(true);
@@ -70,39 +75,48 @@ public final class DisplayRecorder {
         }
     }
 
+    // 收帧线程回调：只拷贝一帧入队，编码/写盘放到录制线程，避免堵住 ImageReader 的收帧
+    private void onFrame(Bitmap frame, int version) {
+        if (!running || frame == null || frame.isRecycled()) return;
+        Bitmap copy = frame.copy(Bitmap.Config.ARGB_8888, false);
+        if (copy == null) return;
+        if (!queue.offer(copy)) {
+            Bitmap old = queue.poll();
+            if (old != null && !old.isRecycled()) old.recycle();
+            queue.offer(copy);
+        }
+    }
+
     private void loop() {
-        long startedAt = System.currentTimeMillis();
         int index = 0;
         while (running) {
-            long frameTime = System.currentTimeMillis();
+            Bitmap bitmap;
             try {
-                Bitmap bitmap = runnable.getPreviewFrame();
-                if (bitmap != null && !bitmap.isRecycled()) {
-                    File file = new File(directory, String.format(Locale.ROOT, "frame_%05d.jpg", index));
-                    try (FileOutputStream output = new FileOutputStream(file)) {
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output);
-                    } finally {
-                        bitmap.recycle();
-                    }
-                    if (timeline != null) {
-                        JSONObject object = new JSONObject();
-                        object.put("frame", file.getName());
-                        object.put("wallTime", frameTime);
-                        object.put("offsetMs", frameTime - startedAt);
-                        object.put("displayId", runnable.getDisplayId());
-                        timeline.write(object.toString());
-                        timeline.write('\n');
-                        timeline.flush();
-                    }
-                    index++;
-                }
-            } catch (Throwable e) {
-                AppLog.e(TAG, "录制帧失败", e);
-            }
-            try {
-                Thread.sleep(INTERVAL_MS);
+                bitmap = queue.poll(500, TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
                 return;
+            }
+            if (bitmap == null) continue;
+            long frameTime = System.currentTimeMillis();
+            try {
+                File file = new File(directory, String.format(Locale.ROOT, "frame_%05d.jpg", index));
+                try (FileOutputStream output = new FileOutputStream(file)) {
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output);
+                }
+                if (timeline != null) {
+                    JSONObject object = new JSONObject();
+                    object.put("frame", file.getName());
+                    object.put("wallTime", frameTime);
+                    object.put("displayId", runnable.getDisplayId());
+                    timeline.write(object.toString());
+                    timeline.write('\n');
+                    timeline.flush();
+                }
+                index++;
+            } catch (Throwable e) {
+                AppLog.e(TAG, "录制帧失败", e);
+            } finally {
+                if (!bitmap.isRecycled()) bitmap.recycle();
             }
         }
     }
@@ -112,7 +126,12 @@ public final class DisplayRecorder {
         Thread current = thread;
         thread = null;
         if (current != null) current.interrupt();
-        runnable.removeFrameConsumer(consumerToken);
+        runnable.removeFrameListener(frameListener);
+        runnable.setMaxFps(0);
+        Bitmap leftover;
+        while ((leftover = queue.poll()) != null) {
+            if (!leftover.isRecycled()) leftover.recycle();
+        }
         if (timeline != null) {
             try {
                 timeline.close();

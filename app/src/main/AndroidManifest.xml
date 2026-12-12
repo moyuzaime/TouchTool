@@ -55,6 +55,10 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
 
+    <!-- 国内 ROM 在 QUERY_ALL_PACKAGES 之上增加的“获取应用列表”运行时权限；
+         AOSP/EMUI 等未定义该权限的机型会由 getPermissionInfo 探测后跳过申请 -->
+    <uses-permission android:name="com.android.permission.GET_INSTALLED_APPS" />
+
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- 语音识别卡（C5） -->

@@ -283,6 +283,12 @@
         <item>虚拟屏</item>
     </string-array>
 
+    <!-- 移回主屏后的处理：0 接管（保持前台）/ 1 停放（恢复原应用） -->
+    <string-array name="display_move_mode">
+        <item>接管（保持前台）</item>
+        <item>停放（恢复原应用）</item>
+    </string-array>
+
     <!-- 手势节奏：0 = 自然（随机化），1 = 瞬时（回放/测试） -->
     <string-array name="gesture_pacing">
         <item>自然</item>
@@ -790,11 +796,11 @@
         <item>英文（en-US）</item>
     </string-array>
 
-    <!-- 倒立角度档位：与 InvertDetector.ANGLE_DEGREES 的下标逐位对应（0=严格 20°、1=适中 30°、2=宽松 45°） -->
+    <!-- 倒立角度档位：与 InvertDetector.ANGLE_DEGREES 的下标逐位对应（0=严格 30°、1=适中 40°、2=宽松 55°） -->
     <string-array name="invert_angle">
-        <item>严格（20°）</item>
-        <item>适中（30°）</item>
-        <item>宽松（45°）</item>
+        <item>严格（30°）</item>
+        <item>适中（40°）</item>
+        <item>宽松（55°）</item>
     </string-array>
 
     <!-- 熄屏模式：与 ScreenOffAction 的模式下标对应（0=自动、1=只熄屏、2=强制锁屏） -->

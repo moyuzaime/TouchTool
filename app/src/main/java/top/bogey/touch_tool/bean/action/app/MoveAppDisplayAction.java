@@ -17,29 +17,38 @@ import top.bogey.touch_tool.service.TaskRunnable;
 public class MoveAppDisplayAction extends ExecuteAction {
     private final transient Pin targetPin = new Pin(
             new PinSingleSelect(R.array.display_move_target), R.string.move_app_display_action_target);
+    // 放在 appPin 之后、elsePin 之前：旧任务没有该针脚时按默认值补，
+    // target/app 的已有值仍按类匹配恢复，不会因为新增单选针脚被抢走。
+    private final transient Pin modePin = new Pin(
+            new PinSingleSelect(R.array.display_move_mode), R.string.move_app_display_action_mode);
     private final transient Pin appPin = new Pin(new PinApplication(PinSubType.SINGLE_APP),
             R.string.move_app_display_action_app, false, false, true);
     private final transient Pin elsePin = new Pin(new PinExecute(), R.string.node_touch_action_else, true);
 
     public MoveAppDisplayAction() {
         super(ActionType.MOVE_APP_DISPLAY);
-        addPins(targetPin, appPin, elsePin);
+        addPins(targetPin, appPin, modePin, elsePin);
     }
 
     public MoveAppDisplayAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(targetPin, appPin, elsePin);
+        reAddPins(targetPin, appPin, modePin, elsePin);
     }
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         PinSingleSelect target = getPinValue(runnable, targetPin);
+        PinSingleSelect mode = getPinValue(runnable, modePin);
         PinApplication app = getPinValue(runnable, appPin);
         String packageName = app == null ? null : app.getPackageName();
         boolean moved;
         if (target.getIndex() == 0) {
-            moved = runnable.moveAppToMainDisplay();
-            runnable.addLog(moved ? "已把应用移到主屏" : "移到主屏失败：当前通道不支持或没有目标任务");
+            // 0 接管（保持前台）/ 1 停放（恢复原应用）
+            boolean park = mode != null && mode.getIndex() == 1;
+            moved = runnable.moveAppToMainDisplay(park);
+            runnable.addLog(moved
+                    ? (park ? "已把应用停放到主屏" : "已把应用移到主屏")
+                    : "移到主屏失败：当前通道不支持或没有目标任务");
         } else {
             moved = runnable.moveAppToVirtualDisplay(packageName);
             runnable.addLog(moved ? "已把应用移到虚拟屏" : "移到虚拟屏失败，检查特权通道与目标应用");

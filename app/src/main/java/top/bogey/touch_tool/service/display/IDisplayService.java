@@ -69,12 +69,33 @@ public interface IDisplayService {
         return null;
     }
 
+    // 任务栈变化回调（H1）：不支持事件通道的实现保持空实现，App 仍走无障碍/轮询兜底
+    default void registerTaskStackListener(ITaskStackCallback callback) {
+    }
+
+    default void unregisterTaskStackListener(ITaskStackCallback callback) {
+    }
+
     boolean injectTap(int displayId, int x, int y);
 
     boolean injectKey(int displayId, int keyCode);
 
     // 一笔有节奏的滑动：xs/ys 为轨迹点，times 为相对起点的时间（毫秒）
     boolean injectStroke(int displayId, int[] xs, int[] ys, long[] times);
+
+    // 分步触摸注入（预览悬浮窗实时拖拽用）：DOWN/MOVE/UP 按序调用，MOVE 由客户端节流。
+    // 通道不支持或注入失败返回 false，客户端在 UP 时回退 injectTap/injectStroke。
+    default boolean injectDown(int displayId, float x, float y) {
+        return false;
+    }
+
+    default boolean injectMove(int displayId, float x, float y) {
+        return false;
+    }
+
+    default boolean injectUp(int displayId, float x, float y) {
+        return false;
+    }
 
     // 剪贴板通道：shell/root 身份设置与读回；不支持时返回 false/空串
     boolean setClipboardText(String text);

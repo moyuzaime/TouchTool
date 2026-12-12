@@ -50,6 +50,15 @@ public class TaskDumpParserTest {
         assertNull(TaskDumpParser.topVisiblePackage("Display #0 (activities from top to bottom):\n", 0));
     }
 
+    @Test
+    public void findsTopResumedComponent() {
+        assertEquals("top.bogey.touch_tool.debug/top.bogey.touch_tool.ui.MainActivity",
+                TaskDumpParser.topResumedComponent(DUMP, 0));
+        assertNull(TaskDumpParser.topResumedComponent(DUMP, 2));
+        assertNull(TaskDumpParser.topResumedComponent(DUMP, 5));
+        assertNull(TaskDumpParser.topResumedComponent(null, 0));
+    }
+
     // D2 切屏：按包名找主屏任务 id，优先可见任务
     @Test
     public void findsTaskIdOfPackage() {

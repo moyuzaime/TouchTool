@@ -50,6 +50,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
+import top.bogey.touch_tool.utils.permission.AppListPermissionHelper;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -173,17 +175,14 @@ public class AppUtil {
         }
     }
 
-    // 应用列表权限没有 AOSP 统一页面：优先厂商权限页（MIUI/HyperOS 的「获取应用列表」在这里），
-    // 其它机型退回应用详情页
+    // 应用列表权限没有 AOSP 统一页面：MIUI/HyperOS 有「获取应用列表」权限页（APP_PERM_EDITOR），
+    // 其它机型没有经过验证的厂商入口，统一退回应用详情页，避免硬编码未知组件。
     public static void gotoAppListPermission(Activity activity) {
-        try {
-            Intent intent = new Intent("miui.intent.action.APP_PERM_EDITOR");
-            intent.putExtra("extra_pkgname", activity.getPackageName());
-            activity.startActivity(intent);
+        if (AppListPermissionHelper.isMiui(activity)
+                && AppListPermissionHelper.openMiuiPermissionEditor(activity)) {
             return;
-        } catch (Exception e) {
-            AppLog.d("应用列表权限", "打开厂商权限管理页失败：" + e.getMessage());
         }
+        AppLog.d("应用列表权限", "非 MIUI 或厂商权限页不可用，退回应用详情页");
         gotoAppDetailView(activity);
     }
 

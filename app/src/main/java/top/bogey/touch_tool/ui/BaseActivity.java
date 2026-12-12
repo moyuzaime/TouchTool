@@ -33,6 +33,7 @@ import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.ActivityResultCallback;
+import top.bogey.touch_tool.utils.permission.AppListPermissionHelper;
 
 public class BaseActivity extends AppCompatActivity {
     static {
@@ -175,6 +176,46 @@ public class BaseActivity extends AppCompatActivity {
             }
         } else {
             if (callback != null) callback.onResult(Activity.RESULT_OK, null);
+        }
+    }
+
+    /**
+     * 应用列表权限：仅国内 ROM 定义的 com.android.permission.GET_INSTALLED_APPS 可运行时申请。
+     * AOSP/EMUI 等没有该权限时返回 CANCELED，由调用方跳厂商权限页或应用详情页。
+     */
+    public void launcherAppListPermission(ActivityResultCallback callback) {
+        if (permissionLauncher == null) {
+            if (callback != null) callback.onResult(Activity.RESULT_CANCELED, null);
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (callback != null) callback.onResult(Activity.RESULT_OK, null);
+            return;
+        }
+        if (!AppListPermissionHelper.hasQueryAllPackages(this)) {
+            AppLog.d("应用列表权限", "QUERY_ALL_PACKAGES 未授予，跳过厂商权限申请");
+            if (callback != null) callback.onResult(Activity.RESULT_CANCELED, null);
+            return;
+        }
+
+        int state = AppListPermissionHelper.getOemPermissionState(this);
+        if (state == AppListPermissionHelper.OEM_GRANTED) {
+            if (callback != null) callback.onResult(Activity.RESULT_OK, null);
+            return;
+        }
+        if (state == AppListPermissionHelper.OEM_UNDEFINED) {
+            AppLog.d("应用列表权限", "当前 ROM 未定义 GET_INSTALLED_APPS，跳过运行时申请");
+            if (callback != null) callback.onResult(Activity.RESULT_CANCELED, null);
+            return;
+        }
+
+        resultCallback = callback;
+        try {
+            permissionLauncher.launch(AppListPermissionHelper.PERMISSION_GET_INSTALLED_APPS);
+        } catch (Exception e) {
+            AppLog.e("应用列表权限", "发起厂商权限申请失败", e);
+            resultCallback = null;
+            if (callback != null) callback.onResult(Activity.RESULT_CANCELED, null);
         }
     }
 

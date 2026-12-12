@@ -70,7 +70,8 @@ public class MonitorService extends Service {
     // 倒立判定：亮屏快判抢在用户操作前判一次，持续监听按基础去抖确认
     private final static long INVERT_QUICK_WINDOW = 400;
     private final static int INVERT_QUICK_HITS = 2;
-    private final static long INVERT_BASE_DWELL = 400;
+    // 持续监听的确认时长：只要 200 毫秒内一直在倒立带内就触发，不要求长时间保持姿势
+    private final static long INVERT_BASE_DWELL = 200;
     // 姿态状态更新间隔：供「倒立条件」针脚实时求值，纯赋值不触发任务
     private final static long INVERT_STATE_INTERVAL = 100;
     // 熔断：窗口内触发次数达到阈值就暂停，避免异常循环反复息屏

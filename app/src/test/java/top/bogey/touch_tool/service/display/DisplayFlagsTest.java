@@ -9,14 +9,13 @@ public class DisplayFlagsTest {
     private static final int BASE = DisplayFlags.PUBLIC
             | DisplayFlags.OWN_CONTENT_ONLY
             | DisplayFlags.SUPPORTS_TOUCH
-            | DisplayFlags.ROTATES_WITH_CONTENT
             | DisplayFlags.DESTROY_CONTENT_ON_REMOVAL;
 
     @Test
     public void baseFlagsForOldSystem() {
         assertEquals(BASE, DisplayFlags.of(30, true));
         assertEquals(BASE, DisplayFlags.of(30, false));
-        assertEquals(457, BASE);
+        assertEquals(329, BASE);
     }
 
     @Test

@@ -36,6 +36,14 @@ public final class MainScreenWatch {
     // 刚搬移完成的任务：主屏残留焦点事件可能再触发一次暂停，短期内忽略
     private static final Map<TaskRunnable, Long> MOVED_AT = new WeakHashMap<>();
     private static final long RE_PAUSE_GUARD_MS = 1500;
+    // 自动挪回熔断（参考 vdisplay 的 reclaim >=3 次就停止）：同一任务连续挪回仍被抢回时，
+    // 不再和 App 打架，改为提示用户主屏执行。静默 5 分钟后重新计数。
+    private static final Object RECLAIM_LOCK = new Object();
+    private static final Map<TaskRunnable, Integer> RECLAIM_COUNTS = new WeakHashMap<>();
+    private static final Map<TaskRunnable, Long> RECLAIM_LAST = new WeakHashMap<>();
+    private static final Set<TaskRunnable> RECLAIM_BLOCKED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final int RECLAIM_LIMIT = 3;
+    private static final long RECLAIM_QUIET_MS = 5 * 60_000L;
 
     private MainScreenWatch() {
     }
@@ -80,26 +88,69 @@ public final class MainScreenWatch {
                 runnable.forceResume();
                 runnable.addLog("主屏已离开 " + target + "，任务继续");
                 // 可选：切走后把应用任务挪回虚拟屏（默认关闭，避免抢用户界面）
-                if (SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get()) {
+                if (SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get() && canAutoMove(runnable)) {
                     ThreadUtil.execute(() -> {
-                        if (runnable.moveAppToDisplay()) {
+                        boolean moved = runnable.moveAppToDisplay();
+                        if (moved) {
                             runnable.addLog("已按设置把应用自动挪回虚拟屏");
                         }
+                        recordReclaim(runnable, moved);
                     });
                 }
             }
         }
     }
 
-    // 用户点「继续」：不再等切走，直接恢复；同时清掉超时计时
+    // 用户点「继续」：不再等切走，直接恢复；同时清掉超时计时与熔断计数
     public static boolean resume(TaskRunnable runnable) {
         if (runnable == null) return false;
         cancelTimeout(runnable);
+        clearReclaim(runnable);
         runnable.setSmallWindowState(TaskRunnable.SmallWindowState.NONE);
         runnable.setMainTakeoverPaused(false);
         runnable.forceResume();
         runnable.addLog("你点了继续，任务恢复执行");
         return true;
+    }
+
+    // 自动挪回前检查：连续 3 次仍被抢回就停止，避免和 App 反复抢屏
+    private static boolean canAutoMove(TaskRunnable runnable) {
+        synchronized (RECLAIM_LOCK) {
+            Long last = RECLAIM_LAST.get(runnable);
+            if (last != null && System.currentTimeMillis() - last > RECLAIM_QUIET_MS) {
+                RECLAIM_COUNTS.remove(runnable);
+                RECLAIM_BLOCKED.remove(runnable);
+            }
+            if (RECLAIM_BLOCKED.contains(runnable)) return false;
+            int count = RECLAIM_COUNTS.getOrDefault(runnable, 0);
+            if (count >= RECLAIM_LIMIT) {
+                RECLAIM_BLOCKED.add(runnable);
+                runnable.addLog("已连续 " + count + " 次把应用挪回虚拟屏，停止自动挪回；建议改为主屏执行");
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static void recordReclaim(TaskRunnable runnable, boolean success) {
+        synchronized (RECLAIM_LOCK) {
+            int count = RECLAIM_COUNTS.getOrDefault(runnable, 0) + 1;
+            RECLAIM_COUNTS.put(runnable, count);
+            RECLAIM_LAST.put(runnable, System.currentTimeMillis());
+            if (count >= RECLAIM_LIMIT && !RECLAIM_BLOCKED.contains(runnable)) {
+                RECLAIM_BLOCKED.add(runnable);
+                runnable.addLog("已连续 " + count + " 次把应用挪回虚拟屏"
+                        + (success ? "" : "（最近一次失败）") + "，停止自动挪回；建议改为主屏执行");
+            }
+        }
+    }
+
+    private static void clearReclaim(TaskRunnable runnable) {
+        synchronized (RECLAIM_LOCK) {
+            RECLAIM_COUNTS.remove(runnable);
+            RECLAIM_LAST.remove(runnable);
+            RECLAIM_BLOCKED.remove(runnable);
+        }
     }
 
     // 小窗（freeform）出现：开关打开时，把因主屏占用暂停的目标任务延迟收进虚拟屏

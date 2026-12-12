@@ -7,8 +7,11 @@ import java.util.Set;
 // 按屏执行命令（E3）：只放行白名单前缀，并把目标屏参数注入到对应命令里。
 // 命令注入防护：拒绝换行与 shell 元字符（; | & $ ` > < ( ) { } * ? ! ~ ^ \），不把用户输入拼进 shell。
 public final class DisplayCommand {
-    // 白名单：只允许这几类与屏相关的系统命令
-    public static final Set<String> ALLOWED = Set.of("am", "input", "wm", "screencap", "dumpsys");
+    // 白名单：只允许这几类与屏相关的系统命令。
+    // screencap 不在这里：它的 -d 要的是 SurfaceFlinger 物理 display id，不是逻辑 displayId，
+    // 直接注入必然截不到（实测 `screencap -d 92` 报 "Display Id '92' is not valid"）。
+    // 虚拟屏截图走 ImageReader 的帧，不要从这条命令通道截。
+    public static final Set<String> ALLOWED = Set.of("am", "input", "wm", "dumpsys");
 
     public static final class Result {
         public final boolean allowed;
@@ -42,13 +45,16 @@ public final class DisplayCommand {
         List<String> tokens = tokenize(command);
         if (tokens.isEmpty()) return Result.reject("命令为空");
         String head = tokens.get(0);
+        // 单独给出原因，避免被当成普通「非白名单命令」而不清楚怎么改
+        if ("screencap".equals(head)) {
+            return Result.reject("screencap 需要 SurfaceFlinger display id，按屏命令通道暂不支持；虚拟屏截图请走 ImageReader");
+        }
         if (!ALLOWED.contains(head)) return Result.reject("非白名单命令：" + head);
 
         boolean inject = displayId >= 0;
         return switch (head) {
             case "am" -> Result.ok(injectAmDisplay(command, tokens, displayId, inject));
             case "input" -> Result.ok(injectFlag(command, tokens, "input", "-d", displayId, inject));
-            case "screencap" -> Result.ok(injectFlag(command, tokens, "screencap", "-d", displayId, inject));
             case "wm" -> Result.ok(injectFlag(command, tokens, "wm", "-d", displayId, inject));
             // dumpsys 没有统一的按屏参数：原样执行，由调用方从输出里筛对应 displayId 段
             default -> Result.ok(command);

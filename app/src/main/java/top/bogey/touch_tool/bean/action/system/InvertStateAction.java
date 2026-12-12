@@ -2,6 +2,10 @@ package top.bogey.touch_tool.bean.action.system;
 
 import com.google.gson.JsonObject;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
@@ -34,6 +38,15 @@ public class InvertStateAction extends ExecuteAction {
     public InvertStateAction(JsonObject jsonObject) {
         super(jsonObject);
         reAddPins(anglePin, invertPin, fromScreenPin, degreePin);
+        // 老任务存档里带的是旧档位文案（选项随针脚一起序列化），按原下标换成当前文案
+        refreshAngleOptions();
+    }
+
+    private void refreshAngleOptions() {
+        PinSingleSelect select = anglePin.getValue(PinSingleSelect.class);
+        int index = select.getIndex();
+        select.setOptions(new ArrayList<>(Arrays.asList(MainApplication.getInstance().getResources().getStringArray(R.array.invert_angle))));
+        select.setIndex(index);
     }
 
     @Override

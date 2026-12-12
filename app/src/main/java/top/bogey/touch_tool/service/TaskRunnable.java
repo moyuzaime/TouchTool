@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service;
 
+import android.app.KeyguardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -49,7 +50,9 @@ import top.bogey.touch_tool.service.display.DisplaySessionPool;
 import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.display.InjectResult;
+import top.bogey.touch_tool.service.display.TaskDumpParser;
 import top.bogey.touch_tool.service.display.WindowDumpParser;
+import top.bogey.touch_tool.service.display.WindowTaskInfo;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
@@ -699,6 +702,24 @@ public class TaskRunnable implements Runnable {
         if (session != null) session.removeConsumer(token);
     }
 
+    // 预览悬浮窗的帧监听：回调在收帧线程，画面由调用方直接绘制；会话重建后旧监听随旧会话释放，
+    // 调用方在状态检查里重新挂一次即可（DisplaySession 内部去重）。
+    public void addFrameListener(DisplaySession.FrameListener listener) {
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.addFrameListener(listener);
+    }
+
+    public void removeFrameListener(DisplaySession.FrameListener listener) {
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.removeFrameListener(listener);
+    }
+
+    // 收帧上限：0 = 系统支持的最高帧率（虚拟屏合成帧率）；预览/录制/截图都不再人为降帧
+    public void setMaxFps(int fps) {
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.setMaxFps(fps);
+    }
+
     // IME 策略结果（B2）：-1 表示当前系统已移除该隐藏接口，输入法可能弹在主屏
     private final AtomicBoolean imeFallbackLogged = new AtomicBoolean(false);
 
@@ -922,6 +943,12 @@ public class TaskRunnable implements Runnable {
                 }
                 DisplaySession.RenderProbe result = session.getRenderProbeResult();
                 if (result == DisplaySession.RenderProbe.BLACK) {
+                    // 锁屏时 Keyguard 会盖住虚拟屏，抓到的只能是锁屏时钟；这不是「拒绝副屏」，
+                    // 先给用户明确结论，别让它按失败原因把任务判死。
+                    if (isKeyguardLocked()) {
+                        addLog("虚拟屏黑屏：设备处于锁屏状态，Keyguard 覆盖了虚拟屏，请解锁后重试");
+                        return;
+                    }
                     recordDisplayFailure(DisplayFailureReason.REFUSE_SECONDARY_DISPLAY, packageName);
                     addLog("虚拟屏黑屏检测：连续全黑帧且窗口非 FLAG_SECURE，该应用可能拒绝在副屏渲染；"
                             + "建议改为主屏 + 无障碍执行");
@@ -934,6 +961,17 @@ public class TaskRunnable implements Runnable {
                 renderProbeScheduled.set(false);
             }
         });
+    }
+
+    // 锁屏判断：黑屏探测先排除 Keyguard 覆盖，避免把「锁屏」误判成「拒绝副屏」
+    private boolean isKeyguardLocked() {
+        try {
+            Context context = MainApplication.getInstance();
+            KeyguardManager keyguard = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
+            return keyguard != null && keyguard.isKeyguardLocked();
+        } catch (Throwable e) {
+            return false;
+        }
     }
 
     // E1 保活：前台服务/白名单由设置页引导，这里负责「定期活性触摸」与最后的 PARTIAL_WAKE_LOCK
@@ -1028,23 +1066,113 @@ public class TaskRunnable implements Runnable {
         }
     }
 
-    // 运行中切屏（D2）：把当前虚拟屏上的应用任务挪到主屏，或把主屏任务挪回虚拟屏
+    // 运行中切屏（D2）：把当前虚拟屏上的应用任务挪到主屏。
+    // 默认「接管」= 保持前台；park=true 时「停放」= 搬完把用户原来的前台 App 拉回来，
+    // 并在拆屏后延迟再补一次，避免销毁显示触发的焦点重算把搬走的任务重新顶到前台。
     public boolean moveAppToMainDisplay() {
+        return moveAppToMainDisplay(false);
+    }
+
+    public boolean moveAppToMainDisplay(boolean park) {
         IDisplayService service = DisplayCapability.displayService();
         int current = getDisplayId();
         if (service == null || current == Display.DEFAULT_DISPLAY) return false;
-        int taskId = service.topTaskId(current);
-        if (taskId <= 0) return false;
+        // 「打开应用」返回后目标任务不一定立刻出现在屏上；等最多 2 秒再搬，
+        // 否则 topTaskId 取到 -1，卡片会在应用真正出现前就走「未达成」。
+        int taskId = waitTopTaskId(service, current, 2000);
+        if (taskId <= 0) {
+            addLog("移到主屏失败：虚拟屏上没有可搬移的任务");
+            return false;
+        }
+        String movedPackage = displayAppPackage;
+        if (movedPackage == null || movedPackage.isEmpty()) {
+            WindowTaskInfo info = service.topWindowTask(current);
+            movedPackage = info == null ? null : info.packageName;
+        }
+        String restore = park ? mainTopComponent(service) : null;
         boolean moved = service.moveTaskToDisplay(taskId, Display.DEFAULT_DISPLAY);
         if (moved) {
-            addLog("已把应用从虚拟屏移回主屏");
+            addLog(park ? "已把应用停放到主屏（恢复原应用）" : "已把应用移到主屏（接管）");
             // 切回主屏后本次运行不再自动建屏，否则下一个按屏动作又会把应用挪回虚拟屏
             displayFallback = true;
             releaseDisplay();
+            if (park && movedPackage != null && shouldRestore(restore, movedPackage)) {
+                restoreMainComponent(service, restore);
+                scheduleRestoreMainComponent(service, restore);
+            }
         } else {
             addLog("切换到主屏失败：当前通道不支持移动任务");
         }
         return moved;
+    }
+
+    // 等目标屏出现可搬移的任务（打开应用后任务创建有延迟），超时返回 -1
+    private int waitTopTaskId(IDisplayService service, int displayId, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + Math.max(0, timeoutMs);
+        while (true) {
+            int taskId = service.topTaskId(displayId);
+            if (taskId > 0) return taskId;
+            if (System.currentTimeMillis() >= deadline) return -1;
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return -1;
+            }
+        }
+    }
+
+    // 搬走之前主屏的 topResumedActivity：优先恢复它，而不是按最近任务列表猜
+    private String mainTopComponent(IDisplayService service) {
+        try {
+            CmdResult dump = service.runCommandOnDisplay(Display.DEFAULT_DISPLAY, "dumpsys activity activities");
+            String output = dump == null || !dump.getResult() ? null : dump.getOutput();
+            return output == null ? null : TaskDumpParser.topResumedComponent(output, Display.DEFAULT_DISPLAY);
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "读取主屏前台组件失败", e);
+            return null;
+        }
+    }
+
+    // 只恢复「用户原来的、非系统桌面/设置」的组件；组件格式来自 dumpsys，仍做一次白名单校验
+    private boolean shouldRestore(String component, String movedPackage) {
+        if (component == null || component.isEmpty()) return false;
+        int split = component.indexOf('/');
+        if (split <= 0) return false;
+        String pkg = component.substring(0, split);
+        if (movedPackage != null && pkg.equals(movedPackage)) return false;
+        if ("com.miui.home".equals(pkg) || "com.android.systemui".equals(pkg)
+                || "com.android.settings".equals(pkg) || pkg.contains("launcher")) return false;
+        return component.matches("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+");
+    }
+
+    private void restoreMainComponent(IDisplayService service, String component) {
+        if (!shouldRestore(component, null)) return;
+        // 锁屏时恢复前台没有意义，也可能把用户 App 拉到锁屏后面；等用户解锁后再说
+        if (isKeyguardLocked()) return;
+        try {
+            CmdResult result = service.runCommand("am start -n " + component);
+            if (result != null && result.getResult()) {
+                addLog("已恢复原前台应用 " + component);
+            } else {
+                addLog("恢复原前台应用失败 " + component);
+            }
+        } catch (Throwable e) {
+            AppLog.e("虚拟屏", "恢复原前台应用失败", e);
+        }
+    }
+
+    // 拆屏会触发焦点重算；延迟补一次恢复，覆盖「刚 park 完又被顶回前台」的竞态
+    private void scheduleRestoreMainComponent(IDisplayService service, String component) {
+        ThreadUtil.execute(() -> {
+            try {
+                Thread.sleep(1500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            restoreMainComponent(service, component);
+        });
     }
 
     // 把主屏上的目标应用挪到虚拟屏（D2 切屏 / F1 应用流转）：必要时临时租一块屏

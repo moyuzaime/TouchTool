@@ -45,6 +45,7 @@ public final class DisplayBootstrap {
 
     // 特权通道重连：允许下一轮启动对账
     public static void onChannelLost() {
+        TaskStackBridge.stop();
         synchronized (CLEAN_LOCK) {
             CLEANED.clear();
             CREATED_IN_PROCESS = false;
@@ -59,7 +60,10 @@ public final class DisplayBootstrap {
     // 特权通道连上后异步对账，避免阻塞启动主线程
     public static void onChannelConnected(IDisplayService service) {
         if (service == null) return;
-        ThreadUtil.execute(() -> ensureClean(service));
+        ThreadUtil.execute(() -> {
+            ensureClean(service);
+            TaskStackBridge.start(service);
+        });
     }
 
     // 建屏前对账：当前服务实例第一次调用时释放旧进程留下的屏；

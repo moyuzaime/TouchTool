@@ -75,6 +75,7 @@ import top.bogey.touch_tool.service.super_user.SuperUser;
 import top.bogey.touch_tool.service.super_user.root.RootSuperUser;
 import top.bogey.touch_tool.service.super_user.shizuku.ShizukuSuperUser;
 import top.bogey.touch_tool.ui.MainActivity;
+import top.bogey.touch_tool.ui.BaseActivity;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.setting.llm.LlmConfigDialog;
@@ -83,6 +84,7 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.permission.AppListPermissionHelper;
 import top.bogey.touch_tool.utils.permission.PermissionCheckResult;
 import top.bogey.touch_tool.utils.permission.RequiredPermissionChecker;
 
@@ -105,6 +107,8 @@ public class SettingView extends Fragment {
     private static final long PERMISSION_CACHE_MS = 30_000L;
     private static volatile PermissionCheckResult permissionCache;
     private static volatile long permissionCacheAt;
+    // 厂商应用列表权限状态变化时立即失效缓存，避免从系统设置授权后 30 秒内仍显示“未授予”
+    private static volatile int permissionCacheOemState = -1;
     private boolean permissionChecking;
     // LLM 摘要缓存：只在配置对话框打开/保存后失效，进页面时不必为一行字解一次 Keystore
     private String llmSummary;
@@ -998,18 +1002,22 @@ public class SettingView extends Fragment {
     // 同时刷新应用列表行。检测要枚举两遍已安装应用，统一放后台算，主线程只负责回填
     private void refreshPermissionCheck() {
         if (binding == null) return;
+        Context context = requireContext().getApplicationContext();
+        int oemState = AppListPermissionHelper.getOemPermissionState(context);
         PermissionCheckResult cached = permissionCache;
-        if (cached != null && System.currentTimeMillis() - permissionCacheAt < PERMISSION_CACHE_MS) {
+        if (cached != null
+                && System.currentTimeMillis() - permissionCacheAt < PERMISSION_CACHE_MS
+                && oemState == permissionCacheOemState) {
             applyPermissionResult(cached);
             return;
         }
         if (permissionChecking) return;
         permissionChecking = true;
         View root = binding.getRoot();
-        Context context = requireContext().getApplicationContext();
         ThreadUtil.execute(() -> {
             PermissionCheckResult result = RequiredPermissionChecker.check(context);
             permissionCache = result;
+            permissionCacheOemState = oemState;
             permissionCacheAt = System.currentTimeMillis();
             root.post(() -> {
                 permissionChecking = false;
@@ -1083,15 +1091,39 @@ public class SettingView extends Fragment {
         if (permissionBlock != null) permissionBlock.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
     }
 
-    // 应用列表权限说明弹窗：normal 权限没有授权框，这里只解释用途与系统路径
+    // 应用列表权限说明弹窗：厂商定义了 GET_INSTALLED_APPS 时给「立即授权」；
+    // AOSP/EMUI 等没有运行时权限，只保留「去设置」。
     private void showAppListPermission(Activity activity) {
-        new MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.app_list_permission_title)
                 .setMessage(R.string.app_list_permission_message)
-                .setPositiveButton(R.string.app_list_permission_open,
-                        (dialog, which) -> AppUtil.gotoAppListPermission(activity))
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+                .setNeutralButton(R.string.cancel, null);
+
+        if (AppListPermissionHelper.isOemPermissionDefined(activity)) {
+            builder.setPositiveButton(R.string.app_list_permission_request,
+                    (dialog, which) -> requestAppListPermission(activity));
+            builder.setNegativeButton(R.string.app_list_permission_open,
+                    (dialog, which) -> AppUtil.gotoAppListPermission(activity));
+        } else {
+            builder.setPositiveButton(R.string.app_list_permission_open,
+                    (dialog, which) -> AppUtil.gotoAppListPermission(activity));
+        }
+        builder.show();
+    }
+
+    // 厂商权限运行时申请；拒绝/不可用时退回厂商权限页或应用详情页
+    private void requestAppListPermission(Activity activity) {
+        if (activity instanceof BaseActivity baseActivity) {
+            baseActivity.launcherAppListPermission((code, data) -> {
+                if (code == Activity.RESULT_OK) {
+                    Toast.makeText(activity, R.string.app_list_permission_granted, Toast.LENGTH_SHORT).show();
+                } else {
+                    AppUtil.gotoAppListPermission(activity);
+                }
+            });
+        } else {
+            AppUtil.gotoAppListPermission(activity);
+        }
     }
 
     // 虚拟屏入口摘要：运行位置 + 建屏参数 + 预览开关 + 能力状态。

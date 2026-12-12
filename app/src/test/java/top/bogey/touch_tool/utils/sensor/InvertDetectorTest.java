@@ -6,15 +6,25 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 // 倒立判定：u = -y/|g|，触发阈值 cosθ、释放滞回、持续时长与模长窗口
+// 三档为 30° / 40° / 55°，下面按档位取「档内 1°」「档外 1°」的夹具
 public class InvertDetectorTest {
     // 完全倒立 / 正立 / 平放
     private final static float G = 9.8f;
     // 偏离完全倒立 29°：u = cos29° ≈ 0.8746，落在 30° 档的倒立带内
     private final static float TILT_29_Y = -8.570f;
     private final static float TILT_29_Z = 4.751f;
-    // 偏离 31°：u ≈ 0.857，30° 档不该触发
+    // 偏离 31°：u ≈ 0.857，在 40° 档内、30° 档外
     private final static float TILT_31_Y = -8.400f;
     private final static float TILT_31_Z = 5.048f;
+    // 偏离 39°：u ≈ 0.777，在 40° 档内、30° 档外
+    private final static float TILT_39_Y = -7.616f;
+    private final static float TILT_39_Z = 6.168f;
+    // 偏离 41°：u ≈ 0.755，在 55° 档内、40° 档外
+    private final static float TILT_41_Y = -7.396f;
+    private final static float TILT_41_Z = 6.429f;
+    // 偏离 56°：u ≈ 0.559，55° 档外
+    private final static float TILT_56_Y = -5.480f;
+    private final static float TILT_56_Z = 8.125f;
     // 滞回带内（u≈0.75）与释放点（u≈0.70）
     private final static float BAND_Y = -7.35f;
     private final static float BAND_Z = 6.49f;
@@ -37,12 +47,23 @@ public class InvertDetectorTest {
         assertFalse(new InvertDetector(30, 0).update(-G, 0, 0, 0));
     }
 
-    // 角度档位：29° 在 30° 档内触发；31° 不触发；31° 在 45° 档内触发
+    // 角度档位：29° 在 30° 档内触发；31° 不在 30° 档、在 40° 档内；41° 在 55° 档内、40° 档外
     @Test
     public void angleThreshold() {
         assertTrue(new InvertDetector(30, 0).update(0, TILT_29_Y, TILT_29_Z, 0));
         assertFalse(new InvertDetector(30, 0).update(0, TILT_31_Y, TILT_31_Z, 0));
-        assertTrue(new InvertDetector(45, 0).update(0, TILT_31_Y, TILT_31_Z, 0));
+        assertTrue(new InvertDetector(40, 0).update(0, TILT_31_Y, TILT_31_Z, 0));
+        assertFalse(new InvertDetector(40, 0).update(0, TILT_41_Y, TILT_41_Z, 0));
+        assertTrue(new InvertDetector(55, 0).update(0, TILT_41_Y, TILT_41_Z, 0));
+        assertFalse(new InvertDetector(55, 0).update(0, TILT_56_Y, TILT_56_Z, 0));
+    }
+
+    // 默认档（适中 40°）要能接住手持倒立常见的 39° 倾斜；同一姿态在 30° 档仍不触发
+    @Test
+    public void defaultBandAcceptsMoreTilt() {
+        assertTrue(new InvertDetector(40, 0).update(0, TILT_39_Y, TILT_39_Z, 0));
+        assertFalse(new InvertDetector(30, 0).update(0, TILT_39_Y, TILT_39_Z, 0));
+        assertFalse(new InvertDetector(40, 0).update(0, TILT_41_Y, TILT_41_Z, 0));
     }
 
     // 持续时长：不满 dwell 不触发，满了才触发

@@ -6,6 +6,7 @@ import android.view.Surface;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shizuku.IStreamCallback;
 import top.bogey.touch_tool.service.display.WindowTaskInfo;
+import top.bogey.touch_tool.service.display.ITaskStackCallback;
 
 interface IShizukuService {
     void destory() = 16777114;
@@ -57,4 +58,12 @@ interface IShizukuService {
     boolean setDisplayRotation(int displayId, int rotation) = 26;
     // 指定屏顶部可见任务的窗口信息（P0）：小窗（freeform）检测用，取不到返回 null
     WindowTaskInfo topWindowTask(int displayId) = 27;
+    // 任务栈变化回调（H1）：特权进程注册 TaskStackListener，变化时把主屏顶部任务推回 App
+    void registerTaskStackListener(ITaskStackCallback callback) = 28;
+    void unregisterTaskStackListener(ITaskStackCallback callback) = 29;
+
+    // 分步触摸注入（预览悬浮窗实时拖拽用）：DOWN/MOVE/UP 由客户端按序调用，MOVE 由客户端节流
+    boolean injectDown(int displayId, float x, float y) = 30;
+    boolean injectMove(int displayId, float x, float y) = 31;
+    boolean injectUp(int displayId, float x, float y) = 32;
 }

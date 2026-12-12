@@ -2,6 +2,7 @@ package top.bogey.touch_tool.service.display;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.media.Image;
@@ -15,8 +16,10 @@ import android.view.Display;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import top.bogey.touch_tool.MainApplication;
@@ -31,8 +34,9 @@ import top.bogey.touch_tool.utils.AppLog;
 //  - B2 IME 策略结果回传；A5 屏方向锁定。
 public final class DisplaySession {
     private static final String TAG = "虚拟屏";
-    // 收帧限速：最快 10 帧/秒，超出的帧直接丢弃，避免占满后台线程
-    private static final long FRAME_INTERVAL_MS = 100;
+    // 收帧默认上限：10 帧/秒（任务截图/识别够用、省电）；预览悬浮窗会临时调到 30 帧
+    // 收帧上限：0 = 跟随系统支持的最高帧率（虚拟屏合成帧率），>0 时按配置值节流
+    private static final int DEFAULT_MAX_FPS = 0;
     // 尺寸/旋转检查的最小间隔：每次取屏都查一次太频繁，1 秒一次足够
     private static final long GEOMETRY_CHECK_INTERVAL_MS = 1000;
     // 黑屏探测：连续帧数与最短时间窗，避免把深色主题/冷启动首帧误判成「拒绝副屏」
@@ -48,6 +52,11 @@ public final class DisplaySession {
 
     public enum RenderProbe {
         UNKNOWN, RENDERING, BLACK, SECURE
+    }
+
+    // 帧监听（预览悬浮窗用）：回调在收帧线程上执行；帧来自双缓冲，绘制期间不会被下一帧覆盖
+    public interface FrameListener {
+        void onFrame(Bitmap frame, int version);
     }
 
     private final IDisplayService service;
@@ -96,6 +105,15 @@ public final class DisplaySession {
     private volatile RenderProbe probeResult = RenderProbe.UNKNOWN;
     private int probeDarkFrames = 0;
     private long probeStartedAt = 0;
+
+    // 收帧帧率上限：默认 10（任务截图/识别够用），预览悬浮窗临时调到 30
+    private volatile int maxFps = DEFAULT_MAX_FPS;
+    // 帧监听者（预览悬浮窗）：回调在收帧线程上执行，consumer 计数保证有人看时才拷贝整帧
+    private final List<FrameListener> frameListeners = new CopyOnWriteArrayList<>();
+    // 预览双缓冲：回调绘制期间（≤33ms）下一帧写另一块，避免画面撕裂
+    private final Bitmap[] previewBuffers = new Bitmap[2];
+    private int previewIndex = 0;
+    private final Object previewLock = new Object();
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(0);
     // 最近一次建屏的实际 flags 与参数（A4 自检回显，设置页展示）
@@ -238,8 +256,8 @@ public final class DisplaySession {
         }
     }
 
-    // 跟随主屏尺寸/旋转（A1）：profile 优先于主屏；方向锁定再对调宽高；
-    // 「是否需要 resize」同时比较尺寸与 DPI，否则 1 秒一次的检查会反复打架。
+    // 跟随主屏尺寸/旋转（A1）：profile 优先于主屏；方向锁定只作用在显示旋转（user-rotation）上，
+    // 不在这里对调宽高——对调后应用窗口会以兼容模式落在横屏帧的一侧，帧内容只剩局部。
     public boolean syncGeometry(boolean force) {
         if (released) return false;
         if (displayId <= 0) return false;
@@ -252,11 +270,6 @@ public final class DisplaySession {
             int targetWidth = target.width;
             int targetHeight = target.height;
             int targetDpi = target.densityDpi;
-            if (rotationLock >= 0) {
-                int[] oriented = DisplayRotation.orientedSize(targetWidth, targetHeight, rotationLock);
-                targetWidth = oriented[0];
-                targetHeight = oriented[1];
-            }
             if (targetWidth == width && targetHeight == height && targetDpi == densityDpi) {
                 return false;
             }
@@ -372,8 +385,8 @@ public final class DisplaySession {
             return false;
         }
         rotationLock = rotation;
-        // 锁定后同步一次尺寸：横屏要换成宽大于高
-        syncGeometry(true);
+        // 锁定后只下发 user-rotation，不改变虚拟屏尺寸：尺寸跟着应用方向对调后，
+        // 竖屏启动画面（如游戏的 TIMI 页）会在横屏帧里只占局部，截图/预览/识别都受影响。
         return true;
     }
 
@@ -386,6 +399,67 @@ public final class DisplaySession {
     public void removeConsumer(Object token) {
         if (token == null) return;
         consumers.remove(token);
+    }
+
+    // 收帧帧率上限：0 = 跟随系统支持的最高帧率；>0 时按配置值节流
+    public void setMaxFps(int fps) {
+        maxFps = Math.max(0, Math.min(120, fps));
+    }
+
+    public int getMaxFps() {
+        return maxFps;
+    }
+
+    // 实际生效的收帧上限：未显式配置时取虚拟屏刷新率（系统合成帧率），取不到退回主屏/60
+    public int effectiveMaxFps() {
+        int configured = maxFps;
+        if (configured > 0) return configured;
+        try {
+            DisplayManager manager = (DisplayManager) MainApplication.getInstance()
+                    .getSystemService(Context.DISPLAY_SERVICE);
+            if (manager != null) {
+                Display display = manager.getDisplay(displayId);
+                if (display != null) {
+                    float rate = display.getRefreshRate();
+                    if (rate >= 1f) return Math.min(120, Math.max(1, Math.round(rate)));
+                }
+                Display main = manager.getDisplay(Display.DEFAULT_DISPLAY);
+                if (main != null) {
+                    float rate = main.getRefreshRate();
+                    if (rate >= 1f) return Math.min(120, Math.max(1, Math.round(rate)));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 60;
+    }
+
+    // 屏当前显示旋转（Surface.ROTATION_*，0/1/2/3），取不到返回 0
+    public int getDisplayRotation() {
+        try {
+            DisplayManager manager = (DisplayManager) MainApplication.getInstance()
+                    .getSystemService(Context.DISPLAY_SERVICE);
+            Display display = manager == null ? null : manager.getDisplay(displayId);
+            return display == null ? 0 : display.getRotation();
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    // 注册帧监听：回调在收帧线程上执行；监听者同时计入消费者，没人看时不拷贝整帧。
+    // 允许重复注册同一监听（预览悬浮窗在会话重建后会再挂一次），内部去重。
+    public void addFrameListener(FrameListener listener) {
+        if (listener == null || released) return;
+        if (!frameListeners.contains(listener)) {
+            frameListeners.add(listener);
+        }
+        consumers.add(listener);
+    }
+
+    public void removeFrameListener(FrameListener listener) {
+        if (listener == null) return;
+        frameListeners.remove(listener);
+        consumers.remove(listener);
     }
 
     public int getConsumerCount() {
@@ -416,19 +490,31 @@ public final class DisplaySession {
     }
 
     private void onImageAvailable(ImageReader imageReader) {
+        // resize 后旧 reader 可能还有排队回调：直接丢弃，避免拿到已释放的 buffer（buffer is inaccessible）
+        if (imageReader != reader) {
+            try {
+                Image stale = imageReader.acquireLatestImage();
+                if (stale != null) stale.close();
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
         Image image = null;
         try {
             image = imageReader.acquireLatestImage();
             if (image == null) return;
             imageVersion++;
             lastImageTimestamp = image.getTimestamp();
-            // 限速：距上次处理不足 100ms 就跳过这一帧（acquireLatestImage 已丢弃更旧的帧）
+            // 限速：距上次处理不足 1000/fps 毫秒就跳过这一帧（acquireLatestImage 已丢弃更旧的帧）；
+            // fps 未配置时跟随系统最高帧率（虚拟屏合成帧率）
             long now = SystemClock.uptimeMillis();
-            if (now - lastFrameAt < FRAME_INTERVAL_MS) return;
+            int fps = effectiveMaxFps();
+            if (now - lastFrameAt < 1000L / Math.max(1, fps)) return;
             // 没有消费者（且没有黑屏探测）时不拷贝整帧，只保留时间戳
             if (consumers.isEmpty() && !probeActive) return;
             lastFrameAt = now;
             copyFrame(image);
+            dispatchPreviewFrame();
         } catch (Throwable e) {
             AppLog.e(TAG, "收帧失败", e);
         } finally {
@@ -484,6 +570,38 @@ public final class DisplaySession {
             lastFrameTimestamp = image.getTimestamp();
             frameVersion++;
             if (probeActive) analyzeProbeFrame();
+        }
+    }
+
+    // 帧线程分发：双缓冲拷贝后回调监听者；绘制期间下一帧写另一块，避免画面撕裂
+    private void dispatchPreviewFrame() {
+        List<FrameListener> listeners = frameListeners;
+        if (listeners.isEmpty()) return;
+        synchronized (frameLock) {
+            Bitmap source = fullFrame;
+            if (source == null || source.isRecycled()) return;
+            Bitmap target;
+            synchronized (previewLock) {
+                int index = previewIndex;
+                previewIndex = 1 - index;
+                target = previewBuffers[index];
+                if (target == null || target.isRecycled()
+                        || target.getWidth() != source.getWidth()
+                        || target.getHeight() != source.getHeight()) {
+                    if (target != null && !target.isRecycled()) target.recycle();
+                    target = Bitmap.createBitmap(source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888);
+                    previewBuffers[index] = target;
+                }
+                Canvas canvas = new Canvas(target);
+                canvas.drawBitmap(source, 0, 0, null);
+            }
+            int version = frameVersion;
+            for (FrameListener listener : listeners) {
+                try {
+                    listener.onFrame(target, version);
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 
@@ -637,7 +755,16 @@ public final class DisplaySession {
                 if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
                 fullFrame = null;
                 frameBytes = null;
+                synchronized (previewLock) {
+                    for (int i = 0; i < previewBuffers.length; i++) {
+                        if (previewBuffers[i] != null && !previewBuffers[i].isRecycled()) {
+                            previewBuffers[i].recycle();
+                        }
+                        previewBuffers[i] = null;
+                    }
+                }
             }
+            frameListeners.clear();
             consumers.clear();
             try {
                 thread.quitSafely();

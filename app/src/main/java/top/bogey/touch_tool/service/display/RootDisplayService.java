@@ -120,6 +120,28 @@ public final class RootDisplayService implements IDisplayService {
     }
 
     @Override
+    public void registerTaskStackListener(ITaskStackCallback callback) {
+        IRootDisplayService service = service();
+        if (service == null) return;
+        try {
+            service.registerTaskStackListener(callback);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root registerTaskStackListener 调用失败", e);
+        }
+    }
+
+    @Override
+    public void unregisterTaskStackListener(ITaskStackCallback callback) {
+        IRootDisplayService service = service();
+        if (service == null) return;
+        try {
+            service.unregisterTaskStackListener(callback);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root unregisterTaskStackListener 调用失败", e);
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IRootDisplayService service = service();
         if (service == null) return false;
@@ -151,6 +173,42 @@ public final class RootDisplayService implements IDisplayService {
             return service.injectStroke(displayId, xs, ys, times);
         } catch (Throwable e) {
             AppLog.e(TAG, "root injectStroke 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectDown(int displayId, float x, float y) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectDown(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root injectDown 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectMove(int displayId, float x, float y) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectMove(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root injectMove 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectUp(int displayId, float x, float y) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectUp(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root injectUp 调用失败", e);
             return false;
         }
     }

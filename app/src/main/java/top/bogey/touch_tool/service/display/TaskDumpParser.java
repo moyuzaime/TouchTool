@@ -51,6 +51,24 @@ public final class TaskDumpParser {
         return null;
     }
 
+    // 指定屏当前 topResumedActivity 的组件名（pkg/Activity）：停放后恢复用户原来的前台用
+    public static String topResumedComponent(String dump, int displayId) {
+        if (dump == null || dump.isEmpty()) return null;
+        String header = "Display #" + displayId + " (activities from top to bottom):";
+        boolean inDisplay = false;
+        for (String line : dump.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("Display #")) {
+                inDisplay = trimmed.equals(header);
+                continue;
+            }
+            if (!inDisplay) continue;
+            Matcher matcher = TASK_TOP_ACTIVITY.matcher(trimmed);
+            if (matcher.find()) return matcher.group(1) + "/" + matcher.group(2);
+        }
+        return null;
+    }
+
     // 把任务头的 mode= 文本映射成 WindowTaskInfo.MODE_*：小窗=freeform，分屏=multi-window，画中画=pinned
     public static int windowingModeOf(String taskLine) {
         if (taskLine == null) return WindowTaskInfo.MODE_UNKNOWN;

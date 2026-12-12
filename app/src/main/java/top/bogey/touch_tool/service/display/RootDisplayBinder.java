@@ -63,6 +63,12 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     private String cachedActivityDump;
     private long cachedActivityDumpAt;
 
+    // 任务栈事件（H1）：Root 助手里的 TaskStackListener，主屏栈顶变化时回调 App
+    private final Object taskStackLock = new Object();
+    private TaskStackWatcher taskStackWatcher;
+    private ITaskStackCallback taskStackCallback;
+    private String lastTaskStackKey;
+
     RootDisplayBinder(Context context, int appUid) {
         this.context = context;
         this.appUid = appUid;
@@ -229,7 +235,12 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     @Override
     public boolean moveTaskToDisplay(int taskId, int displayId) {
         checkCaller();
-        // 运行中切屏（D2）：反射 ActivityTaskManager.moveTaskToDisplay，方法名各版本不同
+        // 运行中切屏（D2）：优先走官方 shell 命令；Android 17 上反射可能返回成功但实际不搬
+        if (execOnCommandThread("cmd activity display move-stack " + taskId + " " + displayId)) {
+            Log.i(TAG, "移动任务 " + taskId + " 到屏 " + displayId + "（shell）");
+            return true;
+        }
+        // 反射 ActivityTaskManager.moveTaskToDisplay，方法名各版本不同
         try {
             Object service = activityTaskManager();
             if (service == null) return false;
@@ -286,6 +297,64 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     }
 
     @Override
+    public void registerTaskStackListener(ITaskStackCallback callback) {
+        checkCaller();
+        if (callback == null) {
+            unregisterTaskStackListener(null);
+            return;
+        }
+        synchronized (taskStackLock) {
+            taskStackCallback = callback;
+            if (taskStackWatcher == null) {
+                TaskStackWatcher watcher = new TaskStackWatcher(this::onTaskStackChanged);
+                if (TaskStackWatcher.register(watcher)) {
+                    taskStackWatcher = watcher;
+                } else {
+                    Log.w(TAG, "TaskStackListener 注册失败，继续用无障碍/轮询兜底");
+                }
+            }
+        }
+    }
+
+    @Override
+    public void unregisterTaskStackListener(ITaskStackCallback callback) {
+        TaskStackWatcher watcher;
+        synchronized (taskStackLock) {
+            taskStackCallback = null;
+            watcher = taskStackWatcher;
+            taskStackWatcher = null;
+            lastTaskStackKey = null;
+        }
+        if (watcher != null) TaskStackWatcher.unregister(watcher);
+    }
+
+    // 任务栈变化：查询主屏栈顶后去重回传，避免系统一次切换连发多次
+    private void onTaskStackChanged() {
+        ITaskStackCallback callback;
+        synchronized (taskStackLock) {
+            callback = taskStackCallback;
+        }
+        if (callback == null) return;
+        onCommandThread(() -> {
+            String dump = activityDump();
+            WindowTaskInfo info = dump == null ? null : TaskDumpParser.topWindowTask(dump, android.view.Display.DEFAULT_DISPLAY);
+            if (info == null || info.packageName == null || info.packageName.isEmpty()) return null;
+            String key = info.taskId + "|" + info.packageName + "|" + info.activityName;
+            synchronized (taskStackLock) {
+                if (key.equals(lastTaskStackKey)) return null;
+                lastTaskStackKey = key;
+            }
+            try {
+                callback.onTaskStackChanged(android.view.Display.DEFAULT_DISPLAY,
+                        info.taskId, info.packageName, info.activityName);
+            } catch (Throwable e) {
+                Log.e(TAG, "任务栈回调失败", e);
+            }
+            return null;
+        }, null, TIMEOUT_DISPLAY_MS);
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         checkCaller();
         return execOnCommandThread("input -d " + displayId + " tap " + x + " " + y);
@@ -309,6 +378,26 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
         int duration = (int) Math.min(Math.max(times[times.length - 1], 50), 10000);
         return execOnCommandThread("input -d " + displayId + " swipe "
                 + xs[0] + " " + ys[0] + " " + endX + " " + endY + " " + duration);
+    }
+
+    // Root 通道没有 InputManager 注入，逐点 `input -d motionevent` 每次起一次命令、8ms 节流下会排队，
+    // 因此这里明确返回 false，由客户端在 UP 时回退到 injectTap/injectStroke（整段手势一次性下发）。
+    @Override
+    public boolean injectDown(int displayId, float x, float y) {
+        checkCaller();
+        return false;
+    }
+
+    @Override
+    public boolean injectMove(int displayId, float x, float y) {
+        checkCaller();
+        return false;
+    }
+
+    @Override
+    public boolean injectUp(int displayId, float x, float y) {
+        checkCaller();
+        return false;
     }
 
     @Override

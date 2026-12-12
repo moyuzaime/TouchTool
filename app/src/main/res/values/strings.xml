@@ -481,8 +481,10 @@
     <string name="app_list_permission_title">应用列表权限</string>
     <string name="app_list_permission_row_granted">已授予</string>
     <string name="app_list_permission_row_denied">未授予或受系统限制，点击查看开启方法</string>
-    <string name="app_list_permission_message">「应用列表权限」用于读取手机中已安装的应用，供「打开应用」、应用启动/退出、应用安装/卸载、应用选择器与窗口化应用使用。\n\nAndroid 11 起，该权限在安装 APK 时由系统授予，应用内不能再申请。若应用列表为空或缺少应用，请到「应用信息 → 权限管理 → 其他权限」把「获取应用列表」设为「始终允许」（部分机型叫「读取应用列表」）。\n\n选「仅在使用中允许」时，后台运行的任务与触发器可能读不到完整列表，建议选「始终允许」。</string>
+    <string name="app_list_permission_message">「应用列表权限」用于读取手机中已安装的应用，供「打开应用」、应用启动/退出、应用安装/卸载、应用选择器与窗口化应用使用。\n\nAndroid 11 起，系统用 QUERY_ALL_PACKAGES 控制包可见性，安装时授予；部分国内系统（MIUI/HyperOS、ColorOS/OriginOS 等）还额外提供「获取应用列表」运行时权限，可在应用内点「立即授权」申请。\n\n若系统没有该运行时权限，或申请后仍缺少应用，请到「应用信息 → 权限管理 → 其他权限」把「获取应用列表」设为「始终允许」（部分机型叫「读取应用列表」）。\n\n选「仅在使用中允许」时，后台运行的任务与触发器可能读不到完整列表，建议选「始终允许」。</string>
     <string name="app_list_permission_open">去设置</string>
+    <string name="app_list_permission_request">立即授权</string>
+    <string name="app_list_permission_granted">应用列表权限已授予</string>
     <string name="app_list_permission_empty">未读取到已安装应用，请检查应用列表权限</string>
 
     <string name="permission_setting_super_user">超级用户</string>
@@ -544,7 +546,7 @@
     <string name="task_setting_gesture_pacing">手势节奏</string>
     <string name="task_setting_gesture_pacing_desc">自然：落指前随机停顿、按住时长与轨迹轻微随机化，更像真人；瞬时：不加随机化，适合回放/测试</string>
     <string name="task_setting_display_preview">虚拟屏实时预览</string>
-    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时，用悬浮窗显示约 2fps 的实时画面；会增加少量耗电</string>
+    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时，用悬浮窗显示系统最高帧率的实时画面（受虚拟屏合成帧率限制）；会增加耗电</string>
     <string name="display_setting_entry">虚拟屏</string>
     <string name="display_setting_entry_desc">运行位置、特权通道、实时预览与建屏信息</string>
     <string name="display_setting_title">虚拟屏设置</string>
@@ -696,8 +698,9 @@
 
     <!-- 虚拟屏动作卡（D2 切屏 / F1 应用流转） -->
     <string name="move_app_display_action">移动应用到屏幕</string>
-    <string name="move_app_display_action_desc">运行中把应用任务移到主屏或虚拟屏：切回主屏会释放虚拟屏；切到虚拟屏会自动租一块屏并继续按屏执行</string>
+    <string name="move_app_display_action_desc">运行中把应用任务移到主屏或虚拟屏：移回主屏可选接管（保持前台）或停放（恢复原应用）；切到虚拟屏会自动租一块屏并继续按屏执行</string>
     <string name="move_app_display_action_target">目标屏幕</string>
+    <string name="move_app_display_action_mode">移回主屏后</string>
     <string name="move_app_display_action_app">应用（可留空沿用当前虚拟屏应用）</string>
     <string name="cast_app_action">应用流转（投到虚拟屏并保持）</string>
     <string name="cast_app_action_desc">把应用投到虚拟屏并保持运行：任务结束后屏保留到空闲再回收，主屏不可见；可在虚拟屏设置里一键收回</string>
