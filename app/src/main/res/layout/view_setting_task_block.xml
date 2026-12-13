@@ -22,13 +22,48 @@
 
     </LinearLayout>
 
+    <!-- 执行控制：手动执行 / 音量键关闭任务 / 运行提示 -->
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+        android:id="@+id/manualPlaySetting"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="?attr/defaultOffset"
+        android:layout_marginTop="?attr/defaultOffset"
+        app:rowCorner="top"
+        app:description="@string/preference_setting_manual_play_desc_1"
+        app:icon="@drawable/icon_touch_app"
+        app:title="@string/preference_setting_manual_play" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/volumeButtonExitSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="?attr/defaultOffset"
+        android:layout_marginTop="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:description="@string/task_setting_volume_button_exit_desc"
+        app:icon="@drawable/icon_keyboard"
+        app:title="@string/task_setting_volume_button_exit" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/taskTipsSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="?attr/defaultOffset"
+        android:layout_marginTop="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:description="@string/task_setting_start_tips_desc"
+        app:icon="@drawable/icon_notifications"
+        app:title="@string/task_setting_start_tips" />
+
+    <!-- 运行反馈：手势轨迹 / 目标标记 -->
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
         android:id="@+id/showTouchSwitch"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
-        app:rowCorner="top"
+        app:rowCorner="middle"
         app:description="@string/task_setting_show_touch_desc"
         app:icon="@drawable/icon_gesture"
         app:title="@string/task_setting_show_touch" />
@@ -44,17 +79,34 @@
         app:icon="@drawable/icon_area"
         app:title="@string/task_setting_show_target_area" />
 
-    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
-        android:id="@+id/taskTipsSwitch"
+    <!-- 执行节奏：手势节奏 / 并行分支上限 -->
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+        android:id="@+id/gesturePacingSelect"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
+        app:collapsible="true"
+        app:description="@string/task_setting_gesture_pacing_desc"
+        app:icon="@drawable/icon_graph_2"
+        app:options="@array/gesture_pacing"
         app:rowCorner="middle"
-        app:description="@string/task_setting_start_tips_desc"
-        app:icon="@drawable/icon_notifications"
-        app:title="@string/task_setting_start_tips" />
+        app:title="@string/task_setting_gesture_pacing" />
 
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+        android:id="@+id/branchLimitSelect"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="?attr/defaultOffset"
+        android:layout_marginTop="?attr/defaultOffset"
+        app:collapsible="true"
+        app:description="@string/task_setting_branch_limit_desc"
+        app:icon="@drawable/icon_graph_2"
+        app:options="@array/task_branch_limit"
+        app:rowCorner="middle"
+        app:title="@string/task_setting_branch_limit" />
+
+    <!-- 日志：详细日志 / 启动时重置 -->
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
         android:id="@+id/detailLogSwitch"
         android:layout_width="match_parent"
@@ -77,19 +129,7 @@
         app:icon="@drawable/icon_refresh"
         app:title="@string/task_setting_log_reset_on_start" />
 
-    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
-        android:id="@+id/branchLimitSelect"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="?attr/defaultOffset"
-        android:layout_marginTop="?attr/defaultOffset"
-        app:collapsible="true"
-        app:description="@string/task_setting_branch_limit_desc"
-        app:icon="@drawable/icon_graph_2"
-        app:options="@array/task_branch_limit"
-        app:rowCorner="middle"
-        app:title="@string/task_setting_branch_limit" />
-
+    <!-- 扩展能力：虚拟屏 / 云端 LLM -->
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
         android:id="@+id/displaySettingEntry"
         android:layout_width="match_parent"
@@ -100,30 +140,6 @@
         app:icon="@drawable/icon_mobile"
         app:rowCorner="middle"
         app:title="@string/display_setting_entry" />
-
-    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
-        android:id="@+id/gesturePacingSelect"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="?attr/defaultOffset"
-        android:layout_marginTop="?attr/defaultOffset"
-        app:collapsible="true"
-        app:description="@string/task_setting_gesture_pacing_desc"
-        app:icon="@drawable/icon_graph_2"
-        app:options="@array/gesture_pacing"
-        app:rowCorner="middle"
-        app:title="@string/task_setting_gesture_pacing" />
-
-    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
-        android:id="@+id/volumeButtonExitSwitch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="?attr/defaultOffset"
-        android:layout_marginTop="?attr/defaultOffset"
-        app:rowCorner="middle"
-        app:description="@string/task_setting_volume_button_exit_desc"
-        app:icon="@drawable/icon_keyboard"
-        app:title="@string/task_setting_volume_button_exit" />
 
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
         android:id="@+id/llmConfigSetting"

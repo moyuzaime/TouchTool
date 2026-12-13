@@ -387,9 +387,10 @@ public class SettingView extends Fragment {
         binding.enableHero.setChecked(serv != null && serv.isEnabled());
         refreshHeroCorner(activity);
 
-        // 隐藏后台
-        binding.hideBackSwitch.setOnSwitchClickListener(v -> SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.set(activity, binding.hideBackSwitch.isChecked()));
-        binding.hideBackSwitch.setChecked(SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.get());
+        // 应用设置：后台运行与数据管理
+        // 前台服务
+        binding.forgeServiceSwitch.setOnSwitchClickListener(v -> SettingSaver.APP_KEEP_ALIVE_SERVICE.set(activity, binding.forgeServiceSwitch.isChecked()));
+        binding.forgeServiceSwitch.setChecked(SettingSaver.APP_KEEP_ALIVE_SERVICE.get());
 
         // 忽略电量限制：已忽略则去应用详情，否则去授权页
         binding.ignoreBatterySetting.setOnClickListener(v -> {
@@ -401,9 +402,33 @@ public class SettingView extends Fragment {
         });
         refreshIgnoreBattery();
 
-        // 前台服务
-        binding.forgeServiceSwitch.setOnSwitchClickListener(v -> SettingSaver.APP_KEEP_ALIVE_SERVICE.set(activity, binding.forgeServiceSwitch.isChecked()));
-        binding.forgeServiceSwitch.setChecked(SettingSaver.APP_KEEP_ALIVE_SERVICE.get());
+        // 自动重启无障碍：服务掉线时回前台自动重绑
+        binding.autoRestartSwitch.setChecked(SettingSaver.APP_AUTO_RESTART_SERVICE.get());
+        binding.autoRestartSwitch.setOnSwitchClickListener(v -> {
+            boolean enabled = binding.autoRestartSwitch.isChecked();
+            SettingSaver.APP_AUTO_RESTART_SERVICE.set(enabled);
+            if (enabled) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.app_setting_auto_reload)
+                        .setMessage(R.string.app_setting_auto_reload_desc)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+        });
+
+        // 开机自启
+        binding.autoStartSwitch.setChecked(SettingSaver.APP_AUTO_START.get());
+        binding.autoStartSwitch.setOnSwitchClickListener(v -> {
+            boolean enabled = binding.autoStartSwitch.isChecked();
+            SettingSaver.APP_AUTO_START.set(enabled);
+            if (enabled) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.app_setting_auto_start)
+                        .setMessage(R.string.app_setting_auto_start_desc)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+        });
 
         // 自动备份
         binding.autoBackupSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -463,14 +488,21 @@ public class SettingView extends Fragment {
         });
         refreshCacheSizeAsync();
 
-        // 系统辅助：开发者选项里的点按反馈与指针位置
-        initDeveloperSettings();
+        // 版本号显示在应用设置标题右侧：点击查看应用内日志；长按查看线程运行态，排「任务卡住 / 分支没跑」用
+        PackageManager packageManager = activity.getPackageManager();
+        try {
+            PackageInfo packageInfo = packageManager.getPackageInfo(activity.getPackageName(), 0);
+            binding.versionText.setText(packageInfo.versionName + "(" + packageInfo.versionCode + ")");
+        } catch (Exception e) {
+            AppLog.e(e);
+        }
+        binding.versionText.setOnClickListener(v -> showLogDialog());
+        binding.versionText.setOnLongClickListener(v -> {
+            showThreadStateDialog();
+            return true;
+        });
 
-        // 权限自检：手动触发一次必要权限检测，缺失项在弹窗里可逐项跳系统设置
-
-
-        // 手势轨迹
-
+        // 蓝图设置：卡片显示与编辑体验
         // 卡片默认展开状态
         binding.cardTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) {
@@ -485,14 +517,11 @@ public class SettingView extends Fragment {
         binding.arrangeCardOffset.setSliderOnChangeListener((slider, value, fromUser) -> SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.set((int) value));
         binding.arrangeCardOffset.setValue(SettingSaver.BLUEPRINT_CARD_ARRANGE_PADDING.get());
 
-
-        // 手动执行悬浮窗
-        binding.manualPlaySetting.setOnClickListener(v -> MainActivity.openSettingPlayView());
-
         // 小窗优化
         binding.supportFreeFormSwitch.setOnSwitchClickListener(v -> SettingSaver.FREE_FORM_OPTIMIZE.set(binding.supportFreeFormSwitch.isChecked()));
         binding.supportFreeFormSwitch.setChecked(SettingSaver.FREE_FORM_OPTIMIZE.get());
 
+        // 偏好设置：主题与后台显示
         // 暗色模式
         binding.themeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) {
@@ -508,22 +537,14 @@ public class SettingView extends Fragment {
         binding.dynamicColorSwitch.setOnClickListener(v -> ColorPickerPreview.showPicker(result -> SettingSaver.DYNAMIC_COLOR_OPTIONS.set(activity, result.getColor()), SettingSaver.DYNAMIC_COLOR_OPTIONS.get()));
         binding.dynamicColorSwitch.setChecked(SettingSaver.DYNAMIC_COLOR.get());
 
-        PackageManager packageManager = activity.getPackageManager();
-        try {
-            PackageInfo packageInfo = packageManager.getPackageInfo(activity.getPackageName(), 0);
-            binding.versionText.setText(packageInfo.versionName + "(" + packageInfo.versionCode + ")");
-        } catch (Exception e) {
-            AppLog.e(e);
-        }
-        // 点击版本号查看应用内日志；长按查看线程运行态，排「任务卡住 / 分支没跑」用
-        binding.versionText.setOnClickListener(v -> showLogDialog());
-        binding.versionText.setOnLongClickListener(v -> {
-            showThreadStateDialog();
-            return true;
-        });
+        // 隐藏后台
+        binding.hideBackSwitch.setOnSwitchClickListener(v -> SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.set(activity, binding.hideBackSwitch.isChecked()));
+        binding.hideBackSwitch.setChecked(SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.get());
 
+        // 系统辅助：开发者选项里的点按反馈与指针位置
+        initDeveloperSettings();
 
-        // 权限设置 / 任务设置两组共 22 行，首帧不 inflate：首帧只画上半页，切页与冷启动都不再等整页构建
+        // 权限设置紧挨着功能启用，晚一步补上会把下方内容整体下推；任务设置按屏幕方向决定是否首帧构建
         binding.permissionBlockStub.setOnInflateListener((stub, inflated) -> {
             permissionBlock = ViewSettingPermissionBlockBinding.bind(inflated);
             bindPermissionBlock(activity);
@@ -532,6 +553,7 @@ public class SettingView extends Fragment {
             taskBlock = ViewSettingTaskBlockBinding.bind(inflated);
             bindTaskBlock();
         });
+        inflateFirstFrameBlocks();
         scheduleDeferredBlocks();
         return binding.getRoot();
     }
@@ -678,39 +700,14 @@ public class SettingView extends Fragment {
             }
         });
         permissionBlock.locationSwitch.setChecked(SettingSaver.PERMISSION_LOCATION.get());
-
-        // 自动重启无障碍：服务掉线时回前台自动重绑
-        permissionBlock.autoRestartSwitch.setChecked(SettingSaver.APP_AUTO_RESTART_SERVICE.get());
-        permissionBlock.autoRestartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = permissionBlock.autoRestartSwitch.isChecked();
-            SettingSaver.APP_AUTO_RESTART_SERVICE.set(enabled);
-            if (enabled) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.app_setting_auto_reload)
-                        .setMessage(R.string.app_setting_auto_reload_desc)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
-            }
-        });
-
-        // 开机自启
-        permissionBlock.autoStartSwitch.setChecked(SettingSaver.APP_AUTO_START.get());
-        permissionBlock.autoStartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = permissionBlock.autoStartSwitch.isChecked();
-            SettingSaver.APP_AUTO_START.set(enabled);
-            if (enabled) {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.app_setting_auto_start)
-                        .setMessage(R.string.app_setting_auto_start_desc)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
-            }
-        });
     }
 
     // 任务设置分组：同上，惰性 inflate
     private void bindTaskBlock() {
         if (taskBlock == null) return;
+        // 手动执行悬浮窗设置
+        taskBlock.manualPlaySetting.setOnClickListener(v -> MainActivity.openSettingPlayView());
+
         taskBlock.showTouchSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_GESTURE_TRACE.set(taskBlock.showTouchSwitch.isChecked()));
         taskBlock.showTouchSwitch.setChecked(SettingSaver.TASK_GESTURE_TRACE.get());
 
@@ -1061,7 +1058,19 @@ public class SettingView extends Fragment {
         });
     }
 
-    // 首帧画完再补两组惰性区块：第一帧只量/画上半页，补页发生在页面已经可见之后
+    // 首帧就构建的区块：权限设置紧跟功能启用，放到首帧之后再补会把下方内容整体下推；
+    // 横屏任务设置与权限设置同在首屏双栏里，一并前移，避免右栏高度先矮后高
+    private void inflateFirstFrameBlocks() {
+        if (binding == null) return;
+        if (permissionBlock == null && binding.permissionBlockStub.getParent() != null) {
+            binding.permissionBlockStub.inflate();
+        }
+        if (isLandscape() && taskBlock == null && binding.taskBlockStub.getParent() != null) {
+            binding.taskBlockStub.inflate();
+        }
+    }
+
+    // 竖屏时任务设置位于页面中部，首帧画完再补；横屏已在首帧构建，这里只会补竖屏那一组
     private void scheduleDeferredBlocks() {
         View root = binding.getRoot();
         root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -1075,7 +1084,7 @@ public class SettingView extends Fragment {
         });
     }
 
-    // 补齐两组惰性区块，并把依赖它们的两行说明刷新一遍
+    // 补齐剩下的惰性区块，并把依赖它们的两行说明刷新一遍
     private void inflateDeferredBlocks() {
         if (binding == null || !isAdded()) return;
         if (permissionBlock == null && binding.permissionBlockStub.getParent() != null) {
@@ -1089,6 +1098,11 @@ public class SettingView extends Fragment {
         updateDisplaySettingSummary();
         updateLlmSummary();
         if (permissionBlock != null) permissionBlock.fileAccessSwitch.setChecked(AppUtil.hasAllFilesAccess());
+    }
+
+    // 当前是否横屏：横屏是双栏，任务设置与权限设置同处首屏
+    private boolean isLandscape() {
+        return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     }
 
     // 应用列表权限说明弹窗：厂商定义了 GET_INSTALLED_APPS 时给「立即授权」；
