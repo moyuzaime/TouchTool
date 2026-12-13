@@ -17,6 +17,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -28,12 +29,14 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.CompoundButton;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.annotation.Nullable;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
@@ -58,6 +61,7 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.save.llm.LlmConfigSaver;
 import top.bogey.touch_tool.bean.save.llm.LlmProfile;
+import top.bogey.touch_tool.bean.save.setting.SettingSave;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogLogBinding;
@@ -65,6 +69,7 @@ import top.bogey.touch_tool.databinding.PopupSettingMenuBinding;
 import top.bogey.touch_tool.databinding.ViewSettingBinding;
 import top.bogey.touch_tool.databinding.ViewSettingPermissionBlockBinding;
 import top.bogey.touch_tool.databinding.ViewSettingTaskBlockBinding;
+import top.bogey.touch_tool.databinding.WidgetSettingSelectButtonHorizontalBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.display.DisplayCapability;
@@ -79,6 +84,7 @@ import top.bogey.touch_tool.ui.BaseActivity;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.setting.llm.LlmConfigDialog;
+import top.bogey.touch_tool.ui.setting.widget.SettingWidgetGroup;
 import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -98,7 +104,11 @@ public class SettingView extends Fragment {
 
     private ViewSettingBinding binding;
 
-    // 权限设置 / 任务设置两组是惰性区块：首帧只 inflate 上半页，这两组在首帧画完后补上
+    // 展开状态只随当前设置页保存，不写入用户设置。
+    private static final String STATE_EXPANDED = "setting.expandedGroups";
+    private final ArrayList<Integer> expandedGroups = new ArrayList<>();
+
+    // 权限区块随首屏加载，竖屏任务区块在首帧后补齐。
     private ViewSettingPermissionBlockBinding permissionBlock;
     private ViewSettingTaskBlockBinding taskBlock;
 
@@ -304,6 +314,30 @@ public class SettingView extends Fragment {
         }
     }
 
+    // 旋转时复用 Fragment，主题重建时从实例状态恢复。
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (savedInstanceState == null) return;
+        ArrayList<Integer> groups = savedInstanceState.getIntegerArrayList(STATE_EXPANDED);
+        if (groups != null) expandedGroups.addAll(groups);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putIntegerArrayList(STATE_EXPANDED, new ArrayList<>(expandedGroups));
+    }
+
+    // 每个组合行独立恢复，兼容首帧后才创建的任务设置。
+    private void bindGroup(SettingWidgetGroup group) {
+        Integer id = group.getId();
+        group.bindExpansion(expandedGroups.contains(id), open -> {
+            if (open) expandedGroups.add(id);
+            else expandedGroups.remove(id);
+        });
+    }
+
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -403,11 +437,9 @@ public class SettingView extends Fragment {
         refreshIgnoreBattery();
 
         // 自动重启无障碍：服务掉线时回前台自动重绑
-        binding.autoRestartSwitch.setChecked(SettingSaver.APP_AUTO_RESTART_SERVICE.get());
-        binding.autoRestartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = binding.autoRestartSwitch.isChecked();
-            SettingSaver.APP_AUTO_RESTART_SERVICE.set(enabled);
-            if (enabled) {
+        bindGroupSwitch(binding.autoRestartSwitch, SettingSaver.APP_AUTO_RESTART_SERVICE, () -> {
+            refreshStartupSummary();
+            if (binding.autoRestartSwitch.isChecked()) {
                 new MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.app_setting_auto_reload)
                         .setMessage(R.string.app_setting_auto_reload_desc)
@@ -417,11 +449,9 @@ public class SettingView extends Fragment {
         });
 
         // 开机自启
-        binding.autoStartSwitch.setChecked(SettingSaver.APP_AUTO_START.get());
-        binding.autoStartSwitch.setOnSwitchClickListener(v -> {
-            boolean enabled = binding.autoStartSwitch.isChecked();
-            SettingSaver.APP_AUTO_START.set(enabled);
-            if (enabled) {
+        bindGroupSwitch(binding.autoStartSwitch, SettingSaver.APP_AUTO_START, () -> {
+            refreshStartupSummary();
+            if (binding.autoStartSwitch.isChecked()) {
                 new MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.app_setting_auto_start)
                         .setMessage(R.string.app_setting_auto_start_desc)
@@ -429,6 +459,9 @@ public class SettingView extends Fragment {
                         .show();
             }
         });
+
+        bindGroup(binding.startupGroup);
+        refreshStartupSummary();
 
         // 自动备份
         binding.autoBackupSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -558,9 +591,11 @@ public class SettingView extends Fragment {
         return binding.getRoot();
     }
 
-    // 权限设置分组：整组挂在 ViewStub 上，首次补页时才 inflate，这里只负责绑事件与回显
+    // 两项自检共用一行，保留各自的说明与点击入口。
     private void bindPermissionBlock(@NonNull MainActivity activity) {
         if (permissionBlock == null) return;
+        TooltipCompat.setTooltipText(permissionBlock.permissionCheckSetting, getString(R.string.permission_check_desc));
+        TooltipCompat.setTooltipText(permissionBlock.compatibilityCheckSetting, getString(R.string.compatibility_check_desc));
         permissionBlock.permissionCheckSetting.setOnClickListener(v -> PermissionCheckDialog.show(activity));
         permissionBlock.compatibilityCheckSetting.setOnClickListener(v -> CompatibilityCheckDialog.show(activity));
         permissionBlock.appListPermissionSetting.setOnClickListener(v -> showAppListPermission(activity));
@@ -592,9 +627,18 @@ public class SettingView extends Fragment {
         });
         permissionBlock.superUserSelect.checkIndex(SettingSaver.PERMISSION_SUPER_USER.get());
 
-        // 通知来源
-        permissionBlock.notificationTypeSelect.checkIndex(SettingSaver.PERMISSION_NOTIFICATION.get());
-        permissionBlock.notificationTypeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
+        // 通知来源和隐私授权共用展开区，先回显选项再监听，避免重建时触发授权。
+        bindGroup(permissionBlock.notificationGroup);
+        var sources = permissionBlock.notificationTypeSelect;
+        sources.setSaveFromParentEnabled(false);
+        for (String option : getResources().getStringArray(R.array.notification_source_type)) {
+            var button = WidgetSettingSelectButtonHorizontalBinding.inflate(getLayoutInflater(), sources, false).getRoot();
+            button.setText(option);
+            button.setId(View.generateViewId());
+            sources.addView(button);
+        }
+        sources.check(sources.getChildAt(SettingSaver.PERMISSION_NOTIFICATION.get() == 1 ? 1 : 0).getId());
+        sources.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) {
                 View view = group.findViewById(checkedId);
                 int index = group.indexOfChild(view);
@@ -607,7 +651,7 @@ public class SettingView extends Fragment {
                     } else {
                         NotificationService.requestConnect(activity);
                         SettingSaver.PERMISSION_NOTIFICATION.set(0);
-                        permissionBlock.notificationTypeSelect.checkIndex(0);
+                        group.check(group.getChildAt(0).getId());
                     }
                 }
                 refreshNotificationCmd();
@@ -702,30 +746,66 @@ public class SettingView extends Fragment {
         permissionBlock.locationSwitch.setChecked(SettingSaver.PERMISSION_LOCATION.get());
     }
 
-    // 任务设置分组：同上，惰性 inflate
+    // 整行点击仍转给开关，写值只监听选中状态，拖动和点击都只提交一次。
+    private void bindGroupSwitch(SettingWidgetSwitch row, SettingSave<Boolean> setting, Runnable onChange) {
+        row.setChecked(setting.get());
+        row.setOnSwitchClickListener(null);
+        CompoundButton button = row.findViewById(R.id.switchButton);
+        button.setOnCheckedChangeListener((view, checked) -> {
+            setting.set(checked);
+            onChange.run();
+        });
+    }
+
+    // 摘要只读取现有开关，收起、展开都不回写业务设置。
+    private void refreshStartupSummary() {
+        List<String> active = new ArrayList<>();
+        if (binding.autoRestartSwitch.isChecked()) active.add(getString(R.string.app_setting_auto_reload));
+        if (binding.autoStartSwitch.isChecked()) active.add(getString(R.string.app_setting_auto_start));
+        setSwitchSummary(binding.startupGroup, active, 2);
+    }
+
+    // 展开后改为显示已启用数量，避免重复列出子项名称。
+    private void setSwitchSummary(SettingWidgetGroup group, List<String> active, int total) {
+        String summary = active.isEmpty() ? getString(R.string.setting_group_disabled)
+                : active.size() == total ? getString(R.string.setting_group_all_enabled)
+                : TextUtils.join("、", active);
+        group.setSummary(summary, getString(R.string.setting_group_count, active.size(), total));
+    }
+
+    // 三种运行反馈可任意组合。
+    private void refreshFeedbackSummary() {
+        List<String> active = new ArrayList<>();
+        if (taskBlock.taskTipsSwitch.isChecked()) active.add(getString(R.string.task_setting_start_tips));
+        if (taskBlock.showTouchSwitch.isChecked()) active.add(getString(R.string.task_setting_show_touch));
+        if (taskBlock.showTargetAreaSwitch.isChecked()) active.add(getString(R.string.task_setting_show_target_area));
+        setSwitchSummary(taskBlock.feedbackGroup, active, 3);
+    }
+
+    // 详细日志和启动时清空相互独立，始终同时说明两种策略。
+    private void refreshLogSummary() {
+        String summary = getString(R.string.setting_log_summary,
+                getString(taskBlock.detailLogSwitch.isChecked() ? R.string.setting_log_record_on : R.string.setting_log_record_off),
+                getString(taskBlock.resetLogSwitch.isChecked() ? R.string.setting_log_reset : R.string.setting_log_keep));
+        taskBlock.logGroup.setSummary(summary, summary);
+    }
+
+    // 初始化任务区块，并在各自开关变更后刷新组合行。
     private void bindTaskBlock() {
         if (taskBlock == null) return;
         // 手动执行悬浮窗设置
         taskBlock.manualPlaySetting.setOnClickListener(v -> MainActivity.openSettingPlayView());
 
-        taskBlock.showTouchSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_GESTURE_TRACE.set(taskBlock.showTouchSwitch.isChecked()));
-        taskBlock.showTouchSwitch.setChecked(SettingSaver.TASK_GESTURE_TRACE.get());
+        bindGroupSwitch(taskBlock.taskTipsSwitch, SettingSaver.TASK_RUNNING_TIPS, this::refreshFeedbackSummary);
+        bindGroupSwitch(taskBlock.showTouchSwitch, SettingSaver.TASK_GESTURE_TRACE, this::refreshFeedbackSummary);
+        bindGroupSwitch(taskBlock.showTargetAreaSwitch, SettingSaver.TASK_TARGET_MARK, this::refreshFeedbackSummary);
+        bindGroup(taskBlock.feedbackGroup);
+        refreshFeedbackSummary();
 
-        // 标记目标区域
-        taskBlock.showTargetAreaSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_TARGET_MARK.set(taskBlock.showTargetAreaSwitch.isChecked()));
-        taskBlock.showTargetAreaSwitch.setChecked(SettingSaver.TASK_TARGET_MARK.get());
-
-        // 任务提示
-        taskBlock.taskTipsSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RUNNING_TIPS.set(taskBlock.taskTipsSwitch.isChecked()));
-        taskBlock.taskTipsSwitch.setChecked(SettingSaver.TASK_RUNNING_TIPS.get());
-
-        // 详细日志
-        taskBlock.detailLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_DETAIL_LOG.set(taskBlock.detailLogSwitch.isChecked()));
-        taskBlock.detailLogSwitch.setChecked(SettingSaver.TASK_DETAIL_LOG.get());
-
-        // 日志重置
-        taskBlock.resetLogSwitch.setOnSwitchClickListener(v -> SettingSaver.TASK_RESET_DETAIL_LOG.set(taskBlock.resetLogSwitch.isChecked()));
-        taskBlock.resetLogSwitch.setChecked(SettingSaver.TASK_RESET_DETAIL_LOG.get());
+        bindGroupSwitch(taskBlock.detailLogSwitch, SettingSaver.TASK_DETAIL_LOG, this::refreshLogSummary);
+        bindGroupSwitch(taskBlock.resetLogSwitch, SettingSaver.TASK_RESET_DETAIL_LOG, this::refreshLogSummary);
+        bindGroup(taskBlock.logGroup);
+        refreshLogSummary();
 
         // 并行分支上限
         taskBlock.branchLimitSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -936,6 +1016,9 @@ public class SettingView extends Fragment {
     private void refreshNotificationCmd() {
         if (permissionBlock == null) return;
         int notificationType = SettingSaver.PERMISSION_NOTIFICATION.get();
+        String[] options = getResources().getStringArray(R.array.notification_source_type);
+        permissionBlock.notificationGroup.setSummary(options[notificationType == 1 ? 1 : 0],
+                getString(R.string.permission_setting_notification_type_desc));
         boolean version = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM;
         permissionBlock.notificationTypeCmd.setVisibility(notificationType == 1 && version ? View.VISIBLE : View.GONE);
     }
@@ -1028,9 +1111,9 @@ public class SettingView extends Fragment {
     private void applyPermissionResult(@NonNull PermissionCheckResult result) {
         if (permissionBlock == null) return;
         int total = result.getItems().size();
-        permissionBlock.permissionCheckSetting.setDescription(result.isAllGranted()
-                ? getString(R.string.permission_check_row_all_granted, total)
-                : getString(R.string.permission_check_row_missing, result.getMissing().size()));
+        permissionBlock.permissionCheckSummary.setText(result.isAllGranted()
+                ? getString(R.string.setting_check_granted, total, total)
+                : getString(R.string.setting_check_missing, result.getMissing().size()));
 
         boolean appListGranted = false;
         for (PermissionCheckResult.Item item : result.getItems()) {

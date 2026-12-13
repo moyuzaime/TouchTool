@@ -122,27 +122,32 @@
                             app:icon="@drawable/icon_battery_android_full"
                             app:title="@string/app_setting_ignore_battery" />
 
-                        <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
-                            android:id="@+id/autoRestartSwitch"
+                        <top.bogey.touch_tool.ui.setting.widget.SettingWidgetGroup
+                            android:id="@+id/startupGroup"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="?attr/defaultOffset"
                             android:layout_marginTop="?attr/defaultOffset"
                             app:rowCorner="middle"
-                            app:description="@string/app_setting_auto_reload_desc"
-                            app:icon="@drawable/icon_refresh"
-                            app:title="@string/app_setting_auto_reload" />
-
-                        <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
-                            android:id="@+id/autoStartSwitch"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="?attr/defaultOffset"
-                            android:layout_marginTop="?attr/defaultOffset"
-                            app:rowCorner="middle"
-                            app:description="@string/app_setting_auto_start_desc"
                             app:icon="@drawable/icon_autoplay"
-                            app:title="@string/app_setting_auto_start" />
+                            app:title="@string/setting_group_startup">
+
+                            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+                                android:id="@+id/autoRestartSwitch"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:description="@string/app_setting_auto_reload_desc"
+                                app:icon="@drawable/icon_refresh"
+                                app:title="@string/app_setting_auto_reload" />
+
+                            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+                                android:id="@+id/autoStartSwitch"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                app:description="@string/app_setting_auto_start_desc"
+                                app:icon="@drawable/icon_autoplay"
+                                app:title="@string/app_setting_auto_start" />
+                        </top.bogey.touch_tool.ui.setting.widget.SettingWidgetGroup>
 
                         <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
                             android:id="@+id/autoBackupSelect"

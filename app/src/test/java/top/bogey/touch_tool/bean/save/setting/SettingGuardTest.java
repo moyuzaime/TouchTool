@@ -5,6 +5,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -212,6 +217,49 @@ public class SettingGuardTest {
                 List<String> actual = rowsInOrder(read(layout), entry.getValue());
                 assertEquals((landscape ? "横屏" : "竖屏") + entry.getKey() + "组内顺序", expected.toString(), actual.toString());
             }
+        }
+    }
+
+    // 两个自检共享一行，四组折叠项的子控件必须仍在对应容器里。
+    @Test
+    public void collapsedSettingsHave29RowsAnd35Controls() throws Exception {
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        groups.put("selfCheckRow", Arrays.asList("permissionCheckSetting", "compatibilityCheckSetting"));
+        groups.put("notificationGroup", Arrays.asList("notificationTypeSelect", "notificationTypeCmd"));
+        groups.put("startupGroup", Arrays.asList("autoRestartSwitch", "autoStartSwitch"));
+        groups.put("feedbackGroup", Arrays.asList("taskTipsSwitch", "showTouchSwitch", "showTargetAreaSwitch"));
+        groups.put("logGroup", Arrays.asList("detailLogSwitch", "resetLogSwitch"));
+        Set<String> controls = new LinkedHashSet<>();
+        for (String[] group : SETTING_GROUPS.values()) controls.addAll(Arrays.asList(group));
+        for (boolean landscape : new boolean[]{false, true}) {
+            Map<String, List<String>> grouped = new LinkedHashMap<>();
+            Set<String> rows = new LinkedHashSet<>();
+            for (String path : settingLayouts(landscape)) {
+                NodeList nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                        .parse(moduleFile(path).toFile()).getElementsByTagName("*");
+                for (int i = 0; i < nodes.getLength(); i++) {
+                    Element view = (Element) nodes.item(i);
+                    String id = view.getAttribute("android:id").replace("@+id/", "");
+                    if (groups.containsKey(id)) {
+                        assertTrue(id, id.equals("selfCheckRow") || view.getTagName().endsWith(".SettingWidgetGroup"));
+                        grouped.put(id, new ArrayList<>());
+                        rows.add(id);
+                    } else if (controls.contains(id)) {
+                        Node parent = view.getParentNode();
+                        while (parent instanceof Element container) {
+                            String owner = container.getAttribute("android:id").replace("@+id/", "");
+                            if (grouped.containsKey(owner)) {
+                                grouped.get(owner).add(id);
+                                break;
+                            }
+                            parent = parent.getParentNode();
+                        }
+                        if (!(parent instanceof Element)) rows.add(id);
+                    }
+                }
+            }
+            assertEquals(groups, grouped);
+            assertEquals("普通设置收起时的行数", 29, rows.size());
         }
     }
 
