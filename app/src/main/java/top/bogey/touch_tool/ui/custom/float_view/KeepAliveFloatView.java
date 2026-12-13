@@ -7,19 +7,16 @@ import android.os.Looper;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.view.ContextThemeWrapper;
-
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.DynamicColors;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.ITaskListener;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.ui.BaseActivity;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
+import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
@@ -91,9 +88,7 @@ public class KeepAliveFloatView extends FrameLayout implements FloatInterface, I
     }
 
     public Context getThemeContext() {
-        Context context = getContext();
-        if (context instanceof BaseActivity || context instanceof ContextThemeWrapper) return context;
-        return DynamicColors.wrapContextIfAvailable(context);
+        return ThemeUtil.wrap(getContext());
     }
 
     public boolean isDarkMode() {

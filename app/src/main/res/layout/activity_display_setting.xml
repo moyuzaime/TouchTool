@@ -46,7 +46,7 @@
                     android:layout_margin="?attr/defaultPadding"
                     android:layout_weight="1"
                     android:text="@string/display_group_run"
-                    android:textSize="12sp" />
+                    style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
@@ -181,7 +181,7 @@
                     android:layout_margin="?attr/defaultPadding"
                     android:layout_weight="1"
                     android:text="@string/display_group_channel"
-                    android:textSize="12sp" />
+                    style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
@@ -238,7 +238,7 @@
                     android:layout_margin="?attr/defaultPadding"
                     android:layout_weight="1"
                     android:text="@string/display_group_screen"
-                    android:textSize="12sp" />
+                    style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
@@ -367,7 +367,7 @@
                     android:layout_margin="?attr/defaultPadding"
                     android:layout_weight="1"
                     android:text="@string/display_group_keep_alive"
-                    android:textSize="12sp" />
+                    style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
@@ -426,7 +426,7 @@
                     android:layout_margin="?attr/defaultPadding"
                     android:layout_weight="1"
                     android:text="@string/display_group_diagnose"
-                    android:textSize="12sp" />
+                    style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal

@@ -3,10 +3,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     style="?attr/materialCardViewFilledStyle"
     android:layout_width="match_parent"
-    android:layout_height="?attr/minTouchTargetSize"
+    android:layout_height="72dp"
     android:layout_marginEnd="?attr/defaultPadding"
     android:layout_marginBottom="?attr/defaultPadding"
-    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -29,7 +29,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:maxLines="1"
-            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleSmall.Emphasized" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/link"

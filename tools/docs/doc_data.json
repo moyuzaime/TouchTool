@@ -1244,6 +1244,16 @@
     "- 摘要缺失的存档从原 JSON 补齐。无障碍服务重连时在后台读取触发器存档，完成后在主线程注册。"
    ],
    "verify": "330 项单测、Debug 构建与文档校验通过。Redmi K70（dae279cb）用同一分组冷启动录屏，任务工具栏出现到首屏卡片可见的中位数由 0.90 秒缩短到 0.60 秒（改动前 3 次，改动后 4 次）。真机回归覆盖摘要卡片进入蓝图、返回原分组及滚动后按需补齐详情。"
+  },
+  {
+   "id": "217",
+   "title": "完成 Material 3 Expressive 主题剩余迁移",
+   "points": [
+    "- 固定黑色主色调改用中性表面层级与昼夜色板，统一 Expressive 图标按钮/按钮组/填充卡、分组标题字阶、工具卡、任务空态与主色 FAB；任务代码 Chip 使用统一的工具条样式。",
+    "- 蓝图顶栏、搜索、框选工具条改用 `canvasControlContainer` 浮起容器；卡片按未选中/选中/锁定/删除预备区分表面、描边与色调填充。悬浮窗、Toast 与虚拟屏预览经 `ThemeUtil` 套用 Activity 同款主题和动态取色；桌面小组件改用可配置的 RemoteViews 颜色资源。"
+   ],
+   "verify": "`:app:assembleDebug`、`:app:testDebugUnitTest`（330 项）、`:app:generateDocs`、`:app:checkDocs` 与 `annotate_ui.py --check` 通过。",
+   "device": "Redmi K70（dae279cb）验证浅色/夜间任务页、工具页、设置页、蓝图卡片与任务代码弹窗；按 314/343/371/411dp 与横屏 914dp 验证蓝图四档顶栏的分行、按钮顺序和触控间距。动态取色悬浮窗与 RemoteViews 桌面组件仍未验收。"
   }
  ]
 }

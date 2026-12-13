@@ -28,14 +28,32 @@
         android:paddingHorizontal="32dp"
         android:visibility="gone">
 
+        <com.google.android.material.imageview.ShapeableImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_marginBottom="16dp"
+            android:alpha="0.35"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/icon_assignment"
+            app:tint="?attr/colorOnSurfaceVariant" />
+
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/emptyText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:alpha="0.6"
             android:gravity="center"
             android:text="@string/task_empty"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/emptyDesc"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/task_empty_desc"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/emptyImportButton"

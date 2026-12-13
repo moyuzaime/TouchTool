@@ -32,14 +32,17 @@ public class TaskWidgetProvider extends AppWidgetProvider {
 
         String taskId = SettingSaver.TASK_QUICK_TASK_ID.get();
         Task task = taskId == null || taskId.isEmpty() ? null : TaskSaver.getInstance().getTask(taskId);
-        views.setTextViewText(R.id.taskText, task == null ? context.getString(R.string.task_widget_default) : task.getTitle());
+        String title = task == null ? context.getString(R.string.task_widget_default) : task.getTitle();
+        views.setTextViewText(R.id.taskText, title);
+        views.setContentDescription(R.id.widgetRoot, title);
 
         // 包限定广播（AGENTS.md 约定），由清单注册的 TaskWidgetReceiver 接收
         Intent intent = new Intent(context, TaskWidgetReceiver.class);
         intent.setAction(TaskWidgetReceiver.ACTION_RUN_TASK);
         intent.setPackage(context.getPackageName());
         PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 100, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        views.setOnClickPendingIntent(R.id.taskText, pendingIntent);
+        // 整块可点，扩大桌面上的触控区域；文字内容仍由 taskText 承担
+        views.setOnClickPendingIntent(R.id.widgetRoot, pendingIntent);
 
         return views;
     }

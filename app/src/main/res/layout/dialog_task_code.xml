@@ -32,7 +32,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge.Emphasized"
             android:textColor="?attr/colorOnSurface" />
 
         <com.google.android.material.button.MaterialButton
@@ -58,7 +58,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipTitle"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -67,7 +67,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipDescription"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -77,7 +77,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFlag"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -87,7 +87,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipTags"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -103,7 +103,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipVariable"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -112,7 +112,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipSubtask"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -122,7 +122,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipAction"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -132,7 +132,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipLocate"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Theme.TouchTool.Chip.Tool"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
@@ -154,7 +154,7 @@
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipSearch"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/Theme.TouchTool.Chip.Tool"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -164,7 +164,7 @@
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipCopy"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/Theme.TouchTool.Chip.Tool"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -175,7 +175,7 @@
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipPaste"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/Theme.TouchTool.Chip.Tool"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -186,7 +186,7 @@
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipDelete"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/Theme.TouchTool.Chip.Tool"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -203,7 +203,7 @@
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipFormat"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/Theme.TouchTool.Chip.Tool"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"

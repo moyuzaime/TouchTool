@@ -75,7 +75,7 @@
 
                 <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/copyButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_content_copy" />
 
-                <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_delete" app:tint="@color/blueprint_button_container_check" app:bpCheckFill="@color/blueprint_fill_button_background_error_check" />
+                <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_delete" app:tint="@color/blueprint_button_container_error_check" app:bpCheckFill="@color/blueprint_fill_button_background_error_check" />
 
             </LinearLayout>
 

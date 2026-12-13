@@ -12,15 +12,13 @@ import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.view.ContextThemeWrapper;
-
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.FloatToastBinding;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.FloatPositionMath;
+import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
@@ -58,7 +56,7 @@ public class ToastFloatView extends FrameLayout implements FloatInterface {
         // 主题上下文优先取保活悬浮窗（保留 Activity 上的动态颜色）；不存在时用应用主题包一层，
         // 应用上下文不是 Material 主题，MaterialCardView 直接 inflate 会抛 InflateException
         Context context = keepView != null ? keepView.getThemeContext()
-                : new ContextThemeWrapper(MainApplication.getInstance(), R.style.Theme_TouchTool);
+                : ThemeUtil.wrap(MainApplication.getInstance());
         new Handler(Looper.getMainLooper()).post(() -> {
             ToastFloatView toastView = (ToastFloatView) FloatWindow.getView(ToastFloatView.class.getName());
             if (toastView == null) {

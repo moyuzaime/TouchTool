@@ -137,7 +137,7 @@
                 android:visibility="gone">
 
                 <com.google.android.material.button.MaterialButtonGroup
-                    style="@style/Widget.Material3.MaterialButtonGroup.Connected"
+                    style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:spacing="0dp">

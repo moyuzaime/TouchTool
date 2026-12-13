@@ -9,7 +9,7 @@
     <!-- 芯片尾部预留 66dp，把重命名、删除两个按钮收进芯片内部 -->
     <com.google.android.material.chip.Chip
         android:id="@+id/tagChip"
-        style="@style/Widget.Material3.Chip.Filter"
+        style="@style/Theme.TouchTool.Chip.Filter"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"

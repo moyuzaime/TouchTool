@@ -85,7 +85,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="?attr/smallIconButtonSize"
+        android:backgroundTint="?attr/colorPrimary"
         android:src="@drawable/icon_add"
+        app:tint="?attr/colorOnPrimary"
         tools:ignore="ContentDescription" />
 
     <com.google.android.material.dockedtoolbar.DockedToolbarLayout

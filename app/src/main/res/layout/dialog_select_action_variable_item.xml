@@ -59,7 +59,7 @@
 
         <com.google.android.material.button.MaterialButtonGroup
             android:id="@+id/varBox"
-            style="@style/Widget.Material3.MaterialButtonGroup.Connected"
+            style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:baselineAligned="false"

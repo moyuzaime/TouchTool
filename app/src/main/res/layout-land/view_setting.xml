@@ -76,7 +76,7 @@
                             android:layout_margin="?attr/defaultPadding"
                             android:layout_weight="1"
                             android:text="@string/app_setting"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                         <com.google.android.material.textview.MaterialTextView
                             android:id="@+id/versionText"
@@ -172,7 +172,7 @@
                             android:layout_height="wrap_content"
                             android:layout_margin="?attr/defaultPadding"
                             android:text="@string/developer_setting"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
 
@@ -254,7 +254,7 @@
                             android:layout_height="wrap_content"
                             android:layout_margin="?attr/defaultPadding"
                             android:text="@string/blueprint_setting"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
 
@@ -309,7 +309,7 @@
                             android:layout_height="wrap_content"
                             android:layout_margin="?attr/defaultPadding"
                             android:text="@string/preference_setting"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
 

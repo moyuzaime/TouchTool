@@ -7,11 +7,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
 
-import androidx.appcompat.view.ContextThemeWrapper;
-
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.FloatDisplayChromeBinding;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.ThemeUtil;
 
 // 两种虚拟屏预览共用外观，画面和窗口逻辑由各自管理。
 final class DisplayPreviewChrome {
@@ -22,7 +20,7 @@ final class DisplayPreviewChrome {
 
     @SuppressLint("ClickableViewAccessibility")
     DisplayPreviewChrome(FrameLayout owner, boolean compact, boolean clickThrough, Runnable close) {
-        context = new ContextThemeWrapper(owner.getContext(), R.style.Theme_TouchTool);
+        context = ThemeUtil.wrap(owner.getContext());
         binding = FloatDisplayChromeBinding.inflate(LayoutInflater.from(context), owner, true);
         inset = dp(compact ? 5 : 8);
         headerHeight = dp(compact ? 48 : 56);

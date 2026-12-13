@@ -88,14 +88,14 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/scriptSample"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.Material3Expressive.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/script_edit_sample" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/scriptTest"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/Widget.Material3Expressive.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"

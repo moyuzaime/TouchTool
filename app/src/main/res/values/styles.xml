@@ -1,28 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.TouchTool.IconButton" parent="Widget.Material3.Button.IconButton">
+    <style name="Theme.TouchTool.IconButton" parent="Widget.Material3Expressive.Button.IconButton.Standard">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
     </style>
 
-    <style name="Theme.TouchTool.IconButton.Outlined" parent="Widget.Material3.Button.IconButton.Outlined">
+    <style name="Theme.TouchTool.IconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton.Standard">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
     </style>
 
-    <style name="Theme.TouchTool.IconButton.Filled" parent="Widget.Material3.Button.IconButton.Filled">
+    <style name="Theme.TouchTool.IconButton.Outlined" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
     </style>
 
-    <style name="Theme.TouchTool.IconButton.Tonal" parent="Widget.Material3.Button.IconButton.Filled.Tonal">
+    <style name="Theme.TouchTool.IconButton.Filled" parent="Widget.Material3Expressive.Button.IconButton">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+    </style>
+
+    <style name="Theme.TouchTool.IconButton.Tonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="android:layout_width">?attr/iconButtonSize</item>
+        <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">?attr/iconButtonPadding</item>
+    </style>
+
+    <!-- 蓝图/悬浮控件的浮起容器：统一用画布控件底色与轻阴影，避免每个布局各写一套表面色 -->
+    <style name="Theme.TouchTool.FloatingControlBar" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/canvasControlContainer</item>
+        <item name="cardElevation">2dp</item>
+    </style>
+
+    <!-- 设置页分组标题：Expressive 强调字阶 + 主色，替代原来的 12sp 普通正文 -->
+    <style name="Theme.TouchTool.SectionHeader">
+        <item name="android:textAppearance">@style/TextAppearance.Material3.TitleSmall.Emphasized</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <!-- 任务代码/筛选等工具条 Chip：Chip 在 1.14 没有 Expressive 变体，用现有 MDC 组件统一底色与描边 -->
+    <style name="Theme.TouchTool.Chip.Tool" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="chipStrokeColor">?attr/colorOutlineVariant</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+    </style>
+
+    <style name="Theme.TouchTool.Chip.Filter" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="chipStrokeColor">?attr/colorOutlineVariant</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
     </style>
 
 </resources>

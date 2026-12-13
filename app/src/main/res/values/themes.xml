@@ -16,6 +16,22 @@
         <item name="colorOnTertiary">@color/theme_on_tertiary</item>
         <item name="colorTertiaryContainer">@color/theme_tertiary_container</item>
         <item name="colorOnTertiaryContainer">@color/theme_on_tertiary_container</item>
+        <item name="colorSurface">@color/theme_surface</item>
+        <item name="colorSurfaceDim">@color/theme_surface_dim</item>
+        <item name="colorSurfaceBright">@color/theme_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/theme_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/theme_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/theme_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/theme_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/theme_surface_container_highest</item>
+        <item name="colorSurfaceVariant">@color/theme_surface_variant</item>
+        <item name="colorOnSurface">@color/theme_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/theme_on_surface_variant</item>
+        <item name="colorOutline">@color/theme_outline</item>
+        <item name="colorOutlineVariant">@color/theme_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/theme_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/theme_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/theme_inverse_primary</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowActionBar">false</item>
@@ -28,9 +44,9 @@
         <item name="smallIconButtonSize">24dp</item>
         <item name="halfIconButtonSize">18dp</item>
 
-        <item name="defaultIconButton">@style/Widget.Material3.Button.IconButton</item>
-        <item name="defaultIconButtonFilled">@style/Widget.Material3.Button.IconButton.Filled</item>
-        <item name="defaultIconButtonOutlined">@style/Widget.Material3.Button.IconButton.Outlined</item>
+        <item name="defaultIconButton">@style/Theme.TouchTool.IconButton.Standard</item>
+        <item name="defaultIconButtonFilled">@style/Theme.TouchTool.IconButton.Filled</item>
+        <item name="defaultIconButtonOutlined">@style/Theme.TouchTool.IconButton.Outlined</item>
 
         <item name="iconButton">@style/Theme.TouchTool.IconButton</item>
         <item name="iconButtonOutlined">@style/Theme.TouchTool.IconButton.Outlined</item>
@@ -38,11 +54,18 @@
         <item name="iconButtonTonal">@style/Theme.TouchTool.IconButton.Tonal</item>
 
         <item name="listItemCardViewStyle">@style/Theme.TouchTool.ListItemCardView</item>
+        <item name="materialCardViewFilledStyle">@style/Theme.TouchTool.Card.Filled</item>
     </style>
 
     <!-- 行卡默认是透明底（只在选中/侧滑时着色），分组不再有背景后必须自己铺底色 -->
     <style name="Theme.TouchTool.ListItemCardView" parent="Widget.Material3.ListItemCardView">
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerHighest</item>
+    </style>
+
+    <!-- 填充卡统一 16dp 圆角与最高层表面，和 Expressive 的形状层级一致 -->
+    <style name="Theme.TouchTool.Card.Filled" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerHighest</item>
+        <item name="cardCornerRadius">16dp</item>
     </style>
 
     <style name="Theme.TouchTool.Transparent">

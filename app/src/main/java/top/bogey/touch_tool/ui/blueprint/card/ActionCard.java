@@ -81,9 +81,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     // 和卡片分离。非拖动状态恒为 0。
     private float dragRestX, dragRestY;
 
-    // 三色只解析一次缓存字段，选中/取消选中复用，避免反复走 getAttrColor
-    private final int colorSurfaceVariant;
-    private final int colorPrimaryVariant;
+    // 表面/描边/选中色只解析一次缓存字段，选中/取消选中复用，避免反复走 getAttrColor
+    private final int colorCardSurface;
+    private final int colorCardStroke;
+    private final int colorCardSelectedStroke;
     private final int colorSecondaryContainer;
 
     public ActionCard(Context context, Task task, Action action) {
@@ -93,13 +94,15 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         // 建卡前由 CardFactory 设置：视口外预取的卡片先不建值控件
         lazyWidgets = nextLazyWidgets;
 
-        colorSurfaceVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceVariant);
-        colorPrimaryVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant);
+        colorCardSurface = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceContainerLow);
+        colorCardStroke = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOutlineVariant);
+        colorCardSelectedStroke = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
         colorSecondaryContainer = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSecondaryContainer);
 
-        setCardBackgroundColor(colorSurfaceVariant);
-        setStrokeColor(colorPrimaryVariant);
-        setStrokeWidth(1);
+        setCardBackgroundColor(colorCardSurface);
+        setStrokeColor(colorCardStroke);
+        setStrokeWidth((int) DisplayUtil.dp2px(context, 1));
+        setRadius(DisplayUtil.dp2px(context, 16));
         setElevation(SHADOW_ELEVATION);
         setPivotX(0);
         setPivotY(0);
@@ -401,11 +404,19 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void setSelected(boolean selected) {
         if (selected) {
             setStrokeWidth((int) DisplayUtil.dp2px(getContext(), 1));
+            setStrokeColor(colorCardSelectedStroke);
             setCardBackgroundColor(colorSecondaryContainer);
         } else {
-            setStrokeWidth(1);
-            setCardBackgroundColor(colorSurfaceVariant);
+            setStrokeWidth((int) DisplayUtil.dp2px(getContext(), 1));
+            setStrokeColor(colorCardStroke);
+            setCardBackgroundColor(colorCardSurface);
         }
+    }
+
+    // 卡片选中/激活只改自身描边与底色，不把 activated 传给工具按钮；
+    // 按钮的填充只由各自的 setChecked 控制，否则整排按钮会同时变成实心圆点。
+    @Override
+    public void dispatchSetActivated(boolean activated) {
     }
 
     public void setDescription(String description) {

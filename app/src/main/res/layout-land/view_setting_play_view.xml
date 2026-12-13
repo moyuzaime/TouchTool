@@ -60,7 +60,7 @@
                             android:layout_margin="?attr/defaultPadding"
                             android:layout_weight="1"
                             android:text="@string/manual_play_group_action"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
@@ -138,7 +138,7 @@
                             android:layout_margin="?attr/defaultPadding"
                             android:layout_weight="1"
                             android:text="@string/manual_play_group_display"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
@@ -413,7 +413,7 @@
                             android:layout_margin="?attr/defaultPadding"
                             android:layout_weight="1"
                             android:text="@string/manual_play_group_size"
-                            android:textSize="12sp" />
+                            style="@style/Theme.TouchTool.SectionHeader" />
 
                     </LinearLayout>
                     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider

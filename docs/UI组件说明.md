@@ -1,7 +1,7 @@
 # TouchTool 界面与交互组件说明
 
-> 适用版本：261211_2133 及以后
-> 最后更新：2026-12-13
+> 适用版本：261214_0013 及以后
+> 最后更新：2026-12-14
 > 覆盖范围：任务页、工具页与已安装插件、蓝图页、针脚控件、多选下拉浮层、输入/报告弹窗、设置页、悬浮窗与虚拟屏镜像窗口。
 > 维护要求：新增或改动 UI 时，必须同步更新本文档与对应截图，详见第 11 节。
 
@@ -39,6 +39,41 @@
 | 危险操作 | 删除、释放全部虚拟屏等必须二次确认，确认按钮使用危险语义                            |
 | 错误提示 | 输入类弹窗在字段下方就地显示，不关闭弹窗；禁止只弹 Toast 后关闭                     |
 
+### 2.1 Material 3 Expressive 主题层
+
+![设置页的主题主卡、分组标题、列表行与开关](ui/images/theme-expressive-settings.png)
+
+图例：
+
+1. 页头主卡：`colorPrimary` 实心 + `colorOnPrimary` 内容；纯黑模式为黑底白字，动态取色开启时随自选色变化；
+2. 分组标题：`Theme.TouchTool.SectionHeader`，`TitleSmall.Emphasized` + `colorPrimary`；
+3. 列表行：`listItemCardViewStyle`，`colorSurfaceContainerHighest` 底 + 16dp 圆角；
+4. 开关：Material Switch，选中态使用主题主色。
+
+主题与组件取值：
+
+| 项         | 取值                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| 主题父类   | `Theme.Material3Expressive.DayNight.NoActionBar`                                                          |
+| 表面层级   | 页面 `colorSurface`；列表行/任务卡 `colorSurfaceContainerHighest`；蓝图卡片 `colorSurfaceContainerLow`；蓝图与悬浮控件 `canvasControlContainer`（`colorSurfaceContainerHigh`） |
+| 圆角       | 卡片 16dp；列表行按 `rowCorner` 拼首/中/末行；悬浮控件胶囊或 16dp                                          |
+| 字阶       | 分组标题 `TitleSmall.Emphasized`；任务卡标题 `BodyMedium.Emphasized`；对话框标题 `TitleLarge.Emphasized`；按钮 `LabelLarge` |
+| 图标按钮   | `Theme.TouchTool.IconButton*` 继承 `Widget.Material3Expressive.Button.IconButton*`，尺寸 `?attr/iconButtonSize`（36dp），内边距 `?attr/iconButtonPadding` |
+| 动态取色   | Android 12+ 且用户开启时按自选色生成调色板；未开启或选纯黑时使用 `theme_*` 固定中性色板；夜间由 `values-night` 覆盖 |
+| 独立窗口   | 悬浮窗、Toast、虚拟屏预览统一经 `ThemeUtil.wrap` 套用 Activity 主题与动态取色，不再各自 `ContextThemeWrapper` |
+| 桌面小组件 | RemoteViews 只引用 `widget_task_*` 具体颜色资源，不依赖主题属性                                            |
+
+![任务代码编辑器的顶栏、工具 Chip 与编辑区](ui/images/theme-expressive-task-code.png)
+
+1. 顶栏：关闭图标、`TitleLarge.Emphasized` 标题与 Expressive 填充按钮「保存」；
+2. 工具 Chip：Material 1.14 的 Chip 没有 Expressive 变体，统一使用 `Theme.TouchTool.Chip.Tool`（`colorSurfaceContainerHigh` 底、`colorOutlineVariant` 描边、`LabelLarge` 文字）；
+3. 编辑区：`colorSurface` 底、16dp 圆角，长文本在框内滚动。
+
+![工具页的 Expressive 工具卡](ui/images/theme-expressive-tool.png)
+
+1. 工具卡：72dp 高、16dp 圆角、`colorSurfaceContainerHighest` 底，标题使用 `TitleSmall.Emphasized`；
+2. 复制链接：36dp 透明图标按钮，与卡片点击区域分开。
+
 ## 3. 任务页
 
 ![任务页中仍在补齐详情的摘要卡片和已加载的任务卡片](ui/images/task-list.png)
@@ -56,8 +91,8 @@
 - 开关是独立点击区域，不能与整卡点击冲突；
 - 打开任务页时，卡片按分组的最终顺序显示标题、描述和日期。摘要卡片出现后即可点进蓝图，也可长按选中；
 - 卡片进入屏幕后，原位补齐触发器说明、开关及错误提示。详情就绪后可重命名或操作开关；
-- 读取分组摘要时显示环形进度。该分组为空时显示「该分类还没有任务」与「导入任务」；
-- 新增任务按钮固定在右下角，避免与列表滚动冲突。
+- 读取分组摘要时显示环形进度。该分组为空时显示图标、「该分类还没有任务」、说明与「导入任务」；搜索无结果时只保留搜索空态文案，不显示新建/导入提示；
+- 新增任务按钮固定在右下角，使用实心主色（纯黑主题为黑底白字），避免与列表滚动冲突。
 
 ## 4. 蓝图页
 
@@ -74,6 +109,7 @@
 要点：
 
 - 顶栏分四档宽度适配；320dp 以下进入两行模式，撤销/重做移到第二行；
+- 顶栏、溢出栏、搜索框与框选工具条统一使用 `Theme.TouchTool.FloatingControlBar`：`canvasControlContainer` 底、2dp 轻阴影、胶囊圆角；不再逐个写 `colorSurface` + 5/10dp 阴影；
 - **跳回按钮**只在聚焦已连线针脚后临时出现，位于撤销左侧；使用实心主题色 + 文字「跳回」，不得再使用与撤销相同的箭头图标；
 - 执行链自检只沿**执行针脚**做有向图 DFS：只有真正成环时才提示「检测到执行链成环，可能重复执行」，普通数据连线或存档顺序不会触发；
 - 搜索打开时隐藏标题、跳回、撤销/重做等按钮，把宽度让给搜索框；
@@ -94,6 +130,14 @@
 - **长按已连线针脚**触发连线聚焦，画布跳到对端卡片，并显示「跳回」；
 - 点击针脚标题不触发值编辑，只有值控件区域响应；
 - 拖动卡片/针脚与点击的触摸阈值分开，避免误触。
+
+卡片状态色：
+
+- 未选中：`colorSurfaceContainerLow` 底 + `colorOutlineVariant` 1dp 描边；
+- 选中：`colorSecondaryContainer` 底 + `colorPrimary` 描边；
+- 锁定：`colorPrimaryContainer` 实心圆 + `colorOnPrimaryContainer` 图标；
+- 删除预备：`colorError` 实心圆 + `colorOnError` 图标；
+- 卡片被选中时不把 `activated` 传给工具按钮，按钮填充只由各自的 `setChecked` 控制。
 
 ### 4.3 大蓝图平移
 
@@ -344,7 +388,7 @@
 2. 色调填充关闭按钮归还窗口租约。拖动标题栏可移动窗口。
 3. 取景区保持虚拟屏比例。有控制权时可在画面内点按或滑动。
 
-两个窗口都使用项目的 Material 3 Expressive 主题。手动释放时关闭悬浮窗，任务按销毁策略关闭屏幕后只读镜像随屏关闭。系统移除屏或通道断开时，可操作悬浮窗会尝试改绑。
+两个窗口都使用项目的 Material 3 Expressive 主题。`ThemeUtil.wrap` 在悬浮窗 inflate 之前套用与 Activity 相同的主题覆盖和动态取色，避免页面是自选色、悬浮窗还停在固定黑/紫。手动释放时关闭悬浮窗，任务按销毁策略关闭屏幕后只读镜像随屏关闭。系统移除屏或通道断开时，可操作悬浮窗会尝试改绑。
 
 ### 虚拟屏状态
 
@@ -419,3 +463,4 @@ tools/docs/annotate_ui.py          标注生成脚本
 | 2026-12-11 | 261211_2103 | 工具页新增「已安装插件」入口与二级列表页：按 `top.bogey.ocr.OcrService` 枚举插件应用、点击跳系统应用详情、空态与刷新；补三张截图与图例 |
 | 2026-12-11 | 261211_2133 | 「已安装插件」支持 YOLO 插件协议：按 `top.bogey.yolo` 补充枚举、列表显示 OCR/YOLO 类型标签并合并同包多协议；空态文案改为 OCR / YOLO，更新列表与空态截图 |
 | 2026-12-12 | 261212_1802 | 应用列表权限支持国内 ROM 的 `GET_INSTALLED_APPS` 运行时申请：说明弹窗增加「立即授权」，权限自检项也走运行时申请；授权/撤销后自检缓存按厂商权限状态失效，更新弹窗截图与图例 |
+| 2026-12-14 | 261214_0013 | 完成 Material 3 Expressive 剩余迁移：中性表面层级与昼夜色板、Expressive 图标按钮/按钮组/卡片、分组标题字阶、工具卡、任务空态与主色 FAB、蓝图卡片与浮起控件状态色、任务代码 Chip、悬浮窗统一动态取色与 RemoteViews 小组件配色；补三张主题截图 |

@@ -21,18 +21,16 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 
-import androidx.appcompat.view.ContextThemeWrapper;
-
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
+import top.bogey.touch_tool.utils.ThemeUtil;
 
 public class FloatWindowHelper {
     private final Context context;
@@ -71,7 +69,7 @@ public class FloatWindowHelper {
         params.width = config.width;
         params.height = config.height;
 
-        viewParent = new FloatViewParent(new ContextThemeWrapper(context, R.style.Theme_TouchTool), this);
+        viewParent = new FloatViewParent(ThemeUtil.wrap(context), this);
         viewParent.setVisibility(View.INVISIBLE);
         View floatView = config.layoutView;
         if (floatView == null) {

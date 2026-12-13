@@ -185,6 +185,9 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
             binding.loadingBox.setVisibility(loading && empty ? View.VISIBLE : View.GONE);
             binding.emptyBox.setVisibility(!loading && empty ? View.VISIBLE : View.GONE);
             binding.emptyText.setText(searching ? R.string.task_search_empty : R.string.task_empty);
+            // 搜索没有结果时只显示「没有找到」，不提示新建/导入
+            binding.emptyDesc.setVisibility(searching ? View.GONE : View.VISIBLE);
+            binding.emptyImportButton.setVisibility(searching ? View.GONE : View.VISIBLE);
         }
     }
 }
