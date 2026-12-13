@@ -30,6 +30,7 @@
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
         app:description="@string/permission_check_desc"
+        app:descriptionAccent="true"
         app:icon="@drawable/icon_person_check"
         app:rowCorner="top"
         app:title="@string/permission_check" />
@@ -42,12 +43,8 @@
         android:layout_marginTop="?attr/defaultOffset"
         app:description="@string/compatibility_check_desc"
         app:icon="@drawable/icon_person_check"
-        app:rowCorner="bottom"
+        app:rowCorner="middle"
         app:title="@string/compatibility_check" />
-
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="?attr/defaultPadding" />
 
     <!-- 授权入口：隐私通知可能整体隐藏，始终留在分组中间，避免末行圆角随可见性变化 -->
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
@@ -56,7 +53,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
-        app:rowCorner="top"
+        app:rowCorner="middle"
         app:collapsible="true"
         app:description="@string/permission_setting_super_user_desc"
         app:icon="@drawable/icon_adb"
@@ -93,14 +90,11 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
-        app:rowCorner="bottom"
+        app:rowCorner="middle"
         app:description="@string/app_list_permission_row_granted"
+        app:descriptionAccent="true"
         app:icon="@drawable/icon_apps"
         app:title="@string/app_list_permission_title" />
-
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="?attr/defaultPadding" />
 
     <!-- 系统授权开关：文件访问 / 精确定时 / 蓝牙监听 / 精确定位 -->
     <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
@@ -109,7 +103,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="?attr/defaultOffset"
         android:layout_marginTop="?attr/defaultOffset"
-        app:rowCorner="top"
+        app:rowCorner="middle"
         app:description="@string/permission_setting_file_access_desc"
         app:icon="@drawable/icon_folder"
         app:title="@string/permission_setting_file_access" />

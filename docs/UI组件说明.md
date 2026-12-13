@@ -47,7 +47,7 @@
 
 1. 页头主卡：`colorPrimary` 实心 + `colorOnPrimary` 内容；纯黑模式为黑底白字，动态取色开启时随自选色变化；
 2. 分组标题：`Theme.TouchTool.SectionHeader`，`TitleSmall.Emphasized` + `colorPrimary`；
-3. 列表行：`listItemCardViewStyle`，`colorSurfaceContainerHighest` 底 + 16dp 圆角；
+3. 列表行使用 `listItemCardViewStyle` 和 `colorSurfaceContainerHighest` 底色，组外侧圆角 20dp、相邻行圆角 8dp；
 4. 开关：Material Switch，选中态使用主题主色。
 
 主题与组件取值：
@@ -377,23 +377,9 @@
 | 5 | 偏好设置 | 3 | 深色模式、动态颜色、隐藏后台 |
 | 6 | 系统辅助 | 2 | 显示点按操作反馈、指针位置 |
 
-权限设置内部再按视觉分成三段，段与段之间用 `?attr/defaultPadding` 的空隙分隔，不新增文案：
+权限设置与其他分组一样连续排列。相邻行间距为 4dp，只有「权限自检」的上边缘和「精确定位」的下边缘使用大圆角。横屏两栏的标题都使用 `Theme.TouchTool.SectionHeader`。
 
-```text
-权限设置
-  权限自检
-  兼容性自检
-
-  超级用户
-  通知来源
-  隐私通知（条件显示）
-  应用列表权限
-
-  文件访问权限
-  精确定时
-  蓝牙监听
-  精确定位
-```
+「权限自检」的检测结果、「应用列表权限」的授权状态与「超级用户」「通知来源」收起时的当前选项都使用主题主色。兼容性自检、开关说明和展开后的选项说明使用次要文字色。
 
 要点：
 
