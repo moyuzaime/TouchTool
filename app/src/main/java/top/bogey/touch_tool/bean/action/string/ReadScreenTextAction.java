@@ -21,6 +21,7 @@ import top.bogey.touch_tool.bean.save.model.ModelSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.tree.TreeQuality;
 
@@ -69,14 +70,16 @@ public class ReadScreenTextAction extends ExecuteAction implements SyncAction {
                     service.getResources().getDisplayMetrics().heightPixels);
             boolean ocrNeeded = treeText.isEmpty() || metrics.shouldOcr();
             if (ocrNeeded) {
-                Bitmap bitmap = runnable.tryGetScreenShot();
+                DisplaySession.FrameSnapshot frame = runnable.tryGetScreenFrame();
+                Bitmap bitmap = frame == null ? null : frame.bitmap();
                 List<LiteRTModel> models = ModelSaver.getInstance().getModelList(LiteRTModel.ModelType.OCR);
                 if (bitmap != null && !models.isEmpty()) {
                     // C5：OCR 只在「该屏当前可见窗口区域」内跑
                     Rect ocrRoi = clampRoi(roi, bitmap);
-                    String key = displayId + ":" + runnable.getFreshFrameTimestamp() + ":"
+                    DisplaySession.FrameInfo info = frame.info();
+                    String key = info == null ? null : info.sessionId() + ":" + info.version() + ":"
                             + ocrRoi.left + "," + ocrRoi.top + "," + ocrRoi.right + "," + ocrRoi.bottom;
-                    if (key.equals(cachedKey)) {
+                    if (key != null && key.equals(cachedKey)) {
                         text = mergeCachedText(treeText, cachedText, metrics);
                         runnable.addLog("读屏质量 " + metrics.quality + "，命中 OCR 缓存（" + ocrRoi.width()
                                 + "×" + ocrRoi.height() + "）");
@@ -109,6 +112,7 @@ public class ReadScreenTextAction extends ExecuteAction implements SyncAction {
                 } else if (bitmap != null) {
                     runnable.addLog("读屏质量 " + metrics.quality + "，未导入 OCR 模型");
                 }
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
             } else {
                 runnable.addLog("读屏质量 " + metrics.quality + "，无需 OCR");
             }

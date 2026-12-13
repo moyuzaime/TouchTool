@@ -28,7 +28,6 @@ import java.util.Map;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
-import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
@@ -535,8 +534,8 @@ public class MainActivity extends FloatViewActivity {
 
         if (INTENT_KEY_OPEN_TASK.equals(intent.getAction())) {
             String taskId = intent.getStringExtra(InstantActivity.TASK_ID);
-            Task task = TaskSaver.getInstance().getTask(taskId);
-            if (!BlueprintView.tryPushStack(task)) {
+            if (taskId == null || taskId.isEmpty()) return;
+            if (!BlueprintView.tryPushStackById(taskId)) {
                 selectTab(TAB_TASK, false);
                 openBlueprint(taskId);
             }

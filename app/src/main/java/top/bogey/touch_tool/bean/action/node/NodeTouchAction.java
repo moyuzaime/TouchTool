@@ -1,16 +1,10 @@
 package top.bogey.touch_tool.bean.action.node;
 
-import android.accessibilityservice.GestureDescription;
-import android.graphics.Path;
-import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.google.gson.JsonObject;
 
-import java.util.Collections;
-import java.util.concurrent.atomic.AtomicBoolean;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
@@ -20,7 +14,6 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinNode;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.gesture.GesturePacing;
 
@@ -63,32 +56,7 @@ public class NodeTouchAction extends ExecuteAction {
                             int x = paced.x;
                             int y = paced.y;
                             int pressTime = GesturePacing.pressDuration(longTimeValue);
-                            Path path = new Path();
-                            path.moveTo(x, y);
-                            path.lineTo(x + 1, y);
-                            GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path, 0, pressTime);
-
-                            AtomicBoolean pause = new AtomicBoolean(true);
-                            AtomicBoolean success = new AtomicBoolean(false);
-                            MainAccessibilityService service = MainApplication.getInstance().getService();
-                            if (service != null) {
-                                // 长按手势要下发到任务所在屏
-                                service.runGesture(runnable.requireDisplay(), Collections.singleton(stroke), result -> {
-                                    success.set(result);
-                                    pause.set(false);
-                                    runnable.resume();
-                                });
-                            } else {
-                                pause.set(false);
-                            }
-                            if (pause.get()) runnable.await();
-                            // 无障碍长按失败：虚拟屏上用特权通道按坐标补一次
-                            if (!success.get() && runnable.getDisplayId() != Display.DEFAULT_DISPLAY
-                                    && runnable.injectDisplayLongPress(x, y, pressTime).ok) {
-                                executeNext(runnable, outPin);
-                                return;
-                            }
-                            if (success.get()) {
+                            if (GesturePacing.press(runnable, runnable.requireDisplay(), x, y, pressTime)) {
                                 executeNext(runnable, outPin);
                                 return;
                             }

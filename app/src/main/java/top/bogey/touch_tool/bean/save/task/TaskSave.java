@@ -2,7 +2,9 @@ package top.bogey.touch_tool.bean.save.task;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Trace;
 
+import com.google.gson.JsonElement;
 import com.tencent.mmkv.MMKV;
 
 import top.bogey.touch_tool.bean.task.Task;
@@ -14,6 +16,7 @@ import top.bogey.touch_tool.utils.callback.ResultCallback;
 public class TaskSave {
     private final MMKV mmkv;
     private final String key;
+    private final Object readLock = new Object();
 
     private volatile Task task;
     private volatile long time = System.currentTimeMillis();
@@ -40,29 +43,51 @@ public class TaskSave {
     }
 
     public Task getTask() {
-        if (task == null) {
-            long start = System.nanoTime();
-            try {
-                String json = mmkv.decodeString(key);
-                savedJson = json;
-                if (triggerSignature == null) triggerSignature = TaskSummary.triggerSignature(json);
-                task = GsonUtil.getAsObject(json, Task.class, null);
-            } catch (Exception e) {
-                AppLog.e(e);
-            }
-            long ms = (System.nanoTime() - start) / 1_000_000;
-            // 冷启动慢在整任务反序列化：打点用于区分「摘要挡住了」与「真的解析了」
-            if (ms >= 50) AppLog.d("TaskParse", "parse " + key + ": " + ms + " ms");
+        Task cached = getCachedTask();
+        if (cached != null) return cached;
+        synchronized (readLock) {
+            cached = getCachedTask();
+            return cached == null ? readTask() : cached;
         }
-        time = System.currentTimeMillis();
-        return task;
+    }
+
+    // 列表和蓝图同时读同一存档时共用解析结果，提交期间到达的新任务对象优先。
+    private Task readTask() {
+        long start = System.nanoTime();
+        Trace.beginSection("task.read");
+        try {
+            String json = mmkv.decodeString(key);
+            JsonElement tree = GsonUtil.gson.fromJson(json, JsonElement.class);
+            String signature = triggerSignature == null
+                    ? (json == null || json.isEmpty() ? "" : TaskSummary.triggerSignatureFromTree(tree)) : null;
+            Task parsed = GsonUtil.gson.fromJson(tree, Task.class);
+            synchronized (this) {
+                if (task == null) {
+                    savedJson = json;
+                    if (triggerSignature == null) triggerSignature = signature;
+                    task = parsed;
+                }
+            }
+        } catch (Exception e) {
+            AppLog.e(e);
+        } finally {
+            Trace.endSection();
+        }
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        if (ms >= 50) AppLog.d("TaskParse", "parse " + key + ": " + ms + " ms");
+        return getCachedTask();
+    }
+
+    Task getCachedTask() {
+        Task cached = task;
+        if (cached != null) time = System.currentTimeMillis();
+        return cached;
     }
 
     // 后台解析：MMKV.decodeString + Gson 放线程池，回调切主线程
     public void getTaskAsync(ResultCallback<Task> callback) {
-        Task cached = task;
+        Task cached = getCachedTask();
         if (cached != null) {
-            time = System.currentTimeMillis();
             callback.onResult(cached);
             return;
         }
@@ -117,12 +142,12 @@ public class TaskSave {
      */
     public boolean setTask(Task task) {
         if (task == null) return false;
-        this.task = task;
+        setTaskInMemory(task);
         return writeIfChanged(task);
     }
 
     // 异步保存路径：只把内存任务换成最新对象（列表/运行立刻读到新内容），序列化与写盘在后台线程做
-    public void setTaskInMemory(Task task) {
+    public synchronized void setTaskInMemory(Task task) {
         this.task = task;
         this.time = System.currentTimeMillis();
     }

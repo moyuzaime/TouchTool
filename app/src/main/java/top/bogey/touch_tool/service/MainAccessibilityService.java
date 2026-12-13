@@ -49,6 +49,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -269,7 +270,7 @@ public class MainAccessibilityService extends AccessibilityService {
             if (!SettingSaver.APP_SERVICE.get() && !SettingSaver.APP_SERVICE_MANUAL_OFF.get()) {
                 SettingSaver.APP_SERVICE.set(true);
             }
-            setEnabled(SettingSaver.APP_SERVICE.get());
+            setEnabled(SettingSaver.APP_SERVICE.get(), true);
             // 服务实例换了：旧窗口的窗口令牌已经失效，先摘窗清表再复用界面
             FloatWindow.resetAndRemove();
             EventBus.emit(EventBus.EVENT_ACCESSIBILITY_CONNECTED);
@@ -341,37 +342,31 @@ public class MainAccessibilityService extends AccessibilityService {
         return Boolean.TRUE.equals(enabled.getValue()) && isConnected();
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     public void setEnabled(boolean bool) {
+        setEnabled(bool, false);
+    }
+
+    private void setEnabled(boolean bool, boolean warmTriggers) {
         // 启停会注册广播、闹钟、TTS 等，任何一步异常都不该让服务崩掉
         try {
-            doSetEnabled(bool);
+            doSetEnabled(bool, warmTriggers);
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "setEnabled 异常", e);
         }
     }
 
-    private void doSetEnabled(boolean bool) {
+    private long triggerSetupRevision;
+
+    private void doSetEnabled(boolean bool, boolean warmTriggers) {
+        long revision = ++triggerSetupRevision;
         enabled.setValue(bool);
 
         if (isEnabled()) {
             systemEventReceiver = new SystemEventReceiver(this);
             systemEventReceiver.register();
 
-            resetAllAlarm();
-            resetAllBroadcast();
-            resetAllUdp();
-            resetAllHttp();
-            resetAllCountdown();
-            resetAllSunriseSunset();
-            resetAllCron();
-            resetAllMonitor();
-            resetAllLogcat();
-            initTTS();
-            SuperUser.getInstance().init(result -> {
-                if (result) top.bogey.touch_tool.utils.ThreadUtil.execute(top.bogey.touch_tool.utils.audio.AppMuter::recover);
-            });
-            tryStartMainActivity();
+            if (warmTriggers) prepareTriggerSetup(revision);
+            else finishEnabling();
         } else {
             if (systemEventReceiver != null) systemEventReceiver.unregister();
             systemEventReceiver = null;
@@ -391,6 +386,60 @@ public class MainAccessibilityService extends AccessibilityService {
             SuperUser.getInstance().exit();
             FloatWindow.dismiss(KeepAliveFloatView.class.getName());
         }
+    }
+
+    // 系统重连时先在后台读取触发器所需存档，避免和首页卡片布局争用主线程。
+    private void prepareTriggerSetup(long revision) {
+        Handler handler = new Handler(Looper.getMainLooper());
+        try {
+            ThreadUtil.getExecutorService().execute(() -> {
+                try {
+                    TaskSaver saver = TaskSaver.getInstance();
+                    for (var type : List.of(TimeStartAction.class, CountdownStartAction.class,
+                            SunriseSunsetStartAction.class, CronTriggerAction.class)) {
+                        saver.getTasks(type);
+                    }
+                    Set<Task> tasksWithOrigin = new LinkedHashSet<>();
+                    for (var type : List.of(BroadcastStartAction.class, UdpReceiveStartAction.class,
+                            HttpServerStartAction.class, LogcatStartAction.class)) {
+                        tasksWithOrigin.addAll(saver.getTasks(type));
+                    }
+                    for (var type : MONITOR_START_CLASSES) tasksWithOrigin.addAll(saver.getTasks(type));
+                    for (Task task : tasksWithOrigin) saver.getOriginTask(task.getId());
+                } catch (RuntimeException e) {
+                    AppLog.e("无障碍服务", "读取触发器存档失败", e);
+                } finally {
+                    handler.post(() -> {
+                        if (revision != triggerSetupRevision || !isEnabled()) return;
+                        try {
+                            finishEnabling();
+                        } catch (Throwable e) {
+                            AppLog.e("无障碍服务", "注册触发器失败", e);
+                        }
+                    });
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            finishEnabling();
+        }
+    }
+
+    // 注册仍统一在主线程，使用当前存档，读取期间的保存和删除按原有规则生效。
+    private void finishEnabling() {
+        resetAllAlarm();
+        resetAllBroadcast();
+        resetAllUdp();
+        resetAllHttp();
+        resetAllCountdown();
+        resetAllSunriseSunset();
+        resetAllCron();
+        resetAllMonitor();
+        resetAllLogcat();
+        initTTS();
+        SuperUser.getInstance().init(result -> {
+            if (result) ThreadUtil.execute(top.bogey.touch_tool.utils.audio.AppMuter::recover);
+        });
+        tryStartMainActivity();
     }
 
     public void tryStartMainActivity() {
@@ -1658,7 +1707,7 @@ public class MainAccessibilityService extends AccessibilityService {
         for (GestureDescription.StrokeDescription strokeDescription : strokeDescriptions) {
             builder.addStroke(strokeDescription);
         }
-        dispatchGesture(builder.build(), new GestureResultCallback() {
+        boolean dispatched = dispatchGesture(builder.build(), new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription gestureDescription) {
                 super.onCompleted(gestureDescription);
@@ -1679,6 +1728,11 @@ public class MainAccessibilityService extends AccessibilityService {
                 if (callback != null) callback.onResult(false);
             }
         }, null);
+        if (!dispatched) {
+            if (currentTask != null) currentTask.recordAccessibilityGesture(false,
+                    SystemClock.uptimeMillis() - startedAt, "系统拒绝下发手势");
+            if (callback != null) callback.onResult(false);
+        }
     }
 
     public void runGesture(List<Set<GestureDescription.StrokeDescription>> strokeDescriptions, BooleanResultCallback callback) {

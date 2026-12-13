@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/overflowRow"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="end"
+    android:layout_marginTop="8dp"
+    android:visibility="gone">
+
+    <com.google.android.material.card.MaterialCardView
+        style="?attr/materialCardViewFilledStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardElevation="5dp"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
+
+        <com.google.android.material.button.MaterialButtonGroup
+            android:layout_width="wrap_content"
+            android:layout_height="?attr/iconButtonSize"
+            android:spacing="?attr/defaultOffset">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/overflowUndoButton"
+                style="?attr/iconButton"
+                android:contentDescription="@string/blueprint_undo"
+                app:icon="@drawable/icon_undo" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/overflowRedoButton"
+                style="?attr/iconButton"
+                android:contentDescription="@string/blueprint_redo"
+                app:icon="@drawable/icon_redo" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/overflowAuxButton"
+                style="?attr/iconButton"
+                android:backgroundTint="@color/fill_button_background_check"
+                android:checkable="true"
+                android:contentDescription="@string/blueprint_edit_tools"
+                app:icon="@drawable/icon_zoom_in_map"
+                app:iconTint="@color/button_container_check" />
+
+        </com.google.android.material.button.MaterialButtonGroup>
+
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

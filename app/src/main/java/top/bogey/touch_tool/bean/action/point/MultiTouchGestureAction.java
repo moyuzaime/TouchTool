@@ -3,14 +3,14 @@ package top.bogey.touch_tool.bean.action.point;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.view.Display;
 
 import com.google.gson.JsonObject;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.CountDownLatch;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -30,6 +30,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
+import top.bogey.touch_tool.utils.gesture.GesturePacing;
 
 public class MultiTouchGestureAction extends ExecuteAction {
     private final transient Pin typePin = new NotLinkAblePin(new PinSingleSelect(R.array.multi_touch_gesture_type), R.string.multi_touch_gesture_action_type);
@@ -55,6 +56,7 @@ public class MultiTouchGestureAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        int displayId = runnable.requireDisplay();
         PinSingleSelect type = getPinValue(runnable, typePin);
         PinPoint p1 = getPinValue(runnable, finger1StartPin);
         PinPoint p2 = getPinValue(runnable, finger2StartPin);
@@ -96,6 +98,20 @@ public class MultiTouchGestureAction extends ExecuteAction {
         finger1EndPin.getValue(PinPoint.class).setValue(e1.x, e1.y);
         finger2EndPin.getValue(PinPoint.class).setValue(e2.x, e2.y);
 
+        // 两只手指用同一帧开始、移动和抬起。
+        PinTouchPath.PathPart startPart = new PinTouchPath.PathPart(0);
+        startPart.addPoint(0, s1.x, s1.y);
+        startPart.addPoint(1, s2.x, s2.y);
+        PinTouchPath.PathPart endPart = new PinTouchPath.PathPart(timeValue);
+        endPart.addPoint(0, e1.x, e1.y);
+        endPart.addPoint(1, e2.x, e2.y);
+        List<PinTouchPath.PathPart> pathParts = List.of(startPart, endPart);
+        if (displayId != Display.DEFAULT_DISPLAY) {
+            runnable.playDisplayGesture(displayId, pathParts, 1f);
+            executeNext(runnable, outPin);
+            return;
+        }
+
         // 同一 Set 内两条 stroke 即两指同时执行
         Set<GestureDescription.StrokeDescription> strokes = new HashSet<>();
         Path path1 = new Path();
@@ -111,37 +127,15 @@ public class MultiTouchGestureAction extends ExecuteAction {
         else path2.lineTo(e2.x, e2.y);
         strokes.add(new GestureDescription.StrokeDescription(path2, 0, timeValue));
 
-        AtomicBoolean pause = new AtomicBoolean(true);
+        CountDownLatch done = new CountDownLatch(1);
         MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service != null) {
-            // 按任务路由取屏：虚拟屏模式下把多指手势下发到副屏
-            service.runGesture(runnable.requireDisplay(), strokes, result -> {
-                pause.set(false);
-                runnable.resume();
-            });
+        if (service == null) {
+            done.countDown();
         } else {
-            // 服务不在时直接放行
-            pause.set(false);
+            service.runGesture(strokes, result -> done.countDown());
         }
-
-        // 轨迹：起点片段与终点片段各一个，两指同 id 并行绘制
-        if (trace.getValue()) {
-            List<PinTouchPath.PathPart> pathParts = new ArrayList<>();
-            PinTouchPath.PathPart startPart = new PinTouchPath.PathPart(timeValue);
-            startPart.addPoint(0, s1.x, s1.y);
-            startPart.addPoint(1, s2.x, s2.y);
-            PinTouchPath.PathPart endPart = new PinTouchPath.PathPart(timeValue);
-            PinTouchPath.PathPoint endPoint1 = new PinTouchPath.PathPoint(0, e1.x, e1.y);
-            endPoint1.setEnd(true);
-            PinTouchPath.PathPoint endPoint2 = new PinTouchPath.PathPoint(1, e2.x, e2.y);
-            endPoint2.setEnd(true);
-            endPart.addPoint(endPoint1);
-            endPart.addPoint(endPoint2);
-            pathParts.add(startPart);
-            pathParts.add(endPart);
-            TouchPathFloatView.showGesture(pathParts, 1f, true);
-        }
-        if (pause.get()) runnable.await();
+        if (trace.getValue()) TouchPathFloatView.showGesture(pathParts, 1f, true);
+        GesturePacing.awaitGesture(runnable, done);
         executeNext(runnable, outPin);
     }
 

@@ -21,12 +21,9 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.super_user.SuperUser;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
-import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.gesture.GesturePacing;
 
 public class TouchPointAction extends ExecuteAction implements SyncAction {
@@ -49,6 +46,7 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
     @SuppressLint("DefaultLocale")
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        int displayId = runnable.requireDisplay();
         sync(runnable.getTask());
         PinPoint point = getPinValue(runnable, touchPin);
         PinValueArea time = getPinValue(runnable, timePin);
@@ -62,10 +60,8 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
         int x = (int) (point.getValue().x - offsetValue + Math.random() * offsetValue * 2);
         int y = (int) (point.getValue().y - offsetValue + Math.random() * offsetValue * 2);
 
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        // 按任务路由取屏：虚拟屏模式下点击下发到副屏
-        int displayId = runnable.requireDisplay();
         GesturePacing.beforeGesture(runnable);
+        if (runnable.isCurrentInterrupt() || runnable.getDisplayId() != displayId) return;
         android.graphics.Point paced = GesturePacing.offsetPoint(x, y);
         x = paced.x;
         y = paced.y;
@@ -74,28 +70,19 @@ public class TouchPointAction extends ExecuteAction implements SyncAction {
         if (type.getIndex() == 0) {
             // 长按时长不为 0 时按它按住，否则按常规时长
             int pressTime = GesturePacing.pressDuration(longTimeValue > 0 ? longTimeValue : timeValue);
-            service.runGesture(displayId, tapX, tapY, pressTime, result -> {
-                // 无障碍下发失败时用特权通道注入兜底（只对虚拟屏有意义）；注入会阻塞，放后台线程
-                if (result || displayId == Display.DEFAULT_DISPLAY) return;
-                ThreadUtil.execute(() -> {
-                    if (pressTime > 200) runnable.injectDisplayLongPress(tapX, tapY, pressTime);
-                    else runnable.injectDisplayTap(tapX, tapY);
-                });
-            });
-            runnable.sleep(pressTime);
+            GesturePacing.press(runnable, displayId, tapX, tapY, pressTime);
         } else {
             int pressTime = GesturePacing.pressDuration(timeValue);
-            if (SuperUser.getInstance().isValid()) {
-                if (displayId != Display.DEFAULT_DISPLAY) {
-                    // 命令式注入必须带 -d，否则会点到主屏上
-                    SuperUser.getInstance().runCommand(String.format("input -d %d swipe %d %d %d %d %d", displayId, x, y, x, y, pressTime));
-                } else {
+            if (displayId != Display.DEFAULT_DISPLAY) {
+                GesturePacing.press(runnable, displayId, tapX, tapY, pressTime);
+            } else {
+                if (SuperUser.getInstance().isValid()) {
                     SuperUser.getInstance().runCommand(String.format("input swipe %d %d %d %d %d", x, y, x, y, pressTime));
                 }
+                runnable.sleep(pressTime);
             }
-            runnable.sleep(pressTime);
         }
-        TouchPathFloatView.showGesture(x, y);
+        if (displayId == Display.DEFAULT_DISPLAY) TouchPathFloatView.showGesture(x, y);
 
         executeNext(runnable, outPin);
     }

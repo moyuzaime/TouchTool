@@ -16,10 +16,12 @@ import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.Size;
 import android.util.SparseIntArray;
+import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -130,6 +132,16 @@ public class DisplayUtil {
     public static Rect getScreenArea(Context context) {
         Size size = getScreenSize(context);
         return new Rect(0, 0, size.getWidth(), size.getHeight());
+    }
+
+    // 定向手势按目标屏幕实际的逻辑宽高取坐标，失效的副屏返回空区域。
+    public static Rect getScreenArea(Context context, int displayId) {
+        if (displayId == Display.DEFAULT_DISPLAY) return getScreenArea(context);
+        DisplayManager manager = context.getSystemService(DisplayManager.class);
+        Display display = manager == null ? null : manager.getDisplay(displayId);
+        Point size = new Point();
+        if (display != null && display.isValid()) display.getRealSize(size);
+        return new Rect(0, 0, size.x, size.y);
     }
 
     public static Size getScreenSize(Context context) {

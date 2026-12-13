@@ -67,6 +67,8 @@ public class TaskView extends Fragment implements TaskSaveListener {
     // 标签补齐并恢复完之前不记录选中项；恢复时的程序化选中也不能回写
     private boolean trackingTag = false;
     private boolean restoringTag = false;
+    private int tagRevision;
+    private final Runnable refreshTags = this::resetTags;
 
     boolean selecting = false;
     Set<String> selected = new HashSet<>();
@@ -154,6 +156,8 @@ public class TaskView extends Fragment implements TaskSaveListener {
     @Override
     public void onDestroyView() {
         saveSelectedTag();
+        tagRevision++;
+        binding.getRoot().removeCallbacks(refreshTags);
         TaskSaver.getInstance().removeListener(this);
         binding.tasksBox.setAdapter(null);
         super.onDestroyView();
@@ -360,20 +364,25 @@ public class TaskView extends Fragment implements TaskSaveListener {
     }
 
     public void resetTags() {
-        CharSequence text = binding.searchBar.getText();
-        String string = text.toString();
+        ViewTaskBinding current = binding;
+        String string = current.searchBar.getText().toString();
+        int revision = ++tagRevision;
         if (string.isEmpty()) {
-            // 标签统计要遍历全部任务（含反序列化），放后台线程，回主线程再刷，避免卡首帧
+            boolean firstPage = adapter.getItemCount() == 0;
+            String savedTag = lastSelectedTag;
+            // 冷开时和分组一起读取上次停留页，省掉首屏的第二次后台往返。
             ThreadUtil.execute(() -> {
-                List<String> tags = TaskSaver.getInstance().getTaskTags();
-                View root = binding.getRoot();
-                root.post(() -> {
-                    if (!isAdded()) return;
-                    if (!binding.searchBar.getText().toString().isEmpty()) return;   // 已进搜索，丢弃
+                TaskSaver saver = TaskSaver.getInstance();
+                List<String> tags = saver.getTaskTags();
+                TaskPageViewAdapter.Page page = firstPage && !tags.isEmpty()
+                        ? TaskPageViewAdapter.Page.read(saver, savedTag != null && tags.contains(savedTag)
+                                ? savedTag : tags.get(0), false) : null;
+                current.getRoot().post(() -> {
+                    if (!isAdded() || revision != tagRevision) return;
                     // 补齐 tab 与恢复选中期间不让选择监听把中间态写回设置
                     restoringTag = true;
                     try {
-                        adapter.setTags(tags);
+                        adapter.setTags(tags, page);
                         // 先同步恢复（TabLayoutMediator 的 tab 补齐在 notify 内同步完成），
                         // 再下一帧兜底一次；同步恢复保证第一帧就是原分组，不会先闪第一个分组
                         restoreSelectedTag();
@@ -381,7 +390,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
                         restoringTag = false;
                     }
                     binding.tabBox.post(() -> {
-                        if (!isAdded()) return;
+                        if (!isAdded() || revision != tagRevision) return;
                         restoringTag = true;
                         try {
                             restoreSelectedTag();
@@ -530,16 +539,26 @@ public class TaskView extends Fragment implements TaskSaveListener {
 
     @Override
     public void onCreate(Task task) {
-        AppUtil.runOnUiThread(this::resetTags);
+        scheduleTagRefresh();
     }
 
     @Override
     public void onUpdate(Task task) {
-        AppUtil.runOnUiThread(this::resetTags);
+        scheduleTagRefresh();
     }
 
     @Override
     public void onRemove(Task task) {
-        AppUtil.runOnUiThread(this::resetTags);
+        scheduleTagRefresh();
+    }
+
+    // 同一批导入或保存只提交一次分组刷新。
+    private void scheduleTagRefresh() {
+        AppUtil.runOnUiThread(() -> {
+            View root = getView();
+            if (root == null) return;
+            root.removeCallbacks(refreshTags);
+            root.post(refreshTags);
+        });
     }
 }

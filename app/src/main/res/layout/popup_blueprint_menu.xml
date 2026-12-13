@@ -14,6 +14,20 @@
         android:paddingVertical="?attr/defaultPadding">
 
         <LinearLayout
+            android:id="@+id/rowBlueprintFit"
+            style="@style/Theme.TouchTool.PopupMenuRow">
+
+            <ImageView
+                style="@style/Theme.TouchTool.PopupMenuIcon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/icon_zoom_in_map" />
+
+            <TextView
+                style="@style/Theme.TouchTool.PopupMenuText"
+                android:text="@string/blueprint_fit_all" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/rowTaskLog"
             style="@style/Theme.TouchTool.PopupMenuRow">
 

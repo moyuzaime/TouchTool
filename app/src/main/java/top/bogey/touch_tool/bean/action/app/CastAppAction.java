@@ -1,7 +1,5 @@
 package top.bogey.touch_tool.bean.action.app;
 
-import android.view.Display;
-
 import com.google.gson.JsonObject;
 
 import top.bogey.touch_tool.R;
@@ -49,32 +47,27 @@ public class CastAppAction extends ExecuteAction {
             executeNext(runnable, elsePin);
             return;
         }
-        // 屏幕按「保留到空闲」租借：任务结束后留池，超时由屏池自动回收
-        int displayId = runnable.requireDisplayForced(DisplayKeepAlivePolicy.keepUntilIdle());
-        if (displayId == Display.DEFAULT_DISPLAY) {
-            runnable.addLog("应用流转失败：建屏失败");
+        // 启动并确认落点后才切换运行屏，失败由运行器归还临时屏。
+        boolean started = runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), displayId -> {
+            AppMuter.ensureAudible(packageName);
+            int code = service.startApp(displayId, packageName);
+            if (code == IDisplayService.START_OK && runnable.confirmDisplayedApp(service, displayId, packageName)) {
+                return true;
+            }
+            runnable.recordDisplayFailure(code == IDisplayService.START_OK ? DisplayFailureReason.CREATE_FAILED
+                    : DisplayFailureReason.fromStartCode(code), packageName);
+            runnable.addLog("应用流转失败：目标应用未在虚拟屏确认，启动结果=" + code);
+            return false;
+        });
+        if (!started) {
             executeNext(runnable, elsePin);
             return;
         }
-        // 虚拟屏不再静音目标应用：投屏前把历史遗留的 PLAY_AUDIO=ignore 修回默认值
-        AppMuter.ensureAudible(packageName);
-        int code = service.startApp(displayId, packageName);
-        if (code == IDisplayService.START_OK) {
-            runnable.trackDisplayApp(packageName);
-            runnable.applyDisplayRotation(packageName, null);
-            runnable.probeRenderState(packageName);
-            runnable.addLog("已把 " + packageName + " 投到虚拟屏 displayId=" + displayId
-                    + "，任务结束后保留到空闲；可到虚拟屏设置里一键收回");
-            executeNext(runnable, outPin);
-            return;
-        }
-        if (code == IDisplayService.START_IN_USE_ON_MAIN) {
-            runnable.recordDisplayFailure(DisplayFailureReason.MAIN_IN_USE, packageName);
-            runnable.addLog("应用流转失败：你正在主屏使用 " + packageName + "，切走后重试");
-        } else {
-            runnable.recordDisplayFailure(DisplayFailureReason.fromStartCode(code), packageName);
-            runnable.addLog("应用流转失败：启动返回 code=" + code);
-        }
-        executeNext(runnable, elsePin);
+        runnable.trackDisplayApp(packageName);
+        runnable.applyDisplayRotation(packageName, null);
+        runnable.probeRenderState(packageName);
+        runnable.addLog("已把 " + packageName + " 投到虚拟屏 displayId=" + runnable.getDisplayId()
+                + "，任务结束后保留到空闲；可到虚拟屏设置里一键收回");
+        executeNext(runnable, outPin);
     }
 }

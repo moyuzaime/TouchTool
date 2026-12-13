@@ -2,7 +2,9 @@ package top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able;
 
 import android.graphics.Point;
 import android.graphics.PointF;
+import android.graphics.Rect;
 import android.util.Size;
+import android.view.Display;
 
 import androidx.annotation.NonNull;
 
@@ -16,6 +18,7 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
+import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
@@ -89,7 +92,7 @@ public class PinPoint extends PinObject {
 
     // 当前屏幕像素坐标；每次返回新对象，不暴露内部比例
     public Point getValue() {
-        Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
+        Size size = coordinateSize();
         if (!PinPointMath.isScreenSizeValid(size.getWidth(), size.getHeight())) return new Point();
         return new Point(
                 PinPointMath.ratioToPixel(value.x, size.getWidth()),
@@ -103,10 +106,20 @@ public class PinPoint extends PinObject {
     // 像素坐标 -> 比例；屏幕尺寸无效时保持原值，避免除零
     public void setValue(Point point) {
         if (point == null) return;
-        Size size = DisplayUtil.getScreenSize(MainApplication.getInstance());
+        Size size = coordinateSize();
         if (!PinPointMath.isScreenSizeValid(size.getWidth(), size.getHeight())) return;
         value = makeRatio(PinPointMath.pixelToRatio(point.x, size.getWidth()),
                 PinPointMath.pixelToRatio(point.y, size.getHeight()));
+    }
+
+    // 任务内使用当前屏幕的像素，编辑器仍按主屏显示所保存的比例。
+    private static Size coordinateSize() {
+        MainApplication application = MainApplication.getInstance();
+        TaskRunnable runnable = TaskRunnable.current();
+        int displayId = runnable == null ? Display.DEFAULT_DISPLAY : runnable.getDisplayId();
+        if (displayId == Display.DEFAULT_DISPLAY) return DisplayUtil.getScreenSize(application);
+        Rect area = DisplayUtil.getScreenArea(application, displayId);
+        return new Size(area.width(), area.height());
     }
 
     // 比例读取/写入：偏移点允许负数、大于 1，不做夹取

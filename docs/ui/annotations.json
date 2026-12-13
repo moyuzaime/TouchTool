@@ -1,6 +1,56 @@
 {
   "items": [
     {
+      "source": "small-blueprint-zoom.png",
+      "out": "small-blueprint-zoom.png",
+      "crop": [0, 1440, 1440, 310],
+      "boxes": [
+        {"n": 1, "x": 68, "y": 27, "w": 1306, "h": 246}
+      ]
+    },
+    {
+      "source": "blueprint-fit-menu.png",
+      "out": "blueprint-fit-menu.png",
+      "crop": [670, 280, 740, 740],
+      "boxes": [
+        {"n": 1, "x": 52, "y": 64, "w": 655, "h": 128}
+      ]
+    },
+    {
+      "source": "blueprint-overview.png",
+      "out": "blueprint-overview.png",
+      "crop": [48, 600, 1344, 1960],
+      "boxes": [
+        {"n": 2, "x": 30, "y": 48, "w": 1275, "h": 1870}
+      ]
+    },
+    {
+      "source": "blueprint-min-zoom.png",
+      "out": "blueprint-min-zoom.png",
+      "crop": [0, 1240, 1440, 1380],
+      "boxes": [
+        {"n": 1, "x": 60, "y": 720, "w": 120, "h": 612},
+        {"n": 2, "x": 838, "y": 290, "w": 246, "h": 177}
+      ]
+    },
+    {
+      "source": "blueprint-pan-preview.png",
+      "out": "blueprint-pan-preview.png",
+      "crop": [0, 2360, 1440, 650],
+      "boxes": [
+        {"n": 1, "x": 224, "y": 150, "w": 793, "h": 475},
+        {"n": 2, "x": 1203, "y": 150, "w": 232, "h": 475}
+      ]
+    },
+    {
+      "source": "display-pool-status.png",
+      "out": "display-pool-status.png",
+      "crop": [0, 1260, 1440, 730],
+      "boxes": [
+        {"n": 1, "x": 84, "y": 292, "w": 1272, "h": 168}
+      ]
+    },
+    {
       "source": "settings-app-list.png",
       "out": "settings-app-list.png",
       "crop": [0, 300, 1440, 2200],
@@ -22,11 +72,10 @@
     {
       "source": "task-list.png",
       "out": "task-list.png",
-      "crop": [0, 150, 1373, 1000],
       "boxes": [
-        {"n": 1, "x": 190, "y": 20, "w": 980, "h": 150},
-        {"n": 2, "x": 20, "y": 330, "w": 650, "h": 460},
-        {"n": 3, "x": 400, "y": 360, "w": 250, "h": 300}
+        {"n": 1, "x": 205, "y": 26, "w": 1028, "h": 171},
+        {"n": 2, "x": 25, "y": 415, "w": 683, "h": 385},
+        {"n": 3, "x": 1187, "y": 627, "w": 202, "h": 153}
       ]
     },
     {
@@ -99,13 +148,23 @@
       ]
     },
     {
+      "source": "task-preview.png",
+      "out": "task-preview.png",
+      "crop": [870, 145, 560, 1055],
+      "boxes": [
+        {"n": 1, "x": 87, "y": 44, "w": 235, "h": 124},
+        {"n": 2, "x": 40, "y": 192, "w": 465, "h": 818},
+        {"n": 3, "x": 340, "y": 42, "w": 140, "h": 143}
+      ]
+    },
+    {
       "source": "windowed-app.png",
       "out": "windowed-app.png",
-      "crop": [0, 500, 1373, 1100],
+      "crop": [220, 340, 1120, 2510],
       "boxes": [
-        {"n": 1, "x": 220, "y": 180, "w": 600, "h": 60},
-        {"n": 2, "x": 1140, "y": 180, "w": 70, "h": 70},
-        {"n": 3, "x": 220, "y": 260, "w": 940, "h": 650}
+        {"n": 1, "x": 73, "y": 54, "w": 530, "h": 145},
+        {"n": 2, "x": 888, "y": 54, "w": 148, "h": 145},
+        {"n": 3, "x": 54, "y": 224, "w": 1004, "h": 2233}
       ]
     },
     {

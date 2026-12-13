@@ -149,6 +149,22 @@ public final class TaskDumpParser {
         return fallback;
     }
 
+    // 搬移确认按任务 id 匹配，不能用屏上同包名的另一个任务代替。
+    public static boolean containsTask(String dump, int displayId, int taskId) {
+        if (dump == null || taskId <= 0) return false;
+        String header = "Display #" + displayId + " (activities from top to bottom):";
+        boolean inDisplay = false;
+        for (String line : dump.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("Display #")) {
+                inDisplay = trimmed.equals(header);
+            } else if (inDisplay && trimmed.startsWith("* Task{") && taskIdOf(trimmed) == taskId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static String taskPackage(String taskLine) {
         Matcher matcher = TASK_PACKAGE.matcher(taskLine);
         if (matcher.find()) return matcher.group(1);

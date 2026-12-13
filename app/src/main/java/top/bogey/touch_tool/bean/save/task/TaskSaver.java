@@ -69,6 +69,9 @@ public class TaskSaver {
         thread.setPriority(Thread.MIN_PRIORITY);
         return thread;
     });
+    // 列表只解析已挂载的卡片，限制并发并给蓝图入口保留原来的读取通道。
+    private final ExecutorService listReadExecutor = Executors.newFixedThreadPool(2, runnable ->
+            new Thread(runnable, "task-list-read"));
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     // 每个任务一个保存代数：连续保存只让最后一代通知列表与重建触发器
     private final Map<String, AtomicLong> saveGenerations = new java.util.concurrent.ConcurrentHashMap<>();
@@ -136,13 +139,6 @@ public class TaskSaver {
         if (taskSave != null) taskSave.unpin();
     }
 
-    /** 列表点击/滚动空闲预取可见任务，点进蓝图大概率命中 */
-    public void prefetch(String taskId) {
-        TaskSave taskSave = saves.get(taskId);
-        if (taskSave == null) return;
-        taskSave.getTaskAsync(task -> { });
-    }
-
     /** 后台解析任务，主线程回调 */
     public void loadAsync(String taskId, ResultCallback<Task> callback) {
         TaskSave taskSave = saves.get(taskId);
@@ -151,6 +147,25 @@ public class TaskSaver {
             return;
         }
         taskSave.getTaskAsync(callback);
+    }
+
+    // 绑定列表时只查内存，冷任务交给后台补齐。
+    public Task getCachedTask(String taskId) {
+        TaskSave save = saves.get(taskId);
+        return save == null ? null : save.getCachedTask();
+    }
+
+    // 始终异步回主线程，避免 RecyclerView 正在布局时收到更新。
+    public java.util.concurrent.Future<?> loadListDetails(String taskId, ResultCallback<Task> callback) {
+        TaskSave save = saves.get(taskId);
+        if (save == null) {
+            mainHandler.post(() -> callback.onResult(null));
+            return null;
+        }
+        return listReadExecutor.submit(() -> {
+            Task task = saves.get(taskId) == save ? save.getTask() : null;
+            mainHandler.post(() -> callback.onResult(saves.get(taskId) == save ? task : null));
+        });
     }
 
     public List<Task> getTasks() {
@@ -179,18 +194,18 @@ public class TaskSaver {
         List<String> ids = new ArrayList<>();
         Map<String, String> titles = new HashMap<>();
         saves.forEach((id, save) -> {
-            TaskSummary summary = summaries.get(id);
+            TaskSummary summary = summaries.getOrRead(id, () -> readTaskJson(id));
             if (summary != null) {
                 if (!matchTag(tag, summary.getTags())) return;
                 ids.add(id);
-                titles.put(id, summary.getTitle());
+                titles.put(id, Objects.toString(summary.getTitle(), ""));
                 return;
             }
             // 摘要还没补上：退回解析（老数据首启时的少量任务）
             Task task = save.getTask();
             if (task != null && matchTag(tag, task.getTags())) {
                 ids.add(id);
-                titles.put(id, task.getTitle());
+                titles.put(id, Objects.toString(task.getTitle(), ""));
             }
         });
         java.text.Collator collator = java.text.Collator.getInstance(java.util.Locale.CHINA);
@@ -373,7 +388,7 @@ public class TaskSaver {
         TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         List<String> ids = new ArrayList<>();
         saves.forEach((id, save) -> {
-            TaskSummary summary = summaries.get(id);
+            TaskSummary summary = summaries.getOrRead(id, () -> readTaskJson(id));
             if (summary != null) {
                 if (AppUtil.isStringContainsWithPinyin(summary.getSearchText(), searchText)) ids.add(id);
                 return;
@@ -391,7 +406,8 @@ public class TaskSaver {
         boolean emptyTag = false;
         TaskSummarySaver summaries = TaskSummarySaver.getInstance();
         for (Map.Entry<String, TaskSave> entry : saves.entrySet()) {
-            TaskSummary summary = summaries.get(entry.getKey());
+            String id = entry.getKey();
+            TaskSummary summary = summaries.getOrRead(id, () -> readTaskJson(id));
             if (summary != null) {
                 List<String> summaryTags = summary.getTags();
                 if (!summaryTags.isEmpty()) tags.addAll(summaryTags);

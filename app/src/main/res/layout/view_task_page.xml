@@ -16,7 +16,7 @@
         android:paddingBottom="96dp"
         android:scrollbars="none"
         app:layoutManager="top.bogey.touch_tool.utils.ui.SafeStaggeredGridLayoutManager"
-        app:spanCount="2"
+        app:spanCount="@integer/task_page_span_count"
         tools:listitem="@layout/view_task_page_item" />
 
     <LinearLayout

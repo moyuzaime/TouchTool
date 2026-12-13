@@ -101,19 +101,18 @@
                 app:rowCorner="middle"
                 app:title="@string/display_keep_alive_minutes" />
 
-            <!-- A2：并发上限 -->
-            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
-                android:id="@+id/displayMaxScreensSelect"
+            <!-- 当前单屏状态 -->
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                android:id="@+id/displayPoolStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="?attr/defaultOffset"
                 android:layout_marginTop="?attr/defaultOffset"
-                app:collapsible="true"
-                app:description="@string/display_max_screens_desc"
+                app:description="@string/display_pool_empty"
+                app:descriptionAccent="true"
                 app:icon="@drawable/icon_mobile"
-                app:options="@array/display_max_screens"
                 app:rowCorner="middle"
-                app:title="@string/display_max_screens" />
+                app:title="@string/display_pool_status" />
 
             <!-- D1：主屏占用超时与自动挪回 -->
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal

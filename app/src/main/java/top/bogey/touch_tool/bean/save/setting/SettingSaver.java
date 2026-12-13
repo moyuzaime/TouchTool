@@ -90,7 +90,6 @@ public class SettingSaver {
     /// flags 预设（A4）
     public final static SettingSave<Integer> TASK_DISPLAY_FLAGS_PRESET = new SettingSave<>(SettingKeys.TASK_DISPLAY_FLAGS_PRESET);
     /// 并发虚拟屏上限（A2）
-    public final static SettingSave<Integer> TASK_DISPLAY_MAX_SCREENS = new SettingSave<>(SettingKeys.TASK_DISPLAY_MAX_SCREENS);
     /// 屏生命周期默认策略（A3）
     public final static SettingSave<Integer> TASK_DISPLAY_KEEP_ALIVE_MODE = new SettingSave<>(SettingKeys.TASK_DISPLAY_KEEP_ALIVE_MODE);
     public final static SettingSave<Integer> TASK_DISPLAY_KEEP_ALIVE_MINUTES = new SettingSave<>(SettingKeys.TASK_DISPLAY_KEEP_ALIVE_MINUTES);

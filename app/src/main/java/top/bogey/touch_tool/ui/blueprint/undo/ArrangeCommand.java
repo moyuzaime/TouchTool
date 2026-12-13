@@ -8,7 +8,6 @@ import java.util.Map;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
-import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 
 // 自动排列：存全部动作排列前后的坐标
 public class ArrangeCommand implements UndoCommand {
@@ -47,10 +46,8 @@ public class ArrangeCommand implements UndoCommand {
             if (action == null) continue;
             Point point = entry.getValue();
             action.setPos(point.x, point.y);
-            ActionCard card = layout.getActionCard(action);
-            if (card != null) layout.updateCardPos(card);
         }
-        layout.invalidate();
+        layout.refreshArrangedCards();
     }
 
     @Override

@@ -88,7 +88,8 @@ public final class DisplayDiagnosticsExporter {
         builder.append("屏生命周期：").append(DisplayKeepAlivePolicy.of(
                 SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MODE.get(),
                 SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get()).label()).append('\n');
-        builder.append("并发虚拟屏上限：").append(SettingSaver.TASK_DISPLAY_MAX_SCREENS.get()).append('\n');
+        builder.append("系统虚拟屏数量：").append(
+                top.bogey.touch_tool.service.display.DisplayBootstrap.countTouchToolDisplays()).append('\n');
         builder.append("主屏占用超时：").append(SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get())
                 .append(" 分钟\n");
         builder.append("切走后自动挪回：")

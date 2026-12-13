@@ -28,8 +28,16 @@
 
     <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/cpButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_copy" />
 
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_remove" app:bpOutlined="true" />
+    <ViewStub
+        android:id="@+id/removeButtonStub"
+        android:layout="@layout/pin_left_remove_button"
+        android:layout_width="?attr/iconButtonSize"
+        android:layout_height="?attr/iconButtonSize" />
 
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/dragButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_drag_pan" android:visibility="gone" />
+    <ViewStub
+        android:id="@+id/dragButtonStub"
+        android:layout="@layout/pin_left_drag_button"
+        android:layout_width="?attr/iconButtonSize"
+        android:layout_height="?attr/iconButtonSize" />
 
 </LinearLayout>

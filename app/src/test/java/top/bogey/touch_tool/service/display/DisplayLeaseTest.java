@@ -10,6 +10,9 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -34,6 +37,44 @@ public class DisplayLeaseTest {
                 destroyedKeys.add(key);
             }
         }, now::get);
+    }
+
+    @Test
+    public void concurrentDifferentRequestsReuseOneScreen() throws Exception {
+        DisplayLease<String> lease = lease(3);
+        var threads = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            var first = threads.submit(() -> {
+                start.await();
+                return lease.acquireSingle("720p", null);
+            });
+            var second = threads.submit(() -> {
+                start.await();
+                return lease.acquireSingle("1080p", null);
+            });
+            start.countDown();
+            assertEquals(first.get(3, TimeUnit.SECONDS).value, second.get(3, TimeUnit.SECONDS).value);
+            assertEquals(1, created.get());
+            assertEquals(1, lease.size());
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    @Test
+    public void earlyRetentionSurvivesLaterDestroyAndDuplicateReturn() {
+        DisplayLease<String> lease = lease(1);
+        var keeping = lease.acquireSingle("screen", null);
+        var closing = lease.acquireSingle("another", null);
+        assertFalse(lease.release(keeping, DisplayLease.POLICY_KEEP_MINUTES, 30));
+        assertFalse(lease.release(keeping, DisplayLease.POLICY_DESTROY, 0));
+        assertTrue(lease.isLeased(keeping.key));
+        assertFalse(lease.release(closing, DisplayLease.POLICY_DESTROY, 0));
+        now.addAndGet(29 * 60_000);
+        assertTrue(lease.sweep().isEmpty());
+        now.addAndGet(60_000);
+        assertEquals(1, lease.sweep().size());
     }
 
     @Test

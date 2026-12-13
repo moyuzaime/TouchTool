@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.Surface;
 
 import androidx.annotation.Keep;
@@ -306,7 +307,7 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
         synchronized (taskStackLock) {
             taskStackCallback = callback;
             if (taskStackWatcher == null) {
-                TaskStackWatcher watcher = new TaskStackWatcher(this::onTaskStackChanged);
+                TaskStackWatcher watcher = new TaskStackWatcher(commandHandler, this::onTaskStackChanged);
                 if (TaskStackWatcher.register(watcher)) {
                     taskStackWatcher = watcher;
                 } else {
@@ -341,7 +342,7 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
             if (info == null || info.packageName == null || info.packageName.isEmpty()) return null;
             String key = info.taskId + "|" + info.packageName + "|" + info.activityName;
             synchronized (taskStackLock) {
-                if (key.equals(lastTaskStackKey)) return null;
+                if (callback != taskStackCallback || key.equals(lastTaskStackKey)) return null;
                 lastTaskStackKey = key;
             }
             try {
@@ -352,6 +353,12 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
             }
             return null;
         }, null, TIMEOUT_DISPLAY_MS);
+    }
+
+    @Override
+    public boolean injectTouchEvent(int displayId, MotionEvent event) {
+        checkCaller();
+        return displays.containsKey(displayId) && DisplayTouchInjector.inject(displayId, event);
     }
 
     @Override

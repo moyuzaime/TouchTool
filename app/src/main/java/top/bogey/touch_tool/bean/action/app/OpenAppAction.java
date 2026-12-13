@@ -177,12 +177,12 @@ public class OpenAppAction extends ExecuteAction {
             intent.putExtras(params);
 
             // 虚拟屏模式下由特权通道把包/自定义 Intent 启动到目标屏，失败回退主屏，任务不中断
-            int displayId = runnable.requireDisplay();
-            boolean started = false;
-            if (displayId != Display.DEFAULT_DISPLAY) {
-                started = startOnDisplay(runnable, displayId, packageName, activityClass, actionString, intent, params);
-            }
-            if (!started) AppUtil.startActivity(context, intent, bundle);
+            final String targetPackage = packageName;
+            final String targetActivity = activityClass;
+            final String targetAction = actionString;
+            runnable.openAppOnCurrentDisplay(id -> startOnDisplay(runnable, id, targetPackage,
+                            targetActivity, targetAction, intent, params),
+                    () -> AppUtil.startActivity(context, intent, bundle));
         }
 
         executeNext(runnable, outPin);
@@ -203,14 +203,13 @@ public class OpenAppAction extends ExecuteAction {
         if (customIntent) {
             // 用户正在主屏用这个 App：不把用户正在看的界面挪走（与纯包名启动同样的检查）
             if (isPackageInUseOnMain(displayService, packageName)) {
-                runnable.addLog("用户正在主屏使用该应用，跳过虚拟屏启动：" + packageName);
-                runnable.recordDisplayFailure(DisplayFailureReason.MAIN_IN_USE, packageName);
+                runnable.stopForDisplayConflict(packageName);
                 return true;
             }
             // ActivityOptions（额外信息 Bundle）无法通过 am 表达，留在主屏路径里用
             String command = AmStartCommand.build(displayId, intent, params);
             CmdResult result = displayService.runCommand(command);
-            if (isAmSuccess(result)) {
+            if (isAmSuccess(result) && runnable.confirmDisplayedApp(displayService, displayId, packageName)) {
                 runnable.trackDisplayApp(packageName);
                 String activity = intent.getComponent() == null ? activityClass
                         : intent.getComponent().getClassName();
@@ -224,7 +223,7 @@ public class OpenAppAction extends ExecuteAction {
         }
 
         int code = displayService.startApp(displayId, packageName);
-        if (code == IDisplayService.START_OK) {
+        if (code == IDisplayService.START_OK && runnable.confirmDisplayedApp(displayService, displayId, packageName)) {
             runnable.trackDisplayApp(packageName);
             // A5 方向锁定 + C3 黑屏/拒绝副屏探测：都在启动成功后异步做，不阻塞任务
             runnable.applyDisplayRotation(packageName, activityClass);
@@ -232,13 +231,12 @@ public class OpenAppAction extends ExecuteAction {
             return true;
         }
         if (code == IDisplayService.START_IN_USE_ON_MAIN) {
-            // 用户正在主屏用这个 App：不把用户正在看的界面挪走，也不再重复启动
-            runnable.addLog("用户正在主屏使用该应用，跳过虚拟屏启动：" + packageName);
-            runnable.recordDisplayFailure(DisplayFailureReason.MAIN_IN_USE, packageName);
+            runnable.stopForDisplayConflict(packageName);
             return true;
         }
         runnable.addLog("在虚拟屏上启动失败（code=" + code + "），回退主屏：" + packageName);
-        runnable.recordDisplayFailure(DisplayFailureReason.fromStartCode(code), packageName);
+        runnable.recordDisplayFailure(code == IDisplayService.START_OK ? DisplayFailureReason.CREATE_FAILED
+                : DisplayFailureReason.fromStartCode(code), packageName);
         return false;
     }
 

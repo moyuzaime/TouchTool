@@ -78,194 +78,6 @@
             android:clipChildren="false"
             android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/searchBox"
-                style="?attr/materialCardViewFilledStyle"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/iconButtonSize"
-                android:visibility="gone"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="10dp"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:baselineAligned="false">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/preButton"
-                        style="?attr/iconButton"
-                        android:layout_width="32dp"
-                        app:icon="@drawable/icon_keyboard_arrow_left" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="?attr/textInputFilledStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginVertical="?attr/defaultOffset"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        app:boxBackgroundColor="?attr/colorSurfaceBright"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="0dp"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/searchEdit"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:gravity="center"
-                            android:paddingVertical="0dp"
-                            android:singleLine="true" />
-
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/nextButton"
-                        style="?attr/iconButton"
-                        android:layout_width="32dp"
-                        app:icon="@drawable/icon_keyboard_arrow_right" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <LinearLayout
-                android:id="@+id/searchOptionBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:elevation="10dp"
-                android:gravity="center"
-                android:visibility="gone">
-
-                <com.google.android.material.card.MaterialCardView
-                    style="?attr/materialCardViewFilledStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:cardBackgroundColor="?attr/colorSurface"
-                    app:cardElevation="10dp"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                    <com.google.android.material.button.MaterialButtonGroup
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:baselineAligned="false"
-                        android:padding="?attr/defaultOffset"
-                        android:spacing="?attr/defaultOffset">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/pinyinCheck"
-                            style="?attr/materialIconButtonStyle"
-                            android:layout_width="?attr/halfIconButtonSize"
-                            android:layout_height="?attr/halfIconButtonSize"
-                            android:backgroundTint="@color/fill_button_background_check"
-                            android:checkable="true"
-                            android:checked="false"
-                            android:insetLeft="0dp"
-                            android:insetTop="0dp"
-                            android:insetRight="0dp"
-                            android:insetBottom="0dp"
-                            android:padding="2dp"
-                            app:icon="@drawable/icon_pinyin"
-                            app:iconSize="14dp"
-                            app:iconTint="@color/button_container_check" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/posCheck"
-                            style="?attr/materialIconButtonStyle"
-                            android:layout_width="?attr/halfIconButtonSize"
-                            android:layout_height="?attr/halfIconButtonSize"
-                            android:backgroundTint="@color/fill_button_background_check"
-                            android:checkable="true"
-                            android:checked="false"
-                            android:insetLeft="0dp"
-                            android:insetTop="0dp"
-                            android:insetRight="0dp"
-                            android:insetBottom="0dp"
-                            android:padding="0dp"
-                            app:icon="@drawable/icon_123"
-                            app:iconSize="?attr/halfIconButtonSize"
-                            app:iconTint="@color/button_container_check" />
-
-                    </com.google.android.material.button.MaterialButtonGroup>
-
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    style="?attr/materialCardViewFilledStyle"
-                    android:id="@+id/resultCountBox"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="?attr/defaultPadding"
-                    app:cardBackgroundColor="?attr/colorTertiaryContainer"
-                    app:cardElevation="10dp"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/resultCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="?attr/defaultOffset"
-                        android:textSize="9sp" />
-
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    style="?attr/materialCardViewFilledStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:cardBackgroundColor="?attr/colorSurface"
-                    app:cardElevation="10dp"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                    <com.google.android.material.button.MaterialButtonGroup
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:baselineAligned="false"
-                        android:padding="?attr/defaultOffset"
-                        android:spacing="?attr/defaultOffset">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/caseCheck"
-                            style="?attr/materialIconButtonStyle"
-                            android:layout_width="?attr/halfIconButtonSize"
-                            android:layout_height="?attr/halfIconButtonSize"
-                            android:backgroundTint="@color/fill_button_background_check"
-                            android:checkable="true"
-                            android:checked="false"
-                            android:insetLeft="0dp"
-                            android:insetTop="0dp"
-                            android:insetRight="0dp"
-                            android:insetBottom="0dp"
-                            android:padding="2dp"
-                            app:icon="@drawable/icon_match_case"
-                            app:iconSize="14dp"
-                            app:iconTint="@color/button_container_check" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/regCheck"
-                            style="?attr/materialIconButtonStyle"
-                            android:layout_width="?attr/halfIconButtonSize"
-                            android:layout_height="?attr/halfIconButtonSize"
-                            android:backgroundTint="@color/fill_button_background_check"
-                            android:checkable="true"
-                            android:checked="false"
-                            android:insetLeft="0dp"
-                            android:insetTop="0dp"
-                            android:insetRight="0dp"
-                            android:insetBottom="0dp"
-                            android:padding="0dp"
-                            app:icon="@drawable/icon_regular_expression"
-                            app:iconSize="?attr/halfIconButtonSize"
-                            app:iconTint="@color/button_container_check" />
-
-                    </com.google.android.material.button.MaterialButtonGroup>
-
-                </com.google.android.material.card.MaterialCardView>
-
-            </LinearLayout>
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
@@ -346,52 +158,13 @@
 
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/overflowRow"
+        <ViewStub
+            android:id="@+id/overflowStub"
+            android:layout="@layout/view_blueprint_overflow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="end"
-            android:layout_marginTop="8dp"
-            android:visibility="gone">
-
-            <com.google.android.material.card.MaterialCardView
-                style="?attr/materialCardViewFilledStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardElevation="5dp"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-                <com.google.android.material.button.MaterialButtonGroup
-                    android:layout_width="wrap_content"
-                    android:layout_height="?attr/iconButtonSize"
-                    android:spacing="?attr/defaultOffset">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/overflowUndoButton"
-                        style="?attr/iconButton"
-                        android:contentDescription="@string/blueprint_undo"
-                        app:icon="@drawable/icon_undo" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/overflowRedoButton"
-                        style="?attr/iconButton"
-                        android:contentDescription="@string/blueprint_redo"
-                        app:icon="@drawable/icon_redo" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/overflowAuxButton"
-                        style="?attr/iconButton"
-                        android:backgroundTint="@color/fill_button_background_check"
-                        android:checkable="true"
-                        android:contentDescription="@string/blueprint_edit_tools"
-                        app:icon="@drawable/icon_zoom_in_map"
-                        app:iconTint="@color/button_container_check" />
-
-                </com.google.android.material.button.MaterialButtonGroup>
-
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
+            android:layout_marginTop="8dp" />
     </LinearLayout>
 
 
@@ -520,70 +293,13 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/floatingToolBar"
-        style="?attr/materialCardViewFilledStyle"
+    <ViewStub
+        android:id="@+id/selectionToolbarStub"
+        android:layout="@layout/view_blueprint_selection_toolbar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center"
-        android:layout_marginBottom="48dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorSurface"
-        app:cardElevation="5dp"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-        <com.google.android.material.button.MaterialButtonGroup
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:spacing="0dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/savedGroupButton"
-                style="?attr/defaultIconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/blueprint_saved_group_list"
-                android:visibility="gone"
-                app:icon="@drawable/icon_radio_button_unchecked"
-                app:iconTint="@color/button_container_check" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/exchangeButton"
-                style="?attr/defaultIconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:icon="@drawable/icon_swap_horiz" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/lockButton"
-                style="?attr/defaultIconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:backgroundTint="@color/fill_button_background_check"
-                android:checkable="true"
-                app:icon="@drawable/icon_lock"
-                app:iconTint="@color/button_container_check" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/copyButton"
-                style="?attr/defaultIconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:icon="@drawable/icon_content_copy" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/deleteButton"
-                style="?attr/defaultIconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:backgroundTint="@color/fill_button_background_error_check"
-                android:checkable="true"
-                app:icon="@drawable/icon_delete"
-                app:iconTint="@color/button_container_check" />
-
-        </com.google.android.material.button.MaterialButtonGroup>
-
-    </com.google.android.material.card.MaterialCardView>
+        android:layout_marginBottom="48dp" />
 
     <LinearLayout
         android:id="@+id/savedGroupBox"

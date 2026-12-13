@@ -40,6 +40,7 @@ import top.bogey.touch_tool.ui.blueprint.BlueprintView;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.IDynamicPinCard;
+import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.pin_slot.PinSlotView;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidget;
 import top.bogey.touch_tool.utils.AppLog;
@@ -121,9 +122,9 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     protected void init() {
-        // 懒建卡首次 init 不建值控件；ensureWidget 打开后不再关闭（init 可能被整值替换重入）。
-        // 卡片已经补齐过值控件（widgetsEnsured）时，后加的针脚也要立刻建，否则新针脚永远是空的
-        if (card == null || !card.isLazyWidgets() || card.isWidgetsEnsured()) widgetAllowed = true;
+        // 普通卡片先确定针脚是否展开，再决定何时建值控件；已经建过的控件继续复用。
+        if (card == null || !card.isLazyWidgets()
+                || (card.isWidgetsEnsured() && !(card instanceof NormalActionCard))) widgetAllowed = true;
         ViewGroup slotBox = getSlotBox();
         if (slotBox != null) {
             slotBox.removeAllViews();
@@ -298,7 +299,11 @@ public abstract class PinView extends FrameLayout implements PinListener {
         refreshTitle();
 
         refreshCopyButton();
+        refreshWidget();
+    }
 
+    // 懒建值控件时沿用已初始化的标题、槽位和复制按钮。
+    private void refreshWidget() {
         ViewGroup widgetBox = getWidgetBox();
         if (widgetBox != null && widgetAllowed) {
             PinInfo info = PinInfo.getPinInfo(pin.getValue());
@@ -329,11 +334,13 @@ public abstract class PinView extends FrameLayout implements PinListener {
         }
     }
 
-    // 懒建的值控件：卡片进入可见区（或要参与整图导出）时补建一次，之后不再延迟
+    // 卡片进入视口时补齐可见针脚；普通卡片的隐藏针脚首次展开时再创建值控件。
     public void ensureWidget() {
         if (widgetAllowed) return;
+        if (card instanceof NormalActionCard && card.isLazyWidgets() && getVisibility() != VISIBLE) return;
         widgetAllowed = true;
         if (slotView == null) init();
+        else if (card instanceof NormalActionCard && !custom) refreshWidget();
         else refreshPin();
     }
 
@@ -387,31 +394,13 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     public void expand(Action.ExpandType expandType) {
         refreshTitle();
-        if (pin instanceof AlwaysShowPin) return;
-        if (pin instanceof NotShowPin) {
-            setVisibility(GONE);
-            return;
+        if (!(pin instanceof AlwaysShowPin)) {
+            boolean visible = !(pin instanceof NotShowPin) && pin.showAble(card.getTask())
+                    && (expandType == Action.ExpandType.FULL || pin.isLinked()
+                    || (expandType == Action.ExpandType.HALF && !pin.isHide()));
+            setVisibility(visible ? VISIBLE : GONE);
         }
-
-        if (pin.showAble(card.getTask())) {
-            // 全显示
-            if (expandType == Action.ExpandType.FULL) {
-                setVisibility(VISIBLE);
-            } else {
-                // 连接不为空，必须显示
-                if (pin.getLinks().isEmpty()) {
-                    // 半开的显示非隐藏针脚
-                    if (expandType == Action.ExpandType.HALF) {
-                        if (pin.isHide()) setVisibility(GONE);
-                        else setVisibility(VISIBLE);
-                    } else setVisibility(GONE);
-                } else {
-                    setVisibility(VISIBLE);
-                }
-            }
-        } else {
-            setVisibility(GONE);
-        }
+        if (card instanceof NormalActionCard && card.isWidgetsEnsured() && getVisibility() == VISIBLE) ensureWidget();
     }
 
     public PointF getSlotPosInLayout(float scale) {

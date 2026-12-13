@@ -99,7 +99,6 @@ public class SettingKeys {
     public final static SettingDef<Integer> TASK_DISPLAY_FLAGS_PRESET = new SettingDef<>("TASK_DISPLAY_FLAGS_PRESET", "任务", 1, R.string.display_flags_preset);
 
     /// 并发虚拟屏上限（A2，默认 3）
-    public final static SettingDef<Integer> TASK_DISPLAY_MAX_SCREENS = new SettingDef<>("TASK_DISPLAY_MAX_SCREENS", "任务", 3, R.string.display_max_screens);
 
     /// 屏生命周期默认策略（A3）：0 销毁 / 1 保留到空闲 / 2 保留指定分钟
     public final static SettingDef<Integer> TASK_DISPLAY_KEEP_ALIVE_MODE = new SettingDef<>("TASK_DISPLAY_KEEP_ALIVE_MODE", "任务", 0, R.string.display_keep_alive);

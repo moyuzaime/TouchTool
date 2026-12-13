@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service.display;
 
+import android.view.MotionEvent;
 import android.view.Surface;
 
 import top.bogey.touch_tool.service.super_user.CmdResult;
@@ -80,6 +81,11 @@ public interface IDisplayService {
 
     boolean injectKey(int displayId, int keyCode);
 
+    // 任务手势使用完整的多指事件，按屏注入。
+    default boolean injectTouchEvent(int displayId, MotionEvent event) {
+        return false;
+    }
+
     // 一笔有节奏的滑动：xs/ys 为轨迹点，times 为相对起点的时间（毫秒）
     boolean injectStroke(int displayId, int[] xs, int[] ys, long[] times);
 
@@ -94,6 +100,11 @@ public interface IDisplayService {
     }
 
     default boolean injectUp(int displayId, float x, float y) {
+        return false;
+    }
+
+    // 取消已开始的分步手势，不发送可能触发点击的 UP。
+    default boolean injectCancel(int displayId, float x, float y) {
         return false;
     }
 

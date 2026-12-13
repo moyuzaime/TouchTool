@@ -260,15 +260,6 @@
         <item>保留指定分钟</item>
     </string-array>
 
-    <!-- 并发虚拟屏上限（A2）：显示值 = 下标 + 1 -->
-    <string-array name="display_max_screens">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
     <!-- 挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK -->
     <string-array name="display_activity_keep">
         <item>关闭</item>

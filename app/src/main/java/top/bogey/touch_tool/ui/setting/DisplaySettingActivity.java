@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -32,10 +33,10 @@ import top.bogey.touch_tool.ui.setting.widget.SettingInputDialog;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
-// 虚拟屏二级设置：运行位置、建屏参数（A1）、flags 预设（A4）、屏生命周期（A3）、并发上限（A2）、
+// 虚拟屏二级设置：运行位置、建屏参数、flags 预设、屏生命周期、单屏状态、
 // 主屏接管（D1）、挂机保活（E1）、预览（F3）、特权通道与诊断集中在这里。
 public class DisplaySettingActivity extends BaseActivity {
-    // 角标兜底轮询：漏事件（ROM 不派发/通道瞬断）时最坏 2 秒也能对齐
+    // 显示状态兜底轮询，处理 ROM 漏发显示事件。
     private static final long DISPLAY_COUNT_POLL_MS = 2_000;
     // 合并一次插拔带来的连续事件，300ms 内只重算一次
     private static final long DISPLAY_COUNT_COALESCE_MS = 300;
@@ -58,7 +59,7 @@ public class DisplaySettingActivity extends BaseActivity {
     // 屏池回调可能来自任务线程/回收线程，统一回主线程
     private final Runnable displayPoolChanged = () ->
             displayCountHandler.post(this::requestDisplayCountRefresh);
-    // 只订阅增删：角标只关心屏数量，onDisplayChanged 与数量无关
+    // 增删与尺寸变化都刷新屏状态。
     private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
         @Override
         public void onDisplayAdded(int displayId) {
@@ -72,6 +73,7 @@ public class DisplaySettingActivity extends BaseActivity {
 
         @Override
         public void onDisplayChanged(int displayId) {
+            requestDisplayCountRefresh();
         }
     };
 
@@ -82,6 +84,11 @@ public class DisplaySettingActivity extends BaseActivity {
         setContentView(binding.getRoot());
         binding.toolBar.setNavigationOnClickListener(v -> finish());
         displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+        // 单屏状态行只读，去掉通用设置项自带的点击反馈与箭头。
+        binding.displayPoolStatus.findViewById(R.id.arrow).setVisibility(View.GONE);
+        View statusRow = binding.displayPoolStatus.getChildAt(0);
+        statusRow.setClickable(false);
+        statusRow.setFocusable(false);
 
         // 任务默认运行屏幕：没有 Root/Shizuku 或系统版本低时不允许选虚拟屏，提示原因并退回主屏
         binding.taskDisplayModeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -132,15 +139,6 @@ public class DisplaySettingActivity extends BaseActivity {
                     SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.set(value);
                     refreshKeepAlive();
                 }));
-
-        // A2 并发上限
-        binding.displayMaxScreensSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (refreshing || !isChecked) return;
-            int index = group.indexOfChild(group.findViewById(checkedId));
-            if (index < 0) return;
-            SettingSaver.TASK_DISPLAY_MAX_SCREENS.set(index + 1);
-            refreshScreenLimit();
-        });
 
         // D1 主屏接管超时与自动挪回
         binding.displayTakeoverTimeout.setOnClickListener(v -> SettingInputDialog.showNumber(
@@ -261,20 +259,20 @@ public class DisplaySettingActivity extends BaseActivity {
         displayCountHandler.postDelayed(displayCountRefresh, DISPLAY_COUNT_COALESCE_MS);
     }
 
-    // 只重算角标：池内（本进程屏池）+ 系统里真实的本应用虚拟屏
+    // 显示单屏会话的实际参数、控制状态和系统屏数量。
     private void refreshDisplayCount() {
         if (binding == null || isFinishing() || isDestroyed()) return;
-        int pool = DisplaySessionPool.getInstance().size();
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        DisplaySession session = pool.currentSession();
         int real = DisplayBootstrap.countTouchToolDisplays();
-        String text = real >= 0
-                ? getString(R.string.display_pool_count, pool, real)
-                : getString(R.string.display_pool_count_unknown, pool);
-        // 文本没变就不重设：setCornerText 每次都会重建背景并 setText，稳态轮询不该有布局开销
+        String text = session == null ? getString(R.string.display_pool_empty)
+                : getString(R.string.display_pool_active, session.getDisplayId(), session.getWidth(),
+                        session.getHeight(), session.getDensityDpi(), getString(pool.isControlled(session)
+                                ? R.string.display_pool_controlled : R.string.display_pool_retained));
+        if (real >= 0) text = getString(R.string.display_pool_system_count, text, real);
         if (text.equals(lastDisplayCountText)) return;
         lastDisplayCountText = text;
-        binding.displayMaxScreensSelect.setCornerText(text);
-        // 只在数值变化时记一行，便于核对角标实时性（排查「屏插拔后数字不动」）
-        AppLog.d("虚拟屏", "角标刷新 池内=" + pool + " 系统=" + real);
+        binding.displayPoolStatus.setDescription(text);
     }
 
     private void refreshStatus() {
@@ -292,7 +290,7 @@ public class DisplaySettingActivity extends BaseActivity {
         binding.displayCapabilityStatus.setDescription(capabilityStatus());
         refreshProfile();
         refreshKeepAlive();
-        refreshScreenLimit();
+        refreshDisplayCount();
         refreshTakeover();
         refreshFlags();
         refreshActivityKeep();
@@ -331,16 +329,6 @@ public class DisplaySettingActivity extends BaseActivity {
         binding.displayKeepAliveMinutes.setDescription(
                 getString(R.string.display_keep_alive_minutes_value,
                         SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get()));
-    }
-
-    private void refreshScreenLimit() {
-        int max = SettingSaver.TASK_DISPLAY_MAX_SCREENS.get();
-        refreshing = true;
-        binding.displayMaxScreensSelect.checkIndex(Math.max(0, Math.min(4, max - 1)));
-        refreshing = false;
-        // 选择控件没有 setDescription：把池内数量与系统真实屏数量放到行尾小按钮上，
-        // 进程重启后池内会归零，但系统里可能还有特权进程留下的屏
-        refreshDisplayCount();
     }
 
     private void refreshTakeover() {

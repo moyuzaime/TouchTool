@@ -2,13 +2,11 @@ package top.bogey.touch_tool.bean.action.node;
 
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.google.gson.JsonObject;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -25,8 +23,8 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.gesture.GesturePacing;
 import top.bogey.touch_tool.ui.custom.float_view.MarkTargetFloatView;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -54,32 +52,18 @@ public class TouchNodeFindAction extends ExecuteAction {
         int displayId = runnable.requireDisplay();
         PinSingleSelect type = typePin.getValue();
         PinBoolean longTouch = getPinValue(runnable, longPin);
-        Rect screenArea = DisplayUtil.getScreenArea(MainApplication.getInstance());
+        Rect screenArea = DisplayUtil.getScreenArea(MainApplication.getInstance(), displayId);
 
         if (type.getIndex() == 4) {
-            // 坐标定位：不查控件，直接用无障碍手势按下/长按
+            // 坐标定位直接在任务屏幕执行按下或长按。
             PinPoint point = getPinValue(runnable, pointPin);
             Point value = point.getValue();
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service == null || value.x < 0 || value.y < 0) {
+            int pressTime = longTouch.getValue() ? 1000 : 50;
+            if (GesturePacing.press(runnable, displayId, value.x, value.y, pressTime)) {
+                executeNext(runnable, outPin);
+            } else {
                 fail(runnable);
-                return;
             }
-            AtomicBoolean pause = new AtomicBoolean(true);
-            AtomicBoolean gestureOk = new AtomicBoolean(true);
-            long pressTime = longTouch.getValue() ? 1000 : 50;
-            service.runGesture(displayId, value.x, value.y, (int) pressTime, result -> {
-                gestureOk.set(result);
-                pause.set(false);
-                runnable.resume();
-            });
-            if (pause.get()) runnable.await();
-            // 无障碍点击失败：虚拟屏上用特权通道按坐标补一次
-            if (!gestureOk.get() && displayId != Display.DEFAULT_DISPLAY) {
-                if (longTouch.getValue()) runnable.injectDisplayLongPress(value.x, value.y, (int) pressTime);
-                else runnable.injectDisplayTap(value.x, value.y);
-            }
-            executeNext(runnable, outPin);
             return;
         }
 

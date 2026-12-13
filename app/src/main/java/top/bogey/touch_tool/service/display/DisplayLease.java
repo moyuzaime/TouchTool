@@ -30,6 +30,7 @@ public final class DisplayLease<T> {
         public final String key;
         public final T value;
         public final boolean reused;
+        private boolean returned;
 
         Lease(String key, T value, boolean reused) {
             this.key = key;
@@ -100,22 +101,28 @@ public final class DisplayLease<T> {
             entries.put(key, entry);
         }
         entry.refs++;
-        entry.keepUntil = 0;
         notifyChanged();
         return new Lease<>(key, entry.value, reused);
     }
 
-    // 强制复用「池里已有的任意一块活屏」：参数不同也复用，保证同一时刻只有一块虚拟屏
+    // 查找已存在的活屏，供不需要新建的调用方使用。
     public synchronized Lease<T> acquireAny(Predicate<T> alive) {
         for (Entry<T> entry : entries.values()) {
             if (entry.value == null) continue;
             if (alive != null && !alive.test(entry.value)) continue;
             entry.refs++;
-            entry.keepUntil = 0;
             notifyChanged();
             return new Lease<>(entry.key, entry.value, true);
         }
         return null;
+    }
+
+    // 单屏池在同一把锁下复用活屏、清掉失效屏或建屏。
+    public synchronized Lease<T> acquireSingle(String key, Predicate<T> alive) {
+        Lease<T> existing = acquireAny(alive);
+        if (existing != null) return existing;
+        for (Entry<T> entry : new ArrayList<>(entries.values())) destroyEntry(entry);
+        return acquire(key, alive);
     }
 
     // 仍被租用的屏（refs>0）：窗口化预览与自检优先复用这一块，不再单独建屏
@@ -142,27 +149,21 @@ public final class DisplayLease<T> {
 
     // 归还：最后一个租约归还后按策略立即销毁或保留到超时；返回是否已销毁
     public synchronized boolean release(Lease<T> lease, int policy, int keepMinutes) {
-        if (lease == null) return false;
+        if (lease == null || lease.returned) return false;
         Entry<T> entry = entries.get(lease.key);
         if (entry == null || entry.value != lease.value) return false;
-        if (entry.refs > 0) entry.refs--;
-        if (entry.refs > 0) return false;
+        lease.returned = true;
+        entry.refs--;
         long now = clock.getAsLong();
-        boolean destroyed;
-        switch (policy) {
-            case POLICY_KEEP_UNTIL_IDLE -> {
-                entry.keepUntil = now + Math.max(0, idleTimeoutMs);
-                destroyed = false;
-            }
-            case POLICY_KEEP_MINUTES -> {
-                entry.keepUntil = now + Math.max(0, keepMinutes) * 60_000L;
-                destroyed = false;
-            }
-            default -> {
-                destroyEntry(entry);
-                destroyed = true;
-            }
-        }
+        long retainFor = switch (policy) {
+            case POLICY_KEEP_UNTIL_IDLE -> idleTimeoutMs;
+            case POLICY_KEEP_MINUTES -> Math.max(0, keepMinutes) * 60_000L;
+            default -> 0;
+        };
+        if (policy != POLICY_DESTROY) entry.keepUntil = Math.max(entry.keepUntil, now + retainFor);
+        if (entry.refs > 0) return false;
+        boolean destroyed = entry.keepUntil == 0 || entry.keepUntil < now;
+        if (destroyed) destroyEntry(entry);
         notifyChanged();
         return destroyed;
     }

@@ -30,6 +30,19 @@ public class BlueprintCameraTest {
     }
 
     @Test
+    public void movingPinchMidpointCarriesItsContentAtEveryScale() {
+        float offset = 37.5f;
+        float previousFocus = 420f;
+        float movedFocus = 463f;
+        float oldScale = 0.75f;
+        float content = (previousFocus - offset) / oldScale;
+        for (float scale : new float[]{0.2f, oldScale, 1.4f}) {
+            float result = BlueprintCamera.movingFocusOffset(offset, previousFocus, movedFocus, oldScale, scale);
+            assertEquals(movedFocus, content * scale + result, 0.01f);
+        }
+    }
+
+    @Test
     public void clampScaleCapsBothEnds() {
         assertEquals(BlueprintCamera.MIN_SCALE, BlueprintCamera.clampScale(0.01f), 0.0001f);
         assertEquals(BlueprintCamera.MAX_SCALE, BlueprintCamera.clampScale(9f), 0.0001f);

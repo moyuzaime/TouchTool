@@ -13,16 +13,18 @@ import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.Display;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Collections;
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.service.capture.RgbaImagePacker;
 import top.bogey.touch_tool.utils.AppLog;
 
 // 任务虚拟屏会话：ImageReader 的 Surface 交给特权进程建屏，画面帧在独立线程收。
@@ -30,13 +32,17 @@ import top.bogey.touch_tool.utils.AppLog;
 //  - A1 建屏参数化：profile + 修复「只改 DPI」时的 early-return（必须下发 resizeDisplay）；
 //  - A3 生命周期：建屏时按策略决定是否带 DESTROY_CONTENT_ON_REMOVAL；
 //  - C1 帧按需化：消费者引用计数，没人看图时不 copyFrame；
-//  - C3 黑屏探测：连续全黑帧 + 时间窗判定「拒绝副屏」；
+//  - C3 黑屏探测：区分安全窗口、无首帧和持续全黑；
 //  - B2 IME 策略结果回传；A5 屏方向锁定。
 public final class DisplaySession {
     private static final String TAG = "虚拟屏";
-    // 收帧默认上限：10 帧/秒（任务截图/识别够用、省电）；预览悬浮窗会临时调到 30 帧
-    // 收帧上限：0 = 跟随系统支持的最高帧率（虚拟屏合成帧率），>0 时按配置值节流
-    private static final int DEFAULT_MAX_FPS = 0;
+    public static final int PREVIEW_MAX_FPS = 30;
+    private static final int CAPTURE_MAX_FPS = 10;
+    private static final ExecutorService FRAME_OUTPUT = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "display-frame-output");
+        thread.setDaemon(true);
+        return thread;
+    });
     // 尺寸/旋转检查的最小间隔：每次取屏都查一次太频繁，1 秒一次足够
     private static final long GEOMETRY_CHECK_INTERVAL_MS = 1000;
     // 黑屏探测：连续帧数与最短时间窗，避免把深色主题/冷启动首帧误判成「拒绝副屏」
@@ -51,12 +57,19 @@ public final class DisplaySession {
     private static final Set<DisplaySession> SESSIONS = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     public enum RenderProbe {
-        UNKNOWN, RENDERING, BLACK, SECURE
+        UNKNOWN, RENDERING, NO_FRAME, BLACK, SECURE
     }
 
-    // 帧监听（预览悬浮窗用）：回调在收帧线程上执行；帧来自双缓冲，绘制期间不会被下一帧覆盖
+    // 帧信息与位图一并发布，帧号在当前会话内单调递增。
+    public record FrameInfo(int sessionId, int displayId, int version, long timestampNanos,
+                            long wallTimeMillis, long uptimeMillis, int rotation) {}
+
+    // 截图返回独立位图，交给调用方管理生命周期。
+    public record FrameSnapshot(Bitmap bitmap, FrameInfo info) {}
+
+    // 回调在输出线程执行，若需在回调外使用位图，须先拷贝。
     public interface FrameListener {
-        void onFrame(Bitmap frame, int version);
+        void onFrame(Bitmap frame, FrameInfo info);
     }
 
     private final IDisplayService service;
@@ -89,14 +102,11 @@ public final class DisplaySession {
     // 整帧位图：宽度就是屏宽（逐行压紧，不再带 rowStride 填充），因此可以零拷贝共享
     private Bitmap fullFrame;
     private byte[] frameBytes;
-    private int frameWidth;
-    private int frameHeight;
-    private long lastFrameAt = 0;
-    private long lastFrameTimestamp = 0;
-    private volatile int frameVersion = 0;
-    // 没有消费者时也记录「来过多新的帧」，挂机场景用它判断屏是否仍在渲染
-    private volatile long lastImageTimestamp = 0;
-    private volatile int imageVersion = 0;
+    private Image pendingImage;
+    private FrameInfo pendingInfo;
+    private FrameInfo frameInfo;
+    private int imageVersion;
+    private volatile int displayRotation;
 
     // 画面消费者：预览/截图/变化检测各算一个；无消费者时只 acquire+close，不做整帧拷贝
     private final Set<Object> consumers = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -106,14 +116,12 @@ public final class DisplaySession {
     private int probeDarkFrames = 0;
     private long probeStartedAt = 0;
 
-    // 收帧帧率上限：默认 10（任务截图/识别够用），预览悬浮窗临时调到 30
-    private volatile int maxFps = DEFAULT_MAX_FPS;
     // 帧监听者（预览悬浮窗）：回调在收帧线程上执行，consumer 计数保证有人看时才拷贝整帧
-    private final List<FrameListener> frameListeners = new CopyOnWriteArrayList<>();
-    // 预览双缓冲：回调绘制期间（≤33ms）下一帧写另一块，避免画面撕裂
-    private final Bitmap[] previewBuffers = new Bitmap[2];
-    private int previewIndex = 0;
-    private final Object previewLock = new Object();
+    private final CopyOnWriteArrayList<FrameListener> frameListeners = new CopyOnWriteArrayList<>();
+    // 只由输出线程读写，监听者逐个结束后才复用。
+    private Bitmap previewBuffer;
+    private long lastDispatchAt;
+    private final AtomicBoolean outputQueued = new AtomicBoolean();
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(0);
     // 最近一次建屏的实际 flags 与参数（A4 自检回显，设置页展示）
@@ -138,7 +146,7 @@ public final class DisplaySession {
         this.height = Math.max(height, 1);
         this.densityDpi = densityDpi <= 0 ? 320 : densityDpi;
         this.id = NEXT_ID.incrementAndGet();
-        this.reader = ImageReader.newInstance(this.width, this.height, PixelFormat.RGBA_8888, 2);
+        this.reader = ImageReader.newInstance(this.width, this.height, PixelFormat.RGBA_8888, 3);
         this.thread = new HandlerThread("task-display-" + id);
         this.thread.start();
         this.handler = new Handler(thread.getLooper());
@@ -185,6 +193,9 @@ public final class DisplaySession {
         }
         if (newDisplayId <= 0) throw new IllegalStateException("createDisplay 失败：" + newDisplayId);
         displayId = newDisplayId;
+        refreshDisplayRotation();
+        ImageReader initialReader = reader;
+        handler.post(() -> onImageAvailable(initialReader));
         DisplayBootstrap.markDisplayCreated();
         actualFlags = service.getDisplayFlags(displayId);
         imePolicy = service.getDisplayImePolicy(displayId);
@@ -242,6 +253,10 @@ public final class DisplaySession {
     // 特权服务断开后标记失效：不阻塞断开回调，由任务下一次动作清理并重建
     public void invalidate() {
         invalidated = true;
+        synchronized (frameLock) {
+            clearPendingFrame();
+            frameLock.notifyAll();
+        }
     }
 
     // 会话是否还能用：已释放或被标记失效都不能再取帧/下发手势
@@ -253,6 +268,20 @@ public final class DisplaySession {
     public static void invalidateAll() {
         for (DisplaySession session : SESSIONS) {
             session.invalidate();
+        }
+    }
+
+    // 系统可以先移除逻辑屏，特权通道此时仍然在线。
+    static void invalidateDisplay(int displayId) {
+        for (DisplaySession session : SESSIONS) {
+            if (session.displayId == displayId) session.invalidate();
+        }
+    }
+
+    // 随系统屏幕变化更新实际旋转，丢弃旧坐标系的缓存。
+    static void refreshDisplay(int displayId) {
+        for (DisplaySession session : SESSIONS) {
+            if (session.displayId == displayId && session.isUsable()) session.refreshDisplayRotation();
         }
     }
 
@@ -331,27 +360,27 @@ public final class DisplaySession {
             }
             ImageReader newReader = null;
             try {
-                newReader = ImageReader.newInstance(newWidth, newHeight, PixelFormat.RGBA_8888, 2);
+                newReader = ImageReader.newInstance(newWidth, newHeight, PixelFormat.RGBA_8888, 3);
                 newReader.setOnImageAvailableListener(this::onImageAvailable, handler);
                 if (!service.resizeDisplay(id, newReader.getSurface(), newWidth, newHeight, dpi)) {
                     closeQuietly(newReader);
                     AppLog.e(TAG, "虚拟屏 resize 失败，保持原尺寸 " + width + "x" + height);
                     return false;
                 }
-                ImageReader oldReader = reader;
-                reader = newReader;
+                ImageReader oldReader;
                 int oldWidth = width;
                 int oldHeight = height;
                 width = newWidth;
                 height = newHeight;
                 densityDpi = dpi;
                 synchronized (frameLock) {
+                    oldReader = reader;
+                    clearPendingFrame();
+                    reader = newReader;
                     if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
                     fullFrame = null;
                     frameBytes = null;
-                    frameWidth = 0;
-                    frameHeight = 0;
-                    frameVersion++;
+                    frameInfo = null;
                 }
                 if (oldReader != null) {
                     try {
@@ -360,6 +389,8 @@ public final class DisplaySession {
                     } catch (Throwable ignored) {
                     }
                 }
+                ImageReader resizedReader = newReader;
+                handler.post(() -> onImageAvailable(resizedReader));
                 AppLog.d(TAG, "虚拟屏尺寸 " + oldWidth + "x" + oldHeight + " -> " + newWidth + "x" + newHeight);
                 return true;
             } catch (Throwable e) {
@@ -385,282 +416,221 @@ public final class DisplaySession {
             return false;
         }
         rotationLock = rotation;
+        refreshDisplayRotation();
         // 锁定后只下发 user-rotation，不改变虚拟屏尺寸：尺寸跟着应用方向对调后，
         // 竖屏启动画面（如游戏的 TIMI 页）会在横屏帧里只占局部，截图/预览/识别都受影响。
         return true;
     }
 
-    // 消费者引用计数（C1）：预览/截图/变化检测各自持有一个 token；没有消费者时不拷贝整帧
+    // 没有消费者时只保留最新的原始帧，静止画面的按需截图也能立即取得当前画面。
     public void addConsumer(Object token) {
-        if (token == null || released) return;
-        consumers.add(token);
+        if (token != null && isUsable() && consumers.add(token)) handler.post(drainFrame);
     }
 
     public void removeConsumer(Object token) {
-        if (token == null) return;
-        consumers.remove(token);
+        if (token != null) consumers.remove(token);
     }
 
-    // 收帧帧率上限：0 = 跟随系统支持的最高帧率；>0 时按配置值节流
-    public void setMaxFps(int fps) {
-        maxFps = Math.max(0, Math.min(120, fps));
-    }
-
-    public int getMaxFps() {
-        return maxFps;
-    }
-
-    // 实际生效的收帧上限：未显式配置时取虚拟屏刷新率（系统合成帧率），取不到退回主屏/60
-    public int effectiveMaxFps() {
-        int configured = maxFps;
-        if (configured > 0) return configured;
-        try {
-            DisplayManager manager = (DisplayManager) MainApplication.getInstance()
-                    .getSystemService(Context.DISPLAY_SERVICE);
-            if (manager != null) {
-                Display display = manager.getDisplay(displayId);
-                if (display != null) {
-                    float rate = display.getRefreshRate();
-                    if (rate >= 1f) return Math.min(120, Math.max(1, Math.round(rate)));
-                }
-                Display main = manager.getDisplay(Display.DEFAULT_DISPLAY);
-                if (main != null) {
-                    float rate = main.getRefreshRate();
-                    if (rate >= 1f) return Math.min(120, Math.max(1, Math.round(rate)));
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return 60;
-    }
-
-    // 屏当前显示旋转（Surface.ROTATION_*，0/1/2/3），取不到返回 0
     public int getDisplayRotation() {
+        return displayRotation;
+    }
+
+    private void refreshDisplayRotation() {
         try {
             DisplayManager manager = (DisplayManager) MainApplication.getInstance()
                     .getSystemService(Context.DISPLAY_SERVICE);
             Display display = manager == null ? null : manager.getDisplay(displayId);
-            return display == null ? 0 : display.getRotation();
-        } catch (Throwable ignored) {
-            return 0;
+            if (display == null) return;
+            int rotation = display.getRotation();
+            synchronized (frameLock) {
+                if (rotation == displayRotation) return;
+                displayRotation = rotation;
+                clearPendingFrame();
+                frameInfo = null;
+            }
+        } catch (RuntimeException e) {
+            AppLog.e(TAG, "读取虚拟屏旋转失败", e);
         }
     }
 
-    // 注册帧监听：回调在收帧线程上执行；监听者同时计入消费者，没人看时不拷贝整帧。
-    // 允许重复注册同一监听（预览悬浮窗在会话重建后会再挂一次），内部去重。
     public void addFrameListener(FrameListener listener) {
-        if (listener == null || released) return;
-        if (!frameListeners.contains(listener)) {
-            frameListeners.add(listener);
-        }
-        consumers.add(listener);
+        if (listener == null || !isUsable()) return;
+        frameListeners.addIfAbsent(listener);
+        addConsumer(listener);
     }
 
     public void removeFrameListener(FrameListener listener) {
         if (listener == null) return;
         frameListeners.remove(listener);
-        consumers.remove(listener);
+        removeConsumer(listener);
     }
 
-    public int getConsumerCount() {
-        return consumers.size() + (probeActive ? 1 : 0);
-    }
-
-    public boolean hasFrame() {
-        synchronized (frameLock) {
-            return fullFrame != null && !fullFrame.isRecycled() && frameWidth > 0;
-        }
-    }
-
-    // 最近一帧的帧时间戳（Image.getTimestamp），没有帧返回 0
-    public long getLastFrameTimestamp() {
-        synchronized (frameLock) {
-            return lastFrameTimestamp == 0 ? lastImageTimestamp : lastFrameTimestamp;
-        }
-    }
-
-    // 帧序号：等待画面变化时用它判断有没有新帧（有消费者时才有意义）
-    public int getFrameVersion() {
-        return frameVersion;
-    }
-
-    // 收到过多少帧（不依赖是否拷贝）：挂机时自查屏是否还在渲染
-    public int getImageVersion() {
-        return imageVersion;
-    }
+    private final Runnable drainFrame = () -> consumePendingFrame(false);
+    private long lastCopyAt;
 
     private void onImageAvailable(ImageReader imageReader) {
-        // resize 后旧 reader 可能还有排队回调：直接丢弃，避免拿到已释放的 buffer（buffer is inaccessible）
-        if (imageReader != reader) {
-            try {
-                Image stale = imageReader.acquireLatestImage();
-                if (stale != null) stale.close();
-            } catch (Throwable ignored) {
-            }
-            return;
-        }
-        Image image = null;
         try {
-            image = imageReader.acquireLatestImage();
-            if (image == null) return;
-            imageVersion++;
-            lastImageTimestamp = image.getTimestamp();
-            // 限速：距上次处理不足 1000/fps 毫秒就跳过这一帧（acquireLatestImage 已丢弃更旧的帧）；
-            // fps 未配置时跟随系统最高帧率（虚拟屏合成帧率）
+            synchronized (frameLock) {
+                if (imageReader != reader || displayId <= 0 || !isUsable()) return;
+                Image image = imageReader.acquireLatestImage();
+                if (image == null) return;
+                clearPendingFrame();
+                pendingImage = image;
+                pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
+                        System.currentTimeMillis(), SystemClock.uptimeMillis(), displayRotation);
+            }
+            consumePendingFrame(false);
+        } catch (RuntimeException e) {
+            if (isUsable()) AppLog.e(TAG, "收帧失败", e);
+        }
+    }
+
+    // 消费后先关闭 Image，再分发位图。尾帧单独调度，避免静止前最后一帧被限速丢掉。
+    private void consumePendingFrame(boolean requested) {
+        synchronized (frameLock) {
+            if (!isUsable() || pendingImage == null || consumers.isEmpty() && !probeActive) return;
             long now = SystemClock.uptimeMillis();
-            int fps = effectiveMaxFps();
-            if (now - lastFrameAt < 1000L / Math.max(1, fps)) return;
-            // 没有消费者（且没有黑屏探测）时不拷贝整帧，只保留时间戳
-            if (consumers.isEmpty() && !probeActive) return;
-            lastFrameAt = now;
-            copyFrame(image);
-            dispatchPreviewFrame();
-        } catch (Throwable e) {
-            AppLog.e(TAG, "收帧失败", e);
-        } finally {
-            if (image != null) {
-                try {
-                    image.close();
-                } catch (Throwable ignored) {
-                }
+            int fps = frameListeners.isEmpty() ? CAPTURE_MAX_FPS : PREVIEW_MAX_FPS;
+            long wait = lastCopyAt + 1000 / fps - now;
+            handler.removeCallbacks(drainFrame);
+            if (!requested && wait > 0) {
+                handler.postDelayed(drainFrame, wait);
+                return;
+            }
+            try {
+                if (!copyPendingFrame()) return;
+                frameInfo = pendingInfo;
+                lastCopyAt = now;
+                frameLock.notifyAll();
+                if (probeActive) analyzeProbeFrame();
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "复制虚拟屏帧失败", e);
+                return;
+            } finally {
+                clearPendingFrame();
             }
         }
+        requestPreviewDispatch();
     }
 
-    // 把一帧拷进可复用的整帧位图：逐行压紧到屏宽，行尾填充直接丢弃
-    private void copyFrame(Image image) {
-        Image.Plane plane = image.getPlanes()[0];
+    private void clearPendingFrame() {
+        if (pendingImage != null) {
+            pendingImage.close();
+            pendingImage = null;
+        }
+        pendingInfo = null;
+    }
+
+    // RGBA 行宽可能含填充；按实际宽度压紧，与主屏截图共用行拷贝实现。
+    private boolean copyPendingFrame() {
+        Image.Plane plane = pendingImage.getPlanes()[0];
         ByteBuffer buffer = plane.getBuffer();
-        int pixelStride = plane.getPixelStride();
-        int rowStride = plane.getRowStride();
-        int imageWidth = image.getWidth();
-        int imageHeight = image.getHeight();
-        // 本实现按 RGBA_8888 处理，每像素 4 字节
-        if (pixelStride != 4 || rowStride <= 0 || imageWidth <= 0 || imageHeight <= 0) return;
+        int imageWidth = pendingImage.getWidth();
+        int imageHeight = pendingImage.getHeight();
         int rowBytes = imageWidth * 4;
-        if (rowStride < rowBytes) return;
-        int need = rowBytes * imageHeight;
+        int rowStride = plane.getRowStride();
+        int bytes = rowBytes * imageHeight;
+        if (plane.getPixelStride() != 4 || rowStride < rowBytes) return false;
+        buffer.rewind();
+        if (rowStride != rowBytes) {
+            if (frameBytes == null || frameBytes.length < bytes) frameBytes = new byte[bytes];
+            if (RgbaImagePacker.pack(buffer, imageWidth, imageHeight, 4, rowStride, frameBytes) != bytes) {
+                return false;
+            }
+            buffer = ByteBuffer.wrap(frameBytes, 0, bytes);
+        }
+        if (buffer.remaining() < bytes) return false;
+        if (fullFrame == null || fullFrame.getWidth() != imageWidth || fullFrame.getHeight() != imageHeight) {
+            if (fullFrame != null) fullFrame.recycle();
+            fullFrame = Bitmap.createBitmap(imageWidth, imageHeight, Bitmap.Config.ARGB_8888);
+        }
+        fullFrame.copyPixelsFromBuffer(buffer);
+        return true;
+    }
 
-        synchronized (frameLock) {
-            if (fullFrame == null || fullFrame.isRecycled()
-                    || fullFrame.getWidth() != imageWidth || fullFrame.getHeight() != imageHeight) {
-                if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
-                fullFrame = Bitmap.createBitmap(imageWidth, imageHeight, Bitmap.Config.ARGB_8888);
-            }
-            if (rowStride == rowBytes) {
-                // 没有行填充：直接整块拷进位图（大部分机型走这里）
-                buffer.rewind();
-                fullFrame.copyPixelsFromBuffer(buffer);
-            } else {
-                // 有行填充：逐行压紧，避开一次额外的临时位图
-                if (frameBytes == null || frameBytes.length < need) frameBytes = new byte[need];
-                buffer.rewind();
-                for (int y = 0; y < imageHeight; y++) {
-                    int len = Math.min(rowBytes, buffer.remaining());
-                    if (len <= 0) break;
-                    buffer.get(frameBytes, y * rowBytes, len);
-                    int skip = rowStride - len;
-                    if (skip > 0 && buffer.remaining() >= skip) buffer.position(buffer.position() + skip);
-                }
-                fullFrame.copyPixelsFromBuffer(ByteBuffer.wrap(frameBytes, 0, need));
-            }
-            frameWidth = imageWidth;
-            frameHeight = imageHeight;
-            // 帧时间戳取 Image 自己的，不用「复制完成的时刻」
-            lastFrameTimestamp = image.getTimestamp();
-            frameVersion++;
-            if (probeActive) analyzeProbeFrame();
+    // 输出线程只取最近的一帧，慢预览不会把收帧线程或队列拖住。
+    private void requestPreviewDispatch() {
+        if (isUsable() && !frameListeners.isEmpty() && outputQueued.compareAndSet(false, true)) {
+            FRAME_OUTPUT.execute(this::dispatchPreviewFrame);
         }
     }
 
-    // 帧线程分发：双缓冲拷贝后回调监听者；绘制期间下一帧写另一块，避免画面撕裂
     private void dispatchPreviewFrame() {
-        List<FrameListener> listeners = frameListeners;
-        if (listeners.isEmpty()) return;
-        synchronized (frameLock) {
-            Bitmap source = fullFrame;
-            if (source == null || source.isRecycled()) return;
-            Bitmap target;
-            synchronized (previewLock) {
-                int index = previewIndex;
-                previewIndex = 1 - index;
-                target = previewBuffers[index];
-                if (target == null || target.isRecycled()
-                        || target.getWidth() != source.getWidth()
-                        || target.getHeight() != source.getHeight()) {
-                    if (target != null && !target.isRecycled()) target.recycle();
-                    target = Bitmap.createBitmap(source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888);
-                    previewBuffers[index] = target;
+        FrameInfo sent = null;
+        try {
+            synchronized (frameLock) {
+                if (!isUsable() || fullFrame == null || frameInfo == null || frameListeners.isEmpty()) return;
+                long now = SystemClock.uptimeMillis();
+                long wait = lastDispatchAt + 1000 / PREVIEW_MAX_FPS - now;
+                handler.removeCallbacks(dispatchFrame);
+                if (wait > 0) {
+                    handler.postDelayed(dispatchFrame, wait);
+                    return;
                 }
-                Canvas canvas = new Canvas(target);
-                canvas.drawBitmap(source, 0, 0, null);
+                if (previewBuffer == null || previewBuffer.getWidth() != fullFrame.getWidth()
+                        || previewBuffer.getHeight() != fullFrame.getHeight()) {
+                    if (previewBuffer != null) previewBuffer.recycle();
+                    previewBuffer = Bitmap.createBitmap(fullFrame.getWidth(), fullFrame.getHeight(), Bitmap.Config.ARGB_8888);
+                }
+                new Canvas(previewBuffer).drawBitmap(fullFrame, 0, 0, null);
+                sent = frameInfo;
+                lastDispatchAt = now;
             }
-            int version = frameVersion;
-            for (FrameListener listener : listeners) {
+            for (FrameListener listener : frameListeners) {
+                if (!isUsable()) break;
                 try {
-                    listener.onFrame(target, version);
-                } catch (Throwable ignored) {
+                    listener.onFrame(previewBuffer, sent);
+                } catch (RuntimeException e) {
+                    AppLog.e(TAG, "处理虚拟屏帧失败", e);
                 }
             }
-        }
-    }
-
-    // 最近一帧的位图副本（已按屏宽高裁剪），调用方负责回收；没有帧返回 null
-    public Bitmap latestFrameBitmap() {
-        synchronized (frameLock) {
-            if (fullFrame == null || fullFrame.isRecycled()) return null;
-            return fullFrame.copy(Bitmap.Config.ARGB_8888, false);
-        }
-    }
-
-    // 只读共享位图 + 版本号（C1 零拷贝读）：调用方不得 recycle，需要独占时用 latestFrameBitmap()
-    public Bitmap latestFrameShared() {
-        synchronized (frameLock) {
-            if (fullFrame == null || fullFrame.isRecycled()) return null;
-            return fullFrame;
-        }
-    }
-
-    // 最近一帧编码：quality=100 用 PNG（无损、体积大）；更低质量改用 JPEG（截图存证/预览够用）。
-    // PNG 本身忽略 quality 参数，要真正降体积只能换编码格式。
-    public byte[] latestFramePng(int quality) {
-        Bitmap bitmap = latestFrameShared();
-        if (bitmap == null) return null;
-        Bitmap compressed = bitmap;
-        boolean copy = quality < 100;
-        if (copy) {
-            compressed = bitmap.copy(Bitmap.Config.ARGB_8888, false);
-            if (compressed == null) return null;
-        }
-        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            if (quality >= 100) {
-                compressed.compress(Bitmap.CompressFormat.PNG, 100, output);
-            } else {
-                compressed.compress(Bitmap.CompressFormat.JPEG, Math.max(1, Math.min(100, quality)), output);
-            }
-            return output.toByteArray();
-        } catch (Throwable e) {
-            AppLog.e(TAG, "编码画面失败", e);
-            return null;
         } finally {
-            if (copy && compressed != null && !compressed.isRecycled()) compressed.recycle();
+            outputQueued.set(false);
+            synchronized (frameLock) {
+                if (sent != null && frameInfo != sent) requestPreviewDispatch();
+            }
         }
     }
 
-    // 兼容旧调用：PNG 无损
-    public byte[] latestFramePng() {
-        return latestFramePng(100);
+    private final Runnable dispatchFrame = this::requestPreviewDispatch;
+
+    // 有待处理的较新帧时等待它，屏幕静止时复用已经确认的最后一帧。
+    public FrameSnapshot awaitFrame(long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        synchronized (frameLock) {
+            if (pendingImage != null && timeoutMillis > 0) handler.post(() -> consumePendingFrame(true));
+            while (isUsable()) {
+                if (frameInfo != null && fullFrame != null && (pendingImage == null || timeoutMillis == 0)) {
+                    Bitmap copy = fullFrame.copy(Bitmap.Config.ARGB_8888, false);
+                    return copy == null ? null : new FrameSnapshot(copy, frameInfo);
+                }
+                long remaining = deadline - SystemClock.uptimeMillis();
+                if (remaining <= 0) break;
+                try {
+                    frameLock.wait(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            return null;
+        }
     }
 
-    // 黑屏探测（C3）：启动 App 后调用；连续全黑帧达到阈值且持续 1.5 秒才判定「拒绝副屏」
+    private final Runnable probeTimeout = this::finishProbeByTimeout;
+
+    // 黑屏探测只报告症状，亮帧会结束当前探测。
     public void startRenderProbe() {
-        if (released) return;
-        probeActive = true;
-        probeResult = RenderProbe.UNKNOWN;
-        probeDarkFrames = 0;
-        probeStartedAt = SystemClock.uptimeMillis();
-        consumers.add(probeToken);
-        handler.postDelayed(this::finishProbeByTimeout, PROBE_TIMEOUT_MS);
+        synchronized (frameLock) {
+            if (!isUsable()) return;
+            probeActive = true;
+            probeResult = RenderProbe.UNKNOWN;
+            probeDarkFrames = 0;
+            probeStartedAt = SystemClock.uptimeMillis();
+            addConsumer(probeToken);
+            handler.removeCallbacks(probeTimeout);
+            handler.postDelayed(probeTimeout, PROBE_TIMEOUT_MS);
+        }
     }
 
     public RenderProbe getRenderProbeResult() {
@@ -673,7 +643,9 @@ public final class DisplaySession {
 
     // 顶层窗口带 FLAG_SECURE：安全页只能黑屏，直接判定为 SECURE（不算建屏失败）
     public void markSecureWindow() {
-        if (probeActive) resolveProbe(RenderProbe.SECURE);
+        synchronized (frameLock) {
+            resolveProbe(RenderProbe.SECURE);
+        }
     }
 
     private void analyzeProbeFrame() {
@@ -687,24 +659,25 @@ public final class DisplaySession {
                 resolveProbe(RenderProbe.BLACK);
             }
         } else {
-            // 有过正常画面：说明屏在正常渲染，探测提前结束
-            if (now - probeStartedAt >= PROBE_BLACK_WINDOW_MS) {
-                resolveProbe(RenderProbe.RENDERING);
-            }
+            resolveProbe(RenderProbe.RENDERING);
         }
     }
 
     private void finishProbeByTimeout() {
-        if (!probeActive) return;
-        resolveProbe(probeDarkFrames >= PROBE_BLACK_FRAMES ? RenderProbe.BLACK : RenderProbe.UNKNOWN);
+        synchronized (frameLock) {
+            if (!probeActive) return;
+            if (probeDarkFrames >= PROBE_BLACK_FRAMES) resolveProbe(RenderProbe.BLACK);
+            else resolveProbe(frameInfo == null ? RenderProbe.NO_FRAME : RenderProbe.UNKNOWN);
+        }
     }
 
     private void resolveProbe(RenderProbe result) {
         probeActive = false;
         probeResult = result;
         consumers.remove(probeToken);
+        handler.removeCallbacks(probeTimeout);
         if (result == RenderProbe.BLACK) {
-            AppLog.e(TAG, "连续 " + probeDarkFrames + " 帧全黑且窗口非 FLAG_SECURE，判定该应用拒绝在副屏渲染");
+            AppLog.e(TAG, "虚拟屏连续 " + probeDarkFrames + " 帧全黑");
         }
     }
 
@@ -743,27 +716,25 @@ public final class DisplaySession {
                     AppLog.e(TAG, "释放虚拟屏失败", e);
                 }
             }
-            ImageReader current = reader;
-            if (current != null) {
-                try {
-                    current.setOnImageAvailableListener(null, null);
-                    current.close();
-                } catch (Throwable ignored) {
-                }
-            }
             synchronized (frameLock) {
-                if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
-                fullFrame = null;
-                frameBytes = null;
-                synchronized (previewLock) {
-                    for (int i = 0; i < previewBuffers.length; i++) {
-                        if (previewBuffers[i] != null && !previewBuffers[i].isRecycled()) {
-                            previewBuffers[i].recycle();
-                        }
-                        previewBuffers[i] = null;
-                    }
+                clearPendingFrame();
+                ImageReader current = reader;
+                reader = null;
+                if (current != null) {
+                    current.setOnImageAvailableListener(null, null);
+                    closeQuietly(current);
                 }
+                if (fullFrame != null) fullFrame.recycle();
+                fullFrame = null;
+                frameInfo = null;
+                frameBytes = null;
+                frameLock.notifyAll();
             }
+            handler.removeCallbacksAndMessages(null);
+            FRAME_OUTPUT.execute(() -> {
+                if (previewBuffer != null) previewBuffer.recycle();
+                previewBuffer = null;
+            });
             frameListeners.clear();
             consumers.clear();
             try {

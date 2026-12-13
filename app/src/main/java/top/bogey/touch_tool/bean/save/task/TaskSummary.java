@@ -142,23 +142,29 @@ public class TaskSummary {
     public static String triggerSignature(String json) {
         if (json == null || json.isEmpty()) return "";
         try {
-            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-            JsonArray actions = array(object(root, "actionManager"), "actions");
-            if (actions == null) actions = array(root, "actions");
-            if (actions == null) return "";
-            StringBuilder builder = new StringBuilder();
-            for (JsonElement element : actions) {
-                if (element == null || !element.isJsonObject()) continue;
-                JsonObject action = element.getAsJsonObject();
-                ActionInfo info = actionInfo(string(action, "type"));
-                // 认不出类型时保守算进签名；认出不是开始动作就跳过
-                if (info != null && !StartAction.class.isAssignableFrom(info.getClazz())) continue;
-                builder.append(action);
-            }
-            return Integer.toHexString(builder.toString().hashCode()) + ":" + builder.length();
+            return triggerSignatureFromTree(JsonParser.parseString(json));
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // 冷加载已经拿到 JSON 树，直接读取签名，和字符串保存路径共用规则。
+    static String triggerSignatureFromTree(JsonElement tree) {
+        if (tree == null || !tree.isJsonObject()) return null;
+        JsonObject root = tree.getAsJsonObject();
+        JsonArray actions = array(object(root, "actionManager"), "actions");
+        if (actions == null) actions = array(root, "actions");
+        if (actions == null) return "";
+        StringBuilder builder = new StringBuilder();
+        for (JsonElement element : actions) {
+            if (element == null || !element.isJsonObject()) continue;
+            JsonObject action = element.getAsJsonObject();
+            ActionInfo info = actionInfo(string(action, "type"));
+            // 认不出类型时保守算进签名；认出不是开始动作就跳过。
+            if (info != null && !StartAction.class.isAssignableFrom(info.getClazz())) continue;
+            builder.append(action);
+        }
+        return Integer.toHexString(builder.toString().hashCode()) + ":" + builder.length();
     }
 
     // 从内存任务对象生成摘要：保存路径在后台线程序列化后顺带调用（O(根动作数)）

@@ -25,8 +25,11 @@ import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
  * 剩余窗口继续按帧预算在后台填，不再拖住搜索定位/日志跳转。
  */
 public final class CardLoader {
-    // 单帧建卡时间预算（纳秒），按实测校准，先给 8ms
+    // 建卡预算留出挂载、测量和绘制时间。
     private static final long FRAME_BUDGET_NS = 8_000_000L;
+    private static final Comparator<Action> BY_POSITION = Comparator
+            .comparingInt((Action action) -> action.getPos() == null ? 0 : action.getPos().y)
+            .thenComparingInt(action -> action.getPos() == null ? 0 : action.getPos().x);
 
     public interface Host {
         Task getTask();                              // 当前任务
@@ -37,7 +40,8 @@ public final class CardLoader {
         float scaleGridSize();                       // getScaleGridSize()：每格像素
         boolean isViewLaidOut();                     // getWidth/getHeight > 0
         boolean isDetached();                        // onDetachedFromWindow 置位
-        int materializedCount();                     // 已物化卡片数（虚拟化时限制首批上限）
+        boolean fillAfterReady();
+        boolean isCardWorkPaused();
         boolean canMaterialize(String actionId);     // 动作还在任务里且尚未物化（窗口刷新可能已经建过）
     }
 
@@ -52,17 +56,12 @@ public final class CardLoader {
     private boolean scheduled = false;
     private boolean ready = false;                    // 首批已出，whenLoaded 已放行
     private boolean filling = false;                  // 后台还在往 limit 填
-    private int limit = Integer.MAX_VALUE;            // 首批物化上限（虚拟化时只建视口窗口）
+    private String priorityId;
     // 排序/相交判断复用，避免每个动作 new RectF（1000 卡时是上千次分配）
     private final RectF tmpCardArea = new RectF();
 
     public CardLoader(Host host) {
         this.host = host;
-    }
-
-    /** 虚拟化：首批最多建 limit 张，其余留给 CardLayoutView 视口窗口按需物化 */
-    public void setLimit(int limit) {
-        this.limit = limit > 0 ? limit : Integer.MAX_VALUE;
     }
 
     public SceneState getState() {
@@ -86,7 +85,13 @@ public final class CardLoader {
 
     /** 目标卡插到队列头（配合 whenLoaded 用于日志/搜索定位） */
     public void prioritize(String actionId) {
-        if (state == SceneState.READY) return;
+        if (state == SceneState.EMPTY || state == SceneState.READY) return;
+        priorityId = actionId;
+        if (!host.fillAfterReady()) {
+            if (!waitLayout) order = buildFirstCardOrder(snapshot);
+            next = 0;
+            return;
+        }
         for (int i = next; i < order.size(); i++) {
             Action a = order.get(i);
             if (a != null && actionId.equals(a.getId())) {
@@ -105,6 +110,8 @@ public final class CardLoader {
         ready = false;
         filling = false;
         state = SceneState.EMPTY;
+        priorityId = null;
+        snapshot = List.of();
         order = new ArrayList<>();
         next = 0;
         readyQueue.clear();
@@ -118,7 +125,7 @@ public final class CardLoader {
         if (!host.isViewLaidOut()) {
             waitLayout = true;                      // 首帧前：等 onLayout 再启动
         } else {
-            start();
+            start(!host.fillAfterReady() && !host.isCardWorkPaused());
         }
     }
 
@@ -126,32 +133,44 @@ public final class CardLoader {
     public void onLayoutReady() {
         if (!waitLayout) return;
         waitLayout = false;
-        start();
+        start(false);
     }
 
-    private void start() {
-        order = buildOrderFrom(snapshot);           // 尺寸就绪后按视口排序
+    private void start(boolean buildImmediately) {
+        order = host.fillAfterReady() ? buildOrderFrom(snapshot) : buildFirstCardOrder(snapshot);
         next = 0;
-        scheduleNext();
+        // 尺寸已经就绪时随任务回调挂首卡；布局回调中的建卡仍交给下一帧。
+        if (buildImmediately) buildBatch();
+        else scheduleNext();
     }
 
     /** 平移/缩放结束重排尚未物化的队列 */
     public void reorderRemaining() {
         if (state != SceneState.LOADING && state != SceneState.PARTIAL && state != SceneState.READY) return;
         if (next >= order.size()) return;
+        if (!host.fillAfterReady()) {
+            if (!ready) order = buildFirstCardOrder(snapshot);
+            return;
+        }
         List<Action> remaining = new ArrayList<>(order.subList(next, order.size()));
         remaining = buildOrderFrom(remaining);
         order.subList(next, order.size()).clear();
         order.addAll(remaining);
     }
 
+    // 相机稳定后继续尚未完成的加载。
+    public void resume() {
+        if (!ready || filling) scheduleNext();
+    }
+
     private void scheduleNext() {
-        if (scheduled || state == SceneState.EMPTY) return;
+        if (scheduled || state == SceneState.EMPTY || host.isCardWorkPaused()) return;
         final int t = token;
         scheduled = true;
         Choreographer.getInstance().postFrameCallback(frameTimeNanos -> {
+            if (t != token) return;
             scheduled = false;
-            if (t != token || host.isDetached()) return;   // 令牌校验 + detach 短路
+            if (host.isDetached() || host.isCardWorkPaused()) return;
             buildBatch();
         });
     }
@@ -161,8 +180,9 @@ public final class CardLoader {
         final int t = token;
         List<ActionCard> batch = new ArrayList<>();
         long start = System.nanoTime();
-        while (next < order.size() && (System.nanoTime() - start) < FRAME_BUDGET_NS
-                && host.materializedCount() < limit) {
+        boolean fillAfterReady = host.fillAfterReady();
+        while (next < order.size() && (fillAfterReady || batch.isEmpty())
+                && (System.nanoTime() - start) < FRAME_BUDGET_NS) {
             Action action = order.get(next++);
             if (action == null) continue;
             // 就绪后仍在后台填充，视口窗口刷新可能已经把这批里的某张卡建好了：
@@ -173,7 +193,13 @@ public final class CardLoader {
         }
         if (!batch.isEmpty()) host.attachCards(batch);
 
-        boolean more = next < order.size() && host.materializedCount() < limit;
+        boolean more = (batch.isEmpty() || fillAfterReady)
+                && next < order.size();
+        if (!more) {
+            snapshot = List.of();
+            order = List.of();
+            next = 0;
+        }
 
         // 首批非空卡挂上就是「可交互」了：立刻 READY 并放行 whenLoaded，
         // 剩下的填充继续按帧预算在后台做（不再回调 onAllLoaded）
@@ -198,7 +224,7 @@ public final class CardLoader {
 
         filling = false;
         if (!ready) {
-            // 一张卡也没建出来（空任务 / 视口外全部被 limit 挡住）：同样要进 READY，
+            // 空任务或首卡被删除也要进 READY，
             // 否则 whenLoaded 里的搜索定位、日志跳转永远不执行
             ready = true;
             if (t == token) {
@@ -213,6 +239,25 @@ public final class CardLoader {
         List<Runnable> q = new ArrayList<>(readyQueue);
         readyQueue.clear();
         for (Runnable r : q) r.run();
+    }
+
+    // 大蓝图首帧只需要一张卡，扫一遍取屏内最靠前的卡，无需给全图排序或遍历连线。
+    private List<Action> buildFirstCardOrder(List<Action> list) {
+        Action priority = priorityId == null ? null : host.getTask().getAction(priorityId);
+        if (priority != null) return List.of(priority);
+        RectF viewport = host.viewportInContent();
+        Action firstVisible = null;
+        Action fallback = null;
+        for (Action action : list) {
+            if (action == null || action.getPos() == null) continue;
+            if (fallback == null || BY_POSITION.compare(action, fallback) < 0) fallback = action;
+            if (viewport != null && intersects(action, viewport)
+                    && (firstVisible == null || BY_POSITION.compare(action, firstVisible) < 0)) {
+                firstVisible = action;
+            }
+        }
+        if (firstVisible != null) return List.of(firstVisible);
+        return fallback == null ? List.of() : List.of(fallback);
     }
 
     /** 视口优先 + 一跳邻接 + 其余按 y,x */
@@ -246,18 +291,9 @@ public final class CardLoader {
             rest = others;
         }
 
-        Comparator<Action> byPos = (o1, o2) -> {
-            Point p1 = o1.getPos();
-            Point p2 = o2.getPos();
-            int y1 = p1 == null ? 0 : p1.y;
-            int y2 = p2 == null ? 0 : p2.y;
-            int c = Integer.compare(y1, y2);
-            if (c != 0) return c;
-            return Integer.compare(p1 == null ? 0 : p1.x, p2 == null ? 0 : p2.x);
-        };
-        if (visible.size() > 1) visible.sort(byPos);
-        if (neighbors.size() > 1) neighbors.sort(byPos);
-        if (rest.size() > 1) rest.sort(byPos);
+        if (visible.size() > 1) visible.sort(BY_POSITION);
+        if (neighbors.size() > 1) neighbors.sort(BY_POSITION);
+        if (rest.size() > 1) rest.sort(BY_POSITION);
 
         List<Action> all = new ArrayList<>(visible.size() + neighbors.size() + rest.size());
         all.addAll(visible);

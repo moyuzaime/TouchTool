@@ -15,6 +15,7 @@ import java.util.Arrays;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.databinding.PinWidgetSelectBinding;
+import top.bogey.touch_tool.databinding.PinWidgetSelectOptionsBinding;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.InputConfigActionFloatCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -34,8 +35,10 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
 
     @Override
     protected void initBase() {
-        adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, pinBase.getOptions());
         binding.spinner.setOnClickListener(v -> {
+            if (adapter == null) {
+                adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, new ArrayList<>(pinBase.getOptions()));
+            }
             ListPopupWindow popup = new ListPopupWindow(getContext());
             popup.setAdapter(adapter);
             popup.setAnchorView(binding.spinner);
@@ -61,9 +64,10 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
 
     @Override
     protected void initCustom() {
-        binding.editTextBox.setVisibility(VISIBLE);
-        binding.editText.setText(pinBase.getOptionsString());
-        binding.editText.addTextChangedListener(new TextChangedListener() {
+        // 只有编辑自定义选项的场景需要文本输入框。
+        PinWidgetSelectOptionsBinding options = PinWidgetSelectOptionsBinding.bind(binding.editOptionsStub.inflate());
+        options.editText.setText(pinBase.getOptionsString());
+        options.editText.addTextChangedListener(new TextChangedListener() {
             @Override
             public void afterTextChanged(Editable s) {
                 if (s == null || s.length() == 0) {
@@ -74,8 +78,10 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
                     String[] split = value.split("[,，]");
                     pinBase.setOptions(new ArrayList<>(Arrays.asList(split)));
                 }
-                adapter.clear();
-                adapter.addAll(pinBase.getOptions());
+                if (adapter != null) {
+                    adapter.clear();
+                    adapter.addAll(pinBase.getOptions());
+                }
                 binding.spinner.setText(pinBase.getValue());
             }
         });

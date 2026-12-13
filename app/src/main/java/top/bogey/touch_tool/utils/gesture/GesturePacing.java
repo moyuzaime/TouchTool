@@ -2,14 +2,24 @@ package top.bogey.touch_tool.utils.gesture;
 
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.Build;
+import android.view.Display;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.service.display.DisplayGesture;
+import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
+import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.EAnchor;
 
 // 拟人化手势节奏：落指停顿、按住时长、轨迹轻微抖动/弧线、时长浮动；瞬时模式供回放/测试
 public final class GesturePacing {
@@ -78,6 +88,68 @@ public final class GesturePacing {
         point.x = x;
         point.y = y;
         return point;
+    }
+
+    // 两种录制手势共用坐标换算、拟人化节奏与按屏投递。
+    public static void playPath(TaskRunnable runnable, int displayId, PinTouchPath path, float speed,
+                                int offsetX, int offsetY, boolean forceTrace, boolean showTrace) {
+        beforeGesture(runnable);
+        if (runnable.isCurrentInterrupt() || runnable.getDisplayId() != displayId) return;
+        MainApplication app = MainApplication.getInstance();
+        boolean virtual = displayId != Display.DEFAULT_DISPLAY;
+        List<PinTouchPath.PathPart> points = virtual
+                ? path.getPathPartsForDisplay(DisplayUtil.getScreenArea(app, displayId))
+                : path.getPathParts(EAnchor.TOP_LEFT);
+        List<PinTouchPath.PathPart> paced = pacePath(points);
+        if (virtual) {
+            paced.forEach(part -> part.offset(offsetX, offsetY));
+            runnable.playDisplayGesture(displayId, paced, speed);
+            return;
+        }
+        MainAccessibilityService service = app.getService();
+        if (service == null || paced.isEmpty()) return;
+        CountDownLatch done = new CountDownLatch(1);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            service.runGesture(path.getStrokesList(paced, speed, offsetX, offsetY), result -> done.countDown());
+        } else {
+            service.runGesture(path.getStrokes(paced, speed, offsetX, offsetY), result -> done.countDown());
+        }
+        if (showTrace) {
+            paced.forEach(part -> part.offset(offsetX, offsetY));
+            TouchPathFloatView.showGesture(paced, speed, forceTrace);
+        }
+        awaitGesture(runnable, done);
+    }
+
+    // 等待触摸完成后再走下一张卡，副屏点击和长按保留准确的时长。
+    public static boolean press(TaskRunnable runnable, int displayId, int x, int y, int duration) {
+        if (x < 0 || y < 0 || duration <= 0 || runnable.isCurrentInterrupt() || runnable.getDisplayId() != displayId) {
+            return false;
+        }
+        if (displayId != Display.DEFAULT_DISPLAY) {
+            return runnable.playDisplayGesture(displayId, DisplayGesture.press(x, y, duration), 1f);
+        }
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null) return false;
+        CountDownLatch done = new CountDownLatch(1);
+        boolean[] success = {false};
+        service.runGesture(displayId, x, y, duration, result -> {
+            success[0] = result;
+            done.countDown();
+        });
+        awaitGesture(runnable, done);
+        return done.getCount() == 0 && success[0];
+    }
+
+    // 回调先于等待到达时也能结束，任务停止时解除等待。
+    public static void awaitGesture(TaskRunnable runnable, CountDownLatch done) {
+        try {
+            while (!runnable.isCurrentInterrupt() && !done.await(100, TimeUnit.MILLISECONDS)) {
+                // 等待系统手势回调。
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // 拷贝一份轨迹并做节奏化：时间 ±8%、坐标 ±2px、单指轨迹中段加轻微弧线

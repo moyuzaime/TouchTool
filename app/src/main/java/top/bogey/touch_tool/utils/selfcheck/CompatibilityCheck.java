@@ -308,13 +308,13 @@ public final class CompatibilityCheck {
         IDisplayService service = DisplayCapability.displayService();
         if (service == null) return CheckResult.skip("无显示通道");
         DisplaySessionPool pool = DisplaySessionPool.getInstance();
-        boolean reused = pool.hasLiveLease();
         DisplaySessionPool.Leased leased = null;
         try {
             DisplayProfile profile = DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get());
             int preset = DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get());
             leased = pool.acquire(profile, preset, DisplayKeepAlivePolicy.destroy());
             if (leased == null) return CheckResult.fail("建屏失败：屏池已满或特权通道不可用");
+            boolean reused = leased.reused;
             DisplaySession session = leased.session;
             String flags = session.getActualFlags() == 0 ? "未知"
                     : String.format("0x%08X", session.getActualFlags());

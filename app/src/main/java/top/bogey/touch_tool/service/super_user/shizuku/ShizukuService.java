@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
@@ -42,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import top.bogey.touch_tool.service.display.DisplayTouchInjector;
 import top.bogey.touch_tool.service.display.DisplayCommand;
 import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.DisplayRotation;
@@ -489,7 +491,7 @@ public class ShizukuService extends IShizukuService.Stub {
         synchronized (taskStackLock) {
             taskStackCallback = callback;
             if (taskStackWatcher == null) {
-                TaskStackWatcher watcher = new TaskStackWatcher(this::onTaskStackChanged);
+                TaskStackWatcher watcher = new TaskStackWatcher(ensureCommandHandler(), this::onTaskStackChanged);
                 if (TaskStackWatcher.register(watcher)) {
                     taskStackWatcher = watcher;
                 } else {
@@ -526,7 +528,7 @@ public class ShizukuService extends IShizukuService.Stub {
         if (info == null || info.packageName == null || info.packageName.isEmpty()) return;
         String key = info.taskId + "|" + info.packageName + "|" + info.activityName;
         synchronized (taskStackLock) {
-            if (key.equals(lastTaskStackKey)) return;
+            if (callback != taskStackCallback || key.equals(lastTaskStackKey)) return;
             lastTaskStackKey = key;
         }
         try {
@@ -534,6 +536,12 @@ public class ShizukuService extends IShizukuService.Stub {
         } catch (Throwable e) {
             AppLog.e(TAG_DISPLAY, "任务栈回调失败", e);
         }
+    }
+
+    @Override
+    public boolean injectTouchEvent(int displayId, MotionEvent event) {
+        checkCaller();
+        return displays.containsKey(displayId) && DisplayTouchInjector.inject(displayId, event);
     }
 
     @Override
@@ -586,8 +594,9 @@ public class ShizukuService extends IShizukuService.Stub {
     public boolean injectDown(int displayId, float x, float y) {
         checkCaller();
         long now = SystemClock.uptimeMillis();
-        touchDownTime = now;
-        return injectMotionEvent(displayId, MotionEvent.ACTION_DOWN, x, y, now, now);
+        boolean sent = injectMotionEvent(displayId, MotionEvent.ACTION_DOWN, x, y, now, now);
+        touchDownTime = sent ? now : 0;
+        return sent;
     }
 
     @Override
@@ -600,11 +609,22 @@ public class ShizukuService extends IShizukuService.Stub {
 
     @Override
     public boolean injectUp(int displayId, float x, float y) {
+        return endTouch(displayId, x, y, MotionEvent.ACTION_UP);
+    }
+
+    @Override
+    public boolean injectCancel(int displayId, float x, float y) {
+        return endTouch(displayId, x, y, MotionEvent.ACTION_CANCEL);
+    }
+
+    // 结束分步注入；取消手势不触发目标应用的点击。
+    private boolean endTouch(int displayId, float x, float y, int action) {
         checkCaller();
         long downTime = touchDownTime;
-        touchDownTime = 0L;
         if (downTime == 0L) return false;
-        return injectMotionEvent(displayId, MotionEvent.ACTION_UP, x, y, downTime, SystemClock.uptimeMillis());
+        boolean sent = injectMotionEvent(displayId, action, x, y, downTime, SystemClock.uptimeMillis());
+        if (sent || action == MotionEvent.ACTION_CANCEL) touchDownTime = 0L;
+        return sent;
     }
 
     private boolean injectMotionEvent(int displayId, int action, float x, float y, long downTime, long eventTime) {
@@ -1199,6 +1219,14 @@ public class ShizukuService extends IShizukuService.Stub {
     private <T> T runOnCommandThread(Callable<T> callable, T fallback) {
         Handler handler = ensureCommandHandler();
         if (handler == null) return fallback;
+        if (Looper.myLooper() == handler.getLooper()) {
+            try {
+                return callable.call();
+            } catch (Exception e) {
+                AppLog.e(TAG_DISPLAY, "执行命令失败", e);
+                return fallback;
+            }
+        }
         FutureTask<T> task = new FutureTask<>(callable);
         if (!handler.post(task)) return fallback;
         try {

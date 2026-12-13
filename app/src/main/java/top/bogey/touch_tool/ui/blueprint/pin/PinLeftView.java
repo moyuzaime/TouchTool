@@ -12,12 +12,15 @@ import androidx.annotation.NonNull;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.databinding.PinLeftBinding;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.card.IDynamicPinCard;
 import android.view.View;
 import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 
 @SuppressLint("ViewConstructor")
 public class PinLeftView extends PinView {
     private final PinLeftBinding binding;
+    private View dragButton;
+    private View removeButton;
 
     public PinLeftView(@NonNull Context context, ActionCard card, Pin pin) {
         super(context, card, pin, false);
@@ -43,12 +46,17 @@ public class PinLeftView extends PinView {
 
     @Override
     public View getDragButton() {
-        return binding.dragButton;
+        if (dragButton == null && pin.isDynamic() && card instanceof IDynamicPinCard) {
+            dragButton = binding.dragButtonStub.inflate();
+        }
+        return dragButton;
     }
 
     @Override
     public View getRemoveButton() {
-        return binding.removeButton;
+        // 固定针脚不需要删除控件。
+        if (removeButton == null && pin.isDynamic()) removeButton = binding.removeButtonStub.inflate();
+        return removeButton;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service.display;
 
+import android.view.MotionEvent;
 import android.view.Surface;
 
 import java.util.function.Supplier;
@@ -141,6 +142,18 @@ public final class ShizukuDisplayService implements IDisplayService {
     }
 
     @Override
+    public boolean injectTouchEvent(int displayId, MotionEvent event) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectTouchEvent(displayId, event);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "定向触摸注入失败", e);
+            return false;
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IShizukuService service = service();
         if (service == null) return false;
@@ -208,6 +221,18 @@ public final class ShizukuDisplayService implements IDisplayService {
             return service.injectUp(displayId, x, y);
         } catch (Throwable e) {
             AppLog.e(TAG, "injectUp 调用失败", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectCancel(int displayId, float x, float y) {
+        IShizukuService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectCancel(displayId, x, y);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "injectCancel 调用失败", e);
             return false;
         }
     }

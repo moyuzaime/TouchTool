@@ -49,6 +49,7 @@ POOL_REL = "app/src/main/java/top/bogey/touch_tool/service/display/DisplaySessio
 LEASE_REL = "app/src/main/java/top/bogey/touch_tool/service/display/DisplayLease.java"
 ACTION_INFO_REL = "app/src/main/java/top/bogey/touch_tool/bean/action/ActionInfo.java"
 PREVIEW_REL = "app/src/main/java/top/bogey/touch_tool/ui/custom/float_view/DisplayPreviewFloatView.java"
+SESSION_REL = "app/src/main/java/top/bogey/touch_tool/service/display/DisplaySession.java"
 RECORDER_REL = "app/src/main/java/top/bogey/touch_tool/service/display/DisplayRecorder.java"
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
@@ -320,8 +321,8 @@ def parse_capability(rel):
 
 def parse_pool(rel):
     text = read(rel)
-    match = re.search(r"Math\.min\((\d+),\s*max\s*<=\s*0", text)
-    require(match is not None, f"{rel}: 找不到并发上限的夹紧逻辑")
+    match = re.search(r"MAX_SCREENS\s*=\s*(\d+)\s*;", text)
+    require(match is not None, f"{rel}: 找不到 MAX_SCREENS")
     return int(match.group(1))
 
 
@@ -334,9 +335,10 @@ def parse_lease(rel):
 
 def parse_preview(rel):
     text = read(rel)
-    # 预览已改为帧监听 + TextureView 直绘，帧率跟随虚拟屏合成帧率（系统最高），不再有聚焦/后台两档
     require("addFrameListener" in text, f"{rel} 里找不到帧监听注册")
-    return {"fps_focused": 0, "fps_background": 0, "focus_seconds": 0}
+    match = re.search(r"PREVIEW_MAX_FPS\s*=\s*(\d+)\s*;", read(SESSION_REL))
+    require(match is not None, f"{SESSION_REL} 里找不到 PREVIEW_MAX_FPS")
+    return int(match.group(1))
 
 
 def parse_recorder(rel):
@@ -347,8 +349,7 @@ def parse_recorder(rel):
         require(match is not None, f"{rel} 里找不到常量 {name}")
         return int(match.group(1).replace("_", ""))
 
-    # 录制已改为帧监听 + 有界队列，实际写入帧率由 JPEG 编码速度决定；interval_ms 仅保留给旧模板
-    return {"interval_ms": 0, "quality": number("JPEG_QUALITY")}
+    return {"fps": number("MAX_FPS"), "edge": number("MAX_FRAME_EDGE"), "quality": number("JPEG_QUALITY")}
 
 
 def parse_action_info(rel):
@@ -433,8 +434,6 @@ def build_facts(sources):
     preview = sources["preview"]
     recorder = sources["recorder"]
     api, android_name = sources["min_sdk"]
-    max_screens = sources["defs"]["TASK_DISPLAY_MAX_SCREENS"]["default"]
-    max_screens_options = sources["arrays"]["display_max_screens"]
     keepalive_minutes = sources["defs"]["TASK_DISPLAY_KEEP_ALIVE_MINUTES"]["default"]
     takeover = sources["defs"]["TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT"]["default"]
     takeover_range = sources["activity"]["ranges"].get("TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT", (0, 0))
@@ -444,8 +443,6 @@ def build_facts(sources):
     keepalive_range = sources["activity"]["ranges"].get("TASK_DISPLAY_KEEP_ALIVE_MINUTES", (1, 120))
     return {
         "min_sdk": f"{android_name}（API {api}）",
-        "max_screens_default": str(max_screens),
-        "max_screens_options": f"{max_screens_options[0]}–{max_screens_options[-1]}",
         "max_screens_max": str(sources["pool_max"]),
         "keepalive_minutes_default": str(keepalive_minutes),
         "keepalive_minutes_min": str(keepalive_range[0]),
@@ -458,10 +455,9 @@ def build_facts(sources):
         "small_window_delay_default": str(small_window_delay),
         "small_window_delay_min": str(small_window_range[0]),
         "small_window_delay_max": str(small_window_range[1]),
-        "preview_fps_focused": str(preview["fps_focused"]),
-        "preview_fps_background": str(preview["fps_background"]),
-        "preview_focus_seconds": str(preview["focus_seconds"]),
-        "record_interval_ms": str(recorder["interval_ms"]),
+        "preview_max_fps": str(preview),
+        "record_max_fps": str(recorder["fps"]),
+        "record_max_edge": str(recorder["edge"]),
         "record_quality": str(recorder["quality"]),
         "profile_min_size": str(profile["min_size"]),
         "profile_max_size": str(profile["max_size"]),

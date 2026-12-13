@@ -3,6 +3,7 @@ package top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -17,32 +18,51 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
+import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.GsonUtil;
 
 public class PinTouchPath extends PinScaleAble<String> {
     private transient List<PathPart> pathParts = new ArrayList<>();
+    private int referenceWidth;
+    private int referenceHeight;
 
     public PinTouchPath() {
         super(PinType.TOUCH);
     }
 
     public PinTouchPath(List<PathPart> paths) {
+        this(paths, DisplayUtil.getScreenArea(MainApplication.getInstance()));
+    }
+
+    // 保存轨迹的坐标基准，手势在不同比例的副屏上按两个方向换算。
+    public PinTouchPath(List<PathPart> paths, Rect reference) {
         super(PinType.TOUCH);
         pathParts = paths;
         value = serialize(pathParts);
+        setReference(reference);
+    }
+
+    private void setReference(Rect reference) {
+        if (reference.isEmpty()) return;
+        referenceWidth = reference.width();
+        referenceHeight = reference.height();
+        screen = Math.min(referenceWidth, referenceHeight);
     }
 
     public PinTouchPath(PinTouchPath pinTouchPath) {
         super(PinType.TOUCH);
-        setPathParts(pinTouchPath.getAnchor(), pinTouchPath.getPathParts());
+        sync(pinTouchPath);
     }
 
     public PinTouchPath(JsonObject jsonObject) {
         super(jsonObject);
         value = GsonUtil.getAsString(jsonObject, "value", null);
+        referenceWidth = GsonUtil.getAsInt(jsonObject, "referenceWidth", 0);
+        referenceHeight = GsonUtil.getAsInt(jsonObject, "referenceHeight", 0);
         pathParts = deserialize(value);
     }
 
@@ -161,12 +181,18 @@ public class PinTouchPath extends PinScaleAble<String> {
     public void reset() {
         super.reset();
         value = null;
+        referenceWidth = 0;
+        referenceHeight = 0;
         pathParts.clear();
     }
 
     @Override
     public void sync(PinBase value) {
         super.sync(value);
+        if (value instanceof PinTouchPath path) {
+            referenceWidth = path.referenceWidth;
+            referenceHeight = path.referenceHeight;
+        }
         pathParts = deserialize(this.value);
     }
 
@@ -205,6 +231,34 @@ public class PinTouchPath extends PinScaleAble<String> {
         return pathParts;
     }
 
+    // 按目标屏宽高换算轨迹，老存档用主屏比例和记录的短边还原参考区域。
+    public List<PathPart> getPathPartsForDisplay(Rect bounds) {
+        Point origin = anchor.getAnchorPoint(bounds);
+        float width = referenceWidth;
+        float height = referenceHeight;
+        if (width <= 0 || height <= 0) {
+            Rect main = DisplayUtil.getScreenArea(MainApplication.getInstance());
+            int shortEdge = Math.min(main.width(), main.height());
+            if (screen > 0 && shortEdge > 0) {
+                width = (float) main.width() * screen / shortEdge;
+                height = (float) main.height() * screen / shortEdge;
+            }
+        }
+        float scaleX = width > 0 ? bounds.width() / width : 1f;
+        float scaleY = height > 0 ? bounds.height() / height : 1f;
+        List<PathPart> parts = new ArrayList<>(pathParts.size());
+        for (PathPart part : pathParts) {
+            PathPart copy = new PathPart(part);
+            for (PathPoint point : copy.getPoints()) {
+                point.x = Math.round(point.x * scaleX);
+                point.y = Math.round(point.y * scaleY);
+            }
+            copy.offset(origin.x, origin.y);
+            parts.add(copy);
+        }
+        return parts;
+    }
+
     public void setPathParts(List<PathPart> pathParts) {
         setPathParts(EAnchor.TOP_LEFT, pathParts);
     }
@@ -229,6 +283,7 @@ public class PinTouchPath extends PinScaleAble<String> {
         pathParts.forEach(part -> part.offset(-anchorPoint.x, -anchorPoint.y));
         this.pathParts = pathParts;
         value = serialize(pathParts);
+        setReference(DisplayUtil.getScreenArea(MainApplication.getInstance()));
     }
 
     private static String serialize(List<PathPart> pathParts) {

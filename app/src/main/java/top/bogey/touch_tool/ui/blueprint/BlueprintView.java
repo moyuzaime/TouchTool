@@ -7,10 +7,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Point;
-import android.graphics.PointF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.util.Size;
 import android.view.Gravity;
@@ -27,6 +28,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavBackStackEntry;
+import androidx.navigation.NavController;
 
 import java.io.File;
 
@@ -38,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Stack;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
@@ -57,6 +61,9 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogTaskCaptureBinding;
 import top.bogey.touch_tool.databinding.PopupBlueprintMenuBinding;
 import top.bogey.touch_tool.databinding.ViewBlueprintBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintOverflowBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintSelectionToolbarBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintSearchBinding;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.code.TaskCode;
@@ -79,6 +86,8 @@ public class BlueprintView extends Fragment {
     private ZoomBarView zoomBar;
     private SteeringWheelView steeringWheel;
     private long lastRunClick = 0;   // 运行按钮节流，避免运行中连点叠加
+    private long arrangeRevision;
+    private long taskOpenRevision;
 
     // 复制组：带名字，方便区分与重命名
     public static class CopyGroup {
@@ -95,6 +104,9 @@ public class BlueprintView extends Fragment {
     private final Stack<Task> taskStack = new Stack<>();
 
     private ViewBlueprintBinding binding;
+    private ViewBlueprintOverflowBinding overflowBinding;
+    private ViewBlueprintSelectionToolbarBinding selectionToolbar;
+    private ViewBlueprintSearchBinding searchBinding;
     private boolean needDelete = false;
     private static boolean showEditTools = false;
 
@@ -110,12 +122,12 @@ public class BlueprintView extends Fragment {
     private int topBarMode = TOP_MODE_FULL;
 
     // 搜索结果数量角标：为空时隐藏底色与阴影
-    public void setResultCount(CharSequence text) {
+    private void setResultCount(CharSequence text) {
         boolean visible = text != null && text.length() > 0;
-        binding.resultCount.setText(text);
-        binding.resultCountBox.setCardBackgroundColor(visible
+        searchBinding.resultCount.setText(text);
+        searchBinding.resultCountBox.setCardBackgroundColor(visible
                 ? DisplayUtil.getAttrColor(requireContext(), com.google.android.material.R.attr.colorTertiaryContainer) : 0);
-        binding.resultCountBox.setCardElevation(visible ? DisplayUtil.dp2px(requireContext(), 10) : 0f);
+        searchBinding.resultCountBox.setCardElevation(visible ? DisplayUtil.dp2px(requireContext(), 10) : 0f);
     }
 
     // 辅助工具：四边跳转按钮 + 缩放条（Step 8：首次打开时才真正创建，避免壳首帧开销）
@@ -227,6 +239,16 @@ public class BlueprintView extends Fragment {
         return false;
     }
 
+    // 外部入口与首屏共用异步解析，避免大任务阻塞 Activity 的 Intent 回调。
+    public static boolean tryPushStackById(String taskId) {
+        Fragment fragment = MainActivity.getCurrentFragment();
+        if (fragment instanceof BlueprintView blueprintView && blueprintView.binding != null) {
+            blueprintView.loadTaskAsync(taskId, false);
+            return true;
+        }
+        return false;
+    }
+
     public static boolean tryFocusAction(Task task, Action action) {
         if (task == null || action == null) return false;
 
@@ -261,26 +283,22 @@ public class BlueprintView extends Fragment {
 
     public static void tryShowFloatingToolBar(boolean show) {
         Fragment fragment = MainActivity.getCurrentFragment();
-        if (fragment instanceof BlueprintView blueprintView) {
-            // 两条工具栏串行切换：旧的先下沉收走，新的再浮上来
-            if (show) {
-                AnimUtil.swapSequential(blueprintView.binding.baseToolBar, 16f, blueprintView.binding.floatingToolBar, 16f);
-            } else {
-                AnimUtil.swapSequential(blueprintView.binding.floatingToolBar, 16f, blueprintView.binding.baseToolBar, 16f);
-            }
+        if (fragment instanceof BlueprintView blueprintView && blueprintView.binding != null) {
+            blueprintView.showSelectionToolbar(show);
+        }
+    }
 
-            if (show) {
-                List<Action> selectedActions = blueprintView.binding.cardLayout.getSelectedActions();
-                boolean locked = false;
-                for (Action selectedAction : selectedActions) {
-                    if (selectedAction.isLocked()) {
-                        locked = true;
-                        break;
-                    }
-                }
-                blueprintView.binding.lockButton.setIconResource(locked ? R.drawable.icon_lock : R.drawable.icon_lock_open);
-                blueprintView.binding.lockButton.setChecked(locked);
-            }
+    // 第一次选中卡片时挂载工具栏，清空选中后切回常驻工具栏。
+    private void showSelectionToolbar(boolean show) {
+        if (show) ensureSelectionToolbar();
+        if (selectionToolbar == null) return;
+        if (show) {
+            AnimUtil.swapSequential(binding.baseToolBar, 16f, selectionToolbar.getRoot(), 16f);
+            boolean locked = binding.cardLayout.getSelectedActions().stream().anyMatch(Action::isLocked);
+            selectionToolbar.lockButton.setIconResource(locked ? R.drawable.icon_lock : R.drawable.icon_lock_open);
+            selectionToolbar.lockButton.setChecked(locked);
+        } else {
+            AnimUtil.swapSequential(selectionToolbar.getRoot(), 16f, binding.baseToolBar, 16f);
         }
     }
 
@@ -291,6 +309,10 @@ public class BlueprintView extends Fragment {
 
         PopupBlueprintMenuBinding menu = PopupBlueprintMenuBinding.inflate(getLayoutInflater());
 
+        menu.rowBlueprintFit.setOnClickListener(v -> {
+            dismissPopup(menu.getRoot());
+            binding.cardLayout.fitBlueprint();
+        });
         menu.rowTaskLog.setOnClickListener(v -> {
             dismissPopup(menu.getRoot());
             Task rootTask = currTask;
@@ -639,9 +661,6 @@ public class BlueprintView extends Fragment {
             topBarMode = TOP_MODE_FOLD;
         }
 
-        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
-        setTopBarButtonWidth((int) DisplayUtil.dp2px(requireContext(), buttonWidthDp));
-
         boolean twoRows = topBarMode >= TOP_MODE_TWO_ROW;
         boolean auxFolded = topBarMode == TOP_MODE_FOLD;
         boolean mainHistoryVisible = !searching && !twoRows;
@@ -650,10 +669,16 @@ public class BlueprintView extends Fragment {
         binding.auxButton.setVisibility(mainHistoryVisible && !auxFolded ? View.VISIBLE : View.GONE);
 
         boolean overflowVisible = !searching && twoRows;
-        binding.overflowRow.setVisibility(overflowVisible ? View.VISIBLE : View.GONE);
-        binding.overflowAuxButton.setVisibility(auxFolded ? View.GONE : View.VISIBLE);
+        if (overflowVisible) ensureOverflowToolbar();
+        if (overflowBinding != null) {
+            overflowBinding.getRoot().setVisibility(overflowVisible ? View.VISIBLE : View.GONE);
+            overflowBinding.overflowAuxButton.setVisibility(auxFolded ? View.GONE : View.VISIBLE);
+            overflowBinding.overflowAuxButton.setChecked(showEditTools);
+        }
         binding.auxButton.setChecked(showEditTools);
-        binding.overflowAuxButton.setChecked(showEditTools);
+
+        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
+        setTopBarButtonWidth((int) DisplayUtil.dp2px(requireContext(), buttonWidthDp));
 
         updateTitleMaxWidth();
         updateUndoButtons();
@@ -675,13 +700,25 @@ public class BlueprintView extends Fragment {
         if (binding.title.getMaxWidth() != maxWidthPx) binding.title.setMaxWidth(maxWidthPx);
     }
 
+    // 窄屏需要第二行时才创建溢出按钮。
+    private void ensureOverflowToolbar() {
+        if (overflowBinding != null) return;
+        overflowBinding = ViewBlueprintOverflowBinding.bind(binding.overflowStub.inflate());
+        overflowBinding.overflowAuxButton.setChecked(showEditTools);
+        overflowBinding.overflowAuxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
+        bindHistoryButtons(overflowBinding.overflowUndoButton, overflowBinding.overflowRedoButton);
+    }
+
     private void setTopBarButtonWidth(int px) {
-        MaterialButton[] buttons = new MaterialButton[]{
-                binding.jumpBackButton, binding.undoButton, binding.redoButton,
-                binding.searchButton, binding.runButton, binding.saveButton,
-                binding.auxButton, binding.moreButton,
-                binding.overflowUndoButton, binding.overflowRedoButton, binding.overflowAuxButton
-        };
+        setTopBarButtonWidths(px, binding.jumpBackButton, binding.undoButton, binding.redoButton,
+                binding.searchButton, binding.runButton, binding.saveButton, binding.auxButton, binding.moreButton);
+        if (overflowBinding != null) {
+            setTopBarButtonWidths(px, overflowBinding.overflowUndoButton, overflowBinding.overflowRedoButton,
+                    overflowBinding.overflowAuxButton);
+        }
+    }
+
+    private void setTopBarButtonWidths(int px, MaterialButton... buttons) {
         for (MaterialButton button : buttons) {
             ViewGroup.LayoutParams params = button.getLayoutParams();
             if (params == null || params.width == px) continue;
@@ -692,15 +729,12 @@ public class BlueprintView extends Fragment {
 
     private void refreshUI() {
         updateTopBarMargin();
-        if (DisplayUtil.isPortrait(requireContext())) {
-            DisplayUtil.setViewMargin(binding.floatingToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 48));
-            DisplayUtil.setViewMargin(binding.baseToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 48));
-            DisplayUtil.setViewMargin(binding.cachedPinBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 30));
-        } else {
-            DisplayUtil.setViewMargin(binding.floatingToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 24));
-            DisplayUtil.setViewMargin(binding.baseToolBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 24));
-            DisplayUtil.setViewMargin(binding.cachedPinBar, 0, 0, 0, (int) DisplayUtil.dp2px(requireContext(), 6));
-        }
+        boolean portrait = DisplayUtil.isPortrait(requireContext());
+        int toolMargin = (int) DisplayUtil.dp2px(requireContext(), portrait ? 48 : 24);
+        if (selectionToolbar != null) DisplayUtil.setViewMargin(selectionToolbar.getRoot(), 0, 0, 0, toolMargin);
+        DisplayUtil.setViewMargin(binding.baseToolBar, 0, 0, 0, toolMargin);
+        DisplayUtil.setViewMargin(binding.cachedPinBar, 0, 0, 0,
+                (int) DisplayUtil.dp2px(requireContext(), portrait ? 30 : 6));
     }
 
     @Override
@@ -717,6 +751,8 @@ public class BlueprintView extends Fragment {
         if (arguments == null) throw new IllegalArgumentException();
         BlueprintViewArgs args = BlueprintViewArgs.fromBundle(arguments);
         String taskId = args.getTaskId();
+        // 冷任务边解析边创建蓝图界面，结果在视图完成初始化后再入栈。
+        loadTaskAsync(taskId, true);
 
         Window window = requireActivity().getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -726,12 +762,16 @@ public class BlueprintView extends Fragment {
         }
 
         binding = ViewBlueprintBinding.inflate(inflater, container, false);
+        searching = false;
 
         updateTopBarMargin();
 
         // 撤销/重做：会话级双栈，按钮状态随历史变化
         undoManager = new BlueprintUndoManager();
-        undoManager.setOnChangedListener(this::updateUndoButtons);
+        undoManager.setOnChangedListener(() -> {
+            arrangeRevision++;
+            updateUndoButtons();
+        });
         binding.cardLayout.setUndoManager(undoManager);
         // 撤销/重做在顶栏右侧，搜索激活时临时让位
         bindHistoryButtons(binding.undoButton, binding.redoButton);
@@ -781,104 +821,24 @@ public class BlueprintView extends Fragment {
         binding.searchButton.addOnCheckedChangeListener((buttonView, isChecked) -> {
             // 搜索栏从上方落下/收回，避免瞬间弹出
             if (isChecked) {
-                AnimUtil.show(binding.searchBox, -8f);
-                AnimUtil.show(binding.searchOptionBox, -8f);
-            } else {
-                AnimUtil.hide(binding.searchBox, -8f);
-                AnimUtil.hide(binding.searchOptionBox, -8f);
+                ensureSearchControls();
+                AnimUtil.show(searchBinding.searchBox, -8f);
+                AnimUtil.show(searchBinding.searchOptionBox, -8f);
+            } else if (searchBinding != null) {
+                AnimUtil.hide(searchBinding.searchBox, -8f);
+                AnimUtil.hide(searchBinding.searchOptionBox, -8f);
             }
             // 搜索时把标题、撤销/重做、辅助工具与跳回按钮的宽度让给输入框
             searching = isChecked;
             binding.title.setVisibility(isChecked ? View.GONE : View.VISIBLE);
             binding.cardLayout.setSearchActive(isChecked);
             applyTopBarMode();
-            binding.searchEdit.setText("");
+            if (searchBinding != null) searchBinding.searchEdit.setText("");
         });
-
-        List<Action> searchActions = new ArrayList<>();
-        AtomicInteger index = new AtomicInteger();
-        binding.searchEdit.addTextChangedListener(new TextChangedListener() {
-            @Override
-            public void afterTextChanged(Editable s) {
-                searchActions.clear();
-                binding.resultCount.setText("");
-            }
-        });
-
-        binding.nextButton.setOnClickListener(v -> {
-            if (searchActions.isEmpty()) {
-                searchActions.addAll(searchActions());
-                binding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
-                if (searchActions.isEmpty()) return;
-
-                index.set(0);
-                Task currTask = curTask();
-                tryFocusAction(currTask, searchActions.get(index.get()));
-                binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
-            } else {
-                index.getAndIncrement();
-                if (index.get() >= searchActions.size()) {
-                    index.set(0);
-                }
-                tryFocusAction(curTask(), searchActions.get(index.get()));
-                binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
-            }
-        });
-
-        binding.preButton.setOnClickListener(v -> {
-            if (searchActions.isEmpty()) {
-                searchActions.addAll(searchActions());
-                binding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
-                if (searchActions.isEmpty()) return;
-
-                index.set(searchActions.size() - 1);
-                Task currTask = curTask();
-                tryFocusAction(currTask, searchActions.get(index.get()));
-                binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
-            } else {
-                index.getAndDecrement();
-                if (index.get() < 0) {
-                    index.set(searchActions.size() - 1);
-                }
-                tryFocusAction(curTask(), searchActions.get(index.get()));
-                binding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
-            }
-        });
-
-        binding.pinyinCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
-            SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.set(isChecked);
-            searchActions.clear();
-            binding.resultCount.setText("");
-        });
-        binding.pinyinCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.get());
-
-        binding.posCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
-            SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.set(isChecked);
-            searchActions.clear();
-            binding.resultCount.setText("");
-        });
-        binding.posCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.get());
-
-        binding.caseCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
-            SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.set(isChecked);
-            searchActions.clear();
-            binding.resultCount.setText("");
-        });
-        binding.caseCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.get());
-
-        binding.regCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
-            SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.set(isChecked);
-            searchActions.clear();
-            binding.resultCount.setText("");
-        });
-        binding.regCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.get());
 
         // 辅助工具开关：顶栏/溢出栏/更多菜单三处同步，实际状态仍是 showEditTools
         binding.auxButton.setChecked(showEditTools);
-        binding.overflowAuxButton.setChecked(showEditTools);
         binding.auxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
-        binding.overflowAuxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
-        bindHistoryButtons(binding.overflowUndoButton, binding.overflowRedoButton);
 
         binding.jumpBackButton.addOnLayoutChangeListener((v, left, top, right, bottom,
                                                           oldLeft, oldTop, oldRight, oldBottom) -> updateTitleMaxWidth());
@@ -894,25 +854,7 @@ public class BlueprintView extends Fragment {
             }).show();
         }));
 
-        binding.sortButton.setOnClickListener(v -> {
-            if (!binding.cardLayout.isLoaded()) return;
-            java.util.Map<String, Point> positionsBefore = binding.cardLayout.capturePositions();
-            ThreadUtil.execute(() -> {
-                Task currTask = curTask();
-                if (currTask == null) return;
-                List<Action> startActions = currTask.getActions(StartAction.class);
-                List<Action> actions = currTask.getActions(CustomStartAction.class);
-                startActions.addAll(actions);
-                CardLayoutHelper.ActionArea actionArea = new CardLayoutHelper.ActionArea(binding.cardLayout, startActions);
-                actionArea.arrange(new PointF(), 0);
-                actionArea.compact();
-                currTask.save();
-                binding.cardLayout.post(() -> {
-                    binding.cardLayout.updateCardsPos();
-                    binding.cardLayout.recordArrange(positionsBefore);
-                });
-            });
-        });
+        binding.sortButton.setOnClickListener(v -> arrangeCards());
 
         binding.editButton.setOnClickListener(v -> {
             boolean editable = !binding.editButton.isChecked();
@@ -937,7 +879,46 @@ public class BlueprintView extends Fragment {
             return true;
         });
 
-        binding.exchangeButton.setOnClickListener(v -> AppUtil.showEditDialog(getContext(), R.string.task_exchange_to_custom, "", result -> {
+        binding.cachedPinBox.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override
+            public void onChildViewAdded(View parent, View child) {
+                binding.cachedPinBar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onChildViewRemoved(View parent, View child) {
+                binding.cachedPinBar.setVisibility(binding.cachedPinBox.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+            }
+        });
+
+        refreshUI();
+
+        initEditTools();
+        binding.cardLayout.setJumpBackButton(binding.jumpBackButton);
+        binding.jumpBackButton.setOnClickListener(v -> binding.cardLayout.jumpBack());
+        // 点画布收起复制面板（与暂存面板一致）
+        binding.cardLayout.setOnCanvasTouchListener(() -> {
+            if (copyPanel != null) copyPanel.setVisibility(View.GONE);
+        });
+        binding.cardLayout.initSavedGroupViews(binding.savedGroupPanel, binding.savedGroupListBox);
+        binding.cardLayout.setSavedGroupBarButton(binding.savedGroupBarButton);
+        binding.cardLayout.addSavedGroupBadge(binding.savedGroupBarButton);
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), callback);
+
+        return binding.getRoot();
+    }
+
+    // 选择操作只依赖当前视图，首次选中时才构造并绑定控件。
+    private void ensureSelectionToolbar() {
+        if (selectionToolbar != null) return;
+        ViewBlueprintSelectionToolbarBinding toolbar =
+                ViewBlueprintSelectionToolbarBinding.bind(binding.selectionToolbarStub.inflate());
+        selectionToolbar = toolbar;
+        int margin = (int) DisplayUtil.dp2px(requireContext(), DisplayUtil.isPortrait(requireContext()) ? 48 : 24);
+        DisplayUtil.setViewMargin(toolbar.getRoot(), 0, 0, 0, margin);
+        binding.cardLayout.bindSavedGroupSelectionButton(toolbar.savedGroupButton);
+        binding.cardLayout.addSavedGroupBadge(toolbar.savedGroupButton);
+        toolbar.exchangeButton.setOnClickListener(v -> AppUtil.showEditDialog(getContext(), R.string.task_exchange_to_custom, "", result -> {
             if (result.isEmpty()) return;
 
             Task currTask = curTask();
@@ -975,10 +956,10 @@ public class BlueprintView extends Fragment {
             }
         }));
 
-        binding.lockButton.setOnClickListener(v -> {
-            boolean locked = binding.lockButton.isChecked();
-            binding.lockButton.setIconResource(locked ? R.drawable.icon_lock : R.drawable.icon_lock_open);
-            binding.lockButton.setChecked(locked);
+        toolbar.lockButton.setOnClickListener(v -> {
+            boolean locked = toolbar.lockButton.isChecked();
+            toolbar.lockButton.setIconResource(locked ? R.drawable.icon_lock : R.drawable.icon_lock_open);
+            toolbar.lockButton.setChecked(locked);
             List<Action> selectedActions = binding.cardLayout.getSelectedActions();
             List<Boolean> before = new ArrayList<>();
             selectedActions.forEach(action -> before.add(action.isLocked()));
@@ -992,7 +973,7 @@ public class BlueprintView extends Fragment {
 
         // 复制：多次复制会累积成多组，粘贴按钮角标显示组数
         // 单击复制：直接在原地复制一份并选中（不进粘贴板）
-        binding.copyButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
+        toolbar.copyButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
             if (selectedActions.isEmpty()) return;
             binding.cardLayout.cleanSelectedCards();
@@ -1003,7 +984,7 @@ public class BlueprintView extends Fragment {
         }));
 
         // 长按复制：放进复制面板，供多次粘贴使用
-        binding.copyButton.setOnLongClickListener(v -> {
+        toolbar.copyButton.setOnLongClickListener(v -> {
             binding.cardLayout.whenLoaded(() -> {
                 List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
                 if (!selectedActions.isEmpty()) copyGroups.add(new CopyGroup(selectedActions));
@@ -1012,57 +993,28 @@ public class BlueprintView extends Fragment {
             });
             return true;
         });
-        binding.deleteButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
+        toolbar.deleteButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             if (needDelete) {
                 // 多选删除合成一条撤销命令
                 binding.cardLayout.removeCards(new HashSet<>(binding.cardLayout.selectedCards));
                 binding.cardLayout.selectedCards.clear();
-                binding.floatingToolBar.setVisibility(View.GONE);
+                toolbar.getRoot().setVisibility(View.GONE);
             } else {
-                binding.deleteButton.setChecked(true);
+                toolbar.deleteButton.setChecked(true);
                 needDelete = true;
-                binding.deleteButton.postDelayed(() -> {
-                    binding.deleteButton.setChecked(false);
+                toolbar.deleteButton.postDelayed(() -> {
+                    toolbar.deleteButton.setChecked(false);
                     needDelete = false;
                 }, 1500);
             }
         }));
 
-        binding.cachedPinBox.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
-            @Override
-            public void onChildViewAdded(View parent, View child) {
-                binding.cachedPinBar.setVisibility(View.VISIBLE);
-            }
-
-            @Override
-            public void onChildViewRemoved(View parent, View child) {
-                binding.cachedPinBar.setVisibility(binding.cachedPinBox.getChildCount() == 0 ? View.GONE : View.VISIBLE);
-            }
-        });
-
-        refreshUI();
-
-        initEditTools();
-        binding.cardLayout.setJumpBackButton(binding.jumpBackButton);
-        binding.jumpBackButton.setOnClickListener(v -> binding.cardLayout.jumpBack());
-        // 点画布收起复制面板（与暂存面板一致）
-        binding.cardLayout.setOnCanvasTouchListener(() -> {
-            if (copyPanel != null) copyPanel.setVisibility(View.GONE);
-        });        binding.cardLayout.initSavedGroupViews(binding.savedGroupPanel, binding.savedGroupListBox, binding.savedGroupButton);
-        binding.cardLayout.setSavedGroupBarButton(binding.savedGroupBarButton);
-        binding.cardLayout.addSavedGroupBadge(binding.savedGroupButton);
-        binding.cardLayout.addSavedGroupBadge(binding.savedGroupBarButton);
-        setResultCount("");
-
-        pushStackAsync(taskId);
-        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), callback);
-
-        return binding.getRoot();
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        taskOpenRevision++;
         setHideActivityBackground(SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.get());
 
         while (!taskStack.empty()) {
@@ -1091,6 +1043,10 @@ public class BlueprintView extends Fragment {
             binding.cardLayout.releaseAllCards();
             binding = null;
         }
+        searchBinding = null;
+        overflowBinding = null;
+        selectionToolbar = null;
+        needDelete = false;
         steeringWheel = null;
         zoomBar = null;
     }
@@ -1100,19 +1056,23 @@ public class BlueprintView extends Fragment {
         return taskStack.isEmpty() ? null : taskStack.peek();
     }
 
-    // 异步加载首任务：冷启动 / 内存回收后反序列化几千张卡不阻塞主线程，回调里再入栈
-    private void pushStackAsync(String taskId) {
+    // 冷任务在后台读取，缓存命中时也要等首个界面初始化结束。
+    private void loadTaskAsync(String taskId, boolean closeOnFailure) {
+        long revision = ++taskOpenRevision;
         TaskSaver.getInstance().loadAsync(taskId, task -> {
-            if (task == null) {
-                if (isAdded()) {
-                    Toast.makeText(requireContext(), R.string.blueprint_task_load_failed, Toast.LENGTH_SHORT).show();
-                    requireActivity().getOnBackPressedDispatcher().onBackPressed();
-                }
-                return;
-            }
-            if (!isAdded() || binding == null) return;
-            pushStack(task);
+            if (binding != null) finishLoadingTask(revision, task, closeOnFailure);
+            else new Handler(Looper.getMainLooper()).post(() -> finishLoadingTask(revision, task, closeOnFailure));
         });
+    }
+
+    private void finishLoadingTask(long revision, Task task, boolean closeOnFailure) {
+        if (revision != taskOpenRevision || !isAdded() || binding == null) return;
+        if (task != null) {
+            pushStack(task);
+        } else if (closeOnFailure) {
+            Toast.makeText(requireContext(), R.string.blueprint_task_load_failed, Toast.LENGTH_SHORT).show();
+            requireActivity().getOnBackPressedDispatcher().onBackPressed();
+        }
     }
 
     public void pushStack(Task task) {
@@ -1144,6 +1104,8 @@ public class BlueprintView extends Fragment {
     }
 
     public void setTask(Task task) {
+        arrangeRevision++;
+        taskOpenRevision++;
         // 先提交残留的针脚值编辑：切任务会移除旧卡片，detach 时再提交会往新任务历史里塞旧命令
         PinView.commitActiveValueEdit();
         // 切到不同任务（按对象身份，避免回收后重新解析出同 id 新实例）时历史失效；
@@ -1156,6 +1118,37 @@ public class BlueprintView extends Fragment {
         binding.title.setText(task.getTitle());
         callback.setEnabled(taskStack.size() > 1);
         updateUndoButtons();
+    }
+
+    // 快照与提交都在主线程；切任务、再次排列或编辑发生时，丢弃过期结果。
+    private void arrangeCards() {
+        CardLayoutView layout = binding.cardLayout;
+        Task task = layout.getTask();
+        if (task == null || !layout.isLoaded() || !layout.isEditable()) return;
+        NavController navigation = MainActivity.navController();
+        if (navigation == null) return;
+        NavBackStackEntry navigationEntry = navigation.getCurrentBackStackEntry();
+        PinView.commitActiveValueEdit();
+        long revision = ++arrangeRevision;
+        Map<String, Point> before = layout.capturePositions();
+        List<Action> roots = task.getActions(StartAction.class);
+        roots.addAll(task.getActions(CustomStartAction.class));
+        CardLayoutHelper.Arrangement snapshot = CardLayoutHelper.captureArrangement(layout, task, roots);
+        ThreadUtil.execute(() -> {
+            Map<String, Point> after = snapshot.calculate();
+            layout.post(() -> {
+                if (binding == null || binding.cardLayout != layout || arrangeRevision != revision
+                        || navigation.getCurrentBackStackEntry() != navigationEntry
+                        || layout.getTask() != task || !layout.isEditable() || !before.equals(layout.capturePositions())) return;
+                after.forEach((id, pos) -> {
+                    Action action = task.getAction(id);
+                    if (action != null && !action.isLocked()) action.setPos(pos.x, pos.y);
+                });
+                layout.refreshArrangedCards();
+                layout.recordArrange(before);
+                task.save();
+            });
+        });
     }
 
     // 任务代码整体替换后的统一重载：作废场景缓存后按新任务树重建画布
@@ -1211,7 +1204,9 @@ public class BlueprintView extends Fragment {
         }
         if (binding == null) return;
         if (binding.auxButton.isChecked() != enabled) binding.auxButton.setChecked(enabled);
-        if (binding.overflowAuxButton.isChecked() != enabled) binding.overflowAuxButton.setChecked(enabled);
+        if (overflowBinding != null && overflowBinding.overflowAuxButton.isChecked() != enabled) {
+            overflowBinding.overflowAuxButton.setChecked(enabled);
+        }
         applyEditToolsVisible(binding.searchButton.isChecked());
     }
 
@@ -1240,8 +1235,10 @@ public class BlueprintView extends Fragment {
         boolean canRedo = !searching && editable && undoManager.canRedo();
         binding.undoButton.setEnabled(canUndo);
         binding.redoButton.setEnabled(canRedo);
-        binding.overflowUndoButton.setEnabled(canUndo);
-        binding.overflowRedoButton.setEnabled(canRedo);
+        if (overflowBinding != null) {
+            overflowBinding.overflowUndoButton.setEnabled(canUndo);
+            overflowBinding.overflowRedoButton.setEnabled(canRedo);
+        }
     }
 
     private void showHistoryToast(int resId, String label) {
@@ -1249,16 +1246,101 @@ public class BlueprintView extends Fragment {
         Toast.makeText(requireContext(), getString(resId, label), Toast.LENGTH_SHORT).show();
     }
 
+    // 搜索首次打开时创建控件，避免在蓝图首屏初始化隐藏的输入框和选项。
+    private void ensureSearchControls() {
+        if (searchBinding != null) return;
+        searchBinding = ViewBlueprintSearchBinding.inflate(getLayoutInflater(), binding.searchColumn, true);
+        setResultCount("");
+
+        List<Action> searchActions = new ArrayList<>();
+        AtomicInteger index = new AtomicInteger();
+        searchBinding.searchEdit.addTextChangedListener(new TextChangedListener() {
+            @Override
+            public void afterTextChanged(Editable s) {
+                searchActions.clear();
+                searchBinding.resultCount.setText("");
+            }
+        });
+
+        searchBinding.nextButton.setOnClickListener(v -> {
+            if (searchActions.isEmpty()) {
+                searchActions.addAll(searchActions());
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
+                if (searchActions.isEmpty()) return;
+
+                index.set(0);
+                Task currTask = curTask();
+                tryFocusAction(currTask, searchActions.get(index.get()));
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+            } else {
+                index.getAndIncrement();
+                if (index.get() >= searchActions.size()) {
+                    index.set(0);
+                }
+                tryFocusAction(curTask(), searchActions.get(index.get()));
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+            }
+        });
+
+        searchBinding.preButton.setOnClickListener(v -> {
+            if (searchActions.isEmpty()) {
+                searchActions.addAll(searchActions());
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
+                if (searchActions.isEmpty()) return;
+
+                index.set(searchActions.size() - 1);
+                Task currTask = curTask();
+                tryFocusAction(currTask, searchActions.get(index.get()));
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+            } else {
+                index.getAndDecrement();
+                if (index.get() < 0) {
+                    index.set(searchActions.size() - 1);
+                }
+                tryFocusAction(curTask(), searchActions.get(index.get()));
+                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+            }
+        });
+
+        searchBinding.pinyinCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
+            SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.set(isChecked);
+            searchActions.clear();
+            searchBinding.resultCount.setText("");
+        });
+        searchBinding.pinyinCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.get());
+
+        searchBinding.posCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
+            SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.set(isChecked);
+            searchActions.clear();
+            searchBinding.resultCount.setText("");
+        });
+        searchBinding.posCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.get());
+
+        searchBinding.caseCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
+            SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.set(isChecked);
+            searchActions.clear();
+            searchBinding.resultCount.setText("");
+        });
+        searchBinding.caseCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.get());
+
+        searchBinding.regCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
+            SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.set(isChecked);
+            searchActions.clear();
+            searchBinding.resultCount.setText("");
+        });
+        searchBinding.regCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.get());
+    }
+
     private List<Action> searchActions() {
         List<Action> searchActions = new ArrayList<>();
-        Editable text = binding.searchEdit.getText();
+        Editable text = searchBinding.searchEdit.getText();
         if (text == null || text.length() == 0) return searchActions;
         String searchString = text.toString();
 
-        boolean pinyin = binding.pinyinCheck.isChecked();
-        boolean matchPos = binding.posCheck.isChecked();
-        boolean matchCase = binding.caseCheck.isChecked();
-        boolean regex = binding.regCheck.isChecked();
+        boolean pinyin = searchBinding.pinyinCheck.isChecked();
+        boolean matchPos = searchBinding.posCheck.isChecked();
+        boolean matchCase = searchBinding.caseCheck.isChecked();
+        boolean regex = searchBinding.regCheck.isChecked();
 
         if (!matchCase) searchString = searchString.toLowerCase();
         Pattern pattern = null;

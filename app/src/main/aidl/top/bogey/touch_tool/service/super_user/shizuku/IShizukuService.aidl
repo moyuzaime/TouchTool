@@ -2,6 +2,7 @@
 package top.bogey.touch_tool.service.super_user.shizuku;
 
 import android.view.Surface;
+import android.view.MotionEvent;
 
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shizuku.IStreamCallback;
@@ -66,4 +67,7 @@ interface IShizukuService {
     boolean injectDown(int displayId, float x, float y) = 30;
     boolean injectMove(int displayId, float x, float y) = 31;
     boolean injectUp(int displayId, float x, float y) = 32;
+    boolean injectCancel(int displayId, float x, float y) = 33;
+    // 定向注入任务手势的一帧，支持多指。
+    boolean injectTouchEvent(int displayId, in MotionEvent event) = 34;
 }

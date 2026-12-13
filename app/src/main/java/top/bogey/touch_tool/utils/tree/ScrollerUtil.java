@@ -3,8 +3,10 @@ package top.bogey.touch_tool.utils.tree;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Build;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
@@ -15,8 +17,7 @@ import top.bogey.touch_tool.bean.other.NodeInfo;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplayCapability;
-import top.bogey.touch_tool.service.display.IDisplayService;
-import top.bogey.touch_tool.service.display.InjectResult;
+import top.bogey.touch_tool.service.display.DisplayGesture;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 // 容器滚动：优先用无障碍滚动动作，失败退回区域内滑动手势
@@ -35,11 +36,27 @@ public class ScrollerUtil {
 
     // 按屏滚动：无障碍滚动节点本身与屏无关，手势兜底要下发到目标屏
     public static boolean scrollOnce(NodeInfo container, boolean forward, boolean gestureFallback, int displayId) {
+        if (displayId != Display.DEFAULT_DISPLAY && !isOnDisplay(container, displayId)) {
+            container = findScrollableWindow(displayId);
+        }
         if (scrollByAccessibility(container, forward)) return true;
         if (!gestureFallback) return false;
-        Rect area = container == null ? null : container.area;
-        if (area == null || area.isEmpty()) area = DisplayUtil.getScreenArea(MainApplication.getInstance());
+        Rect screen = DisplayUtil.getScreenArea(MainApplication.getInstance(), displayId);
+        Rect area = container == null ? screen : new Rect(container.area);
+        if (!area.intersect(screen)) area = screen;
         return swipe(area, forward, displayId);
+    }
+
+    // 任务切屏后，旧针脚上的控件可能仍属于之前的窗口。
+    private static boolean isOnDisplay(NodeInfo container, int displayId) {
+        if (container == null || container.node == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false;
+        AccessibilityWindowInfo window = container.node.getWindow();
+        if (window == null) return false;
+        try {
+            return window.getDisplayId() == displayId;
+        } finally {
+            window.recycle();
+        }
     }
 
     // 无障碍滚动：容器自己不滚动时沿祖先找，找到可滚动节点为止
@@ -65,13 +82,22 @@ public class ScrollerUtil {
     }
 
     public static boolean swipe(Rect area, boolean forward, int displayId) {
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service == null || area == null || area.isEmpty()) return false;
+        if (area == null || area.isEmpty()) return false;
 
         int x = area.centerX();
         int fromY = forward ? area.top + area.height() * 8 / 10 : area.top + area.height() * 2 / 10;
         int toY = forward ? area.top + area.height() * 2 / 10 : area.top + area.height() * 8 / 10;
 
+        MainApplication app = MainApplication.getInstance();
+        if (displayId != Display.DEFAULT_DISPLAY) {
+            var parts = DisplayGesture.swipe(x, fromY, toY, SWIPE_DURATION_MS);
+            TaskRunnable task = TaskRunnable.current();
+            if (task != null) return task.playDisplayGesture(displayId, parts, 1f);
+            return DisplayGesture.play(DisplayCapability.displayService(), displayId,
+                    DisplayUtil.getScreenArea(app, displayId), parts, 1f, () -> false);
+        }
+        MainAccessibilityService service = app.getService();
+        if (service == null) return false;
         Path path = new Path();
         path.moveTo(x, fromY);
         path.lineTo(x, toY);
@@ -87,23 +113,6 @@ public class ScrollerUtil {
             latch.await(SWIPE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             return false;
-        }
-        // 无障碍手势失败：虚拟屏上用特权通道按坐标补一次
-        if (!result[0] && displayId != Display.DEFAULT_DISPLAY) {
-            IDisplayService displayService = DisplayCapability.displayService();
-            if (displayService != null) {
-                long startedAt = System.currentTimeMillis();
-                boolean ok = displayService.injectStroke(displayId,
-                        new int[]{x, x}, new int[]{fromY, toY}, new long[]{0, SWIPE_DURATION_MS});
-                result[0] = ok;
-                // 注入通道观测（B1）：滚动兜底同样计入任务统计
-                TaskRunnable.recordInjectForCurrent(ok
-                        ? InjectResult.ok(displayService instanceof top.bogey.touch_tool.service.display.RootDisplayService
-                        ? InjectResult.Channel.SHELL : InjectResult.Channel.PRIVILEGED,
-                        System.currentTimeMillis() - startedAt)
-                        : InjectResult.failed(InjectResult.Channel.NONE,
-                        System.currentTimeMillis() - startedAt, "滚动注入失败"));
-            }
         }
         return result[0];
     }

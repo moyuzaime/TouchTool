@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 
 import java.util.List;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
@@ -25,8 +24,8 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.gesture.GesturePacing;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -52,7 +51,6 @@ public class TouchImageAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
-        MainAccessibilityService service = MainApplication.getInstance().getService();
         // 虚拟屏模式下截图取画面帧、点击下发到副屏
         int displayId = runnable.requireDisplay();
         Bitmap bitmap = runnable.tryGetScreenShot();
@@ -76,13 +74,11 @@ public class TouchImageAction extends ExecuteAction {
         if (random.getValue()) {
             int x = rect.left + (int) (Math.random() * rect.width());
             int y = rect.top + (int) (Math.random() * rect.height());
-            service.runGesture(displayId, x, y, pressTime, null);
-            runnable.sleep(pressTime);
-            TouchPathFloatView.showGesture(x, y);
+            GesturePacing.press(runnable, displayId, x, y, pressTime);
+            if (displayId == android.view.Display.DEFAULT_DISPLAY) TouchPathFloatView.showGesture(x, y);
         } else {
-            service.runGesture(displayId, rect.centerX(), rect.centerY(), pressTime, null);
-            runnable.sleep(pressTime);
-            TouchPathFloatView.showGesture(rect.centerX(), rect.centerY());
+            GesturePacing.press(runnable, displayId, rect.centerX(), rect.centerY(), pressTime);
+            if (displayId == android.view.Display.DEFAULT_DISPLAY) TouchPathFloatView.showGesture(rect.centerX(), rect.centerY());
         }
         executeNext(runnable, outPin);
     }

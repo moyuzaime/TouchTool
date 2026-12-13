@@ -1,4 +1,5 @@
 <resources>
+    <string name="blueprint_fit_all">适应整图</string>
 
     <string name="common_package">top.bogey.common</string>
     <string name="common_name">通用</string>
@@ -546,7 +547,7 @@
     <string name="task_setting_gesture_pacing">手势节奏</string>
     <string name="task_setting_gesture_pacing_desc">自然：落指前随机停顿、按住时长与轨迹轻微随机化，更像真人；瞬时：不加随机化，适合回放/测试</string>
     <string name="task_setting_display_preview">虚拟屏实时预览</string>
-    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时，用悬浮窗显示系统最高帧率的实时画面（受虚拟屏合成帧率限制）；会增加耗电</string>
+    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时用悬浮窗显示实时画面，最高 30 帧/秒</string>
     <string name="display_setting_entry">虚拟屏</string>
     <string name="display_setting_entry_desc">运行位置、特权通道、实时预览与建屏信息</string>
     <string name="display_setting_title">虚拟屏设置</string>
@@ -560,7 +561,7 @@
     <string name="display_capability_status">虚拟屏能力</string>
     <string name="display_capability_status_desc">检测中…</string>
     <string name="display_build_info">建屏参数</string>
-    <string name="display_build_info_desc">尺寸/密度跟随主屏，每任务一块屏</string>
+    <string name="display_build_info_desc">显示当前建屏参数和主屏尺寸</string>
     <string name="display_release_all">释放所有虚拟屏</string>
     <string name="display_release_all_desc">清理残留虚拟屏（不影响主屏）</string>
     <string name="display_release_done">已释放</string>
@@ -583,7 +584,7 @@
     <string name="display_capability_available">可用</string>
     <string name="display_capability_unavailable">不可用：%1$s</string>
     <string name="display_capability_unavailable_generic">显示通道不可用</string>
-    <string name="display_build_info_detail">跟随主屏、每任务一块屏</string>
+    <string name="display_build_info_detail">建屏时应用参数，已有屏沿用实际参数</string>
     <string name="display_release_failed">释放失败，请稍后重试</string>
     <string name="display_release_confirm">会关闭当前所有虚拟屏上正在运行的应用，主屏不受影响。继续？</string>
     <string name="display_release_confirm_ok">释放</string>
@@ -636,10 +637,12 @@
     <string name="display_apply_suggested_short">应用</string>
     <string name="display_actual_flags">本次建屏 flags</string>
     <string name="display_actual_flags_none">尚未建屏</string>
-    <string name="display_max_screens">并发虚拟屏上限</string>
-    <string name="display_max_screens_desc">同一时刻只保留一块虚拟屏：参数不同也复用同一块，只有池里没有活屏时才按当前参数建屏</string>
-    <string name="display_pool_count">池内 %1$d 块 · 系统 %2$d 块</string>
-    <string name="display_pool_count_unknown">池内 %1$d 块</string>
+    <string name="display_pool_status">虚拟屏状态</string>
+    <string name="display_pool_empty">当前没有虚拟屏</string>
+    <string name="display_pool_active">屏 #%1$d · %2$d×%3$d@%4$d · %5$s</string>
+    <string name="display_pool_controlled">控制中</string>
+    <string name="display_pool_retained">待复用</string>
+    <string name="display_pool_system_count">%1$s · 系统 %2$d 块</string>
     <string name="display_keep_alive">屏幕生命周期</string>
     <string name="display_keep_alive_desc">任务结束后销毁屏，或保留屏上应用继续运行一段时间（保留策略会增加耗电）</string>
     <string name="display_keep_alive_minutes">保留分钟数</string>
@@ -683,9 +686,17 @@
     <string name="display_preview_click_through">预览点击穿透</string>
     <string name="display_preview_click_through_desc">开启后预览窗只显示画面，触摸会落到下面的应用；此时无法拖动预览窗，请用任务结束自动关闭</string>
     <string name="display_record">录制虚拟屏（JPEG 序列）</string>
-    <string name="display_record_desc">调试用：把虚拟屏画面每 0.5 秒存一帧到应用缓存目录，并写时间戳清单与任务日志对齐；默认关闭，注意画面可能包含隐私</string>
+    <string name="display_record_desc">调试用：最高每秒 10 张 JPEG，按画面采集时间写清单。默认关闭，画面可能包含隐私</string>
     <string name="display_window_mode">虚拟屏悬浮窗（实验）</string>
-    <string name="display_window_mode_desc">镜像显示当前这一块虚拟屏（不另建屏），在悬浮窗里就能看和点；点按/滑动按窗口坐标反算注入同一块屏</string>
+    <string name="display_window_mode_desc">镜像显示当前虚拟屏。屏被任务控制时仅预览；悬浮窗持有控制时可以点按和滑动</string>
+    <string name="display_preview_compact_title">实时预览</string>
+    <string name="display_preview_close">关闭预览</string>
+    <string name="display_preview_waiting">等待画面</string>
+    <string name="display_preview_screen">屏 #%1$d</string>
+    <string name="display_preview_passthrough">点击穿透 · 屏 #%1$d</string>
+    <string name="display_preview_mirror">虚拟屏镜像</string>
+    <string name="display_preview_controls">可操作 · 屏 #%1$d</string>
+    <string name="display_window_mirror_title">仅预览 · 屏 #%1$d</string>
     <string name="display_window_select_app">选择要在悬浮窗里查看的应用</string>
     <string name="display_window_search_hint">搜索应用名称或包名</string>
     <string name="display_window_include_system">显示系统应用</string>

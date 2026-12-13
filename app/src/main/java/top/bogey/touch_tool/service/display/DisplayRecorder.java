@@ -4,141 +4,163 @@ import android.graphics.Bitmap;
 
 import org.json.JSONObject;
 
+import java.io.BufferedOutputStream;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.Locale;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.AppLog;
 
-// 任务录制（C4）：低成本 JPEG 序列 + 时间戳清单，与任务日志对齐时间轴；默认关闭，录制目录在应用外部缓存。
-// 取帧走 DisplaySession 的帧监听（系统最高帧率），有界队列吸收编码跟不上产生的积压，队列满时丢最旧一帧。
+// JPEG 序列按采集时间对齐任务日志，编码积压时优先保留最新画面。
 public final class DisplayRecorder {
     private static final String TAG = "虚拟屏";
-    // 队列容量：编码 3200×1440 的 JPEG 一帧约 20~40ms，4 帧足够吸收短时抖动
     private static final int QUEUE_CAPACITY = 4;
+    private static final int MAX_QUEUE_BYTES = 24 * 1024 * 1024;
+    private static final int MAX_FRAME_EDGE = 1920;
+    private static final int MAX_FPS = 10;
     private static final int JPEG_QUALITY = 80;
 
-    private final TaskRunnable runnable;
-    private final LinkedBlockingQueue<Bitmap> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
+    private record RecordedFrame(Bitmap bitmap, DisplaySession.FrameInfo info) {}
+
+    private final String runId;
+    private final DisplaySession session;
+    private final ArrayDeque<RecordedFrame> queue = new ArrayDeque<>();
     private final DisplaySession.FrameListener frameListener = this::onFrame;
     private volatile boolean running;
-    private Thread thread;
     private File directory;
-    private FileWriter timeline;
+    private int queueBytes;
+    private int droppedFrames;
+    private long lastAcceptedAt = Long.MIN_VALUE;
 
-    public DisplayRecorder(TaskRunnable runnable) {
-        this.runnable = runnable;
+    public DisplayRecorder(String runId, DisplaySession session) {
+        this.runId = runId;
+        this.session = session;
     }
 
     public boolean isRunning() {
         return running;
     }
 
-    public File getDirectory() {
-        return directory;
-    }
-
     public void start() {
-        if (running) return;
-        int displayId = runnable.getDisplayId();
-        if (displayId == android.view.Display.DEFAULT_DISPLAY) return;
+        if (running || !session.isUsable()) return;
         try {
-            // 优先写应用外部目录（可直接用文件管理器/adb pull 取），不可用时退回内部缓存
             File base = MainApplication.getInstance().getExternalFilesDir("display_record");
             if (base == null) base = new File(MainApplication.getInstance().getCacheDir(), "display_record");
-            String name = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
-            directory = new File(base, runnable.getRunId().replaceAll("[^0-9A-Za-z_\\-]", "_") + "_" + name);
-            if (!directory.mkdirs()) {
-                AppLog.e(TAG, "创建录制目录失败：" + directory);
-                return;
-            }
-            timeline = new FileWriter(new File(directory, "timeline.jsonl"), true);
-            // 录制是帧消费者：帧监听按系统最高帧率收帧，编码在录制线程做
-            runnable.addFrameListener(frameListener);
-            runnable.setMaxFps(0);
+            String time = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT).format(new Date());
+            directory = new File(base, runId.replaceAll("[^0-9A-Za-z_-]", "_") + "_" + time);
+            if (!directory.mkdirs()) throw new IOException("创建录制目录失败：" + directory);
             running = true;
-            thread = new Thread(this::loop, "display-recorder");
+            session.addFrameListener(frameListener);
+            Thread thread = new Thread(this::loop, "display-recorder");
             thread.setDaemon(true);
             thread.start();
             AppLog.d(TAG, "开始录制虚拟屏：" + directory);
-        } catch (Throwable e) {
-            AppLog.e(TAG, "开始录制虚拟屏失败", e);
+        } catch (RuntimeException | IOException e) {
             stop();
+            AppLog.e(TAG, "开始录制虚拟屏失败", e);
         }
     }
 
-    // 收帧线程回调：只拷贝一帧入队，编码/写盘放到录制线程，避免堵住 ImageReader 的收帧
-    private void onFrame(Bitmap frame, int version) {
-        if (!running || frame == null || frame.isRecycled()) return;
-        Bitmap copy = frame.copy(Bitmap.Config.ARGB_8888, false);
+    // 先限速再复制，位图与会话和采集时间一起入队。
+    private void onFrame(Bitmap frame, DisplaySession.FrameInfo info) {
+        if (!running || info == null) return;
+        long arrival = info.uptimeMillis();
+        if (lastAcceptedAt != Long.MIN_VALUE && arrival - lastAcceptedAt < 1000 / MAX_FPS) return;
+        lastAcceptedAt = arrival;
+        int longest = Math.max(frame.getWidth(), frame.getHeight());
+        Bitmap copy;
+        if (longest > MAX_FRAME_EDGE) {
+            float scale = MAX_FRAME_EDGE / (float) longest;
+            copy = Bitmap.createScaledBitmap(frame, Math.max(1, Math.round(frame.getWidth() * scale)),
+                    Math.max(1, Math.round(frame.getHeight() * scale)), true);
+        } else {
+            copy = frame.copy(Bitmap.Config.ARGB_8888, false);
+        }
         if (copy == null) return;
-        if (!queue.offer(copy)) {
-            Bitmap old = queue.poll();
-            if (old != null && !old.isRecycled()) old.recycle();
-            queue.offer(copy);
-        }
-    }
-
-    private void loop() {
-        int index = 0;
-        while (running) {
-            Bitmap bitmap;
-            try {
-                bitmap = queue.poll(500, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException e) {
+        synchronized (queue) {
+            if (!running || copy.getAllocationByteCount() > MAX_QUEUE_BYTES) {
+                copy.recycle();
                 return;
             }
-            if (bitmap == null) continue;
-            long frameTime = System.currentTimeMillis();
-            try {
-                File file = new File(directory, String.format(Locale.ROOT, "frame_%05d.jpg", index));
-                try (FileOutputStream output = new FileOutputStream(file)) {
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output);
+            while (queue.size() >= QUEUE_CAPACITY || queueBytes + copy.getAllocationByteCount() > MAX_QUEUE_BYTES) {
+                takeFrame().bitmap().recycle();
+                droppedFrames++;
+            }
+            queue.addLast(new RecordedFrame(copy, info));
+            queueBytes += copy.getAllocationByteCount();
+            queue.notifyAll();
+        }
+    }
+
+    private RecordedFrame takeFrame() {
+        RecordedFrame frame = queue.pollFirst();
+        if (frame != null) queueBytes -= frame.bitmap().getAllocationByteCount();
+        return frame;
+    }
+
+    // 文件与清单只由编码线程写、关；停止后把队列里已接收的帧写完。
+    private void loop() {
+        int index = 0;
+        try (BufferedWriter timeline = new BufferedWriter(new FileWriter(new File(directory, "timeline.jsonl")))) {
+            while (true) {
+                RecordedFrame frame;
+                synchronized (queue) {
+                    while (running && queue.isEmpty()) queue.wait();
+                    frame = takeFrame();
                 }
-                if (timeline != null) {
-                    JSONObject object = new JSONObject();
-                    object.put("frame", file.getName());
-                    object.put("wallTime", frameTime);
-                    object.put("displayId", runnable.getDisplayId());
-                    timeline.write(object.toString());
-                    timeline.write('\n');
-                    timeline.flush();
+                if (frame == null) break;
+                try {
+                    writeFrame(frame, index++, timeline);
+                } finally {
+                    frame.bitmap().recycle();
                 }
-                index++;
-            } catch (Throwable e) {
-                AppLog.e(TAG, "录制帧失败", e);
-            } finally {
-                if (!bitmap.isRecycled()) bitmap.recycle();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            AppLog.e(TAG, "录制中止：" + directory, e);
+        } finally {
+            stop();
+            synchronized (queue) {
+                RecordedFrame leftover;
+                while ((leftover = takeFrame()) != null) leftover.bitmap().recycle();
+            }
+            AppLog.d(TAG, "录制结束，积压丢帧=" + droppedFrames + "：" + directory);
+        }
+    }
+
+    private void writeFrame(RecordedFrame frame, int index, BufferedWriter timeline) throws Exception {
+        File file = new File(directory, String.format(Locale.ROOT, "frame_%05d.jpg", index));
+        try (BufferedOutputStream output = new BufferedOutputStream(new FileOutputStream(file))) {
+            if (!frame.bitmap().compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) {
+                throw new IOException("JPEG 编码失败");
             }
         }
+        DisplaySession.FrameInfo info = frame.info();
+        JSONObject item = new JSONObject();
+        item.put("frame", file.getName());
+        item.put("wallTime", info.wallTimeMillis());
+        item.put("timestampNanos", info.timestampNanos());
+        item.put("displayId", info.displayId());
+        item.put("sessionId", info.sessionId());
+        item.put("version", info.version());
+        timeline.write(item.toString());
+        timeline.newLine();
+        if (index % MAX_FPS == 0) timeline.flush();
     }
 
     public void stop() {
-        running = false;
-        Thread current = thread;
-        thread = null;
-        if (current != null) current.interrupt();
-        runnable.removeFrameListener(frameListener);
-        runnable.setMaxFps(0);
-        Bitmap leftover;
-        while ((leftover = queue.poll()) != null) {
-            if (!leftover.isRecycled()) leftover.recycle();
+        synchronized (queue) {
+            running = false;
+            queue.notifyAll();
         }
-        if (timeline != null) {
-            try {
-                timeline.close();
-            } catch (IOException ignored) {
-            }
-            timeline = null;
-        }
-        if (directory != null) AppLog.d(TAG, "录制结束：" + directory);
+        session.removeFrameListener(frameListener);
     }
 }

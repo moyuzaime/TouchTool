@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.utils.AppLog;
@@ -49,14 +50,27 @@ public class TaskSummarySaver {
     // 内存优先；未命中读 MMKV。返回 null 表示该任务还没有摘要（老数据/刚导入）
     public TaskSummary get(String taskId) {
         if (taskId == null) return null;
-        TaskSummary summary = cache.get(taskId);
-        if (summary != null) return summary;
+        return cache.computeIfAbsent(taskId, this::readStoredSummary);
+    }
+
+    // 标签页和迁移共用同一次旧存档读取，按任务 id 协调缓存与落盘。
+    TaskSummary getOrRead(String taskId, Supplier<String> source) {
+        return cache.computeIfAbsent(taskId, id -> {
+            TaskSummary summary = readStoredSummary(id);
+            if (summary != null) return summary;
+            summary = TaskSummary.fromJson(source.get());
+            if (summary != null && id.equals(summary.getId())) {
+                mmkv.encode(id, GsonUtil.toJson(summary));
+                return summary;
+            }
+            return null;
+        });
+    }
+
+    private TaskSummary readStoredSummary(String taskId) {
         try {
             String json = mmkv.decodeString(taskId);
-            if (json == null) return null;
-            summary = GsonUtil.getAsObject(json, TaskSummary.class, null);
-            if (summary != null) cache.put(taskId, summary);
-            return summary;
+            return json == null ? null : GsonUtil.getAsObject(json, TaskSummary.class, null);
         } catch (Exception e) {
             AppLog.e(e);
             return null;
@@ -76,19 +90,23 @@ public class TaskSummarySaver {
 
     private void put(TaskSummary summary) {
         if (summary == null || summary.getId() == null) return;
-        cache.put(summary.getId(), summary);
-        mmkv.encode(summary.getId(), GsonUtil.toJson(summary));
+        cache.compute(summary.getId(), (id, old) -> {
+            mmkv.encode(id, GsonUtil.toJson(summary));
+            return summary;
+        });
     }
 
     public void remove(String taskId) {
         if (taskId == null) return;
-        cache.remove(taskId);
-        mmkv.remove(taskId);
+        cache.compute(taskId, (id, old) -> {
+            mmkv.remove(id);
+            return null;
+        });
     }
 
     /**
      * 老数据补摘要：后台逐条读存档 JSON 解析（只解析 JSON 树，不构造 Task/Action），
-     * 补完再刷一次任务列表。缺摘要的任务在补完前仍走完整解析，不影响功能。
+     * 补完后通知监听器。列表可以同时按需补齐正在读取的摘要。
      */
     public void migrateAsync(List<String> taskIds, Runnable onDone) {
         if (taskIds == null || taskIds.isEmpty()) return;
@@ -98,11 +116,8 @@ public class TaskSummarySaver {
             try {
                 for (String taskId : taskIds) {
                     if (get(taskId) != null) continue;
-                    String json = TaskSaver.getInstance().readTaskJson(taskId);
-                    if (json == null) continue;
-                    TaskSummary summary = TaskSummary.fromJson(json);
+                    TaskSummary summary = getOrRead(taskId, () -> TaskSaver.getInstance().readTaskJson(taskId));
                     if (summary == null) continue;
-                    put(summary);
                     migrated.add(taskId);
                 }
             } finally {

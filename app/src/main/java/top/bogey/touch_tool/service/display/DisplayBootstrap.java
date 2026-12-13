@@ -28,6 +28,7 @@ public final class DisplayBootstrap {
     private static final String DISPLAY_NAME_PREFIX = "touch-tool";
 
     private static final AtomicLong EPOCH = new AtomicLong(1);
+    static final Object LIFECYCLE_LOCK = new Object();
     private static final Object CLEAN_LOCK = new Object();
     // 本进程已经成功建过屏后不再做启动清理，避免把当前正在用的屏当成残留释放掉
     private static volatile boolean CREATED_IN_PROCESS = false;
@@ -45,6 +46,7 @@ public final class DisplayBootstrap {
 
     // 特权通道重连：允许下一轮启动对账
     public static void onChannelLost() {
+        DisplaySession.invalidateAll();
         TaskStackBridge.stop();
         synchronized (CLEAN_LOCK) {
             CLEANED.clear();
@@ -97,6 +99,13 @@ public final class DisplayBootstrap {
      * 最后枚举系统真实屏给 UI 一个可校验的结果。
      */
     public static ReleaseResult releaseAll(IDisplayService service) {
+        synchronized (LIFECYCLE_LOCK) {
+            return releaseAllLocked(service);
+        }
+    }
+
+    // 与屏池申请串行，释放之后旧代次不能再发布会话。
+    private static ReleaseResult releaseAllLocked(IDisplayService service) {
         long epoch = EPOCH.incrementAndGet();
         // 先让进程内会话失效，防止运行中的任务在服务释放后仍拿着旧 displayId 下发动作
         DisplaySession.invalidateAll();

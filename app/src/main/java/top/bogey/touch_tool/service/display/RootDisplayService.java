@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service.display;
 
+import android.view.MotionEvent;
 import android.view.Surface;
 
 import java.util.function.Function;
@@ -138,6 +139,18 @@ public final class RootDisplayService implements IDisplayService {
             service.unregisterTaskStackListener(callback);
         } catch (Throwable e) {
             AppLog.e(TAG, "root unregisterTaskStackListener 调用失败", e);
+        }
+    }
+
+    @Override
+    public boolean injectTouchEvent(int displayId, MotionEvent event) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectTouchEvent(displayId, event);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "定向触摸注入失败", e);
+            return false;
         }
     }
 

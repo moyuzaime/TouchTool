@@ -1,11 +1,13 @@
 package top.bogey.touch_tool.service.display;
 
 import android.app.TaskStackListener;
+import android.os.Handler;
 
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.utils.AppLog;
 
@@ -23,21 +25,26 @@ public final class TaskStackWatcher extends TaskStackListener {
     }
 
     private final Listener listener;
+    private final Handler handler;
+    private final AtomicBoolean queued = new AtomicBoolean();
 
-    public TaskStackWatcher(Listener listener) {
+    public TaskStackWatcher(Handler handler, Listener listener) {
+        this.handler = handler;
         this.listener = listener;
     }
 
     @Override
     public void onTaskStackChanged() {
-        Listener target = listener;
-        if (target != null) {
+        // 任务栈事件可能成批到达，Binder 线程只投递一次后台栈快照。
+        if (listener == null || handler == null || !queued.compareAndSet(false, true)) return;
+        if (!handler.post(() -> {
+            queued.set(false);
             try {
-                target.onTaskStackChanged();
+                listener.onTaskStackChanged();
             } catch (Throwable e) {
                 AppLog.e(TAG, "任务栈回调处理失败", e);
             }
-        }
+        })) queued.set(false);
     }
 
     public static boolean register(TaskStackWatcher watcher) {

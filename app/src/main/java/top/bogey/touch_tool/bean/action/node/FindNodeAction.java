@@ -236,7 +236,7 @@ public class FindNodeAction extends FindExecuteAction {
             PinInteger times = getPinValue(runnable, scrollTimesPin);
             // 滚动方向：0 向下（内容上移）、1 向上
             boolean forward = direction.getIndex() == 0;
-            NodeInfo container = scrollContainer(displayId);
+            NodeInfo container = ScrollerUtil.findScrollableWindow(displayId);
             int maxTimes = Math.max(times.intValue(), 1);
             for (int i = 0; i < maxTimes; i++) {
                 if (runnable.isCurrentInterrupt()) return false;
@@ -267,13 +267,6 @@ public class FindNodeAction extends FindExecuteAction {
     }
 
     // 滚动查找的容器：可滚动窗口优先，找不到就返回 null 靠整屏手势
-    private NodeInfo scrollContainer(int displayId) {
-        for (NodeInfo window : NodeInfo.getWindows(displayId)) {
-            if (window != null && window.node != null && window.node.isScrollable()) return window;
-        }
-        return null;
-    }
-
     // 统一收尾：单个命中写到 nodePin，全部命中写到 nodesPin，并在屏幕上标出区域
     private boolean accept(NodeInfo nodeInfo, PinList nodes) {
         if (nodeInfo == null) return false;
