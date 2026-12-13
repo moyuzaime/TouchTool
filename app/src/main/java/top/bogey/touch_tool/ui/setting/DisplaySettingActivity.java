@@ -207,7 +207,7 @@ public class DisplaySettingActivity extends BaseActivity {
 
         binding.displayRefreshStatus.setOnClickListener(v -> refreshStatus());
         binding.displayReleaseAll.setOnClickListener(v -> releaseAll());
-        binding.displayCompatibilityCheck.setOnClickListener(v -> CompatibilityCheckDialog.show(this));
+        binding.displayCompatibilityCheck.setOnClickListener(v -> CompatibilityCheckDialog.show(this, this::refreshFlags));
         binding.displayExportLog.setOnClickListener(v -> DisplayDiagnosticsExporter.exportAndShare(this));
         binding.displaySuperUserStatus.setOnClickListener(v ->
                 Toast.makeText(this, R.string.display_super_user_switch_hint, Toast.LENGTH_SHORT).show());
