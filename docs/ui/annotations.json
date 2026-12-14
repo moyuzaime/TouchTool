@@ -1,6 +1,15 @@
 {
   "items": [
     {
+      "source": "color-picker-preview.png",
+      "out": "color-picker-preview.png",
+      "boxes": [
+        {"n": 1, "x": 22, "y": 279, "w": 460, "h": 156},
+        {"n": 2, "x": 22, "y": 446, "w": 460, "h": 219},
+        {"n": 3, "x": 22, "y": 679, "w": 460, "h": 129}
+      ]
+    },
+    {
       "source": "task-open-with.png",
       "out": "task-open-with.png",
       "crop": [44, 2074, 1352, 1012],
