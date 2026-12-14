@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "source": "task-open-with.png",
+      "out": "task-open-with.png",
+      "crop": [44, 2074, 1352, 1012],
+      "boxes": [
+        {"n": 1, "x": 68, "y": 272, "w": 302, "h": 400},
+        {"n": 2, "x": 88, "y": 726, "w": 566, "h": 183}
+      ]
+    },
+    {
+      "source": "task-share.png",
+      "out": "task-share.png",
+      "crop": [44, 2074, 1352, 1012],
+      "boxes": [
+        {"n": 1, "x": 68, "y": 272, "w": 302, "h": 400},
+        {"n": 2, "x": 375, "y": 272, "w": 302, "h": 400}
+      ]
+    },
+    {
       "source": "dialog-node-filter.png",
       "out": "dialog-node-filter.png",
       "boxes": [

@@ -803,8 +803,6 @@
 
     <string name="more">更多</string>
     <string name="app_setting_log_event">记录界面事件（开销较大）</string>
-    <string name="main_activity_filter_name">导入任务</string>
-    <string name="instant_activity_filter_name">执行或触发任务</string>
     <string name="app_setting_log_export">导出日志</string>
     <string name="permission_setting_file_access">文件访问权限</string>
     <string name="permission_setting_file_access_desc">读写手机存储中的任意文件需要该权限</string>

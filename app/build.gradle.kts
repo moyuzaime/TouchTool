@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.ApplicationBuildType
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.gradle.tasks.PackageAndroidArtifact
 import java.time.LocalDate
@@ -35,6 +36,14 @@ val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
 val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmpty()
 val appLabelSuffix: String = appIdSuffix.removePrefix(".")
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+// 系统选择器可能截断长标题，把桌面名对应的版本标识放在操作前面。
+fun ApplicationBuildType.setAppLabels(suffix: String) {
+    val variant = suffix.ifEmpty { "正式版" }
+    resValue("string", "app_name", "点击助手$suffix")
+    resValue("string", "main_activity_filter_name", "$variant · 导入任务")
+    resValue("string", "instant_activity_filter_name", "$variant · 执行或触发任务")
+}
 
 configure<ApplicationExtension> {
     namespace = "top.bogey.touch_tool"
@@ -80,7 +89,7 @@ configure<ApplicationExtension> {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "点击助手Debug")
+            setAppLabels("Debug")
         }
 
         release {
@@ -88,10 +97,8 @@ configure<ApplicationExtension> {
             // -PappIdSuffix=.rel 时以「点击助手Rel」并存安装；默认仍是「点击助手」
             if (appIdSuffix.isNotEmpty()) {
                 applicationIdSuffix = appIdSuffix
-                resValue("string", "app_name", "点击助手$appLabelSuffix")
-            } else {
-                resValue("string", "app_name", "点击助手")
             }
+            setAppLabels(appLabelSuffix)
             // 有 keystore.properties 时用仓库里的 release 密钥签名，产物可直接安装
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
