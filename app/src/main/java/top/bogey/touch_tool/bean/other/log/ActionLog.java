@@ -59,6 +59,17 @@ public class ActionLog extends Log {
         log = builder.toString();
     }
 
+    // 分支沿用所属卡片的定位信息，针脚快照只在卡片本身显示。
+    public ActionLog(ActionLog owner, String branch) {
+        super(LogType.ACTION);
+        index = owner.index;
+        topTaskId = owner.topTaskId;
+        taskId = owner.taskId;
+        actionId = owner.actionId;
+        execute = true;
+        log = branch;
+    }
+
     public ActionLog(JsonObject jsonObject) {
         super(jsonObject);
         index = GsonUtil.getAsInt(jsonObject, "index", -1);

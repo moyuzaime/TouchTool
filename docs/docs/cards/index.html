@@ -873,6 +873,8 @@
 <li>完成（输出，执行）：达成或分支全部结束后的出口。</li>
 </ul>
 </li>
+<li><strong>实时日志</strong>　开启「记录日志细节」后，日志窗按已连线的执行出口顺序给分支编号。展开分支就能查看正在执行的动作，停止其余分支后仍可查看它们已经执行的步骤。
+</li>
 <li><strong>示例</strong>：两个分支同时点击两个位置、完成数设 1，谁先点完就停掉另一个，实现「抢到一个入口就走」。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/logic/ParallelExecuteAction.java" target="_blank" rel="noopener noreferrer">ParallelExecuteAction.java</a>（卡片类型 <code>DynamicPinsActionCard</code>） · <a href="#group-2">返回本章</a> · <a href="#index">目录</a>
@@ -4923,6 +4925,8 @@ return String(n + 1);</code></pre>
 <li>异步（输出，执行）：异步分支的入口，接在这里的动作在另一条线程跑。</li>
 <li>句柄（输出，文本）：本次启动分支的句柄，供「等待完成」「取消子任务」使用；分支未能启动时为空。</li>
 </ul>
+</li>
+<li><strong>实时日志</strong>　开启「记录日志细节」后，展开本卡的「异步分支」即可跟踪子线程。主流程走到下一张卡后，分支仍在原位置更新。
 </li>
 <li><strong>示例</strong>：「异步」后面接一段耗时的下载循环，「执行」继续去点其他按钮；句柄存进变量，之后用「等待完成」等它结束。
 </li>

@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntPredicate;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
@@ -105,9 +106,8 @@ public class TaskRunnable implements Runnable {
     // 停止后的宽限报告只排一次
     private final AtomicBoolean stopReportScheduled = new AtomicBoolean(false);
 
-    private boolean cacheLog = false;
-    // 分支线程可能同时往父运行的缓存日志里追加，读的时候取快照
-    private final List<LogInfo> cacheLogList = Collections.synchronizedList(new ArrayList<>());
+    // 提交前就把分支挂到所属动作上，异步分支晚于父动作结束也能继续写。
+    private LogInfo branchLog;
 
     // 目标屏幕：默认主屏，任务选择虚拟屏时在第一次需要手机动作时懒创建
     private volatile int displayId = Display.DEFAULT_DISPLAY;
@@ -141,7 +141,8 @@ public class TaskRunnable implements Runnable {
     // 任务录制（C4）：JPEG 序列 + 时间戳清单，任务结束停止
     private volatile top.bogey.touch_tool.service.display.DisplayRecorder recorder;
 
-    private boolean logged = false;
+    // 普通日志也可能只来自并行分支，结束时间统一由根运行补一次。
+    private volatile boolean logged;
     private final Stack<LogInfo> logStack = new Stack<>();
     private final Stack<Integer> logStackIndex = new Stack<>();
 
@@ -200,16 +201,13 @@ public class TaskRunnable implements Runnable {
         started = true;
         CURRENT.set(this);
         long execStartNanos = System.nanoTime();            // 执行耗时打点起点（压测用）
-        if (startAction instanceof InnerStartAction) {
-            cacheLog = true;
-        }
         // 线程名带上任务标题，logcat / ANR trace / dumpsys 里能对上号；跑完还原池线程原名
         Thread thread = Thread.currentThread();
         String oldThreadName = thread.getName();
         thread.setName(buildThreadName());
         try {
             try {
-                if (SettingSaver.TASK_RESET_DETAIL_LOG.get()) {
+                if (getRoot() == this && SettingSaver.TASK_RESET_DETAIL_LOG.get()) {
                     LogSaver.getInstance().clearLog(task.getId());
                 }
 
@@ -232,9 +230,9 @@ public class TaskRunnable implements Runnable {
 
             try {
                 while (!logStack.isEmpty()) {
-                    addLog(logStack.pop(), 0);
+                    finishLog(null);
                 }
-                if (logged) addLog(new LogInfo(new DateTimeLog()), 0);
+                if (logged && getRoot() == this) addLog(new LogInfo(new DateTimeLog()), 0);
             } catch (Exception e) {
                 AppLog.e(e);
             }
@@ -278,6 +276,7 @@ public class TaskRunnable implements Runnable {
         stopActivityKeepAlive();
         // 任务级虚拟屏统一在这里释放；分支共享根运行的屏，只由根运行释放
         releaseDisplayAsync();
+        finishBranchLog();
         for (ITaskListener listener : new ArrayList<>(listeners)) {
             if (listener == null) continue;
             // 先摘掉再回调：与 addListener 的「已收尾立即补一次」互斥，避免同一个监听被回调两次
@@ -304,7 +303,7 @@ public class TaskRunnable implements Runnable {
         if (debug) {
             int index = logStackIndex.pop();
             while (logStack.size() > index) {
-                addLog(logStack.pop(), 0);
+                finishLog(null);
             }
         }
     }
@@ -1323,30 +1322,25 @@ public class TaskRunnable implements Runnable {
         addLog(new LogInfo(new NormalLog(log)), 0);
     }
 
-    public void addLog(LogInfo logInfo, int stackOption) {
-        switch (stackOption) {
-            case -1 -> {
-                LogInfo info = logStack.pop();
-                info.syncLog(logInfo.getLogObject());
-                addLog(info, 0);
-            }
-            case 0 -> {
-                if (logStack.isEmpty()) {
-                    if (!cacheLog) {
-                        LogSaver.getInstance().addLog(task.getId(), logInfo, true);
-                        logged = true;
-                    }
-                    cacheLogList.add(logInfo);
-                } else {
-                    logStack.peek().addChild(logInfo);
-                    if (!cacheLog) {
-                        LogSaver.getInstance().addLog(task.getId(), logInfo, false);
-                        logged = true;
-                    }
-                }
-            }
-            case 1 -> logStack.push(logInfo);
+    // 入栈即公开起始快照，计算结果和普通消息直接追加，出栈只更新原节点。
+    public synchronized void addLog(LogInfo logInfo, int stackOption) {
+        if (stackOption == -1) {
+            finishLog(logInfo);
+            return;
         }
+        LogInfo parent = logStack.isEmpty() ? branchLog : logStack.peek();
+        TaskRunnable owner = getRoot();
+        LogSaver.getInstance().append(owner.task.getId(), logInfo, parent, stackOption == 1);
+        if (stackOption == 1) logStack.push(logInfo);
+        owner.logged = true;
+    }
+
+    // 异常退出、停止任务和离开子任务时也要移除执行中标记。
+    private synchronized void finishLog(LogInfo result) {
+        if (logStack.isEmpty()) return;
+        LogInfo info = logStack.pop();
+        if (result != null) info.syncLog(result.getLogObject());
+        LogSaver.getInstance().finish(getRoot().task.getId(), info);
     }
 
     public void addDebugLog(Action action, int stackOption) {
@@ -1354,15 +1348,22 @@ public class TaskRunnable implements Runnable {
         if (debug) addLog(new LogInfo(new ActionLog(progress + 1, getTask(), action, stackOption != 0)), stackOption);
     }
 
-    public List<LogInfo> getCacheLogList() {
-        synchronized (cacheLogList) {
-            return new ArrayList<>(cacheLogList);
-        }
+    // 继承本次运行的开关，主流程继续后仍以原卡片为父节点。
+    void prepareBranchLog(TaskRunnable parent) {
+        if (!(startAction instanceof InnerStartAction inner)) return;
+        debug = parent.debug;
+        if (!debug || parent.logStack.isEmpty()) return;
+        LogInfo owner = parent.logStack.peek();
+        if (!(owner.getLogObject() instanceof ActionLog action)) return;
+        String tag = inner.getBranchTag();
+        if (tag == null) tag = MainApplication.getInstance().getString(R.string.log_async_branch);
+        branchLog = new LogInfo(new ActionLog(action, tag));
+        LogSaver.getInstance().append(getRoot().task.getId(), branchLog, owner, true);
     }
 
-    // 当前正在写的日志节点（日志栈顶）：并行执行等跨线程动作靠它给子日志定父
-    public LogInfo getCurrentLogInfo() {
-        return logStack.isEmpty() ? null : logStack.peek();
+    // 正常结束、排队取消及提交失败共用收尾逻辑。
+    void finishBranchLog() {
+        if (branchLog != null) LogSaver.getInstance().finish(getRoot().task.getId(), branchLog);
     }
 
     public int getProgress() {

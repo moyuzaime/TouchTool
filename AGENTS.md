@@ -59,7 +59,7 @@
 
 - **NodePicker**：`roots` 用 `NodeInfo.snapshotWindows()` 物化冻结快照（构造时与 50ms 后各抓一次），打开后才移除的控件仍选得到；保存时先用路径字符串 `findNode(NodeInfo.getWindows(), false)` 回绑当前屏幕真实节点，找不到才回退冻结副本。已知隐患：`getChildCount()` 实时而 `getChild(i)` 优先返回缓存，会跳过末尾节点或错位返回兄弟节点；`PinNode.nodeInfo` 是 `transient`，选中结果不参与序列化。
 
-- **并行执行的日志归属**：分支 runnable（`InnerStartAction`）的 `cacheLog` 为 true，日志只在 `onFinish` 里经 `saveLogs()` 落盘；此时主流程可能已经走完并行卡、主 runnable 的 `logStack` 已清空，再调 `runnable.addLog()` 会把分支写成新的根节点（日志窗里分支条目与并行节点同级甚至升到根级）。并行卡必须先取 `runnable.getCurrentLogInfo()` 作容器，分支结束时把分支日志节点挂到它下面并补写一次父节点，容器为空时（未开细节日志）才回退到 `addLog()`。日志树靠「节点出栈时整条重写」落盘，所以父节点的 children 必须在出栈前挂好。
+- **实时详细日志**：根任务启动时按设置重置日志。动作入栈时通过 `LogSave.append` 分配编号，出栈时由 `finish` 原位更新针脚和子节点列表。运行中子节点按编号追加，`livePath()` 包含异步分支已经结束的祖先。分支由 `TaskRunnable.prepareBranchLog` 在提交前挂到父动作，按根任务 id 写入，分支结束或提交失败时由 `finishBranchLog` 收尾。清空日志后根编号会复用，收尾必须按运行中节点的对象身份匹配。
 
 - **清理缓存与分享到的选项数组**：`SettingView` 的清理缓存对话框用 `setMultiChoiceItems`，条目来自 `R.array.cache_dir_name`，与 `AppUtil` 里实际清理的三个缓存目录（log/task/document）一一对应；多选列表的条目与勾选数组长度不一致时，AppCompat 测量列表会按条目下标取勾选状态而越界崩溃（现有代码加了 `Math.min` 防御并记日志，但两边仍需同步），改名字数组必须同步改目录列表。`R.array.share_type` 只有「文字 / 文件」两项，`ShareToAction` 按 index 0/1 分发，多出来的选项会发出没有 type 的 SEND intent。
 

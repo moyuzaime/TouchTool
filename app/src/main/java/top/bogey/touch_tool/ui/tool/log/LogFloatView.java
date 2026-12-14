@@ -17,6 +17,7 @@ import androidx.appcompat.widget.ListPopupWindow;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -45,7 +46,12 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
     private final int minWidth, minHeight;
     private final int maxWidth, maxHeight;
 
-    private Task task;
+    private volatile Task task;
+    private final AtomicBoolean refreshPending = new AtomicBoolean();
+    private final Runnable refresh = () -> {
+        refreshPending.set(false);
+        refreshLogs();
+    };
     private int originWidth = 0, originHeight = 0;
     private int width = 0, height = 0;
 
@@ -89,7 +95,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
             popup.setOnItemClickListener((parent, view, position, id) -> {
                 this.task = validTasks.get(position);
                 binding.title.setText(this.task.getTitle());
-                adapter.setLogSave(LogSaver.getInstance().getLogSave(this.task.getId()));
+                showTaskLogs();
                 popup.dismiss();
             });
             popup.setModal(true);
@@ -101,6 +107,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         binding.closeButton.setOnClickListener(v -> dismiss());
 
         binding.exportButton.setOnClickListener(v -> {
+            adapter.refreshLogs();
             StringBuilder builder = new StringBuilder();
             for (LogInfo log : adapter.getLogs()) {
                 builder.append("[").append(AppUtil.formatDateTime(context, log.getTime(), false, false)).append("] ");
@@ -143,22 +150,18 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
             FloatWindow.updateLayoutParam(tag);
         });
 
+        binding.recyclerView.setItemAnimator(null);
         binding.recyclerView.setAdapter(adapter);
 
         if (task != null) {
             binding.title.setText(task.getTitle());
-            adapter.setLogSave(LogSaver.getInstance().getLogSave(task.getId()));
-            binding.recyclerView.scrollToPosition(adapter.getItemCount() - 1);
+            showTaskLogs();
         }
 
         binding.searchEdit.addTextChangedListener(new TextChangedListener() {
             @Override
             public void afterTextChanged(Editable s) {
-                if (adapter.searchIndex >= 0 && adapter.searchIndex < adapter.getItemCount() - 1) {
-                    int index = adapter.searchIndex;
-                    adapter.searchIndex = -1;
-                    adapter.notifyItemChanged(index);
-                }
+                adapter.clearSelection();
             }
         });
 
@@ -176,7 +179,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         binding.clearButton.setOnClickListener(v -> {
             if (this.task == null) return;
             LogSaver.getInstance().clearLog(this.task.getId());
-            adapter.setLogSave(LogSaver.getInstance().getLogSave(this.task.getId()));
+            showTaskLogs();
         });
     }
 
@@ -185,8 +188,8 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         Editable text = binding.searchEdit.getText();
         if (text != null) s = text.toString();
         int index = adapter.searchLog(s, isNext);
-        if (index > 0) binding.recyclerView.scrollToPosition(index);
-        else binding.recyclerView.scrollToPosition(adapter.getItemCount() - 1);
+        if (index >= 0) binding.recyclerView.scrollToPosition(index);
+        else scrollToEnd();
     }
 
     @Override
@@ -283,23 +286,49 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
                 .setLocation(EAnchor.BOTTOM_CENTER, 0, -size.getHeight() / 4)
                 .setExistEditText(true)
                 .show();
-        LogSaver.getInstance().addListener(this);
     }
 
     @Override
     public void dismiss() {
-        LogSaver.getInstance().removeListener(this);
         FloatWindow.dismiss(tag);
     }
 
     @Override
-    public void onNewLog(LogSave logSave, LogInfo log) {
-        if (task == null) return;
-        post(() -> {
-            if (logSave.getKey().equals(task.getId())) {
-                adapter.addLog(logSave, log);
-                binding.recyclerView.scrollToPosition(adapter.getItemCount() - 1);
-            }
-        });
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        LogSaver.getInstance().addListener(this);
+        refreshLogs();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        LogSaver.getInstance().removeListener(this);
+        removeCallbacks(refresh);
+        refreshPending.set(false);
+        super.onDetachedFromWindow();
+    }
+
+    // 合并短时间内的写入，分支线程不直接操作列表。
+    @Override
+    public void onLogsChanged(LogSave save) {
+        Task current = task;
+        if (current == null || !save.getKey().equals(current.getId())) return;
+        if (refreshPending.compareAndSet(false, true)) postDelayed(refresh, 80);
+    }
+
+    private void showTaskLogs() {
+        adapter.setLogSave(LogSaver.getInstance().getLogSave(task.getId()));
+        scrollToEnd();
+    }
+
+    // 已经上翻或正在检查针脚时保留阅读位置。
+    private void refreshLogs() {
+        boolean follow = !adapter.hasSelection() && !binding.recyclerView.canScrollVertically(1);
+        adapter.refreshLogs();
+        if (follow) scrollToEnd();
+    }
+
+    private void scrollToEnd() {
+        if (adapter.getItemCount() > 0) binding.recyclerView.scrollToPosition(adapter.getItemCount() - 1);
     }
 }

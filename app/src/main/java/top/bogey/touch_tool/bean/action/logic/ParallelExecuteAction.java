@@ -19,8 +19,6 @@ import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.parent.DynamicPinsAction;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
-import top.bogey.touch_tool.bean.other.log.ActionLog;
-import top.bogey.touch_tool.bean.other.log.LogInfo;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
@@ -28,14 +26,12 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
-import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.ITaskListener;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.thread.BranchMonitor;
-import top.bogey.touch_tool.utils.tree.ITreeNodeData;
 
 public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsAction {
     private final static Pin morePin = new Pin(new PinExecute(), R.string.pin_execute, true);
@@ -85,17 +81,15 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
         AtomicBoolean completed = new AtomicBoolean(false);
 
         Task currTask = runnable.getTask();
-        if (runnable.isDebug()) currTask.addFlag(Task.FLAG_DEBUG);
-        // 并行节点自己的日志：分支日志统一挂到它下面，分支晚于主流程结束也不会脱层
-        LogInfo container = runnable.getCurrentLogInfo();
-
         // 超时从提交起算，提交本身花的时间（线程池满时会排队）单独记下来，便于判断「超时被排队吃掉」
         long startTime = SystemClock.uptimeMillis();
 
+        int branchIndex = 0;
         for (Pin dynamicPin : validPins) {
+            String name = MainApplication.getInstance().getString(R.string.log_branch_number, ++branchIndex);
             // 先记运行态再 runTask：分支可能瞬间就跑完，晚记会把「已结束」又加回来
             BranchMonitor.addRunning(getId());
-            TaskRunnable taskRunnable = service == null ? null : service.runTask(currTask, new InnerStartAction(dynamicPin), new ITaskListener() {
+            TaskRunnable taskRunnable = service == null ? null : service.runTask(currTask, new InnerStartAction(dynamicPin, name), new ITaskListener() {
                 @Override
                 public void onExecute(TaskRunnable run, Action action, int progress) {
                     if (runnable.isCurrentInterrupt()) run.stop();
@@ -104,34 +98,11 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
                 @Override
                 public void onFinish(TaskRunnable run) {
                     BranchMonitor.removeRunning(getId());
-                    try {
-                        List<LogInfo> logList = run.getCacheLogList();
-                        List<String> logs = saveLogs(runnable, logList);
-                        LogInfo logInfo = new LogInfo(new ActionLog(runnable.getProgress() + 1, currTask, ParallelExecuteAction.this, true));
-                        logInfo.setChildren(logs);
-                        // 分支结束时主流程可能已经走完、日志栈已清空，这时再走 runnable.addLog()
-                        // 会把分支写成新的根节点；直接挂到并行的日志节点下，父子关系才稳定
-                        if (container == null) {
-                            runnable.addLog(logInfo, 0);
-                        } else {
-                            synchronized (container) {
-                                container.addChild(logInfo);
-                                String taskId = runnable.getStartTask().getId();
-                                LogSaver.getInstance().addLog(taskId, logInfo, false);
-                                // 并行节点可能已落盘，补写一次把新挂的分支带上
-                                LogSaver.getInstance().addLog(taskId, container, false);
-                            }
-                        }
-                    } catch (Throwable e) {
-                        // 日志挂载失败不能让计数停住，否则并行卡要等满超时
-                        AppLog.e("并行执行", "分支日志挂载失败", e);
-                    } finally {
-                        doneCount.incrementAndGet();
-                        latch.countDown();
-                        // 达成完成数：停掉还在跑的分支，主流程可以继续了
-                        if (doneCount.get() >= need && completed.compareAndSet(false, true)) {
-                            stopBranches(runnableList);
-                        }
+                    doneCount.incrementAndGet();
+                    latch.countDown();
+                    // 达成完成数后停止其余分支，日志由分支运行独立收尾。
+                    if (doneCount.get() >= need && completed.compareAndSet(false, true)) {
+                        stopBranches(runnableList);
                     }
                 }
             }, runnable);
@@ -210,21 +181,6 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
             count++;
         }
         return count;
-    }
-
-    private List<String> saveLogs(TaskRunnable runnable, List<LogInfo> logList) {
-        List<String> logs = new ArrayList<>();
-        for (LogInfo logInfo : logList) {
-            logs.add(logInfo.getUid());
-            LogSaver.getInstance().addLog(runnable.getStartTask().getId(), logInfo, false);
-            List<LogInfo> children = new ArrayList<>();
-            for (ITreeNodeData child : logInfo.getChildrenData()) {
-                LogInfo childLogInfo = (LogInfo) child;
-                children.add(childLogInfo);
-            }
-            saveLogs(runnable, children);
-        }
-        return logs;
     }
 
     @Override

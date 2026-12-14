@@ -13,20 +13,18 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.tree.ILazyTreeNodeData;
-import top.bogey.touch_tool.utils.tree.ITreeNodeData;
 
 public class LogInfo implements ILazyTreeNodeData {
     private String uid;
     private final long time;
     private final Log log;
-    // 分支线程挂子节点、主线程出栈重写父节点会同时读写，用写时复制列表：读到的总是完整快照
-    private final List<String> children = new CopyOnWriteArrayList<>();
-    private final transient List<LogInfo> childrenLog = new CopyOnWriteArrayList<>();
+    // 子节点按插入顺序记录，运行期间由所属 LogSave 串行读写。
+    private final List<String> children = new ArrayList<>();
+    private transient LogInfo parent;
 
     public LogInfo(Log log) {
         uid = UUID.randomUUID().toString();
@@ -71,29 +69,29 @@ public class LogInfo implements ILazyTreeNodeData {
         return log;
     }
 
+    // 只保留子节点编号，避免长循环把每次的针脚值和图片都留在内存。
+    public void attachTo(LogInfo parent) {
+        this.parent = parent;
+        parent.children.add(uid);
+    }
+
+    public LogInfo getParent() {
+        return parent;
+    }
+
+    // 运行中的节点按增量读取，结束时随整条日志持久化。
+    public List<String> childrenFrom(int offset) {
+        return new ArrayList<>(children.subList(Math.min(offset, children.size()), children.size()));
+    }
+
     public void setChildren(List<String> children) {
         this.children.clear();
         this.children.addAll(children);
     }
 
-    public void addChild(String child) {
-        children.add(child);
-    }
-
     @Override
     public List<Object> getChildrenFlags() {
         return new ArrayList<>(children);
-    }
-
-    // 两个列表一起改，保证顺序一致；调用方（并行卡）另外用 synchronized(容器) 把落盘也串起来
-    public synchronized void addChild(LogInfo child) {
-        childrenLog.add(child);
-        addChild(child.getUid());
-    }
-
-    @Override
-    public List<ITreeNodeData> getChildrenData() {
-        return new ArrayList<>(childrenLog);
     }
 
     public static class LogInfoDeserialize implements JsonDeserializer<LogInfo> {

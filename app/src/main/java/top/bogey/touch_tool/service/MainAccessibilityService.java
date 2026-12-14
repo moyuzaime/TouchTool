@@ -84,8 +84,6 @@ import top.bogey.touch_tool.utils.gamepad.GamepadInputManager;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.action.start.CronTriggerAction;
-import top.bogey.touch_tool.bean.other.log.LogInfo;
-import top.bogey.touch_tool.bean.other.log.NormalLog;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
@@ -554,7 +552,6 @@ public class MainAccessibilityService extends AccessibilityService {
         }
 
         TaskRunnable runnable = new TaskRunnable(task, startAction, sensorInfo, gamepadEvent);
-        // 若当前任务有分支日志收集器（并行/异步分支），把本 runnable 的缓存日志也登记进去
         if (listener != null) runnable.addListener(listener);
 
         if (parent != null) {
@@ -612,6 +609,7 @@ public class MainAccessibilityService extends AccessibilityService {
 
         listeners.stream().filter(Objects::nonNull).forEach(runnable::addListener);
         Future<?> future;
+        if (parent != null) runnable.prepareBranchLog(parent);
         try {
             future = ThreadUtil.submitTask(runnable);
         } catch (RejectedExecutionException e) {
@@ -619,7 +617,10 @@ public class MainAccessibilityService extends AccessibilityService {
             // 必须立刻从运行列表里移除，否则会被当成运行中的任务
             TaskExecutionRegistry.unregister(runnable.getRunId());
             // 已经占用的分支名额也要还回去，否则这个任务运行会一直少一个名额
-            if (parent != null) BranchLimiter.release(runnable.getRoot());
+            if (parent != null) {
+                runnable.finishBranchLog();
+                BranchLimiter.release(runnable.getRoot());
+            }
             AppLog.e("线程", "runTask: 线程池已满，任务未能提交", e);
             return null;
         }
@@ -846,7 +847,7 @@ public class MainAccessibilityService extends AccessibilityService {
         ScheduleManager.schedule(this, task.getId() + timeStartAction.getId(), getAlarmPendingIntent(task.getId(), timeStartAction.getId()), nextStartTime);
         if (timeStartAction.isShowTimeLog()) {
             String timeTips = getString(R.string.time_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
-            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+            LogSaver.getInstance().addMessage(task.getId(), timeTips);
             AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
         }
     }
@@ -935,7 +936,7 @@ public class MainAccessibilityService extends AccessibilityService {
         scheduleAlarm(task.getId(), countdownStartAction.getId(), nextStartTime);
 
         String timeTips = getString(R.string.countdown_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
-        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        LogSaver.getInstance().addMessage(task.getId(), timeTips);
         AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
     }
 
@@ -1017,7 +1018,7 @@ public class MainAccessibilityService extends AccessibilityService {
             }
         }
         if (location == null) {
-            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(getString(R.string.sunrise_sunset_start_action_no_location))), true);
+            LogSaver.getInstance().addMessage(task.getId(), getString(R.string.sunrise_sunset_start_action_no_location));
             return;
         }
 
@@ -1026,7 +1027,7 @@ public class MainAccessibilityService extends AccessibilityService {
         scheduleAlarm(task.getId(), sunriseSunsetStartAction.getId(), nextStartTime);
 
         String timeTips = getString(R.string.sunrise_sunset_start_action_set_tips, AppUtil.formatDateTime(this, nextStartTime, false, true));
-        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        LogSaver.getInstance().addMessage(task.getId(), timeTips);
         AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
     }
 
@@ -1101,7 +1102,7 @@ public class MainAccessibilityService extends AccessibilityService {
 
         TimedTask timedTask = cronTriggerAction.buildTimedTask();
         if (!timedTask.isValid()) {
-            LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(getString(R.string.cron_trigger_action_invalid))), true);
+            LogSaver.getInstance().addMessage(task.getId(), getString(R.string.cron_trigger_action_invalid));
             return;
         }
 
@@ -1120,7 +1121,7 @@ public class MainAccessibilityService extends AccessibilityService {
         scheduleAlarm(task.getId(), cronTriggerAction.getId(), next);
 
         String timeTips = getString(R.string.cron_trigger_action_set_tips, AppUtil.formatDateTime(this, next, false, true));
-        LogSaver.getInstance().addLog(task.getId(), new LogInfo(new NormalLog(timeTips)), true);
+        LogSaver.getInstance().addMessage(task.getId(), timeTips);
         AppLog.add(AppLog.CATEGORY_ALARM, task.getTitle(), timeTips);
     }
 
