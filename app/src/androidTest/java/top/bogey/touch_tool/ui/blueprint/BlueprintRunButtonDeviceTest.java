@@ -9,9 +9,12 @@ import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.view.View;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.google.android.material.button.MaterialButton;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,6 +37,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskExecutionRegistry;
 import top.bogey.touch_tool.ui.MainActivity;
+import top.bogey.touch_tool.utils.DisplayUtil;
 
 @RunWith(AndroidJUnit4.class)
 public class BlueprintRunButtonDeviceTest {
@@ -62,6 +66,14 @@ public class BlueprintRunButtonDeviceTest {
                 CardLayoutView layout = app.getActivity().findViewById(R.id.cardLayout);
                 return layout != null && layout.isLoaded() && task.equals(layout.getTask());
             });
+            if (InstrumentationRegistry.getArguments().containsKey("captureRunButton")) {
+                captureBar(automation, R.id.topRow, "blueprint-topbar");
+                captureBar(automation, R.id.baseToolBar, "blueprint-base-bar");
+                CardLayoutView layout = app.getActivity().findViewById(R.id.cardLayout);
+                instrumentation.runOnMainSync(() -> layout.addSelectedCard(task.getActions().get(0)));
+                captureBar(automation, R.id.floatingToolBar, "blueprint-selection-bar");
+                instrumentation.runOnMainSync(layout::cleanSelectedCards);
+            }
             instrumentation.runOnMainSync(() -> {
                 assertButton(R.string.blueprint_run_task);
                 clickRun();
@@ -77,15 +89,7 @@ public class BlueprintRunButtonDeviceTest {
             });
             await("外部启动", () -> shows(R.string.stop_task_action));
             if (InstrumentationRegistry.getArguments().containsKey("captureRunButton")) {
-                // 等待入场动画完成后再截图。
-                SystemClock.sleep(600);
-                instrumentation.waitForIdleSync();
-                Bitmap screen = automation.takeScreenshot();
-                try (FileOutputStream out = new FileOutputStream(new File(app.getCacheDir(), "blueprint-stop.png"))) {
-                    assertTrue(screen.compress(Bitmap.CompressFormat.PNG, 100, out));
-                } finally {
-                    screen.recycle();
-                }
+                captureBar(automation, R.id.topRow, "blueprint-stop");
             }
             instrumentation.runOnMainSync(() -> {
                 BlueprintView blueprint = (BlueprintView) MainActivity.getCurrentFragment();
@@ -115,6 +119,28 @@ public class BlueprintRunButtonDeviceTest {
             await("退出蓝图", () -> app.getActivity().findViewById(R.id.cardLayout) == null);
             saver.removeTask(task.getId());
             saver.removeTask(other.getId());
+        }
+    }
+
+    // 等工具栏切换动画结束，仅截取工具栏和周围的阴影。
+    private void captureBar(UiAutomation automation, int id, String name) throws Exception {
+        SystemClock.sleep(600);
+        instrumentation.waitForIdleSync();
+        View bar = app.getActivity().findViewById(id);
+        assertTrue(bar.isShown());
+        int[] pos = new int[2];
+        bar.getLocationOnScreen(pos);
+        Bitmap screen = automation.takeScreenshot();
+        int pad = (int) DisplayUtil.dp2px(bar.getContext(), 10);
+        int x = Math.max(0, pos[0] - pad);
+        int y = Math.max(0, pos[1] - pad);
+        Bitmap clip = Bitmap.createBitmap(screen, x, y, Math.min(screen.getWidth(), pos[0] + bar.getWidth() + pad) - x,
+                Math.min(screen.getHeight(), pos[1] + bar.getHeight() + pad) - y);
+        try (FileOutputStream out = new FileOutputStream(new File(app.getCacheDir(), name + ".png"))) {
+            assertTrue(clip.compress(Bitmap.CompressFormat.PNG, 100, out));
+        } finally {
+            clip.recycle();
+            screen.recycle();
         }
     }
 
@@ -148,6 +174,10 @@ public class BlueprintRunButtonDeviceTest {
     // 检查点击或切换任务后的即时状态。
     private void assertButton(int label) {
         assertTrue(app.getString(label), shows(label));
+        MaterialButton button = app.getActivity().findViewById(R.id.runButton);
+        int attr = label == R.string.stop_task_action ? androidx.appcompat.R.attr.colorError
+                : androidx.appcompat.R.attr.colorPrimary;
+        assertEquals(DisplayUtil.getAttrColor(button.getContext(), attr), button.getIconTint().getDefaultColor());
     }
 
     // 在主线程读取按钮和页面状态。

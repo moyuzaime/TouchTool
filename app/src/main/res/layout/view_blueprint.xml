@@ -34,7 +34,7 @@
             android:gravity="top"
             android:orientation="horizontal">
 
-        <com.google.android.material.card.MaterialCardView
+        <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
             android:id="@+id/backBox"
             style="@style/Theme.TouchTool.FloatingControlBar"
             android:layout_width="wrap_content"
@@ -48,7 +48,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/backButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_arrow_back" />
 
                 <com.google.android.material.textview.MaterialTextView
@@ -60,11 +60,11 @@
                     android:maxLines="1"
                     android:maxWidth="96dp"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textColor="?attr/colorPrimary" />
 
             </LinearLayout>
 
-        </com.google.android.material.card.MaterialCardView>
+        </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
         <LinearLayout
             android:id="@+id/searchColumn"
@@ -78,7 +78,7 @@
 
         </LinearLayout>
 
-        <com.google.android.material.card.MaterialCardView
+        <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
             android:id="@+id/saveBox"
             style="@style/Theme.TouchTool.FloatingControlBar"
             android:layout_width="wrap_content"
@@ -105,52 +105,46 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/undoButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     android:contentDescription="@string/blueprint_undo"
                     app:icon="@drawable/icon_undo" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/redoButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     android:contentDescription="@string/blueprint_redo"
                     app:icon="@drawable/icon_redo" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/searchButton"
-                    style="?attr/iconButton"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
-                    app:icon="@drawable/icon_search"
-                    app:iconTint="@color/button_container_check" />
+                    style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
+                    app:icon="@drawable/icon_search" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/runButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     android:contentDescription="@string/blueprint_run_task"
                     app:icon="@drawable/icon_play_arrow" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/saveButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_save" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/auxButton"
-                    style="?attr/iconButton"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
+                    style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
                     android:contentDescription="@string/blueprint_edit_tools"
-                    app:icon="@drawable/icon_zoom_in_map"
-                    app:iconTint="@color/button_container_check" />
+                    app:icon="@drawable/icon_zoom_in_map" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/moreButton"
-                    style="?attr/iconButton"
+                    style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_more_horiz" />
 
             </com.google.android.material.button.MaterialButtonGroup>
 
-        </com.google.android.material.card.MaterialCardView>
+        </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
         </LinearLayout>
 
@@ -180,7 +174,7 @@
 
     </FrameLayout>
 
-    <com.google.android.material.card.MaterialCardView
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
         android:id="@+id/zoomSliderBox"
         style="@style/Theme.TouchTool.FloatingControlBar"
         android:layout_width="?attr/iconButtonSize"
@@ -198,7 +192,7 @@
             android:layout_height="match_parent"
             android:padding="?attr/defaultOffset" />
 
-    </com.google.android.material.card.MaterialCardView>
+    </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
     <FrameLayout
         android:id="@+id/cachedPinBar"
@@ -209,7 +203,7 @@
         android:clipChildren="false"
         android:visibility="gone">
 
-        <com.google.android.material.card.MaterialCardView
+        <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
             style="@style/Theme.TouchTool.FloatingControlBar"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -226,7 +220,7 @@
 
     </FrameLayout>
 
-    <com.google.android.material.card.MaterialCardView
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
         android:id="@+id/baseToolBar"
         style="@style/Theme.TouchTool.FloatingControlBar"
         android:layout_width="wrap_content"
@@ -242,31 +236,30 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/editButton"
-                style="?attr/defaultIconButton"
+                style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:backgroundTint="@color/fill_button_background_check"
-                android:checkable="true"
-                app:icon="@drawable/icon_visibility"
-                app:iconTint="@color/button_container_check" />
+                app:icon="@drawable/icon_visibility" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/addButton"
                 style="?attr/defaultIconButtonFilled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:backgroundTint="?attr/colorPrimary"
+                app:iconTint="?attr/colorOnPrimary"
                 app:icon="@drawable/icon_add" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sortButton"
-                style="?attr/defaultIconButton"
+                style="@style/Theme.TouchTool.BlueprintBarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 app:icon="@drawable/icon_refresh" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/pasteButton"
-                style="?attr/defaultIconButton"
+                style="@style/Theme.TouchTool.BlueprintBarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
@@ -274,7 +267,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/savedGroupBarButton"
-                style="?attr/defaultIconButton"
+                style="@style/Theme.TouchTool.BlueprintBarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/blueprint_saved_group_list"
@@ -282,7 +275,7 @@
                 app:icon="@drawable/icon_note_stack" />
         </com.google.android.material.button.MaterialButtonGroup>
 
-    </com.google.android.material.card.MaterialCardView>
+    </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
     <ViewStub
         android:id="@+id/selectionToolbarStub"

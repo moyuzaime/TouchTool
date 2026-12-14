@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.util.TypedValue;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
 
@@ -19,6 +20,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 
 import org.junit.Test;
@@ -28,6 +31,10 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.databinding.ViewBlueprintBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintOverflowBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintSearchBinding;
+import top.bogey.touch_tool.databinding.ViewBlueprintSelectionToolbarBinding;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -66,6 +73,7 @@ public class BlueprintThemeDeviceTest {
         assertTrue(context.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, value, true));
         int primary = value.data;
         assertEquals(primary, DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary));
+        checkToolbars(context, primary);
         Task task = new Task();
         DelayAction action = new DelayAction();
         task.addAction(action);
@@ -87,6 +95,50 @@ public class BlueprintThemeDeviceTest {
         assertEquals(surface, card.getCardBackgroundColor().getDefaultColor());
         assertEquals(stroke, card.getStrokeColor());
         return surface;
+    }
+
+    // 检查常驻工具栏、首次选卡才加载的工具栏和窄屏第二行。
+    private static void checkToolbars(Context context, int primary) {
+        LayoutInflater inflater = LayoutInflater.from(context);
+        var view = ViewBlueprintBinding.inflate(inflater);
+        var selection = ViewBlueprintSelectionToolbarBinding.bind(view.selectionToolbarStub.inflate());
+        var overflow = ViewBlueprintOverflowBinding.bind(view.overflowStub.inflate());
+        var search = ViewBlueprintSearchBinding.inflate(inflater, view.searchColumn, true);
+        int surface = BlueprintCardColors.resolve(context).surface();
+        int onPrimary = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
+        for (var bar : new MaterialCardView[]{
+                view.backBox, view.saveBox, view.baseToolBar, selection.getRoot(), search.searchBox}) {
+            assertEquals(surface, bar.getCardBackgroundColor().getDefaultColor());
+        }
+        assertReadable(primary, surface);
+        assertEquals(primary, view.title.getCurrentTextColor());
+        for (var button : new MaterialButton[]{view.backButton, view.undoButton, view.redoButton, view.searchButton,
+                view.runButton, view.saveButton, view.auxButton, view.moreButton, view.editButton, view.sortButton,
+                view.pasteButton, view.savedGroupBarButton, selection.savedGroupButton, selection.exchangeButton,
+                selection.lockButton, selection.copyButton, selection.deleteButton, overflow.overflowUndoButton,
+                overflow.overflowRedoButton, overflow.overflowAuxButton, search.preButton, search.nextButton}) {
+            assertEquals(context.getResources().getResourceEntryName(button.getId()), primary, iconColor(button));
+        }
+        view.redoButton.setEnabled(false);
+        assertEquals(ColorUtils.setAlphaComponent(primary, Math.round(255 * 0.38f)), iconColor(view.redoButton));
+        assertEquals(primary, view.addButton.getBackgroundTintList().getDefaultColor());
+        assertEquals(onPrimary, iconColor(view.addButton));
+        for (var toggle : new MaterialButton[]{view.searchButton, view.auxButton, view.editButton,
+                selection.lockButton, overflow.overflowAuxButton}) {
+            toggle.setChecked(true);
+            assertEquals(onPrimary, iconColor(toggle));
+            assertEquals(primary, toggle.getBackgroundTintList().getColorForState(toggle.getDrawableState(), 0));
+            toggle.setChecked(false);
+            assertEquals(primary, iconColor(toggle));
+        }
+        selection.deleteButton.setChecked(true);
+        assertEquals(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnError),
+                iconColor(selection.deleteButton));
+    }
+
+    // 读取按钮当前状态实际使用的图标色。
+    private static int iconColor(MaterialButton button) {
+        return button.getIconTint().getColorForState(button.getDrawableState(), 0);
     }
 
     // 标题在普通和选中底色上均应保持可读。

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/floatingToolBar"
     style="@style/Theme.TouchTool.FloatingControlBar"
@@ -17,34 +17,30 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/savedGroupButton"
-            style="?attr/defaultIconButton"
+            style="@style/Theme.TouchTool.BlueprintBarButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:contentDescription="@string/blueprint_saved_group_list"
             android:visibility="gone"
-            app:icon="@drawable/icon_radio_button_unchecked"
-            app:iconTint="@color/button_container_check" />
+            app:icon="@drawable/icon_radio_button_unchecked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/exchangeButton"
-            style="?attr/defaultIconButton"
+            style="@style/Theme.TouchTool.BlueprintBarButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:icon="@drawable/icon_swap_horiz" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/lockButton"
-            style="?attr/defaultIconButton"
+            style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:backgroundTint="@color/fill_button_background_check"
-            android:checkable="true"
-            app:icon="@drawable/icon_lock"
-            app:iconTint="@color/button_container_check" />
+            app:icon="@drawable/icon_lock" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
-            style="?attr/defaultIconButton"
+            style="@style/Theme.TouchTool.BlueprintBarButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:icon="@drawable/icon_content_copy" />
@@ -54,11 +50,11 @@
             style="?attr/defaultIconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:backgroundTint="@color/fill_button_background_error_check"
+            app:backgroundTint="@color/fill_button_background_error_check"
             android:checkable="true"
             app:icon="@drawable/icon_delete"
-            app:iconTint="@color/button_container_check" />
+            app:iconTint="@color/blueprint_bar_delete_icon" />
 
     </com.google.android.material.button.MaterialButtonGroup>
 
-</com.google.android.material.card.MaterialCardView>
+</top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>

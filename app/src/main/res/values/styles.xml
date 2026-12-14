@@ -60,6 +60,16 @@
         <item name="cardElevation">2dp</item>
     </style>
 
+    <!-- 蓝图工具栏的普通、禁用和选中图标统一使用主色系。 -->
+    <style name="Theme.TouchTool.BlueprintBarButton" parent="Theme.TouchTool.IconButton">
+        <item name="iconTint">@color/blueprint_bar_icon</item>
+    </style>
+
+    <style name="Theme.TouchTool.BlueprintBarButton.Toggle">
+        <item name="android:checkable">true</item>
+        <item name="backgroundTint">@color/fill_button_background_check</item>
+    </style>
+
     <!-- 设置页分组标题：Expressive 强调字阶 + 主色，替代原来的 12sp 普通正文 -->
     <style name="Theme.TouchTool.SectionHeader">
         <item name="android:textAppearance">@style/TextAppearance.Material3.TitleSmall.Emphasized</item>
