@@ -44,19 +44,16 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.node.ScrollContainerAction;
 import top.bogey.touch_tool.bean.action.point.GestureAction;
 import top.bogey.touch_tool.bean.action.point.MultiTouchGestureAction;
-import top.bogey.touch_tool.bean.action.point.ReplayUiAction;
 import top.bogey.touch_tool.bean.action.point.TouchAction;
 import top.bogey.touch_tool.bean.action.point.TouchPointAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
-import top.bogey.touch_tool.bean.other.UiStep;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
@@ -571,14 +568,6 @@ public class DisplayContractTest {
             resetTouchProbe(service, displayId, start, session);
             titled(hold.getPins(), R.string.touch_point_action_type).getValue(PinSingleSelect.class).setIndex(1);
             hold.execute(runnable, hold.getInPin());
-            assertProbeColor(session, Color.WHITE);
-
-            resetTouchProbe(service, displayId, start, session);
-            ReplayUiAction replay = new ReplayUiAction();
-            Rect main = DisplayUtil.getScreenArea(MainApplication.getInstance());
-            titled(replay.getPins(), R.string.replay_ui_action_steps).getValue(PinString.class)
-                    .setValue(UiStep.serialize(List.of(new UiStep(main.centerX(), main.centerY(), 10))));
-            replay.execute(runnable, replay.getInPin());
             assertProbeColor(session, Color.WHITE);
 
             resetTouchProbe(service, displayId, start, session);

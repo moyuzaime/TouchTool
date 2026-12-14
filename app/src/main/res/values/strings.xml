@@ -1055,17 +1055,7 @@
     <string name="llm_config_provider_custom">自定义</string>
     <string name="llm_config_ollama_hint">本地模型可填任意占位值，如 ollama</string>
 
-    <!-- UI 序列录制回放 -->
-    <string name="replay_ui_action">UI 序列回放</string>
-    <string name="replay_ui_action_desc">按录制的点击序列（坐标 + 间隔）逐步回放；文本定位回放后续版本再做</string>
-    <string name="replay_ui_action_steps">点击序列</string>
-    <string name="replay_ui_action_fail">回放失败：%1$s</string>
-    <string name="replay_ui_record_start">开始录制</string>
-    <string name="replay_ui_record_stop">停止</string>
-    <string name="replay_ui_record_finish">完成</string>
-    <string name="replay_ui_steps_count">%1$d 步</string>
     <string name="pin_string_variable">变量</string>
-    <string name="pin_string_record">点击序列</string>
 
     <!-- 任务小部件 -->
     <string name="task_widget">任务小部件</string>

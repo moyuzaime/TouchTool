@@ -389,6 +389,15 @@
       ]
     },
     {
+      "source": "gesture-picker.png",
+      "out": "gesture-picker.png",
+      "crop": [0, 710, 1440, 1220],
+      "boxes": [
+        {"n": 1, "x": 22, "y": 1037, "w": 292, "h": 137},
+        {"n": 2, "x": 336, "y": 244, "w": 1074, "h": 300}
+      ]
+    },
+    {
       "source": "blueprint-range-lock.png",
       "out": "blueprint-range-lock.png",
       "crop": [266, 1415, 1090, 314],

@@ -114,7 +114,6 @@ public class PinInfo {
     private final static PinInfo ALL_TASK_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.ALL_TASK_ID, PinTaskString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string_task, PinWidgetString.class, false, false);
     private final static PinInfo VARIABLE_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.VARIABLE_ID, PinVariableString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string_variable, PinWidgetString.class, false, false);
     private final static PinInfo ALL_VARIABLE_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.ALL_VARIABLE_ID, PinVariableString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string_variable, PinWidgetString.class, false, false);
-    private final static PinInfo UI_RECORD_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.UI_RECORD, PinString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string_record, PinWidgetString.class, false, false);
     private final static PinInfo SELECT_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.SINGLE_SELECT, PinSingleSelect.class, NormalPinSlotView.class, R.color.SelectPinColor, 0, R.string.pin_string_select, PinWidgetSelect.class, true, true);
 
     private final static PinInfo INTEGER_INFO = new PinInfo(PinType.NUMBER, PinSubType.INTEGER, PinInteger.class, NormalPinSlotView.class, R.color.IntegerPinColor, 0, R.string.pin_number_integer, PinWidgetNumber.class, false, true);
@@ -186,7 +185,6 @@ public class PinInfo {
                     case SINGLE_SELECT -> info = SELECT_STRING_INFO;
                     case VARIABLE_ID -> info = VARIABLE_STRING_INFO;
                     case ALL_VARIABLE_ID -> info = ALL_VARIABLE_STRING_INFO;
-                    case UI_RECORD -> info = UI_RECORD_STRING_INFO;
                 }
             }
             case NUMBER -> {

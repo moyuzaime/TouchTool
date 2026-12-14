@@ -15,9 +15,17 @@ public class ActionManager implements IActionManager {
     private final transient Map<String, Action> actionMap = new HashMap<>();
 
     public void filterNullAction() {
-        actions.removeIf(Objects::isNull);
+        boolean removed = actions.removeIf(Objects::isNull);
         actionMap.clear();
         actions.forEach(a -> actionMap.put(a.getId(), a));
+        // 旧任务跳过无法加载的动作时，清除指向缺失动作的连线，保留其余执行顺序。
+        if (removed) {
+            for (Action action : actions) {
+                for (var pin : action.getPins()) {
+                    pin.getLinks().values().removeIf(id -> !actionMap.containsKey(id));
+                }
+            }
+        }
     }
 
     public void newCopy() {

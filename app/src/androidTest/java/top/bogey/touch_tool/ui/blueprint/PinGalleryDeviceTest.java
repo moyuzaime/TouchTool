@@ -174,7 +174,6 @@ public class PinGalleryDeviceTest {
         sample("单行文本", new PinSingleLineString("任务名称"));
         sample("控件身份", new PinNodePathString());
         sample("正则路径", new PinNodePathTextString(".*Button"));
-        sample("点击序列", new PinString(PinSubType.UI_RECORD));
         PinSingleSelect single = new PinSingleSelect(List.of("文本", "身份"));
         single.setIndex(0);
         sample("方式", single);
@@ -231,7 +230,7 @@ public class PinGalleryDeviceTest {
     // 执行分支使用下方针脚，普通参数使用左侧针脚。
     private void sample(String title, PinBase value) {
         Pin pin = switch (value.getSubType()) {
-            case TASK_ID, ALL_TASK_ID, VARIABLE_ID, ALL_VARIABLE_ID, URL, SHORTCUT, UI_RECORD -> new NotLinkAblePin(value);
+            case TASK_ID, ALL_TASK_ID, VARIABLE_ID, ALL_VARIABLE_ID, URL, SHORTCUT -> new NotLinkAblePin(value);
             default -> new Pin(value, value instanceof PinExecute);
         };
         pin.setTitle(title);

@@ -45,7 +45,7 @@
   <ul class="groups">
 <li><a href="#group-1">开始（27）</a></li>
 <li><a href="#group-2">逻辑与通用（23）</a></li>
-<li><a href="#group-3">点击（8）</a></li>
+<li><a href="#group-3">点击（7）</a></li>
 <li><a href="#group-4">应用（11）</a></li>
 <li><a href="#group-5">系统（43）</a></li>
 <li><a href="#group-6">数值（12）</a></li>
@@ -60,7 +60,7 @@
 </ul>
   <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
 <p><strong>先试一个能看到结果的任务</strong>　在同一张蓝图里添加<a href="#card-MANUAL_START">手动执行</a>和<a href="#card-SEND_TOAST">弹出提示</a>。把前者底部的「执行」拖到后者顶部的「执行」，在「内容」填入「运行成功」。保存后从手动执行悬浮窗点这个任务，屏幕上会出现提示。</p>
-<p><strong>查找卡片</strong>　下方 14 个章节覆盖 242 个不同动作。点章节名，再点卡名。也可用页面查找搜索中文卡名或 <code>ActionType</code>。跨章节的同一张卡共用一份说明，每章只统计正文收录的卡片。</p>
+<p><strong>查找卡片</strong>　下方 14 个章节覆盖 241 个不同动作。点章节名，再点卡名。也可用页面查找搜索中文卡名或 <code>ActionType</code>。跨章节的同一张卡共用一份说明，每章只统计正文收录的卡片。</p>
 <p><strong>读懂针脚</strong>　执行线决定下一步，数据线把上游结果交给下游。找不到参数时，先点眼睛切到全展开，再核对「方式」或「显示类型」。参见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/针脚类型说明.md" target="_blank" rel="noopener noreferrer">针脚类型与渲染图</a>和<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#pins" target="_blank" rel="noopener noreferrer">蓝图操作图解</a>。</p>
 <p><strong>选择运行屏幕</strong>　在任务菜单中选「运行屏幕」，默认跟随设置。虚拟屏依赖 Root 或 Shizuku，首次建屏失败时可能回退主屏。运行点击或输入任务前，先核对目标屏幕。详见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/虚拟屏使用说明.md" target="_blank" rel="noopener noreferrer">虚拟屏使用说明</a>。</p>
 <p><strong>按场景选卡</strong>　下列组合按用途排列，连线时请区分执行针脚与数据针脚。点击渲染图可查看原图。</p>
@@ -1227,7 +1227,8 @@ return String(n + 1);</code></pre>
 </ul>
 <h2 id="group-3" style="margin-top:2.5rem;">点击</h2>
 <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
-<p><strong>本章速查</strong>　<a href="#card-TOUCH">执行手势</a> · <a href="#card-TOUCH_POINT">点击位置</a> · <a href="#card-NODE_TOUCH">点击控件</a> · <a href="#card-TOUCH_IMAGE">点击图片</a> · <a href="#card-TOUCH_COLOR">点击颜色</a> · <a href="#card-GESTURE">手势滑动</a> · <a href="#card-MULTI_TOUCH_GESTURE">双指手势</a> · <a href="#card-REPLAY_UI">UI 序列回放</a> · <a href="#index">返回目录</a></p>
+<p><strong>本章速查</strong>　<a href="#card-TOUCH">执行手势</a> · <a href="#card-TOUCH_POINT">点击位置</a> · <a href="#card-NODE_TOUCH">点击控件</a> · <a href="#card-TOUCH_IMAGE">点击图片</a> · <a href="#card-TOUCH_COLOR">点击颜色</a> · <a href="#card-GESTURE">手势滑动</a> · <a href="#card-MULTI_TOUCH_GESTURE">双指手势</a> · <a href="#index">返回目录</a></p>
+<p><strong>虚拟屏手势回退</strong>　点击、长按、执行手势和滑动优先逐帧发送。首次按下明确失败时，10 秒以内的单指单笔轨迹尝试按屏无障碍手势。无障碍未接单时，点击、长按和近似直线滑动可用 <code>input -d</code>。备用通道按总时长回放，不保留每段的停顿。多指、分笔或已开始的手势不会重新发送。</p>
 </blockquote>
 <h3 id="card-TOUCH" style="margin-top:2rem;">执行手势（<code>ActionType.TOUCH</code>）</h3>
 <ul>
@@ -1350,7 +1351,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按录制路径执行单指或多指滑动，支持时长倍率、随机偏移；轨迹显示受本卡针脚控制，开启时无视全局开关强制显示。
 </li>
-<li><strong>虚拟屏</strong>：使用目标屏坐标执行完整滑动，轨迹提示仅在主屏任务中显示。
+<li><strong>虚拟屏</strong>：使用目标屏坐标执行滑动，轨迹提示仅在主屏任务中显示。首次按下失败时按本章的虚拟屏手势规则回退，任务日志显示实际通道和失败阶段。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/GESTURE.png"><img src="../../cards/GESTURE.png" loading="lazy" alt="手势滑动卡片" width="228" /></a>
 </li>
@@ -1396,26 +1397,6 @@ return String(n + 1);</code></pre>
 <li><strong>示例</strong>：两指分别放在图片中心两侧，捏合放大 30%，时长 300 毫秒，实现图片放大。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/point/MultiTouchGestureAction.java" target="_blank" rel="noopener noreferrer">MultiTouchGestureAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-3">返回本章</a> · <a href="#index">目录</a>
-</li>
-</ul>
-<h3 id="card-REPLAY_UI" style="margin-top:2rem;">UI 序列回放（<code>ActionType.REPLAY_UI</code>）</h3>
-<ul>
-<li><strong>用途</strong>：按录制的点击序列（坐标 + 距上一步间隔，JSON 文本）逐步回放：每步先等待间隔再点击该坐标；文本定位回放后续版本再做。
-</li>
-<li><strong>虚拟屏</strong>：按主屏与目标屏的宽高比例换算点击坐标，再把事件发送到任务当前虚拟屏。
-</li>
-<li><strong>渲染图</strong>　<a href="../../cards/REPLAY_UI.png"><img src="../../cards/REPLAY_UI.png" loading="lazy" alt="UI 序列回放卡片" width="252" /></a>
-</li>
-<li><strong>针脚</strong>：
-<ul>
-<li>执行（输入，执行）：上一张卡执行完成后经连线进入本卡。</li>
-<li>执行（输出，执行）：回放完成（或回放失败）后从此针脚继续下一张卡。</li>
-<li>点击序列（输入，文本，不可连接）：录制好的点击步骤序列，格式为 <code>[{"x":..,"y":..,"delay":..}]</code>，可在卡片上录制/编辑。</li>
-</ul>
-</li>
-<li><strong>示例</strong>：录制一遍签到流程的点击序列并保存，之后每天由定时任务回放自动完成签到。
-</li>
-<li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/point/ReplayUiAction.java" target="_blank" rel="noopener noreferrer">ReplayUiAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-3">返回本章</a> · <a href="#index">目录</a>
 </li>
 </ul>
 <h2 id="group-4" style="margin-top:2.5rem;">应用</h2>

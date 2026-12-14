@@ -252,7 +252,6 @@ public enum ActionType {
 
     GESTURE,
     MULTI_TOUCH_GESTURE,
-    REPLAY_UI,
 
     // 数组
     LIST_MAKE,

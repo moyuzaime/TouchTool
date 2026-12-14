@@ -90,8 +90,7 @@ public class ActionMap {
 
             case GESTURE -> list.addAll(Arrays.asList(
                     ActionType.GESTURE,
-                    ActionType.MULTI_TOUCH_GESTURE,
-                    ActionType.REPLAY_UI
+                    ActionType.MULTI_TOUCH_GESTURE
             ));
 
             case APP -> list.addAll(Arrays.asList(
