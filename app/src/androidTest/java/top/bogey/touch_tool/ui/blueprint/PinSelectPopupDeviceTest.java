@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.blueprint;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -10,6 +11,7 @@ import android.graphics.Bitmap;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
@@ -38,12 +40,14 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.node.GetNodeInfoAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.selecter.multi_select.MultiSelectPopup;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 @RunWith(AndroidJUnit4.class)
@@ -102,13 +106,23 @@ public class PinSelectPopupDeviceTest {
                 assertEquals(primary, pick.getIconTint().getDefaultColor());
                 pick.performClick();
             });
+            View menu = popup(R.id.selectionBox).getRootView();
+            int width = menu.getWidth();
+            int height = menu.getHeight();
             step(() -> {
                 RecyclerView list = popup(R.id.selectionBox);
+                assertTrue(width <= DisplayUtil.dp2px(activity, 224));
+                assertEquals(5, list.getChildCount());
+                assertTrue(list.getChildAt(4).getBottom() <= list.getHeight());
+                assertFalse(list.canScrollVertically(1));
+                assertFalse(popup(R.id.clearButton).isShown());
                 list.getChildAt(0).performClick();
             });
             capture(automation, R.id.selectionBox, "pin-select-multiple");
             step(() -> {
                 RecyclerView list = popup(R.id.selectionBox);
+                assertEquals(height, menu.getHeight());
+                assertTrue(popup(R.id.clearButton).isShown());
                 MaterialCardView row = (MaterialCardView) list.getChildAt(0);
                 assertTrue(row.isChecked());
                 assertEquals(primary, row.getCardBackgroundColor().getColorForState(row.getDrawableState(), 0));
@@ -118,10 +132,42 @@ public class PinSelectPopupDeviceTest {
             });
             step(() -> {
                 RecyclerView list = popup(R.id.selectionBox);
+                assertEquals(width, menu.getWidth());
+                assertTrue(menu.getHeight() < height);
                 assertEquals(primary, ((TextView) list.getChildAt(0).findViewById(R.id.title)).getCurrentTextColor());
                 popup(R.id.clearButton).performClick();
                 assertEquals(0, values.size());
             });
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            ins.waitForIdleSync();
+
+            // 显示类型也可在同一个浮层连续勾选。
+            PinMultiSelect types = pin(new GetNodeInfoAction(), R.string.get_node_info_action_show_types).getValue();
+            step(() -> MultiSelectPopup.show(activity, types, spinner, () -> {}));
+            step(() -> {
+                RecyclerView list = popup(R.id.selectionBox);
+                list.getChildAt(0).performClick();
+                list.getChildAt(1).performClick();
+                assertEquals(2, types.size());
+            });
+            capture(automation, R.id.selectionBox, "pin-multiselect");
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            ins.waitForIdleSync();
+
+            // 给临时卡片补一个超长选项，验证宽度上限和第六行滚动。
+            values.addSelectObject(new PinMultiSelect.MultiSelectObject("用于测试多选浮层宽度上限的超长选项名称", "", 999));
+            step(() -> MultiSelectPopup.show(activity, values, spinner, () -> {}));
+            step(() -> {
+                RecyclerView list = popup(R.id.selectionBox);
+                assertTrue(list.getRootView().getWidth() <= DisplayUtil.dp2px(activity, 224));
+                assertTrue(list.canScrollVertically(1));
+                list.scrollToPosition(5);
+            });
+            step(() -> {
+                RecyclerView list = popup(R.id.selectionBox);
+                assertNotNull(list.findViewHolderForAdapterPosition(5));
+            });
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         } finally {
             ins.runOnMainSync(() -> {
                 if (host.getParent() instanceof ViewGroup parent) parent.removeView(host);

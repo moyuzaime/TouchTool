@@ -14,20 +14,18 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import java.util.List;
 
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownBinding;
+import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownItemBinding;
 import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetMultiSelectDropdownAdapter;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
-// 贴着针脚弹出的多选浮层（图二样式）：搜索 + 勾选列表，勾选立即回写；
-// 普通多选和「多选下拉」共用，不再走居中大弹窗。
+// 普通多选和「多选下拉」共用的针脚浮层，勾选立即回写。
 public final class MultiSelectPopup {
-    private static final int POPUP_WIDTH_DP = 240;
-    private static final int POPUP_MAX_HEIGHT_DP = 400;
-    private static final int POPUP_ITEM_HEIGHT_DP = 48;
+    private static final int MIN_WIDTH_DP = 164;
+    private static final int MAX_WIDTH_DP = 224;
     private static final int POPUP_MAX_ROWS = 5;
 
     private final Context context;
@@ -39,6 +37,7 @@ public final class MultiSelectPopup {
     private PopupPinMultiSelectDropdownBinding binding;
     private PinWidgetMultiSelectDropdownAdapter adapter;
     private int popupWidth;
+    private int rowHeight;
 
     private MultiSelectPopup(Context context, PinMultiSelect pinBase, View anchor,
                              Runnable onChanged, Runnable onDismiss) {
@@ -60,10 +59,8 @@ public final class MultiSelectPopup {
     }
 
     private void show() {
-        popupWidth = Math.min(
-                (int) DisplayUtil.dp2px(context, POPUP_WIDTH_DP),
-                context.getResources().getDisplayMetrics().widthPixels - (int) DisplayUtil.dp2px(context, 32));
         binding = PopupPinMultiSelectDropdownBinding.inflate(LayoutInflater.from(context));
+        measureOptions();
         BlueprintCardColors colors = BlueprintCardColors.resolve(context);
         binding.getRoot().setCardBackgroundColor(colors.surface());
         binding.getRoot().setStrokeColor(colors.stroke());
@@ -99,6 +96,25 @@ public final class MultiSelectPopup {
         popup.showAsDropDown(anchor, 0, (int) DisplayUtil.dp2px(context, 4));
     }
 
+    // 打开时按最长选项测一次宽度和整行高度，搜索期间保持宽度不变。
+    private void measureOptions() {
+        var row = PopupPinMultiSelectDropdownItemBinding.inflate(LayoutInflater.from(context), binding.selectionBox, false);
+        float longest = 0;
+        for (var option : pinBase.getSelectObjects()) {
+            longest = Math.max(longest, row.title.getPaint().measureText(option.title()));
+        }
+        int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        row.getRoot().measure(unspecified, unspecified);
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) row.getRoot().getLayoutParams();
+        rowHeight = row.getRoot().getMeasuredHeight() + margins.topMargin + margins.bottomMargin;
+        int contentWidth = row.getRoot().getMeasuredWidth() + (int) Math.ceil(longest)
+                + binding.content.getPaddingLeft() + binding.content.getPaddingRight();
+        int available = context.getResources().getDisplayMetrics().widthPixels - (int) DisplayUtil.dp2px(context, 32);
+        int width = Math.clamp(contentWidth, (int) DisplayUtil.dp2px(context, MIN_WIDTH_DP),
+                (int) DisplayUtil.dp2px(context, MAX_WIDTH_DP));
+        popupWidth = Math.min(width, Math.max(1, available));
+    }
+
     private void onSelectionChanged() {
         if (adapter == null) return;
         List<PinMultiSelect.MultiSelectObject> selected = adapter.getSelectedObjects();
@@ -124,8 +140,7 @@ public final class MultiSelectPopup {
         boolean empty = count == 0;
         binding.emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
         binding.selectionBox.setVisibility(empty ? View.GONE : View.VISIBLE);
-        int listHeight = Math.min(count, POPUP_MAX_ROWS)
-                * (int) DisplayUtil.dp2px(context, POPUP_ITEM_HEIGHT_DP);
+        int listHeight = Math.min(count, POPUP_MAX_ROWS) * rowHeight;
         ViewGroup.LayoutParams params = binding.selectionBox.getLayoutParams();
         if (params.height != listHeight) {
             params.height = listHeight;
@@ -140,8 +155,7 @@ public final class MultiSelectPopup {
         View root = binding.getRoot();
         root.measure(View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int height = Math.min(root.getMeasuredHeight(),
-                (int) DisplayUtil.dp2px(context, POPUP_MAX_HEIGHT_DP));
+        int height = root.getMeasuredHeight();
         if (popup.isShowing()) {
             popup.update(popupWidth, height);
         } else {

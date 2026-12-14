@@ -4,44 +4,75 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:strokeWidth="1dp"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="6dp">
+    app:cardCornerRadius="12dp"
+    app:cardElevation="0dp">
 
     <LinearLayout
+        android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="?attr/defaultPadding">
+        android:padding="6dp">
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/searchBox"
-            style="?attr/textInputOutlinedStyle"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/multi_select_search"
-            android:textColorHint="?attr/colorPrimary"
-            app:boxStrokeColor="@color/blueprint_select_outline"
-            app:endIconMode="clear_text"
-            app:endIconTint="?attr/colorPrimary"
-            app:hintTextColor="?attr/colorPrimary"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large"
-            app:startIconTint="?attr/colorPrimary"
-            app:startIconDrawable="@drawable/icon_search">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/searchEdit"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/searchBox"
+                style="?attr/textInputOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:boxStrokeColor="@color/blueprint_select_outline"
+                app:endIconMinSize="28dp"
+                app:endIconMode="clear_text"
+                app:endIconTint="?attr/colorPrimary"
+                app:hintEnabled="false"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium"
+                app:startIconDrawable="@drawable/icon_search"
+                app:startIconMinSize="28dp"
+                app:startIconTint="?attr/colorPrimary">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/searchEdit"
+                    android:layout_width="match_parent"
+                    android:layout_height="?attr/iconButtonSize"
+                    android:hint="@string/multi_select_search"
+                    android:minHeight="0dp"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="0dp"
+                    android:singleLine="true"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    android:textColor="?attr/colorPrimary"
+                    android:textColorHint="?attr/colorPrimary" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clearButton"
+                style="@style/Widget.Material3Expressive.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="?attr/iconButtonSize"
+                android:layout_marginStart="?attr/defaultOffset"
+                android:minWidth="40dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="0dp"
+                android:singleLine="true"
+                android:text="@string/multi_select_clear"
+                android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                 android:textColor="?attr/colorPrimary"
-                android:singleLine="true" />
+                android:visibility="gone" />
 
-        </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/selectionBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="?attr/defaultOffset"
+            android:layout_marginTop="4dp"
             android:overScrollMode="ifContentScrolls"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
@@ -53,16 +84,6 @@
             android:text="@string/multi_select_empty"
             android:textColor="?attr/colorPrimary"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-            android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/clearButton"
-            style="@style/Widget.Material3Expressive.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:text="@string/multi_select_clear"
-            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
             android:visibility="gone" />
 
     </LinearLayout>

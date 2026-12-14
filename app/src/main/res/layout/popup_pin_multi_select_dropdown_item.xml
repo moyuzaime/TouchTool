@@ -6,6 +6,7 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="?attr/defaultOffset"
     android:checkable="true"
+    app:cardCornerRadius="9dp"
     app:checkedIcon="@null"
     app:cardBackgroundColor="@color/blueprint_select_row">
 
@@ -14,14 +15,16 @@
         android:layout_height="wrap_content"
         android:duplicateParentState="true"
         android:gravity="center_vertical"
-        android:minHeight="?attr/iconButtonSize"
-        android:paddingStart="?attr/defaultPadding"
+        android:minHeight="34dp"
+        android:paddingStart="4dp"
         android:paddingEnd="?attr/defaultPadding">
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/check"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
             android:clickable="false"
             android:focusable="false"
             android:importantForAccessibility="no"
@@ -32,12 +35,13 @@
             android:id="@+id/title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:duplicateParentState="true"
             android:ellipsize="end"
             android:singleLine="true"
             android:textColor="@color/button_container_check"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
     </LinearLayout>
 
