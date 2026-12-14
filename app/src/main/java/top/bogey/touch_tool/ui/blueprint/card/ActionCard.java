@@ -523,8 +523,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             int width = CardMeasureCache.getWidth(cached);
             int height = CardMeasureCache.getHeight(cached);
             if (action != null) CardMeasureCache.putForAction(action.getId(), width, height);
+            // 坐标变长时，TextView 需要按已缓存的卡宽重新选择能放下整行的字号。
             if (getMeasuredWidth() == width && getMeasuredHeight() == height
-                    && getWidth() == width && getHeight() == height) {
+                    && getWidth() == width && getHeight() == height
+                    && (posView == null || !posView.isLayoutRequested())) {
                 setMeasuredDimension(width, height);
                 return;
             }

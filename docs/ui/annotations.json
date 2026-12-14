@@ -388,6 +388,15 @@
       "boxes": []
     },
     {
+      "source": "blueprint-position.png",
+      "out": "blueprint-position.png",
+      "crop": [180, 1090, 1080, 680],
+      "boxes": [
+        {"n": 1, "x": 759, "y": 396, "w": 264, "h": 115},
+        {"n": 2, "x": 657, "y": 531, "w": 316, "h": 73}
+      ]
+    },
+    {
       "source": "blueprint-theme-dark.png",
       "out": "blueprint-theme-dark.png",
       "crop": [410, 885, 1030, 550],

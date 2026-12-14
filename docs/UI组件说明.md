@@ -192,6 +192,11 @@
 
 1. 最小值和最大值之间的锁按钮用于切换固定值与范围。锁定时白色锁图标居中显示在填充背景上，解锁后开锁图标保持在同一位置。
 
+[<img src="ui/images/blueprint-position.png" alt="反转条件卡片的结果针脚和右下角坐标" width="540">](ui/images/blueprint-position.png)
+
+1. 「结果」是输出针脚，从右侧圆点拖出连线。
+2. 右下角单独一行显示卡片左上角的蓝图网格坐标，图中为 `-1234,5678`。数字较长时字号自动缩小。有底部执行针脚时，坐标显示在执行针脚上方。
+
 [<img src="ui/images/blueprint-theme-dark.png" alt="应用强制深色时的蓝图卡片与连线" width="720">](ui/images/blueprint-theme-dark.png)
 
 1. 深色卡片使用低层表面色，标题、针脚、值控件、坐标和普通图标读取同一个界面主题。

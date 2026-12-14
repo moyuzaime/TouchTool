@@ -59,9 +59,20 @@
         <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
-    <!-- 坐标用紧凑字阶和次级前景色，保留底角位置。 -->
+    <!-- 坐标独占数据针脚下方一行，留出圆角，长坐标在卡宽内缩小字号。 -->
     <style name="Theme.TouchTool.BlueprintPosition" parent="">
-        <item name="android:singleLine">true</item>
+        <item name="android:gravity">end|center_vertical</item>
+        <item name="android:textDirection">ltr</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <!-- 初测时坐标不撑宽卡片，定宽复测由 match_parent 使用实际卡宽。 -->
+        <item name="android:maxWidth">120dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">6dp</item>
+        <item name="autoSizeMaxTextSize">11sp</item>
+        <item name="autoSizeStepGranularity">0.5sp</item>
         <item name="android:textAppearance">@style/TextAppearance.Material3.LabelSmall</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
