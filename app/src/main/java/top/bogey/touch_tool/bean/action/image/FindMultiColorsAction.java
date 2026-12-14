@@ -77,7 +77,8 @@ public class FindMultiColorsAction extends ExecuteAction {
         PinBoolean all = getPinValue(runnable, allPin);
         int limit = all.getValue() ? 50 : 1;
 
-        List<Rect> results = DisplayUtil.matchMultiColors(bitmap, pattern.colors(), pattern.offsets(), threshold.intValue(), area.getValue(), limit);
+        Rect region = sourcePin.isLinked() ? area.getValue() : area.getRegionOrNull();
+        List<Rect> results = DisplayUtil.matchMultiColors(bitmap, pattern.colors(), pattern.offsets(), threshold.intValue(), region, limit);
         if (results == null || results.isEmpty()) {
             executeNext(runnable, elsePin);
             return;

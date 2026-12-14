@@ -585,7 +585,7 @@ public class TaskRunnable implements Runnable {
             session.addConsumer(consumer);
             try {
                 if (isCurrentInterrupt()) return null;
-                DisplaySession.FrameSnapshot frame = session.awaitFrame(1000);
+                DisplaySession.FrameSnapshot frame = session.awaitTaskFrame(1000);
                 if (frame != null && getDisplaySession() != session) {
                     frame.bitmap().recycle();
                     return null;

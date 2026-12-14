@@ -82,12 +82,18 @@ public class PinArea extends PinScaleAble<Rect> {
 
     @Override
     public Rect getValue() {
+        Rect region = getRegionOrNull();
+        return region == null ? getScreenArea() : region;
+    }
+
+    // 默认全屏交给取图方按实际帧尺寸解析，避免竖屏主屏的宽度裁掉横屏右侧。
+    public Rect getRegionOrNull() {
         Rect area = super.getValue();
         float scale = getScale();
         if (scale != 1) {
             area = new Rect((int) (area.left * scale), (int) (area.top * scale), (int) (area.right * scale), (int) (area.bottom * scale));
         }
-        if (isFullScreen(area)) return getScreenArea();
+        if (isFullScreen(area)) return null;
         return new Rect(area);
     }
 

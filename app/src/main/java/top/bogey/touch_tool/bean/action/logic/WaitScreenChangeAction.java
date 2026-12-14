@@ -46,7 +46,7 @@ public class WaitScreenChangeAction extends ExecuteAction {
         int type = typeValue.getIndex();
         int timeoutSeconds = Math.max(1, Math.min(120, timeoutValue.intValue()));
         int threshold = Math.max(1, Math.min(FrameMath.GRID_COLUMNS * FrameMath.GRID_ROWS, thresholdValue.intValue()));
-        Rect roi = roiValue == null ? null : roiValue.getValue();
+        Rect roi = roiValue == null ? null : roiValue.getRegionOrNull();
         long end = SystemClock.uptimeMillis() + timeoutSeconds * 1000L;
 
         Object token = new Object();

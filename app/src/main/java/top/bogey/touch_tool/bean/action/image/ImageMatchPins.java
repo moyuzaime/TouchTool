@@ -27,7 +27,6 @@ import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ImageMatchUtil;
 import top.bogey.touch_tool.utils.ImageMatcher;
 import top.bogey.touch_tool.utils.MatchResult;
@@ -224,8 +223,7 @@ public final class ImageMatchPins {
             }
         }
         PinArea value = read(task, region);
-        Rect area = value.getValue();
-        if (area.equals(DisplayUtil.getScreenArea(MainApplication.getInstance()))) area = null;
+        Rect area = value.getRegionOrNull();
         return new ImageMatcher.Options(Math.max(0, Math.min(100, number(task, similarity))),
                 sample, factors, levels, feature, edge, verify, smart,
                 all ? Math.max(1, Math.min(100, number(task, limit))) : 1, area);

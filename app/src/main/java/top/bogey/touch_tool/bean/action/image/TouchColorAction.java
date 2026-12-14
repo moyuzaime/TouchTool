@@ -63,7 +63,7 @@ public class TouchColorAction extends ExecuteAction {
         PinNumber<?> similarity = getPinValue(runnable, similarityPin);
         PinArea area = getPinValue(runnable, areaPin);
 
-        List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), area.getValue(), similarity.intValue());
+        List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), area.getRegionOrNull(), similarity.intValue());
         if (rectList != null && !rectList.isEmpty()) {
             List<Rect> validList = new ArrayList<>();
             int minArea = template.getValue().getMinArea();

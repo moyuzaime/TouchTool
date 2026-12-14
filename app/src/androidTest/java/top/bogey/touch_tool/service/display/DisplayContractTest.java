@@ -41,6 +41,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.image.GetImageAction;
+import top.bogey.touch_tool.bean.action.image.TouchImageAction;
 import top.bogey.touch_tool.bean.action.node.ScrollContainerAction;
 import top.bogey.touch_tool.bean.action.point.GestureAction;
 import top.bogey.touch_tool.bean.action.point.MultiTouchGestureAction;
@@ -51,6 +54,8 @@ import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
@@ -468,6 +473,109 @@ public class DisplayContractTest {
 
     @Test
     public void taskGestureCardsSendFullTouchSequencesToVirtualDisplay() throws Throwable {
+        runVirtualTask(DisplayProfile.custom(640, 480, 200), DisplayContractTest::assertGestureCards);
+    }
+
+    // 不依赖特权通道，逐像素验证逆旋转、宽高对调和截图所有权。
+    @Test
+    public void taskFramePreservesPixelsAtEveryRotation() {
+        Bitmap raw = Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888);
+        int[] pixels = {Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW, Color.CYAN, Color.WHITE};
+        raw.setPixels(pixels, 0, 2, 0, 0, 2, 3);
+        int[][] order = {{0, 1, 2, 3, 4, 5}, {1, 3, 5, 0, 2, 4},
+                {5, 4, 3, 2, 1, 0}, {4, 2, 0, 5, 3, 1}};
+        for (int rotation = 0; rotation < 4; rotation++) {
+            Bitmap copy = DisplaySession.copyFrame(raw, rotation);
+            int width = rotation % 2 == 0 ? 2 : 3;
+            assertEquals(width, copy.getWidth());
+            assertEquals(6 / width, copy.getHeight());
+            for (int i = 0; i < pixels.length; i++) {
+                assertEquals(pixels[order[rotation][i]], copy.getPixel(i % width, i / width));
+            }
+            copy.recycle();
+            assertFalse(raw.isRecycled());
+        }
+        raw.recycle();
+    }
+
+    // 在同一块竖屏缓冲上切换两个横屏方向，再回到竖屏。
+    @Test
+    public void landscapeTaskFindsAndClicksRightEdgeImage() throws Throwable {
+        Assume.assumeTrue(DisplayRotation.isSupported(android.os.Build.VERSION.SDK_INT));
+        System.loadLibrary("native");
+        runVirtualTask(DisplayProfile.custom(1080, 2400, 420), (runnable, service) -> {
+            int id = runnable.requireDisplay();
+            assertTrue(id > 0);
+            Object token = new Object();
+            DisplaySession session = runnable.addFrameConsumer(token);
+            assertNotNull(session);
+            String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+            String start = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName() + " --ez imageProbe true";
+            Bitmap template = DisplayTestActivity.imageTarget();
+            try {
+                for (int rotation : new int[]{1, 3, 0}) {
+                    assertTrue(session.applyRotationLock(rotation));
+                    resetTouchProbe(service, id, start, session);
+                    awaitTaskRotation(runnable, rotation);
+                    if (rotation == 0) break;
+                    Rect region = new Rect(2027, 364, 2155, 503);
+                    GetImageAction capture = new GetImageAction();
+                    capture.execute(runnable, capture.getInPin());
+                    Bitmap full = titled(capture.getPins(), R.string.pin_image).getValue(PinImage.class).getImage();
+                    assertEquals(2400, full.getWidth());
+                    assertEquals(1080, full.getHeight());
+                    full.recycle();
+                    FindImageAction find = new FindImageAction();
+                    titled(find.getPins(), R.string.find_image_action_template).getValue(PinImage.class).setImage(template);
+                    titled(find.getPins(), R.string.vision_area).getValue(PinArea.class).setValue(region);
+                    assertTrue("右侧区域找图 rotation=" + rotation, find.find(runnable));
+                    assertTrue(region.contains(titled(find.getPins(), R.string.pin_area).getValue(PinArea.class).getValue()));
+                    TouchImageAction touch = new TouchImageAction();
+                    touch.getTemplatePin().getValue(PinImage.class).setImage(template);
+                    titled(touch.getPins(), R.string.vision_area).getValue(PinArea.class).setValue(region);
+                    touch.execute(runnable, touch.getInPin());
+                    assertProbeColor(session, Color.GREEN);
+                }
+            } finally {
+                template.recycle();
+                session.removeConsumer(token);
+            }
+        });
+    }
+
+    // 等旋转后的有效帧，同时验证任务截图与原始预览帧的尺寸互不影响。
+    private static void awaitTaskRotation(TaskRunnable runnable, int rotation) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            DisplaySession.FrameSnapshot frame = runnable.tryGetScreenFrame();
+            if (frame == null) continue;
+            Bitmap image = frame.bitmap();
+            try {
+                if (frame.info().rotation() != rotation) continue;
+                assertEquals(rotation == 0 ? 1080 : 2400, image.getWidth());
+                assertEquals(rotation == 0 ? 2400 : 1080, image.getHeight());
+                if (rotation == 0 || image.getPixel(2070, 414) == Color.BLUE) {
+                    DisplaySession.FrameSnapshot raw = runnable.getPreviewFrame();
+                    assertNotNull(raw);
+                    assertEquals(1080, raw.bitmap().getWidth());
+                    assertEquals(2400, raw.bitmap().getHeight());
+                    raw.bitmap().recycle();
+                    return;
+                }
+            } finally {
+                image.recycle();
+                SystemClock.sleep(80);
+            }
+        } while (SystemClock.uptimeMillis() < deadline);
+        fail("等待转正后的测试画面超时 rotation=" + rotation);
+    }
+
+    private interface VirtualCheck {
+        void run(TaskRunnable runnable, IDisplayService service) throws Exception;
+    }
+
+    // 手势与找图共用真实任务线程，结束后检查控制租约已归还。
+    private static void runVirtualTask(DisplayProfile profile, VirtualCheck check) throws Throwable {
         Assume.assumeTrue(DisplayCapability.isAvailable());
         IDisplayService service = DisplayCapability.displayService();
         AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -476,7 +584,7 @@ public class DisplayContractTest {
             public void execute(TaskRunnable runnable, StartAction startAction, BooleanResultCallback callback) {
                 try {
                     // 使用真实任务线程和屏幕路由，并运行同一套卡片执行入口。
-                    assertGestureCards(runnable, service);
+                    check.run(runnable, service);
                 } catch (Throwable error) {
                     failure.set(error);
                 }
@@ -484,7 +592,7 @@ public class DisplayContractTest {
         };
         task.setDisplayMode(Task.DISPLAY_MODE_VIRTUAL);
         task.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_DESTROY, 0);
-        task.setDisplayProfile(DisplayProfile.custom(640, 480, 200).toJson());
+        task.setDisplayProfile(profile.toJson());
         TaskRunnable runnable = new TaskRunnable(task, new ManualStartAction());
         runnable.run();
         if (failure.get() != null) throw failure.get();

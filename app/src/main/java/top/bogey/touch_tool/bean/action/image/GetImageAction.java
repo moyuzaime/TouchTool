@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
@@ -25,7 +24,6 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -48,14 +46,15 @@ public class GetImageAction extends ExecuteOrCalculateAction {
     @Override
     protected void doAction(TaskRunnable runnable, Pin pin) {
         PinArea area = getPinValue(runnable, areaPin);
-        Rect areaRect = area.getValue();
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-
+        Rect areaRect = area.getRegionOrNull();
         Bitmap bitmap = runnable.tryGetScreenShot();
-        Bitmap clipBitmap = DisplayUtil.safeClipBitmap(bitmap, areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
+        if (bitmap == null) return;
+        // 整屏直接交付任务截图，部分区域按转正后的坐标裁剪。
+        Bitmap clipBitmap = areaRect == null ? bitmap
+                : DisplayUtil.safeClipBitmap(bitmap, areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
         if (clipBitmap != null) {
             imagePin.getValue(PinImage.class).setImage(clipBitmap);
-            posPin.getValue(PinPoint.class).setValue(areaRect.left, areaRect.top);
+            posPin.getValue(PinPoint.class).setValue(areaRect == null ? 0 : areaRect.left, areaRect == null ? 0 : areaRect.top);
         }
     }
 

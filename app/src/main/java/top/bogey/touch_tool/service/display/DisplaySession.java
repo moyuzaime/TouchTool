@@ -3,6 +3,7 @@ package top.bogey.touch_tool.service.display;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.media.Image;
@@ -675,6 +676,16 @@ public final class DisplaySession {
 
     // 有待处理的较新帧时等待它，屏幕静止时复用已经确认的最后一帧。
     public FrameSnapshot awaitFrame(long timeoutMillis) {
+        return awaitFrame(timeoutMillis, false);
+    }
+
+    // 任务按应用看到的屏幕坐标读图；预览和录制仍消费自然方向的帧，自行处理旋转。
+    public FrameSnapshot awaitTaskFrame(long timeoutMillis) {
+        return awaitFrame(timeoutMillis, true);
+    }
+
+    // 在同一把锁内取帧和方向，直接生成独立副本，避免先复制再旋转两张整屏图。
+    private FrameSnapshot awaitFrame(long timeoutMillis, boolean forTask) {
         long deadline = SystemClock.uptimeMillis() + timeoutMillis;
         synchronized (frameLock) {
             // 截图、取色、找图直接取队列中最新一帧，跳过后台采样间隔。
@@ -684,7 +695,7 @@ public final class DisplaySession {
             }
             while (isUsable()) {
                 if (frameInfo != null && fullFrame != null && (pendingImage == null || timeoutMillis == 0)) {
-                    Bitmap copy = fullFrame.copy(Bitmap.Config.ARGB_8888, false);
+                    Bitmap copy = copyFrame(fullFrame, forTask ? frameInfo.rotation() : 0);
                     return copy == null ? null : new FrameSnapshot(copy, frameInfo);
                 }
                 long remaining = deadline - SystemClock.uptimeMillis();
@@ -698,6 +709,14 @@ public final class DisplaySession {
             }
             return null;
         }
+    }
+
+    // 合成器把逻辑画面旋进固定尺寸的缓冲区，按帧反向转正，不插值以保留取色像素。
+    static Bitmap copyFrame(Bitmap source, int rotation) {
+        if (rotation == 0) return source.copy(Bitmap.Config.ARGB_8888, false);
+        Matrix matrix = new Matrix();
+        matrix.setRotate(-90f * rotation);
+        return Bitmap.createBitmap(source, 0, 0, source.getWidth(), source.getHeight(), matrix, false);
     }
 
     // 接管前先排空旧帧，后续必须拿到迁移后生成且可读取的画面。仅在工作线程调用。
