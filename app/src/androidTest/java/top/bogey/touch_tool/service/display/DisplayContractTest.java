@@ -17,6 +17,7 @@ import android.graphics.Rect;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.Display;
+import android.view.MotionEvent;
 import android.view.View;
 import android.provider.Settings;
 
@@ -66,6 +67,8 @@ import top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView;
 import top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView;
 import top.bogey.touch_tool.ui.setting.DisplaySettingActivity;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.selfcheck.CompatibilityCheck;
+import top.bogey.touch_tool.utils.selfcheck.DisplayTouchProbe;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
@@ -398,6 +401,74 @@ public class DisplayContractTest {
         }
     }
 
+    // 用临时窗口验证主通道和首次按下失败后的备用通道。
+    @Test
+    public void virtualSwipeProbeAndFallback() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        DisplaySessionPool.Leased lease = pool.acquire(DisplayProfile.custom(640, 480, 200),
+                DisplayFlags.PRESET_DEFAULT, DisplayKeepAlivePolicy.destroy());
+        assertNotNull(lease);
+        try {
+            assertTrue(lease.controls && !lease.reused);
+            DisplaySessionPool.Leased mirror = pool.acquire(DisplayProfile.followMain(),
+                    DisplayFlags.PRESET_DEFAULT, DisplayKeepAlivePolicy.destroy());
+            try {
+                assertEquals(CompatibilityCheck.Severity.SKIP, DisplayTouchProbe.run(service, mirror).severity);
+            } finally {
+                pool.release(mirror);
+            }
+            var direct = DisplayTouchProbe.run(service, lease);
+            assertEquals(direct.detail, CompatibilityCheck.Severity.PASS, direct.severity);
+            IDisplayService rejectDown = (IDisplayService) java.lang.reflect.Proxy.newProxyInstance(
+                    IDisplayService.class.getClassLoader(), new Class<?>[]{IDisplayService.class},
+                    (proxy, method, args) -> {
+                        if (method.getName().equals("injectTouchEvent")) {
+                            assertEquals(lease.getDisplayId(), args[0]);
+                            assertEquals(MotionEvent.ACTION_DOWN, ((MotionEvent) args[1]).getAction());
+                            return false;
+                        }
+                        return method.invoke(service, args);
+                    });
+            var fallback = DisplayTouchProbe.run(rejectDown, lease);
+            android.util.Log.i("DisplayContractTest", fallback.detail);
+            assertEquals(fallback.detail, CompatibilityCheck.Severity.WARN, fallback.severity);
+            assertTrue(fallback.detail.contains("ACTION_DOWN"));
+        } finally {
+            pool.release(lease);
+        }
+    }
+
+    // 开始过的手势被拒后只发 CANCEL，通信结果未知时不再重放。
+    @Test
+    public void virtualSwipeNeverReplaysAfterPossibleDelivery() {
+        List<Integer> events = new java.util.ArrayList<>();
+        IDisplayService fake = (IDisplayService) java.lang.reflect.Proxy.newProxyInstance(
+                IDisplayService.class.getClassLoader(), new Class<?>[]{IDisplayService.class},
+                (proxy, method, args) -> {
+                    assertEquals("injectTouchEvent", method.getName());
+                    int action = ((MotionEvent) args[1]).getAction();
+                    events.add(action);
+                    if (events.size() > 3) throw new IllegalStateException();
+                    return action != MotionEvent.ACTION_MOVE;
+                });
+        Rect bounds = new Rect(0, 0, 640, 480);
+        var path = DisplayGesture.swipe(300, 360, 120, 80);
+        var result = DisplayGesture.run(fake, 99, bounds, path, 1, () -> false);
+        assertFalse(result.ok());
+        assertTrue(result.detail().contains("ACTION_MOVE"));
+        assertEquals(1, result.attempts().size());
+        assertEquals(List.of(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL), events);
+        var unknown = DisplayGesture.run(fake, 99, bounds, path, 1, () -> false);
+        assertFalse(unknown.ok());
+        assertTrue(unknown.detail().contains("通信异常"));
+        assertEquals(1, unknown.attempts().size());
+        assertFalse(DisplayGesture.play(fake, 0, bounds, path, 1, () -> false));
+        assertFalse(DisplayGesture.play(fake, 99, bounds, path, 1, () -> true));
+        assertEquals(4, events.size());
+    }
+
     @Test
     public void taskGestureCardsSendFullTouchSequencesToVirtualDisplay() throws Throwable {
         Assume.assumeTrue(DisplayCapability.isAvailable());
@@ -427,7 +498,7 @@ public class DisplayContractTest {
         assertEquals(Display.DEFAULT_DISPLAY, runnable.getDisplayId());
     }
 
-    private static void assertGestureCards(TaskRunnable runnable, IDisplayService service) {
+    private static void assertGestureCards(TaskRunnable runnable, IDisplayService service) throws InterruptedException {
         int displayId = runnable.requireDisplay();
         assertTrue(displayId > 0);
         String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
@@ -459,6 +530,16 @@ public class DisplayContractTest {
             GestureAction swipe = new GestureAction();
             swipe.getPathPin().setValue(new PinTouchPath(DisplayGesture.swipe(280, 360, 120, 250), bounds));
             swipe.execute(runnable, swipe.getInPin());
+            assertProbeColor(session, Color.BLUE);
+
+            // 模拟无障碍未连接，真实按屏命令必须送达接收页。
+            resetTouchProbe(service, displayId, start, session);
+            List<InjectResult> attempts = new java.util.ArrayList<>();
+            var stroke = DisplayGestureFallback.singleStroke(DisplayGesture.swipe(280, 360, 120, 250), bounds, 1);
+            DisplayGestureFallback.run(service, null, displayId, stroke, () -> false, attempts);
+            InjectResult shell = attempts.get(attempts.size() - 1);
+            assertEquals(InjectResult.Channel.SHELL, shell.channel);
+            assertTrue(shell.detail, shell.ok);
             assertProbeColor(session, Color.BLUE);
 
             MultiTouchGestureAction multi = new MultiTouchGestureAction();

@@ -150,7 +150,8 @@ public final class RootDisplayService implements IDisplayService {
             return service.injectTouchEvent(displayId, event);
         } catch (Throwable e) {
             AppLog.e(TAG, "定向触摸注入失败", e);
-            return false;
+            // Binder 可能已送达但未收到回复，禁止把未知结果当成首帧被拒后重放。
+            throw new IllegalStateException(e);
         }
     }
 

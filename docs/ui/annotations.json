@@ -247,6 +247,14 @@
       ]
     },
     {
+      "source": "dialog-selfcheck-touch.png",
+      "out": "dialog-selfcheck-touch.png",
+      "crop": [90, 150, 1260, 2970],
+      "boxes": [
+        {"n": 5, "x": 96, "y": 1725, "w": 1068, "h": 215}
+      ]
+    },
+    {
       "source": "window-app-picker.png",
       "out": "window-app-picker.png",
       "crop": [0, 300, 1373, 2100],

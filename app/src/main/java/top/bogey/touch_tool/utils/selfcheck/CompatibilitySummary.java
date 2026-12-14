@@ -31,9 +31,9 @@ public final class CompatibilitySummary {
             case "hidden_input_manager" -> "定向输入接口";
             case "inject_a11y" -> "无障碍手势";
             case "inject_privileged" -> "特权输入";
-            case "inject_shell" -> "按屏输入命令";
+            case "inject_shell" -> "输入命令检测";
             case "launch_entry" -> "系统设置启动入口";
-            case "display_build" -> "虚拟屏创建与取帧";
+            case "display_build" -> "虚拟屏创建";
             default -> item.name;
         };
     }
@@ -44,7 +44,6 @@ public final class CompatibilitySummary {
             return switch (item.code) {
                 case "hidden_ime_policy" -> "键盘可能弹在主屏，可改用粘贴输入。";
                 case "hidden_user_activity" -> "未检测到按屏保活接口，请检查挂机保活设置。";
-                case "hidden_input_manager" -> "定向输入接口不可用，将改用按屏输入命令。";
                 case "battery_whitelist" -> item.detail.startsWith("未加入")
                         ? "系统可能中断长时间运行的任务。可在「应用设置」中选择「忽略电量限制」。" : item.detail;
                 case "overlay" -> "未授予悬浮窗权限，无法显示预览和悬浮窗。";
@@ -54,11 +53,11 @@ public final class CompatibilitySummary {
         if (item.severity == Severity.PASS) {
             return switch (item.code) {
                 case "launch_entry" -> "已找到系统设置的启动入口";
-                case "inject_shell" -> "系统输入命令可用";
+                case "inject_shell" -> "已读取输入命令帮助";
                 case "clipboard" -> item.detail.contains("受系统限制")
                         ? "可写入，系统限制了读取" : "可写入，已读取到内容";
                 case "inject_privileged" -> item.detail.startsWith("Shizuku")
-                        ? "通过 Shizuku 定向输入" : "通过 Root 按屏输入";
+                        ? "Shizuku 显示服务已连接" : "Root 显示服务已连接";
                 case "display_build" -> item.detail.replace(" displayId=", "，屏幕编号 ")
                         .replaceFirst("，flags=[^，]*", "").replace("，IME ", "。输入法")
                         .replace("，DPI-only resize=", "。单独调整像素密度")

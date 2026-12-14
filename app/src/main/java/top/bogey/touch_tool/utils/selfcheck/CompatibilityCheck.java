@@ -217,17 +217,17 @@ public final class CompatibilityCheck {
             return intent == null ? CheckResult.fail("无法解析 com.android.settings")
                     : CheckResult.pass("com.android.settings 可解析");
         });
-        // B1：三条注入通道分别展示，不再笼统写「可用」
+        // 接口和服务探测不发送触摸。实际滑动由新建屏上的接收窗口确认。
         add(report, "inject_a11y", "注入通道-无障碍手势", () -> {
             MainAccessibilityService service = MainApplication.getInstance().getService();
             if (service == null) return CheckResult.fail("无障碍服务未连接");
-            return CheckResult.pass("可用（按屏手势 API " + (DisplayCapability.isApiSupported() ? "支持" : "降级") + "）");
+            return CheckResult.pass("服务已连接（按屏手势 API " + (DisplayCapability.isApiSupported() ? "支持" : "降级") + "）");
         });
         add(report, "inject_privileged", "注入通道-特权注入", () -> {
             IDisplayService service = DisplayCapability.displayService();
             if (service == null) return CheckResult.skip("无特权通道");
             boolean shizuku = service instanceof top.bogey.touch_tool.service.display.ShizukuDisplayService;
-            return CheckResult.pass(shizuku ? "Shizuku InputManager 定向注入" : "Root 助手 input -d");
+            return CheckResult.pass(shizuku ? "Shizuku 显示服务已连接" : "Root 显示服务已连接");
         });
         add(report, "inject_shell", "注入通道-input -d", () -> {
             IDisplayService service = DisplayCapability.displayService();
@@ -235,7 +235,7 @@ public final class CompatibilityCheck {
             try {
                 var result = service.runCommand("input --help");
                 boolean ok = result != null && result.getResult();
-                return ok ? CheckResult.pass("shell input 可用") : CheckResult.fail("input 命令不可用");
+                return ok ? CheckResult.pass("input --help 执行成功") : CheckResult.fail("input 命令不可用");
             } catch (Throwable e) {
                 return CheckResult.fail("input 探测异常：" + e.getMessage());
             }
@@ -254,9 +254,9 @@ public final class CompatibilityCheck {
                     : CheckResult.warn("不存在（Android 14/17 已移除）：输入法可能弹主屏，卡级降级为 setText/剪贴板");
         });
         add(report, "hidden_input_manager", "隐藏接口 InputManager", () -> {
-            boolean exists = methodExists(ClassForName.inputManager(), "getInstance");
-            return exists ? CheckResult.pass("存在（Shizuku 定向注入可用）")
-                    : CheckResult.warn("不存在：退回 input -d");
+            Class<?> type = ClassForName.inputManager();
+            return methodExists(type, "getInstance") ? CheckResult.pass("可找到 " + type.getSimpleName() + ".getInstance")
+                    : CheckResult.warn("应用进程未找到输入接口，请查看虚拟屏滑动实测");
         });
         add(report, "battery_whitelist", "电池优化白名单", () -> {
             try {
@@ -268,7 +268,10 @@ public final class CompatibilityCheck {
                 return CheckResult.warn("无法检测");
             }
         });
-        add(report, "display_build", "虚拟屏建屏/取帧", CompatibilityCheck::displayProbe);
+        add(report, "display_build", "虚拟屏建屏", () -> displayProbe(report));
+        if (report.items.stream().noneMatch(item -> "display_touch".equals(item.code))) {
+            add(report, "display_touch", "虚拟屏滑动实测", () -> CheckResult.skip("未取得测试屏"));
+        }
         add(report, "clipboard", "剪贴板通道", CompatibilityCheck::clipboardProbe);
 
         report.suggestedFlagsPreset = suggestFlagsPreset(report);
@@ -304,7 +307,7 @@ public final class CompatibilityCheck {
     }
 
     // 建屏探针：池里已有在用的屏就复用它（自检不再另建第二块），没有才建一块、测完释放
-    private static CheckResult displayProbe() {
+    private static CheckResult displayProbe(Report report) {
         IDisplayService service = DisplayCapability.displayService();
         if (service == null) return CheckResult.skip("无显示通道");
         DisplaySessionPool pool = DisplaySessionPool.getInstance();
@@ -323,6 +326,8 @@ public final class CompatibilityCheck {
                 case 0 -> "无策略";
                 default -> "不可用（系统移除）";
             };
+            DisplaySessionPool.Leased probeLease = leased;
+            add(report, "display_touch", "虚拟屏滑动实测", () -> DisplayTouchProbe.run(service, probeLease));
             // TC-A1-02：只改 DPI（尺寸不变）也必须真正下发 resizeDisplay。
             // 复用任务正在用的屏时跳过，避免自检改掉任务的尺寸。
             boolean dpiOnly = false;
@@ -418,7 +423,11 @@ public final class CompatibilityCheck {
     private static final class ClassForName {
         static Class<?> inputManager() {
             try {
-                return Class.forName("android.hardware.input.InputManager");
+                try {
+                    return Class.forName("android.hardware.input.InputManagerGlobal");
+                } catch (ClassNotFoundException e) {
+                    return Class.forName("android.hardware.input.InputManager");
+                }
             } catch (Throwable e) {
                 return null;
             }

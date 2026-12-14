@@ -10,7 +10,7 @@ public enum DisplayFailureReason {
     REFUSE_SECONDARY_DISPLAY(4, "拒绝副屏", "该应用拒绝在副屏渲染，建议改为主屏 + 无障碍"),
     MAIN_IN_USE(5, "主屏占用", "请切走主屏上的目标应用后再试"),
     SYSTEM_RECYCLED(6, "会话失效", "运行中的虚拟屏已失效，请重新运行任务"),
-    INJECT_FAILED(7, "注入失败", "三条注入通道都失败，检查特权通道与无障碍服务"),
+    INJECT_FAILED(7, "注入失败", "请检查目标虚拟屏和输入通道"),
     FREEFORM_TAKEOVER_FAILED(8, "小窗收进失败", "当前通道不支持移动任务，任务保持暂停"),
     DISPLAY_BUSY(9, "虚拟屏忙", "另一任务或悬浮窗正在控制虚拟屏"),
     BLACK_FRAME(10, "持续黑帧", "请核对目标应用、锁屏状态和虚拟屏预览");

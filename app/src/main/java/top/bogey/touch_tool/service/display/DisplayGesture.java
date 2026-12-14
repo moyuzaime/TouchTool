@@ -1,5 +1,7 @@
 package top.bogey.touch_tool.service.display;
 
+import static top.bogey.touch_tool.service.display.InjectResult.Channel.PRIVILEGED;
+
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.Display;
@@ -13,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 
+import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath.PathPart;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath.PathPoint;
 
@@ -27,6 +30,24 @@ public final class DisplayGesture {
     private final BooleanSupplier cancelled;
     private final List<Finger> fingers = new ArrayList<>();
     private long downTime;
+    private boolean started;
+    private String failure = "轨迹没有触摸点";
+    private boolean rejectedDown;
+
+    // 记录实际尝试过的通道，任务日志和自检使用同一份结果。
+    public record Result(List<InjectResult> attempts) {
+        public boolean ok() {
+            return attempts.get(attempts.size() - 1).ok;
+        }
+
+        public String detail() {
+            List<String> messages = new ArrayList<>();
+            for (InjectResult attempt : attempts) {
+                messages.add(attempt.channel == InjectResult.Channel.NONE ? attempt.detail : attempt.describe());
+            }
+            return String.join("，", messages);
+        }
+    }
 
     private DisplayGesture(IDisplayService service, int displayId, Rect bounds, BooleanSupplier cancelled) {
         this.service = service;
@@ -47,15 +68,22 @@ public final class DisplayGesture {
 
     public static boolean play(IDisplayService service, int displayId, Rect bounds, List<PathPart> parts,
                                float speed, BooleanSupplier cancelled) {
-        if (service == null || displayId <= Display.DEFAULT_DISPLAY || bounds.isEmpty() || parts.isEmpty()) {
-            return false;
-        }
+        return run(service, displayId, bounds, parts, speed, cancelled).ok();
+    }
+
+    // 整笔手势和回退共用一把锁。只有首次按下明确失败才允许换通道。
+    public static Result run(IDisplayService service, int displayId, Rect bounds, List<PathPart> parts,
+                             float speed, BooleanSupplier cancelled) {
+        if (service == null) return skipped("特权服务未连接");
+        if (displayId <= Display.DEFAULT_DISPLAY || bounds.isEmpty()) return skipped("目标虚拟屏已失效");
+        if (parts.isEmpty()) return skipped("手势轨迹为空");
         DisplayGesture playback = new DisplayGesture(service, displayId, bounds, cancelled);
         try {
             while (!cancelled.getAsBoolean()) {
                 if (!TOUCH_LOCK.tryLock(50, TimeUnit.MILLISECONDS)) continue;
                 try {
-                    return playback.play(parts, Float.isFinite(speed) && speed > 0 ? speed : 1f);
+                    if (cancelled.getAsBoolean()) break;
+                    return playback.attempt(parts, Float.isFinite(speed) && speed > 0 ? speed : 1f);
                 } finally {
                     try {
                         if (!playback.fingers.isEmpty()) playback.send(MotionEvent.ACTION_CANCEL);
@@ -67,11 +95,36 @@ public final class DisplayGesture {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return false;
+        return skipped("手势已取消或目标屏已切换");
+    }
+
+    // 预检失败不计入任意输入通道。
+    private static Result skipped(String reason) {
+        return new Result(List.of(InjectResult.none(reason)));
+    }
+
+    // 记录失败所在的触摸阶段，已投递过的轨迹不重放。
+    private Result attempt(List<PathPart> parts, float speed) throws InterruptedException {
+        long start = SystemClock.uptimeMillis();
+        boolean ok = play(parts, speed);
+        long elapsed = SystemClock.uptimeMillis() - start;
+        if (ok) return new Result(List.of(InjectResult.ok(PRIVILEGED, elapsed)));
+        if (cancelled.getAsBoolean()) failure = "手势已取消或目标屏已切换";
+        List<InjectResult> attempts = new ArrayList<>();
+        if (!started && rejectedDown && !cancelled.getAsBoolean()) {
+            DisplayGestureFallback.Stroke stroke = DisplayGestureFallback.singleStroke(parts, bounds, speed);
+            if (stroke != null) {
+                attempts.add(InjectResult.failed(PRIVILEGED, elapsed, failure));
+                DisplayGestureFallback.run(service, MainApplication.getInstance().getService(),
+                        displayId, stroke, cancelled, attempts);
+                return new Result(attempts);
+            }
+            failure += "，多指、分笔或超长手势不回退";
+        }
+        return new Result(List.of(InjectResult.failed(PRIVILEGED, elapsed, failure)));
     }
 
     private boolean play(List<PathPart> parts, float speed) throws InterruptedException {
-        boolean touched = false;
         for (PathPart part : parts) {
             if (cancelled.getAsBoolean()) return false;
             // 轨迹帧记录该帧的全部手指；缺失的手指已结束。
@@ -81,7 +134,10 @@ public final class DisplayGesture {
             List<PathPoint> points = new ArrayList<>(part.getPoints());
             points.sort(Comparator.comparingInt(PathPoint::getId));
             for (PathPoint point : points) {
-                if (point.getId() < 0 || point.getId() > 31) return false;
+                if (point.getId() < 0 || point.getId() > 31) {
+                    failure = "无效的手指编号";
+                    return false;
+                }
                 if (fingers.stream().anyMatch(finger -> finger.id == point.getId())) continue;
                 int index = fingers.size();
                 if (index == 0) downTime = SystemClock.uptimeMillis();
@@ -92,7 +148,7 @@ public final class DisplayGesture {
                     fingers.remove(index);
                     return false;
                 }
-                touched = true;
+                started = true;
             }
 
             long duration = Math.max(1, (long) (part.getTime() / (double) speed));
@@ -104,7 +160,7 @@ public final class DisplayGesture {
         for (int i = fingers.size() - 1; i >= 0; i--) {
             if (!lift(i)) return false;
         }
-        return touched;
+        return started;
     }
 
     // 在录制的关键点之间插值，保持连续滑动和双指同步。
@@ -168,7 +224,13 @@ public final class DisplayGesture {
         MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, count,
                 properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
         try {
-            return service.injectTouchEvent(displayId, event);
+            if (service.injectTouchEvent(displayId, event)) return true;
+            failure = MotionEvent.actionToString(action) + " 注入失败";
+            rejectedDown = action == MotionEvent.ACTION_DOWN;
+            return false;
+        } catch (IllegalStateException e) {
+            failure = MotionEvent.actionToString(action) + " 通信异常，投递结果未知";
+            return false;
         } finally {
             event.recycle();
         }

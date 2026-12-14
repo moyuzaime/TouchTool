@@ -131,6 +131,7 @@ public class TaskRunnable implements Runnable {
     private volatile long takeoverDue;
     private volatile int displayAppTaskId = -1;
     // 注入通道聚合（B1）：任务结束写一行日志
+    private final AtomicBoolean gestureFallbackLogged = new AtomicBoolean(false);
     private final InjectResult.Stats injectStats = new InjectResult.Stats();
     // 建屏后的黑屏探测只排一次
     private final AtomicBoolean renderProbeScheduled = new AtomicBoolean(false);
@@ -648,19 +649,18 @@ public class TaskRunnable implements Runnable {
     // 手势固定投递到开始执行时的副屏，切屏、销毁或停止时取消当前触摸。
     public boolean playDisplayGesture(int target, List<PinTouchPath.PathPart> parts, float speed) {
         IDisplayService service = DisplayCapability.displayService();
-        long startedAt = SystemClock.uptimeMillis();
         DisplaySession session = getDisplaySession();
         if (session != null) session.noteActivity();
         Rect bounds = DisplayUtil.getScreenArea(MainApplication.getInstance(), target);
-        boolean ok = DisplayGesture.play(service, target, bounds, parts, speed,
-                () -> isCurrentInterrupt() || getDisplayId() != target);
-        long elapsed = SystemClock.uptimeMillis() - startedAt;
-        recordInject(ok ? InjectResult.ok(InjectResult.Channel.PRIVILEGED, elapsed)
-                : InjectResult.failed(InjectResult.Channel.PRIVILEGED, elapsed, "定向触摸失败"));
-        if (!ok && !isCurrentInterrupt()) {
-            recordDisplayFailure(DisplayFailureReason.INJECT_FAILED, "定向触摸失败");
+        DisplayGesture.Result result = DisplayGesture.run(service, target, bounds, parts, speed,
+                () -> isCurrentInterrupt() || getDisplayId() != target || session == null || !session.isUsable());
+        result.attempts().forEach(this::recordInject);
+        if (!result.ok() && !isCurrentInterrupt()) {
+            recordDisplayFailure(DisplayFailureReason.INJECT_FAILED, "屏 " + target + "，" + result.detail());
+        } else if (result.ok() && result.attempts().size() > 1 && gestureFallbackLogged.compareAndSet(false, true)) {
+            addLog("虚拟屏手势已切换通道：屏 " + target + "，" + result.detail());
         }
-        return ok;
+        return result.ok();
     }
 
     private DisplaySession getDisplaySessionLocked() {
