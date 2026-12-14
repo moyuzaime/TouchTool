@@ -31,7 +31,7 @@
 
 - **针脚插入位置**：`reAddPin` 只把待恢复列表的**队首**与新针脚比类型，不同类就保留队首、给新针脚默认值，所以插入新针脚只要与当时的队首不同类，后面的针脚仍按序恢复；反过来，把同类针脚插在已有同类针脚之前会抢占对方的值。改针脚类型（如 `PinSingleSelect` → `PinMultiSelect`）会让该针脚与后续同类针脚一起丢值，宁可新增针脚也不要改类型。
 
-- **无障碍服务组件名**：清单里声明的无障碍服务只有 `com.google.android.accessibility.selecttospeak.SelectToSpeakService`（`MainAccessibilityService` 是它的基类，不单独声明）。写 `ENABLED_ACCESSIBILITY_SERVICES`、判断「本服务是否启用」都必须用这个组件名；`A11yServiceController` 优先从当前启用列表里取属于本应用的项、取不到才退回该组件名，写进未声明的组件不会生效。
+- **无障碍服务组件名**：清单里声明的无障碍服务只有 `com.google.android.accessibility.selecttospeak.SelectToSpeakService`（`MainAccessibilityService` 是它的基类，不单独声明）。写 `ENABLED_ACCESSIBILITY_SERVICES`、判断「本服务是否启用」都按当前包名和这个类名组成的完整组件名精确匹配。
 
 - **设置键与动作契约**：设置键在 `bean/save/setting/SettingKeys` 登记，`SettingSaver` 只用常量；`SettingGuardTest` 会拦裸键、两套设置布局 id 不一致、`ActionGroupType` 与 `R.array.action_group` 数量不一致。新增动作必须同时有无参构造器与 `(JsonObject)` 构造器并在 `ActionInfo` 注册，`ActionContractTest` 会拦下；非卡片动作（并行分支 `InnerStartAction`、三个变量动作）在测试里显式豁免。
 
@@ -125,7 +125,7 @@
 
 - **事件类触发器的前台宿主**：传感器（摇一摇/翻转/接近/光线）、音量键长按、媒体键、应用安装卸载由 `MonitorService` 前台服务托管（与无障碍服务解耦，传感器阈值硬编码并带冷却）；UDP 接收由 `UdpReceiverService` 按端口注册表监听（端口冲突记日志）；两者与 `HttpServerService` 同一套 refresh/端口注册模式。
 
-- **无障碍服务掉线自愈**：`MainAccessibilityService.onUnbind` 触发 `A11yServiceController` 自愈——`APP_AUTO_RESTART_SERVICE` 开启时经 10 秒冷却异步走「摘组件 → 等解绑 → 写回 → 等重绑」，失败恢复原配置；开关关闭时不动作。
+- **无障碍服务掉线自愈**：进程启动、前台恢复、服务解绑和销毁共用 `A11yServiceController` 的队列。自动恢复要求 `APP_AUTO_RESTART_SERVICE`、`APP_SERVICE` 开启、`APP_SERVICE_MANUAL_OFF` 为假且本组件仍在系统启用列表里。等待 1.5 秒后仍断开才重绑，冷却 10 秒，失败最多再检查一次。手动重启可补启本组件。写回前重读列表以保留其它服务变化，超时不调用 `disableSelf()`。
 
 - **开机自启**：`BootReceiver` 在 `APP_AUTO_START` 开启时拉起 MainActivity 并 `restartAccessibilityService()` 重绑一次；`service/receiver/BootCompletedReceiver` 只做开机标记（`tryStartMainActivity`），两者职责不同。
 

@@ -120,6 +120,8 @@ public class MainAccessibilityService extends AccessibilityService {
 
     public static final MutableLiveData<Boolean> enabled = new MutableLiveData<>(false);
     public static final MutableLiveData<Boolean> connected = new MutableLiveData<>(false);
+    // 仅主线程的连接回调递增，供后台重启区分旧连接与新连接。
+    static volatile long connectionGeneration;
 
     public static final String INTENT_KEY_DELETE_URI = "INTENT_KEY_DELETE_URI";
     public static final String URI = "URI";
@@ -273,6 +275,7 @@ public class MainAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         try {
+            connectionGeneration++;
             connected.setValue(true);
             // 系统无障碍已连接：用户没主动关过总开关就视为首次授权、自动补开，
             // 授予无障碍权限后无需再进设置页点一次总开关
@@ -292,14 +295,13 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         connected.setValue(false);
+        A11yServiceController.scheduleRestart(this);
         // 手势/手柄类挂起状态跟随服务生命周期清理，重连后不会残留按住态
         GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
         EventBus.emit(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED);
-        // 开了「服务掉线时自动重绑」就触发一次自愈（带冷却，异步执行）
-        A11yServiceController.scheduleSelfHeal(this);
         return super.onUnbind(intent);
     }
 
@@ -337,6 +339,8 @@ public class MainAccessibilityService extends AccessibilityService {
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
             connected.setValue(false);
+            // 部分系统直接销毁服务，未经过 onUnbind 也能安排恢复。
+            A11yServiceController.scheduleRestart(this);
             setEnabled(false);
             MainApplication.getInstance().setService(null);
             FloatWindow.resetAndRemove();

@@ -1,6 +1,8 @@
 package top.bogey.touch_tool.service;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -43,5 +45,120 @@ public class A11yServiceControllerTest {
     public void duplicateSelfEntriesAllRemoved() {
         String current = SELF + ":" + OTHER_A + ":" + SELF;
         assertEquals(OTHER_A, A11yServiceController.removeComponent(current, SELF));
+    }
+
+    // 记录重绑各阶段对系统列表的修改，模拟系统连接和其它应用的并发变化。
+    private static class FakeAccess extends A11yServiceController.Access {
+        String current = OTHER_A + ":" + SELF;
+        int writes;
+        int waits;
+        boolean needsRepair = true;
+
+        FakeAccess() {
+            super(null);
+        }
+
+        @Override
+        String read() {
+            return current;
+        }
+
+        @Override
+        boolean write(String value) {
+            writes++;
+            current = value;
+            return true;
+        }
+
+        @Override
+        boolean needsRepair() {
+            return needsRepair;
+        }
+
+        @Override
+        void awaitRemoval() {
+            waits++;
+        }
+
+        @Override
+        void pause() {
+        }
+    }
+
+    @Test
+    public void recoveryCancelledBeforeRemovalLeavesHealthyBindingAlone() {
+        FakeAccess access = new FakeAccess();
+        access.needsRepair = false;
+        assertFalse(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void automaticRepairDoesNotUndoSystemRevocation() {
+        FakeAccess access = new FakeAccess();
+        access.current = OTHER_A + ":" + SELF + "Old";
+        assertFalse(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void explicitEnableOnlyWritesOnce() {
+        FakeAccess access = new FakeAccess();
+        access.current = OTHER_A;
+        assertTrue(A11yServiceController.rebind(access, SELF, false));
+        assertEquals(OTHER_A + ":" + SELF, access.current);
+        assertEquals(1, access.writes);
+        assertEquals(0, access.waits);
+    }
+
+    @Test
+    public void disconnectedServiceStillWaitsForSystemToObserveRemoval() {
+        FakeAccess access = new FakeAccess();
+        access.current = SELF;
+        assertTrue(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(1, access.waits);
+        assertEquals(2, access.writes);
+        assertEquals(SELF, access.current);
+    }
+
+    @Test
+    public void restoreRetriesWithLatestServicesAfterFailedWrite() {
+        FakeAccess access = new FakeAccess() {
+            @Override
+            boolean write(String value) {
+                if (writes == 1) {
+                    assertEquals(OTHER_A + ":" + SELF, value);
+                    writes++;
+                    current = OTHER_B;
+                    return false;
+                }
+                return super.write(value);
+            }
+        };
+        assertTrue(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(3, access.writes);
+        assertEquals(OTHER_B + ":" + SELF, access.current);
+    }
+
+    @Test
+    public void externalRestoreDuringUnbindIsNotDuplicated() {
+        FakeAccess access = new FakeAccess() {
+            @Override
+            void awaitRemoval() {
+                assertEquals(OTHER_A, current);
+                current = SELF + ":" + OTHER_B;
+            }
+        };
+        assertTrue(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(1, access.writes);
+        assertEquals(SELF + ":" + OTHER_B, access.current);
+    }
+
+    @Test
+    public void unreadableSettingsAreNeverOverwritten() {
+        FakeAccess access = new FakeAccess();
+        access.current = null;
+        assertFalse(A11yServiceController.rebind(access, SELF, false));
+        assertEquals(0, access.writes);
     }
 }

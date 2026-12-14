@@ -396,8 +396,9 @@ public class AppUtil {
 
     public static boolean isAccessibilityServiceEnabled(Context context) {
         AccessibilityManager manager = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        String component = top.bogey.touch_tool.service.A11yServiceController.selfComponent(context);
         for (AccessibilityServiceInfo info : manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-            if (info.getId().contains(context.getPackageName() + "/")) {
+            if (component.equals(info.getId())) {
                 return true;
             }
         }

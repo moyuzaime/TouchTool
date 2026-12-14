@@ -11,10 +11,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.TextUtils;
 import android.view.WindowManager;
-import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
@@ -22,14 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.accessibility.selecttospeak.SelectToSpeakService;
-
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
 import top.bogey.touch_tool.R;
-import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.ActivityResultCallback;
@@ -109,7 +99,7 @@ public class BaseActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         AppLog.d("BaseActivity", "onStart: " + this.getClass().getName());
-        restartAccessibilityServiceBySecurePermission();
+        AppUtil.scheduleAccessibilityRestart(this);
     }
 
     @Override
@@ -354,54 +344,5 @@ public class BaseActivity extends AppCompatActivity {
             resultCallback = callback;
             permissionLauncher.launch(permission);
         }
-    }
-
-    public void restartAccessibilityServiceBySecurePermission() {
-        // 界面打开时尝试恢复无障碍服务
-        // 如果应用服务设置关闭了，就啥都不管
-        if (!SettingSaver.APP_SERVICE.get()) return;
-
-        // 是否有权限去重启无障碍服务
-        if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return;
-
-        // 读写安全设置是跨进程调用，实测能卡住主线程几百毫秒（打断首帧与列表加载），放后台线程做
-        Context appContext = getApplicationContext();
-        top.bogey.touch_tool.utils.ThreadUtil.execute(() -> {
-            try {
-                // 看一下服务有没有开启
-                if (AppUtil.isAccessibilityServiceEnabled(appContext)) return;
-
-                runOnUiThread(() -> Toast.makeText(appContext, R.string.app_setting_reload_tips, Toast.LENGTH_SHORT).show());
-                // 没有开启去开启
-                String serviceName = String.format("%s/%s", appContext.getPackageName(), SelectToSpeakService.class.getName());
-                String enabledService = Settings.Secure.getString(appContext.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-                if (enabledService == null) enabledService = "";
-                Set<String> services = new HashSet<>(Arrays.asList(enabledService.split(":")));
-                services.remove("");
-                services.add(serviceName);
-                enabledService = TextUtils.join(":", services);
-                Settings.Secure.putString(appContext.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabledService);
-                Settings.Secure.putInt(appContext.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
-            } catch (Throwable e) {
-                AppLog.e("无障碍服务", "自动开启失败", e);
-            }
-        });
-    }
-
-    public boolean stopAccessibilityServiceBySecurePermission() {
-        // 是否有权限去重启无障碍服务
-        if (checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false;
-
-        // 开启去关闭
-        String serviceName = String.format("%s/%s", getPackageName(), SelectToSpeakService.class.getName());
-        String enabledService = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (enabledService == null) enabledService = "";
-        Set<String> services = new HashSet<>(Arrays.asList(enabledService.split(":")));
-        services.remove("");
-        services.remove(serviceName);
-        enabledService = TextUtils.join(":", services);
-        Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, enabledService);
-        Settings.Secure.putInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
-        return true;
     }
 }

@@ -81,6 +81,7 @@
 2. 分组标题：`Theme.TouchTool.SectionHeader`，`TitleSmall.Emphasized` + `colorPrimary`；
 3. 列表行使用 `listItemCardViewStyle` 和 `colorSurfaceContainerHighest` 底色，组外侧圆角 20dp、相邻行圆角 8dp；
 4. 开关：Material Switch，选中态使用主题主色。
+5. 重启无障碍：已授予「写入安全设置」时，点主卡右上角的圆形箭头可手动重启。收到系统连接回调后才提示成功，主卡同步显示实际启用状态。权限自检摘要中的无障碍一项随连接状态刷新。
 
 主题与组件取值：
 
@@ -549,7 +550,8 @@
 
 1. 分组标题与右侧版本号；
 2. 「启动与恢复」展开时显示两个选项中已开启的数量。
-3. 「自动重启无障碍」和「开机自启」各自保留原有说明弹窗。
+3. 开启「自动重启无障碍」并保持「功能启用」打开后，应用在服务断开、进程重建或回到前台时先等待系统重连。若系统仍列出本服务且连接未恢复，应用会尝试重绑。建议授予「写入安全设置」权限。
+4. 手动关闭「功能启用」或「自动重启无障碍」会停止自动恢复。若系统无障碍设置里已关闭本服务，请手动开启，或使用[主卡右上角的重启按钮](#theme)。
 
 [<img src="ui/images/settings-task-group.png" alt="设置页任务设置分组" width="396">](ui/images/settings-task-group.png)
 

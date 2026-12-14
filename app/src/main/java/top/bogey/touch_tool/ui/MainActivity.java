@@ -41,8 +41,6 @@ import top.bogey.touch_tool.ui.task.TaskView;
 import top.bogey.touch_tool.ui.tool.ToolView;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
-import top.bogey.touch_tool.utils.event.EventBus;
-import top.bogey.touch_tool.utils.event.EventEmitter;
 import top.bogey.touch_tool.utils.gamepad.GamepadInputManager;
 
 public class MainActivity extends FloatViewActivity {
@@ -69,11 +67,6 @@ public class MainActivity extends FloatViewActivity {
     private boolean syncingMenu = false;
     private boolean navListenerBound = false;
     private final Runnable warmUpRunnable = this::warmUpSettingTab;
-    // 无障碍断开事件置位的「待重绑」标记：回到前台时据此重绑（G4）
-    private boolean pendingRebind = false;
-    private final EventEmitter.Listener rebindListener = (event, args) -> {
-        if (SettingSaver.APP_AUTO_RESTART_SERVICE.get()) pendingRebind = true;
-    };
 
     // 当前可见的页面：二级页优先，没有二级页时是当前选中的 Tab 页
     public static Fragment getCurrentFragment() {
@@ -97,15 +90,6 @@ public class MainActivity extends FloatViewActivity {
         super.onResume();
         // 给了系统无障碍权限但应用内总开关没开的，回前台时自动补开（首次授权后无需再点总开关）
         MainAccessibilityService.syncEnableState();
-        // 服务掉线且开了自动重启时，回到前台自动重绑一次：优先走断开事件置位的标记（G4），
-        // 事件漏接（断开发生在页面创建前）时保留原「当场检查」兜底
-        if (!SettingSaver.APP_AUTO_RESTART_SERVICE.get()) return;
-        if (!pendingRebind) {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service != null && service.isConnected()) return;
-        }
-        pendingRebind = false;
-        // 重启流程包含解绑/重绑等待，放到后台线程，避免每次回前台都卡住首帧
         AppUtil.scheduleAccessibilityRestart(this);
     }
 
@@ -143,17 +127,12 @@ public class MainActivity extends FloatViewActivity {
 
         restoreTabs(savedInstanceState);
         setupNavigation();
-
-        // 无障碍断开时置「待重绑」标记，等下次 onResume 重绑（G4）；监听器生命周期与页面一致
-        EventBus.get().on(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED, rebindListener);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         binding.getRoot().removeCallbacks(warmUpRunnable);
-        // 断线事件监听器按页面实例注册：销毁时精确摘除，不影响总线上的其它订阅者
-        EventBus.get().off(EventBus.EVENT_ACCESSIBILITY_DISCONNECTED, rebindListener);
     }
 
     @Override

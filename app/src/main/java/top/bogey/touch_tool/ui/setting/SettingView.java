@@ -70,6 +70,7 @@ import top.bogey.touch_tool.databinding.ViewSettingBinding;
 import top.bogey.touch_tool.databinding.ViewSettingPermissionBlockBinding;
 import top.bogey.touch_tool.databinding.ViewSettingTaskBlockBinding;
 import top.bogey.touch_tool.databinding.WidgetSettingSelectButtonHorizontalBinding;
+import top.bogey.touch_tool.service.A11yServiceController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.display.DisplayCapability;
@@ -278,24 +279,19 @@ public class SettingView extends Fragment {
         }
     }
 
-    // 重启无障碍服务：需要 WRITE_SECURE_SETTINGS（adb 或 root 授予），否则引导去系统设置
-    private void restartAccessibilityService() {
-        if (AppUtil.restartAccessibilityService(requireContext())) {
-            Toast.makeText(requireContext(), R.string.app_setting_reload_button_running, Toast.LENGTH_SHORT).show();
-            binding.enableHero.postDelayed(this::syncServiceState, 1500);
-        } else {
-            Toast.makeText(requireContext(), R.string.bind_service_failed_tips, Toast.LENGTH_SHORT).show();
-            startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        }
+    // 等到系统真正连上再反馈结果，离开设置页面也不会中断写回。
+    private void restartAccessibilityService(MainActivity activity, View button) {
+        button.setEnabled(false);
+        SettingSaver.APP_SERVICE_MANUAL_OFF.set(false);
+        SettingSaver.APP_SERVICE.set(true);
+        A11yServiceController.restartAsync(activity, success -> activity.runOnUiThread(() -> {
+            button.setEnabled(true);
+            if (!button.isAttachedToWindow()) return;
+            Toast.makeText(activity, success ? R.string.app_setting_reload_success
+                    : R.string.app_setting_reload_error, Toast.LENGTH_SHORT).show();
+        }));
     }
 
-    // 服务状态回填到页面
-    private void syncServiceState() {
-        if (binding == null) return;
-        MainAccessibilityService serv = MainApplication.getInstance().getService();
-        binding.enableHero.setChecked(serv != null && serv.isEnabled());
-        refreshHeroCorner((MainActivity) requireActivity());
-    }
     // 部分机型禁止侧载应用开启无障碍，需要放开「受限设置」，用 appops 指令授予
     private void showRestrictedSettingsCmd() {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
@@ -388,11 +384,9 @@ public class SettingView extends Fragment {
             if (!binding.enableHero.isChecked()) {
                 // 用户要开：清除「主动关闭」标记，系统无障碍连上后会自动补开总开关
                 SettingSaver.APP_SERVICE_MANUAL_OFF.set(false);
-                if (AppUtil.isAccessibilityServiceEnabled(activity)) {
-                    if (service != null) {
-                        enable = true;
-                        service.setEnabled(true);
-                    }
+                if (service != null && service.isConnected()) {
+                    enable = true;
+                    service.setEnabled(true);
                 } else {
                     // 无障碍未开启时只做引导，不写入总开关
                     if (SettingSaver.SHOW_APP_SERVICE_ENABLE_TIPS.get()) {
@@ -417,8 +411,16 @@ public class SettingView extends Fragment {
             SettingSaver.APP_SERVICE.set(enable);
         });
 
-        MainAccessibilityService serv = MainApplication.getInstance().getService();
-        binding.enableHero.setChecked(serv != null && serv.isEnabled());
+        // 重绑通常晚于页面恢复，主卡跟随服务的真实状态刷新。
+        MainAccessibilityService.connected.observe(getViewLifecycleOwner(), connected -> {
+            if (!connected) binding.enableHero.setChecked(false);
+            PermissionCheckResult cached = permissionCache;
+            if (cached != null) applyPermissionResult(cached);
+        });
+        MainAccessibilityService.enabled.observe(getViewLifecycleOwner(), enabled -> {
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            binding.enableHero.setChecked(service != null && service.isEnabled());
+        });
         refreshHeroCorner(activity);
 
         // 应用设置：后台运行与数据管理
@@ -440,6 +442,7 @@ public class SettingView extends Fragment {
         bindGroupSwitch(binding.autoRestartSwitch, SettingSaver.APP_AUTO_RESTART_SERVICE, () -> {
             refreshStartupSummary();
             if (binding.autoRestartSwitch.isChecked()) {
+                AppUtil.scheduleAccessibilityRestart(activity);
                 new MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.app_setting_auto_reload)
                         .setMessage(R.string.app_setting_auto_reload_desc)
@@ -1028,26 +1031,7 @@ public class SettingView extends Fragment {
         boolean granted = activity.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
         if (granted) {
             binding.enableHero.setCornerIcon(R.drawable.icon_refresh, getString(R.string.app_setting_reload_button_text));
-            binding.enableHero.setOnCornerClickListener(v -> {
-                v.setEnabled(false);
-                if (activity.stopAccessibilityServiceBySecurePermission()) {
-                    binding.getRoot().postDelayed(() -> {
-                        // 重启即用户要开：清掉「主动关闭」标记再写总开关
-                        SettingSaver.APP_SERVICE_MANUAL_OFF.set(false);
-                        SettingSaver.APP_SERVICE.set(true);
-                        activity.restartAccessibilityServiceBySecurePermission();
-                        Toast.makeText(activity, R.string.app_setting_reload_success, Toast.LENGTH_SHORT).show();
-                        try {
-                            binding.enableHero.setChecked(true);
-                            v.setEnabled(true);
-                        } catch (Exception ignored) {
-                        }
-                    }, 1000);
-                } else {
-                    Toast.makeText(activity, R.string.app_setting_reload_error, Toast.LENGTH_SHORT).show();
-                    v.setEnabled(true);
-                }
-            });
+            binding.enableHero.setOnCornerClickListener(v -> restartAccessibilityService(activity, v));
         } else {
             binding.enableHero.setCornerIcon(R.drawable.icon_adb, getString(R.string.app_setting_write_secure_settings));
             binding.enableHero.setOnCornerClickListener(v -> {
@@ -1111,17 +1095,18 @@ public class SettingView extends Fragment {
     private void applyPermissionResult(@NonNull PermissionCheckResult result) {
         if (permissionBlock == null) return;
         int total = result.getItems().size();
-        permissionBlock.permissionCheckSummary.setText(result.isAllGranted()
-                ? getString(R.string.setting_check_granted, total, total)
-                : getString(R.string.setting_check_missing, result.getMissing().size()));
-
+        // 枚举应用的结果可缓存，重连后的无障碍状态不能沿用掉线时的快照。
+        boolean connected = Boolean.TRUE.equals(MainAccessibilityService.connected.getValue());
+        int missing = 0;
         boolean appListGranted = false;
         for (PermissionCheckResult.Item item : result.getItems()) {
-            if (item.type() == PermissionCheckResult.Type.APP_LIST) {
-                appListGranted = item.granted();
-                break;
-            }
+            boolean granted = item.type() == PermissionCheckResult.Type.ACCESSIBILITY ? connected : item.granted();
+            if (!granted) missing++;
+            if (item.type() == PermissionCheckResult.Type.APP_LIST) appListGranted = granted;
         }
+        permissionBlock.permissionCheckSummary.setText(missing == 0
+                ? getString(R.string.setting_check_granted, total, total)
+                : getString(R.string.setting_check_missing, missing));
         permissionBlock.appListPermissionSetting.setDescription(getString(appListGranted
                 ? R.string.app_list_permission_row_granted
                 : R.string.app_list_permission_row_denied));

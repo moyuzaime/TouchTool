@@ -1,8 +1,14 @@
 package top.bogey.touch_tool.service;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.provider.Settings;
 
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
@@ -12,109 +18,125 @@ import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.SuperUser;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
-import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
-// 无障碍服务自愈：按 super user 通道 → WRITE_SECURE_SETTINGS 的顺序写启用列表，
-// 强制重启时先等解绑再写回、并等重绑结果，避免「仍启用但未重绑」的假重启
+// 前台、进程重建和系统解绑共用一个恢复队列，手动重启也走同一套读写流程。
 public class A11yServiceController {
-    private final static String ENABLED_SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
-    // 掉线自愈的冷却时间：解绑风暴期间不能反复写设置
-    private final static long HEAL_COOLDOWN_MS = 10_000;
-    private final static long UNBIND_WAIT_MS = 2000;
-    private final static long BIND_WAIT_MS = 3000;
+    private static final String TAG = "无障碍服务";
+    private static final String ENABLED_SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
+    private static final long RECONNECT_GRACE_MS = 1500;
+    private static final long HEAL_COOLDOWN_MS = 10_000;
+    private static final ScheduledExecutorService worker =
+            Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "tt-a11y"));
+    private static final AtomicBoolean scheduled = new AtomicBoolean();
+    private static final AtomicBoolean working = new AtomicBoolean();
+    private static volatile long nextHealAt;
 
-    // 同一时刻只允许一次重启流程
-    private final static AtomicBoolean working = new AtomicBoolean(false);
-    // 前台触发的重启去重：Activity 连续两次 onResume 只排一次后台重启
-    private final static AtomicBoolean scheduled = new AtomicBoolean(false);
-    private static volatile long lastScheduleAt = 0;
-    private static volatile long lastHealAt = 0;
-
-    // 本服务在启用列表里的组件名。
-    // 清单里声明的无障碍服务是 com.google.android.accessibility.selecttospeak.SelectToSpeakService
-    // （MainAccessibilityService 作为它的基类不单独声明），所以优先取当前启用列表里属于本应用的项，
-    // 取不到再退回声明的那个组件，避免把未声明的组件写进启用列表。
+    // 只操作清单声明的组件，不把同包的旧类名当成本服务。
     public static String selfComponent(Context context) {
-        String current = readEnabledServices(context);
-        String prefix = context.getPackageName() + "/";
-        if (current != null) {
-            for (String item : current.split(":")) {
-                if (item.startsWith(prefix) && item.length() > prefix.length()) return item;
-            }
-        }
-        return prefix + "com.google.android.accessibility.selecttospeak.SelectToSpeakService";
+        return context.getPackageName() + "/" + SelectToSpeakService.class.getName();
     }
 
-    // 掉线自愈：设置页开关关闭时不动；带冷却，异步执行避免阻塞解绑回调
-    public static void scheduleSelfHeal(Context context) {
-        if (!SettingSaver.APP_AUTO_RESTART_SERVICE.get()) return;
-        long now = System.currentTimeMillis();
-        if (now - lastHealAt < HEAL_COOLDOWN_MS) return;
-        lastHealAt = now;
-
-        Context appContext = context.getApplicationContext();
-        ThreadUtil.execute(() -> {
-            // 解绑回调里立刻重挂常常仍落在系统缓存里，稍等一下再动手
-            sleep(400);
-            restart(appContext);
-        });
+    // 主动关掉功能或自动重启时，已经排队的恢复也要取消。
+    private static boolean autoEnabled() {
+        return SettingSaver.APP_AUTO_RESTART_SERVICE.get() && SettingSaver.APP_SERVICE.get()
+                && !SettingSaver.APP_SERVICE_MANUAL_OFF.get();
     }
 
-    // 前台恢复用的非阻塞入口：真正重启放后台线程，主线程只登记一次
-    // （restart 里有 2s 解绑等待 + 3s 重绑等待，不能放在 onResume 里）
+    // 给系统留出自行重连的时间，冷却期内再次掉线则延后检查。
     public static void scheduleRestart(Context context) {
-        long now = System.currentTimeMillis();
-        if (now - lastScheduleAt < 1000) return;
-        if (!scheduled.compareAndSet(false, true)) return;
-        lastScheduleAt = now;
+        scheduleRestart(context, true);
+    }
 
-        Context appContext = context.getApplicationContext();
-        ThreadUtil.execute(() -> {
+    // 进程刚恢复时写入通道可能还没就绪，冷却后最多再检查一次。
+    private static void scheduleRestart(Context context, boolean allowRetry) {
+        if (!autoEnabled() || connected() || working.get() || !scheduled.compareAndSet(false, true)) return;
+        Context app = context.getApplicationContext();
+        long delay = Math.max(RECONNECT_GRACE_MS, nextHealAt - SystemClock.elapsedRealtime());
+        worker.schedule(() -> {
             try {
-                // 给系统一次自行重绑的机会：已经连上就不拆服务
-                sleep(300);
-                MainAccessibilityService service = MainApplication.getInstance().getService();
-                if (service != null && service.isConnected()) return;
-                restart(appContext);
+                if (!autoEnabled() || connected()) return;
+                if (restart(app, true)) return;
             } finally {
                 scheduled.set(false);
             }
+            if (allowRetry) scheduleRestart(app, false);
+        }, delay, TimeUnit.MILLISECONDS);
+    }
+
+    // 手动按钮也使用专用队列；如果已在重绑，排到后面只核对结果。
+    public static void restartAsync(Context context, BooleanResultCallback callback) {
+        Context app = context.getApplicationContext();
+        long generation = MainAccessibilityService.connectionGeneration;
+        worker.execute(() -> {
+            boolean restored = connected() && generation != MainAccessibilityService.connectionGeneration;
+            callback.onResult(restored || restart(app));
         });
     }
 
-    // 强制重启：返回是否确认重新绑定成功
+    // 手动重启允许补回未启用的组件，调用方在后台等待真实连接结果。
     public static boolean restart(Context context) {
+        return restart(context, false);
+    }
+
+    // 同一次重启引起的 onUnbind 和 onDestroy 不再安排下一轮重启。
+    private static boolean restart(Context context, boolean automatic) {
         if (!working.compareAndSet(false, true)) return false;
         try {
-            String component = selfComponent(context);
-            String current = readEnabledServices(context);
-            if (current == null) return false;
-
-            String without = removeComponent(current, component);
-            if (!writeEnabledServices(context, without)) return false;
-            waitUnbound(UNBIND_WAIT_MS);
-
-            String target = without.isEmpty() ? component : without + ":" + component;
-            if (!writeEnabledServices(context, target)) {
-                // 写回失败时恢复原值，不能把用户其它已启用的服务配置弄丢
-                writeEnabledServices(context, current);
-                return false;
+            Access access = new Access(context);
+            if (automatic) nextHealAt = SystemClock.elapsedRealtime() + HEAL_COOLDOWN_MS;
+            long generation = MainAccessibilityService.connectionGeneration;
+            if (!rebind(access, selfComponent(context), automatic)) return false;
+            long deadline = SystemClock.elapsedRealtime() + 5000;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (connected() && generation != MainAccessibilityService.connectionGeneration) return true;
+                SystemClock.sleep(100);
             }
-            if (waitBound(BIND_WAIT_MS)) return true;
-
-            // 兜底：让系统重新评估无障碍绑定
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service != null) service.disableSelf();
+            // 慢启动时仍可能收到 onServiceConnected，超时也必须保留系统授权。
+            AppLog.e(TAG, "等待无障碍连接超时，保留启用状态");
             return false;
-        } catch (Throwable e) {
-            AppLog.e("无障碍服务", "自愈失败", e);
+        } catch (RuntimeException e) {
+            AppLog.e(TAG, "重绑失败", e);
             return false;
         } finally {
             working.set(false);
         }
     }
 
-    // 从启用列表里去掉指定组件
+    // 系统可能在读配置期间自行连上，真正移除前再核对一次。
+    static boolean rebind(Access access, String component, boolean automatic) {
+        String current = access.read();
+        if (current == null) return false;
+        String without = removeComponent(current, component);
+        boolean listed = contains(current, component);
+        if (automatic && (!listed || !access.needsRepair())) return false;
+        if (!listed) return access.write(append(current, component));
+        if (!access.write(without)) return false;
+        access.awaitRemoval();
+        // 解绑期间其它应用也可能改动列表，每次只向最新值补回本组件。
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) access.pause();
+            String latest = access.read();
+            if (latest == null) continue;
+            if (contains(latest, component) || access.write(append(latest, component))) return true;
+        }
+        AppLog.e(TAG, "恢复无障碍启用列表失败");
+        return false;
+    }
+
+    // 整项匹配，避免把同名组件的其它安装包算进来。
+    private static boolean contains(String current, String component) {
+        for (String item : current.split(":")) {
+            if (item.equals(component)) return true;
+        }
+        return false;
+    }
+
+    private static String append(String current, String component) {
+        return current.isEmpty() ? component : current + ":" + component;
+    }
+
+    // 从启用列表里去掉指定组件。
     public static String removeComponent(String current, String component) {
         if (current == null || current.isEmpty()) return "";
         StringBuilder builder = new StringBuilder();
@@ -126,61 +148,65 @@ public class A11yServiceController {
         return builder.toString();
     }
 
-    private static String readEnabledServices(Context context) {
-        try {
-            String current = Settings.Secure.getString(context.getContentResolver(), ENABLED_SERVICES);
-            return current == null ? "" : current;
-        } catch (Throwable e) {
-            AppLog.e("无障碍服务", "读无障碍配置失败", e);
-            return null;
-        }
+    private static boolean connected() {
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        return service != null && service.isConnected();
     }
 
-    // 写启用列表：super user 通道（root 或 Shizuku）优先，其次直接写安全设置
-    private static boolean writeEnabledServices(Context context, String value) {
-        String safe = value == null ? "" : value;
+    // 隔离系统设置和等待操作，便于模拟不同 ROM 的解绑时序。
+    static class Access {
+        private final Context context;
 
-        ISuperUser superUser = SuperUser.getInstance();
-        if (superUser.isValid()) {
-            CmdResult result = superUser.runCommand("settings put secure enabled_accessibility_services '" + safe + "'");
-            if (result != null && result.getResult()) return true;
+        Access(Context context) {
+            this.context = context;
         }
 
-        if (AppUtil.canWriteSecureSettings(context)) {
+        boolean needsRepair() {
+            return autoEnabled() && !connected();
+        }
+
+        // 掉线时本地本来就没有连接，仍需等系统处理移除通知，避免两次写入被合并。
+        void awaitRemoval() {
+            long deadline = SystemClock.elapsedRealtime() + 2000;
+            pause();
+            while (connected() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+        }
+
+        void pause() {
+            SystemClock.sleep(400);
+        }
+
+        String read() {
             try {
-                Settings.Secure.putString(context.getContentResolver(), ENABLED_SERVICES, safe);
-                return true;
-            } catch (Throwable e) {
-                AppLog.e("无障碍服务", "写无障碍配置失败", e);
+                String current = Settings.Secure.getString(context.getContentResolver(), ENABLED_SERVICES);
+                return current == null ? "" : current;
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "读无障碍配置失败", e);
+                return null;
             }
         }
-        return false;
-    }
 
-    private static void waitUnbound(long timeoutMs) {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service == null || !service.isConnected()) return;
-            sleep(100);
-        }
-    }
-
-    private static boolean waitBound(long timeoutMs) {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service != null && service.isConnected()) return true;
-            sleep(100);
-        }
-        return false;
-    }
-
-    private static void sleep(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        // 优先直接写，服务销毁时可能同时关闭 root / Shizuku 会话。
+        boolean write(String value) {
+            try {
+                if (AppUtil.canWriteSecureSettings(context)
+                        && Settings.Secure.putString(context.getContentResolver(), ENABLED_SERVICES, value)) {
+                    return true;
+                }
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "写无障碍配置失败", e);
+            }
+            try {
+                ISuperUser superUser = SuperUser.getInstance();
+                if (superUser.isValid()) {
+                    String quoted = "'" + value.replace("'", "'\\''") + "'";
+                    CmdResult result = superUser.runCommand("settings put secure enabled_accessibility_services " + quoted);
+                    return result != null && result.getResult();
+                }
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "特权通道写无障碍配置失败", e);
+            }
+            return false;
         }
     }
 }

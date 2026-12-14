@@ -23,7 +23,7 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
     private static MainApplication instance;
 
     private WeakReference<MainActivity> activity = new WeakReference<>(null);
-    private WeakReference<MainAccessibilityService> service = new WeakReference<>(null);
+    private volatile WeakReference<MainAccessibilityService> service = new WeakReference<>(null);
     public static String appName;
 
     public static MainApplication getInstance() {
@@ -53,6 +53,8 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         MMKV.initialize(this);
         SettingSaver.APP_RUN_TIMES.add();
         SettingSaver.getInstance().init(this);
+        // 进程被系统回收时没有解绑回调，从后台组件重建也要检查一次。
+        AppUtil.scheduleAccessibilityRestart(this);
 
         // 创建外部存储的应用专属目录，方便用户自行往里放文件；只是 mkdirs，放后台线程别占首帧
         ThreadUtil.execute(() -> AppUtil.initExternalDir(this));
