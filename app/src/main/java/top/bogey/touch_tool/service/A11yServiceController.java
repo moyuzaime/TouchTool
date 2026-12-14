@@ -12,6 +12,7 @@ import com.google.android.accessibility.selecttospeak.SelectToSpeakService;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -32,6 +33,10 @@ public class A11yServiceController {
     private static final long HEAL_COOLDOWN_MS = 10_000;
     private static final ScheduledExecutorService worker =
             Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "tt-a11y"));
+    private static final MinuteCheck minuteCheck = new MinuteCheck(worker, () -> {
+        // 健康时只读内存，不查询系统设置、不写日志。
+        if (!connected()) scheduleRestart(MainApplication.getInstance(), false);
+    });
     private static CompletableFuture<Void> pending = CompletableFuture.completedFuture(null);
     private static final AtomicBoolean working = new AtomicBoolean();
     private static volatile long nextHealAt;
@@ -62,8 +67,32 @@ public class A11yServiceController {
             boolean bound = connected();
             String current = enabled && !bound ? new Access(app).read() : null;
             if (enabled && !bound && current == null) return;
-            A11yRecoveryJob.sync(app, needsBackgroundCheck(enabled, bound, current, selfComponent(app)));
+            boolean needed = needsBackgroundCheck(enabled, bound, current, selfComponent(app));
+            minuteCheck.setEnabled(needed);
+            A11yRecoveryJob.sync(app, needed);
         });
+    }
+
+    // 复用恢复线程，不设唤醒闹钟。固定延迟避免休眠或线程繁忙后补跑积压的检查。
+    static final class MinuteCheck {
+        private final ScheduledExecutorService executor;
+        private final Runnable check;
+        private ScheduledFuture<?> future;
+
+        MinuteCheck(ScheduledExecutorService executor, Runnable check) {
+            this.executor = executor;
+            this.check = check;
+        }
+
+        // 只在恢复线程调用，多次同步不能重置周期或重复排队。
+        void setEnabled(boolean enabled) {
+            if (!enabled) {
+                if (future != null) future.cancel(false);
+                future = null;
+            } else if (future == null || future.isDone()) {
+                future = executor.scheduleWithFixedDelay(check, 1, 1, TimeUnit.MINUTES);
+            }
+        }
     }
 
     // 只有已连接或仍在系统启用列表中的服务可以由后台任务恢复。
@@ -72,12 +101,17 @@ public class A11yServiceController {
     }
 
     // 进程重建、前台服务和系统任务共用一次检查，系统任务需要等到重试结束。
-    public static synchronized CompletableFuture<Void> scheduleRestart(Context context) {
+    public static CompletableFuture<Void> scheduleRestart(Context context) {
+        return scheduleRestart(context, true);
+    }
+
+    // 分钟检查发现掉线时只尝试一次，复用已有恢复流程，不额外安排第二次重试。
+    private static synchronized CompletableFuture<Void> scheduleRestart(Context context, boolean allowRetry) {
         if (!autoEnabled() || connected()) return CompletableFuture.completedFuture(null);
         if (!pending.isDone()) return pending;
         if (working.get()) return CompletableFuture.completedFuture(null);
         pending = new CompletableFuture<>();
-        scheduleCheck(context.getApplicationContext(), pending, true);
+        scheduleCheck(context.getApplicationContext(), pending, allowRetry);
         return pending;
     }
 

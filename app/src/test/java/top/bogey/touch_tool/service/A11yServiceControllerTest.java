@@ -2,9 +2,14 @@ package top.bogey.touch_tool.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 // 自愈控制器的纯逻辑：从启用列表里摘掉自身组件，不能动其它服务
 public class A11yServiceControllerTest {
@@ -88,6 +93,49 @@ public class A11yServiceControllerTest {
 
         @Override
         void pause() {
+        }
+    }
+
+    // 捕获周期和回调，验证调度行为时不需要等待一分钟。
+    private static class TestScheduler extends ScheduledThreadPoolExecutor {
+        Runnable action;
+        int registrations;
+
+        TestScheduler() {
+            super(1);
+            setRemoveOnCancelPolicy(true);
+        }
+
+        @Override
+        public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, long initial, long delay, TimeUnit unit) {
+            assertEquals(60_000, unit.toMillis(initial));
+            assertEquals(60_000, unit.toMillis(delay));
+            registrations++;
+            action = task;
+            return super.scheduleWithFixedDelay(task, initial, delay, unit);
+        }
+    }
+
+    @Test
+    public void minuteCheckKeepsSingleScheduleAndCancelsOnDisable() {
+        TestScheduler scheduler = new TestScheduler();
+        try {
+            Runnable task = () -> {};
+            A11yServiceController.MinuteCheck timer = new A11yServiceController.MinuteCheck(scheduler, task);
+            timer.setEnabled(false);
+            assertEquals(0, scheduler.registrations);
+            timer.setEnabled(true);
+            timer.setEnabled(true);
+            assertEquals(1, scheduler.registrations);
+            assertSame(task, scheduler.action);
+            assertEquals(1, scheduler.getQueue().size());
+            timer.setEnabled(false);
+            assertTrue(scheduler.getQueue().isEmpty());
+            timer.setEnabled(true);
+            assertEquals(2, scheduler.registrations);
+            assertEquals(1, scheduler.getQueue().size());
+        } finally {
+            scheduler.shutdownNow();
         }
     }
 
