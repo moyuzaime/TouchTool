@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.blueprint;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -12,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.util.Size;
 import android.view.Gravity;
@@ -48,11 +50,16 @@ import java.util.regex.Pattern;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.task.CustomEndAction;
 import top.bogey.touch_tool.bean.action.task.CustomStartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.service.ITaskExeObserver;
+import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.TaskExecutionRegistry;
+import top.bogey.touch_tool.service.TaskExecutionRegistry.TaskExecution;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.DisplayProfile;
@@ -85,7 +92,32 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 public class BlueprintView extends Fragment {
     private ZoomBarView zoomBar;
     private SteeringWheelView steeringWheel;
-    private long lastRunClick = 0;   // 运行按钮节流，避免运行中连点叠加
+    private long lastRunClick;
+    private boolean showingStop;
+    private ColorStateList runIconTint;
+    private volatile String observedTaskId;
+    private final Handler runHandler = new Handler(Looper.getMainLooper());
+    private final ITaskExeObserver runObserver = new ITaskExeObserver() {
+        // 分支可能在后台线程结束，回主线程后按当前任务的全部运行重新判断。
+        private void refresh(TaskExecution execution) {
+            if (execution.getTaskId().equals(observedTaskId)) runHandler.post(BlueprintView.this::updateRunButton);
+        }
+
+        @Override
+        public void onStart(TaskExecution execution) {
+            refresh(execution);
+        }
+
+        @Override
+        public void onStop(TaskExecution execution) {
+            refresh(execution);
+        }
+
+        @Override
+        public void onFinish(TaskExecution execution) {
+            refresh(execution);
+        }
+    };
     private long arrangeRevision;
     private long taskOpenRevision;
 
@@ -740,6 +772,8 @@ public class BlueprintView extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        TaskExecutionRegistry.addObserver(runObserver);
+        updateRunButton();
         setHideActivityBackground(false);
         binding.getRoot().post(() -> binding.cardLayout.initCacheBoxArea(binding.baseToolBar, binding.cachedPinBox));
     }
@@ -788,34 +822,9 @@ public class BlueprintView extends Fragment {
             }
         });
 
-        // 顶部「运行」：直接跑当前任务的手动开始动作
-        binding.runButton.setOnClickListener(v -> {
-            // 300ms 节流：执行未结束时连续点会叠加多次运行，压测日志的动作数会失真
-            long now = System.currentTimeMillis();
-            if (now - lastRunClick < 300) return;
-            lastRunClick = now;
-            top.bogey.touch_tool.service.MainAccessibilityService service =
-                    top.bogey.touch_tool.MainApplication.getInstance().getService();
-            if (service == null || !service.isEnabled()) {
-                android.widget.Toast.makeText(requireContext(), R.string.blueprint_run_hint, android.widget.Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Task current = curTask();
-            if (current == null) return;
-            // 执行会把整个任务复制一份（3000 卡约 100MB 峰值），先释放视口外卡片腾出堆
-            binding.cardLayout.releaseOffscreenCards();
-            for (top.bogey.touch_tool.bean.action.Action action : current.getActions()) {
-                if (action instanceof top.bogey.touch_tool.bean.action.start.ManualStartAction manual) {
-                    service.runTask(current, manual);
-                    return;
-                }
-            }
-            // 运行按钮只认手动执行卡：没有手动执行卡时，按任务里是否存在其它开始卡分别提示，
-            // 不再复用「无障碍服务未开启」文案误导排查方向
-            List<top.bogey.touch_tool.bean.action.Action> startActions = current.getActions(top.bogey.touch_tool.bean.action.start.StartAction.class);
-            int hint = startActions.isEmpty() ? R.string.blueprint_run_no_manual : R.string.blueprint_run_trigger_only;
-            android.widget.Toast.makeText(requireContext(), hint, android.widget.Toast.LENGTH_SHORT).show();
-        });
+        runIconTint = binding.runButton.getIconTint();
+        showingStop = false;
+        binding.runButton.setOnClickListener(v -> toggleTaskRun());
         binding.saveButton.setOnClickListener(v -> {
             Task currTask = curTask();
             if (currTask != null) currTask.save();
@@ -1014,8 +1023,55 @@ public class BlueprintView extends Fragment {
 
     }
 
+    // 图标、主题色和读屏提示同步切换，保留原按钮的布局与点击区域。
+    private void updateRunButton() {
+        if (binding == null) return;
+        boolean running = observedTaskId != null && TaskExecutionRegistry.isTaskRunning(observedTaskId);
+        if (showingStop == running) return;
+        showingStop = running;
+        MaterialButton button = binding.runButton;
+        button.setIconResource(running ? R.drawable.icon_stop : R.drawable.icon_play_arrow);
+        button.setIconTint(running ? ColorStateList.valueOf(DisplayUtil.getAttrColor(
+                button.getContext(), androidx.appcompat.R.attr.colorError)) : runIconTint);
+        button.setContentDescription(getString(running ? R.string.stop_task_action : R.string.blueprint_run_task));
+    }
+
+    // 停止优先于启动节流。任务恰好结束时，点到尚未刷新的停止图标也不能重新启动。
+    private void toggleTaskRun() {
+        Task current = curTask();
+        if (current == null) return;
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (showingStop || TaskExecutionRegistry.isTaskRunning(current.getId())) {
+            if (service != null) service.stopTask(current);
+            updateRunButton();
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastRunClick < 300) return;
+        lastRunClick = now;
+        if (service == null || !service.isEnabled()) {
+            Toast.makeText(requireContext(), R.string.blueprint_run_hint, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        for (Action action : current.getActions()) {
+            if (action instanceof ManualStartAction manual) {
+                // 执行会复制整个任务，先释放视口外卡片降低内存峰值。
+                binding.cardLayout.releaseOffscreenCards();
+                service.runTask(current, manual);
+                updateRunButton();
+                return;
+            }
+        }
+        int hint = current.getActions(StartAction.class).isEmpty()
+                ? R.string.blueprint_run_no_manual : R.string.blueprint_run_trigger_only;
+        Toast.makeText(requireContext(), hint, Toast.LENGTH_SHORT).show();
+    }
+
     @Override
     public void onDestroyView() {
+        observedTaskId = null;
+        TaskExecutionRegistry.removeObserver(runObserver);
+        runHandler.removeCallbacksAndMessages(null);
         super.onDestroyView();
         taskOpenRevision++;
         setHideActivityBackground(SettingSaver.APP_HIDE_ACTIVITY_BACKGROUND.get());
@@ -1118,7 +1174,10 @@ public class BlueprintView extends Fragment {
         if (undoManager != null && !undoManager.isApplying() && lastTask != null && lastTask != task) {
             undoManager.clear();
         }
+        if (lastTask != task) lastRunClick = 0;
         lastTask = task;
+        observedTaskId = task.getId();
+        updateRunButton();
         binding.cardLayout.setTask(task);
         binding.title.setText(task.getTitle());
         callback.setEnabled(taskStack.size() > 1);

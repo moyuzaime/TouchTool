@@ -196,6 +196,14 @@
       ]
     },
     {
+      "source": "blueprint-stop.png",
+      "out": "blueprint-stop.png",
+      "crop": [0, 120, 1440, 230],
+      "boxes": [
+        {"n": 1, "x": 893, "y": 52, "w": 114, "h": 114}
+      ]
+    },
+    {
       "source": "profile-chips.png",
       "out": "profile-chips.png",
       "crop": [0, 380, 1440, 450],
