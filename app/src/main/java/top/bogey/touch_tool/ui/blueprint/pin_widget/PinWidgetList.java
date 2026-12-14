@@ -33,6 +33,7 @@ public class PinWidgetList extends PinWidget<PinList> {
         binding.text.setText(pinBase.toString());
         binding.pickButton.setVisibility(GONE);
         if (pinBase.getSubType() == PinSubType.MULTI_SELECT) {
+            binding.text.setTextColor(binding.pickButton.getTextColors());
             binding.pickButton.setVisibility(VISIBLE);
             // 与「多选下拉」统一：贴着针脚弹出勾选浮层，勾选立即生效
             binding.pickButton.setOnClickListener(v -> MultiSelectPopup.show(

@@ -2,12 +2,16 @@ package top.bogey.touch_tool.ui.blueprint.pin_widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.view.LayoutInflater;
 import android.widget.ArrayAdapter;
+import android.widget.ListView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.ListPopupWindow;
+
+import com.google.android.material.shape.MaterialShapeDrawable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,6 +20,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.databinding.PinWidgetSelectBinding;
 import top.bogey.touch_tool.databinding.PinWidgetSelectOptionsBinding;
+import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.InputConfigActionFloatCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -37,13 +42,14 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
     protected void initBase() {
         binding.spinner.setOnClickListener(v -> {
             if (adapter == null) {
-                adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, new ArrayList<>(pinBase.getOptions()));
+                adapter = new ArrayAdapter<>(getContext(), R.layout.popup_pin_select_item, new ArrayList<>(pinBase.getOptions()));
             }
             ListPopupWindow popup = new ListPopupWindow(getContext());
             popup.setAdapter(adapter);
             popup.setAnchorView(binding.spinner);
             popup.setModal(true);
-            popup.setWidth(DisplayUtil.measureArrayAdapterContentWidth(getContext(), adapter));
+            popup.setBackgroundDrawable(popupBackground());
+            popup.setContentWidth(DisplayUtil.measureArrayAdapterContentWidth(getContext(), adapter));
             popup.setOnItemClickListener((parent, view, position, id) -> {
                 pinBase.setValue(adapter.getItem(position));
                 binding.spinner.setText(pinBase.getValue());
@@ -54,12 +60,31 @@ public class PinWidgetSelect extends PinWidget<PinSingleSelect> {
                 popup.dismiss();
             });
             popup.show();
+            // 列表按当前针脚值恢复选中态，滚动复用时由 ListView 同步每行的 checked。
+            ListView list = popup.getListView();
+            if (list != null) {
+                list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+                int index = adapter.getPosition(pinBase.getValue());
+                if (index >= 0) list.setItemChecked(index, true);
+            }
 
             if (card instanceof InputConfigActionFloatCard) {
                 post(() -> DisplayUtil.setListPopupWindowAutoHeight(popup));
             }
         });
         binding.spinner.setText(pinBase.getValue());
+    }
+
+    // 使用不透明卡面，避免菜单叠在卡片文字上时透出下层内容。
+    private MaterialShapeDrawable popupBackground() {
+        BlueprintCardColors colors = BlueprintCardColors.resolve(getContext());
+        MaterialShapeDrawable background = new MaterialShapeDrawable();
+        background.setFillColor(ColorStateList.valueOf(colors.surface()));
+        background.setStroke(DisplayUtil.dp2px(getContext(), 1), colors.stroke());
+        background.setCornerSize(DisplayUtil.dp2px(getContext(), 12));
+        int padding = (int) DisplayUtil.dp2px(getContext(), 6);
+        background.setPadding(padding, padding, padding, padding);
+        return background;
     }
 
     @Override

@@ -29,6 +29,13 @@
         <item name="iconGravity">textStart</item>
     </style>
 
+    <!-- 蓝图单选与多选入口共用主色，其他图标按钮沿用各自的状态色。 -->
+    <style name="Theme.TouchTool.PinSelect" parent="Theme.TouchTool.IconButton.Outlined">
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="iconTint">?attr/colorPrimary</item>
+        <item name="strokeColor">@color/blueprint_select_outline</item>
+    </style>
+
     <style name="Theme.TouchTool.IconButton.Filled" parent="Widget.Material3Expressive.Button.IconButton">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>

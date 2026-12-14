@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pinSelectOption"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="?attr/iconButtonSize"
+    android:background="@drawable/blueprint_select_item_background"
+    android:checkMark="@null"
+    android:gravity="center"
+    android:maxLines="1"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="?attr/defaultOffset"
+    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+    android:textColor="@color/button_container_check" />

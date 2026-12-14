@@ -17,6 +17,7 @@ import java.util.List;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownBinding;
+import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetMultiSelectDropdownAdapter;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
@@ -63,6 +64,9 @@ public final class MultiSelectPopup {
                 (int) DisplayUtil.dp2px(context, POPUP_WIDTH_DP),
                 context.getResources().getDisplayMetrics().widthPixels - (int) DisplayUtil.dp2px(context, 32));
         binding = PopupPinMultiSelectDropdownBinding.inflate(LayoutInflater.from(context));
+        BlueprintCardColors colors = BlueprintCardColors.resolve(context);
+        binding.getRoot().setCardBackgroundColor(colors.surface());
+        binding.getRoot().setStrokeColor(colors.stroke());
         binding.selectionBox.setLayoutManager(new LinearLayoutManager(context));
         adapter = new PinWidgetMultiSelectDropdownAdapter(pinBase, this::onSelectionChanged);
         binding.selectionBox.setAdapter(adapter);

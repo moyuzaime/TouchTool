@@ -6,7 +6,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/spinner"
-        style="?attr/defaultIconButtonOutlined"
+        style="@style/Theme.TouchTool.PinSelect"
         android:layout_width="wrap_content"
         android:layout_height="?attr/iconButtonSize"
         android:minWidth="?attr/iconButtonSize"
