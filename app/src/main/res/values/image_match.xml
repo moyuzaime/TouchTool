@@ -79,7 +79,20 @@
     <string name="vision_preview_touch_failed">点击失败</string>
     <string name="vision_preview_touch_done">已点击</string>
     <string name="vision_preview_no_area">请先复制区域针脚的值</string>
-    <string name="vision_preview_default_threshold">卡片值 %1$d%%</string>
+    <string name="vision_preview_parameters">识别参数</string>
+    <string name="vision_preview_restore">恢复卡片值</string>
+    <string name="vision_preview_apply">应用并识别</string>
+    <string name="vision_preview_threshold_label">相似度阈值</string>
+    <string name="vision_preview_threshold_error">请输入 0–100 的整数</string>
+    <string name="vision_preview_less">阈值减一</string>
+    <string name="vision_preview_more">阈值加一</string>
+    <string name="vision_preview_percent">%</string>
+    <string name="vision_preview_level">金字塔层数</string>
+    <string name="vision_preview_auto">自动</string>
+    <string name="vision_preview_by_switch">按开关</string>
+    <string name="vision_preview_multi_default">留空使用 0.8、1.0、1.2 倍</string>
+    <string name="vision_preview_custom_default">留空使用原尺寸</string>
+    <string name="vision_preview_old_default">留空使用缩放加速</string>
     <string name="vision_preview_threshold">阈值 %1$d%%</string>
 
     <!-- 仅供找图悬浮窗使用，留出窄屏上的文字空间。 -->
@@ -103,6 +116,14 @@
         <item name="toggleCheckedStateOnClick">false</item>
         <item name="android:textColor">@color/button_container_check</item>
         <item name="backgroundTint">@color/fill_button_background_check</item>
+    </style>
+
+    <style name="VisionPreviewButton.Scope.Option">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:paddingHorizontal">1dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelSmall</item>
     </style>
 
     <style name="VisionPreviewLabel" parent="">

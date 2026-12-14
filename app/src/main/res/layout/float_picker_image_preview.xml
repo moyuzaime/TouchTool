@@ -12,6 +12,7 @@
         android:padding="?attr/defaultPadding">
 
         <LinearLayout
+            android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical">
@@ -25,12 +26,26 @@
                 android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/parametersButton"
+                style="@style/VisionPreviewButton"
+                android:layout_marginEnd="4dp"
+                android:text="@string/vision_preview_parameters"
+                android:visibility="gone"
+                app:icon="@drawable/icon_settings"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
                 style="?attr/iconButtonFilled"
                 android:contentDescription="@string/vision_preview_title"
                 app:icon="@drawable/icon_swap_horiz" />
 
         </LinearLayout>
+
+        <include
+            android:id="@+id/settings"
+            layout="@layout/float_picker_image_settings"
+            android:visibility="gone" />
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/current"
@@ -64,7 +79,7 @@
                     style="@style/VisionPreviewButton"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    app:icon="@drawable/icon_keyboard_arrow_down" />
+                    app:icon="@drawable/icon_edit" />
 
             </LinearLayout>
 
@@ -237,6 +252,7 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButtonGroup
+            android:id="@+id/footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"

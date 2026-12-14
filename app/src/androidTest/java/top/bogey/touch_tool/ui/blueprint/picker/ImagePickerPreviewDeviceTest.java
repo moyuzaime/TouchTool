@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -36,6 +37,9 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
@@ -122,12 +126,41 @@ public class ImagePickerPreviewDeviceTest {
                     Bitmap frame = solid(320, 480, Color.WHITE);
                     new Canvas(frame).drawBitmap(icon(), 64, 64, null);
                     ImageMatcher.Options params = options(action).resolve(null, options(action).selected());
-                    ImagePreviewResult result = ImagePreviewResult.search(frame, icon(), params, params.area(), params.similarity(), 2f);
+                    ImagePreviewResult result = ImagePreviewResult.search(frame, icon(), params, params.area(), 2f);
                     assertNotNull(result.outcome().first());
                     preview.showResult(result);
                     assertTrue(((TextView) preview.findViewById(R.id.resultTitle)).getText().toString().contains("112, 112"));
                     assertTrue(((TextView) preview.findViewById(R.id.similarity)).getText().toString().contains("ms"));
                     saveView(preview, "vision-preview");
+                    preview.findViewById(R.id.parametersButton).performClick();
+                    EditText input = preview.findViewById(R.id.thresholdInput);
+                    input.setText("101");
+                    preview.findViewById(R.id.applyButton).performClick();
+                    assertEquals(View.VISIBLE, preview.findViewById(R.id.thresholdError).getVisibility());
+                    input.setText("86");
+                    preview.findViewById(R.id.increaseButton).performClick();
+                    assertEquals("87", input.getText().toString());
+                    assertNotNull(preview.findViewWithTag(R.string.vision_levels));
+                    choose(preview, R.string.vision_strategy, 1);
+                    assertNull(preview.findViewWithTag(R.string.vision_levels));
+                    assertNotNull(preview.findViewWithTag(R.string.vision_review));
+                    choose(preview, R.string.vision_algorithm, 2);
+                    choose(preview, R.string.vision_speed, 1);
+                    choose(preview, R.string.vision_sensitivity, 2);
+                    assertNull(preview.findViewWithTag(R.string.vision_review));
+                    assertNotNull(preview.findViewWithTag(R.string.vision_color_check));
+                    assertEquals("87", input.getText().toString());
+                    saveView(preview, "vision-settings");
+                    preview.findViewById(R.id.applyButton).performClick();
+                    assertEquals("阈值 87%", ((TextView) preview.findViewById(R.id.threshold)).getText().toString());
+                    preview.findViewById(R.id.threshold).performClick();
+                    assertNotNull(preview.findViewWithTag(R.string.vision_speed));
+                    preview.findViewById(R.id.restoreButton).performClick();
+                    assertEquals("80", input.getText().toString());
+                    assertNotNull(preview.findViewWithTag(R.string.vision_levels));
+                    preview.findViewById(R.id.cancelButton).performClick();
+                    assertEquals("阈值 87%", ((TextView) preview.findViewById(R.id.threshold)).getText().toString());
+                    assertEquals(2, strategy.getValue(PinSingleSelect.class).getIndex());
                     preview.showResult(ImagePreviewResult.failure(R.string.vision_preview_capture_error));
                     assertNull(((ImageView) preview.findViewById(R.id.matchedImage)).getDrawable());
                     assertEquals(ctx.getString(R.string.vision_preview_capture_error),
@@ -136,6 +169,61 @@ public class ImagePickerPreviewDeviceTest {
                 }
             }
         });
+    }
+
+    // 同一行第一个控件是参数名，其余按卡片选项顺序排列。
+    private static void choose(View preview, int title, int index) {
+        ViewGroup row = preview.findViewWithTag(title);
+        assertNotNull(row);
+        row.getChildAt(index + 1).performClick();
+    }
+
+    // 使用真实卡片的匹配入口核对草稿隔离、临时切换、比例多选和复核分支。
+    @Test public void previewSettingsFollowModeAndStayLocal() {
+        for (Action card : cards()) {
+            ImageMatchPins source = options(card);
+            ImageMatchPins.Preview preview = new ImageMatchPins.Preview(source);
+            for (ImageMatchPins.Mode mode : ImageMatchPins.Mode.values()) {
+                if (mode == ImageMatchPins.Mode.LEGACY) continue;
+                preview.select(mode);
+                ImageMatcher.Options expected = source.resolve(null, mode);
+                ImageMatcher.Options actual = preview.resolve();
+                assertEquals(expected.smart(), actual.smart());
+                assertEquals(expected.algorithm(), actual.algorithm());
+                assertEquals(expected.levels(), actual.levels());
+                assertEquals(expected.downsample(), actual.downsample());
+                assertArrayEquals(expected.scales(), actual.scales(), 0);
+            }
+            preview.setThreshold(87);
+            field(preview, R.string.vision_strategy).getValue(PinSingleSelect.class).setIndex(1);
+            field(preview, R.string.vision_algorithm).getValue(PinSingleSelect.class).setIndex(2);
+            field(preview, R.string.vision_speed).getValue(PinSingleSelect.class).setIndex(2);
+            field(preview, R.string.vision_sensitivity).getValue(PinSingleSelect.class).setIndex(3);
+            field(preview, R.string.vision_color_check).getValue(PinBoolean.class).setValue(true);
+            PinMultiSelect scales = field(preview, R.string.vision_scales).getValue();
+            scales.add(new PinInteger(80));
+            scales.add(new PinInteger(120));
+            ImageMatchPins.Preview copy = preview.copy();
+            scales.clear();
+            copy.select(ImageMatchPins.Mode.STANDARD);
+            assertTrue(copy.visibleOptions().isEmpty());
+            assertEquals(0, copy.resolve().algorithm());
+            copy.select(ImageMatchPins.Mode.CUSTOM);
+            ImageMatcher.Options result = copy.resolve();
+            assertEquals(87, result.similarity());
+            assertEquals(2, result.algorithm());
+            assertEquals(4, result.downsample());
+            assertEquals(3, result.sensitivity());
+            assertTrue(result.review());
+            assertArrayEquals(new double[]{0.8, 1.2}, result.scales(), 0);
+            assertEquals(80, source.resolve(null, source.selected()).similarity());
+            assertEquals(0, source.resolve(null, ImageMatchPins.Mode.CUSTOM).algorithm());
+        }
+    }
+
+    // 只从当前已显示的参数取值。
+    private static Pin field(ImageMatchPins.Preview preview, int title) {
+        return preview.visibleOptions().stream().filter(p -> p.getTitleId() == title).findFirst().orElseThrow();
     }
 
     // 区域裁剪需保留屏幕坐标，越界交集、贴边目标和整屏模板均不能回收或改写原图。
@@ -147,15 +235,15 @@ public class ImagePickerPreviewDeviceTest {
         PinArea area = pin(action, R.string.vision_area).getValue();
         area.setValue(new Rect(150, 260, 460, 520));
         ImageMatcher.Options params = options(action).resolve(null, ImageMatchPins.Mode.STANDARD);
-        ImagePreviewResult result = ImagePreviewResult.search(frame, target, params, params.area(), 95, 2f);
+        ImagePreviewResult result = ImagePreviewResult.search(frame, target, params, params.area(), 2f);
         assertEquals(new Rect(224, 384, 320, 480), result.outcome().first().area);
         assertNotNull(result.thumbnail());
         assertFalse(frame.isRecycled());
         assertEquals(Color.WHITE, frame.getPixel(224, 384));
         assertEquals(new Rect(150, 260, 460, 520), params.area());
         assertNull(ImagePreviewResult.search(frame, target, params,
-                new Rect(400, 500, 420, 520), 95, 2f).outcome().first());
-        result = ImagePreviewResult.search(target, target, params, null, 95, 2f);
+                new Rect(400, 500, 420, 520), 2f).outcome().first());
+        result = ImagePreviewResult.search(target, target, params, null, 2f);
         assertNotSame(target, result.thumbnail());
         assertNotNull(result.outcome().first());
         assertEquals(Color.WHITE, target.getPixel(0, 0));
@@ -204,6 +292,20 @@ public class ImagePickerPreviewDeviceTest {
             instrument.runOnMainSync(() -> preview.findViewById(R.id.switchButton).performClick());
             awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled());
             instrument.runOnMainSync(() -> {
+                preview.findViewById(R.id.threshold).performClick();
+                ((EditText) preview.findViewById(R.id.thresholdInput)).setText("87");
+                choose(preview, R.string.vision_preference, 2);
+            });
+            awaitUi(() -> preview.findViewById(R.id.thresholdInput).getWidth() > 0);
+            instrument.runOnMainSync(() -> {
+                EditText input = preview.findViewById(R.id.thresholdInput);
+                float left = input.getLayout().getLineLeft(0) - input.getScrollX();
+                float right = input.getLayout().getLineRight(0) - input.getScrollX();
+                assertTrue("阈值文本超出输入框", left >= 0 && right <= input.getWidth() && right > left);
+                preview.findViewById(R.id.applyButton).performClick();
+            });
+            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled());
+            instrument.runOnMainSync(() -> {
                 assertNotNull(((ImageView) preview.findViewById(R.id.matchedImage)).getDrawable());
                 assertEquals(1, tapped.getCount());
                 Rect layer = screenBounds(FloatWindow.getView(tag)), box = screenBounds(preview);
@@ -245,6 +347,8 @@ public class ImagePickerPreviewDeviceTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(850, View.MeasureSpec.AT_MOST), spec);
         view.measure(View.MeasureSpec.makeMeasureSpec(view.getMeasuredWidth(), View.MeasureSpec.EXACTLY), spec);
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+        // 居中的单行输入框在绘制前才会定位可见文本。
+        view.getViewTreeObserver().dispatchOnPreDraw();
         Bitmap bitmap = solid(view.getWidth() + 48, view.getHeight() + 48, Color.WHITE);
         bitmap.setDensity(view.getResources().getDisplayMetrics().densityDpi);
         Canvas canvas = new Canvas(bitmap);

@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -182,6 +183,62 @@ public final class ImageMatchPins {
 
     public boolean hasLinkedInputs() {
         return action.getPins().stream().anyMatch(pin -> !pin.isOut() && !pin.isVertical() && pin.isLinked());
+    }
+
+    // 预览只需复制匹配参数，保留各方式暂时隐藏的值，不复制图片、任务或连线。
+    private List<Pin> previewOptions() {
+        List<Pin> fields = new ArrayList<>(Arrays.asList(preference, algorithm, strategy, speed, level,
+                sensitivity, review, colorCheck, scales, scale, canny));
+        if (find) fields.addAll(Arrays.asList(pyramid, oldLevel, oldScales));
+        return fields;
+    }
+
+    // 独立针脚让测试、编辑草稿和卡片使用相同的显隐条件与参数解析。
+    public static final class Preview {
+        private final ImageMatchPins pins;
+
+        public Preview(ImageMatchPins source) {
+            pins = new ImageMatchPins(source.action, source.template, new Pin(source.similarity.getValue().copy()));
+            pins.mode.setValue(source.mode.getValue().copy());
+            pins.limit.setValue(source.limit.getValue().copy());
+            List<Pin> from = source.previewOptions();
+            List<Pin> to = pins.previewOptions();
+            for (int i = 0; i < from.size(); i++) {
+                PinBase value = from.get(i).getValue();
+                Pin target = to.get(i);
+                if (value instanceof PinList list) {
+                    // PinList.copy() 只保留值，候选比例由预览自己的多选针脚提供。
+                    fillScales(target);
+                    target.getValue(PinMultiSelect.class).addAll(list.copy());
+                } else {
+                    target.setValue(value.copy());
+                }
+            }
+        }
+
+        // 编辑期间只操作草稿，取消时保留上次应用的参数。
+        public Preview copy() {
+            return new Preview(pins);
+        }
+
+        // 方式决定参与测试的针脚，区域由悬浮窗单独管理。
+        public void select(Mode mode) {
+            pins.mode.getValue(PinSingleSelect.class).setIndex(mode.ordinal());
+        }
+
+        public void setThreshold(int value) {
+            pins.similarity.getValue(PinInteger.class).setValue(value);
+        }
+
+        public List<Pin> visibleOptions() {
+            List<Pin> fields = pins.previewOptions();
+            fields.removeIf(pin -> !pin.showAble(null));
+            return fields;
+        }
+
+        public ImageMatcher.Options resolve() {
+            return pins.resolve(null, pins.selected());
+        }
     }
 
     // 仅求值当前分支，避免隐藏的旧参数触发连线上的计算卡。

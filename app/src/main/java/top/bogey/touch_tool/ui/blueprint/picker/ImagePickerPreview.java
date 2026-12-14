@@ -43,10 +43,9 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Bitmap template;
     private boolean test;
-    private final ImageMatchPins options;
+    private final ImagePreviewSettings settings;
+    private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
-    private final int defaultThreshold;
-    private int threshold;
     private int requestId;
     private boolean scopeRegion;
     private Rect testArea;
@@ -54,14 +53,16 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     public ImagePickerPreview(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image,
                               ImageMatchPins cardOptions) {
         super(context, callback);
+        editable = true;
         binding = FloatPickerImagePreviewBinding.inflate(LayoutInflater.from(context), this, true);
-        options = cardOptions == null ? new FindImageAction().imageOptions() : cardOptions;
+        ImageMatchPins options = cardOptions == null ? new FindImageAction().imageOptions() : cardOptions;
+        preview = new ImageMatchPins.Preview(options);
+        settings = new ImagePreviewSettings(binding.settings, options, this::closeSettings);
         mode = options.selected();
         ImageMatcher.Options initial = options.resolve(null, mode);
         testArea = initial.area();
         scopeRegion = testArea != null;
-        defaultThreshold = threshold = initial.similarity();
-        binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, threshold));
+        binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, initial.similarity()));
         binding.linkedHint.setVisibility(options.hasLinkedInputs() ? VISIBLE : GONE);
         setTemplate(image);
 
@@ -73,6 +74,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                     test ? R.string.picker_image_title : R.string.vision_preview_title));
             binding.current.setVisibility(test ? GONE : VISIBLE);
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
+            binding.parametersButton.setVisibility(test ? VISIBLE : GONE);
             if (test) runTest();
         });
         binding.backButton.setOnClickListener(v -> dismiss());
@@ -94,10 +96,12 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.spinner.setText(modes.get(mode.ordinal()));
         binding.spinner.setOnClickListener(v -> showChoices(v, modes, position -> {
             mode = ImageMatchPins.Mode.values()[position];
+            preview.select(mode);
             binding.spinner.setText(modes.get(position));
             runTest();
         }));
-        binding.threshold.setOnClickListener(v -> showThresholds());
+        binding.threshold.setOnClickListener(v -> openSettings());
+        binding.parametersButton.setOnClickListener(v -> openSettings());
 
         binding.scopeFullButton.setOnClickListener(v -> setScope(false));
         binding.scopeRegionButton.setOnClickListener(v -> {
@@ -130,7 +134,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.targetImage.setImageBitmap(image);
     }
 
-    // 方式和阈值使用同一套下拉列表，先收起菜单再截屏。
+    // 切换方式时先收起菜单再截屏。
     private void showChoices(View anchor, List<String> values, IntConsumer onSelected) {
         ListPopupWindow popup = new ListPopupWindow(getContext());
         ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, values);
@@ -145,22 +149,27 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         popup.show();
     }
 
-    // 始终提供原始阈值，即使卡片的数值不在常用档位中。
-    private void showThresholds() {
-        List<Integer> values = new ArrayList<>();
-        values.add(defaultThreshold);
-        List<String> labels = new ArrayList<>();
-        labels.add(getResources().getString(R.string.vision_preview_default_threshold, defaultThreshold));
-        for (int value : new int[]{100, 95, 90, 85, 80, 75, 70, 60, 50}) {
-            if (value == defaultThreshold) continue;
-            values.add(value);
-            labels.add(value + "%");
-        }
-        showChoices(binding.threshold, labels, position -> {
-            threshold = values.get(position);
-            binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, threshold));
-            runTest();
-        });
+    // 在同一悬浮窗内切换编辑页，不叠加窗口高度。
+    private void openSettings() {
+        settings.edit(preview.copy(), mode);
+        binding.header.setVisibility(GONE);
+        binding.testBox.setVisibility(GONE);
+        binding.footer.setVisibility(GONE);
+        binding.settings.getRoot().setVisibility(VISIBLE);
+    }
+
+    // 取消时复用原结果，应用时等待软键盘退场后重新识别。
+    private void closeSettings(ImageMatchPins.Preview result) {
+        var helper = FloatWindow.getHelper(tag);
+        if (helper != null) helper.setFocusable(false, false);
+        binding.settings.getRoot().setVisibility(GONE);
+        binding.header.setVisibility(VISIBLE);
+        binding.testBox.setVisibility(VISIBLE);
+        binding.footer.setVisibility(VISIBLE);
+        if (result == null) return;
+        preview = result;
+        binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, preview.resolve().similarity()));
+        retestAfterPicker();
     }
 
     @Override
@@ -252,9 +261,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             showResult(ImagePreviewResult.failure(R.string.vision_preview_empty));
             return;
         }
-        ImageMatcher.Options params = options.resolve(null, mode);
+        ImageMatcher.Options params = preview.resolve();
         Rect area = scopeRegion ? testArea : null;
-        int similarity = threshold;
         float density = getResources().getDisplayMetrics().density;
         setRunning(true);
         FloatWindow.hide(tag);
@@ -268,7 +276,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                         if (!touch) main.post(() -> {
                             if (isCurrent(id)) FloatWindow.show(tag);
                         });
-                        ImagePreviewResult result = ImagePreviewResult.search(screen, target, params, area, similarity, density);
+                        ImagePreviewResult result = ImagePreviewResult.search(screen, target, params, area, density);
                         main.post(() -> finishTest(id, result, touch, service));
                     } catch (RuntimeException e) {
                         AppLog.e(e);
