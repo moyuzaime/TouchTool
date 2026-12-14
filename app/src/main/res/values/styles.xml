@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- 纯图标跟随居中内容对齐，按钮宽度变化时由 MaterialButton 平分两侧余量。 -->
     <style name="Theme.TouchTool.IconButton" parent="Widget.Material3Expressive.Button.IconButton.Standard">
         <item name="android:layout_width">?attr/iconButtonSize</item>
         <item name="android:layout_height">?attr/iconButtonSize</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
     <style name="Theme.TouchTool.IconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton.Standard">
@@ -15,6 +17,7 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
     <style name="Theme.TouchTool.IconButton.Outlined" parent="Widget.Material3Expressive.Button.IconButton.Outlined">
@@ -23,6 +26,7 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
     <style name="Theme.TouchTool.IconButton.Filled" parent="Widget.Material3Expressive.Button.IconButton">
@@ -31,6 +35,7 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
     <style name="Theme.TouchTool.IconButton.Tonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
@@ -39,6 +44,7 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
     </style>
 
     <!-- 蓝图/悬浮控件的浮起容器：统一用画布控件底色与轻阴影，避免每个布局各写一套表面色 -->
