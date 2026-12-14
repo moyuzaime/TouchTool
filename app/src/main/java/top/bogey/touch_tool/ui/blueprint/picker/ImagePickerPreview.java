@@ -3,29 +3,33 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.ListPopupWindow;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.IntConsumer;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
-import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.databinding.FloatPickerImagePreviewBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ImageMatcher;
 import top.bogey.touch_tool.utils.MatchResult;
@@ -36,12 +40,14 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 @SuppressLint("ViewConstructor")
 public class ImagePickerPreview extends BasePicker<Bitmap> {
     private final FloatPickerImagePreviewBinding binding;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private Bitmap template;
     private boolean test;
     private final ImageMatchPins options;
     private ImageMatchPins.Mode mode;
+    private final int defaultThreshold;
+    private int threshold;
     private int requestId;
-    // 识别范围：默认全屏，框选后只在该区域内找图
     private boolean scopeRegion;
     private Rect testArea;
 
@@ -54,57 +60,45 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         ImageMatcher.Options initial = options.resolve(null, mode);
         testArea = initial.area();
         scopeRegion = testArea != null;
-        binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, initial.similarity()));
+        defaultThreshold = threshold = initial.similarity();
+        binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, threshold));
         binding.linkedHint.setVisibility(options.hasLinkedInputs() ? VISIBLE : GONE);
-        template = image;
-        binding.current.setImageBitmap(image);
+        setTemplate(image);
 
-        binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             requestId++;
             test = !test;
-            binding.title.setText(test ? R.string.picker_test_title : R.string.picker_image_title);
+            binding.title.setText(test ? R.string.vision_preview_title : R.string.picker_image_title);
+            binding.switchButton.setContentDescription(getResources().getString(
+                    test ? R.string.picker_image_title : R.string.vision_preview_title));
             binding.current.setVisibility(test ? GONE : VISIBLE);
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
-            binding.similarity.setVisibility(test ? VISIBLE : GONE);
             if (test) runTest();
         });
-
         binding.backButton.setOnClickListener(v -> dismiss());
-
         binding.saveButton.setOnClickListener(v -> {
             if (callback != null) callback.onResult(template);
             dismiss();
         });
-
-        binding.pickerButton.setOnClickListener(v -> new ImagePicker(context, result -> {
-            if (result == null) return;
-            template = result;
-            binding.current.setImageBitmap(template);
-        }, template).show());
-
-        String[] array = getResources().getStringArray(R.array.vision_modes);
-        String legacy = getResources().getString(R.string.vision_legacy);
-        binding.spinner.setOnClickListener(v -> {
-            ListPopupWindow popup = new ListPopupWindow(getContext());
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item);
-            adapter.addAll(array);
-            if (options.selected() == ImageMatchPins.Mode.LEGACY) adapter.add(legacy);
-            popup.setAdapter(adapter);
-            popup.setAnchorView(binding.spinner);
-            popup.setModal(true);
-            popup.setWidth(DisplayUtil.measureArrayAdapterContentWidth(getContext(), adapter));
-            popup.setOnItemClickListener((parent, view, position, id) -> {
-                mode = ImageMatchPins.Mode.values()[position];
-                binding.spinner.setText(adapter.getItem(position));
-                popup.dismiss();
-                runTest();
-            });
-            popup.show();
+        binding.pickerButton.setOnClickListener(v -> {
+            requestId++;
+            new ImagePicker(context, result -> {
+                if (result != null) setTemplate(result);
+                if (test) retestAfterPicker();
+            }, template).show();
         });
-        binding.spinner.setText(mode == ImageMatchPins.Mode.LEGACY ? legacy : array[mode.ordinal()]);
 
-        // 识别范围：全屏 / 区域，以及框选、复制区域、粘贴区域
+        List<String> modes = new ArrayList<>();
+        Collections.addAll(modes, getResources().getStringArray(R.array.vision_modes));
+        if (mode == ImageMatchPins.Mode.LEGACY) modes.add(getResources().getString(R.string.vision_legacy));
+        binding.spinner.setText(modes.get(mode.ordinal()));
+        binding.spinner.setOnClickListener(v -> showChoices(v, modes, position -> {
+            mode = ImageMatchPins.Mode.values()[position];
+            binding.spinner.setText(modes.get(position));
+            runTest();
+        }));
+        binding.threshold.setOnClickListener(v -> showThresholds());
+
         binding.scopeFullButton.setOnClickListener(v -> setScope(false));
         binding.scopeRegionButton.setOnClickListener(v -> {
             if (testArea == null) openRegionPicker();
@@ -116,12 +110,57 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             PinView.copyPinValue(new PinArea(new Rect(testArea)));
             Toast.makeText(getContext(), R.string.copy_tips, Toast.LENGTH_SHORT).show();
         });
-        binding.pasteAreaButton.setOnClickListener(v -> pasteAreaFromClipboard());
+        binding.pasteAreaButton.setOnClickListener(v -> {
+            if (PinView.peekCopyValue() instanceof PinArea && PinView.consumeCopyValue() instanceof PinArea area) {
+                updateArea(area.getRegionOrNull());
+                runTest();
+            } else {
+                Toast.makeText(getContext(), R.string.vision_preview_no_area, Toast.LENGTH_SHORT).show();
+            }
+        });
         applyScope();
-
         binding.matchButton.setOnClickListener(v -> runTest());
-
         binding.touchButton.setOnClickListener(v -> runTest(true));
+    }
+
+    // 选图与测试共用同一张模板，保存时只回传图片。
+    private void setTemplate(Bitmap image) {
+        template = image;
+        binding.current.setImageBitmap(image);
+        binding.targetImage.setImageBitmap(image);
+    }
+
+    // 方式和阈值使用同一套下拉列表，先收起菜单再截屏。
+    private void showChoices(View anchor, List<String> values, IntConsumer onSelected) {
+        ListPopupWindow popup = new ListPopupWindow(getContext());
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, values);
+        popup.setAdapter(adapter);
+        popup.setAnchorView(anchor);
+        popup.setModal(true);
+        popup.setWidth(Math.max(anchor.getWidth(), DisplayUtil.measureArrayAdapterContentWidth(getContext(), adapter)));
+        popup.setOnItemClickListener((parent, view, position, id) -> {
+            popup.dismiss();
+            onSelected.accept(position);
+        });
+        popup.show();
+    }
+
+    // 始终提供原始阈值，即使卡片的数值不在常用档位中。
+    private void showThresholds() {
+        List<Integer> values = new ArrayList<>();
+        values.add(defaultThreshold);
+        List<String> labels = new ArrayList<>();
+        labels.add(getResources().getString(R.string.vision_preview_default_threshold, defaultThreshold));
+        for (int value : new int[]{100, 95, 90, 85, 80, 75, 70, 60, 50}) {
+            if (value == defaultThreshold) continue;
+            values.add(value);
+            labels.add(value + "%");
+        }
+        showChoices(binding.threshold, labels, position -> {
+            threshold = values.get(position);
+            binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, threshold));
+            runTest();
+        });
     }
 
     @Override
@@ -130,40 +169,43 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         super.dismiss();
     }
 
-    // 从针脚剪贴板粘贴一块区域作为识别范围
-    private void pasteAreaFromClipboard() {
-        if (!(PinView.peekCopyValue() instanceof PinArea)) return;
-        PinObject object = PinView.consumeCopyValue();
-        if (!(object instanceof PinArea area)) return;
-        Rect value = area.getValue();
-        Rect screenArea = DisplayUtil.getScreenArea(getContext());
-        testArea = (value == null || value.isEmpty()
-                || (value.left <= 0 && value.top <= 0 && value.right >= screenArea.width() - 2 && value.bottom >= screenArea.height() - 2))
-                ? null : new Rect(value);
-        scopeRegion = true;
-        applyScope();
-        runTest();
+    @Override
+    protected void onDetachedFromWindow() {
+        requestId++;
+        main.removeCallbacksAndMessages(null);
+        super.onDetachedFromWindow();
     }
 
+    // 打开选区时撤销旧请求，避免后台结果盖住框选窗口。
     private void openRegionPicker() {
+        requestId++;
         Rect rect = testArea == null ? DisplayUtil.getScreenArea(getContext()) : new Rect(testArea);
         FloatWindow.hide(tag);
         new AreaPicker(getContext(), result -> {
-            FloatWindow.show(tag);
-            if (result == null) return;
-            Rect screenArea = DisplayUtil.getScreenArea(getContext());
-            if (result.left <= 0 && result.top <= 0 && result.right >= screenArea.width() - 2 && result.bottom >= screenArea.height() - 2) {
-                scopeRegion = false;
-                testArea = null;
-            } else {
-                scopeRegion = true;
-                testArea = new Rect(result);
-            }
-            applyScope();
-            postDelayed(this::runTest, 250);
+            if (result != null) updateArea(result);
+            retestAfterPicker();
         }, rect).show();
     }
 
+    // 等选择器退场后再截屏，期间切回选图或开始新测试都会取消本次重测。
+    private void retestAfterPicker() {
+        int id = ++requestId;
+        setRunning(true);
+        main.postDelayed(() -> {
+            if (isCurrent(id)) runTest();
+        }, 250);
+    }
+
+    // 框选和粘贴一致地把整屏区域还原为全屏模式。
+    private void updateArea(Rect value) {
+        Rect screen = DisplayUtil.getScreenArea(getContext());
+        testArea = value == null || value.isEmpty() || (value.left <= 0 && value.top <= 0
+                && value.right >= screen.width() - 2 && value.bottom >= screen.height() - 2) ? null : new Rect(value);
+        scopeRegion = testArea != null;
+        applyScope();
+    }
+
+    // 临时切到全屏时仍保留上一次选区。
     private void setScope(boolean region) {
         if (scopeRegion == region) return;
         scopeRegion = region;
@@ -171,102 +213,129 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         runTest();
     }
 
+    // 高亮当前实际参与识别的范围。
     private void applyScope() {
-        binding.scopeFullButton.setAlpha(scopeRegion ? 0.55f : 1f);
-        binding.scopeRegionButton.setAlpha(scopeRegion ? 1f : 0.55f);
+        binding.scopeFullButton.setChecked(!scopeRegion);
+        binding.scopeRegionButton.setChecked(scopeRegion);
         binding.regionSelectButton.setText(testArea == null ? R.string.picker_test_region_select : R.string.picker_test_region_reselect);
-        binding.copyAreaButton.setVisibility(testArea == null ? GONE : VISIBLE);
+        binding.copyAreaButton.setEnabled(testArea != null);
     }
 
-    // 切换测试方式或区域只影响本次预览，不修改卡片。
+    // 测试中禁用重复提交，切换参数仍可发起新请求。
+    private void setRunning(boolean running) {
+        boolean ready = !running && template != null && !template.isRecycled();
+        binding.matchButton.setEnabled(ready);
+        binding.touchButton.setEnabled(ready);
+        binding.progress.setVisibility(running ? VISIBLE : GONE);
+        if (running) {
+            binding.matchedImage.setImageDrawable(null);
+            binding.resultTitle.setText(R.string.vision_preview_result);
+            binding.similarity.setText(R.string.vision_preview_running);
+        }
+    }
+
+    // 过期请求不得修改新窗口或执行点击。
+    private boolean isCurrent(int id) {
+        return id == requestId && test && isAttachedToWindow();
+    }
+
+    // 切换参数只影响预览，不修改卡片。
     private void runTest() {
         runTest(false);
     }
 
-    // 隐藏浮窗截屏，后台匹配。关闭或发起新测试后丢弃旧结果，避免延迟点击。
+    // 普通识别截完图即恢复窗口，测试点击则等手势结束再恢复，避免点到浮窗。
     private void runTest(boolean touch) {
         int id = ++requestId;
-        ImageMatcher.Options initial = options.resolve(null, mode);
-        ImageMatcher.Options params = new ImageMatcher.Options(initial.similarity(), initial.downsample(),
-                initial.scales(), initial.levels(), initial.algorithm(), initial.sensitivity(),
-                initial.review(), initial.smart(), initial.limit(), scopeRegion ? testArea : null);
         Bitmap target = template;
-        binding.matchedImage.setImageDrawable(null);
-        binding.similarity.setText("…");
+        if (target == null || target.isRecycled()) {
+            showResult(ImagePreviewResult.failure(R.string.vision_preview_empty));
+            return;
+        }
+        ImageMatcher.Options params = options.resolve(null, mode);
+        Rect area = scopeRegion ? testArea : null;
+        int similarity = threshold;
+        float density = getResources().getDisplayMetrics().density;
+        setRunning(true);
         FloatWindow.hide(tag);
-        postDelayed(() -> {
-            if (id != requestId) return;
+        main.postDelayed(() -> {
+            if (!isCurrent(id)) return;
             MainAccessibilityService service = MainApplication.getInstance().getService();
-            Runnable job = () -> {
-                Bitmap bitmap;
-                try {
-                    bitmap = snapshot(service);
-                } finally {
-                    post(() -> {
-                        if (id == requestId) FloatWindow.show(tag);
-                    });
-                }
-                ImageMatcher.Outcome result = ImageMatcher.search(bitmap, target, params, null);
-                post(() -> {
+            try {
+                ThreadUtil.getExecutorService().execute(() -> {
                     try {
-                        if (id != requestId || !test || !isAttachedToWindow()) return;
-                        showResult(bitmap, result);
-                        MatchResult best = result.first();
-                        if (touch && best != null && service != null && service.isEnabled()) {
-                            int x = best.area.centerX(), y = best.area.centerY();
-                            service.runGesture(x, y, 50, null);
-                            TouchPathFloatView.showGesture(x, y);
-                        }
-                    } finally {
-                        if (bitmap != null) bitmap.recycle();
+                        Bitmap screen = service == null || !service.isEnabled() ? null : service.tryGetScreenShot();
+                        if (!touch) main.post(() -> {
+                            if (isCurrent(id)) FloatWindow.show(tag);
+                        });
+                        ImagePreviewResult result = ImagePreviewResult.search(screen, target, params, area, similarity, density);
+                        main.post(() -> finishTest(id, result, touch, service));
+                    } catch (RuntimeException e) {
+                        AppLog.e(e);
+                        main.post(() -> finishTest(id, ImagePreviewResult.failure(R.string.vision_preview_error), touch, service));
                     }
                 });
-            };
-            try {
-                ThreadUtil.getExecutorService().execute(job);
             } catch (RejectedExecutionException busy) {
                 FloatWindow.show(tag);
-                binding.similarity.setText(R.string.vision_busy);
+                showResult(ImagePreviewResult.failure(R.string.vision_busy));
             }
         }, 100);
     }
 
-    // 截图缓存可能被并行任务的下一次截图回收，预览独占一份直到绘制完成。
-    private static Bitmap snapshot(MainAccessibilityService service) {
-        if (service == null || !service.isEnabled()) return null;
-        Bitmap src = service.tryGetScreenShot();
+    // 只有本次重新截屏命中的位置才可以点击。
+    private void finishTest(int id, ImagePreviewResult result, boolean touch, MainAccessibilityService service) {
+        if (!isCurrent(id)) return;
+        showResult(result);
+        MatchResult best = result.outcome().first();
+        if (!touch || best == null) {
+            if (!isShown()) FloatWindow.show(tag);
+            return;
+        }
+        if (service == null || !service.isEnabled()) {
+            finishTouch(id, false);
+            return;
+        }
+        int x = best.area.centerX(), y = best.area.centerY();
+        Runnable timeout = () -> finishTouch(id, false);
+        main.postDelayed(timeout, 1500);
         try {
-            return src == null || src.isRecycled() ? null : src.copy(Bitmap.Config.ARGB_8888, false);
-        } catch (IllegalStateException recycled) {
-            return null;
+            service.runGesture(x, y, 50, success -> {
+                main.removeCallbacks(timeout);
+                if (isCurrent(id) && success) TouchPathFloatView.showGesture(x, y);
+                finishTouch(id, success);
+            });
+        } catch (RuntimeException e) {
+            AppLog.e(e);
+            main.removeCallbacks(timeout);
+            finishTouch(id, false);
         }
     }
 
-    // 展示实际命中结果，只在预览副本上绘制红框。
-    void showResult(Bitmap bitmap, ImageMatcher.Outcome result) {
-        MatchResult best = result.first();
-        binding.matchedImage.setImageDrawable(null);
+    // 系统取消手势或未回调时也要恢复悬浮窗。
+    private void finishTouch(int id, boolean success) {
+        if (!isCurrent(id)) return;
+        requestId++;
+        FloatWindow.show(tag);
+        Toast.makeText(getContext(), success ? R.string.vision_preview_touch_done
+                : R.string.vision_preview_touch_failed, Toast.LENGTH_SHORT).show();
+    }
+
+    // 命中和失败都替换上次的图片与说明。
+    void showResult(ImagePreviewResult result) {
+        setRunning(false);
+        if (result.thumbnail() == null) binding.matchedImage.setImageDrawable(null);
+        else binding.matchedImage.setImageBitmap(result.thumbnail());
+        ImageMatcher.Outcome outcome = result.outcome();
+        MatchResult best = outcome.first();
         if (best == null) {
-            binding.similarity.setText(result.reason());
+            binding.resultTitle.setText(R.string.vision_preview_miss);
+            binding.similarity.setText(outcome.elapsed() == 0 ? outcome.reason()
+                    : getResources().getString(R.string.vision_preview_failed, outcome.reason(), outcome.elapsed()));
             return;
         }
+        binding.resultTitle.setText(getResources().getString(R.string.vision_preview_hit,
+                best.area.centerX(), best.area.centerY()));
         binding.similarity.setText(getResources().getString(R.string.vision_preview_info,
-                (int) (best.value * 100), result.elapsed(), best.scale));
-        Rect rect = best.area;
-        int px = (int) DisplayUtil.dp2px(getContext(), 16);
-        Rect area = DisplayUtil.safeClipBitmapArea(bitmap, rect.left - px, rect.top - px, rect.width() + px * 2, rect.height() + px * 2);
-        if (area == null) return;
-        Bitmap clipBitmap = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-        if (clipBitmap == null) return;
-        Paint paint = new Paint();
-        paint.setColor(Color.RED);
-        paint.setStrokeWidth(2);
-        paint.setStyle(Paint.Style.STROKE);
-        if (clipBitmap == bitmap || !clipBitmap.isMutable()) clipBitmap = clipBitmap.copy(Bitmap.Config.ARGB_8888, true);
-        Canvas canvas = new Canvas(clipBitmap);
-        canvas.translate(rect.left - area.left, rect.top - area.top);
-        canvas.drawRect(new Rect(0, 0, rect.width(), rect.height()), paint);
-        clipBitmap.setDensity(Bitmap.DENSITY_NONE);
-        binding.matchedImage.setImageBitmap(clipBitmap);
+                (int) (best.value * 100), outcome.elapsed(), best.scale));
     }
 }
