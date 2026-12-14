@@ -125,7 +125,7 @@
 
 - **事件类触发器的前台宿主**：传感器（摇一摇/翻转/接近/光线）、音量键长按、媒体键、应用安装卸载由 `MonitorService` 前台服务托管（与无障碍服务解耦，传感器阈值硬编码并带冷却）；UDP 接收由 `UdpReceiverService` 按端口注册表监听（端口冲突记日志）；两者与 `HttpServerService` 同一套 refresh/端口注册模式。
 
-- **无障碍服务掉线自愈**：进程启动、前台恢复、服务解绑和销毁共用 `A11yServiceController` 的队列。自动恢复要求 `APP_AUTO_RESTART_SERVICE`、`APP_SERVICE` 开启、`APP_SERVICE_MANUAL_OFF` 为假。常规重绑要求本组件仍在系统启用列表里。强停后首次打开主界面可补回缺项，要求上次连接未正常解绑（`APP_SERVICE_LAST_CONNECTED`）且本进程尚未连过。Android 15 起还要核对最新启动记录的进程名和 `wasForceStopped()`，HyperOS 冷启动记录的 pid 可能为 0。等待 1.5 秒后仍断开才重绑，冷却 10 秒，失败最多再检查一次。手动重启可补启本组件。写回前重读列表以保留其它服务变化，超时不调用 `disableSelf()`。
+- **无障碍服务掉线自愈**：进程启动、前台恢复、服务解绑和销毁共用 `A11yServiceController` 的队列。自动恢复要求 `APP_AUTO_RESTART_SERVICE`、`APP_SERVICE` 开启、`APP_SERVICE_MANUAL_OFF` 为假。常规重绑要求本组件仍在系统启用列表里。强停后首次打开主界面可补回缺项，要求上次连接未正常解绑（`APP_SERVICE_LAST_CONNECTED`）且本进程尚未连过。Android 15 起还要核对最新启动记录的进程名和 `wasForceStopped()`，HyperOS 冷启动记录的 pid 可能为 0。等待 1.5 秒后仍断开才重绑，冷却 10 秒，失败最多再检查一次。手动重启可补启本组件。写回前重读列表以保留其它服务变化，超时不调用 `disableSelf()`。后台兜底用 `A11yRecoveryJob`（JobScheduler ID 7311，15 分钟周期，受系统待机和自启动限制）；自动重启或功能关闭时撤销，已登记不能重复 schedule，否则会重置时间或停止执行中的任务。进程重建、前台服务和 JobService 共用同一轮检查，JobService 等检查和重试完成再结束。服务重连后由 `prepareFloatWindow()` 直接准备悬浮窗，不启动 Activity。
 
 - **开机自启**：`BootReceiver` 在 `APP_AUTO_START` 开启时拉起 MainActivity 并 `restartAccessibilityService()` 重绑一次；`service/receiver/BootCompletedReceiver` 只做开机标记（`tryStartMainActivity`），两者职责不同。
 

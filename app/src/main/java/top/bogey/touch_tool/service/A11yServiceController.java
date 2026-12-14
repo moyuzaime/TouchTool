@@ -9,6 +9,7 @@ import android.provider.Settings;
 
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +32,7 @@ public class A11yServiceController {
     private static final long HEAL_COOLDOWN_MS = 10_000;
     private static final ScheduledExecutorService worker =
             Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "tt-a11y"));
-    private static final AtomicBoolean scheduled = new AtomicBoolean();
+    private static CompletableFuture<Void> pending = CompletableFuture.completedFuture(null);
     private static final AtomicBoolean working = new AtomicBoolean();
     private static volatile long nextHealAt;
     private static volatile boolean mainOpened;
@@ -53,24 +54,47 @@ public class A11yServiceController {
         scheduleRestart(context);
     }
 
-    // 给系统留出自行重连的时间，冷却期内再次掉线则延后检查。
-    public static void scheduleRestart(Context context) {
-        scheduleRestart(context, true);
+    // 只为仍获系统授权、开启自动恢复的服务登记后台检查，读写设置与重绑串行。
+    public static void syncBackgroundCheck(Context context) {
+        Context app = context.getApplicationContext();
+        worker.execute(() -> {
+            boolean enabled = autoEnabled();
+            boolean bound = connected();
+            String current = enabled && !bound ? new Access(app).read() : null;
+            if (enabled && !bound && current == null) return;
+            A11yRecoveryJob.sync(app, needsBackgroundCheck(enabled, bound, current, selfComponent(app)));
+        });
     }
 
-    // 进程刚恢复时写入通道可能还没就绪，冷却后最多再检查一次。
-    private static void scheduleRestart(Context context, boolean allowRetry) {
-        if (!autoEnabled() || connected() || working.get() || !scheduled.compareAndSet(false, true)) return;
-        Context app = context.getApplicationContext();
+    // 只有已连接或仍在系统启用列表中的服务可以由后台任务恢复。
+    static boolean needsBackgroundCheck(boolean enabled, boolean bound, String current, String component) {
+        return enabled && (bound || (current != null && contains(current, component)));
+    }
+
+    // 进程重建、前台服务和系统任务共用一次检查，系统任务需要等到重试结束。
+    public static synchronized CompletableFuture<Void> scheduleRestart(Context context) {
+        if (!autoEnabled() || connected()) return CompletableFuture.completedFuture(null);
+        if (!pending.isDone()) return pending;
+        if (working.get()) return CompletableFuture.completedFuture(null);
+        pending = new CompletableFuture<>();
+        scheduleCheck(context.getApplicationContext(), pending, true);
+        return pending;
+    }
+
+    // 给系统自行重连的机会，第一次失败后在冷却期结束时再检查一次。
+    private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry) {
         long delay = Math.max(RECONNECT_GRACE_MS, nextHealAt - SystemClock.elapsedRealtime());
         worker.schedule(() -> {
             try {
-                if (!autoEnabled() || connected()) return;
-                if (restart(app, true)) return;
-            } finally {
-                scheduled.set(false);
+                if (autoEnabled() && !connected() && !restart(app, true) && allowRetry) {
+                    scheduleCheck(app, check, false);
+                    return;
+                }
+                check.complete(null);
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "后台连接检查失败", e);
+                check.completeExceptionally(e);
             }
-            if (allowRetry) scheduleRestart(app, false);
         }, delay, TimeUnit.MILLISECONDS);
     }
 

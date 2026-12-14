@@ -95,15 +95,14 @@ import top.bogey.touch_tool.service.capture.CaptureService;
 import top.bogey.touch_tool.service.receiver.BootCompletedReceiver;
 import top.bogey.touch_tool.service.receiver.SystemEventReceiver;
 import top.bogey.touch_tool.service.super_user.SuperUser;
-import top.bogey.touch_tool.ui.FloatViewActivity;
 import top.bogey.touch_tool.ui.InstantActivity;
-import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.PermissionActivity;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
 import top.bogey.touch_tool.ui.play.PlayFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.SunriseSunsetUtil;
+import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 import top.bogey.touch_tool.utils.event.EventBus;
@@ -283,6 +282,7 @@ public class MainAccessibilityService extends AccessibilityService {
             if (!SettingSaver.APP_SERVICE.get() && !SettingSaver.APP_SERVICE_MANUAL_OFF.get()) {
                 SettingSaver.APP_SERVICE.set(true);
             }
+            A11yServiceController.syncBackgroundCheck(this);
             setEnabled(SettingSaver.APP_SERVICE.get(), true);
             // 服务实例换了：旧窗口的窗口令牌已经失效，先摘窗清表再复用界面
             FloatWindow.resetAndRemove();
@@ -298,6 +298,7 @@ public class MainAccessibilityService extends AccessibilityService {
         // 系统设置中正常停用服务会收到解绑，强行停止进程则没有这个回调。
         SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
         connected.setValue(false);
+        A11yServiceController.syncBackgroundCheck(this);
         A11yServiceController.scheduleRestart(this);
         // 手势/手柄类挂起状态跟随服务生命周期清理，重连后不会残留按住态
         GamepadInputManager.getInstance().resetBackgroundState();
@@ -321,6 +322,7 @@ public class MainAccessibilityService extends AccessibilityService {
         if (SettingSaver.APP_SERVICE.get()) return;
         if (SettingSaver.APP_SERVICE_MANUAL_OFF.get()) return;
         SettingSaver.APP_SERVICE.set(true);
+        A11yServiceController.syncBackgroundCheck(service);
         service.setEnabled(true);
     }
 
@@ -344,6 +346,7 @@ public class MainAccessibilityService extends AccessibilityService {
             SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
             connected.setValue(false);
             // 部分系统直接销毁服务，未经过 onUnbind 也能安排恢复。
+            A11yServiceController.syncBackgroundCheck(this);
             A11yServiceController.scheduleRestart(this);
             setEnabled(false);
             MainApplication.getInstance().setService(null);
@@ -459,28 +462,25 @@ public class MainAccessibilityService extends AccessibilityService {
         SuperUser.getInstance().init(result -> {
             if (result) ThreadUtil.execute(top.bogey.touch_tool.utils.audio.AppMuter::recover);
         });
-        tryStartMainActivity();
+        // 等 onServiceConnected 清理完旧窗口再创建新窗口。
+        new Handler(Looper.getMainLooper()).post(this::prepareFloatWindow);
     }
 
-    public void tryStartMainActivity() {
-        ThreadUtil.execute(() -> {
-            while (!BootCompletedReceiver.isBootCompleted()) {
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException ignored) {
-                    return;
-                }
-            }
-            MainActivity activity = MainApplication.getInstance().getActivity();
-            if (activity == null) {
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    Intent intent = new Intent(this, FloatViewActivity.class);
-                    intent.setAction(FloatViewActivity.INTENT_KEY_AUTO_START);
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(intent);
-                });
-            }
-        });
+    // 后台重连直接恢复悬浮窗所需的主题和应用信息，避免启动 Activity 抢走当前界面。
+    public void prepareFloatWindow() {
+        MainApplication app = MainApplication.getInstance();
+        if (app.getService() != this || !isEnabled()) return;
+        if (FloatWindow.getView(KeepAliveFloatView.class.getName()) != null) return;
+        if (!BootCompletedReceiver.isBootCompleted()) {
+            new Handler(Looper.getMainLooper()).postDelayed(this::prepareFloatWindow, 1000);
+            return;
+        }
+        try {
+            if (app.getActivity() == null) taskInfoSummary.resetApps();
+            new KeepAliveFloatView(ThemeUtil.wrap(this)).show();
+        } catch (RuntimeException e) {
+            AppLog.e("无障碍服务", "恢复悬浮窗失败", e);
+        }
     }
 
     // 任务 ----------------------------------------------------------------------------- start

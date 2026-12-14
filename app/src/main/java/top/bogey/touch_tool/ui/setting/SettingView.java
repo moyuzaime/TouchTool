@@ -409,6 +409,7 @@ public class SettingView extends Fragment {
             }
             binding.enableHero.setChecked(enable);
             SettingSaver.APP_SERVICE.set(enable);
+            A11yServiceController.syncBackgroundCheck(activity);
         });
 
         // 重绑通常晚于页面恢复，主卡跟随服务的真实状态刷新。
@@ -438,9 +439,10 @@ public class SettingView extends Fragment {
         });
         refreshIgnoreBattery();
 
-        // 自动重启无障碍：服务掉线时回前台自动重绑
+        // 自动重启无障碍：同步后台检查，关闭时撤销系统任务
         bindGroupSwitch(binding.autoRestartSwitch, SettingSaver.APP_AUTO_RESTART_SERVICE, () -> {
             refreshStartupSummary();
+            A11yServiceController.syncBackgroundCheck(activity);
             if (binding.autoRestartSwitch.isChecked()) {
                 AppUtil.scheduleAccessibilityRestart(activity);
                 new MaterialAlertDialogBuilder(requireContext())

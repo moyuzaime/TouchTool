@@ -403,7 +403,7 @@
     <string name="app_setting_reload_button_running">重启中</string>
 
     <string name="app_setting_auto_reload">自动重启无障碍</string>
-    <string name="app_setting_auto_reload_desc">授予 写入安全设置 权限能够使应用自动重启无障碍服务</string>
+    <string name="app_setting_auto_reload_desc">掉线后尝试在后台恢复。请授予「写入安全设置」，部分手机还需允许系统自启动。</string>
     <string name="app_setting_auto_reload_title">写入安全设置权限</string>
     <string name="app_setting_auto_reload_message">请授予写入安全设置权限</string>
     <string name="app_setting_write_secure_settings">写入安全设置</string>

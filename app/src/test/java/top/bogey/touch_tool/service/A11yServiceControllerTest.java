@@ -92,6 +92,24 @@ public class A11yServiceControllerTest {
     }
 
     @Test
+    public void backgroundCheckStaysScheduledForHealthyAndDisconnectedServices() {
+        assertTrue(A11yServiceController.needsBackgroundCheck(true, true, null, SELF));
+        assertTrue(A11yServiceController.needsBackgroundCheck(true, false, OTHER_A + ":" + SELF, SELF));
+    }
+
+    @Test
+    public void disabledRecoveryNeverKeepsJobEvenWhenConnected() {
+        assertFalse(A11yServiceController.needsBackgroundCheck(false, true, SELF, SELF));
+        assertFalse(A11yServiceController.needsBackgroundCheck(false, false, SELF, SELF));
+    }
+
+    @Test
+    public void missingOrDifferentComponentDoesNotEnableBackgroundRecovery() {
+        assertFalse(A11yServiceController.needsBackgroundCheck(true, false, "", SELF));
+        assertFalse(A11yServiceController.needsBackgroundCheck(true, false, OTHER_A + ":" + SELF + "Old", SELF));
+    }
+
+    @Test
     public void recoveryCancelledBeforeRemovalLeavesHealthyBindingAlone() {
         FakeAccess access = new FakeAccess();
         access.needsRepair = false;

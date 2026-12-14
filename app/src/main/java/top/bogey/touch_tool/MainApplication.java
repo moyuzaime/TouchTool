@@ -13,6 +13,7 @@ import java.io.StringWriter;
 import java.lang.ref.WeakReference;
 
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.service.A11yServiceController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
@@ -54,6 +55,7 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         SettingSaver.APP_RUN_TIMES.add();
         SettingSaver.getInstance().init(this);
         // 进程被系统回收时没有解绑回调，从后台组件重建也要检查一次。
+        A11yServiceController.syncBackgroundCheck(this);
         AppUtil.scheduleAccessibilityRestart(this);
 
         // 创建外部存储的应用专属目录，方便用户自行往里放文件；只是 mkdirs，放后台线程别占首帧
