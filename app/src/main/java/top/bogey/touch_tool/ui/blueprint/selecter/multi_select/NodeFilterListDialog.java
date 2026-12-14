@@ -15,7 +15,6 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.databinding.DialogNodeFilterListBinding;
 import top.bogey.touch_tool.databinding.DialogNodeFilterListItemBinding;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -106,7 +105,7 @@ public class NodeFilterListDialog extends LinearLayout {
             int index = findTypeTitleIndex(rowBinding.typeEdit.getText().toString());
             if (index < 0) continue;
             String param = index >= FLAG_TYPE_START ? "" : rowBinding.paramEdit.getText().toString().trim();
-            result.add(new PinMap(new PinString(TYPE_NAMES[index]), new PinString(param)));
+            result.add(PinNodeFilterList.condition(TYPE_NAMES[index], param));
         }
         return result;
     }

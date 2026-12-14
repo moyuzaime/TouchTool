@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "source": "dialog-node-filter.png",
+      "out": "dialog-node-filter.png",
+      "boxes": [
+        {"n": 1, "x": 103, "y": 965, "w": 1158, "h": 153},
+        {"n": 2, "x": 103, "y": 502, "w": 440, "h": 214},
+        {"n": 3, "x": 546, "y": 730, "w": 581, "h": 218},
+        {"n": 4, "x": 1142, "y": 773, "w": 106, "h": 122},
+        {"n": 5, "x": 642, "y": 1207, "w": 555, "h": 152}
+      ]
+    },
+    {
       "source": "vision-custom.png",
       "out": "vision-custom.png",
       "boxes": [

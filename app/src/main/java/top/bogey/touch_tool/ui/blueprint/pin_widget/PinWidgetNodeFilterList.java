@@ -41,9 +41,13 @@ public class PinWidgetNodeFilterList extends PinWidget<PinNodeFilterList> {
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.enter, (d, which) -> {
                         // 确认后整表替换并刷新显示
+                        PinNodeFilterList edited = dialog.getConditionList();
+                        pinView.beginValueEdit();
                         pinBase.clear();
-                        pinBase.addAll(dialog.getConditionList());
+                        pinBase.addAll(edited);
                         refreshText();
+                        pinView.getPin().notifyValueUpdated(card.getTask());
+                        pinView.commitValueEdit();
                     })
                     .setView(dialog)
                     .show();

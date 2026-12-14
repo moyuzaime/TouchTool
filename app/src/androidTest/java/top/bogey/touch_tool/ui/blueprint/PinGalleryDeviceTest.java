@@ -56,6 +56,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelectDropdown;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDate;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinFloat;
@@ -163,7 +164,7 @@ public class PinGalleryDeviceTest {
             multi.add(new PinString(title));
         }
         sample("多选", multi);
-        sample("条件列表", PinInfo.getPinInfo(PinType.LIST, PinSubType.NODE_FILTER).newInstance());
+        sample("条件列表", new PinNodeFilterList());
         sample("文本", new PinString("你好，蓝图"));
         sample("链接", new PinUrlString());
         sample("快捷方式", new PinShortcutString());

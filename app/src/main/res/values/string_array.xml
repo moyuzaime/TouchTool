@@ -107,20 +107,20 @@
 
     <!-- 条件列表的类型：与 NodeFilterListDialog.TYPE_NAMES / NodeFilters.fromType 内部名逐位对应 -->
     <string-array name="node_filter_condition_types">
-        <item>文本（text）</item>
-        <item>描述（desc）</item>
-        <item>ID（id）</item>
-        <item>类名（class）</item>
-        <item>区域（area）</item>
-        <item>可点击（clickable）</item>
-        <item>可长按（long_clickable）</item>
-        <item>可编辑（editable）</item>
-        <item>可用（enabled）</item>
-        <item>可见（visible）</item>
-        <item>有焦点（focused）</item>
-        <item>已选中（selected）</item>
-        <item>可勾选（checkable）</item>
-        <item>已勾选（checked）</item>
+        <item>文本</item>
+        <item>描述</item>
+        <item>ID</item>
+        <item>类名</item>
+        <item>区域</item>
+        <item>可点击</item>
+        <item>可长按</item>
+        <item>可编辑</item>
+        <item>可用</item>
+        <item>可见</item>
+        <item>有焦点</item>
+        <item>已选中</item>
+        <item>可勾选</item>
+        <item>已勾选</item>
     </string-array>
 
     <string-array name="node_search_order">

@@ -15,6 +15,7 @@ import top.bogey.touch_tool.bean.other.NodeInfo;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinNode;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
@@ -88,7 +89,14 @@ public class FindNodeAction extends FindExecuteAction {
         super(jsonObject);
         reAddPins(typePin, pathPin, fullPathPin, textPin, idPin, classPin, descPin, areaPin, pathTextPin, pointPin, nodePin, nodesPin,
                 filterTextPin, filterDescPin, filterIdPin, filterClassPin, filterFlagsPin, filterDepthMinPin, filterDepthMaxPin,
-                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin, filterListPin);
+                filterChildCountPin, searchOrderPin, maxCountPin, scrollFindPin, scrollDirectionPin, scrollTimesPin);
+        // 仅迁移附加条件位置的旧字典列表，保留原针脚的 ID、连线和显示状态。
+        if (!tmpPins.isEmpty() && tmpPins.get(0).isSameClass(PinList.class)) {
+            Pin saved = tmpPins.get(0);
+            PinList list = saved.getValue();
+            if (list.getValueType() instanceof PinMap) saved.setValue(PinNodeFilterList.fromLegacy(list));
+        }
+        reAddPin(filterListPin);
         initFlagSelection();
     }
 
