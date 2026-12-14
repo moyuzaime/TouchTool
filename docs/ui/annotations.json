@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "source": "pin-collapsed-links.png",
+      "out": "pin-collapsed-links.png",
+      "boxes": [
+        {"n": 1, "x": 26, "y": 137, "w": 98, "h": 102},
+        {"n": 2, "x": 258, "y": 262, "w": 244, "h": 223}
+      ]
+    },
+    {
       "source": "pin-select.png",
       "out": "pin-select.png",
       "boxes": [

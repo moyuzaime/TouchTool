@@ -11,6 +11,7 @@ import android.graphics.PointF;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.util.SparseArray;
+import android.view.View;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,11 @@ final class LinkScene {
         private Item(PinView start, PinView end) {
             this.start = start;
             this.end = end;
+        }
+
+        // 只跳过隐藏的行，不能按卡片是否离屏过滤横穿视口的线。
+        private boolean hidden() {
+            return start.getVisibility() != View.VISIBLE || end.getVisibility() != View.VISIBLE;
         }
 
         /** 刷新端点与绘制参数；几何真变了才重建路径 */
@@ -157,7 +163,7 @@ final class LinkScene {
      */
     void draw(Canvas canvas, Paint linkPaint, float gridSize, RectF viewport,
               Set<ActionCard> selected, PathEffect cornerEffect, ColorFilter selectedFilter,
-              boolean capturing) {
+              boolean capturing, Pin movingPin) {
         if (items.isEmpty()) {
             // 一条线都没有时也要把 paint 还原成「画完连线」的样子：这个 paint 是画布共用的，
             // 留着默认线宽 0 会让后面用它画的虚框/临时线变成发丝线
@@ -178,6 +184,9 @@ final class LinkScene {
 
         for (int i = 0, size = items.size(); i < size; i++) {
             Item item = items.get(i);
+            if (item.hidden()) continue;
+            // 挪线时由画布绘制临时线，原线仍保存在任务中。
+            if (movingPin != null && (item.start.getPin() == movingPin || item.end.getPin() == movingPin)) continue;
             item.ensure(gridSize);
             if (!RectF.intersects(viewport, item.bounds)) continue;
 
@@ -256,6 +265,7 @@ final class LinkScene {
         PointF end = new PointF();
         for (int i = 0, size = items.size(); i < size; i++) {
             Item item = items.get(i);
+            if (item.hidden()) continue;
             item.start.getSlotPosInContent(gridSize, start);
             item.end.getSlotPosInContent(gridSize, end);
             Path path = CardLayoutHelper.calculateLinkPath(gridSize, start, end,

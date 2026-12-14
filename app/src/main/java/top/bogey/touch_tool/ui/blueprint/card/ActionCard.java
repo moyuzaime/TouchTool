@@ -451,8 +451,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public PinView getLinkAblePinView(float x, float y) {
         for (Map.Entry<String, PinView> entry : pinViews.entrySet()) {
             PinView pinView = entry.getValue();
-            if (pinView.getVisibility() != VISIBLE) continue;
-            if (!pinView.getPin().linkAble()) continue;
+            if (!pinView.getPin().linkAble(task)) continue;
             getPinHitArea(pinView, pinHitArea);
             if (pinHitArea.contains(x, y)) return pinView;
         }
@@ -465,6 +464,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void getPinHitArea(PinView pinView, RectF out) {
         float scale = getScaleX();
         pinView.getAreaInCard(out);
+        if (out.isEmpty()) return;
         out.set(out.left * scale, out.top * scale, out.right * scale, out.bottom * scale);
 
         if (pinView.getPin().isVertical()) {
@@ -485,6 +485,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         for (Map.Entry<String, PinView> entry : pinViews.entrySet()) {
             PinView pinView = entry.getValue();
             pinView.getAreaInCard(emptyCheckArea);
+            if (emptyCheckArea.isEmpty()) continue;
             float px = emptyCheckArea.left * scale;
             float py = emptyCheckArea.top * scale;
             float width = (emptyCheckArea.right - emptyCheckArea.left) * scale;
@@ -502,12 +503,21 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         pinViews.values().forEach(PinView::invalidateSlotCache);
     }
 
+    // 针脚显隐可能只改变行序而不改变卡片外框，子树请求重排时不能跳过测量。
+    private boolean hasPendingChildLayout() {
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i).isLayoutRequested()) return true;
+        }
+        return false;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        boolean layoutPending = hasPendingChildLayout();
         // 视口外卡片已量过一次：直接沿用上次尺寸，跳过子 View 测量。
         // 否则每次 addView 触发的全窗口测量都会把全部卡片（含其 TextView）再量一遍，
         // 形成 O(N²) 全量测量，并让 TextView 的预绘制监听堆积，最终在几百张卡时 OOM/ANR。
-        if (!needDraw && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
+        if (!needDraw && !layoutPending && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
             setMeasuredDimension(getMeasuredWidth(), getMeasuredHeight());
             return;
         }
@@ -521,7 +531,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             int height = CardMeasureCache.getHeight(cached);
             if (action != null) CardMeasureCache.putForAction(action.getId(), width, height);
             // 坐标变长时，TextView 需要按已缓存的卡宽重新选择能放下整行的字号。
-            if (getMeasuredWidth() == width && getMeasuredHeight() == height
+            if (!layoutPending && getMeasuredWidth() == width && getMeasuredHeight() == height
                     && getWidth() == width && getHeight() == height
                     && (posView == null || !posView.isLayoutRequested())) {
                 setMeasuredDimension(width, height);
@@ -652,7 +662,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     @Override
     public void onPinChanged(Pin pin) {
-        pinViews.forEach((id, pinView) -> pinView.expand(action.getExpandType()));
+        // 连线也能使折叠行重新出现，同步唤醒高度已为零的动态针脚列表。
+        setExpandType(action.getExpandType());
         // 针脚显隐（showAble）会改变卡片高度，而测量缓存的内容指纹里不含显隐状态：
         // 不清缓存就会沿用旧尺寸重绘，把刚显示出来的针脚整行裁掉
         clearMeasureCache();

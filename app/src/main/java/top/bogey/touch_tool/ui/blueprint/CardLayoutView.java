@@ -288,8 +288,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 卡片拖动起点：进入 TOUCH_DRAG_CARD 时记录，抬手指时对比
     private Map<String, Point> dragStartPositions;
-    // 长按针脚拽线时清空前的连线快照；抬手指/取消时与当前状态对比后记一条命令
-    private Map<String, Map<String, String>> pendingLinkBefore;
+    // 长按挪线只预览，落到有效目标后才改模型。缓存面板拖出的线已经断开，不再清源针脚。
+    private Pin movingLinkPin;
 
     private boolean loaded = false;
 
@@ -439,6 +439,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     @Override
     protected void onDetachedFromWindow() {
         detached = true;
+        clearLinkGesture();
         cancelPanWindow();
         cancelEdgeScroll();
         LIVE_VIEWS.remove(this);
@@ -1232,7 +1233,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         pressedCard = null;
         pressedPin = null;
         dragStartPositions = null;
-        pendingLinkBefore = null;
+        clearLinkGesture();
         cleanSelectedCards();
         clearCachePins();
 
@@ -2183,8 +2184,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             if (!(child instanceof ActionCard card)) continue;
             Action action = card.getAction();
             if (action == null || action.getPos() == null) continue;
-            if (checkLock && action.isLocked()) continue;
-            if (getCardArea(card, hitCardArea).contains(x, y)) return card;
+            if (getCardArea(card, hitCardArea).contains(x, y)) {
+                // 锁定的上层卡片也会遮挡下面的针脚。
+                return checkLock && action.isLocked() ? null : card;
+            }
         }
         return null;
     }
@@ -2332,20 +2335,26 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
     }
 
-    // 缩放接管手势前把在途的编辑手势落定：拖动补一条撤销、拽线把已断开的连线记账，再清空手势上下文。
-    // 不落定就交给 ScaleGestureDetector 的话，这次拖动的位移/断线既不会进历史，也会留在半路状态里
+    // 缩放接管前提交卡片位移，取消尚未落下的连线预览。
     private void settleTouchForScale() {
         if (touchState == TouchState.TOUCH_DRAG_CARD) {
             finishCardMove();                       // 位移已经写进动作坐标，补一条撤销记录
-        } else if (touchState == TouchState.TOUCH_DRAG_LINK && pendingLinkBefore != null && touchedPin != null) {
-            recordLinkChange(pendingLinkBefore, List.of(touchedPin.getPin()), "断开连线");
         }
         dragStartPositions = null;
-        pendingLinkBefore = null;
+        clearLinkGesture();
+    }
+
+    // 取消、切任务和缩放接管时，不能留下延迟的长按或旧落点。
+    private void clearLinkGesture() {
+        movingLinkPin = null;
         dragOnPin = null;
         touchedPin = null;
+        lastTouchedPin = null;
+        selectedLinks.clear();
+        touchState = TouchState.TOUCH_NONE;
         longTouchHandler.removeCallbacksAndMessages(null);
         doubleTouchHandler.removeCallbacksAndMessages(null);
+        invalidate();
     }
 
     private Map<String, Map<String, String>> captureLinks(Collection<Pin> pins) {
@@ -2435,13 +2444,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             cancelEdgeScroll();
             clearPressedState();
             commitCameraTransient();
-            // 拖动/拽线被取消：已经发生的位移与断线也要进历史，否则状态永久丢失
-            if (touchState == TouchState.TOUCH_DRAG_CARD) {
-                finishCardMove();
-            } else if (touchState == TouchState.TOUCH_DRAG_LINK && pendingLinkBefore != null && touchedPin != null) {
-                recordLinkChange(pendingLinkBefore, List.of(touchedPin.getPin()), "断开连线");
-                pendingLinkBefore = null;
-            }
+            settleTouchForScale();
+            return true;
         }
 
         switch (event.getActionMasked()) {
@@ -2470,7 +2474,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 selectedLinks.clear();
                 movingTouch = false;
                 dragStartPositions = null;
-                pendingLinkBefore = null;
+                movingLinkPin = null;
+                dragOnPin = null;
 
                 longTouchHandler.removeCallbacksAndMessages(null);
 
@@ -2522,17 +2527,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                             touchState = TouchState.TOUCH_DRAG_LINK;
                             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                             selectedLinks.putAll(pin.getLinks());
-                            if (undoManager != null) pendingLinkBefore = captureLinks(pin);
-                            pin.clearLinks(task);
+                            movingLinkPin = pin;
+                            invalidate();
                         }
-
-                        Pin linkedPin = pin.getLinkedPin(task);
-                        if (linkedPin == null) return;
-                        Action action = task.getAction(linkedPin.getOwnerId());
-                        if (action == null) return;
-
-                        touchState = TouchState.TOUCH_NONE;
-                        focusCard(action.getId());
                     }, LONG_TOUCH_TIME);
                 }
             }
@@ -2679,46 +2676,22 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                         ActionCard card = cacheBoxArea.contains(x, y) ? null : getActionCard(realX, realY, false);
                         if (card != null) involved.addAll(card.getAction().getPins());
 
-                        // 长按拽线时源针脚已被清空，用清空前快照作 before；目标针脚的旧链现在补进来
-                        Map<String, Map<String, String>> before;
-                        if (movingLink && pendingLinkBefore != null) {
-                            before = PinLinkSnapshot.copy(pendingLinkBefore);
-                        } else if (sourcePin != null) {
-                            before = captureLinks(sourcePin);
-                        } else {
-                            before = new LinkedHashMap<>();
-                        }
-                        for (Pin pin : involved) {
-                            String key = PinLinkSnapshot.key(pin);
-                            if (key != null) before.putIfAbsent(key, new HashMap<>(pin.getLinks()));
-                        }
+                        Map<String, Map<String, String>> before = captureLinks(involved);
 
                         if (cacheBoxArea.contains(x, y)) {
                             // 拖动到缓存面板上
                             addCachePin();
                         } else if (card != null) {
-                            boolean handled = false;
-                            PinView pinView = card.getLinkAblePinView(x - card.getX(), y - card.getY());
-                            if (pinView != null) {
-                                Pin pin = pinView.getPin();
-                                if (!movingLink) {
-                                    if (pin.linkAble(sourcePin)) {
-                                        pin.mutualAddLink(task, sourcePin);
-                                        handled = true;
-                                    }
-                                } else {
-                                    handled = pin.addLinks(task, selectedLinks);
-                                }
-                            }
-
-                            if (!handled) tryLinkTouchPin(card.getAction());
+                            // 已有卡片只接到高亮的可见插槽，不回退到动作的第一根兼容针脚。
+                            PinView target = linkTargetAt(card, x, y);
+                            if (target != null) connectTo(target.getPin(), movingLinkPin);
                         } else {
                             showActionSelector();
                         }
 
-                        // 无论成功、落到缓存还是弹选择框，都按前后快照记一条（挪线断掉也要能撤）
                         recordLinkChange(before, involved, movingLink ? "移动连线" : "连线");
-                        pendingLinkBefore = null;
+                        movingLinkPin = null;
+                        dragOnPin = null;
                     }
                 }
                 // 兜底：缩放/空态收尾时若还留着临时态（例如先抬起的是第二根手指），这里统一提交
@@ -2853,17 +2826,19 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         lastX = x;
         lastY = y;
         PinView tmpDragOnPin = dragOnPin;
-        dragOnPin = null;
-        ActionCard card = getActionCard(x - offsetX, y - offsetY, true);
-        if (card != null) {
-            PinView currPosPinView = card.getLinkAblePinView(x - card.getX(), y - card.getY());
-            if (currPosPinView != null && isTouchLinkablePin(touchState, currPosPinView.getPin())) {
-                dragOnPin = currPosPinView;
-            }
-        }
+        ActionCard card = getActionCard(x - offsetX, y - offsetY, false);
+        dragOnPin = card == null ? null : linkTargetAt(card, x, y);
         if (dragOnPin != null && dragOnPin != tmpDragOnPin) {
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         }
+    }
+
+    // 高亮与松手使用同一张最上层卡片、同一热区和同一兼容性判断。
+    private PinView linkTargetAt(ActionCard card, float x, float y) {
+        if (card.getAction().isLocked() || !card.isNeedDraw()) return null;
+        PinView target = card.getLinkAblePinView(x - card.getX(), y - card.getY());
+        if (target == null || target.getPin() == movingLinkPin) return null;
+        return isTouchLinkablePin(touchState, target.getPin()) ? target : null;
     }
 
     public boolean isTouchLinkablePin(TouchState touchState, Pin pin) {
@@ -2872,23 +2847,15 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (touchState == TouchState.TOUCH_DRAG_PIN) {
             if (touchedPin == null) return false;
             Pin touchPin = touchedPin.getPin();
-            return pin.linkAble(task) && pin.linkAble(touchPin);
+            return pin.linkAble(touchPin);
         } else if (touchState == TouchState.TOUCH_DRAG_LINK) {
             if (selectedLinks.isEmpty()) return false;
-            boolean flag = true;
+            // 对端可能已离开视口，按任务数据逐个核对，避免只挪走部分分支。
             for (Map.Entry<String, String> entry : selectedLinks.entrySet()) {
-                String key = entry.getKey();
-                String value = entry.getValue();
-                ActionCard actionCard = cards.get(value);
-                if (actionCard == null) continue;
-                PinView pinView = actionCard.getPinView(key);
-                if (pinView == null) continue;
-                if (!pinView.getPin().linkAble(pin)) {
-                    flag = false;
-                    break;
-                }
+                Action action = task.getAction(entry.getValue());
+                if (action == null || !pin.linkAble(action.getPinById(entry.getKey()))) return false;
             }
-            return flag;
+            return true;
         }
         return false;
     }
@@ -2902,25 +2869,20 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return null;
     }
 
-    private void tryLinkTouchPin(Action action) {
-        tryLinkTouchPin(touchState, action);
-    }
-
-    public void tryLinkTouchPin(TouchState touchState, Action action) {
-        Pin linkblePin = getTouchLinkblePin(touchState, action);
-        if (linkblePin == null) return;
-
-        Pin p = touchedPin.getPin();
-
-        if (touchState == TouchState.TOUCH_DRAG_PIN) {
-            linkblePin.mutualAddLink(task, p);
-        } else if (touchState == TouchState.TOUCH_DRAG_LINK) {
-            linkblePin.addLinks(task, selectedLinks);
+    // 目标确定后在一次操作内换线，拖动期间保留两端的折叠行。
+    private void connectTo(Pin target, Pin original) {
+        if (selectedLinks.isEmpty()) {
+            target.mutualAddLink(task, touchedPin.getPin());
+        } else {
+            if (original != null) original.clearLinks(task);
+            target.addLinks(task, selectedLinks);
         }
+        markLinkSceneDirty();
     }
 
     private void showActionSelector() {
         TouchState touchState = this.touchState;
+        Pin original = movingLinkPin;
         float lastX = this.lastX;
         float lastY = this.lastY;
 
@@ -2940,7 +2902,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 List<Pin> involved = new ArrayList<>(added.getPins());
                 if (touchedPin != null) involved.add(touchedPin.getPin());
                 Map<String, Map<String, String>> before = captureLinks(involved);
-                tryLinkTouchPin(touchState, added);
+                // 仅从空白处选择新卡时，才按该动作的声明顺序自动接线。
+                Pin target = getTouchLinkblePin(touchState, added);
+                if (target != null) connectTo(target, original);
                 recordLinkChange(before, involved, "连线");
                 added.setPos((int) ((lastX - offsetX) / getScaleGridSize()), (int) ((lastY - offsetY) / getScaleGridSize()));
                 updateCardPos(card);
@@ -3203,7 +3167,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         canvas.translate(offsetX, offsetY);
         canvas.scale(scale, scale);
         linkScene.draw(canvas, linkPaint, contentGrid, linkViewport, selectedCards,
-                linkCornerEffect, selectedLinkFilter, capturing);
+                linkCornerEffect, selectedLinkFilter, capturing, movingLinkPin);
         canvas.restore();
         if (!capturing && showPanPreviews()) drawPanPreviews(canvas, scaledGrid);
 
@@ -3456,6 +3420,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private void addCachePin() {
         if (cachedPins.size() >= 4) return;
+        if (movingLinkPin != null) movingLinkPin.clearLinks(task);
 
         PinCachedView pinView = new PinCachedView(getContext(), touchedPin.getPin());
         DisplayUtil.setViewHeight(pinView, (int) DisplayUtil.dp2px(getContext(), 102));

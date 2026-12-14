@@ -72,7 +72,6 @@ public abstract class PinView extends FrameLayout implements PinListener {
     // 针脚在卡片内的区域（未乘缩放）：命中检测每按下一次都要问一遍，沿父链回溯太贵，
     // 与槽位基准同一套失效点（自身/卡片排版、列表换行动作）
     private final RectF cardArea = new RectF();
-    private final PointF cardAreaTmp = new PointF();
     private boolean cardAreaValid = false;
 
     // 值控件懒建：视口外预取的卡片先不建（一张卡的 widget 往往占掉半张卡的子 View），
@@ -432,15 +431,26 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     // 针脚在卡片内的区域（未乘缩放）：命中检测复用，不沿父链逐层回溯
     public RectF getAreaInCard(RectF out) {
+        if (card == null || getVisibility() != VISIBLE || getParent() == null) {
+            out.setEmpty();
+            return out;
+        }
         if (!cardAreaValid) {
-            if (card == null) {
-                cardArea.setEmpty();
-            } else {
-                DisplayUtil.getLocationRelativeToView(this, card, cardAreaTmp);
-                cardArea.set(cardAreaTmp.x, cardAreaTmp.y,
-                        cardAreaTmp.x + getWidth(), cardAreaTmp.y + getHeight());
+            // 隐藏容器、被列表回收的行会保留旧坐标，计算基准时一并排除。
+            float x = 0, y = 0;
+            View view = this;
+            while (view != card) {
+                if (view.getVisibility() != VISIBLE || view.getWidth() <= 0 || view.getHeight() <= 0
+                        || !(view.getParent() instanceof View parent)) {
+                    out.setEmpty();
+                    return out;
+                }
+                x += view.getX();
+                y += view.getY();
+                view = parent;
             }
-            cardAreaValid = getWidth() > 0 || getHeight() > 0;
+            cardArea.set(x, y, x + getWidth(), y + getHeight());
+            cardAreaValid = true;
         }
         out.set(cardArea);
         return out;
