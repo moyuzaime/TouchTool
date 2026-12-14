@@ -33,6 +33,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
+import top.bogey.touch_tool.service.A11yServiceController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
 import top.bogey.touch_tool.ui.blueprint.selecter.gamepad.GamepadConfigDialog;
@@ -90,7 +91,7 @@ public class MainActivity extends FloatViewActivity {
         super.onResume();
         // 给了系统无障碍权限但应用内总开关没开的，回前台时自动补开（首次授权后无需再点总开关）
         MainAccessibilityService.syncEnableState();
-        AppUtil.scheduleAccessibilityRestart(this);
+        A11yServiceController.onMainOpened(this);
     }
 
     // 手柄录入/测试会话激活时，在主窗口这一层接管匹配的手柄输入；

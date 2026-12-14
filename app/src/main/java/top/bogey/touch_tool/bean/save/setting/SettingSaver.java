@@ -42,6 +42,8 @@ public class SettingSaver {
     public final static SettingSave<Boolean> APP_SERVICE = new SettingSave<>(SettingKeys.APP_SERVICE);
     /// 用户是否主动关闭过服务总开关
     public final static SettingSave<Boolean> APP_SERVICE_MANUAL_OFF = new SettingSave<>(SettingKeys.APP_SERVICE_MANUAL_OFF);
+    /// 正常解绑时清除，强停进程时保留
+    public final static SettingSave<Boolean> APP_SERVICE_LAST_CONNECTED = new SettingSave<>(SettingKeys.APP_SERVICE_LAST_CONNECTED);
     /// 是否已显示服务开启提示
     public final static SettingSave<Boolean> SHOW_APP_SERVICE_ENABLE_TIPS = new SettingSave<>(SettingKeys.SHOW_APP_SERVICE_ENABLE_TIPS);
     /// 隐藏应用后台

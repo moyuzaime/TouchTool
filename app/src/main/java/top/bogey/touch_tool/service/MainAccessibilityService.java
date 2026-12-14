@@ -275,6 +275,7 @@ public class MainAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         try {
+            SettingSaver.APP_SERVICE_LAST_CONNECTED.set(true);
             connectionGeneration++;
             connected.setValue(true);
             // 系统无障碍已连接：用户没主动关过总开关就视为首次授权、自动补开，
@@ -294,6 +295,8 @@ public class MainAccessibilityService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        // 系统设置中正常停用服务会收到解绑，强行停止进程则没有这个回调。
+        SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
         connected.setValue(false);
         A11yServiceController.scheduleRestart(this);
         // 手势/手柄类挂起状态跟随服务生命周期清理，重连后不会残留按住态
@@ -338,6 +341,7 @@ public class MainAccessibilityService extends AccessibilityService {
         GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
+            SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
             connected.setValue(false);
             // 部分系统直接销毁服务，未经过 onUnbind 也能安排恢复。
             A11yServiceController.scheduleRestart(this);

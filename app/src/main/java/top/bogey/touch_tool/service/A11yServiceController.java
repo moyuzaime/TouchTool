@@ -1,6 +1,9 @@
 package top.bogey.touch_tool.service;
 
+import android.app.ActivityManager;
+import android.app.ApplicationStartInfo;
 import android.content.Context;
+import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
 
@@ -31,6 +34,7 @@ public class A11yServiceController {
     private static final AtomicBoolean scheduled = new AtomicBoolean();
     private static final AtomicBoolean working = new AtomicBoolean();
     private static volatile long nextHealAt;
+    private static volatile boolean mainOpened;
 
     // 只操作清单声明的组件，不把同包的旧类名当成本服务。
     public static String selfComponent(Context context) {
@@ -41,6 +45,12 @@ public class A11yServiceController {
     private static boolean autoEnabled() {
         return SettingSaver.APP_AUTO_RESTART_SERVICE.get() && SettingSaver.APP_SERVICE.get()
                 && !SettingSaver.APP_SERVICE_MANUAL_OFF.get();
+    }
+
+    // 进程启动可能已排队，主界面打开时让同一次检查也能处理强停后的缺项。
+    public static void onMainOpened(Context context) {
+        mainOpened = true;
+        scheduleRestart(context);
     }
 
     // 给系统留出自行重连的时间，冷却期内再次掉线则延后检查。
@@ -107,11 +117,17 @@ public class A11yServiceController {
     static boolean rebind(Access access, String component, boolean automatic) {
         String current = access.read();
         if (current == null) return false;
-        String without = removeComponent(current, component);
-        boolean listed = contains(current, component);
-        if (automatic && (!listed || !access.needsRepair())) return false;
-        if (!listed) return access.write(append(current, component));
-        if (!access.write(without)) return false;
+        if (!contains(current, component)) {
+            // 强停会移除组件。确认重开后重读一次，保留检查期间其它服务的变化。
+            if (automatic) {
+                if (!access.canRestoreAfterStop()) return false;
+                current = access.read();
+                if (current == null || contains(current, component) || !access.needsRepair()) return false;
+            }
+            return access.write(append(current, component));
+        }
+        if (automatic && !access.needsRepair()) return false;
+        if (!access.write(removeComponent(current, component))) return false;
         access.awaitRemoval();
         // 解绑期间其它应用也可能改动列表，每次只向最新值补回本组件。
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -163,6 +179,19 @@ public class A11yServiceController {
 
         boolean needsRepair() {
             return autoEnabled() && !connected();
+        }
+
+        // 只在上次已连接、未正常解绑且本进程尚未连过时补启。Android 15 起再核对强停标记。
+        boolean canRestoreAfterStop() {
+            if (!mainOpened || MainAccessibilityService.connectionGeneration != 0
+                    || !SettingSaver.APP_SERVICE_LAST_CONNECTED.get()) return false;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true;
+            ActivityManager manager = context.getSystemService(ActivityManager.class);
+            // HyperOS 的冷启动记录可能为 pid=0，只看本应用最新一次启动，避免命中旧的强停记录。
+            for (ApplicationStartInfo start : manager.getHistoricalProcessStartReasons(1)) {
+                return start.wasForceStopped() && context.getPackageName().equals(start.getProcessName());
+            }
+            return false;
         }
 
         // 掉线时本地本来就没有连接，仍需等系统处理移除通知，避免两次写入被合并。

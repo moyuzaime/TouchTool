@@ -53,6 +53,12 @@ public class A11yServiceControllerTest {
         int writes;
         int waits;
         boolean needsRepair = true;
+        boolean restoreAfterStop;
+
+        @Override
+        boolean canRestoreAfterStop() {
+            return restoreAfterStop;
+        }
 
         FakeAccess() {
             super(null);
@@ -97,6 +103,50 @@ public class A11yServiceControllerTest {
     public void automaticRepairDoesNotUndoSystemRevocation() {
         FakeAccess access = new FakeAccess();
         access.current = OTHER_A + ":" + SELF + "Old";
+        assertFalse(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void reopenAfterForceStopRestoresOnlyMissingSelf() {
+        FakeAccess access = new FakeAccess();
+        access.restoreAfterStop = true;
+        access.current = OTHER_A + ":" + OTHER_B;
+        assertTrue(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(OTHER_A + ":" + OTHER_B + ":" + SELF, access.current);
+        assertEquals(1, access.writes);
+        assertEquals(0, access.waits);
+    }
+
+    @Test
+    public void reopenWithNoOtherServicesHandlesEmptyList() {
+        FakeAccess access = new FakeAccess();
+        access.restoreAfterStop = true;
+        access.current = "";
+        assertTrue(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(SELF, access.current);
+    }
+
+    @Test
+    public void reopeningChecksSwitchesAgainBeforeWriting() {
+        FakeAccess access = new FakeAccess();
+        access.restoreAfterStop = true;
+        access.current = OTHER_A;
+        access.needsRepair = false;
+        assertFalse(A11yServiceController.rebind(access, SELF, true));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void concurrentRestoreDuringStartupIsNotOverwritten() {
+        FakeAccess access = new FakeAccess() {
+            @Override
+            boolean canRestoreAfterStop() {
+                current = OTHER_B + ":" + SELF;
+                return true;
+            }
+        };
+        access.current = OTHER_A;
         assertFalse(A11yServiceController.rebind(access, SELF, true));
         assertEquals(0, access.writes);
     }
