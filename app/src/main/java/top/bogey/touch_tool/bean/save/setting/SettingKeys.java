@@ -111,6 +111,7 @@ public class SettingKeys {
 
     /// 切走后自动把应用挪回虚拟屏（默认关闭，避免抢用户界面）
     public final static SettingDef<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingDef<>("TASK_DISPLAY_AUTO_MOVE_BACK", "任务", false, R.string.display_auto_move_back);
+    public final static SettingDef<Integer> TASK_DISPLAY_AUTO_MOVE_DELAY = new SettingDef<>("TASK_DISPLAY_AUTO_MOVE_DELAY", "任务", 1, R.string.display_auto_move_delay);
 
     /// 小窗出现时自动收进虚拟屏（默认关闭，避免抢用户界面）
     public final static SettingDef<Boolean> TASK_DISPLAY_SMALL_WINDOW_TAKEOVER = new SettingDef<>("TASK_DISPLAY_SMALL_WINDOW_TAKEOVER", "任务", false, R.string.display_small_window_takeover);

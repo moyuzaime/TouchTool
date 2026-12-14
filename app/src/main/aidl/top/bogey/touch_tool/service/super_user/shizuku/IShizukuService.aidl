@@ -70,4 +70,17 @@ interface IShizukuService {
     boolean injectCancel(int displayId, float x, float y) = 33;
     // 定向注入任务手势的一帧，支持多指。
     boolean injectTouchEvent(int displayId, in MotionEvent event) = 34;
+
+    // 虚拟手柄：按屏打开可枚举的 UHID 手柄，返回空串表示成功，否则是失败原因
+    String openGamepad(int displayId, String deviceName) = 35;
+    // 发送一帧手柄状态：buttons 是 GamepadButton 规范位，摇杆 [-1,1]，扳机 [0,1]
+    boolean sendGamepad(int displayId, int buttons, float lx, float ly, float rx, float ry, float lt, float rt) = 36;
+    void closeGamepad(int displayId) = 37;
+    // 兼容通道：SOURCE_GAMEPAD 的数字点按（durationMs 有界），13+ 可带目标 uid
+    boolean injectGamepadKey(int displayId, int keyCode, int durationMs, int targetUid) = 38;
+    // 兼容通道：SOURCE_JOYSTICK 的摇杆一帧，durationMs 后自动回中
+    boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
+                               float lt, float rt, int durationMs, int targetUid) = 39;
+    // 能力探测：uhid/assoc/inject/vgamepad/sdk
+    String gamepadCapabilities() = 40;
 }

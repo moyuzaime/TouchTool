@@ -32,6 +32,9 @@
         <item name="colorSurfaceInverse">@color/theme_inverse_surface</item>
         <item name="colorOnSurfaceInverse">@color/theme_inverse_on_surface</item>
         <item name="colorPrimaryInverse">@color/theme_inverse_primary</item>
+        <item name="android:colorBackground">?attr/colorSurface</item>
+        <item name="colorOnBackground">?attr/colorOnSurface</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowActionBar">false</item>
@@ -75,6 +78,7 @@
 
     <style name="Theme.TouchTool.DayNight">
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="colorPrimaryLight">?attr/colorPrimaryInverse</item>
     </style>
 

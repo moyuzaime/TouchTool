@@ -133,13 +133,10 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/position"
+        style="@style/Theme.TouchTool.BlueprintPosition"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="?attr/defaultPadding"
-        android:alpha="0.1"
-        android:singleLine="true"
-        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
-        android:textColor="?attr/colorSecondary" />
+        android:layout_margin="?attr/defaultPadding" />
 
 </FrameLayout>

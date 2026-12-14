@@ -341,6 +341,17 @@ def parse_preview(rel):
     return int(match.group(1))
 
 
+def parse_rates(rel):
+    """提取非预览时的采集档位与空闲阈值。"""
+    text = read(rel)
+    rates = {}
+    for name in ("IDLE", "NORMAL", "ACTIVE", "IDLE_AFTER_MS"):
+        match = re.search(r"\b" + name + r"\s*=\s*(\d[\d_]*)\s*;", text)
+        require(match is not None, f"{rel} 里找不到常量 {name}")
+        rates[name] = int(match.group(1).replace("_", ""))
+    return rates
+
+
 def parse_recorder(rel):
     text = read(rel)
 
@@ -410,6 +421,7 @@ def build_sources():
         "pool_max": parse_pool(POOL_REL),
         "lease_idle_minutes": parse_lease(LEASE_REL),
         "preview": parse_preview(PREVIEW_REL),
+        "rates": parse_rates(SESSION_REL.replace("DisplaySession.java", "DisplayFrameRate.java")),
         "recorder": parse_recorder(RECORDER_REL),
         "actions": parse_action_info(ACTION_INFO_REL),
         "task_menu": parse_task_menu(MENU_LAYOUT_REL),
@@ -437,6 +449,8 @@ def build_facts(sources):
     keepalive_minutes = sources["defs"]["TASK_DISPLAY_KEEP_ALIVE_MINUTES"]["default"]
     takeover = sources["defs"]["TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT"]["default"]
     takeover_range = sources["activity"]["ranges"].get("TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT", (0, 0))
+    away_delay = sources["defs"]["TASK_DISPLAY_AUTO_MOVE_DELAY"]["default"]
+    away_range = sources["activity"]["ranges"]["TASK_DISPLAY_AUTO_MOVE_DELAY"]
     small_window_delay = sources["defs"]["TASK_DISPLAY_SMALL_WINDOW_DELAY"]["default"]
     small_window_range = sources["activity"]["ranges"].get("TASK_DISPLAY_SMALL_WINDOW_DELAY", (0, 10))
     small_window_switch = "开" if sources["defs"]["TASK_DISPLAY_SMALL_WINDOW_TAKEOVER"]["default"] else "关"
@@ -451,11 +465,18 @@ def build_facts(sources):
         "takeover_timeout_default": str(takeover),
         "takeover_timeout_min": str(takeover_range[0]),
         "takeover_timeout_max": str(takeover_range[1]),
+        "away_delay": str(away_delay),
+        "away_min": str(away_range[0]),
+        "away_max": str(away_range[1]),
         "small_window_switch_default": small_window_switch,
         "small_window_delay_default": str(small_window_delay),
         "small_window_delay_min": str(small_window_range[0]),
         "small_window_delay_max": str(small_window_range[1]),
         "preview_max_fps": str(preview),
+        "idle_fps": str(sources["rates"]["IDLE"]),
+        "normal_fps": str(sources["rates"]["NORMAL"]),
+        "active_fps": str(sources["rates"]["ACTIVE"]),
+        "idle_seconds": f'{sources["rates"]["IDLE_AFTER_MS"] / 1000:g}',
         "record_max_fps": str(recorder["fps"]),
         "record_max_edge": str(recorder["edge"]),
         "record_quality": str(recorder["quality"]),

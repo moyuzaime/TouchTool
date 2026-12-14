@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 // 真机截图和录制用的静态画面，只打包进测试 APK。
 public class DisplayTestActivity extends Activity {
     private FrameLayout content;
+    private android.media.AudioTrack audio;
     private boolean touches;
     private float startX;
     private float startY;
@@ -22,6 +23,40 @@ public class DisplayTestActivity extends Activity {
         content = new FrameLayout(this);
         showColor(getIntent());
         setContentView(content);
+        if (getIntent().getBooleanExtra("audioProbe", false)) startSilentTrack();
+        if (getIntent().getBooleanExtra("animateProbe", false)) {
+            content.postOnAnimation(new Runnable() {
+                int frame;
+
+                @Override public void run() {
+                    if (isDestroyed() || isFinishing()) return;
+                    content.setBackgroundColor(Color.rgb(40, 70, ++frame % 200));
+                    content.postOnAnimation(this);
+                }
+            });
+        }
+    }
+
+    // 循环播放全零样本，便于从系统音频服务核实 AppOps 的实际静音状态，不发出测试音。
+    private void startSilentTrack() {
+        int frames = 8000;
+        audio = new android.media.AudioTrack.Builder()
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
+                .setAudioFormat(new android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(8000).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(frames * 2)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC).build();
+        audio.write(new short[frames], 0, frames);
+        audio.setLoopPoints(0, frames, -1);
+        audio.play();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (audio != null) audio.release();
+        super.onDestroy();
     }
 
     @Override
@@ -31,8 +66,22 @@ public class DisplayTestActivity extends Activity {
     }
 
     private void showColor(Intent intent) {
+        if (intent.getBooleanExtra("finishProbe", false)) {
+            finishAndRemoveTask();
+            return;
+        }
         touches = intent.getBooleanExtra("touches", false);
-        content.setBackgroundColor(intent.getBooleanExtra("blue", false) ? Color.BLUE : Color.RED);
+        setProbeColor(intent.getBooleanExtra("blue", false) ? Color.BLUE : Color.RED);
+    }
+
+    // 触控测试连续回复纯色，在低刷新率屏上补绘，防止合成器跳过状态切换的唯一一帧。
+    private void setProbeColor(int color) {
+        content.setBackgroundColor(color);
+        if (touches) {
+            content.postInvalidateOnAnimation();
+            content.postInvalidateDelayed(80);
+            content.postInvalidateDelayed(160);
+        }
     }
 
     // 用纯色回报真正收到的触摸类型，测试通过副屏截图读取。
@@ -52,7 +101,7 @@ public class DisplayTestActivity extends Activity {
                 int color = multi ? Color.CYAN : bent ? Color.GREEN
                         : Math.abs(event.getY() - startY) > 60 ? Color.BLUE
                         : event.getEventTime() - event.getDownTime() >= 500 ? Color.YELLOW : Color.WHITE;
-                content.setBackgroundColor(color);
+                setProbeColor(color);
             }
             case MotionEvent.ACTION_CANCEL -> content.setBackgroundColor(Color.MAGENTA);
         }

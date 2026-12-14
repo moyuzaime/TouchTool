@@ -26,6 +26,7 @@ public enum ActionType {
     SENSOR_WATCH,
     VOLUME_KEY_START,
     MEDIA_BUTTON_START,
+    GAMEPAD_START,
     APPLICATION_INSTALLED_START,
     LOGCAT_START,
     CRON_TRIGGER,
@@ -93,6 +94,7 @@ public enum ActionType {
     SHARE_TO,
 
     SYSTEM_KEY,
+    SEND_GAMEPAD_INPUT,
 
     PLAY_RINGTONE,
     STOP_RINGTONE,
@@ -300,4 +302,7 @@ public enum ActionType {
 
     // 压缩包
     ZIP_ARCHIVE,
+
+    // 回桌面时托管应用
+    HOME_TAKEOVER,
 }

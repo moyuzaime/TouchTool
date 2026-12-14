@@ -59,6 +59,13 @@
         <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
+    <!-- 坐标用紧凑字阶和次级前景色，保留底角位置。 -->
+    <style name="Theme.TouchTool.BlueprintPosition" parent="">
+        <item name="android:singleLine">true</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelSmall</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
     <!-- 任务代码/筛选等工具条 Chip：Chip 在 1.14 没有 Expressive 变体，用现有 MDC 组件统一底色与描边 -->
     <style name="Theme.TouchTool.Chip.Tool" parent="Widget.Material3.Chip.Assist">
         <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>

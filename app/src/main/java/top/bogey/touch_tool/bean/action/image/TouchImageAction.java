@@ -19,34 +19,40 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
-import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.utils.gesture.GesturePacing;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
-import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.MatchResult;
+import top.bogey.touch_tool.utils.gesture.GesturePacing;
 
-public class TouchImageAction extends ExecuteAction {
+public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Owner {
     private final transient Pin templatePin = new Pin(new PinImage(), R.string.touch_image_action_template);
     private final transient Pin similarityPin = new Pin(new PinInteger(80), R.string.touch_image_action_similarity);
-    private final transient Pin areaPin = new Pin(new PinArea(), R.string.touch_image_action_area, false, false, true);
-    private final transient Pin scalePin = new Pin(new PinSingleSelect(R.array.match_image_scale, 1), R.string.image_action_scale, false, false, true);
-    private final transient Pin cannyPin = new Pin(new PinBoolean(false), R.string.image_action_canny);
+    private final transient ImageMatchPins options = new ImageMatchPins(this, templatePin, similarityPin);
     private final transient Pin randomPin = new Pin(new PinBoolean(), R.string.touch_image_action_offset);
     private final transient Pin longTimePin = new Pin(new PinValueArea(0, 0), R.string.touch_image_action_long_time, false, false, true);
     private final transient Pin elsePin = new Pin(new PinExecute(), R.string.if_action_else, true);
 
     public TouchImageAction() {
         super(ActionType.TOUCH_IMAGE);
-        addPins(templatePin, similarityPin, areaPin, scalePin, cannyPin, randomPin, longTimePin, elsePin);
+        initPins(false);
     }
 
     public TouchImageAction(JsonObject jsonObject) {
         super(jsonObject);
-        reAddPins(templatePin, similarityPin, areaPin, scalePin, cannyPin, randomPin, longTimePin, elsePin);
+        initPins(true);
+    }
+
+    // 旧针脚按原序恢复，扩展配置只追加到末尾。
+    private void initPins(boolean restoring) {
+        reAddPins(templatePin, similarityPin, options.region, options.scale, options.canny, randomPin, longTimePin, elsePin);
+        options.append(restoring && tmpPins.isEmpty());
+    }
+
+    @Override
+    public ImageMatchPins imageOptions() {
+        return options;
     }
 
     @Override
@@ -56,17 +62,14 @@ public class TouchImageAction extends ExecuteAction {
         Bitmap bitmap = runnable.tryGetScreenShot();
 
         PinImage template = getPinValue(runnable, templatePin);
-        PinNumber<?> similarity = getPinValue(runnable, similarityPin);
-        PinArea area = getPinValue(runnable, areaPin);
-        PinSingleSelect scale = getPinValue(runnable, scalePin);
         PinBoolean random = getPinValue(runnable, randomPin);
-        PinBoolean canny = getPinValue(runnable, cannyPin);
         PinValueArea longTime = getPinValue(runnable, longTimePin);
         int longTimeValue = longTime.getRandomValue();
         // 长按时长不为 0 时按它按住，否则按常规点击时长
         int pressTime = longTimeValue > 0 ? longTimeValue : 50;
 
-        Rect rect = DisplayUtil.matchTemplate(bitmap, template.getImage(), area.getValue(), similarity.intValue(), scale.getIndex(), canny.getValue());
+        MatchResult match = options.run(runnable, bitmap, template.getImage()).first();
+        Rect rect = match == null ? null : match.area;
         if (rect == null || rect.isEmpty()) {
             executeNext(runnable, elsePin);
             return;
@@ -86,6 +89,7 @@ public class TouchImageAction extends ExecuteAction {
     @Override
     public void check(ActionCheckResult result, Task task) {
         super.check(result, task);
+        options.check(result);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             List<Action> actions = task.getActions(SwitchCaptureAction.class);
             if (actions.isEmpty()) {

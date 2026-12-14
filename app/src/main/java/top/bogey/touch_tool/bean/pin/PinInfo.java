@@ -85,21 +85,21 @@ import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetValueArea;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 public class PinInfo {
-    private final static PinInfo EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.NORMAL, PinExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryVariant, 0, null, false, false);
-    private final static PinInfo ICON_EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.WITH_ICON, PinIconExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryVariant, 0, PinWidgetExecute.class, false, false);
-    private final static PinInfo STRING_EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.WITH_STRING, PinStringExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryVariant, 0, PinWidgetExecute.class, false, false);
+    private final static PinInfo EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.NORMAL, PinExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurface, 0, null, false, false);
+    private final static PinInfo ICON_EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.WITH_ICON, PinIconExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurface, 0, PinWidgetExecute.class, false, false);
+    private final static PinInfo STRING_EXECUTE_INFO = new PinInfo(PinType.EXECUTE, PinSubType.WITH_STRING, PinStringExecute.class, ExecutePinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurface, 0, PinWidgetExecute.class, false, false);
 
-    private final static PinInfo ADD_INFO = new PinInfo(PinType.ADD, PinSubType.NORMAL, PinAdd.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorSurfaceVariant, 0, PinWidgetAdd.class, false, false);
+    private final static PinInfo ADD_INFO = new PinInfo(PinType.ADD, PinSubType.NORMAL, PinAdd.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, 0, PinWidgetAdd.class, false, false);
 
-    private final static PinInfo OBJECT_INFO = new PinInfo(PinType.OBJECT, PinSubType.NORMAL, PinObject.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_object, null, false, false);
-    private final static PinInfo DYNAMIC_OBJECT_INFO = new PinInfo(PinType.OBJECT, PinSubType.DYNAMIC, PinObject.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_object, null, false, false);
+    private final static PinInfo OBJECT_INFO = new PinInfo(PinType.OBJECT, PinSubType.NORMAL, PinObject.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_object, null, false, false);
+    private final static PinInfo DYNAMIC_OBJECT_INFO = new PinInfo(PinType.OBJECT, PinSubType.DYNAMIC, PinObject.class, NormalPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_object, null, false, false);
 
-    private final static PinInfo LIST_INFO = new PinInfo(PinType.LIST, PinSubType.NORMAL, PinList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_list, null, false, false);
-    private final static PinInfo MULTI_SELECT_INFO = new PinInfo(PinType.LIST, PinSubType.MULTI_SELECT, PinMultiSelect.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_multi_select, PinWidgetList.class, false, false);
-    private final static PinInfo MULTI_SELECT_DROPDOWN_INFO = new PinInfo(PinType.LIST, PinSubType.MULTI_SELECT_DROPDOWN, PinMultiSelectDropdown.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_multi_select_dropdown, PinWidgetMultiSelectDropdown.class, false, false);
-    private final static PinInfo NODE_FILTER_INFO = new PinInfo(PinType.LIST, PinSubType.NODE_FILTER, PinNodeFilterList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_node_filter_list, PinWidgetNodeFilterList.class, false, false);
+    private final static PinInfo LIST_INFO = new PinInfo(PinType.LIST, PinSubType.NORMAL, PinList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_list, null, false, false);
+    private final static PinInfo MULTI_SELECT_INFO = new PinInfo(PinType.LIST, PinSubType.MULTI_SELECT, PinMultiSelect.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_multi_select, PinWidgetList.class, false, false);
+    private final static PinInfo MULTI_SELECT_DROPDOWN_INFO = new PinInfo(PinType.LIST, PinSubType.MULTI_SELECT_DROPDOWN, PinMultiSelectDropdown.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_multi_select_dropdown, PinWidgetMultiSelectDropdown.class, false, false);
+    private final static PinInfo NODE_FILTER_INFO = new PinInfo(PinType.LIST, PinSubType.NODE_FILTER, PinNodeFilterList.class, ListPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_node_filter_list, PinWidgetNodeFilterList.class, false, false);
 
-    private final static PinInfo MAP_INFO = new PinInfo(PinType.MAP, PinSubType.NORMAL, PinMap.class, MapPinSlotView.class, 0, com.google.android.material.R.attr.colorPrimaryInverse, R.string.pin_map, null, false, false);
+    private final static PinInfo MAP_INFO = new PinInfo(PinType.MAP, PinSubType.NORMAL, PinMap.class, MapPinSlotView.class, 0, com.google.android.material.R.attr.colorOnSurfaceVariant, R.string.pin_map, null, false, false);
 
     private final static PinInfo STRING_INFO = new PinInfo(PinType.STRING, PinSubType.NORMAL, PinString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string, PinWidgetString.class, true, true);
     private final static PinInfo URL_STRING_INFO = new PinInfo(PinType.STRING, PinSubType.URL, PinUrlString.class, NormalPinSlotView.class, R.color.StringPinColor, 0, R.string.pin_string_url, PinWidgetString.class, false, false);
@@ -318,10 +318,9 @@ public class PinInfo {
         return getColor(null);
     }
 
-    // 颜色优先用 MainActivity 主题解析；没有活动时退回传入的上下文（离屏渲染/调试页），最后退回应用上下文
-    public @ColorInt int getColor(android.content.Context fallback) {
-        android.content.Context context = MainApplication.getInstance().getActivity();
-        if (context == null) context = fallback;
+    // 优先用槽位自己的主题，悬浮窗与离屏渲染也使用各自的昼夜配置。
+    public @ColorInt int getColor(android.content.Context context) {
+        if (context == null) context = MainApplication.getInstance().getActivity();
         if (context == null) context = MainApplication.getInstance();
         if (color != 0) return context.getColor(color);
         if (attr != 0) return DisplayUtil.getAttrColor(context, attr);

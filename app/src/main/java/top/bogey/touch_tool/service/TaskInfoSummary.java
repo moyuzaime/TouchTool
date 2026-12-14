@@ -46,6 +46,7 @@ import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.bean.action.start.GamepadStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
@@ -60,6 +61,7 @@ import top.bogey.touch_tool.ui.play.SinglePlayView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
+import top.bogey.touch_tool.utils.gamepad.GamepadEvent;
 
 public class TaskInfoSummary {
     private static final String XMLNS_ANDROID = "http://schemas.android.com/apk/res/android";
@@ -93,6 +95,7 @@ public class TaskInfoSummary {
     private VariableChangeInfo variableChangeInfo;
     private PendingHttpRequest pendingHttpRequest;
     private SensorInfo sensorInfo;
+    private GamepadEvent gamepadInfo;
     // 倒立姿态：MonitorService 节流更新（纯赋值，不触发任务），供「倒立状态」卡读当前姿态。
     // 与倒立开始卡的触发事件是两条通道，互不影响。
     private volatile InvertInfo invertInfo;
@@ -681,6 +684,30 @@ public class TaskInfoSummary {
 
     public VolumeKeyInfo getVolumeKeyInfo() {
         return volumeKeyInfo;
+    }
+
+    public GamepadEvent getGamepadInfo() {
+        return gamepadInfo;
+    }
+
+    // 手柄事件：先落快照，再按快照筛出已启用的卡，同一份快照交给该次运行
+    public void setGamepadInfo(GamepadEvent event) {
+        gamepadInfo = event;
+        tryStartGamepadActions(event);
+    }
+
+    private void tryStartGamepadActions(GamepadEvent snapshot) {
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null || !service.isEnabled()) return;
+
+        for (Task task : TaskSaver.getInstance().getTasks(GamepadStartAction.class)) {
+            for (Action action : task.getActions(GamepadStartAction.class)) {
+                GamepadStartAction startAction = (GamepadStartAction) action;
+                if (startAction.isEnable() && startAction.ready(snapshot)) {
+                    service.runTask(task, startAction, snapshot);
+                }
+            }
+        }
     }
 
     public void setVolumeKeyInfo(int keyCode) {

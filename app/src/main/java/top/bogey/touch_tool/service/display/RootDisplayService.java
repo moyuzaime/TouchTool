@@ -155,6 +155,74 @@ public final class RootDisplayService implements IDisplayService {
     }
 
     @Override
+    public String openGamepad(int displayId, String deviceName) {
+        IRootDisplayService service = service();
+        if (service == null) return "Root 显示服务未连接";
+        try {
+            return service.openGamepad(displayId, deviceName);
+        } catch (Throwable e) {
+            AppLog.e(TAG, "root openGamepad 调用失败", e);
+            return "Root 显示服务连接中断";
+        }
+    }
+
+    @Override
+    public boolean sendGamepad(int displayId, int buttons, float lx, float ly,
+                               float rx, float ry, float lt, float rt) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.sendGamepad(displayId, buttons, lx, ly, rx, ry, lt, rt);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    @Override
+    public void closeGamepad(int displayId) {
+        IRootDisplayService service = service();
+        if (service == null) return;
+        try {
+            service.closeGamepad(displayId);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public boolean injectGamepadKey(int displayId, int keyCode, int durationMs, int targetUid) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectGamepadKey(displayId, keyCode, durationMs, targetUid);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
+                                      float lt, float rt, int durationMs, int targetUid) {
+        IRootDisplayService service = service();
+        if (service == null) return false;
+        try {
+            return service.injectGamepadStick(displayId, lx, ly, rx, ry, lt, rt, durationMs, targetUid);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    @Override
+    public String gamepadCapabilities() {
+        IRootDisplayService service = service();
+        if (service == null) return "";
+        try {
+            return service.gamepadCapabilities();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    @Override
     public boolean injectTap(int displayId, int x, int y) {
         IRootDisplayService service = service();
         if (service == null) return false;

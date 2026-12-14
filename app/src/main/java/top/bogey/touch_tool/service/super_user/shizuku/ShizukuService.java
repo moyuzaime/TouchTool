@@ -46,6 +46,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import top.bogey.touch_tool.service.display.DisplayTouchInjector;
 import top.bogey.touch_tool.service.display.DisplayCommand;
 import top.bogey.touch_tool.service.display.DisplayFlags;
+import top.bogey.touch_tool.service.display.DisplaySurfaceFactory;
 import top.bogey.touch_tool.service.display.DisplayRotation;
 import top.bogey.touch_tool.service.display.IDisplayService;
 import top.bogey.touch_tool.service.display.ITaskStackCallback;
@@ -53,6 +54,7 @@ import top.bogey.touch_tool.service.display.ShellContext;
 import top.bogey.touch_tool.service.display.TaskDumpParser;
 import top.bogey.touch_tool.service.display.TaskStackWatcher;
 import top.bogey.touch_tool.service.display.WindowTaskInfo;
+import top.bogey.touch_tool.service.gamepad.VirtualGamepadHost;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.shell.CommandShellSession;
 import top.bogey.touch_tool.service.super_user.shell.ProcessShellStream;
@@ -101,7 +103,7 @@ public class ShizukuService extends IShizukuService.Stub {
     // 任务栈事件（H1）：注册一个 TaskStackListener，把主屏栈顶变化推回 App
     private final Object taskStackLock = new Object();
     private TaskStackWatcher taskStackWatcher;
-    private ITaskStackCallback taskStackCallback;
+    private volatile ITaskStackCallback taskStackCallback;
     private String lastTaskStackKey;
 
     // Shizuku 以 Context 构造服务时传入的 App 上下文，仅用于包管理与包名伪装
@@ -137,6 +139,7 @@ public class ShizukuService extends IShizukuService.Stub {
         }
         streams.clear();
         // 特权服务退出前释放全部虚拟屏，避免屏上 App 窗口残留
+        VirtualGamepadHost.getInstance().closeAll();
         releaseAllDisplays();
         closeSession();
         System.exit(0);
@@ -491,7 +494,7 @@ public class ShizukuService extends IShizukuService.Stub {
         synchronized (taskStackLock) {
             taskStackCallback = callback;
             if (taskStackWatcher == null) {
-                TaskStackWatcher watcher = new TaskStackWatcher(ensureCommandHandler(), this::onTaskStackChanged);
+                TaskStackWatcher watcher = new TaskStackWatcher(ensureCommandHandler(), this::onTaskStackChanged, () -> taskStackCallback);
                 if (TaskStackWatcher.register(watcher)) {
                     taskStackWatcher = watcher;
                 } else {
@@ -542,6 +545,54 @@ public class ShizukuService extends IShizukuService.Stub {
     public boolean injectTouchEvent(int displayId, MotionEvent event) {
         checkCaller();
         return displays.containsKey(displayId) && DisplayTouchInjector.inject(displayId, event);
+    }
+
+    // ===== 虚拟手柄 =====
+
+    @Override
+    public String openGamepad(int displayId, String deviceName) {
+        checkCaller();
+        String result = runOnCommandThread(
+                () -> VirtualGamepadHost.getInstance().open(displayId, deviceName), "服务未就绪");
+        return result == null ? "服务未就绪" : result;
+    }
+
+    @Override
+    public boolean sendGamepad(int displayId, int buttons, float lx, float ly,
+                               float rx, float ry, float lt, float rt) {
+        checkCaller();
+        return VirtualGamepadHost.getInstance().send(displayId, buttons, lx, ly, rx, ry, lt, rt);
+    }
+
+    @Override
+    public void closeGamepad(int displayId) {
+        checkCaller();
+        VirtualGamepadHost.getInstance().close(displayId);
+    }
+
+    @Override
+    public boolean injectGamepadKey(int displayId, int keyCode, int durationMs, int targetUid) {
+        checkCaller();
+        Boolean result = runOnCommandThread(
+                () -> VirtualGamepadHost.getInstance().injectKey(displayId, keyCode, durationMs, targetUid),
+                Boolean.FALSE);
+        return Boolean.TRUE.equals(result);
+    }
+
+    @Override
+    public boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
+                                      float lt, float rt, int durationMs, int targetUid) {
+        checkCaller();
+        Boolean result = runOnCommandThread(
+                () -> VirtualGamepadHost.getInstance().injectMotion(displayId, lx, ly, rx, ry,
+                        lt, rt, durationMs, targetUid), Boolean.FALSE);
+        return Boolean.TRUE.equals(result);
+    }
+
+    @Override
+    public String gamepadCapabilities() {
+        checkCaller();
+        return VirtualGamepadHost.getInstance().capabilities();
     }
 
     @Override
@@ -761,7 +812,7 @@ public class ShizukuService extends IShizukuService.Stub {
         DisplayManager manager = displayManager();
         int flags = DisplayFlags.of(Build.VERSION.SDK_INT, trusted && preset != DisplayFlags.PRESET_COMPAT,
                 preset, destroyContent);
-        VirtualDisplay virtualDisplay = manager.createVirtualDisplay(DISPLAY_NAME, width, height, densityDpi, surface, flags);
+        VirtualDisplay virtualDisplay = DisplaySurfaceFactory.create(manager, DISPLAY_NAME, width, height, densityDpi, surface, flags);
         if (virtualDisplay == null) return -1;
         int displayId = virtualDisplay.getDisplay().getDisplayId();
         displays.put(displayId, virtualDisplay);
@@ -776,6 +827,7 @@ public class ShizukuService extends IShizukuService.Stub {
     }
 
     private void releaseDisplayInternal(int displayId) {
+        VirtualGamepadHost.getInstance().close(displayId);
         stopKeepAwake(displayId);
         displayApps.remove(displayId);
         displayFlags.remove(displayId);

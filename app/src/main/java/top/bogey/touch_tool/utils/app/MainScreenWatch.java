@@ -1,306 +1,402 @@
 package top.bogey.touch_tool.utils.app;
 
+import android.app.KeyguardManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Toast;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.ArrayDeque;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
-import top.bogey.touch_tool.service.TaskExecutionRegistry;
-import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.service.display.DisplayFailureReason;
+import top.bogey.touch_tool.service.TaskRunnable.TakeoverState;
+import top.bogey.touch_tool.service.display.DisplayCapability;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplaySessionPool;
+import top.bogey.touch_tool.service.display.IDisplayService;
+import top.bogey.touch_tool.service.display.TakeoverSnapshot;
+import top.bogey.touch_tool.service.display.TakeoverSnapshot.Position;
+import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
-// 主屏接管（D1）：用户在主屏打开任务正在用的 App 时暂停任务，切走后自动继续；
-// 补全「继续」入口、超时自动取消与可选的「切走后自动挪回虚拟屏」。
-// 小窗扩展（P2）：目标 App 被收成小窗且开关打开时，延迟后自动把任务搬回虚拟屏并继续。
+// 单屏只有一个控制者。主线程维护接管状态，窗口事件仅发起复查，特权操作在工作线程串行执行。
 public final class MainScreenWatch {
-    private static final String TAG = "虚拟屏";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    // 超时任务按 runnable 弱引用保存，任务结束自动失效
-    private static final Map<TaskRunnable, Runnable> TIMEOUTS = new WeakHashMap<>();
-    // 小窗搬移的延迟任务：按包名去重，同一 App 连续进入小窗只保留一次
-    private static final Map<String, Runnable> SMALL_WINDOW_DELAYS = new HashMap<>();
-    // 正在搬移的任务：防止窗口事件重复触发
-    private static final Set<TaskRunnable> MOVING = Collections.newSetFromMap(new WeakHashMap<>());
-    // 刚搬移完成的任务：主屏残留焦点事件可能再触发一次暂停，短期内忽略
-    private static final Map<TaskRunnable, Long> MOVED_AT = new WeakHashMap<>();
-    private static final long RE_PAUSE_GUARD_MS = 1500;
-    // 自动挪回熔断（参考 vdisplay 的 reclaim >=3 次就停止）：同一任务连续挪回仍被抢回时，
-    // 不再和 App 打架，改为提示用户主屏执行。静默 5 分钟后重新计数。
-    private static final Object RECLAIM_LOCK = new Object();
-    private static final Map<TaskRunnable, Integer> RECLAIM_COUNTS = new WeakHashMap<>();
-    private static final Map<TaskRunnable, Long> RECLAIM_LAST = new WeakHashMap<>();
-    private static final Set<TaskRunnable> RECLAIM_BLOCKED = Collections.newSetFromMap(new WeakHashMap<>());
-    private static final int RECLAIM_LIMIT = 3;
-    private static final long RECLAIM_QUIET_MS = 5 * 60_000L;
+    private static volatile MainScreenWatch active;
+    private final TaskRunnable task;
+    private final String pkg;
+    private final int taskId;
+    private final int screen;
+    private final TakeoverPolicy policy = new TakeoverPolicy();
+    private final Runnable check = this::inspect;
+    private final Runnable timeout = this::stopOnTimeout;
+    private final Runnable clearSuccess = () -> state(TakeoverState.NONE);
+    private boolean busy;
+    private boolean dirty;
+    private boolean manualOverride;
+    private boolean returned;
+    private long guardUntil;
+    private long scheduled;
+    private int frameFloor = -1;
+    private Position previous;
 
-    private MainScreenWatch() {
+    private MainScreenWatch(TaskRunnable task, String pkg, int taskId, int screen) {
+        this.task = task;
+        this.pkg = pkg;
+        this.taskId = taskId;
+        this.screen = screen;
     }
 
-    public static void onMainPackage(String packageName) {
-        if (packageName == null) return;
-        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
-            TaskRunnable runnable = execution.getRunnable();
-            if (runnable == null) continue;
-            String target = runnable.getDisplayAppPackage();
-            if (target == null) continue;
-            if (target.equals(packageName)) {
-                // 正在/刚搬移完，别被残留的主屏事件重新暂停
-                if (MOVING.contains(runnable) || recentlyMoved(runnable)) continue;
-                if (!runnable.isMainTakeoverPaused()) {
-                    runnable.setMainTakeoverPaused(true);
-                    runnable.forcePause();
-                    runnable.addLog("检测到你在主屏打开了 " + target
-                            + "，任务已暂停；切走后自动继续，或点悬浮窗角标继续");
-                    toast("检测到你打开了 " + target + "，任务已暂停");
-                    scheduleTimeout(runnable);
-                }
-                // 事件顺序兜底：先收到暂停事件、后收到小窗状态时，这里补一次检测
-                if (SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get()
-                        && packageName.equals(TaskInfoSummary.getInstance().getFreeformPackage())) {
-                    onSmallWindow(packageName);
-                }
-                // 暂停后开始盯小窗：开关打开时即使还没有窗口事件，也要轮询等到用户收成小窗
-                if (SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get()) {
-                    SmallWindowWatch.onWindowsChanged();
-                }
-            } else if (runnable.isMainTakeoverPaused()) {
-                // 目标任务正以小窗停在前台时，不要被过渡期间的其它窗口事件提前恢复，交给小窗接管
-                if (SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get()
-                        && target.equals(TaskInfoSummary.getInstance().getFreeformPackage())) {
-                    onSmallWindow(target);
-                    continue;
-                }
-                cancelSmallWindowDelay(target);
-                cancelTimeout(runnable);
-                runnable.setMainTakeoverPaused(false);
-                runnable.forceResume();
-                runnable.addLog("主屏已离开 " + target + "，任务继续");
-                // 可选：切走后把应用任务挪回虚拟屏（默认关闭，避免抢用户界面）
-                if (SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get() && canAutoMove(runnable)) {
-                    ThreadUtil.execute(() -> {
-                        boolean moved = runnable.moveAppToDisplay();
-                        if (moved) {
-                            runnable.addLog("已按设置把应用自动挪回虚拟屏");
-                        }
-                        recordReclaim(runnable, moved);
-                    });
-                }
+    // 只绑定确认过的系统任务，准备中的临时屏和其他同包实例不参与。
+    public static void attach(TaskRunnable task, String name, int id, int screen) {
+        MAIN.post(() -> {
+            if (!task.ownsDisplayTask(name, id, screen)) return;
+            if (active != null) active.close();
+            if (id <= 0) {
+                task.addLog("未确认目标任务编号，跳过自动接管");
+                return;
             }
-        }
-    }
-
-    // 用户点「继续」：不再等切走，直接恢复；同时清掉超时计时与熔断计数
-    public static boolean resume(TaskRunnable runnable) {
-        if (runnable == null) return false;
-        cancelTimeout(runnable);
-        clearReclaim(runnable);
-        runnable.setSmallWindowState(TaskRunnable.SmallWindowState.NONE);
-        runnable.setMainTakeoverPaused(false);
-        runnable.forceResume();
-        runnable.addLog("你点了继续，任务恢复执行");
-        return true;
-    }
-
-    // 自动挪回前检查：连续 3 次仍被抢回就停止，避免和 App 反复抢屏
-    private static boolean canAutoMove(TaskRunnable runnable) {
-        synchronized (RECLAIM_LOCK) {
-            Long last = RECLAIM_LAST.get(runnable);
-            if (last != null && System.currentTimeMillis() - last > RECLAIM_QUIET_MS) {
-                RECLAIM_COUNTS.remove(runnable);
-                RECLAIM_BLOCKED.remove(runnable);
-            }
-            if (RECLAIM_BLOCKED.contains(runnable)) return false;
-            int count = RECLAIM_COUNTS.getOrDefault(runnable, 0);
-            if (count >= RECLAIM_LIMIT) {
-                RECLAIM_BLOCKED.add(runnable);
-                runnable.addLog("已连续 " + count + " 次把应用挪回虚拟屏，停止自动挪回；建议改为主屏执行");
-                return false;
-            }
-            return true;
-        }
-    }
-
-    private static void recordReclaim(TaskRunnable runnable, boolean success) {
-        synchronized (RECLAIM_LOCK) {
-            int count = RECLAIM_COUNTS.getOrDefault(runnable, 0) + 1;
-            RECLAIM_COUNTS.put(runnable, count);
-            RECLAIM_LAST.put(runnable, System.currentTimeMillis());
-            if (count >= RECLAIM_LIMIT && !RECLAIM_BLOCKED.contains(runnable)) {
-                RECLAIM_BLOCKED.add(runnable);
-                runnable.addLog("已连续 " + count + " 次把应用挪回虚拟屏"
-                        + (success ? "" : "（最近一次失败）") + "，停止自动挪回；建议改为主屏执行");
-            }
-        }
-    }
-
-    private static void clearReclaim(TaskRunnable runnable) {
-        synchronized (RECLAIM_LOCK) {
-            RECLAIM_COUNTS.remove(runnable);
-            RECLAIM_LAST.remove(runnable);
-            RECLAIM_BLOCKED.remove(runnable);
-        }
-    }
-
-    // 小窗（freeform）出现：开关打开时，把因主屏占用暂停的目标任务延迟收进虚拟屏
-    public static void onSmallWindow(String packageName) {
-        if (!SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get()) return;
-        if (packageName == null || packageName.isEmpty()) return;
-        List<TaskRunnable> targets = pausedTargets(packageName);
-        if (targets.isEmpty()) return;
-        // 已经排着队就不要再重置计时，否则高频窗口事件会让搬移永远等不到执行
-        if (SMALL_WINDOW_DELAYS.containsKey(packageName)) return;
-        cancelSmallWindowDelay(packageName);
-        for (TaskRunnable runnable : targets) {
-            runnable.setSmallWindowState(TaskRunnable.SmallWindowState.PENDING);
-        }
-        int delay = clampDelay(SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get());
-        Runnable action = () -> moveToVirtual(packageName, targets);
-        if (delay <= 0) {
-            MAIN.post(action);
-            return;
-        }
-        SMALL_WINDOW_DELAYS.put(packageName, action);
-        MAIN.postDelayed(action, delay * 1000L);
-    }
-
-    // 离开小窗（或转分屏/全屏）：取消还没执行的搬移
-    public static void onSmallWindowExit() {
-        for (Runnable action : new ArrayList<>(SMALL_WINDOW_DELAYS.values())) {
-            MAIN.removeCallbacks(action);
-        }
-        SMALL_WINDOW_DELAYS.clear();
-        for (TaskRunnable runnable : pausedTargets(null)) {
-            runnable.setSmallWindowState(TaskRunnable.SmallWindowState.NONE);
-        }
-    }
-
-    // 功能层是否在盯小窗：开关打开且有暂停中的任务（供检测器决定是否轮询）
-    public static boolean hasPendingSmallWindowTakeover() {
-        if (!SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get()) return false;
-        return !pausedTargets(null).isEmpty();
-    }
-
-    private static void moveToVirtual(String packageName, List<TaskRunnable> targets) {
-        SMALL_WINDOW_DELAYS.remove(packageName);
-        // 延迟期间任务可能已恢复/停止/切走，执行前重新过滤
-        List<TaskRunnable> ready = new ArrayList<>();
-        for (TaskRunnable runnable : targets) {
-            if (runnable.isFinished() || !runnable.isMainTakeoverPaused()) continue;
-            if (MOVING.contains(runnable)) continue;
-            ready.add(runnable);
-        }
-        if (ready.isEmpty()) return;
-        for (TaskRunnable runnable : ready) {
-            runnable.setSmallWindowState(TaskRunnable.SmallWindowState.MOVING);
-            MOVING.add(runnable);
-        }
-        TaskRunnable mover = ready.get(0);
-        ThreadUtil.execute(() -> {
-            boolean moved;
-            try {
-                moved = mover.moveAppToDisplay();
-            } catch (Throwable e) {
-                AppLog.e(TAG, "小窗收进虚拟屏异常", e);
-                moved = false;
-            }
-            boolean success = moved;
-            MAIN.post(() -> finishMove(packageName, ready, success));
+            active = new MainScreenWatch(task, name, id, screen);
+            active.schedule(300);
         });
     }
 
-    private static void finishMove(String packageName, List<TaskRunnable> targets, boolean moved) {
-        for (TaskRunnable runnable : targets) MOVING.remove(runnable);
-        if (!moved) {
-            for (TaskRunnable runnable : targets) {
-                runnable.setSmallWindowState(TaskRunnable.SmallWindowState.FAILED);
-                runnable.recordDisplayFailure(DisplayFailureReason.FREEFORM_TAKEOVER_FAILED, packageName);
-            }
-            TaskRunnable first = targets.get(0);
-            first.addLog("小窗收进虚拟屏失败：当前通道不支持移动任务，任务保持暂停");
-            AppLog.e(TAG, "小窗收进虚拟屏失败：" + packageName);
+    public static void detach(TaskRunnable task) {
+        MAIN.post(() -> {
+            if (active != null && active.task == task) active.close();
+        });
+    }
+
+    private boolean valid() {
+        return active == this && task.ownsDisplayTask(pkg, taskId, screen);
+    }
+
+    private void close() {
+        if (active != this) return;
+        active = null;
+        MAIN.removeCallbacks(check);
+        MAIN.removeCallbacks(timeout);
+        MAIN.removeCallbacks(clearSuccess);
+        state(TakeoverState.NONE);
+        task.setMainTakeoverPaused(false);
+    }
+
+    // 无障碍与任务栈事件合并；切换不同应用、通知栏弹出等都不直接恢复任务。
+    public static void onWindowsChanged() {
+        MainScreenWatch watch = active;
+        if (watch == null) return;
+        if (watch.busy) watch.dirty = true;
+        else watch.schedule(300);
+    }
+
+    // 提前到来的事件可以缩短轮询间隔，但不推迟已排队的检查。
+    private void schedule(long delay) {
+        if (!valid()) {
+            close();
             return;
         }
-        long now = System.currentTimeMillis();
-        for (TaskRunnable runnable : targets) {
-            MOVED_AT.put(runnable, now);
-            cancelTimeout(runnable);
-            runnable.setSmallWindowState(TaskRunnable.SmallWindowState.NONE);
-            runnable.clearDisplayFailure();
-            runnable.setMainTakeoverPaused(false);
-            runnable.forceResume();
-            runnable.addLog("已把 " + packageName + " 从主屏小窗收进虚拟屏，任务继续");
+        long when = Math.max(guardUntil, SystemClock.uptimeMillis() + Math.max(0, delay));
+        if (scheduled != 0 && scheduled <= when) return;
+        MAIN.removeCallbacks(check);
+        scheduled = when;
+        MAIN.postAtTime(check, when);
+    }
+
+    private static boolean interactive() {
+        MainApplication app = MainApplication.getInstance();
+        PowerManager power = app.getSystemService(PowerManager.class);
+        KeyguardManager lock = app.getSystemService(KeyguardManager.class);
+        return power != null && power.isInteractive() && lock != null && !lock.isKeyguardLocked();
+    }
+
+    private TakeoverSnapshot snapshot(IDisplayService service) {
+        CmdResult dump = service == null ? null : service.runCommandOnDisplay(0, "dumpsys activity activities");
+        String output = dump != null && dump.getResult() ? dump.getOutput() : null;
+        TakeoverSnapshot result = TakeoverSnapshot.read(output, screen, taskId, pkg);
+        if ((result.position() == Position.AWAY || result.position() == Position.FREEFORM)
+                && output.contains("com.miui.home") && browsingRecents()) {
+            return new TakeoverSnapshot(Position.HOLD, "");
         }
-        AppLog.d(TAG, "小窗收进虚拟屏：" + packageName + "，恢复任务 " + targets.size() + " 个");
+        return result;
     }
 
-    private static List<TaskRunnable> pausedTargets(String packageName) {
-        List<TaskRunnable> targets = new ArrayList<>();
-        for (TaskExecutionRegistry.TaskExecution execution : TaskExecutionRegistry.snapshot()) {
-            TaskRunnable runnable = execution.getRunnable();
-            if (runnable == null || !runnable.isMainTakeoverPaused()) continue;
-            String target = runnable.getDisplayAppPackage();
-            if (target == null || target.isEmpty()) continue;
-            if (packageName != null && !packageName.equals(target)) continue;
-            targets.add(runnable);
-        }
-        return targets;
+    // HyperOS 的最近任务和桌面共用 Launcher，任务栈无法区分，补查可见的清理按钮。
+    private static boolean browsingRecents() {
+        return launcherSurface() == LauncherSurface.RECENTS;
     }
 
-    private static void cancelSmallWindowDelay(String packageName) {
-        Runnable action = SMALL_WINDOW_DELAYS.remove(packageName);
-        if (action != null) MAIN.removeCallbacks(action);
-    }
+    public enum LauncherSurface { WORKSPACE, RECENTS, UNKNOWN }
 
-    private static int clampDelay(int seconds) {
-        return Math.max(0, Math.min(10, seconds));
-    }
-
-    private static boolean recentlyMoved(TaskRunnable runnable) {
-        Long at = MOVED_AT.get(runnable);
-        if (at == null) return false;
-        if (System.currentTimeMillis() - at < RE_PAUSE_GUARD_MS) return true;
-        MOVED_AT.remove(runnable);
-        return false;
-    }
-
-    // 超时自动取消：避免任务长期挂起、悬浮窗残留
-    private static void scheduleTimeout(TaskRunnable runnable) {
-        cancelTimeout(runnable);
-        int minutes = SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get();
-        if (minutes <= 0) return;
-        Runnable timeout = () -> {
-            if (!runnable.isMainTakeoverPaused()) return;
-            runnable.addLog("主屏占用超过 " + minutes + " 分钟，自动取消任务");
-            runnable.stop();
-        };
-        TIMEOUTS.put(runnable, timeout);
-        MAIN.postDelayed(timeout, minutes * 60_000L);
-    }
-
-    private static void cancelTimeout(TaskRunnable runnable) {
-        Runnable timeout = TIMEOUTS.remove(runnable);
-        if (timeout != null) MAIN.removeCallbacks(timeout);
-    }
-
-    private static void toast(String message) {
-        try {
-            MainApplication context = MainApplication.getInstance();
-            if (context != null) {
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
+    // 蓝图托管只接受明确的桌面节点；旧的自动移回策略仍仅排除最近任务。
+    public static LauncherSurface launcherSurface() {
+        var service = MainApplication.getInstance().getService();
+        if (service == null) return LauncherSurface.UNKNOWN;
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        if (root == null || !"com.miui.home".equals(String.valueOf(root.getPackageName()))) return LauncherSurface.UNKNOWN;
+        // HyperOS 的虚拟节点按 id 查询会返回空，按层遍历少量节点，避免扫描整棵桌面树。
+        ArrayDeque<AccessibilityNodeInfo> nodes = new ArrayDeque<>();
+        nodes.add(root);
+        for (int seen = 0; seen < 100 && !nodes.isEmpty(); seen++) {
+            AccessibilityNodeInfo node = nodes.removeFirst();
+            String id = node.getViewIdResourceName();
+            if ("com.miui.home:id/clearAnimView".equals(id) && node.isVisibleToUser()) return LauncherSurface.RECENTS;
+            if ("com.miui.home:id/workspace".equals(id) && node.isVisibleToUser()) return LauncherSurface.WORKSPACE;
+            for (int i = 0; i < node.getChildCount() && seen + nodes.size() < 100; i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) nodes.addLast(child);
             }
-        } catch (Throwable ignored) {
         }
+        return LauncherSurface.UNKNOWN;
+    }
+
+    // 主屏占用时才启用秒级轮询；息屏不执行 dumpsys。
+    private void inspect() {
+        scheduled = 0;
+        if (!valid()) {
+            close();
+            return;
+        }
+        if (busy) {
+            dirty = true;
+            return;
+        }
+        if (!interactive()) {
+            if (task.isMainTakeoverPaused()) hold();
+            return;
+        }
+        busy = true;
+        ThreadUtil.execute(() -> {
+            try {
+                TakeoverSnapshot result = snapshot(DisplayCapability.displayService());
+                MAIN.post(() -> accept(result));
+            } catch (RuntimeException e) {
+                AppLog.e("虚拟屏", "接管窗口查询失败", e);
+                MAIN.post(() -> accept(null));
+            }
+        });
+    }
+
+    private void accept(TakeoverSnapshot result) {
+        busy = false;
+        if (!valid()) {
+            close();
+            return;
+        }
+        if (dirty) {
+            dirty = false;
+            schedule(300);
+        }
+        if (!interactive() || result == null || result.position() == Position.UNKNOWN) {
+            if (task.isMainTakeoverPaused()) hold();
+            return;
+        }
+        Position pos = result.position();
+        if (previous != pos) {
+            AppLog.d("虚拟屏", "接管任务 #" + taskId + "，屏 " + screen + "，位置 " + pos);
+            previous = pos;
+        }
+        if (manualOverride) {
+            if (pos == Position.IN_USE || pos == Position.FREEFORM || pos == Position.HOLD) return;
+            manualOverride = false;
+        }
+        if (pos == Position.ON_SCREEN) {
+            if (task.isMainTakeoverPaused() && !failed()) move(result);
+            return;
+        }
+        if (failed()) return;
+        if (!task.isMainTakeoverPaused() && pos == Position.AWAY && !enabled(pos)) return;
+        if (!task.isMainTakeoverPaused()) {
+            MAIN.removeCallbacks(clearSuccess);
+            task.setMainTakeoverPaused(true);
+            DisplaySession.onAppWindow(0, pkg);
+            task.addLog("目标应用已在主屏，暂停任务并等待接管");
+            Toast.makeText(MainApplication.getInstance(), "主屏正在使用目标应用，任务已暂停", Toast.LENGTH_SHORT).show();
+            int minutes = SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get();
+            if (minutes > 0) MAIN.postDelayed(timeout, minutes * 60_000L);
+            if (returned && policy.repeatedReturn(SystemClock.uptimeMillis())) {
+                state(TakeoverState.BLOCKED);
+                task.addLog("30 秒内应用连续 3 次回到主屏，自动接管已暂停");
+                return;
+            }
+            returned = false;
+        }
+        if (pos == Position.AWAY && !enabled(pos)) {
+            // 保留未启用自动移回时的切走继续行为，不主动干预主屏。
+            finish(false);
+            return;
+        }
+        if (!enabled(pos)) {
+            hold();
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        int seconds = pos == Position.FREEFORM ? SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get()
+                : SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get();
+        long due = policy.waitUntil(result, seconds, now);
+        if (due > now) {
+            task.setTakeoverState(pos == Position.FREEFORM ? TakeoverState.FREEFORM : TakeoverState.AWAY, due);
+            schedule(Math.min(1000, due - now));
+        } else {
+            move(result);
+        }
+    }
+
+    private boolean failed() {
+        return task.getTakeoverState() == TakeoverState.FAILED || task.getTakeoverState() == TakeoverState.BLOCKED;
+    }
+
+    private boolean enabled(Position pos) {
+        return (pos == Position.FREEFORM && SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get())
+                || (pos == Position.AWAY && SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get());
+    }
+
+    // 状态不明确、分屏、键盘或权限弹窗都重新等待，不沿用旧倒计时。
+    private void hold() {
+        if (failed()) return;
+        policy.cancel();
+        state(TakeoverState.OCCUPIED);
+        schedule(1000);
+    }
+
+    // 两个开关共用唯一搬移入口。命令前再核对任务、窗口位置、开关和锁屏状态。
+    private void move(TakeoverSnapshot expected) {
+        busy = true;
+        MAIN.removeCallbacks(check);
+        scheduled = 0;
+        state(expected.position() == Position.ON_SCREEN ? TakeoverState.FRAME : TakeoverState.MOVING);
+        ThreadUtil.execute(() -> {
+            try {
+                IDisplayService service = DisplayCapability.displayService();
+                DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+                if (service == null || session == null || session.getDisplayId() != screen) {
+                    MAIN.post(() -> retry("特权通道或虚拟屏已断开"));
+                    return;
+                }
+                boolean moving = expected.position() != Position.ON_SCREEN;
+                if (moving) frameFloor = session.takeoverFrameVersion();
+                if (!valid() || !expected.equals(snapshot(service)) || !interactive()
+                        || (moving && !enabled(expected.position()))) {
+                    MAIN.post(this::recheck);
+                    return;
+                }
+                if (moving) task.reclaimDisplayTask(service, pkg, taskId, screen);
+                confirm(service, session);
+            } catch (RuntimeException e) {
+                AppLog.e("虚拟屏", "接管异常", e);
+                MAIN.post(() -> retry("特权操作失败"));
+            }
+        });
+    }
+
+    // 即使搬移命令返回失败也核对落点。已搬入时只等画面，不重复调用搬移。
+    private void confirm(IDisplayService service, DisplaySession session) {
+        long deadline = SystemClock.uptimeMillis() + TakeoverPolicy.CONFIRM_MS;
+        boolean arrived = false;
+        do {
+            if (!valid() || !interactive()) {
+                MAIN.post(this::recheck);
+                return;
+            }
+            if (!arrived && snapshot(service).position() == Position.ON_SCREEN) {
+                arrived = true;
+                DisplaySession.onAppWindow(screen, pkg);
+                MAIN.post(() -> {
+                    if (valid()) state(TakeoverState.FRAME);
+                });
+            }
+            if (arrived && session.hasTakeoverFrame(frameFloor)) {
+                boolean confirmed = snapshot(service).position() == Position.ON_SCREEN;
+                MAIN.post(() -> {
+                    if (valid() && confirmed && interactive()) finish(true);
+                    else recheck();
+                });
+                return;
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < deadline);
+        String detail = arrived ? "未取得有效画面" : "未确认目标任务已到虚拟屏";
+        MAIN.post(() -> retry(detail));
+    }
+
+    private void recheck() {
+        busy = false;
+        dirty = false;
+        if (valid()) hold();
+        else close();
+    }
+
+    private void retry(String detail) {
+        busy = false;
+        dirty = false;
+        if (!valid()) {
+            close();
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        long due = policy.retry(now);
+        task.addLog("自动移回失败：" + detail + (due < 0 ? "，保持暂停" : "，稍后重试"));
+        if (due < 0) {
+            state(TakeoverState.FAILED);
+        } else {
+            state(TakeoverState.OCCUPIED);
+            guardUntil = due;
+            schedule(due - now);
+        }
+    }
+
+    private void finish(boolean moved) {
+        busy = false;
+        dirty = false;
+        MAIN.removeCallbacks(timeout);
+        policy.cancel();
+        frameFloor = -1;
+        returned = moved;
+        if (moved) {
+            task.clearDisplayFailure();
+            guardUntil = SystemClock.uptimeMillis() + TakeoverPolicy.GUARD_MS;
+        }
+        task.setMainTakeoverPaused(false);
+        state(task.isForcePaused() ? TakeoverState.NONE : TakeoverState.RESUMED);
+        MAIN.postDelayed(clearSuccess, 1500);
+        task.addLog((moved ? "已确认虚拟屏目标和画面" : "已离开主屏应用")
+                + (task.isForcePaused() ? "，保留手动暂停" : "，任务继续"));
+        if (moved) schedule(TakeoverPolicy.GUARD_MS);
+    }
+
+    private void state(TakeoverState value) {
+        task.setTakeoverState(value, 0);
+    }
+
+    private void stopOnTimeout() {
+        if (!valid() || !task.isMainTakeoverPaused()) return;
+        task.addLog("主屏占用超时，自动取消任务");
+        task.stop();
+    }
+
+    // 失败与保护状态点击重试，搬移期间禁止绕过确认。用户明确点继续时保留手动暂停。
+    public static boolean resume(TaskRunnable task) {
+        MainScreenWatch watch = active;
+        if (watch == null || watch.task != task || !watch.valid()) return false;
+        TakeoverState state = task.getTakeoverState();
+        if (state == TakeoverState.MOVING || state == TakeoverState.FRAME) return false;
+        if (state == TakeoverState.AWAY || state == TakeoverState.FREEFORM) {
+            watch.policy.expedite();
+            watch.schedule(0);
+            return true;
+        }
+        watch.policy.reset();
+        if (watch.failed()) {
+            watch.state(TakeoverState.OCCUPIED);
+            watch.schedule(0);
+        } else {
+            watch.manualOverride = true;
+            watch.finish(false);
+        }
+        return true;
     }
 }

@@ -1,7 +1,6 @@
 package top.bogey.touch_tool.ui.blueprint.pin_slot;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -45,6 +44,6 @@ public abstract class PinSlotView extends FrameLayout {
             }
             return PinInfo.getPinInfo(pinBase.getType(), pinBase.getSubType()).getColor(context);
         }
-        return Color.GRAY;
+        return DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant);
     }
 }

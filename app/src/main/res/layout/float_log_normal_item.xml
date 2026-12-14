@@ -12,7 +12,8 @@
         android:layout_gravity="center|end"
         android:layout_marginEnd="?attr/iconButtonSize"
         android:alpha="0.5"
-        android:src="@drawable/icon_draw" />
+        android:src="@drawable/icon_draw"
+        android:tint="?attr/colorOnSurfaceVariant" />
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -120,7 +120,7 @@
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>应用或界面（输入，应用列表）：触发范围，选定应用进入小窗时执行；选「通用」表示任意应用，此时其余条目作为排除项。默认未选应用，需要至少选一个。</li>
 <li>触发应用（输出，应用）：触发时进入小窗的应用。</li>
-<li><strong>注意</strong>：触发本身只负责启动任务，不会自动搬屏；要「直接转入虚拟屏」需要在任务里接「移动应用到屏幕（虚拟屏）」。主屏小窗被系统收成小窗后任务若处于 D1 暂停，可以在虚拟屏设置里打开「小窗出现时自动收进虚拟屏」，由功能层自动搬移并恢复，无需触发器。</li>
+<li><strong>注意</strong>：触发本身只负责启动任务，不会自动搬屏；要「直接转入虚拟屏」需要在任务里接「移动应用到屏幕（虚拟屏）」。已有虚拟屏任务时，可开启「智能接管 → 目标应用进入小窗后自动移回」。它只移回本次任务的原窗口，确认画面后继续，无需另加触发器。</li>
 <li><strong>示例</strong>：选「笔记」，连「移动应用到屏幕（虚拟屏）」，把主屏小窗里的笔记收进虚拟屏继续用。</li>
 </ul>
 <h3 id="card-TIME_START" style="margin-top:2rem;">定时执行（<code>ActionType.TIME_START</code>）</h3>
@@ -407,6 +407,37 @@
 <li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
 <li>按键（输入，单选）：播放暂停 / 下一曲 / 上一曲。</li>
 <li><strong>示例</strong>：按两下耳机「下一曲」键触发「语音播报当前时间」任务。</li>
+</ul>
+<h3 id="card-GAMEPAD_START" style="margin-top:2rem;">手柄输入（<code>ActionType.GAMEPAD_START</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/start/GamepadStartAction.java" target="_blank" rel="noopener noreferrer">GamepadStartAction.java</a>（卡片：GamepadActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/GAMEPAD_START.png" alt="GAMEPAD_START" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：实体手柄的按键、扳机或摇杆动作触发任务。点卡片上的「配置手柄」选择或录入按键；首次添加时摘要显示「请选择按键」，配置完成前不参与触发。</li>
+<li><strong>针脚</strong>：</li>
+<li>启用（输入，布尔）：开始动作开关，关闭后该触发方式不再生效。默认开启。</li>
+<li>重入策略（输入，单选）：任务已在运行中时再次触发的处理方式：重新执行（先停止上一次运行）/ 放弃执行（忽略本次触发）/ 并行执行（另起一条运行）。默认重新执行。</li>
+<li>中断条件（输入，布尔）：为真时，任务运行每执行一步都会被打断并停止本次运行。默认关闭。</li>
+<li>执行时显示（输入，布尔）：为真时，本次触发的运行会显示在运行列表悬浮窗中。默认关闭。</li>
+<li>执行（输出，执行）：触发后任务从该针脚连出的节点开始执行。</li>
+<li>按键（输出，文本，隐藏）：本次触发对应的逻辑键显示名，如「A（下方）」；完全展开或已连线时显示。</li>
+<li>触发方式（输出，单选，隐藏）：按下 / 松开 / 长按；完全展开或已连线时显示。</li>
+<li>设备名称（输出，文本，隐藏）：触发事件所在手柄的名称；完全展开或已连线时显示。</li>
+<li>按键代码（输出，文本，隐藏）：本次触发对应的稳定逻辑码（如 <code>BUTTON_SOUTH</code>），供日志与连线使用；完全展开或已连线时显示。</li>
+<li><strong>配置手柄</strong>（弹窗，竖屏单列 / 横屏双栏）：</li>
+<li>手柄：任意手柄 / 指定手柄。指定手柄按系统 descriptor 保存并重新匹配，运行时才取 deviceId；导入任务或换机后手柄不在线时，卡片给出「指定的手柄未连接，请重新绑定」警告，弹窗里也会提示重新绑定。</li>
+<li>按键：按面键、方向键、肩键与扳机、摇杆、系统键分组；可手动选择，也可点「录入按键」后按一下手柄。按键以稳定逻辑值保存（如 <code>BUTTON_SOUTH</code>），面键按物理位置命名：Switch 布局印着 B 的下方键与 Xbox 的 A 都是 <code>BUTTON_SOUTH</code>。</li>
+<li>触发方式：按下 / 松开 / 长按；长按阈值 100–5000ms，默认 500ms，只在选择长按时显示输入框。</li>
+<li>录入与测试：录入态显示「请按下手柄按键」并可取消；「测试输入」只显示命中的手柄、按键与事件，不触发任务。录入或测试期间暂停对应输入的任务分发。</li>
+<li>状态提示：手柄断连、12 秒没有输入、指定手柄不支持所选按键（列表中标「不在线」且不可选）都会在弹窗里给出文字提示。</li>
+<li><strong>识别与归一化</strong>：</li>
+<li>面键、肩键、摇杆按下、开始/选择走数字键；十字键同时接受键码与 <code>AXIS_HAT_X/Y</code>，同一次按压只产生一次事件。</li>
+<li>左右扳机把数字键与模拟轴合并成一个逻辑扳机，轴式上报按 0.60 按下、0.40 松开，数字键与轴值交错到达或释放也只产生一次状态变化。</li>
+<li>左右摇杆按 <code>AXIS_X/Y</code>、<code>AXIS_Z/RZ</code> 结合设备 <code>MotionRange</code> 死区归一化，越过方向阈值按下、回中释放；持续偏转只刷新测试反馈。</li>
+<li>只接受声明了手柄/摇杆来源的设备，普通键盘的方向键不会被当成手柄输入。</li>
+<li><strong>前后台差异</strong>：后台经无障碍 <code>onKeyEvent</code> 观察手柄数字键并原样放行，前台游戏仍能收到按键；摇杆与模拟扳机的轴值只在前台录入/测试中可用（后台轴事件会让游戏失去摇杆输入，未实现）。</li>
+<li><strong>状态清理</strong>：拔出设备、关闭录入/测试、无障碍服务解绑都会清掉按住状态与长按计时；两只手柄同时触发时各自使用自己的事件快照，输出不会串到另一次运行。</li>
+<li><strong>「发送手柄输入」</strong>：已发布为系统组的执行卡；优先注册可枚举的 UHID 虚拟手柄并按屏关联，事件注入只做有界数字点按，目标屏/通道不可用时走失败出口。两张卡共用 <code>GamepadButton</code> 的逻辑码。</li>
+<li><strong>示例</strong>：<code>手柄输入（A 键按下）→ 点击（游戏中的跳跃按钮）</code>；或长按 LT 800ms 触发「录制屏幕」任务。</li>
 </ul>
 <h3 id="card-APPLICATION_INSTALLED_START" style="margin-top:2rem;">应用安装卸载（<code>ActionType.APPLICATION_INSTALLED_START</code>）</h3>
 <ul>
@@ -841,9 +872,9 @@
 <li>执行（输出，执行）：找到并点击成功后从此针脚继续下一张卡。</li>
 <li>目标（输入，图片）：要查找的目标图片。</li>
 <li>相似度（输入，整数）：匹配相似度阈值（0~100），默认 80。</li>
-<li>区域限制（输入，区域，隐藏）：只在该屏幕区域内查找，为空则全屏查找。</li>
-<li>缩放加速（输入，单选，隐藏）：选项为原图/两倍/四倍/0.8 倍/1.2 倍/1.5 倍，默认两倍，按整体降采样执行（前三项 1/2/4 倍，后三项实际按 8/16/16 倍）。</li>
-<li>去色加速（输入，布尔）：开启后先转灰度再匹配，提速并提高纯色模板容错。</li>
+<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
+<li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
 <li>随机偏移（输入，布尔）：开启后在匹配区域内随机取点点击，关闭则点区域中心。</li>
 <li>长按时长（毫秒）（输入，数值范围，隐藏）：大于 0 时在该区间内随机取长按时长按住匹配区域，否则按常规点击时长（50 毫秒）。</li>
 <li>未达成（输出，执行）：未找到匹配区域时走此针脚。</li>
@@ -921,7 +952,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/OpenAppAction.java" target="_blank" rel="noopener noreferrer">OpenAppAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/OPEN_APP.png" alt="OPEN_APP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务控制虚拟屏时，纯包名由特权通道启动，带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（ActivityOptions 由主屏启动路径使用）。虚拟屏启动失败时改在主屏启动，后续动作也切到主屏并记录原因。目标 App 正在主屏前台时停止本次任务，保留用户正在使用的窗口。启动前会把历史遗留的 <code>PLAY_AUDIO=ignore</code> 恢复为默认。</li>
+<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务控制虚拟屏时，纯包名由特权通道启动，带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（ActivityOptions 由主屏启动路径使用）。虚拟屏启动失败时改在主屏启动，后续动作也切到主屏并记录原因。目标 App 正在主屏前台时停止本次任务，保留用户正在使用的窗口。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时恢复原声音设置，单独录制不解除静音。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
@@ -1020,7 +1051,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/MoveAppDisplayAction.java" target="_blank" rel="noopener noreferrer">MoveAppDisplayAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/MOVE_APP_DISPLAY.png" alt="MOVE_APP_DISPLAY" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：运行中把应用任务在主屏与虚拟屏之间搬移（对应虚拟屏能力方案的 D2）。目标屏确认收到同一个任务后才更新运行路由。切回主屏归还虚拟屏租约，切到虚拟屏按当前任务的有效生命周期租借。失败保持原路由并走「未达成」。移回主屏时可选「接管」（保持前台）或「停放」（把搬走之前用户正在用的 App 恢复回来，并在拆屏后延迟补一次，避免焦点重算把任务顶回前台）。Root 与 Shizuku 优先使用系统搬移命令，并用任务栈核对实际落点。</li>
+<li><strong>用途</strong>：运行中把应用任务在主屏与虚拟屏之间搬移（对应虚拟屏能力方案的 D2）。目标屏确认收到同一个任务后才更新运行路由。切回主屏归还虚拟屏租约，切到虚拟屏按当前任务的有效生命周期租借。未预览时搬入的应用自动静音，搬回主屏恢复原声音设置。失败保持原路由并走「未达成」。移回主屏时可选「接管」（保持前台）或「停放」（把搬走之前用户正在用的 App 恢复回来，并在拆屏后延迟补一次，避免焦点重算把任务顶回前台）。Root 与 Shizuku 优先使用系统搬移命令，并用任务栈核对实际落点。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：搬移成功后沿此针脚继续后续动作。</li>
@@ -1030,11 +1061,27 @@
 <li>应用（输入，应用，隐藏）：要搬移的应用；留空时沿用当前虚拟屏上已记录的目标应用。</li>
 <li><strong>示例</strong>：任务跑在虚拟屏上，「移动到主屏 → 接管」后接「等待在应用内」确认前台切换；或对误启动到主屏的应用执行「移动到虚拟屏」，后续点击卡会按新屏路由。想让用户回到原来的聊天/视频界面时选「停放」。</li>
 </ul>
+<h3 id="card-HOME_TAKEOVER" style="margin-top:2rem;">回桌面时托管应用（<code>ActionType.HOME_TAKEOVER</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/HomeTakeoverAction.java" target="_blank" rel="noopener noreferrer">HomeTakeoverAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/HOME_TAKEOVER.png" alt="HOME_TAKEOVER" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：直接返回桌面时把刚退出的应用原任务移入虚拟屏，或将托管中的原任务召回主屏。需要 Android 11 及以上、无障碍和 Root 或 Shizuku。托管从主屏执行，后续卡片仍按蓝图原运行屏幕执行。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）收到信号后执行一次。</li>
+<li>操作（输入，单选）可选「托管到虚拟屏」或「召回主屏」。</li>
+<li>应用或界面（输入，应用）指定目标应用，或连接「退出应用时执行」的「触发界面」。召回时选择与托管时相同的应用。</li>
+<li>等待（毫秒）（输入，数字）仅托管时显示，默认 800，范围 0 到 10000。等待后再次核对桌面和原任务。</li>
+<li>执行（输出，执行）已确认托管画面或已确认原任务返回主屏。</li>
+<li>未达成（输出，执行）无法确认桌面、原任务不唯一、屏池有占用或保留屏、无特权通道、召回目标不匹配等。</li>
+<li>结果说明（输出，文本）返回执行结果或未达成原因，可接到提示或日志。</li>
+<li><strong>示例</strong>：把「退出应用时执行」的执行输出和「触发界面」分别接到本卡的执行输入和「应用或界面」。<a href="examples/douyin-home-card.tt">抖音示例任务</a> 另有「手动执行」连接召回卡，打开蓝图点 ▶ 即可取回原任务。</li>
+<li><strong>注意</strong>：仅处理当前用户的唯一全屏根任务，一次托管一个应用。蓝图结束后仍保留托管，关闭触发器只停止后续触发。可点原图标召回（取决于系统）、手动执行召回卡，或在虚拟屏设置中释放所有屏幕。释放所有屏幕会关闭其他普通虚拟屏上的应用。</li>
+</ul>
 <h3 id="card-CAST_APP" style="margin-top:2rem;">应用流转（<code>ActionType.CAST_APP</code>）</h3>
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/CastAppAction.java" target="_blank" rel="noopener noreferrer">CastAppAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/CAST_APP.png" alt="CAST_APP" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：把应用投到虚拟屏并保持运行（对应虚拟屏能力方案的 F1「应用流转」）。屏按「保留到空闲」策略租借：任务结束后屏上应用继续运行，主屏看不到；到空闲超时由屏池自动回收（屏上还有应用在跑时只续期、不回收），也可在「设置 → 任务设置 → 虚拟屏 → 释放所有虚拟屏」一键收回。流转在目标应用出现在虚拟屏后提交运行路由。任务或悬浮窗已经控制虚拟屏、目标应用在主屏前台或启动失败时走「未达成」。启动前会把历史遗留的 <code>PLAY_AUDIO=ignore</code> 恢复为默认。</li>
+<li><strong>用途</strong>：把应用投到虚拟屏并保持运行（对应虚拟屏能力方案的 F1「应用流转」）。屏按「保留到空闲」策略租借：任务结束后屏上应用继续运行，主屏看不到；到空闲超时由屏池自动回收（屏上还有应用在跑时只续期、不回收），也可在「设置 → 任务设置 → 虚拟屏 → 释放所有虚拟屏」一键收回。流转在目标应用出现在虚拟屏后提交运行路由。任务或悬浮窗已经控制虚拟屏、目标应用在主屏前台或启动失败时走「未达成」。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时恢复原声音设置，单独录制不解除静音。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后触发本动作。</li>
 <li>执行（输出，执行）：投屏并启动成功。</li>
@@ -1081,6 +1128,29 @@
 <li>执行（输出，执行）：动作执行完成后沿此针脚继续后续动作。</li>
 <li>按键（输入，单选）：要模拟的系统按键，可选返回/主页/最近列表/打开通知/打开快捷设置/打开电源菜单/锁屏/截图。</li>
 <li><strong>示例</strong>：按键选「主页」，执行后回到桌面。</li>
+</ul>
+<h3 id="card-SEND_GAMEPAD_INPUT" style="margin-top:2rem;">发送手柄输入（<code>ActionType.SEND_GAMEPAD_INPUT</code>）</h3>
+<ul>
+<li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/system/SendGamepadAction.java" target="_blank" rel="noopener noreferrer">SendGamepadAction.java</a>（卡片类型：NormalActionCard）</li>
+<li><strong>渲染图</strong>：<img src="../../cards/SEND_GAMEPAD_INPUT.png" alt="SEND_GAMEPAD_INPUT" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
+<li><strong>用途</strong>：把有界的按键或摇杆输入发送到任务当前所在的虚拟屏。优先注册一台可枚举的 UHID 虚拟手柄（目标应用能读到 <code>InputDevice</code>、轴范围，并按屏接收）；只检查事件来源的应用可走 <code>SOURCE_GAMEPAD</code> 事件注入兼容通道。首版只允许在虚拟屏任务中使用，回退主屏时走失败出口。</li>
+<li><strong>针脚</strong>：</li>
+<li>执行（输入，执行）：流程控制信号。</li>
+<li>操作（输入，单选）：点按 / 摇杆。</li>
+<li>按键（输入，单选）：点按的按键（A/B/X/Y、十字键、L1/R1、L2/R2、L3/R3、Start/Select）；选定值以 <code>GamepadButton</code> 逻辑码参与运行，切换系统语言不会丢按键。</li>
+<li>X 轴 / Y 轴（输入，数值，隐藏）：摇杆归一化值，范围 -1 到 1；仅「摇杆」操作使用。</li>
+<li>持续时间（毫秒，输入）：按键按住或摇杆保持的时长，20–2000ms；结束后自动松开或回中。</li>
+<li>通道（输入，单选，隐藏）：自动 / 虚拟手柄设备 / 事件注入。自动优先 UHID；没有按屏关联时，按键回退事件注入，摇杆直接失败。</li>
+<li>成功（输出，布尔）：本次发送成功。</li>
+<li>失败（输出，布尔）：本次发送失败。</li>
+<li>失败原因（输出，文本）：例如「系统不支持按屏关联（需要 Android 15+ 或厂商未开放）」「注册虚拟手柄失败：无法打开 /dev/uhid」「事件注入通道暂不支持摇杆」。</li>
+<li>失败（输出，执行）：失败出口，紧接着的节点从这里继续；成功时走「执行」出口。</li>
+<li><strong>通道与能力</strong>：</li>
+<li>虚拟手柄走特权进程的 <code>/dev/uhid</code>，用标准 HID 手柄报告描述符注册，物理端口（<code>phys</code>）在 Android 15+ 通过 <code>InputManager.addUniqueIdAssociationByPort</code> 关联到目标屏的 <code>displayUniqueId</code>；主屏任务不建手柄。</li>
+<li>设备名以 <code>TouchTool Virtual Pad</code> 开头，<strong>不会</strong>出现在「手柄输入」卡的设备列表里，也不会触发手柄输入卡，避免发送与触发回流。</li>
+<li>事件注入用特权 <code>InputManager.injectInputEvent</code> 构造 <code>SOURCE_GAMEPAD</code> 的 <code>KeyEvent</code>，带目标屏 <code>displayId</code>，Android 13+ 可用时附带目标 UID；首版只开放数字点按，摇杆待目标侧验收后再开放。</li>
+<li>同一虚拟屏复用一台虚拟手柄；释放虚拟屏、取消任务、关闭通道时会释放按键并让摇杆回中。虚拟屏失效或任务回退主屏时走失败出口。</li>
+<li><strong>示例</strong>：<code>手柄输入（实体 A 按下）→ 发送手柄输入（虚拟 B 点按 80ms）</code>；或 <code>摇杆操作（X=0.8, Y=0，持续 300ms）</code> 让虚拟屏游戏向前走一步。</li>
 </ul>
 <h3 id="card-PLAY_RINGTONE" style="margin-top:2rem;">播放铃声（<code>ActionType.PLAY_RINGTONE</code>）</h3>
 <ul>
@@ -2353,7 +2423,7 @@
 <ul>
 <li><strong>代码</strong>：<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/FindImageAction.java" target="_blank" rel="noopener noreferrer">FindImageAction.java</a>（卡片类型：NormalActionCard）</li>
 <li><strong>渲染图</strong>：<img src="../../cards/FIND_IMAGE.png" alt="FIND_IMAGE" style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;" /></li>
-<li><strong>用途</strong>：识别目标图片在图片中的位置。按检查间隔反复匹配，找到第一个满足相似度的位置即输出命中区域与匹配相似度并走「执行」，超时仍未找到走「未达成」。</li>
+<li><strong>用途</strong>：识别目标图片在图片中的位置。按检查间隔反复匹配，单轮匹配成功时输出得分最高的命中区域与匹配相似度并走「执行」，超时仍未找到走「未达成」。</li>
 <li><strong>针脚</strong>：</li>
 <li>执行（输入，执行）：流程控制信号，收到后开始查找。</li>
 <li>执行（输出，执行）：找到目标后沿此针脚继续。</li>
@@ -2363,13 +2433,24 @@
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>缩放加速（输入，单选，隐藏）：选项为原图/两倍/四倍/0.8 倍/1.2 倍/1.5 倍，默认两倍；前三项按整体降采样 1/2/4 倍加速，后三项改为模板缩放（0.8/1.2/1.5 倍）。</li>
-<li>多尺度搜索（输入，多选，隐藏）：可勾选 0.5 倍/0.8 倍/1.0 倍/1.2 倍/1.5 倍按模板缩放搜索；勾选后优先于「缩放加速」，勾选为空时只用「缩放加速」。</li>
-<li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
+<li>识别方式（输入，单选，不可连线）切换后只显示当前方式的参数。收起或切换方式会保留原值与连线，隐藏的其他方式参数不参与计算。</li>
+<li>查找区域（输入，区域，隐藏）默认搜索整个来源。部分越界时取交集，完全越界时不命中。命中坐标相对于来源图片。</li>
+<li>上次位置优先（输入，布尔，隐藏）默认关闭。开启后先在上次命中框向四周各扩半个框的区域查找，未命中再搜完整指定区域。多个相似目标同时出现时优先返回局部结果。</li>
+<li>识别耗时(ms)（输出，整数，隐藏）只统计最后一次匹配、复核与回退，不含截图和轮询等待。</li>
+<li>匹配比例(%)（输出，整数，隐藏）表示首个命中的模板比例，原尺寸为 100，未命中为 0。整体降采样不改变模板比例。</li>
+<li>未命中原因（输出，文本，隐藏）区分缺图、区域越界、模板尺寸或像素无效、没有达到阈值的目标。成功时为空。</li>
 <li>区域（输出，区域）：命中目标所在的区域。</li>
 <li>匹配相似度（输出，整数）：命中的实际相似度（0-100）。</li>
-<li>金字塔加速（输入，布尔，隐藏）：先在缩略图上粗搜再逐层精化，小模板更快，默认关闭。</li>
-<li>金字塔层数（0=按开关自动）（输入，整数，隐藏）：0 时按开关取 4 层；1–4 指定层数，层数越大越快越粗。</li>
+<li><strong>七种识别方式</strong></li>
+<li>智能识别默认选「均衡」。短边不足 32 像素、纯色、带透明掩码的模板直接用原图。其余模板按大小降采样或建金字塔，均衡档复核候选，未命中时回退原图。速度优先减少复核和回退，精度优先直接搜原图。</li>
+<li>标准识别按原尺寸做彩色匹配。颜色或细节很重要时先用此方式。</li>
+<li>快速识别可选自动、两倍或四倍降采样。原图复核默认开启，在候选附近按原尺寸重新定位。关闭后坐标精度受倍率限制。</li>
+<li>多尺度识别允许勾选 0.5、0.8、1.0、1.2、1.5 倍。留空时搜索 0.8、1.0、1.2 倍。比例作用于模板，多个比例的命中框统一去重。</li>
+<li>边缘识别比较 Canny 轮廓，灵敏度可选自动、低、中、高。颜色复核默认关闭，可开启以排除形似而颜色不同的目标。模板含透明掩码或有效边缘不足时自动用彩色匹配。完全透明的模板不会命中。</li>
+<li>金字塔识别先在缩略图上按得分选候选，再逐层精化至原图。层数 0 表示自动，1–4 表示上限，源图短边至少保留 64 像素、模板短边至少保留 8 像素。候选有限，密集重复目标优先选标准识别。</li>
+<li>高级组合可单独选择匹配算法（彩色、灰度、边缘）、搜索策略（原图、降采样、金字塔）和模板比例（留空为原尺寸）。算法与策略不可连线，倍率和层数按策略互斥显示。灰度会保留明暗信息，边缘只比较轮廓。</li>
+<li><strong>旧任务</strong>加载时保留「旧版配置」。原图、两倍、四倍指整体降采样，0.8、1.2、1.5 倍指模板缩放，四张卡及测试预览含义一致。「识别图片」与「识别所有匹配图片」中旧多尺度非空时优先，旧层数 1–4 即使开关关闭也会启用金字塔并忽略整体降采样。切换到新方式后旧参数不再参与。</li>
+<li><strong>试识别</strong>从目标针脚打开测试，沿用本地方式、相似度和区域，可临时切换方式与范围。使用当前屏幕，无法执行上游连线。预览展示最佳命中框、分数、耗时和模板比例，未命中时不执行测试点击。</li>
 <li><strong>示例</strong>：目标选「确认」按钮截图，命中后「区域」接「取区域中心」再接「点击位置」自动点确认。</li>
 </ul>
 <h3 id="card-FIND_IMAGES" style="margin-top:2rem;">识别所有匹配图片（<code>ActionType.FIND_IMAGES</code>）</h3>
@@ -2386,13 +2467,12 @@
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>缩放加速（输入，单选，隐藏）：选项为原图/两倍/四倍/0.8 倍/1.2 倍/1.5 倍，默认两倍；前三项按整体降采样 1/2/4 倍加速，后三项改为模板缩放（0.8/1.2/1.5 倍）。</li>
-<li>多尺度搜索（输入，多选，隐藏）：可勾选 0.5 倍/0.8 倍/1.0 倍/1.2 倍/1.5 倍按模板缩放搜索；勾选后优先于「缩放加速」，勾选为空时只用「缩放加速」。</li>
-<li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
+<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
+<li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
+<li>最多匹配数（输入，整数，隐藏）默认 100，范围 1–100。结果按相似度从高到低去重并截断。金字塔先筛候选，密集场景可能少于标准识别。</li>
 <li>区域列表（输出，列表）：所有命中区域，按相似度从高到低排列。</li>
 <li>整数列表（输出，列表）：与区域列表一一对应的实际相似度（0-100）。</li>
-<li>金字塔加速（输入，布尔，隐藏）：先在缩略图上粗搜再逐层精化，小模板更快，默认关闭。</li>
-<li>金字塔层数（0=按开关自动）（输入，整数，隐藏）：0 时按开关取 4 层；1–4 指定层数。</li>
 <li><strong>示例</strong>：目标选「未读红点」，找到后「区域列表」接「遍历列表」，循环里「取区域中心」→「点击位置」点掉所有红点。</li>
 </ul>
 <h3 id="card-IS_IMAGE_EXIST" style="margin-top:2rem;">图片是否存在（<code>ActionType.IS_IMAGE_EXIST</code>）</h3>
@@ -2404,9 +2484,10 @@
 <li>图片(默认全屏)（输入，图片，隐藏）：匹配的源图片；不连线时直接对当前屏幕截图。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>缩放加速（输入，单选，隐藏）：选项为原图/两倍/四倍/0.8 倍/1.2 倍/1.5 倍，默认两倍，按整体降采样执行（前三项 1/2/4 倍，后三项实际按 8/16/16 倍）。</li>
+<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
+<li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
 <li>结果（输出，布尔）：图片中是否存在目标。</li>
-<li>去色加速（输入，布尔）：为真时图片转灰度后再匹配。默认关闭。</li>
 <li>区域（输出，区域）：命中区域；未命中时为空区域。</li>
 <li>匹配相似度（输出，整数）：命中相似度（0-100）；未命中时为 0。</li>
 <li><strong>示例</strong>：目标选「加载中」图标，「结果」接「如果…就…」判断加载是否完成。</li>

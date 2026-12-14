@@ -178,6 +178,13 @@ public class DisplayContractTest {
             assertTrue(control.controls);
             assertFalse(mirror.controls);
             assertEquals(control.getDisplayId(), mirror.getDisplayId());
+            // 刚释放旧屏又立即建屏时，等待本进程的 DisplayManager 收到新增事件。
+            var manager = MainApplication.getInstance().getSystemService(android.hardware.display.DisplayManager.class);
+            long deadline = SystemClock.uptimeMillis() + 1000;
+            while (DisplayBootstrap.countTouchToolDisplays() == 0 && SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(25);
+            }
+            assertNotNull(manager.getDisplay(control.getDisplayId()));
             assertEquals(1, DisplayBootstrap.countTouchToolDisplays());
             try {
                 pool.acquireControl(DisplayProfile.followMain(), DisplayFlags.PRESET_DEFAULT, policy, epoch, false);
@@ -193,6 +200,154 @@ public class DisplayContractTest {
             pool.release(mirror);
             pool.release(control);
         }
+    }
+
+    // 持续更新的测试画面，用两次缓存帧号之差检查真实采集频率，读取本身不触发升档。
+    @Test
+    public void measuresBackgroundCaptureCadence() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        DisplaySession session = DisplaySession.create(service, 640, 480, 200);
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String start = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName() + " --ez animateProbe true";
+        try {
+            session.addConsumer(this);
+            assertTrue(service.runCommandOnDisplay(session.getDisplayId(), start).getResult());
+            session.noteActivity();
+            SystemClock.sleep(600);
+            measureCadence(session, 5, 2000);
+            session.noteActivity();
+            session.noteActivity();
+            SystemClock.sleep(100);
+            measureCadence(session, 10, 800);
+            SystemClock.sleep(4400);
+            measureCadence(session, 1, 2100);
+            session.addFrameListener((frame, info) -> {});
+            SystemClock.sleep(300);
+            measureCadence(session, 30, 1200);
+        } finally {
+            session.release();
+        }
+    }
+
+    private static void measureCadence(DisplaySession session, int fps, int millis) {
+        assertEquals(fps, session.captureFps());
+        DisplaySession.FrameSnapshot first = session.awaitFrame(0);
+        assertNotNull(first);
+        first.bitmap().recycle();
+        SystemClock.sleep(millis);
+        DisplaySession.FrameSnapshot last = session.awaitFrame(0);
+        assertNotNull(last);
+        last.bitmap().recycle();
+        int frames = last.info().version() - first.info().version();
+        long elapsed = last.info().uptimeMillis() - first.info().uptimeMillis();
+        android.util.Log.i("DisplayAudioTest", "目标 " + fps + " FPS，采集 " + frames + " 帧，间隔 " + elapsed + " ms");
+        assertTrue(frames > 0 && elapsed > 0);
+        assertTrue(frames * (1000 / fps) <= elapsed + 35);
+    }
+
+    // 只用测试 APK 检查 AppOps，覆盖多窗口、重复订阅、录制、留池和启动失败。
+    @Test
+    public void backgroundAudioAndFrameRates() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String start = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName() + " --ez audioProbe true";
+        String op = "appops get " + pkg + " PLAY_AUDIO";
+        String before = service.runCommand(op).getOutput();
+        assertTrue(before, before.contains("Default mode: allow") || before.contains("PLAY_AUDIO: allow")
+                || before.contains("PLAY_AUDIO: default"));
+        boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        TaskRunnable runnable = new TaskRunnable(new Task(), new ManualStartAction());
+        DisplaySession.FrameListener first = (frame, info) -> {};
+        DisplaySession.FrameListener second = (frame, info) -> {};
+        DisplaySession.FrameListener recording = (frame, info) -> {};
+        try {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
+            assertTrue(runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), pkg, id ->
+                    service.runCommandOnDisplay(id, start).getResult() && runnable.confirmedTaskId(service, id, pkg) > 0));
+            DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+            assertNotNull(session);
+            assertEquals(5, session.captureFps());
+            awaitAudio(service, op, true);
+            logPlayback(service, pkg, "后台");
+            session.addRecordingListener(recording);
+            assertEquals(10, session.captureFps());
+            awaitAudio(service, op, true);
+            session.addFrameListener(first);
+            session.addFrameListener(first);
+            session.addFrameListener(second);
+            assertEquals(30, session.captureFps());
+            awaitAudio(service, op, false);
+            logPlayback(service, pkg, "预览");
+            session.removeFrameListener(first);
+            assertEquals(30, session.captureFps());
+            session.removeFrameListener(second);
+            assertEquals(10, session.captureFps());
+            awaitAudio(service, op, true);
+            logPlayback(service, pkg, "关窗");
+            session.removeFrameListener(recording);
+            SystemClock.sleep(5100);
+            assertEquals(1, session.captureFps());
+            DisplaySession.FrameSnapshot screenshot = runnable.tryGetScreenFrame();
+            assertNotNull(screenshot);
+            screenshot.bitmap().recycle();
+            assertEquals(5, session.captureFps());
+            runnable.releaseDisplay();
+            awaitAudio(service, op, false);
+            assertTrue(session.isUsable());
+            // 目标应用原本被禁音时，预览和结束都保持禁音。
+            String set = "appops set " + pkg + " PLAY_AUDIO ";
+            String original = before.contains("PLAY_AUDIO: default") ? "default" : "allow";
+            try {
+                assertTrue(service.runCommand(set + "ignore").getResult());
+                top.bogey.touch_tool.utils.audio.AppMuter.mute(pkg);
+                top.bogey.touch_tool.utils.audio.AppMuter.restore(pkg);
+                awaitAudio(service, op, true);
+            } finally {
+                assertTrue(service.runCommand(set + original).getResult());
+            }
+            DisplayBootstrap.releaseAll(service);
+            TaskRunnable failed = new TaskRunnable(new Task(), new ManualStartAction());
+            assertFalse(failed.transitionToVirtualDisplay(DisplayKeepAlivePolicy.destroy(), pkg, id -> {
+                awaitAudio(service, op, true);
+                return false;
+            }));
+            awaitAudio(service, op, false);
+        } finally {
+            runnable.releaseDisplay();
+            DisplayBootstrap.releaseAll(service);
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
+            awaitAudio(service, op, false);
+        }
+    }
+
+    // 音频服务输出因 ROM 而异，只摘取测试进程的播放器状态供真机核对。
+    private static void logPlayback(IDisplayService service, String pkg, String phase) {
+        SystemClock.sleep(350);
+        String pid = service.runCommand("pidof " + pkg).getOutput().trim();
+        if (pid.isEmpty()) return;
+        String output = service.runCommand("dumpsys audio").getOutput();
+        if (output == null) return;
+        for (String line : output.split("\n")) {
+            if (line.contains("AudioPlaybackConfiguration") && line.contains("/" + pid + " ")) {
+                android.util.Log.i("DisplayAudioTest", phase + " " + line);
+            }
+        }
+    }
+
+    // 音频命令在独立线程串行执行，等待实际系统状态收敛。
+    private static void awaitAudio(IDisplayService service, String op, boolean muted) {
+        long deadline = SystemClock.uptimeMillis() + 4000;
+        String result;
+        do {
+            result = service.runCommand(op).getOutput();
+            if (result != null && (muted ? result.contains("PLAY_AUDIO: ignore")
+                    : result.contains("Default mode: allow") || result.contains("PLAY_AUDIO: allow")
+                    || result.contains("PLAY_AUDIO: default"))) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < deadline);
+        throw new AssertionError("静音预期=" + muted + " 实际=" + result);
     }
 
     @Test
@@ -413,7 +568,7 @@ public class DisplayContractTest {
             String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
             String start = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName();
             assertTrue(service.runCommandOnDisplay(displayId, start).getResult());
-            assertTrue(runnable.confirmDisplayedApp(service, displayId, pkg));
+            assertTrue(runnable.confirmedTaskId(service, displayId, pkg) > 0);
             mirror = pool.acquireControl(profile, DisplayFlags.PRESET_DEFAULT,
                     DisplayKeepAlivePolicy.destroy(), epoch, true);
             assertNotNull(mirror);
@@ -428,6 +583,210 @@ public class DisplayContractTest {
         }
     }
 
+    // 使用测试包实际搬移，不改动用户应用和系统音量。
+    @Test
+    public void restoresAudioOnMoveBackToMain() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String op = "appops get " + pkg + " PLAY_AUDIO";
+        String start = "am start -W --display 0 -n " + pkg + "/" + DisplayTestActivity.class.getName();
+        TaskRunnable runnable = new TaskRunnable(new Task(), new ManualStartAction());
+        boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        try {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
+            assertTrue(service.runCommand(start + " --ez audioProbe true").getResult());
+            assertTrue(runnable.confirmedTaskId(service, Display.DEFAULT_DISPLAY, pkg) > 0);
+            awaitAudio(service, op, false);
+            assertTrue("搬入虚拟屏", runnable.moveAppToVirtualDisplay(pkg));
+            awaitAudio(service, op, true);
+            logPlayback(service, pkg, "搬入");
+            assertTrue("搬回主屏", runnable.moveAppToMainDisplay());
+            awaitAudio(service, op, false);
+            logPlayback(service, pkg, "搬回");
+        } finally {
+            runnable.releaseDisplay();
+            DisplayBootstrap.releaseAll(service);
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
+            service.runCommand(start + " --ez finishProbe true");
+        }
+    }
+
+    // instrumentation 重启应用进程后，仅重连设备原先已启用的本应用服务。
+    private static void awaitAccessibility(MainApplication application) {
+        String enabled = Settings.Secure.getString(application.getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (application.getService() == null && enabled != null
+                && enabled.contains(A11yServiceController.selfComponent(application))) {
+            A11yServiceController.restart(application);
+        }
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (application.getService() == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100);
+        assertNotNull("需要保持已连接的无障碍服务", application.getService());
+    }
+
+    // 真机用同一测试任务依次验证全屏、离开和小窗，不操作用户应用。
+    @Test
+    public void smartTakeoverMovesOnlyOriginalTask() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        awaitAccessibility(MainApplication.getInstance());
+        IDisplayService service = DisplayCapability.displayService();
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String component = pkg + "/" + DisplayTestActivity.class.getName();
+        String main = "am start -W --display 0 -n " + component;
+        boolean preview = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        boolean away = SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get();
+        boolean small = SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get();
+        int awayDelay = SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get();
+        int smallDelay = SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get();
+        TaskRunnable runnable = new TaskRunnable(new Task(), new ManualStartAction());
+        try {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(true);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(true);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.set(2);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.set(2);
+            assertTrue(service.runCommand(main + " --windowingMode 1").getResult());
+            int id = runnable.confirmedTaskId(service, 0, pkg);
+            assertTrue(id > 0);
+            assertTrue(runnable.moveAppToVirtualDisplay(pkg));
+            int screen = runnable.getDisplayId();
+            assertTrue(service.moveTaskToDisplay(id, 0));
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.OCCUPIED);
+            assertTrue(service.runCommand("input keyevent KEYCODE_APP_SWITCH").getResult());
+            SystemClock.sleep(3200);
+            assertEquals("浏览最近任务时不移回", TaskRunnable.TakeoverState.OCCUPIED, runnable.getTakeoverState());
+            assertTrue(service.runCommand("input keyevent HOME").getResult());
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.AWAY);
+            assertTrue(service.runCommand(main + " --windowingMode 1").getResult());
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.OCCUPIED);
+            SystemClock.sleep(2100);
+            assertTrue(runnable.isMainTakeoverPaused());
+            runnable.forcePause();
+            assertTrue(service.runCommand("input keyevent HOME").getResult());
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.AWAY);
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.NONE);
+            assertTrue("手动暂停应保留", runnable.isForcePaused());
+            assertTrue(TaskDumpParser.containsTask(service.runCommandOnDisplay(screen,
+                    "dumpsys activity activities").getOutput(), screen, id));
+            runnable.forceResume();
+            SystemClock.sleep(1600);
+            assertTrue(service.moveTaskToDisplay(id, 0));
+            assertTrue(service.runCommand(main + " --windowingMode 5").getResult());
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.FREEFORM);
+            waitForTakeover(runnable, TaskRunnable.TakeoverState.RESUMED);
+            assertFalse(runnable.isForcePaused());
+            assertTrue(TaskDumpParser.containsTask(service.runCommandOnDisplay(screen,
+                    "dumpsys activity activities").getOutput(), screen, id));
+        } finally {
+            runnable.releaseDisplay();
+            DisplayBootstrap.releaseAll(service);
+            service.runCommand(main + " --ez finishProbe true");
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(preview);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(away);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(small);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.set(awayDelay);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.set(smallDelay);
+        }
+    }
+
+    private static void waitForTakeover(TaskRunnable task, TaskRunnable.TakeoverState state) {
+        long deadline = SystemClock.uptimeMillis() + 9000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (task.getTakeoverState() == state) return;
+            SystemClock.sleep(50);
+        }
+        assertEquals("接管状态，任务屏号 " + task.getDisplayId(), state, task.getTakeoverState());
+    }
+
+    // 验证独立折叠与设置保留，保存真实设置页原图用于组件说明。
+    @Test
+    public void smartTakeoverSettings() throws Exception {
+        Instrumentation ins = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = ins.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        boolean away = SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get();
+        boolean small = SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get();
+        int awayDelay = SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get();
+        int smallDelay = SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get();
+        DisplaySettingActivity page = null;
+        try {
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(false);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(false);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.set(1);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.set(2);
+            shell(automation, "am start -W -n " + app.getPackageName() + "/top.bogey.touch_tool.ui.MainActivity");
+            page = (DisplaySettingActivity) ins.startActivitySync(new Intent(app, DisplaySettingActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            DisplaySettingActivity activity = page;
+            ins.waitForIdleSync();
+            ins.runOnMainSync(() -> {
+                View a = activity.findViewById(R.id.displayAutoMoveBackSwitch);
+                View b = activity.findViewById(R.id.displaySmallWindowTakeoverSwitch);
+                View ad = activity.findViewById(R.id.displayAutoMoveDelay);
+                View bd = activity.findViewById(R.id.displaySmallWindowDelay);
+                assertEquals(View.GONE, ad.getVisibility());
+                assertEquals(View.GONE, bd.getVisibility());
+                a.findViewById(R.id.switchButton).performClick();
+                assertEquals(View.VISIBLE, ad.getVisibility());
+                assertEquals(View.GONE, bd.getVisibility());
+                b.findViewById(R.id.switchButton).performClick();
+                assertEquals(View.VISIBLE, bd.getVisibility());
+                a.findViewById(R.id.switchButton).performClick();
+                assertEquals(View.GONE, ad.getVisibility());
+                assertEquals(View.VISIBLE, bd.getVisibility());
+                a.findViewById(R.id.switchButton).performClick();
+                assertEquals(1, (int) SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get());
+                View group = (View) a.getParent();
+                ((View) group.getParent()).scrollTo(0, a.getTop() - Math.round(100 * app.getResources().getDisplayMetrics().density));
+            });
+            savePreviewScreenshot(app, automation, "smart-takeover.png");
+            if (Settings.canDrawOverlays(app)) verifyTakeoverBadge(ins, activity, automation);
+        } finally {
+            if (page != null) ins.runOnMainSync(page::finish);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(away);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(small);
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.set(awayDelay);
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.set(smallDelay);
+        }
+    }
+
+    // 用实际手动执行悬浮窗条目核对角标和按钮是否分开布局。
+    private static void verifyTakeoverBadge(Instrumentation ins, DisplaySettingActivity activity,
+                                             UiAutomation automation) throws Exception {
+        String tag = "display-takeover-test";
+        Task task = new Task();
+        task.setTitle("测试");
+        ManualStartAction action = new ManualStartAction();
+        TaskRunnable run = new TaskRunnable(task, action);
+        run.setMainTakeoverPaused(true);
+        run.setTakeoverState(TaskRunnable.TakeoverState.FREEFORM, SystemClock.uptimeMillis() + 3000);
+        var item = new AtomicReference<top.bogey.touch_tool.ui.play.PlayFloatItemView>();
+        try {
+            ins.runOnMainSync(() -> {
+                var view = new top.bogey.touch_tool.ui.play.PlayFloatItemView(activity, task, action);
+                item.set(view);
+                assertTrue(FloatWindow.with(activity).setLayout(view).setTag(tag).setSpecial(true)
+                        .setLocation(top.bogey.touch_tool.utils.EAnchor.CENTER, 0, 100).show());
+                view.onStart(run);
+            });
+            savePreviewScreenshot(activity, automation, "takeover-badge.png");
+            ins.runOnMainSync(() -> {
+                View badge = item.get().findViewById(R.id.displayBadge);
+                View card = item.get().findViewById(R.id.cardLayout);
+                int[] b = new int[2], c = new int[2];
+                badge.getLocationOnScreen(b);
+                card.getLocationOnScreen(c);
+                assertTrue(badge.isShown() && b[1] + badge.getHeight() <= c[1]);
+            });
+        } finally {
+            ins.runOnMainSync(() -> {
+                if (item.get() != null) item.get().onFinish(run);
+                FloatWindow.dismiss(tag);
+            });
+        }
+    }
+
     @Test
     public void movesSelectedAppFromMainAndBack() {
         String packageName = InstrumentationRegistry.getArguments().getString("displayTestApp");
@@ -438,7 +797,7 @@ public class DisplayContractTest {
             int mainStart = service.startApp(Display.DEFAULT_DISPLAY, packageName);
             assertTrue("主屏启动结果=" + mainStart,
                     mainStart == IDisplayService.START_OK || mainStart == IDisplayService.START_IN_USE_ON_MAIN);
-            assertTrue(runnable.confirmDisplayedApp(service, Display.DEFAULT_DISPLAY, packageName));
+            assertTrue(runnable.confirmedTaskId(service, Display.DEFAULT_DISPLAY, packageName) > 0);
             assertTrue(runnable.moveAppToVirtualDisplay(packageName));
             assertTrue(runnable.getDisplayId() > 0);
             assertTrue(runnable.moveAppToMainDisplay());
@@ -465,15 +824,7 @@ public class DisplayContractTest {
         TaskRunnable runnable = new TaskRunnable(new Task(), new ManualStartAction());
         String packageName = component.substring(0, component.indexOf('/'));
         try {
-            String enabled = Settings.Secure.getString(application.getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (application.getService() == null && enabled != null
-                    && enabled.contains(A11yServiceController.selfComponent(application))) {
-                A11yServiceController.restart(application);
-            }
-            long deadline = SystemClock.uptimeMillis() + 5000;
-            while (application.getService() == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100);
-            assertNotNull("需要保持已连接的无障碍服务", application.getService());
+            awaitAccessibility(application);
             instrumentation.runOnMainSync(() -> application.startActivity(
                     new Intent(application, DisplaySettingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
             SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
@@ -484,12 +835,25 @@ public class DisplayContractTest {
             DisplayPreviewFloatView.show(runnable);
             awaitPreviewUi(instrumentation, DisplayPreviewFloatView.class.getName(), true);
             savePreviewScreenshot(application, automation, "task-preview.png");
+            checkCompactPreview(instrumentation);
             DisplayPreviewFloatView.dismissFor(runnable);
             instrumentation.waitForIdleSync();
 
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(true);
             DisplayPreviewFloatView.show(runnable);
             awaitPreviewUi(instrumentation, DisplayPreviewFloatView.class.getName(), false);
+            checkCompactPreview(instrumentation);
+            if ("true".equals(InstrumentationRegistry.getArguments().getString("displayPreviewOnly"))) {
+                savePreviewScreenshot(application, automation, "task-preview-passthrough.png");
+                DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+                assertNotNull(session);
+                assertTrue(session.resize(1280, 720, 240));
+                checkCompactPreview(instrumentation);
+                savePreviewScreenshot(application, automation, "task-preview-wide.png");
+                assertTrue(session.resize(720, 720, 240));
+                checkCompactPreview(instrumentation);
+                return;
+            }
             DisplayPreviewFloatView.dismissFor(runnable);
             instrumentation.waitForIdleSync();
             runnable.releaseDisplay();
@@ -529,6 +893,44 @@ public class DisplayContractTest {
             SettingSaver.TASK_DISPLAY_PREVIEW.set(previousPreview);
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(previousPassThrough);
         }
+    }
+
+    // 允许异步调整窗口和像素取整，检查画面比例、标题完整性和按钮热区。
+    private static void checkCompactPreview(Instrumentation instrumentation) {
+        DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+        assertNotNull(session);
+        long deadline = SystemClock.uptimeMillis() + 3500;
+        String[] error = {"等待预览布局"};
+        do {
+            instrumentation.runOnMainSync(() -> {
+                View root = FloatWindow.getView(DisplayPreviewFloatView.class.getName());
+                assertNotNull(root);
+                View viewport = root.findViewById(R.id.displayViewport);
+                int[] size = DisplayRotation.rotatedSize(session.getWidth(), session.getHeight(), session.getDisplayRotation());
+                int width = viewport.getWidth();
+                int height = viewport.getHeight();
+                error[0] = "画面 " + size[0] + "×" + size[1] + "，预览区 " + width + "×" + height;
+                if (width <= 0 || height <= 0 || Math.abs(width * size[1] - height * size[0])
+                        > Math.max(size[0], size[1])) return;
+                for (int id : new int[]{R.id.displayTitle, R.id.displaySubtitle}) {
+                    android.widget.TextView text = root.findViewById(id);
+                    if (text.getLayout() == null || text.getLayout().getEllipsisCount(0) != 0) {
+                        error[0] = "预览标题未完整显示 " + text.getText();
+                        return;
+                    }
+                }
+                View close = root.findViewById(R.id.displayClose);
+                if (close.isShown()) {
+                    int touchSize = Math.round(DisplayUtil.dp2px(root.getContext(), 48));
+                    assertTrue(close.getWidth() >= touchSize && close.getHeight() >= touchSize);
+                }
+                android.util.Log.i("PreviewLayout", error[0] + "，窗口 " + root.getWidth() + "×" + root.getHeight());
+                error[0] = null;
+            });
+            if (error[0] == null) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < deadline);
+        fail(error[0]);
     }
 
     private static int[] previewBounds(Instrumentation instrumentation, int id) {

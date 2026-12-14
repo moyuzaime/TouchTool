@@ -88,7 +88,9 @@ public class KeepAliveFloatView extends FrameLayout implements FloatInterface, I
     }
 
     public Context getThemeContext() {
-        return ThemeUtil.wrap(getContext());
+        // 锚点可能比创建它的 Activity 活得更久，新弹出的窗口用服务现场的主题。
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        return ThemeUtil.wrap(service != null ? service : MainApplication.getInstance());
     }
 
     public boolean isDarkMode() {

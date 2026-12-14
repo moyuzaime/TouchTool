@@ -2,7 +2,6 @@ package top.bogey.touch_tool.ui.blueprint;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -26,7 +25,7 @@ public class BadgeIconDrawable extends Drawable {
         this.context = context;
         this.base = base;
         bgPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorTertiary));
-        textPaint.setColor(Color.WHITE);
+        textPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnTertiary));
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTextSize(DisplayUtil.dp2px(context, 9));
         textPaint.setFakeBoldText(true);

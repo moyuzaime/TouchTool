@@ -81,6 +81,33 @@ public interface IDisplayService {
 
     boolean injectKey(int displayId, int keyCode);
 
+    // 虚拟手柄：按屏打开可枚举的 UHID 手柄；返回空串表示成功，否则是失败原因
+    default String openGamepad(int displayId, String deviceName) {
+        return "当前通道不支持虚拟手柄";
+    }
+
+    default boolean sendGamepad(int displayId, int buttons, float lx, float ly,
+                                float rx, float ry, float lt, float rt) {
+        return false;
+    }
+
+    default void closeGamepad(int displayId) {
+    }
+
+    default boolean injectGamepadKey(int displayId, int keyCode, int durationMs, int targetUid) {
+        return false;
+    }
+
+    default boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
+                                       float lt, float rt, int durationMs, int targetUid) {
+        return false;
+    }
+
+    // 能力探测：uhid/assoc/inject/vgamepad/sdk
+    default String gamepadCapabilities() {
+        return "";
+    }
+
     // 任务手势使用完整的多指事件，按屏注入。
     default boolean injectTouchEvent(int displayId, MotionEvent event) {
         return false;

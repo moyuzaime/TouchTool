@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "source": "vision-custom.png",
+      "out": "vision-custom.png",
+      "boxes": [
+        {"n": 1, "x": 58, "y": 603, "w": 322, "h": 62},
+        {"n": 2, "x": 56, "y": 745, "w": 387, "h": 283},
+        {"n": 3, "x": 667, "y": 385, "w": 253, "h": 212}
+      ]
+    },
+    {
+      "source": "vision-preview.png",
+      "out": "vision-preview.png",
+      "boxes": [
+        {"n": 1, "x": 22, "y": 101, "w": 414, "h": 59},
+        {"n": 2, "x": 21, "y": 166, "w": 415, "h": 114},
+        {"n": 3, "x": 85, "y": 287, "w": 282, "h": 213}
+      ]
+    },
+    {
       "source": "small-blueprint-zoom.png",
       "out": "small-blueprint-zoom.png",
       "crop": [0, 1440, 1440, 310],
@@ -40,6 +58,42 @@
       "boxes": [
         {"n": 1, "x": 224, "y": 150, "w": 793, "h": 475},
         {"n": 2, "x": 1203, "y": 150, "w": 232, "h": 475}
+      ]
+    },
+    {
+      "source": "home-takeover-card.png",
+      "out": "home-takeover-card.png",
+      "crop": [0, 804, 1440, 1550],
+      "boxes": [
+        {"n": 1, "x": 60, "y": 104, "w": 532, "h": 531},
+        {"n": 2, "x": 845, "y": 104, "w": 535, "h": 477},
+        {"n": 3, "x": 845, "y": 814, "w": 500, "h": 422}
+      ]
+    },
+    {
+      "source": "managed-release.png",
+      "out": "managed-release.png",
+      "crop": [95, 1260, 1250, 750],
+      "boxes": [
+        {"n": 1, "x": 860, "y": 512, "w": 280, "h": 141}
+      ]
+    },
+    {
+      "source": "smart-takeover.png",
+      "out": "smart-takeover.png",
+      "crop": [0, 564, 1440, 1485],
+      "boxes": [
+        {"n": 1, "x": 35, "y": 149, "w": 1370, "h": 517},
+        {"n": 2, "x": 35, "y": 682, "w": 1370, "h": 518},
+        {"n": 3, "x": 35, "y": 1215, "w": 1370, "h": 237}
+      ]
+    },
+    {
+      "source": "takeover-badge.png",
+      "out": "takeover-badge.png",
+      "crop": [530, 1520, 630, 446],
+      "boxes": [
+        {"n": 1, "x": 123, "y": 112, "w": 382, "h": 96}
       ]
     },
     {
@@ -193,11 +247,19 @@
     {
       "source": "task-preview.png",
       "out": "task-preview.png",
-      "crop": [870, 145, 560, 1055],
+      "crop": [970, 135, 464, 1070],
       "boxes": [
-        {"n": 1, "x": 87, "y": 44, "w": 235, "h": 124},
-        {"n": 2, "x": 40, "y": 192, "w": 465, "h": 818},
-        {"n": 3, "x": 340, "y": 42, "w": 140, "h": 143}
+        {"n": 1, "x": 65, "y": 49, "w": 194, "h": 125},
+        {"n": 2, "x": 48, "y": 198, "w": 375, "h": 828},
+        {"n": 3, "x": 265, "y": 44, "w": 144, "h": 145}
+      ]
+    },
+    {
+      "source": "task-preview-passthrough.png",
+      "out": "task-preview-passthrough.png",
+      "crop": [970, 135, 464, 220],
+      "boxes": [
+        {"n": 4, "x": 64, "y": 44, "w": 342, "h": 123}
       ]
     },
     {

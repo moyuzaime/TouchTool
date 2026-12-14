@@ -59,10 +59,11 @@ import top.bogey.touch_tool.service.display.WindowDumpParser;
 import top.bogey.touch_tool.service.display.WindowTaskInfo;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppLog;
+import top.bogey.touch_tool.utils.app.MainScreenWatch;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
-import top.bogey.touch_tool.utils.audio.AppMuter;
 import top.bogey.touch_tool.utils.event.EventBus;
+import top.bogey.touch_tool.utils.gamepad.GamepadEvent;
 import top.bogey.touch_tool.utils.thread.BranchLimiter;
 
 public class TaskRunnable implements Runnable {
@@ -114,8 +115,6 @@ public class TaskRunnable implements Runnable {
     private DisplaySessionPool.Leased displayLeased;
     // 本次运行开始时的虚拟屏代次：一键释放后旧运行不再自动建屏，避免刚释放又建一块
     private volatile long displayEpoch;
-    // 已经做过「恢复声音」检查的目标包：同一个包只查一次 appop
-    private volatile String audibleCheckedPackage;
     // 虚拟屏上启动的 App 包名：用户在主屏打开它时暂停任务
     private volatile String displayAppPackage;
     private volatile boolean mainTakeoverPaused;
@@ -126,12 +125,11 @@ public class TaskRunnable implements Runnable {
     // 失败原因分级（D3）：运行态列表/自检汇总用，只记首个原因
     private volatile DisplayFailureReason displayFailure = DisplayFailureReason.NONE;
     private volatile String displayFailureDetail = "";
-    // 小窗接管状态（P3）：运行态角标显示「等待小窗 / 收进中 / 失败」
-    public enum SmallWindowState {
-        NONE, PENDING, MOVING, FAILED
-    }
-
-    private volatile SmallWindowState smallWindowState = SmallWindowState.NONE;
+    // 主屏接管与用户手动暂停独立，只有两种暂停都解除后才继续。
+    public enum TakeoverState { NONE, OCCUPIED, AWAY, FREEFORM, MOVING, FRAME, FAILED, BLOCKED, RESUMED }
+    private volatile TakeoverState takeoverState = TakeoverState.NONE;
+    private volatile long takeoverDue;
+    private volatile int displayAppTaskId = -1;
     // 注入通道聚合（B1）：任务结束写一行日志
     private final InjectResult.Stats injectStats = new InjectResult.Stats();
     // 建屏后的黑屏探测只排一次
@@ -149,15 +147,22 @@ public class TaskRunnable implements Runnable {
     // 触发时的事件快照：传感器这类「主线程判定、线程池执行」的触发器靠它拿到触发瞬间的值，
     // 否则 execute() 读 TaskInfoSummary 时可能已被后续事件覆盖
     private final TaskInfoSummary.SensorInfo sensorInfo;
+    // 手柄触发快照：与传感器同理，execute() 读到的是触发瞬间的按键与设备
+    private final GamepadEvent gamepadInfo;
 
     public TaskRunnable(Task task, StartAction startAction) {
         this(task, startAction, null);
     }
 
     public TaskRunnable(Task task, StartAction startAction, TaskInfoSummary.SensorInfo sensorInfo) {
+        this(task, startAction, sensorInfo, null);
+    }
+
+    public TaskRunnable(Task task, StartAction startAction, TaskInfoSummary.SensorInfo sensorInfo, GamepadEvent gamepadInfo) {
         this.task = task;
         this.startAction = startAction;
         this.sensorInfo = sensorInfo;
+        this.gamepadInfo = gamepadInfo;
         this.displayEpoch = DisplayBootstrap.epoch();
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
         String title = task.getTitle();
@@ -168,6 +173,11 @@ public class TaskRunnable implements Runnable {
     // 触发时的传感器事件快照；非传感器触发器为 null
     public TaskInfoSummary.SensorInfo getSensorInfo() {
         return sensorInfo;
+    }
+
+    // 触发时的手柄事件快照；非手柄触发器为 null
+    public GamepadEvent getGamepadInfo() {
+        return gamepadInfo;
     }
 
     // 重复执行最多的前几个动作，用于定位成环点
@@ -424,7 +434,13 @@ public class TaskRunnable implements Runnable {
     // 迁移或启动成功后再提交路由，失败时归还临时租约。
     public boolean transitionToVirtualDisplay(DisplayKeepAlivePolicy policy, IntPredicate transition) {
         TaskRunnable rootRunnable = getRoot();
-        if (rootRunnable != this) return rootRunnable.transitionToVirtualDisplay(policy, transition);
+        return rootRunnable.transitionToVirtualDisplay(policy, null, transition);
+    }
+
+    // 应用流转在临时租约里先处理声音，搬移动作则等确认离开主屏后再接管。
+    public boolean transitionToVirtualDisplay(DisplayKeepAlivePolicy policy, String launchPackage, IntPredicate transition) {
+        TaskRunnable rootRunnable = getRoot();
+        if (rootRunnable != this) return rootRunnable.transitionToVirtualDisplay(policy, launchPackage, transition);
         synchronized (displayLock) {
             if (displayEpoch != DisplayBootstrap.epoch() || isStopped() || isFinished()) return false;
             DisplaySessionPool.Leased previous = displayLeased;
@@ -432,8 +448,11 @@ public class TaskRunnable implements Runnable {
             try {
                 if (candidate != null && !candidate.session.isUsable()) return false;
                 if (candidate == null) candidate = acquireDisplayLocked(policy);
-                if (candidate == null || isStopped() || !candidate.session.isUsable()
-                        || !transition.test(candidate.getDisplayId())) return false;
+                if (candidate == null || isStopped() || !candidate.session.isUsable()) return false;
+                int targetId = candidate.getDisplayId();
+                if (launchPackage == null) {
+                    if (!transition.test(targetId)) return false;
+                } else if (!candidate.session.launch(launchPackage, () -> transition.test(targetId))) return false;
                 if (!candidate.session.isUsable() || displayEpoch != DisplayBootstrap.epoch()
                         || isStopped() || isFinished()) return false;
                 if (previous == null) attachDisplayLocked(candidate);
@@ -445,6 +464,7 @@ public class TaskRunnable implements Runnable {
                 return false;
             } finally {
                 if (previous == null && candidate != null && displayLeased != candidate) {
+                    candidate.session.endTask();
                     DisplaySessionPool.getInstance().cancel(candidate);
                 }
             }
@@ -472,7 +492,10 @@ public class TaskRunnable implements Runnable {
                     profile, resolveFlagsPreset(), policy, displayEpoch, false);
             if (leased != null) {
                 if (!isStopped() && !isFinished() && leased.session.isUsable()
-                        && displayEpoch == DisplayBootstrap.epoch()) return leased;
+                        && displayEpoch == DisplayBootstrap.epoch()) {
+                    leased.session.beginTask(leased.reused);
+                    return leased;
+                }
                 DisplaySessionPool.getInstance().cancel(leased);
                 return null;
             }
@@ -499,10 +522,10 @@ public class TaskRunnable implements Runnable {
     }
 
     // 启动与切屏串行，回退后后续动作与本次启动使用同一路由。
-    public void openAppOnCurrentDisplay(IntPredicate startOnDisplay, Runnable startOnMain) {
+    public void openAppOnCurrentDisplay(String packageName, IntPredicate startOnDisplay, Runnable startOnMain) {
         TaskRunnable rootRunnable = getRoot();
         if (rootRunnable != this) {
-            rootRunnable.openAppOnCurrentDisplay(startOnDisplay, startOnMain);
+            rootRunnable.openAppOnCurrentDisplay(packageName, startOnDisplay, startOnMain);
             return;
         }
         synchronized (displayLock) {
@@ -512,7 +535,7 @@ public class TaskRunnable implements Runnable {
                 startOnMain.run();
                 return;
             }
-            if (startOnDisplay.test(targetDisplay) || isStopped()) return;
+            if (displayLeased.session.launch(packageName, () -> startOnDisplay.test(targetDisplay)) || isStopped()) return;
             if (displayEpoch != DisplayBootstrap.epoch() || !displayLeased.session.isUsable()) {
                 throw stopForDisplayLoss("启动应用期间虚拟屏已失效");
             }
@@ -522,10 +545,18 @@ public class TaskRunnable implements Runnable {
         }
     }
 
-    // 通过应用包名确认启动落点；没有可解析包名的隐式 Intent 沿用启动命令的结果。
-    public boolean confirmDisplayedApp(IDisplayService service, int targetDisplay, String packageName) {
-        return packageName == null || packageName.isEmpty()
-                || waitTopTaskId(service, targetDisplay, packageName, 1500) > 0;
+    // 以启动确认时的系统任务号为准，避免再次按包名查找时选中另一个同包实例。
+    public int confirmedTaskId(IDisplayService service, int targetDisplay, String packageName) {
+        return waitTopTaskId(service, targetDisplay, packageName, 1500);
+    }
+
+    // 无包名的隐式 Intent 沿用启动结果，不接管无法确认的应用。
+    public boolean confirmAndTrackApp(IDisplayService service, int targetDisplay, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return true;
+        int taskId = confirmedTaskId(service, targetDisplay, packageName);
+        if (taskId <= 0) return false;
+        trackDisplayApp(packageName, taskId);
+        return true;
     }
 
     // 打开应用时主屏正占用目标应用，停止本次运行以保留用户正在操作的窗口。
@@ -598,6 +629,8 @@ public class TaskRunnable implements Runnable {
         }
         boolean ok = false;
         try {
+            DisplaySession session = getDisplaySession();
+            if (session != null) session.noteActivity();
             ok = service.injectKey(current, keyCode);
         } catch (Throwable e) {
             AppLog.e("虚拟屏", "注入失败", e);
@@ -616,6 +649,8 @@ public class TaskRunnable implements Runnable {
     public boolean playDisplayGesture(int target, List<PinTouchPath.PathPart> parts, float speed) {
         IDisplayService service = DisplayCapability.displayService();
         long startedAt = SystemClock.uptimeMillis();
+        DisplaySession session = getDisplaySession();
+        if (session != null) session.noteActivity();
         Rect bounds = DisplayUtil.getScreenArea(MainApplication.getInstance(), target);
         boolean ok = DisplayGesture.play(service, target, bounds, parts, speed,
                 () -> isCurrentInterrupt() || getDisplayId() != target);
@@ -649,18 +684,12 @@ public class TaskRunnable implements Runnable {
         return session;
     }
 
-    // 预览悬浮窗的帧监听：回调在收帧线程，画面由调用方直接绘制；会话重建后旧监听随旧会话释放，
-    // 调用方在状态检查里重新挂一次即可（DisplaySession 内部去重）。
-    public void addFrameListener(DisplaySession.FrameListener listener) {
+    // 返回实际挂载的会话，归还租约后预览仍能从旧会话解绑。
+    public DisplaySession addFrameListener(DisplaySession.FrameListener listener) {
         DisplaySession session = getDisplaySession();
         if (session != null) session.addFrameListener(listener);
+        return session;
     }
-
-    public void removeFrameListener(DisplaySession.FrameListener listener) {
-        DisplaySession session = getDisplaySession();
-        if (session != null) session.removeFrameListener(listener);
-    }
-
 
     // IME 策略结果（B2）：-1 表示当前系统已移除该隐藏接口，输入法可能弹在主屏
     private final AtomicBoolean imeFallbackLogged = new AtomicBoolean(false);
@@ -735,11 +764,14 @@ public class TaskRunnable implements Runnable {
         stopActivityKeepAlive();
         DisplaySessionPool.Leased leased = displayLeased;
         displayLeased = null;
+        MainScreenWatch.detach(this);
+        displayAppTaskId = -1;
         boolean retain = retainDisplayOnRelease;
         retainDisplayOnRelease = false;
         int releasedId = displayId;
         displayId = Display.DEFAULT_DISPLAY;
         if (leased == null) return;
+        leased.session.endTask();
         try {
             // 应用流转可以显式请求保留，普通任务按有效的生命周期收尾。
             if (retain && leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY) {
@@ -776,12 +808,17 @@ public class TaskRunnable implements Runnable {
         displayFailureDetail = "";
     }
 
-    public SmallWindowState getSmallWindowState() {
-        return smallWindowState;
+    public TakeoverState getTakeoverState() {
+        return takeoverState;
     }
 
-    public void setSmallWindowState(SmallWindowState state) {
-        smallWindowState = state == null ? SmallWindowState.NONE : state;
+    public int getTakeoverSeconds() {
+        return (int) Math.max(0, (takeoverDue - SystemClock.uptimeMillis() + 999) / 1000);
+    }
+
+    public void setTakeoverState(TakeoverState state, long due) {
+        takeoverDue = due;
+        takeoverState = state;
     }
 
     public DisplayFailureReason getDisplayFailure() {
@@ -1165,7 +1202,7 @@ public class TaskRunnable implements Runnable {
                 }
                 if (!transitionToVirtualDisplay(resolveKeepAlivePolicy(),
                         candidateId -> moveAndConfirm(service, taskId, candidateId))) return false;
-                displayAppPackage = target;
+                trackDisplayApp(target, taskId);
                 addLog("已把 " + target + " 从主屏挪到虚拟屏");
                 return true;
             } catch (Throwable e) {
@@ -1184,24 +1221,33 @@ public class TaskRunnable implements Runnable {
         }
     }
 
-    // 记录虚拟屏上启动的 App 并保证它有声音：虚拟屏不再把目标应用静音，
-    // 这里只把历史遗留的 PLAY_AUDIO=ignore 修回默认值（同一个包只查一次）。
-    public void trackDisplayApp(String packageName) {
+    // 只在租约生效后绑定本次确认过的系统任务。
+    public void trackDisplayApp(String packageName, int taskId) {
         TaskRunnable rootRunnable = getRoot();
         if (rootRunnable != this) {
-            rootRunnable.trackDisplayApp(packageName);
+            rootRunnable.trackDisplayApp(packageName, taskId);
             return;
         }
-        if (packageName == null || packageName.isEmpty()) return;
         displayAppPackage = packageName;
-        if (packageName.equals(audibleCheckedPackage)) return;
-        String previous = audibleCheckedPackage;
-        audibleCheckedPackage = packageName;
-        try {
-            AppMuter.ensureAudible(packageName);
-        } catch (Throwable e) {
-            audibleCheckedPackage = previous;
-            AppLog.e("虚拟屏", "恢复应用声音失败：" + packageName, e);
+        displayAppTaskId = taskId;
+        if (displayId > 0) {
+            DisplaySession.onAppWindow(displayId, packageName);
+            MainScreenWatch.attach(this, packageName, taskId, displayId);
+        }
+    }
+
+    public boolean ownsDisplayTask(String name, int taskId, int screen) {
+        return !isFinished() && !isStopped() && screen > 0 && displayId == screen
+                && taskId == displayAppTaskId && name.equals(displayAppPackage)
+                && displayEpoch == DisplayBootstrap.epoch();
+    }
+
+    // 已在接管器中读取最新任务栈，此处仅允许原会话提交该任务的搬移。
+    public boolean reclaimDisplayTask(IDisplayService service, String name, int taskId, int screen) {
+        synchronized (displayLock) {
+            DisplaySession session = getDisplaySessionLocked();
+            return session != null && session.isUsable() && mainTakeoverPaused && taskId > 0
+                    && ownsDisplayTask(name, taskId, screen) && service.moveTaskToDisplay(taskId, screen);
         }
     }
 
@@ -1224,7 +1270,13 @@ public class TaskRunnable implements Runnable {
     }
 
     public void setMainTakeoverPaused(boolean paused) {
-        mainTakeoverPaused = paused;
+        synchronized (this) {
+            if (mainTakeoverPaused == paused || (paused && interrupt)) return;
+            mainTakeoverPaused = paused;
+            notifyAll();
+            if (forcePaused) return;
+        }
+        notifyPauseChanged(paused);
     }
 
     // 显示路由 --------------------------------------------------------------------- end
@@ -1327,7 +1379,8 @@ public class TaskRunnable implements Runnable {
         boolean wasPaused;
         synchronized (this) {
             interrupt = true;
-            wasPaused = forcePaused || pauseTime >= 0;
+            wasPaused = forcePaused || mainTakeoverPaused || pauseTime >= 0;
+            mainTakeoverPaused = false;
             forcePaused = false;
             pauseTime = -1;
             notifyAll();
@@ -1380,9 +1433,9 @@ public class TaskRunnable implements Runnable {
     }
 
     private synchronized void checkStatus() {
-        while ((pauseTime >= 0 || forcePaused) && !interrupt) {
+        while ((pauseTime >= 0 || isForcePaused()) && !interrupt) {
             try {
-                if (forcePaused) {
+                if (isForcePaused()) {
                     wait();
                 } else {
                     long currentPauseTime = pauseTime;
@@ -1444,7 +1497,7 @@ public class TaskRunnable implements Runnable {
             // 等锁的线程可能已通过 while 判断进入 wait，这里补一次唤醒
             notifyAll();
         }
-        notifyPauseChanged(true);
+        if (!mainTakeoverPaused) notifyPauseChanged(true);
     }
 
     // 其他线程告诉当前任务要继续了
@@ -1454,7 +1507,7 @@ public class TaskRunnable implements Runnable {
             forcePaused = false;
             notifyAll();
         }
-        notifyPauseChanged(false);
+        if (!mainTakeoverPaused) notifyPauseChanged(false);
     }
 
     // 通知监听方暂停状态变化：放在锁外回调，避免监听方再操作别的运行时互相等锁
@@ -1493,7 +1546,7 @@ public class TaskRunnable implements Runnable {
     }
 
     public boolean isForcePaused() {
-        return forcePaused;
+        return forcePaused || mainTakeoverPaused;
     }
 
     public boolean isFinished() {

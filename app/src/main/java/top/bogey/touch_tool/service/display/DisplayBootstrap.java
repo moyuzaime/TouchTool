@@ -64,7 +64,9 @@ public final class DisplayBootstrap {
         if (service == null) return;
         ThreadUtil.execute(() -> {
             ensureClean(service);
+            top.bogey.touch_tool.utils.audio.AppMuter.recover();
             TaskStackBridge.start(service);
+            AppTakeoverController.changed();
         });
     }
 
@@ -99,8 +101,18 @@ public final class DisplayBootstrap {
      * 最后枚举系统真实屏给 UI 一个可校验的结果。
      */
     public static ReleaseResult releaseAll(IDisplayService service) {
-        synchronized (LIFECYCLE_LOCK) {
-            return releaseAllLocked(service);
+        synchronized (AppTakeoverController.class) {
+            boolean managed = AppTakeoverController.hasScreen();
+            if (!AppTakeoverController.beforeRelease(service)) {
+                return new ReleaseResult(-2, countTouchToolDisplays(), service != null);
+            }
+            synchronized (LIFECYCLE_LOCK) {
+                ReleaseResult result = releaseAllLocked(service);
+                if (managed && result.released >= 0) {
+                    return new ReleaseResult(result.released + 1, result.remaining, result.channelAvailable);
+                }
+                return result;
+            }
         }
     }
 

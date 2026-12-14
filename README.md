@@ -35,6 +35,7 @@ TouchTool 是一款 Android 自动化点击工具，通过无障碍服务实现�
 | [卡片代码.md](卡片代码.md) | 任务代码/卡片代码的字段含义、校验规则与常用操作 |
 | [构建环境.md](构建环境.md) | 本机构建环境、SDK/JDK 与常见构建问题 |
 | [docs/卡片使用说明.md](docs/卡片使用说明.md) | 全部动作卡片的用途、针脚与示例（文档站页面由它生成） |
+| [docs/针脚类型说明.md](docs/针脚类型说明.md) | 蓝图针脚的类型、连线规则、使用示例与新增类型时的文档同步约定 |
 | [docs/UI组件说明.md](docs/UI组件说明.md) | 界面组件、弹窗与截图标注规范 |
 | [docs/虚拟屏使用说明.md](docs/虚拟屏使用说明.md) | 虚拟屏运行条件、设置项、建屏参数、动作卡与排障 |
 | [docs/Material3-Expressive-改造方案.md](docs/Material3-Expressive-改造方案.md) | Material 3 Expressive 改造方案（部分落地，剩余项见文末「实施进展」） |

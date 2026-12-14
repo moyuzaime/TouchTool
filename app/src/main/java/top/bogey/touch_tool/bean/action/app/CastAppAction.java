@@ -13,7 +13,6 @@ import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplayFailureReason;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.IDisplayService;
-import top.bogey.touch_tool.utils.audio.AppMuter;
 
 // 「应用流转」入口（F1）：把某个 App 投到虚拟屏并保持运行（屏按「保留到空闲」策略留池），
 // 任务结束不必带着 App 一起消失；可随时在设置页「释放所有虚拟屏」一键收回。
@@ -48,11 +47,12 @@ public class CastAppAction extends ExecuteAction {
             return;
         }
         // 启动并确认落点后才切换运行屏，失败由运行器归还临时屏。
-        boolean started = runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), displayId -> {
-            AppMuter.ensureAudible(packageName);
+        int[] confirmedId = {-1};
+        boolean started = runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), packageName, displayId -> {
             int code = service.startApp(displayId, packageName);
-            if (code == IDisplayService.START_OK && runnable.confirmDisplayedApp(service, displayId, packageName)) {
-                return true;
+            if (code == IDisplayService.START_OK) {
+                confirmedId[0] = runnable.confirmedTaskId(service, displayId, packageName);
+                if (confirmedId[0] > 0) return true;
             }
             runnable.recordDisplayFailure(code == IDisplayService.START_OK ? DisplayFailureReason.CREATE_FAILED
                     : DisplayFailureReason.fromStartCode(code), packageName);
@@ -63,7 +63,7 @@ public class CastAppAction extends ExecuteAction {
             executeNext(runnable, elsePin);
             return;
         }
-        runnable.trackDisplayApp(packageName);
+        runnable.trackDisplayApp(packageName, confirmedId[0]);
         runnable.applyDisplayRotation(packageName, null);
         runnable.probeRenderState(packageName);
         runnable.addLog("已把 " + packageName + " 投到虚拟屏 displayId=" + runnable.getDisplayId()

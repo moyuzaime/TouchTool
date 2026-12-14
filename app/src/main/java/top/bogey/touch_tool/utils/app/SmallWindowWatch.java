@@ -17,7 +17,7 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
 // 小窗检测（P1/P2）：主屏窗口变化时查询特权侧“顶部可见任务的窗口模式”，
-// 只在 freeform 的进入/离开边沿通知；存在触发卡任务或开启自动接管时用 1 秒轮询兜底。
+// 只负责小窗触发卡。自动接管单独按系统任务 ID 查询，避免遗漏非焦点窗口。
 public final class SmallWindowWatch {
     private static final String TAG = "虚拟屏";
     private static final long COALESCE_MS = 300;
@@ -123,16 +123,12 @@ public final class SmallWindowWatch {
                 return;
             }
             if (event == SmallWindowTracker.Event.ENTER) {
-                // 切换小窗应用时先清掉上一个包还没执行的搬移
-                MainScreenWatch.onSmallWindowExit();
                 String packageName = TRACKER.getCurrentPackage();
                 AppLog.d(TAG, "检测到小窗 freeform：" + packageName);
                 TaskInfoSummary.getInstance().onFreeformEnter(packageName,
                         info == null ? null : info.activityName);
-                MainScreenWatch.onSmallWindow(packageName);
             } else if (event == SmallWindowTracker.Event.EXIT) {
                 TaskInfoSummary.getInstance().onFreeformExit();
-                MainScreenWatch.onSmallWindowExit();
             }
         } catch (Throwable e) {
             AppLog.e(TAG, "处理小窗状态失败", e);
@@ -141,8 +137,7 @@ public final class SmallWindowWatch {
 
     // 是否需要盯着窗口：有触发卡任务，或功能层开关打开且有暂停中的任务
     private static boolean needsWatch() {
-        if (hasTriggerTasks()) return true;
-        return MainScreenWatch.hasPendingSmallWindowTakeover();
+        return hasTriggerTasks();
     }
 
     private static boolean hasTriggerTasks() {

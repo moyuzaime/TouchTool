@@ -111,20 +111,32 @@
                 app:description="@string/display_pool_empty"
                 app:descriptionAccent="true"
                 app:icon="@drawable/icon_mobile"
-                app:rowCorner="middle"
+                app:rowCorner="bottom"
                 app:title="@string/display_pool_status" />
 
-            <!-- D1：主屏占用超时与自动挪回 -->
-            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
-                android:id="@+id/displayTakeoverTimeout"
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="?attr/defaultPadding" />
+
+            <!-- 智能接管 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="?attr/defaultOffset"
-                android:layout_marginTop="?attr/defaultOffset"
-                app:description="@string/display_main_takeover_timeout_desc"
-                app:icon="@drawable/icon_mobile"
-                app:rowCorner="middle"
-                app:title="@string/display_main_takeover_timeout" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Space
+                    android:layout_width="?attr/minTouchTargetSize"
+                    android:layout_height="wrap_content" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="?attr/defaultPadding"
+                    android:layout_weight="1"
+                    android:text="@string/display_group_takeover"
+                    style="@style/Theme.TouchTool.SectionHeader" />
+            </LinearLayout>
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                 android:id="@+id/displayAutoMoveBackSwitch"
@@ -134,10 +146,22 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_auto_move_back_desc"
                 app:icon="@drawable/icon_undo"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/display_auto_move_back" />
 
-            <!-- D1 扩展：主屏小窗（freeform）自动收进虚拟屏 -->
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                android:id="@+id/displayAutoMoveDelay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="?attr/defaultOffset"
+                android:layout_marginTop="?attr/defaultOffset"
+                app:description="@string/display_auto_move_delay_desc"
+                android:visibility="gone"
+                android:layout_marginStart="16dp"
+                app:icon="@drawable/icon_timer"
+                app:rowCorner="middle"
+                app:title="@string/display_auto_move_delay" />
+
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                 android:id="@+id/displaySmallWindowTakeoverSwitch"
                 android:layout_width="match_parent"
@@ -156,9 +180,22 @@
                 android:layout_marginBottom="?attr/defaultOffset"
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_small_window_delay_desc"
+                android:visibility="gone"
+                android:layout_marginStart="16dp"
                 app:icon="@drawable/icon_timer"
-                app:rowCorner="bottom"
+                app:rowCorner="middle"
                 app:title="@string/display_small_window_delay" />
+
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
+                android:id="@+id/displayTakeoverTimeout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="?attr/defaultOffset"
+                android:layout_marginTop="?attr/defaultOffset"
+                app:description="@string/display_main_takeover_timeout_desc"
+                app:icon="@drawable/icon_mobile"
+                app:rowCorner="bottom"
+                app:title="@string/display_main_takeover_timeout" />
 
             <Space
                 android:layout_width="match_parent"

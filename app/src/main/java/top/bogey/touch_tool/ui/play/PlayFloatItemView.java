@@ -55,7 +55,7 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
         public void run() {
             updateDisplayBadge();
             if (runnable != null && playState != PLAY_STATE_STOPPED) {
-                badgeHandler.postDelayed(this, 1000);
+                badgeHandler.postDelayed(this, runnable.isMainTakeoverPaused() ? 200 : 1000);
             }
         }
     };
@@ -168,15 +168,18 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
         }
         String text = null;
         if (current.isMainTakeoverPaused()) {
-            TaskRunnable.SmallWindowState smallWindow = current.getSmallWindowState();
-            if (smallWindow == TaskRunnable.SmallWindowState.MOVING) {
-                text = getContext().getString(R.string.display_small_window_moving_badge);
-            } else if (smallWindow == TaskRunnable.SmallWindowState.PENDING) {
-                text = getContext().getString(R.string.display_small_window_pending_badge);
-            } else {
-                text = getContext().getString(R.string.display_main_takeover_badge)
+            text = switch (current.getTakeoverState()) {
+                case AWAY -> getContext().getString(R.string.display_away_pending_badge, current.getTakeoverSeconds());
+                case FREEFORM -> getContext().getString(R.string.display_small_window_pending_badge, current.getTakeoverSeconds());
+                case MOVING -> getContext().getString(R.string.display_small_window_moving_badge);
+                case FRAME -> getContext().getString(R.string.display_takeover_frame);
+                case FAILED -> getContext().getString(R.string.display_takeover_failed);
+                case BLOCKED -> getContext().getString(R.string.display_takeover_blocked);
+                default -> getContext().getString(R.string.display_main_takeover_badge)
                         + "·" + getContext().getString(R.string.display_continue);
-            }
+            };
+        } else if (current.getTakeoverState() == TaskRunnable.TakeoverState.RESUMED) {
+            text = getContext().getString(R.string.display_takeover_resumed);
         } else {
             DisplayFailureReason failure = current.getDisplayFailure();
             int displayId = current.getDisplayId();
@@ -196,8 +199,7 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
             TaskRunnable target = runnable;
             if (target == null) return;
             if (target.isMainTakeoverPaused()) {
-                MainScreenWatch.resume(target);
-                binding.title.setText(getTitle(task, startAction));
+                if (MainScreenWatch.resume(target)) updateDisplayBadge();
             } else if (target.getDisplayId() != android.view.Display.DEFAULT_DISPLAY) {
                 DisplayPreviewFloatView.show(target);
             }

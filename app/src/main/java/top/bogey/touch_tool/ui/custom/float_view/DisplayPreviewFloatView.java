@@ -5,10 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
-import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Display;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.Surface;
@@ -39,7 +37,9 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     private static volatile DisplayPreviewFloatView current;
 
     private final TaskRunnable runnable;
+    private DisplaySession boundSession;
     private final DisplayPreviewChrome chrome;
+    private final int minHeaderWidth;
     private final int viewportColor;
     private final TextureView textureView;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -94,6 +94,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         chrome.setHeader(getContext().getText(R.string.display_preview_compact_title),
                 getContext().getString(clickThrough ? R.string.display_preview_passthrough : R.string.display_preview_screen,
                         runnable.getDisplayId()), R.drawable.icon_visibility);
+        minHeaderWidth = chrome.compactHeaderWidth();
         textureView = chrome.binding.displayTexture;
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
@@ -106,6 +107,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             @Override
             public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surfaceTexture, int width, int height) {
                 surfaceTexture.setDefaultBufferSize(width, height);
+                // 静止画面也要按新窗口尺寸重绘一次。
+                hasDrawnFrame = false;
             }
 
             @Override
@@ -162,28 +165,40 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         lastWindowWidth = size[0];
         lastWindowHeight = size[1];
         // 场景变化时由帧回调驱动画面更新。
-        runnable.addFrameListener(frameListener);
+        bindPreview();
         handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
-    // 窗口尺寸：跟随虚拟屏方向（横屏时预览窗横过来）
-    private int[] windowSize() {
-        int rotation = displayRotation();
-        boolean landscape = rotation == 1 || rotation == 3;
-        int width = (int) DisplayUtil.dp2px(getContext(), landscape ? 204 : 134);
-        int height = (int) DisplayUtil.dp2px(getContext(), landscape ? 110 : 235);
-        return chrome.windowSize(width, height);
+    // 留池后旧屏仍然可用，必须解绑原监听才能正确回到后台采集。
+    private void bindPreview() {
+        DisplaySession session = runnable.addFrameListener(frameListener);
+        if (session == boundSession) return;
+        if (boundSession != null) boundSession.removeFrameListener(frameListener);
+        boundSession = session;
     }
 
-    // 虚拟屏当前显示旋转（0/1/2/3），取不到按 0
-    private int displayRotation() {
-        try {
-            DisplayManager manager = (DisplayManager) getContext().getSystemService(Context.DISPLAY_SERVICE);
-            Display display = manager == null ? null : manager.getDisplay(runnable.getDisplayId());
-            return display == null ? 0 : display.getRotation();
-        } catch (Throwable ignored) {
-            return 0;
+    // 逻辑尺寸已包含旋转。用原有预览范围等比容纳画面，去掉画面以外的空间。
+    private int[] windowSize() {
+        Rect screen = DisplayUtil.getScreenArea(getContext(), runnable.getDisplayId());
+        if (screen.isEmpty() && lastWindowWidth > 0) {
+            return new int[]{lastWindowWidth, lastWindowHeight};
         }
+        boolean landscape = screen.width() > screen.height();
+        int width = Math.round(DisplayUtil.dp2px(getContext(), landscape ? 204 : 134));
+        int height = Math.round(DisplayUtil.dp2px(getContext(), landscape ? 110 : 235));
+        if (!screen.isEmpty()) {
+            float fit = Math.min((float) width / screen.width(), (float) height / screen.height());
+            // 窄屏适当增加高度以容纳完整标题，极端比例下限制窗口高度并居中显示。
+            int minWidth = Math.min(width, minHeaderWidth);
+            width = Math.round(screen.width() * fit);
+            height = Math.round(screen.height() * fit);
+            if (width < minWidth) {
+                width = minWidth;
+                height = Math.min(Math.round(DisplayUtil.dp2px(getContext(), 260)),
+                        Math.round(screen.height() * (float) width / screen.width()));
+            }
+        }
+        return chrome.windowSize(width, height);
     }
 
     // 状态检查：任务结束就关窗；会话重建后旧监听随旧会话释放，这里重新挂一次（DisplaySession 去重）
@@ -211,7 +226,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
                 frame.bitmap().recycle();
             }
         }
-        runnable.addFrameListener(frameListener);
+        bindPreview();
         handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
@@ -242,7 +257,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             int rotation = info.rotation();
             canvas.drawColor(viewportColor);
             if (rotation == 0) {
-                // 完整显示：取 min 缩放比，比例不一致时居中留黑边（与旧 ImageView CENTER_INSIDE 一致）
+                // 窗口切换尺寸期间仍完整显示画面。
                 float ratio = Math.min(viewWidth / (float) frameWidth, viewHeight / (float) frameHeight);
                 int width = Math.round(frameWidth * ratio);
                 int height = Math.round(frameHeight * ratio);
@@ -350,7 +365,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         if (dismissed) return;
         dismissed = true;
         handler.removeCallbacksAndMessages(null);
-        runnable.removeFrameListener(frameListener);
+        if (boundSession != null) boundSession.removeFrameListener(frameListener);
+        boundSession = null;
         try {
             FloatWindow.dismiss(DisplayPreviewFloatView.class.getName());
         } catch (Throwable ignored) {

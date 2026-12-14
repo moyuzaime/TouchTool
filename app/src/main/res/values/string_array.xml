@@ -269,6 +269,11 @@
     </string-array>
 
     <!-- 运行中切屏目标（D2）：0 主屏 / 1 虚拟屏 -->
+    <string-array name="home_takeover_mode">
+        <item>托管到虚拟屏</item>
+        <item>召回主屏</item>
+    </string-array>
+
     <string-array name="display_move_target">
         <item>主屏</item>
         <item>虚拟屏</item>
@@ -799,5 +804,45 @@
         <item>自动（优先只熄屏）</item>
         <item>只熄屏（需 root）</item>
         <item>强制锁屏</item>
+    </string-array>
+
+    <!-- 手柄触发方式：顺序与 GamepadEvent.Kind 一致（按下/松开/长按） -->
+    <string-array name="gamepad_trigger_type">
+        <item>按下</item>
+        <item>松开</item>
+        <item>长按</item>
+    </string-array>
+
+    <!-- 手柄设备范围：0=任意手柄 1=指定手柄 -->
+    <string-array name="gamepad_device_mode">
+        <item>任意手柄</item>
+        <item>指定手柄</item>
+    </string-array>
+    <string-array name="gamepad_send_mode">
+        <item>点按</item>
+        <item>摇杆</item>
+    </string-array>
+    <string-array name="gamepad_send_channel">
+        <item>自动</item>
+        <item>虚拟手柄设备</item>
+        <item>事件注入</item>
+    </string-array>
+    <string-array name="gamepad_send_button">
+        <item>@string/gamepad_send_button_south</item>
+        <item>@string/gamepad_send_button_east</item>
+        <item>@string/gamepad_send_button_west</item>
+        <item>@string/gamepad_send_button_north</item>
+        <item>@string/gamepad_send_button_dpad_up</item>
+        <item>@string/gamepad_send_button_dpad_down</item>
+        <item>@string/gamepad_send_button_dpad_left</item>
+        <item>@string/gamepad_send_button_dpad_right</item>
+        <item>@string/gamepad_send_button_l1</item>
+        <item>@string/gamepad_send_button_r1</item>
+        <item>@string/gamepad_send_button_l2</item>
+        <item>@string/gamepad_send_button_r2</item>
+        <item>@string/gamepad_send_button_l3</item>
+        <item>@string/gamepad_send_button_r3</item>
+        <item>@string/gamepad_send_button_start</item>
+        <item>@string/gamepad_send_button_select</item>
     </string-array>
 </resources>

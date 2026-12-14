@@ -193,7 +193,7 @@ public final class SettingInputDialog {
         TextView error = new TextView(context);
         error.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         error.setTypeface(Typeface.DEFAULT);
-        error.setTextColor(errorColor(context));
+        error.setTextColor(DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorError));
         error.setVisibility(View.GONE);
         error.setPadding((int) DisplayUtil.dp2px(context, ERROR_GAP_DP), 0, 0, 0);
         root.addView(error);
@@ -224,14 +224,6 @@ public final class SettingInputDialog {
     private static void hideError(Field field) {
         field.error.setVisibility(View.GONE);
         field.error.setText(null);
-    }
-
-    private static int errorColor(Context context) {
-        TypedValue value = new TypedValue();
-        if (context.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorError, value, true)) {
-            return value.data;
-        }
-        return 0xFFB3261E;
     }
 
     private static View withTopMargin(View view, int margin) {

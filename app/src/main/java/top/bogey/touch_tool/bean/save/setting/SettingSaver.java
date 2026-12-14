@@ -97,6 +97,7 @@ public class SettingSaver {
     public final static SettingSave<Integer> TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT = new SettingSave<>(SettingKeys.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT);
     /// 切走后自动挪回虚拟屏（D1）
     public final static SettingSave<Boolean> TASK_DISPLAY_AUTO_MOVE_BACK = new SettingSave<>(SettingKeys.TASK_DISPLAY_AUTO_MOVE_BACK);
+    public final static SettingSave<Integer> TASK_DISPLAY_AUTO_MOVE_DELAY = new SettingSave<>(SettingKeys.TASK_DISPLAY_AUTO_MOVE_DELAY);
     /// 小窗出现时自动收进虚拟屏（D1 扩展）
     public final static SettingSave<Boolean> TASK_DISPLAY_SMALL_WINDOW_TAKEOVER = new SettingSave<>(SettingKeys.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER);
     /// 小窗收进前等待秒数（0 = 立即）
@@ -191,11 +192,12 @@ public class SettingSaver {
 
     public void init(Activity activity) {
         APP_HIDE_ACTIVITY_BACKGROUND.handle(activity);
-        NIGHT_MODE.handle();
         APP_KEEP_ALIVE_SERVICE.handle(activity);
     }
 
     public void init(Application application) {
+        // 首个 Activity 与后台窗口创建前就恢复应用的昼夜设置。
+        NIGHT_MODE.handle();
         DYNAMIC_COLOR.handle(application);
     }
 }

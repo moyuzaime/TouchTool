@@ -57,7 +57,7 @@ public final class DisplayRecorder {
             directory = new File(base, runId.replaceAll("[^0-9A-Za-z_-]", "_") + "_" + time);
             if (!directory.mkdirs()) throw new IOException("创建录制目录失败：" + directory);
             running = true;
-            session.addFrameListener(frameListener);
+            session.addRecordingListener(frameListener);
             Thread thread = new Thread(this::loop, "display-recorder");
             thread.setDaemon(true);
             thread.start();

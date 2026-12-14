@@ -109,66 +109,56 @@ struct MatchCandidate {
     float scale;
 };
 
-// 单次模板匹配
-// srcBgr/tmplBgr 为 3 声道 BGR；tmplMask 为空表示模板完全不透明
-// downsample: 整体降采样倍数（兼容旧「两倍/四倍」语义）；scale: 模板缩放比例（多尺度搜索）
-// scoreThreshold <= 0 时只取最佳点，否则收集所有达到阈值的点
-static bool matchOnce(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplMask,
-                      int downsample, double scale, bool canny, double scoreThreshold,
-                      vector<MatchCandidate> &out) {
-    if (srcBgr.empty() || tmplBgr.empty()) return false;
-    if (downsample < 1) downsample = 1;
-    if (scale <= 0) return false;
+// 按 OpenCV 4.11 相关运算的 DFT 行块对齐分界，保留整块尾段，避免分段改变浮点舍入。
+static void matchCorrelation(const Mat &src, const Mat &tmpl, Mat &result) {
+    int rows = src.rows - tmpl.rows + 1;
+    int cols = src.cols - tmpl.cols + 1;
+    int block = getOptimalDFTSize(max(256, cvRound(tmpl.rows * 4.5) + tmpl.rows - 1)) - tmpl.rows + 1;
+    int blocks = rows / block;
+    int bands = min({4, getNumThreads(), blocks});
+    if (bands < 2 || (int64_t) rows * cols < 256 * 1024) {
+        matchTemplate(src, tmpl, result, TM_CCOEFF_NORMED);
+        return;
+    }
 
-    Mat src = srcBgr;
-    Mat tmpl = tmplBgr;
-    Mat mask = tmplMask;
-
-    // 整体降采样：图和模板一起缩，坐标最后再乘回去
-    if (downsample > 1) {
-        double factor = 1.0 / downsample;
-        resize(src, src, Size(), factor, factor, INTER_AREA);
-        resize(tmpl, tmpl, Size(), factor, factor, INTER_AREA);
-        if (!mask.empty()) {
-            resize(mask, mask, tmpl.size(), 0, 0, INTER_NEAREST);
-            cv::threshold(mask, mask, 127, 255, THRESH_BINARY);
+    // 各段读取相邻的模板高度余量，输出行互不交叠，仍按全图行序取峰值和去重。
+    result.create(rows, cols, CV_32F);
+    parallel_for_(Range(0, bands), [&](const Range &range) {
+        for (int i = range.start; i < range.end; ++i) {
+            int first = (blocks * i / bands) * block;
+            int end = i + 1 == bands ? rows : (blocks * (i + 1) / bands) * block;
+            Mat part = result.rowRange(first, end);
+            matchTemplate(src.rowRange(first, end + tmpl.rows - 1), tmpl, part, TM_CCOEFF_NORMED);
         }
-    }
+    });
+}
 
-    // 模板缩放：只缩模板，目标图保持原分辨率，结果坐标即原图坐标
-    if (fabs(scale - 1.0) > 1e-3) {
-        Mat scaled;
-        resize(tmpl, scaled, Size(), scale, scale, scale < 1.0 ? INTER_AREA : INTER_LINEAR);
-        tmpl = scaled;
-        if (!mask.empty()) {
-            resize(mask, mask, tmpl.size(), 0, 0, INTER_NEAREST);
-            cv::threshold(mask, mask, 127, 255, THRESH_BINARY);
-        }
-    }
+// 透明和纯色模板继续使用平方差，只有普通相关匹配分段。
+static void matchScores(const Mat &src, const Mat &tmpl, const Mat &mask, bool sqDiff, Mat &result) {
+    if (!mask.empty()) matchTemplate(src, tmpl, result, TM_SQDIFF, mask);
+    else if (sqDiff) matchTemplate(src, tmpl, result, TM_SQDIFF);
+    else matchCorrelation(src, tmpl, result);
+}
 
-    if (tmpl.cols < MIN_TEMPLATE_SIDE || tmpl.rows < MIN_TEMPLATE_SIDE) return false;
-    if (tmpl.cols > src.cols || tmpl.rows > src.rows) return false;
+// 同一源图只提取一次边缘，模板则按各自的实际尺寸提取。
+static Mat edgesOf(const Mat &bgr, int low) {
+    Mat gray, edges;
+    cvtColor(bgr, gray, COLOR_BGR2GRAY);
+    Canny(gray, edges, low, low * 3);
+    return edges;
+}
 
-    Mat srcWork = src;
-    Mat tmplWork = tmpl;
-
-    if (canny) {
-        Mat srcGray, tmplGray;
-        cvtColor(src, srcGray, COLOR_BGR2GRAY);
-        cvtColor(tmpl, tmplGray, COLOR_BGR2GRAY);
-        Canny(srcGray, srcWork, 50, 150);
-        Canny(tmplGray, tmplWork, 50, 150);
-        // 边缘模板没有透明度概念
-        mask.release();
-    }
+// 匹配前已按模式处理好两张图。阈值为零时只取最佳点。
+static bool matchOnce(const Mat &srcWork, const Mat &tmplWork, const Mat &mask,
+                      int downsample, double scale, double scoreThreshold,
+                      vector<MatchCandidate> &out, int peakLimit = 100) {
+    if (tmplWork.cols < MIN_TEMPLATE_SIDE || tmplWork.rows < MIN_TEMPLATE_SIDE ||
+        tmplWork.cols > srcWork.cols || tmplWork.rows > srcWork.rows) return false;
 
     // 透明掩码只被 TM_SQDIFF / TM_CCORR_NORMED 支持；纯色模板走平方差
     bool useSqDiff = !mask.empty() || is_flat_template(tmplWork);
-    int method = useSqDiff ? TM_SQDIFF : TM_CCOEFF_NORMED;
-
     Mat result;
-    if (!mask.empty()) matchTemplate(srcWork, tmplWork, result, method, mask);
-    else matchTemplate(srcWork, tmplWork, result, method);
+    matchScores(srcWork, tmplWork, mask, useSqDiff, result);
     if (result.empty()) return false;
 
     int channels = srcWork.channels();
@@ -199,7 +189,31 @@ static bool matchOnce(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplMask
         const float *row = result.ptr<float>(y);
         for (int x = 0; x < result.cols; ++x) {
             double score = useSqDiff ? sqdiff_to_similarity(row[x], samples) : row[x];
-            if (score >= scoreThreshold) out.push_back({toRect(x, y), (float) score, (float) scale});
+            if (score < scoreThreshold) continue;
+            out.push_back({toRect(x, y), (float) score, (float) scale});
+            if (out.size() < 32768) continue;
+
+            // 大片同色区域可能产生数百万个候选。改从分数图取峰，按同尺寸重叠率 > 60% 原地抑制。
+            out.clear();
+            for (int i = 0; i < peakLimit; ++i) {
+                double minScore, maxScore;
+                Point minPoint, maxPoint;
+                minMaxLoc(result, &minScore, &maxScore, &minPoint, &maxPoint);
+                Point peak = useSqDiff ? minPoint : maxPoint;
+                double value = useSqDiff ? sqdiff_to_similarity(minScore, samples) : maxScore;
+                if (value < scoreThreshold) break;
+                out.push_back({toRect(peak.x, peak.y), (float) value, (float) scale});
+                int w = tmplWork.cols, h = tmplWork.rows;
+                for (int py = max(0, peak.y - h); py <= min(result.rows - 1, peak.y + h); ++py) {
+                    int overlapH = h - abs(py - peak.y);
+                    if (overlapH * 5 <= h * 3) continue;
+                    int dx = w - 1 - (int) (3LL * w * h / (5LL * overlapH));
+                    float *line = result.ptr<float>(py);
+                    fill(line + max(0, peak.x - dx), line + min(result.cols, peak.x + dx + 1),
+                         useSqDiff ? FLT_MAX : -2.0f);
+                }
+            }
+            return true;
         }
     }
     return true;
@@ -207,7 +221,7 @@ static bool matchOnce(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplMask
 
 // 跨尺度、跨位置的去重 + 按分数降序 + 数量截断
 static vector<MatchCandidate> suppressOverlapping(vector<MatchCandidate> candidates, int limit) {
-    sort(candidates.begin(), candidates.end(), [](const MatchCandidate &a, const MatchCandidate &b) {
+    stable_sort(candidates.begin(), candidates.end(), [](const MatchCandidate &a, const MatchCandidate &b) {
         return a.score > b.score;
     });
 
@@ -235,36 +249,6 @@ static vector<MatchCandidate> suppressOverlapping(vector<MatchCandidate> candida
     return result;
 }
 
-// 统一入口：先取图（模板保留 alpha 作掩码），再按给定比例逐个匹配
-static bool collectCandidates(JNIEnv *env, jobject bitmap, jobject temp, jint downsample, jdoubleArray scales,
-                              jboolean canny, jdouble scoreThreshold, vector<MatchCandidate> &candidates) {
-    Mat src = bitmap_to_cv_mat(env, bitmap);
-    if (src.empty()) return false;
-
-    Mat mask;
-    Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
-    if (tmpl.empty()) return false;
-
-    // 通道对齐：统一成 3 声道（灰度模板补齐为 BGR）
-    if (tmpl.channels() == 1) cvtColor(tmpl, tmpl, COLOR_GRAY2BGR);
-
-    vector<double> scaleList;
-    if (scales != nullptr) {
-        int size = env->GetArrayLength(scales);
-        jdouble *data = env->GetDoubleArrayElements(scales, nullptr);
-        for (int i = 0; i < size; ++i) scaleList.push_back(data[i]);
-        env->ReleaseDoubleArrayElements(scales, data, JNI_ABORT);
-    }
-    if (scaleList.empty()) scaleList.push_back(1.0);
-
-    for (double scale : scaleList) {
-        vector<MatchCandidate> current;
-        matchOnce(src, tmpl, mask, downsample, scale, canny, scoreThreshold, current);
-        candidates.insert(candidates.end(), current.begin(), current.end());
-    }
-    return true;
-}
-
 // 结果列表构造：调用方负责逐项 add
 static jobject newMatchResultList(JNIEnv *env, jclass &listCls) {
     listCls = env->FindClass("java/util/ArrayList");
@@ -272,54 +256,11 @@ static jobject newMatchResultList(JNIEnv *env, jclass &listCls) {
     return env->NewObject(listCls, listInit);
 }
 
-static jobject createMatchResultList(JNIEnv *env, const vector<MatchCandidate> &candidates, jint similarity) {
-    jclass listCls;
-    jobject listObj = newMatchResultList(env, listCls);
-
-    double threshold = clamp(100, 1, similarity) / 100.0;
-    vector<MatchCandidate> result = suppressOverlapping(candidates, 100);
-    jmethodID listAdd = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
-
-    for (auto &item : result) {
-        if (item.score < threshold) continue;
-        jobject object = createMatchResult(env, item.score, item.rect.x, item.rect.y, item.rect.width, item.rect.height, item.scale);
-        env->CallBooleanMethod(listObj, listAdd, object);
-        env->DeleteLocalRef(object);
-    }
-    return listObj;
-}
-
-extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint downsample, jdoubleArray scales, jboolean canny) {
-    vector<MatchCandidate> candidates;
-    if (!collectCandidates(env, bitmap, temp, downsample, scales, canny, 0, candidates) || candidates.empty()) {
-        return createMatchResult(env, 0, 0, 0, 0, 0, 1.0f);
-    }
-
-    // 多点搜索里取分数最高的一处
-    auto best = max_element(candidates.begin(), candidates.end(), [](const MatchCandidate &a, const MatchCandidate &b) {
-        return a.score < b.score;
-    });
-    const Rect &rect = best->rect;
-    return createMatchResult(env, best->score, rect.x, rect.y, rect.width, rect.height, best->scale);
-}
-
-extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplate(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint similarity, jint downsample, jdoubleArray scales, jboolean canny) {
-    double threshold = clamp(100, 1, similarity) / 100.0;
-    vector<MatchCandidate> candidates;
-    if (!collectCandidates(env, bitmap, temp, downsample, scales, canny, threshold, candidates)) {
-        jclass listCls;
-        return newMatchResultList(env, listCls);
-    }
-    return createMatchResultList(env, candidates, similarity);
-}
-
 // ---------------------------------------------------------------- 金字塔匹配（B10）
 
 // 在指定层上按候选点局部精化：ROI 取候选框周围 1.5 倍模板窗口
 static bool refineAtLevel(const Mat &srcLevel, const Mat &tmplLevel, const Mat &maskLevel,
-                          const Rect &candidate, bool canny, MatchCandidate &out) {
+                          const Rect &candidate, int edgeLow, MatchCandidate &out) {
     int expandW = max(tmplLevel.cols / 2, 8);
     int expandH = max(tmplLevel.rows / 2, 8);
 
@@ -329,10 +270,11 @@ static bool refineAtLevel(const Mat &srcLevel, const Mat &tmplLevel, const Mat &
     roi &= bounds;
     if (roi.width < tmplLevel.cols || roi.height < tmplLevel.rows) return false;
 
-    Mat srcRoi = srcLevel(roi).clone();
+    Mat srcRoi = srcLevel(roi);
+    if (edgeLow) srcRoi = edgesOf(srcRoi, edgeLow);
 
     vector<MatchCandidate> local;
-    if (!matchOnce(srcRoi, tmplLevel, maskLevel, 1, 1.0, canny, 0, local) || local.empty()) return false;
+    if (!matchOnce(srcRoi, tmplLevel, maskLevel, 1, 1.0, 0, local) || local.empty()) return false;
 
     out = local[0];
     out.rect.x += roi.x;
@@ -340,35 +282,28 @@ static bool refineAtLevel(const Mat &srcLevel, const Mat &tmplLevel, const Mat &
     return true;
 }
 
-// 顶层弱阈值粗搜：取前若干个峰值当作候选池
-static void collectPyramidSeeds(const Mat &result, const Rect &tmplSize, double weakThreshold,
-                                int maxSeeds, vector<Rect> &seeds) {
-    for (int y = 0; y < result.rows && (int) seeds.size() < maxSeeds; ++y) {
-        const float *row = result.ptr<float>(y);
-        for (int x = 0; x < result.cols && (int) seeds.size() < maxSeeds; ++x) {
-            if (row[x] < weakThreshold) continue;
-            bool overlap = false;
-            for (const Rect &seed : seeds) {
-                if (calculateIoU(seed, Rect(x, y, tmplSize.width, tmplSize.height)) > 0.5f) {
-                    overlap = true;
-                    break;
-                }
-            }
-            if (!overlap) seeds.push_back(Rect(x, y, tmplSize.width, tmplSize.height));
-        }
+// 按得分取粗搜峰值，抑制邻域后继续。候选预算跟随请求数量，不再截取扫描顺序的前 16 个。
+static vector<Rect> collectPyramidSeeds(Mat &scores, Size size, double threshold, int limit) {
+    vector<Rect> seeds;
+    Rect bounds(0, 0, scores.cols, scores.rows);
+    int dx = size.width / 4, dy = size.height / 4;
+    for (int i = 0; i < limit; ++i) {
+        double score;
+        Point peak;
+        minMaxLoc(scores, nullptr, &score, nullptr, &peak);
+        if (score < threshold) break;
+        seeds.emplace_back(peak, size);
+        Rect suppress(peak.x - dx, peak.y - dy, dx * 2 + 1, dy * 2 + 1);
+        scores(suppress & bounds).setTo(-2);
     }
+    return seeds;
 }
 
-// 金字塔搜索：顶层粗搜候选 → 逐层在 1.5 倍窗口内精化 → 原分辨率定案
-static bool pyramidMatch(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplMask, double scale,
-                         bool canny, int maxLevel, double strictThreshold, int seedLimit,
+// 金字塔只负责候选定位，最后一层在原图上精化。
+static bool pyramidMatch(vector<Mat> &levels, const Mat &tmpl, const Mat &tmplMask, double scale,
+                         int edgeLow, int maxLevel, double strictThreshold, int seedLimit,
                          vector<MatchCandidate> &out) {
-    if (srcBgr.empty() || tmplBgr.empty() || scale <= 0) return false;
-
-    Mat tmpl;
-    resize(tmplBgr, tmpl, Size(), scale, scale, scale < 1.0 ? INTER_AREA : INTER_LINEAR);
-    if (tmpl.cols < MIN_TEMPLATE_SIDE || tmpl.rows < MIN_TEMPLATE_SIDE) return false;
-
+    const Mat &srcBgr = levels.front();
     // 自动选层：源图和模板短边都够大才继续往上一层
     int level = 0;
     int maxAllowed = max(0, min(maxLevel, 6));
@@ -376,43 +311,33 @@ static bool pyramidMatch(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplM
         double factor = 1.0 / (1 << (level + 1));
         int nextSrcShort = (int) (min(srcBgr.cols, srcBgr.rows) * factor);
         int nextTmplShort = (int) (min(tmpl.cols, tmpl.rows) * factor);
-        if (nextSrcShort < 64 || nextTmplShort < 2) break;
+        if (nextSrcShort < 64 || nextTmplShort < MIN_TEMPLATE_SIDE) break;
         level++;
     }
 
-    Mat srcLevel = srcBgr;
-    Mat tmplLevel = tmpl;
-    for (int i = 0; i < level; ++i) {
-        resize(srcLevel, srcLevel, Size(), 0.5, 0.5, INTER_AREA);
+    if (level == 0) return false;
+    // 各比例和回溯精化共享同一帧的源图金字塔，按需生成，调用结束即释放。
+    for (int i = 1; i <= level; ++i) {
+        if (levels[i].empty()) resize(levels[i - 1], levels[i], Size(), 0.5, 0.5, INTER_AREA);
     }
+    const Mat &srcLevel = levels[level];
+    Mat tmplLevel = tmpl;
     if (level > 0) {
         double factor = 1.0 / (1 << level);
         resize(tmpl, tmplLevel, Size(), factor, factor, INTER_AREA);
     }
-    if (tmplLevel.cols < 2 || tmplLevel.rows < 2) return false;
     if (tmplLevel.cols > srcLevel.cols || tmplLevel.rows > srcLevel.rows) return false;
 
-    // 顶层粗搜：与单点匹配同一套方法选择
-    Mat tmplWork = tmplLevel;
-    Mat srcWork = srcLevel;
-    Mat mask = tmplMask;
-    if (!mask.empty()) {
-        resize(mask, mask, tmplLevel.size(), 0, 0, INTER_NEAREST);
-        cv::threshold(mask, mask, 127, 255, THRESH_BINARY);
-    }
-    if (canny) {
-        Mat srcGray, tmplGray;
-        cvtColor(srcLevel, srcGray, COLOR_BGR2GRAY);
-        cvtColor(tmplLevel, tmplGray, COLOR_BGR2GRAY);
-        Canny(srcGray, srcWork, 50, 150);
-        Canny(tmplGray, tmplWork, 50, 150);
-        mask.release();
-    }
+    // 粗层边缘丢失时回到原尺寸的边缘，在粗层不比较两张空白图。
+    Mat tmplWork = edgeLow ? edgesOf(tmplLevel, edgeLow) : tmplLevel;
+    if (edgeLow && countNonZero(tmplWork) < 4) return false;
+    Mat srcWork = edgeLow ? edgesOf(srcLevel, edgeLow) : srcLevel;
+    Mat mask;
+    if (!tmplMask.empty()) resize(tmplMask, mask, tmplLevel.size(), 0, 0, INTER_NEAREST);
 
     bool useSqDiff = !mask.empty() || is_flat_template(tmplWork);
     Mat result;
-    if (!mask.empty()) matchTemplate(srcWork, tmplWork, result, TM_SQDIFF, mask);
-    else matchTemplate(srcWork, tmplWork, result, useSqDiff ? TM_SQDIFF : TM_CCOEFF_NORMED);
+    matchScores(srcWork, tmplWork, mask, useSqDiff, result);
     if (result.empty()) return false;
 
     double samples = (double) tmplWork.cols * tmplWork.rows * srcWork.channels();
@@ -430,189 +355,343 @@ static bool pyramidMatch(const Mat &srcBgr, const Mat &tmplBgr, const Mat &tmplM
         }
     }
 
-    double weakThreshold = max(0.4, strictThreshold - 0.25);
-    vector<Rect> seeds;
-    collectPyramidSeeds(result, Rect(0, 0, tmplWork.cols, tmplWork.rows), weakThreshold, seedLimit, seeds);
-    if (seeds.empty()) return false;
+    vector<Rect> seeds = collectPyramidSeeds(result, tmplWork.size(), max(0.4, strictThreshold - 0.25), seedLimit);
+    if (seeds.empty()) return true;
 
     // 逐层精化：把候选坐标映射到下一层并局部重搜
-    Mat levelSrc = srcLevel;
     for (int current = level; current >= 0; --current) {
-        if (current < level) {
-            // 上一层的图放大回本层（用更细的原图而不是插值）
-            levelSrc = srcBgr;
-            for (int i = 0; i < current; ++i) resize(levelSrc, levelSrc, Size(), 0.5, 0.5, INTER_AREA);
-        }
+        const Mat &levelSrc = levels[current];
         double factor = 1.0 / (1 << current);
-        Mat tmplAtLevel;
-        resize(tmpl, tmplAtLevel, Size(), factor, factor, INTER_AREA);
-        Mat maskAtLevel = tmplMask;
-        if (!maskAtLevel.empty()) {
-            resize(maskAtLevel, maskAtLevel, tmplAtLevel.size(), 0, 0, INTER_NEAREST);
-            cv::threshold(maskAtLevel, maskAtLevel, 127, 255, THRESH_BINARY);
+        Mat tmplAtLevel = tmplWork;
+        Mat maskAtLevel = mask;
+        if (current != level) {
+            resize(tmpl, tmplAtLevel, Size(), factor, factor, INTER_AREA);
+            if (edgeLow) {
+                tmplAtLevel = edgesOf(tmplAtLevel, edgeLow);
+                if (countNonZero(tmplAtLevel) < 4) return false;
+            }
+            if (!mask.empty()) resize(tmplMask, maskAtLevel, tmplAtLevel.size(), 0, 0, INTER_NEAREST);
         }
 
+        // 小窗口顺序精化，保留种子顺序。只在跨层时换算坐标。
         vector<Rect> refinedSeeds;
         for (const Rect &seed : seeds) {
-            MatchCandidate candidate;
-            // 顶层候选已是本层坐标，跨层时才换算
             Rect atLevel = current == level ? seed
-                                            : Rect(seed.x * 2, seed.y * 2, seed.width * 2, seed.height * 2);
-            if (refineAtLevel(levelSrc, tmplAtLevel, maskAtLevel, atLevel, canny, candidate)) {
-                refinedSeeds.push_back(candidate.rect);
-                if (current == 0) out.push_back(candidate);
-            }
+                    : Rect(seed.x * 2, seed.y * 2, seed.width * 2, seed.height * 2);
+            MatchCandidate candidate;
+            if (!refineAtLevel(levelSrc, tmplAtLevel, maskAtLevel, atLevel, edgeLow, candidate)) continue;
+            candidate.scale = (float) scale;
+            refinedSeeds.push_back(candidate.rect);
+            if (current == 0 && candidate.score >= strictThreshold) out.push_back(candidate);
         }
         if (refinedSeeds.empty()) break;
-        seeds = refinedSeeds;
+        seeds = std::move(refinedSeeds);
     }
+    return true;
+}
 
-    // 原分辨率按严格阈值定案
-    vector<MatchCandidate> filtered;
-    for (auto &candidate : out) {
-        if (candidate.score >= strictThreshold) filtered.push_back(candidate);
+// 当前帧的搜索参数。边缘模式只在模板有足够轮廓且没有透明掩码时生效。
+struct SearchOptions {
+    int sample, levels, algorithm, sensitivity;
+    bool review;
+    int smart, limit;
+    double threshold;
+};
+
+// 单独缩放模板，整体降采样由搜索策略决定。避免无效比例和过大分配。
+static Mat scaledTemplate(const Mat &tmpl, double scale, Size bounds) {
+    if (!isfinite(scale) || scale <= 0 || scale * tmpl.cols > bounds.width + 0.49 ||
+        scale * tmpl.rows > bounds.height + 0.49 || scale * min(tmpl.cols, tmpl.rows) < MIN_TEMPLATE_SIDE - 0.49) return {};
+    if (scale == 1) return tmpl;
+    Mat scaled;
+    resize(tmpl, scaled, Size(), scale, scale, scale < 1 ? INTER_AREA : INTER_LINEAR);
+    return scaled;
+}
+
+// 自动档逐级降低倍率以保留模板细节。速度档允许更粗的初筛。
+static int sampleFor(int requested, int side) {
+    int sample = requested == 0 ? (side >= 128 ? 4 : 2) : clamp(requested, 1, 16);
+    while (sample > 1 && side / sample < MIN_TEMPLATE_SIDE) sample /= 2;
+    return sample;
+}
+
+// 复核只在降采样误差范围内重新定位，保持各个候选相互独立。
+static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int radius,
+                       double threshold, vector<MatchCandidate> &hits, int budget) {
+    auto coarse = suppressOverlapping(std::move(hits), budget);
+    hits.clear();
+    Rect bounds(0, 0, src.cols, src.rows);
+    for (const auto &hit : coarse) {
+        Rect roi(hit.rect.x - radius, hit.rect.y - radius, tmpl.cols + 2 * radius, tmpl.rows + 2 * radius);
+        roi &= bounds;
+        vector<MatchCandidate> local;
+        if (!matchOnce(src(roi), tmpl, mask, 1, hit.scale, 0, local) || local.empty()) continue;
+        MatchCandidate best = local.front();
+        best.rect += roi.tl();
+        if (best.score >= threshold) hits.push_back(best);
     }
-    out = filtered;
-    return !out.empty();
+}
+
+// 每次调用独立持有缓存，灰度、边缘和金字塔均不跨截图复用。
+static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray factors,
+                        SearchOptions opt, vector<MatchCandidate> &hits) {
+    Mat mask;
+    Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
+    if (tmpl.empty()) return false;
+    Mat src = readBitmapColors(env, bitmap);
+    if (src.empty()) return false;
+    vector<double> scales(factors ? env->GetArrayLength(factors) : 0);
+    if (scales.empty()) scales.push_back(1);
+    else env->GetDoubleArrayRegion(factors, 0, (jsize) scales.size(), scales.data());
+
+    int side = min(tmpl.cols, tmpl.rows);
+    if (opt.smart) {
+        bool detailed = mask.empty() && side >= 32 && !is_flat_template(tmpl);
+        opt.sample = 1;
+        opt.levels = 0;
+        if (detailed && opt.smart != 3) {
+            if (side >= 128) opt.levels = opt.smart == 2 ? 4 : 3;
+            else opt.sample = opt.smart == 2 && side >= 64 ? 4 : 2;
+            opt.review = opt.smart == 1;
+        }
+    }
+    if (opt.algorithm == 1) {
+        Mat gray;
+        cvtColor(src, gray, COLOR_BGR2GRAY);
+        src = gray;
+        cvtColor(tmpl, tmpl, COLOR_BGR2GRAY);
+    }
+    int edgeLow = 0;
+    if (opt.algorithm == 2 && mask.empty()) {
+        edgeLow = opt.sensitivity == 1 ? 80 : opt.sensitivity == 3 ? 20 : 50;
+        if (!opt.sensitivity && countNonZero(edgesOf(tmpl, edgeLow)) < 8) edgeLow = 20;
+    }
+    vector<Mat> levels(clamp(opt.levels, 0, 4) + 1);
+    levels[0] = src;
+    int lastSample = -1;
+    Mat sampled, edges;
+    bool valid = false;
+    for (double scale : scales) {
+        Mat target = scaledTemplate(tmpl, scale, src.size());
+        if (target.empty()) continue;
+        Mat targetMask;
+        if (!mask.empty()) {
+            resize(mask, targetMask, target.size(), 0, 0, INTER_NEAREST);
+            if (!countNonZero(targetMask)) continue;
+        }
+        valid = true;
+        int sample = opt.levels ? 1 : sampleFor(opt.sample, min(target.cols, target.rows));
+        int low = edgeLow;
+        Mat small = target, smallMask = targetMask;
+        if (sample > 1) {
+            resize(target, small, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
+            if (!targetMask.empty()) {
+                resize(targetMask, smallMask, small.size(), 0, 0, INTER_NEAREST);
+                if (!countNonZero(smallMask)) {
+                    small = target;
+                    smallMask = targetMask;
+                    sample = 1;
+                }
+            }
+        }
+        if (low) {
+            Mat outline = edgesOf(small, low);
+            if (countNonZero(outline) < 4) low = 0;
+            else small = outline;
+        }
+        bool verify = opt.review && (sample > 1 || low);
+        double threshold = verify ? max(0.01, opt.threshold - 0.12) : opt.threshold;
+        vector<MatchCandidate> current;
+        // 分层不可用时直接搜原图；有效粗搜未命中时仅智能均衡执行一次全图回退。
+        bool searched = opt.levels > 0 && pyramidMatch(levels, target, targetMask, scale, low, opt.levels,
+                threshold, max(16, opt.limit * 2), current);
+        if (!searched || (current.empty() && opt.smart == 1)) {
+            if (lastSample != sample) {
+                sampled = src;
+                if (sample > 1) resize(src, sampled, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
+                edges.release();
+                lastSample = sample;
+            }
+            if (low && edges.empty()) edges = edgesOf(sampled, low);
+            double cutoff = opt.limit == 1 && !verify ? 0 : max(0.01, threshold);
+            matchOnce(low ? edges : sampled, small, smallMask, sample, scale, cutoff, current,
+                      verify ? max(8, opt.limit * 2) : opt.limit);
+        }
+        if (verify) verifyHits(src, target, targetMask, sample, opt.threshold, current, max(8, opt.limit * 2));
+        if (opt.smart == 1 && sample > 1 && current.empty()) {
+            matchOnce(src, target, targetMask, 1, scale, opt.limit == 1 ? 0 : max(0.01, opt.threshold), current);
+        }
+        for (auto &hit : current) {
+            if (hit.score < opt.threshold) continue;
+            hit.rect &= Rect(0, 0, src.cols, src.rows);
+            if (!hit.rect.empty()) hits.push_back(hit);
+        }
+    }
+    hits = suppressOverlapping(std::move(hits), opt.limit);
+    return valid;
+}
+
+// 统一构造去重后的列表。只有新接口区分无可用模板与未命中。
+static jobject searchList(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray scales,
+                          const SearchOptions &options, bool reportInvalid) {
+    vector<MatchCandidate> hits;
+    if (!searchFrame(env, bitmap, temp, scales, options, hits) && reportInvalid) return nullptr;
+    jclass listCls;
+    jobject list = newMatchResultList(env, listCls);
+    jmethodID add = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
+    for (const auto &hit : hits) {
+        Rect r = hit.rect;
+        jobject item = createMatchResult(env, hit.score, r.x, r.y, r.width, r.height, hit.scale);
+        env->CallBooleanMethod(list, add, item);
+        env->DeleteLocalRef(item);
+    }
+    return list;
 }
 
 extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplatePyramid(JNIEnv *env, jclass clazz, jobject bitmap, jobject temp, jint similarity, jdoubleArray scales, jboolean canny, jint maxLevel) {
-    jclass listCls;
-    jobject listObj = newMatchResultList(env, listCls);
+Java_top_bogey_touch_1tool_utils_ImageMatcher_nativeSearch(JNIEnv *env, jclass, jobject bitmap, jobject temp,
+        jint similarity, jint sample, jdoubleArray scales, jint levels, jint algorithm, jint sensitivity,
+        jboolean review, jint smart, jint limit) {
+    return searchList(env, bitmap, temp, scales, {sample, clamp(levels, 0, 4), algorithm, sensitivity,
+            review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0}, true);
+}
 
-    Mat src = bitmap_to_cv_mat(env, bitmap);
-    if (src.empty()) return listObj;
-    Mat mask;
-    Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
-    if (tmpl.empty()) return listObj;
-    if (tmpl.channels() == 1) cvtColor(tmpl, tmpl, COLOR_GRAY2BGR);
+// 保留旧 JNI 入口，取图工具和已有调用方也使用相同的尺寸保护和边缘回退。
+extern "C" JNIEXPORT jobject JNICALL
+Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchTemplate(JNIEnv *env, jclass, jobject bitmap, jobject temp,
+        jint sample, jdoubleArray scales, jboolean canny) {
+    vector<MatchCandidate> hits;
+    searchFrame(env, bitmap, temp, scales, {max(1, sample), 0, canny ? 2 : 0, 2, false, 0, 1, -1}, hits);
+    if (hits.empty()) return createMatchResult(env, 0, 0, 0, 0, 0, 1.0f);
+    const auto &best = hits.front();
+    Rect r = best.rect;
+    return createMatchResult(env, best.score, r.x, r.y, r.width, r.height, best.scale);
+}
 
-    vector<double> scaleList;
-    if (scales != nullptr) {
-        int size = env->GetArrayLength(scales);
-        jdouble *data = env->GetDoubleArrayElements(scales, nullptr);
-        for (int i = 0; i < size; ++i) scaleList.push_back(data[i]);
-        env->ReleaseDoubleArrayElements(scales, data, JNI_ABORT);
-    }
-    if (scaleList.empty()) scaleList.push_back(1.0);
+extern "C" JNIEXPORT jobject JNICALL
+Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplate(JNIEnv *env, jclass, jobject bitmap, jobject temp,
+        jint similarity, jint sample, jdoubleArray scales, jboolean canny) {
+    return searchList(env, bitmap, temp, scales, {max(1, sample), 0, canny ? 2 : 0, 2, false, 0, 100,
+            clamp(similarity, 1, 100) / 100.0}, false);
+}
 
-    double strictThreshold = clamp(100, 1, similarity) / 100.0;
-    vector<MatchCandidate> candidates;
-    for (double scale : scaleList) {
-        vector<MatchCandidate> current;
-        pyramidMatch(src, tmpl, mask, scale, canny, maxLevel, strictThreshold, 16, current);
-        candidates.insert(candidates.end(), current.begin(), current.end());
-    }
-
-    vector<MatchCandidate> result = suppressOverlapping(std::move(candidates), 100);
-    jmethodID listAdd = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
-    for (auto &item : result) {
-        if (item.score < strictThreshold) continue;
-        jobject object = createMatchResult(env, item.score, item.rect.x, item.rect.y, item.rect.width, item.rect.height, item.scale);
-        env->CallBooleanMethod(listObj, listAdd, object);
-        env->DeleteLocalRef(object);
-    }
-    return listObj;
+extern "C" JNIEXPORT jobject JNICALL
+Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchAllTemplatePyramid(JNIEnv *env, jclass, jobject bitmap, jobject temp,
+        jint similarity, jdoubleArray scales, jboolean canny, jint levels) {
+    return searchList(env, bitmap, temp, scales, {1, clamp(levels, 0, 4), canny ? 2 : 0, 2, false, 0, 100,
+            clamp(similarity, 1, 100) / 100.0}, false);
 }
 
 // ---------------------------------------------------------------- 多点找色（B11）
 
-// 单点颜色差：通道平均绝对差
-static inline int channelDiff(const Vec3b &bgr, int r, int g, int b) {
-    return (abs((int) bgr[0] - b) + abs((int) bgr[1] - g) + abs((int) bgr[2] - r)) / 3;
+// RGBA 按 RGB 三通道逐个比较，alpha 不参与找色。
+static void colorMask(const Mat &rgba, int color, int tol, Mat &mask) {
+    int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+    mask.create(rgba.size(), CV_8U);
+    for (int y = 0; y < rgba.rows; ++y) {
+        const uchar *row = rgba.ptr<uchar>(y);
+        uchar *dst = mask.ptr<uchar>(y);
+        int x = 0;
+#if USE_NEON
+        // 一次解交织 16 个像素，最大通道差等价于三通道分别落在容差区间。
+        for (; x + 16 <= rgba.cols; x += 16) {
+            uint8x16x4_t pixels = vld4q_u8(row + x * 4);
+            uint8x16_t dr = vabdq_u8(pixels.val[0], vdupq_n_u8(r));
+            uint8x16_t dg = vabdq_u8(pixels.val[1], vdupq_n_u8(g));
+            uint8x16_t db = vabdq_u8(pixels.val[2], vdupq_n_u8(b));
+            vst1q_u8(dst + x, vcleq_u8(vmaxq_u8(vmaxq_u8(dr, dg), db), vdupq_n_u8(tol)));
+        }
+#endif
+        for (; x < rgba.cols; ++x) {
+            const uchar *p = row + x * 4;
+            dst[x] = abs(p[0] - r) <= tol && abs(p[1] - g) <= tol && abs(p[2] - b) <= tol ? 255 : 0;
+        }
+    }
+}
+
+// 首色稀疏时，偏移点沿用三通道平均绝对差（整数除法）。
+static bool withinAverage(const Vec4b &pixel, int color, int tol) {
+    return (abs(pixel[0] - ((color >> 16) & 255)) + abs(pixel[1] - ((color >> 8) & 255)) +
+            abs(pixel[2] - (color & 255))) / 3 <= tol;
+}
+
+// 只搜索能容纳整组偏移的起点。首色密度仍在原图上统计，避免改变 4096 分界处的容差语义。
+static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, const vector<int> &offsets,
+                                     int tol, int cap) {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    for (size_t i = 1; i < colors.size(); ++i) {
+        int dx = offsets[2 * i - 2], dy = offsets[2 * i - 1];
+        left = min(left, dx);
+        top = min(top, dy);
+        right = max(right, dx);
+        bottom = max(bottom, dy);
+    }
+    if ((int64_t) right - left >= src.cols || (int64_t) bottom - top >= src.rows) return {};
+    int width = right - left + 1, height = bottom - top + 1;
+    Rect valid(-left, -top, src.cols - width + 1, src.rows - height + 1);
+
+    Mat first;
+    colorMask(src, colors.front(), tol, first);
+    vector<Rect> hits;
+    bool dense = colors.size() > 1 && countNonZero(first) > 4096;
+
+    // 密集时按行块对齐偏移图像，省去每个点的整图仿射变换。逐通道合格也必然满足平均差。
+    Mat next;
+    for (int y = 0; y < valid.height; y += 64) {
+        Rect strip(valid.x, valid.y + y, valid.width, min(64, valid.height - y));
+        Mat candidates = first(strip);
+        for (size_t i = 1; dense && i < colors.size(); ++i) {
+            if (!countNonZero(candidates)) break;
+            Point shift(offsets[2 * i - 2], offsets[2 * i - 1]);
+            colorMask(src(strip + shift), colors[i], tol, next);
+            bitwise_and(candidates, next, candidates);
+        }
+        for (int row = 0; row < candidates.rows; ++row) {
+            const uchar *data = candidates.ptr<uchar>(row);
+            // 跳过连续空白，稀疏首色仅对实际命中点读取偏移像素。
+            for (int x = 0; x < candidates.cols; ++x) {
+                auto hit = static_cast<const uchar *>(memchr(data + x, 255, candidates.cols - x));
+                if (!hit) break;
+                x = (int) (hit - data);
+                bool matched = true;
+                for (size_t i = 1; !dense && i < colors.size(); ++i) {
+                    int px = strip.x + x + offsets[2 * i - 2];
+                    int py = strip.y + row + offsets[2 * i - 1];
+                    if (!withinAverage(src.at<Vec4b>(py, px), colors[i], tol)) {
+                        matched = false;
+                        break;
+                    }
+                }
+                if (!matched) continue;
+                hits.emplace_back(x, y + row, width, height);
+                if (hits.size() >= cap) return hits;
+            }
+        }
+    }
+    return hits;
 }
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeFindMultiColors(JNIEnv *env, jclass clazz, jobject bitmap, jintArray colors, jintArray offsets, jint threshold, jint limit) {
     jclass listCls;
     jobject listObj = newMatchResultList(env, listCls);
-
-    Mat src = bitmap_to_cv_mat(env, bitmap);
-    if (src.empty()) return listObj;
-
-    int colorCount = env->GetArrayLength(colors);
-    if (colorCount <= 0) return listObj;
-    jint *colorData = env->GetIntArrayElements(colors, JNI_FALSE);
-    jint *offsetData = env->GetIntArrayElements(offsets, JNI_FALSE);
-
-    int tol = max(0, min(threshold, 255));
-    int cap = limit <= 0 ? 200 : limit;
-
-    // 首色候选：用 inRange 圈出首色的全部可能位置
-    int first = colorData[0];
-    int fr = (first >> 16) & 0xFF, fg = (first >> 8) & 0xFF, fb = first & 0xFF;
-    Mat firstMask;
-    inRange(src, Scalar(max(fb - tol, 0), max(fg - tol, 0), max(fr - tol, 0)),
-            Scalar(min(fb + tol, 255), min(fg + tol, 255), min(fr + tol, 255)), firstMask);
-
-    int candidateCount = countNonZero(firstMask);
-    Mat candidates = firstMask;
-    // 候选过多时按偏移做一次掩码平移预筛，减少逐点校验量
-    if (candidateCount > 4096) {
-        for (int i = 1; i < colorCount; ++i) {
-            int dx = offsetData[(i - 1) * 2];
-            int dy = offsetData[(i - 1) * 2 + 1];
-            int color = colorData[i];
-            int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
-            Mat colorMask;
-            inRange(src, Scalar(max(b - tol, 0), max(g - tol, 0), max(r - tol, 0)),
-                    Scalar(min(b + tol, 255), min(g + tol, 255), min(r + tol, 255)), colorMask);
-            Mat shifted = Mat::zeros(candidates.size(), CV_8UC1);
-            Mat transform = (Mat_<double>(2, 3) << 1, 0, -dx, 0, 1, -dy);
-            warpAffine(colorMask, shifted, transform, candidates.size(), INTER_NEAREST, BORDER_CONSTANT, Scalar(0));
-            bitwise_and(candidates, shifted, candidates);
-        }
+    if (!colors || !offsets) return listObj;
+    int count = env->GetArrayLength(colors);
+    if (count <= 0 || count - 1 > env->GetArrayLength(offsets) / 2) return listObj;
+    vector<int> colorData = jintarray_to_int_vector(env, colors);
+    vector<int> offsetData = jintarray_to_int_vector(env, offsets);
+    vector<Rect> hits;
+    {
+        LockedRgba locked(env, bitmap);
+        if (locked.view().empty()) return listObj;
+        hits = findColorPattern(locked.view(), colorData, offsetData, clamp(threshold, 0, 255), limit <= 0 ? 200 : limit);
     }
-
-    int width = src.cols, height = src.rows;
-    int found = 0;
     jmethodID listAdd = env->GetMethodID(listCls, "add", "(Ljava/lang/Object;)Z");
-
-    for (int y = 0; y < candidates.rows && found < cap; ++y) {
-        const uchar *rowPtr = candidates.ptr<uchar>(y);
-        for (int x = 0; x < candidates.cols && found < cap; ++x) {
-            if (rowPtr[x] == 0) continue;
-
-            bool matched = true;
-            for (int i = 0; i < colorCount; ++i) {
-                int dx = i == 0 ? 0 : offsetData[(i - 1) * 2];
-                int dy = i == 0 ? 0 : offsetData[(i - 1) * 2 + 1];
-                int px = x + dx, py = y + dy;
-                if (px < 0 || py < 0 || px >= width || py >= height) {
-                    matched = false;
-                    break;
-                }
-                int color = colorData[i];
-                if (channelDiff(src.at<Vec3b>(py, px), (color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF) > tol) {
-                    matched = false;
-                    break;
-                }
-            }
-            if (!matched) continue;
-
-            // 结果框取整个点阵的外接框，点击/裁剪时正好落在图案上
-            int minX = 0, minY = 0, maxX = 0, maxY = 0;
-            for (int i = 1; i < colorCount; ++i) {
-                int dx = offsetData[(i - 1) * 2];
-                int dy = offsetData[(i - 1) * 2 + 1];
-                minX = min(minX, dx);
-                minY = min(minY, dy);
-                maxX = max(maxX, dx);
-                maxY = max(maxY, dy);
-            }
-            int locX = x + minX, locY = y + minY;
-            int rectW = maxX - minX + 1, rectH = maxY - minY + 1;
-
-            jobject object = createMatchResult(env, 1.0, locX, locY, rectW, rectH, 1.0f);
-            env->CallBooleanMethod(listObj, listAdd, object);
-            env->DeleteLocalRef(object);
-            found++;
-        }
+    for (const Rect &rect : hits) {
+        jobject object = createMatchResult(env, 1.0, rect.x, rect.y, rect.width, rect.height, 1.0f);
+        env->CallBooleanMethod(listObj, listAdd, object);
+        env->DeleteLocalRef(object);
     }
-
-    env->ReleaseIntArrayElements(colors, colorData, JNI_ABORT);
-    env->ReleaseIntArrayElements(offsets, offsetData, JNI_ABORT);
     return listObj;
 }
 
@@ -714,7 +793,8 @@ struct OcrRecInput {
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchColor(JNIEnv *env, jclass clazz, jobject bitmap, jintArray rgb, jint similarity) {
-    Mat src = bitmap_to_cv_mat(env, bitmap);
+    // RGB2HSV 直接接收四通道输入并忽略 alpha。
+    Mat src = readBitmapColors(env, bitmap, COLOR_RGB2HSV);
 
     jclass listCls = env->FindClass("java/util/ArrayList");
     jmethodID listInit = env->GetMethodID(listCls, "<init>", "()V");
@@ -722,8 +802,9 @@ Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchColor(JNIEnv *env, jclas
 
     if (src.empty()) return listObj;
 
-    cvtColor(src, src, COLOR_BGR2HSV);
-    GaussianBlur(src, src, Size(5, 5), 0);
+    Mat blurred;
+    GaussianBlur(src, blurred, Size(5, 5), 0);
+    src = std::move(blurred);
 
     jint *rgbColor = env->GetIntArrayElements(rgb, JNI_FALSE);
     Mat bgr = Mat(1, 1, CV_8UC3, Vec3b(rgbColor[2], rgbColor[1], rgbColor[0]));
@@ -744,32 +825,15 @@ Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeMatchColor(JNIEnv *env, jclas
     double lowV = max(0.0, hsvColor[2] - tolSV);
     double highV = min(255.0, hsvColor[2] + tolSV);
 
+    // 主色相区间直接写入掩码，跨零点时再合并环绕部分。
     Mat mask;
-    if (lowH >= 0 && highH <= 180) {
-        inRange(src, Scalar(lowH, lowS, lowV), Scalar(highH, highS, highV), mask);
-    } else {
-        mask = Mat::zeros(src.size(), CV_8UC1);
-
-        // 非环绕部分
-        double nLowH = max(0.0, lowH);
-        double nHighH = min(180.0, highH);
-        if (nLowH < nHighH) {
-            Mat temp;
-            inRange(src, Scalar(nLowH, lowS, lowV), Scalar(nHighH, highS, highV), temp);
-            mask |= temp;
-        }
-
-        // 环绕部分
-        if (lowH < 0) {
-            Mat temp;
-            inRange(src, Scalar(180 + lowH, lowS, lowV), Scalar(180, highS, highV), temp);
-            mask |= temp;
-        }
-        if (highH > 180) {
-            Mat temp;
-            inRange(src, Scalar(0, lowS, lowV), Scalar(highH - 180, highS, highV), temp);
-            mask |= temp;
-        }
+    inRange(src, Scalar(max(0.0, lowH), lowS, lowV), Scalar(min(180.0, highH), highS, highV), mask);
+    if (lowH < 0 || highH > 180) {
+        Mat extra;
+        double start = lowH < 0 ? 180 + lowH : 0;
+        double end = lowH < 0 ? 180 : highH - 180;
+        inRange(src, Scalar(start, lowS, lowV), Scalar(end, highS, highV), extra);
+        bitwise_or(mask, extra, mask);
     }
 
     Mat kernel = getStructuringElement(MORPH_RECT, Size(3, 3));

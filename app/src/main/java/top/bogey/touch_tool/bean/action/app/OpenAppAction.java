@@ -34,7 +34,6 @@ import top.bogey.touch_tool.service.display.TaskDumpParser;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.app.LaunchEntryResolver;
-import top.bogey.touch_tool.utils.audio.AppMuter;
 
 public class OpenAppAction extends ExecuteAction {
 
@@ -180,7 +179,7 @@ public class OpenAppAction extends ExecuteAction {
             final String targetPackage = packageName;
             final String targetActivity = activityClass;
             final String targetAction = actionString;
-            runnable.openAppOnCurrentDisplay(id -> startOnDisplay(runnable, id, targetPackage,
+            runnable.openAppOnCurrentDisplay(targetPackage, id -> startOnDisplay(runnable, id, targetPackage,
                             targetActivity, targetAction, intent, params),
                     () -> AppUtil.startActivity(context, intent, bundle));
         }
@@ -193,9 +192,6 @@ public class OpenAppAction extends ExecuteAction {
                                    String activityClass, String actionString, Intent intent, Bundle params) {
         IDisplayService displayService = DisplayCapability.displayService();
         if (displayService == null) return false;
-        // 虚拟屏不再静音目标应用：启动前把历史遗留的 PLAY_AUDIO=ignore 修回默认值
-        AppMuter.ensureAudible(packageName);
-
         boolean customIntent = activityClass != null
                 || (actionString != null && !actionString.isEmpty())
                 || intent.getData() != null
@@ -204,13 +200,12 @@ public class OpenAppAction extends ExecuteAction {
             // 用户正在主屏用这个 App：不把用户正在看的界面挪走（与纯包名启动同样的检查）
             if (isPackageInUseOnMain(displayService, packageName)) {
                 runnable.stopForDisplayConflict(packageName);
-                return true;
+                return false;
             }
             // ActivityOptions（额外信息 Bundle）无法通过 am 表达，留在主屏路径里用
             String command = AmStartCommand.build(displayId, intent, params);
             CmdResult result = displayService.runCommand(command);
-            if (isAmSuccess(result) && runnable.confirmDisplayedApp(displayService, displayId, packageName)) {
-                runnable.trackDisplayApp(packageName);
+            if (isAmSuccess(result) && runnable.confirmAndTrackApp(displayService, displayId, packageName)) {
                 String activity = intent.getComponent() == null ? activityClass
                         : intent.getComponent().getClassName();
                 runnable.applyDisplayRotation(packageName, activity);
@@ -223,8 +218,7 @@ public class OpenAppAction extends ExecuteAction {
         }
 
         int code = displayService.startApp(displayId, packageName);
-        if (code == IDisplayService.START_OK && runnable.confirmDisplayedApp(displayService, displayId, packageName)) {
-            runnable.trackDisplayApp(packageName);
+        if (code == IDisplayService.START_OK && runnable.confirmAndTrackApp(displayService, displayId, packageName)) {
             // A5 方向锁定 + C3 黑屏/拒绝副屏探测：都在启动成功后异步做，不阻塞任务
             runnable.applyDisplayRotation(packageName, activityClass);
             runnable.probeRenderState(packageName);
@@ -232,7 +226,7 @@ public class OpenAppAction extends ExecuteAction {
         }
         if (code == IDisplayService.START_IN_USE_ON_MAIN) {
             runnable.stopForDisplayConflict(packageName);
-            return true;
+            return false;
         }
         runnable.addLog("在虚拟屏上启动失败（code=" + code + "），回退主屏：" + packageName);
         runnable.recordDisplayFailure(code == IDisplayService.START_OK ? DisplayFailureReason.CREATE_FAILED

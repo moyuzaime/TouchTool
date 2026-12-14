@@ -28,6 +28,15 @@ public final class TaskStackBridge {
         public void onTaskStackChanged(int displayId, int taskId, String packageName, String activityName) {
             MAIN.post(() -> dispatch(displayId, taskId, packageName, activityName));
         }
+
+        @Override
+        public void onTaskEvent(int taskId, boolean restartFromHome) {
+            MAIN.post(() -> {
+                AppTakeoverController.changed();
+                AppTakeoverController.restartAttempt(taskId, restartFromHome);
+                MainScreenWatch.onWindowsChanged();
+            });
+        }
     };
 
     private TaskStackBridge() {
@@ -89,7 +98,9 @@ public final class TaskStackBridge {
                 + " pkg=" + packageName + " activity=" + activityName);
         // 主屏栈顶才是「用户在主屏打开/离开目标 App」的依据；副屏事件只刷新小窗检测
         if (displayId == Display.DEFAULT_DISPLAY) {
-            MainScreenWatch.onMainPackage(packageName);
+            DisplaySession.onAppWindow(displayId, packageName);
+            MainScreenWatch.onWindowsChanged();
+            AppTakeoverController.changed();
         }
         SmallWindowWatch.onWindowsChanged();
     }

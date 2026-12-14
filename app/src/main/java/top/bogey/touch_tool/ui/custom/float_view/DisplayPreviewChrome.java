@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.custom.float_view;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -22,22 +23,27 @@ final class DisplayPreviewChrome {
     DisplayPreviewChrome(FrameLayout owner, boolean compact, boolean clickThrough, Runnable close) {
         context = ThemeUtil.wrap(owner.getContext());
         binding = FloatDisplayChromeBinding.inflate(LayoutInflater.from(context), owner, true);
-        inset = dp(compact ? 5 : 8);
-        headerHeight = dp(compact ? 48 : 56);
+        inset = dp(compact ? 2 : 8);
+        headerHeight = dp(compact ? (clickThrough ? 42 : 48) : 56);
 
         owner.setPadding(inset, 0, inset, inset);
-        owner.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerHigh, compact ? 22 : 28));
+        owner.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerHigh, compact ? 14 : 28));
         owner.setClipToOutline(true);
         owner.setElevation(dp(6));
         binding.displayHeader.getLayoutParams().height = headerHeight;
         // 接住标题栏的按下事件，悬浮窗容器会在移动超过阈值后接管拖动。
         binding.displayHeader.setOnTouchListener((view, event) -> true);
-        binding.displayViewport.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerLow, compact ? 16 : 21));
+        binding.displayViewport.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerLow, compact ? 12 : 21));
         binding.displayViewport.setClipToOutline(true);
         binding.displayGlyph.setBackground(shape(com.google.android.material.R.attr.colorSecondaryContainer, 18));
         if (compact) {
             binding.displayGlyph.setVisibility(View.GONE);
-            binding.displayTitle.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
+            binding.displayHeader.setPaddingRelative(dp(8), 0, clickThrough ? dp(4) : 0, 0);
+            if (clickThrough) {
+                binding.displaySubtitle.setTextSize(10);
+                binding.displaySubtitle.setLetterSpacing(0);
+            }
+            binding.displayTitle.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
         }
         binding.displayClose.setVisibility(clickThrough ? View.GONE : View.VISIBLE);
         binding.displayClose.setOnClickListener(view -> close.run());
@@ -48,6 +54,15 @@ final class DisplayPreviewChrome {
         binding.displayTitle.setText(title);
         binding.displaySubtitle.setText(subtitle);
         binding.displayGlyph.setImageResource(icon);
+    }
+
+    // 穿透模式没有关闭按钮，副标题则比普通模式长。
+    int compactHeaderWidth() {
+        float title = Layout.getDesiredWidth(binding.displayTitle.getText(), binding.displayTitle.getPaint());
+        float subtitle = Layout.getDesiredWidth(binding.displaySubtitle.getText(), binding.displaySubtitle.getPaint());
+        int close = binding.displayClose.getVisibility() == View.GONE ? 0 : binding.displayClose.getLayoutParams().width;
+        return binding.displayHeader.getPaddingStart() + (int) Math.ceil(Math.max(title, subtitle))
+                + binding.displayHeader.getPaddingEnd() + close;
     }
 
     // 等首帧时显示状态，并避免遮挡后续画面。

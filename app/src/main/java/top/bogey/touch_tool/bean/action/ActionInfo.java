@@ -11,6 +11,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.app.CastAppAction;
 import top.bogey.touch_tool.bean.action.app.CheckInAppAction;
 import top.bogey.touch_tool.bean.action.app.GetCurrentAppAction;
+import top.bogey.touch_tool.bean.action.app.HomeTakeoverAction;
 import top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction;
 import top.bogey.touch_tool.bean.action.app.OpenAppAction;
 import top.bogey.touch_tool.bean.action.app.OpenShortcutAction;
@@ -164,6 +165,7 @@ import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.bean.action.start.GamepadStartAction;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.action.start.CronTriggerAction;
@@ -190,6 +192,7 @@ import top.bogey.touch_tool.bean.action.system.CheckCaptureReadyAction;
 import top.bogey.touch_tool.bean.action.system.ConnectBluetoothAction;
 import top.bogey.touch_tool.bean.action.system.ConnectWifiAction;
 import top.bogey.touch_tool.bean.action.system.ExecuteShellAction;
+import top.bogey.touch_tool.bean.action.system.SendGamepadAction;
 import top.bogey.touch_tool.bean.action.system.GetBatteryStatusAction;
 import top.bogey.touch_tool.bean.action.system.GetBluetoothDevicesAction;
 import top.bogey.touch_tool.bean.action.system.GetDateAction;
@@ -243,6 +246,7 @@ import top.bogey.touch_tool.ui.blueprint.card.DynamicParamsActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.DynamicPinsActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.ExecuteCustomActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.InputConfigActionCard;
+import top.bogey.touch_tool.ui.blueprint.card.GamepadActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.LoggerActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard;
@@ -282,6 +286,7 @@ public class ActionInfo {
     private final static ActionInfo INVERT_START_INFO = new ActionInfo(ActionType.INVERT_START, InvertStartAction.class, R.drawable.icon_mobile_vibrate, R.string.invert_start_action, R.string.invert_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo VOLUME_KEY_START_INFO = new ActionInfo(ActionType.VOLUME_KEY_START, VolumeKeyStartAction.class, R.drawable.icon_volume, R.string.volume_key_start_action, R.string.volume_key_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MEDIA_BUTTON_START_INFO = new ActionInfo(ActionType.MEDIA_BUTTON_START, MediaButtonStartAction.class, R.drawable.icon_play_arrow, R.string.media_button_start_action, R.string.media_button_start_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo GAMEPAD_START_INFO = new ActionInfo(ActionType.GAMEPAD_START, GamepadStartAction.class, R.drawable.icon_gamepad, R.string.gamepad_start_action, R.string.gamepad_start_action_desc, 0, GamepadActionCard.class);
     private final static ActionInfo APPLICATION_INSTALLED_START_INFO = new ActionInfo(ActionType.APPLICATION_INSTALLED_START, ApplicationInstalledStartAction.class, R.drawable.icon_apps, R.string.application_installed_start_action, R.string.application_installed_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo LOGCAT_START_INFO = new ActionInfo(ActionType.LOGCAT_START, LogcatStartAction.class, R.drawable.icon_terminal, R.string.logcat_start_action, R.string.logcat_start_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CRON_TRIGGER_INFO = new ActionInfo(ActionType.CRON_TRIGGER, CronTriggerAction.class, R.drawable.icon_schedule, R.string.cron_trigger_action, R.string.cron_trigger_action_desc, 0, NormalActionCard.class);
@@ -344,12 +349,14 @@ public class ActionInfo {
     private final static ActionInfo WAIT_IN_APPLICATION_INFO = new ActionInfo(ActionType.WAIT_IN_APPLICATION, WaitInAppAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_in_app_action, R.string.wait_in_app_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo WAIT_FREEFORM_INFO = new ActionInfo(ActionType.WAIT_FREEFORM, WaitFreeformAction.class, R.drawable.icon_hourglass_bottom, R.string.wait_freeform_action, R.string.wait_freeform_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo MOVE_APP_DISPLAY_INFO = new ActionInfo(ActionType.MOVE_APP_DISPLAY, MoveAppDisplayAction.class, R.drawable.icon_mobile, R.string.move_app_display_action, R.string.move_app_display_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo HOME_TAKEOVER_INFO = new ActionInfo(ActionType.HOME_TAKEOVER, HomeTakeoverAction.class, R.drawable.icon_mobile, R.string.home_takeover_action, R.string.home_takeover_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CAST_APP_INFO = new ActionInfo(ActionType.CAST_APP, CastAppAction.class, R.drawable.icon_mobile, R.string.cast_app_action, R.string.cast_app_action_desc, 0, NormalActionCard.class);
 
     // 系统动作
     private final static ActionInfo SHELL_INFO = new ActionInfo(ActionType.SHELL, ExecuteShellAction.class, R.drawable.icon_terminal, R.string.execute_shell_action, R.string.execute_shell_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SHARE_TO_INFO = new ActionInfo(ActionType.SHARE_TO, ShareToAction.class, R.drawable.icon_share, R.string.share_to_action, R.string.share_to_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo SYSTEM_KEY_INFO = new ActionInfo(ActionType.SYSTEM_KEY, SystemKeyAction.class, R.drawable.icon_keyboard, R.string.system_key_action, R.string.system_key_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo SEND_GAMEPAD_INPUT_INFO = new ActionInfo(ActionType.SEND_GAMEPAD_INPUT, SendGamepadAction.class, R.drawable.icon_gamepad, R.string.gamepad_send_action, R.string.gamepad_send_action_desc, 0, NormalActionCard.class);
 
     private final static ActionInfo PLAY_RINGTONE_INFO = new ActionInfo(ActionType.PLAY_RINGTONE, PlayRingtoneAction.class, R.drawable.icon_notifications_active, R.string.play_ringtone_action, R.string.play_ringtone_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo STOP_RINGTONE_INFO = new ActionInfo(ActionType.STOP_RINGTONE, StopRingtoneAction.class, R.drawable.icon_notifications_off, R.string.stop_ringtone_action, R.string.stop_ringtone_action_desc, 0, NormalActionCard.class);
@@ -579,6 +586,7 @@ public class ActionInfo {
             case SENSOR_START -> SENSOR_START_INFO;
             case VOLUME_KEY_START -> VOLUME_KEY_START_INFO;
             case MEDIA_BUTTON_START -> MEDIA_BUTTON_START_INFO;
+            case GAMEPAD_START -> GAMEPAD_START_INFO;
             case APPLICATION_INSTALLED_START -> APPLICATION_INSTALLED_START_INFO;
             case LOGCAT_START -> LOGCAT_START_INFO;
             case CRON_TRIGGER -> CRON_TRIGGER_INFO;
@@ -633,12 +641,14 @@ public class ActionInfo {
             case WAIT_IN_APPLICATION -> WAIT_IN_APPLICATION_INFO;
             case WAIT_FREEFORM -> WAIT_FREEFORM_INFO;
             case MOVE_APP_DISPLAY -> MOVE_APP_DISPLAY_INFO;
+            case HOME_TAKEOVER -> HOME_TAKEOVER_INFO;
             case CAST_APP -> CAST_APP_INFO;
 
 
             case SHELL -> SHELL_INFO;
             case SHARE_TO -> SHARE_TO_INFO;
             case SYSTEM_KEY -> SYSTEM_KEY_INFO;
+            case SEND_GAMEPAD_INPUT -> SEND_GAMEPAD_INPUT_INFO;
 
             case PLAY_RINGTONE -> PLAY_RINGTONE_INFO;
             case STOP_RINGTONE -> STOP_RINGTONE_INFO;

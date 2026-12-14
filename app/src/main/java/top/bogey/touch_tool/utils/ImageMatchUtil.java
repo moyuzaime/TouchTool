@@ -35,6 +35,11 @@ public class ImageMatchUtil {
 
         // 单选取值：0/1/2 保持旧语义（整体降采样 1/2/4 倍），3/4/5 为模板缩放
         int index = singleSelect == null ? 0 : singleSelect.getIndex();
+        return resolveIndex(index);
+    }
+
+    // 旧单选的后三项只缩放模板，不能把下标当作降采样指数。
+    public static MatchScale resolveIndex(int index) {
         return switch (index) {
             case 1 -> new MatchScale(2, ORIGINAL);
             case 2 -> new MatchScale(4, ORIGINAL);

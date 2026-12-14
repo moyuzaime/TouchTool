@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="StringPinColor">#FF44FF</color>
-    <color name="IntegerPinColor">#00FF44</color>
-    <color name="FloatPinColor">#00FF88</color>
-    <color name="LongPinColor">#00FFBB</color>
-    <color name="BooleanPinColor">#BB0000</color>
-    <color name="ValueAreaPinColor">#00BBBB</color>
-    <color name="PointPinColor">#00BB88</color>
-    <color name="AreaPinColor">#008844</color>
-    <color name="SelectPinColor">#0088BB</color>
-    <color name="TouchPinColor">#008888</color>
-    <color name="NodePinColor">#888844</color>
-    <color name="ImagePinColor">#FF4400</color>
-    <color name="ColorPinColor">#FF8800</color>
-    <color name="AppPinColor">#444444</color>
+    <!-- 针脚颜色同时用于槽位和连线，按昼夜分别配色并保留类型色相。 -->
+    <color name="StringPinColor">#A32AA1</color>
+    <color name="IntegerPinColor">#337326</color>
+    <color name="FloatPinColor">#147344</color>
+    <color name="LongPinColor">#00755E</color>
+    <color name="BooleanPinColor">#AD262E</color>
+    <color name="ValueAreaPinColor">#006A82</color>
+    <color name="PointPinColor">#19796C</color>
+    <color name="AreaPinColor">#316040</color>
+    <color name="SelectPinColor">#225F9D</color>
+    <color name="TouchPinColor">#246C69</color>
+    <color name="NodePinColor">#6E6A28</color>
+    <color name="ImagePinColor">#A13E21</color>
+    <color name="ColorPinColor">#8F520F</color>
+    <color name="AppPinColor">#54565D</color>
 
-    <color name="SelectedPinMul">#ffffff</color>
-    <color name="SelectedPinAdd">#222222</color>
+    <color name="SelectedPinMul">#DADADA</color>
+    <color name="SelectedPinAdd">#000000</color>
 
     <color name="launcherBackgroundColor">#FFFAFAFA</color>
     <color name="HalfAlpha">#66000000</color>
@@ -47,7 +48,7 @@
     <color name="theme_surface_variant">#E6E6E6</color>
     <color name="theme_on_surface">#1A1A1A</color>
     <color name="theme_on_surface_variant">#5A5A5A</color>
-    <color name="theme_outline">#8A8A8A</color>
+    <color name="theme_outline">#797979</color>
     <color name="theme_outline_variant">#CFCFCF</color>
     <color name="theme_inverse_surface">#303030</color>
     <color name="theme_inverse_on_surface">#F5F5F5</color>

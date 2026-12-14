@@ -148,12 +148,21 @@ public class DisplaySettingActivity extends BaseActivity {
                     SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.set(value);
                     refreshTakeover();
                 }));
-        binding.displayAutoMoveBackSwitch.setOnSwitchClickListener(v ->
-                SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(binding.displayAutoMoveBackSwitch.isChecked()));
-        // D1 扩展：主屏小窗（freeform）出现时自动收进虚拟屏
-        binding.displaySmallWindowTakeoverSwitch.setOnSwitchClickListener(v ->
-                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(
-                        binding.displaySmallWindowTakeoverSwitch.isChecked()));
+        binding.displayAutoMoveBackSwitch.setOnSwitchClickListener(v -> {
+            SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.set(binding.displayAutoMoveBackSwitch.isChecked());
+            refreshTakeover();
+        });
+        binding.displayAutoMoveDelay.setOnClickListener(v -> SettingInputDialog.showNumber(
+                this, R.string.display_auto_move_delay,
+                SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get(), 0, 10,
+                R.string.display_input_seconds_hint, value -> {
+                    SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.set(value);
+                    refreshTakeover();
+                }));
+        binding.displaySmallWindowTakeoverSwitch.setOnSwitchClickListener(v -> {
+            SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.set(binding.displaySmallWindowTakeoverSwitch.isChecked());
+            refreshTakeover();
+        });
         binding.displaySmallWindowDelay.setOnClickListener(v -> SettingInputDialog.showNumber(
                 this, R.string.display_small_window_delay,
                 SettingSaver.TASK_DISPLAY_SMALL_WINDOW_DELAY.get(), 0, 10,
@@ -285,7 +294,6 @@ public class DisplaySettingActivity extends BaseActivity {
         binding.displayPreviewSwitch.setChecked(SettingSaver.TASK_DISPLAY_PREVIEW.get());
         binding.displayPreviewClickThroughSwitch.setChecked(SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get());
         binding.displayRecordSwitch.setChecked(SettingSaver.TASK_DISPLAY_RECORD.get());
-        binding.displayAutoMoveBackSwitch.setChecked(SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get());
         binding.displaySuperUserStatus.setDescription(superUserStatus());
         binding.displayCapabilityStatus.setDescription(capabilityStatus());
         refreshProfile();
@@ -331,11 +339,19 @@ public class DisplaySettingActivity extends BaseActivity {
                         SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get()));
     }
 
+    // 两个开关独立展开等待时间，收起时不改已保存的数值。
     private void refreshTakeover() {
+        boolean away = SettingSaver.TASK_DISPLAY_AUTO_MOVE_BACK.get();
+        binding.displayAutoMoveBackSwitch.setChecked(away);
+        binding.displayAutoMoveDelay.setVisibility(away ? View.VISIBLE : View.GONE);
+        binding.displayAutoMoveDelay.setDescription(getString(R.string.display_small_window_delay_value,
+                SettingSaver.TASK_DISPLAY_AUTO_MOVE_DELAY.get()));
+        binding.displaySmallWindowDelay.setVisibility(
+                SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get() ? View.VISIBLE : View.GONE);
         int minutes = SettingSaver.TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT.get();
         binding.displayTakeoverTimeout.setDescription(minutes <= 0
                 ? getString(R.string.display_main_takeover_timeout_desc)
-                : getString(R.string.display_keep_alive_minutes_value, minutes));
+                : getString(R.string.display_takeover_timeout_minutes, minutes));
         binding.displaySmallWindowTakeoverSwitch.setChecked(
                 SettingSaver.TASK_DISPLAY_SMALL_WINDOW_TAKEOVER.get());
         binding.displaySmallWindowDelay.setDescription(getString(
@@ -527,7 +543,9 @@ public class DisplaySettingActivity extends BaseActivity {
             DisplayBootstrap.ReleaseResult result = DisplayBootstrap.releaseAll(service);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (!result.channelAvailable) {
+                if (result.released == -2) {
+                    Toast.makeText(this, R.string.display_managed_blocked, Toast.LENGTH_LONG).show();
+                } else if (!result.channelAvailable) {
                     Toast.makeText(this, getString(R.string.display_release_no_channel_count,
                             Math.max(0, result.remaining)), Toast.LENGTH_LONG).show();
                 } else if (result.released < 0) {

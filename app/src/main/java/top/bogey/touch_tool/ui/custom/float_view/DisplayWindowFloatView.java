@@ -296,7 +296,6 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
                             DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get()),
                             DisplayKeepAlivePolicy.destroy(), epoch, true);
                     if (lease != null && !dismissed && lease.controls) {
-                        top.bogey.touch_tool.utils.audio.AppMuter.ensureAudible(packageName);
                         code = service.startApp(lease.getDisplayId(), packageName);
                         if (code == IDisplayService.START_OK) applyAppOrientation(lease.session, packageName);
                     }

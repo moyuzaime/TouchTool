@@ -28,7 +28,11 @@ public final class TaskStackWatcher extends TaskStackListener {
     private final Handler handler;
     private final AtomicBoolean queued = new AtomicBoolean();
 
-    public TaskStackWatcher(Handler handler, Listener listener) {
+    private final java.util.function.Supplier<ITaskStackCallback> callback;
+
+    public TaskStackWatcher(Handler handler, Listener listener,
+                            java.util.function.Supplier<ITaskStackCallback> callback) {
+        this.callback = callback;
         this.handler = handler;
         this.listener = listener;
     }
@@ -45,6 +49,40 @@ public final class TaskStackWatcher extends TaskStackListener {
                 AppLog.e(TAG, "任务栈回调处理失败", e);
             }
         })) queued.set(false);
+    }
+
+    // 编译桩只包含基础方法。系统有这些回调时按签名覆盖，避免主屏栈顶去重吞掉二次点击。
+    @androidx.annotation.Keep
+    public void onActivityRestartAttempt(android.app.ActivityManager.RunningTaskInfo task,
+                                         boolean homeVisible, boolean cleared, boolean visible) {
+        if (task != null) event(task.taskId, homeVisible);
+    }
+
+    @androidx.annotation.Keep
+    public void onTaskDisplayChanged(int id, int displayId) {
+        event(id, false);
+    }
+
+    @androidx.annotation.Keep
+    public void onTaskRemoved(int id) {
+        event(id, false);
+    }
+
+    @androidx.annotation.Keep
+    public void onTaskMovedToFront(android.app.ActivityManager.RunningTaskInfo task) {
+        if (task != null) event(task.taskId, false);
+    }
+
+    private void event(int id, boolean restart) {
+        handler.post(() -> {
+            ITaskStackCallback receiver = callback.get();
+            if (receiver == null) return;
+            try {
+                receiver.onTaskEvent(id, restart);
+            } catch (android.os.RemoteException e) {
+                AppLog.e(TAG, "任务事件通道已断开", e);
+            }
+        });
     }
 
     public static boolean register(TaskStackWatcher watcher) {

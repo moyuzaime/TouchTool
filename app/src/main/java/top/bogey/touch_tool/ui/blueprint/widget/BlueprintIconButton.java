@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
+import androidx.core.widget.ImageViewCompat;
 import androidx.appcompat.widget.AppCompatImageButton;
 
 import top.bogey.touch_tool.R;
@@ -49,6 +50,11 @@ public class BlueprintIconButton extends AppCompatImageButton {
         outlined = array.getBoolean(R.styleable.BlueprintIconButton_bpOutlined, false);
         checkFill = array.getColorStateList(R.styleable.BlueprintIconButton_bpCheckFill);
         array.recycle();
+        // 普通图标用表面前景色，锁定和删除等按钮保留布局指定的状态色。
+        if (ImageViewCompat.getImageTintList(this) == null && getSupportImageTintList() == null) {
+            setSupportImageTintList(ColorStateList.valueOf(DisplayUtil.getAttrColor(
+                    getContext(), com.google.android.material.R.attr.colorOnSurface)));
+        }
         strokePaint.setStyle(Paint.Style.STROKE);
         strokePaint.setStrokeWidth(DisplayUtil.dp2px(context, 1));
     }

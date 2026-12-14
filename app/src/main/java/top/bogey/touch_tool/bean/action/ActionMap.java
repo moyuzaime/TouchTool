@@ -41,6 +41,7 @@ public class ActionMap {
                     ActionType.SENSOR_START,
                     ActionType.VOLUME_KEY_START,
                     ActionType.MEDIA_BUTTON_START,
+                    ActionType.GAMEPAD_START,
                     ActionType.APPLICATION_INSTALLED_START,
                     ActionType.LOGCAT_START
             ));
@@ -104,6 +105,7 @@ public class ActionMap {
                     ActionType.WAIT_FREEFORM,
                     // 虚拟屏：运行中切屏（D2）与「投到虚拟屏并保持」（F1）
                     ActionType.MOVE_APP_DISPLAY,
+                    ActionType.HOME_TAKEOVER,
                     ActionType.CAST_APP
             ));
 
@@ -111,6 +113,7 @@ public class ActionMap {
                     ActionType.SHELL,
                     ActionType.SHARE_TO,
                     ActionType.SYSTEM_KEY,
+                    ActionType.SEND_GAMEPAD_INPUT,
                     ActionType.SYSTEM_SETTING,
 
                     ActionType.SWITCH_SCREEN,

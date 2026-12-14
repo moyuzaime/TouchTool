@@ -79,6 +79,8 @@ import top.bogey.touch_tool.bean.action.start.InvertStartAction;
 import top.bogey.touch_tool.bean.action.start.SensorStartAction;
 import top.bogey.touch_tool.bean.action.start.VolumeKeyStartAction;
 import top.bogey.touch_tool.bean.action.start.MediaButtonStartAction;
+import top.bogey.touch_tool.utils.gamepad.GamepadEvent;
+import top.bogey.touch_tool.utils.gamepad.GamepadInputManager;
 import top.bogey.touch_tool.bean.action.start.ApplicationInstalledStartAction;
 import top.bogey.touch_tool.bean.action.start.LogcatStartAction;
 import top.bogey.touch_tool.bean.action.start.CronTriggerAction;
@@ -149,7 +151,10 @@ public class MainAccessibilityService extends AccessibilityService {
 
         int eventType = event.getEventType();
         int displayId = displayIdOf(event);
-        // 副屏事件只用于本任务的等待界面变化/等待控件出现，不驱动任务状态、触发器与活动日志
+        // 窗口切换时同步目标应用的声音归属，副屏不驱动主屏触发器与活动日志。
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            top.bogey.touch_tool.service.display.DisplaySession.onAppWindow(displayId, packageName);
+        }
         boolean mainDisplay = displayId == Display.DEFAULT_DISPLAY;
         if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             // 窗口列表变化按屏通知：虚拟屏上的等待/快照类动作据此刷新
@@ -163,7 +168,11 @@ public class MainAccessibilityService extends AccessibilityService {
         }
         if (!mainDisplay) return;
         // 主屏占用检测：任务在虚拟屏用的 App 被用户在主屏打开时暂停，切走后自动继续
-        if (packageName != null) top.bogey.touch_tool.utils.app.MainScreenWatch.onMainPackage(packageName);
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                || eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            top.bogey.touch_tool.utils.app.MainScreenWatch.onWindowsChanged();
+            top.bogey.touch_tool.service.display.AppTakeoverController.changed();
+        }
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (packageName == null || className == null) return;
             if (packageName.isEmpty() || className.isEmpty()) return;
@@ -283,6 +292,8 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         connected.setValue(false);
+        // 手势/手柄类挂起状态跟随服务生命周期清理，重连后不会残留按住态
+        GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         // 解绑不一定走 onDestroy，这里必须自己清，否则静态表与系统窗口状态不一致
         FloatWindow.resetAndRemove();
@@ -322,6 +333,7 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
             connected.setValue(false);
@@ -509,12 +521,21 @@ public class MainAccessibilityService extends AccessibilityService {
         return runTask(task, startAction, null, null, sensorInfo);
     }
 
+    // 手柄触发器带上事件快照：与传感器同理，execute() 必须读到触发瞬间的按键与设备
+    public TaskRunnable runTask(Task task, StartAction startAction, GamepadEvent gamepadEvent) {
+        return runTask(task, startAction, null, null, null, gamepadEvent);
+    }
+
     // parent 不为空表示这是一条分支：父运行暂停/恢复时同步传给分支，各分支入口不用各写一遍
     public TaskRunnable runTask(Task task, StartAction startAction, ITaskListener listener, TaskRunnable parent) {
-        return runTask(task, startAction, listener, parent, null);
+        return runTask(task, startAction, listener, parent, null, null);
     }
 
     public TaskRunnable runTask(Task task, StartAction startAction, ITaskListener listener, TaskRunnable parent, TaskInfoSummary.SensorInfo sensorInfo) {
+        return runTask(task, startAction, listener, parent, sensorInfo, null);
+    }
+
+    public TaskRunnable runTask(Task task, StartAction startAction, ITaskListener listener, TaskRunnable parent, TaskInfoSummary.SensorInfo sensorInfo, GamepadEvent gamepadEvent) {
         cleanInterruptTask();
 
         if (task == null || startAction == null) return null;
@@ -524,7 +545,7 @@ public class MainAccessibilityService extends AccessibilityService {
             if (isTaskRunning(task, startAction)) return null;
         }
 
-        TaskRunnable runnable = new TaskRunnable(task, startAction, sensorInfo);
+        TaskRunnable runnable = new TaskRunnable(task, startAction, sensorInfo, gamepadEvent);
         // 若当前任务有分支日志收集器（并行/异步分支），把本 runnable 的缓存日志也登记进去
         if (listener != null) runnable.addListener(listener);
 
@@ -1635,6 +1656,11 @@ public class MainAccessibilityService extends AccessibilityService {
     protected boolean onKeyEvent(KeyEvent event) {
         if (event == null) return super.onKeyEvent(event);
         if (handler == null) handler = new Handler(Looper.getMainLooper());
+
+        // 手柄输入：数字键命中手柄来源时归一化并分发任务，事件本身仍原样放行给前台应用
+        if (GamepadInputManager.getInstance().handleBackgroundKeyEvent(event)) {
+            return super.onKeyEvent(event);
+        }
 
         // 「音量按键关闭任务」开关：音量减短按停止全部任务、长按开关软件功能（原逻辑不动）
         if (SettingSaver.TASK_VOLUME_KEY_STOP.get() && event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {

@@ -60,4 +60,13 @@ interface IRootDisplayService {
     boolean injectUp(int displayId, float x, float y);
     // 定向注入任务手势的一帧，支持多指。
     boolean injectTouchEvent(int displayId, in MotionEvent event);
+
+    // 虚拟手柄：按屏打开可枚举的 UHID 手柄，返回空串表示成功，否则是失败原因
+    String openGamepad(int displayId, String deviceName);
+    boolean sendGamepad(int displayId, int buttons, float lx, float ly, float rx, float ry, float lt, float rt);
+    void closeGamepad(int displayId);
+    boolean injectGamepadKey(int displayId, int keyCode, int durationMs, int targetUid);
+    boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
+                               float lt, float rt, int durationMs, int targetUid);
+    String gamepadCapabilities();
 }

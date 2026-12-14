@@ -1,7 +1,6 @@
 package top.bogey.touch_tool.ui.blueprint.pin;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.PointF;
 import android.graphics.RectF;
@@ -512,7 +511,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     @ColorInt
     public int getPinColor() {
         if (slotView != null) return slotView.getPinColor();
-        return Color.GRAY;
+        return DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurfaceVariant);
     }
 
     @Override

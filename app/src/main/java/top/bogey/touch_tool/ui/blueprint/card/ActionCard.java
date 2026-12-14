@@ -114,7 +114,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         init();
 
         badgeBgPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorTertiary));
-        badgeTextPaint.setColor(android.graphics.Color.WHITE);
+        badgeTextPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnTertiary));
         badgeTextPaint.setTextAlign(Paint.Align.CENTER);
         badgeTextPaint.setTextSize(DisplayUtil.dp2px(context, 9));
         badgeTextPaint.setFakeBoldText(true);

@@ -67,10 +67,9 @@ public final class DisplaySessionPool {
                 if (service == null) return null;
                 int[] main = DisplaySession.mainMetrics();
                 try {
-                    // 建屏一律带 DESTROY_CONTENT_ON_REMOVAL：留池只是「不释放」，
-                    // 真释放时屏上 App 必须跟着走，否则任务窗口会掉回主屏变成「第二块屏/小窗」
+                    // 蓝图托管屏被系统移除时保留内容，普通任务沿用销毁策略。
                     DisplaySession session = DisplaySession.create(service, profile, requestedPreset,
-                            DisplayKeepAlivePolicy.destroy(), main[0], main[1], main[2]);
+                            key.equals("managed") ? DisplayKeepAlivePolicy.keepUntilIdle() : DisplayKeepAlivePolicy.destroy(), main[0], main[1], main[2]);
                     AppLog.d(TAG, "建屏 displayId=" + session.getDisplayId() + "，参数 "
                             + session.getProfile().label() + " " + session.getWidth() + "×"
                             + session.getHeight() + "@" + session.getDensityDpi());
@@ -118,6 +117,21 @@ public final class DisplaySessionPool {
     // 自检共用会话，只有新建自己的屏时才执行改尺寸的探针。
     public Leased acquire(DisplayProfile profile, int flagsPreset, DisplayKeepAlivePolicy policy) {
         return acquire(profile, flagsPreset, policy, DisplayBootstrap.epoch(), true, true);
+    }
+
+    // 蓝图托管只使用新建的非销毁屏，不接手任务留下的屏。
+    Leased acquireManaged(int preset) {
+        synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
+            if (lease.size() != 0 || controller != null) throw new BusyException();
+            requestedProfile = DisplayProfile.followMain();
+            requestedPreset = DisplayFlags.clampPreset(preset);
+            DisplayBootstrap.ensureClean(DisplayCapability.displayService());
+            DisplayLease.Lease<DisplaySession> item = lease.acquire("managed", DisplaySessionPool::isAlive);
+            if (item == null) return null;
+            currentSession = item.value;
+            controller = new Leased(item, DisplayKeepAlivePolicy.destroy(), true);
+            return controller;
+        }
     }
 
     // 任务需要独占控制，悬浮窗在已有控制者时可以降为只读预览。

@@ -1,9 +1,12 @@
 package top.bogey.touch_tool.ui;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.Animation;
@@ -32,6 +35,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
+import top.bogey.touch_tool.ui.blueprint.selecter.gamepad.GamepadConfigDialog;
 import top.bogey.touch_tool.ui.setting.SettingView;
 import top.bogey.touch_tool.ui.task.TaskView;
 import top.bogey.touch_tool.ui.tool.ToolView;
@@ -39,6 +43,7 @@ import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.event.EventBus;
 import top.bogey.touch_tool.utils.event.EventEmitter;
+import top.bogey.touch_tool.utils.gamepad.GamepadInputManager;
 
 public class MainActivity extends FloatViewActivity {
     public static final String INTENT_KEY_OPEN_TASK = "INTENT_KEY_OPEN_TASK";
@@ -102,6 +107,27 @@ public class MainActivity extends FloatViewActivity {
         pendingRebind = false;
         // 重启流程包含解绑/重绑等待，放到后台线程，避免每次回前台都卡住首帧
         AppUtil.scheduleAccessibilityRestart(this);
+    }
+
+    // 手柄录入/测试会话激活时，在主窗口这一层接管匹配的手柄输入；
+    // 会话没激活时完全走原有分发，方向键导航、按键快捷键都不受影响
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (GamepadInputManager.getInstance().handleForegroundKeyEvent(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (GamepadInputManager.getInstance().handleForegroundMotionEvent(event)) return true;
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    // MainActivity 自己消费旋转事件（configChanges）：手柄弹窗需要按新方向重建窗口尺寸
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        GamepadConfigDialog.notifyConfigurationChanged();
     }
 
     @Override

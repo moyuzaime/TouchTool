@@ -247,8 +247,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private ComposePathEffect selectPathEffect;
     private float selectEffectGridSize = -1f;
     // 绘制路径里用到的颜色只解析一次：主题/动态色变化随 View 重建
-    private final int colorPrimaryInverse;
-    private final int colorPrimaryVariant;
+    private final int colorCanvasForeground;
+    private final int colorSelection;
     // 导出截图时不做连线裁剪，视口给一个足够大的范围
     private static final float CAPTURE_VIEWPORT = 1_000_000f;
     private boolean capturing = false;
@@ -354,13 +354,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         gridSize = DisplayUtil.dp2px(context, GRID_DP_SIZE);
         overview = new BlueprintOverview(context, gridSize, this::postInvalidateOnAnimation);
 
-        colorPrimaryVariant = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant);
-        colorPrimaryInverse = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryInverse);
+        colorCanvasForeground = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        colorSelection = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
 
         gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         gridPaint.setStrokeWidth(1);
         gridPaint.setStyle(Paint.Style.STROKE);
-        gridPaint.setColor(colorPrimaryVariant);
+        gridPaint.setColor(colorCanvasForeground);
         gridPaint.setAlpha(BlueprintGrid.BASE_ALPHA);
 
         linkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1422,7 +1422,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         collectPreviewCandidates(grid);
         canvas.save();
         canvas.translate(offsetX, offsetY);
-        previewInk.setColor(colorPrimaryVariant);
+        previewInk.setColor(colorCanvasForeground);
         previewInk.setStyle(Paint.Style.STROKE);
         previewInk.setStrokeWidth(grid * 0.18f);
         previewLinks.rewind();
@@ -3218,7 +3218,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 dragCornerEffect = new CornerPathEffect(scaledGrid * CardLayoutHelper.CORNER_GRID_COUNT / 2f);
             }
             linkPaint.setPathEffect(dragCornerEffect);
-            linkPaint.setColor(colorPrimaryInverse);
+            linkPaint.setColor(touchedPin == null ? colorCanvasForeground : touchedPin.getPinColor());
             // 临时线画在屏幕坐标里，线宽也得显式给：linkPaint 是共用的，没现成连线时
             // LinkScene 会提前返回、把线宽留在默认的 0（发丝线），拖出来的线会细得看不见
             linkPaint.setStrokeWidth(scaledGrid / 4f);
@@ -3272,7 +3272,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 selectPathEffect = new ComposePathEffect(selectCornerEffect, selectDashEffect);
             }
             linkPaint.setPathEffect(selectPathEffect);
-            linkPaint.setColor(colorPrimaryVariant);
+            linkPaint.setColor(colorSelection);
             // 虚框画在屏幕坐标里，线宽必须显式给：linkPaint 是共用的，画完连线时它停在「内容网格/4」，
             // 而任务里一条连线都没有时 LinkScene 会提前返回、线宽留在默认的 0，
             // 结果同一份代码在不同任务里画出来的虚框一会儿粗一会儿是发丝线

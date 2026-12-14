@@ -29,6 +29,7 @@ public final class TaskDumpParser {
         String[] lines = dump.split("\n");
         for (int i = 0; i < lines.length; i++) {
             String trimmed = lines[i].trim();
+            if (trimmed.contains("Display: mDisplayId=")) break;
             if (trimmed.startsWith("Display #")) {
                 inDisplay = trimmed.equals(header);
                 continue;
@@ -38,7 +39,8 @@ public final class TaskDumpParser {
             String activityName = null;
             for (int j = i + 1; j < lines.length; j++) {
                 String next = lines[j].trim();
-                if (next.startsWith("* Task{")) break;
+                if (next.startsWith("* Task{") || next.startsWith("Display #")
+                        || next.startsWith("Display: mDisplayId=")) break;
                 Matcher matcher = TASK_TOP_ACTIVITY.matcher(next);
                 if (matcher.find()) {
                     activityName = matcher.group(2);
@@ -58,6 +60,7 @@ public final class TaskDumpParser {
         boolean inDisplay = false;
         for (String line : dump.split("\n")) {
             String trimmed = line.trim();
+            if (trimmed.contains("Display: mDisplayId=")) break;
             if (trimmed.startsWith("Display #")) {
                 inDisplay = trimmed.equals(header);
                 continue;
@@ -103,6 +106,7 @@ public final class TaskDumpParser {
         boolean inDisplay = false;
         for (String line : dump.split("\n")) {
             String trimmed = line.trim();
+            if (trimmed.contains("Display: mDisplayId=")) break;
             if (trimmed.startsWith("Display #")) {
                 inDisplay = trimmed.equals(header);
                 continue;
@@ -128,6 +132,7 @@ public final class TaskDumpParser {
         int fallback = -1;
         for (String line : dump.split("\n")) {
             String trimmed = line.trim();
+            if (trimmed.contains("Display: mDisplayId=")) break;
             if (trimmed.startsWith("Display #")) {
                 inDisplay = trimmed.equals(header);
                 continue;
@@ -156,6 +161,7 @@ public final class TaskDumpParser {
         boolean inDisplay = false;
         for (String line : dump.split("\n")) {
             String trimmed = line.trim();
+            if (trimmed.contains("Display: mDisplayId=")) break;
             if (trimmed.startsWith("Display #")) {
                 inDisplay = trimmed.equals(header);
             } else if (inDisplay && trimmed.startsWith("* Task{") && taskIdOf(trimmed) == taskId) {

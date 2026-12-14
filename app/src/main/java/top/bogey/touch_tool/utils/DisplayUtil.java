@@ -45,10 +45,11 @@ public class DisplayUtil {
     private static Size insetsCacheSize;
     private static Rect insetsCache;
 
-    // 属性色缓存：按 Theme 弱引用键控，主题/动态色变化会换 Theme 对象，缓存随旧主题一起失效。
+    // 属性色按 Theme 与当前昼夜配置缓存，避免同一 Theme 在配置变化后沿用旧值。
     // 蓝图每张卡构造都要解析三四个属性色（每次都 obtainStyledAttributes），1000 张卡就是几千次，
     // 这里按 (Theme, attr) 只解析一次；Theme 为 null（部分测试/非界面 Context）时退回直读。
-    private static final java.util.WeakHashMap<Resources.Theme, SparseIntArray> ATTR_COLOR_CACHE = new java.util.WeakHashMap<>();
+    private record ThemeColors(int nightMode, SparseIntArray colors) {}
+    private static final java.util.WeakHashMap<Resources.Theme, ThemeColors> ATTR_COLOR_CACHE = new java.util.WeakHashMap<>();
 
     @ColorInt
     public static int getAttrColor(Context context, int id) {
@@ -56,15 +57,16 @@ public class DisplayUtil {
         Resources.Theme theme = context.getTheme();
         if (theme == null) return resolveAttrColor(context, id);
 
+        int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         synchronized (ATTR_COLOR_CACHE) {
-            SparseIntArray cache = ATTR_COLOR_CACHE.get(theme);
-            if (cache != null) {
-                int index = cache.indexOfKey(id);
-                if (index >= 0) return cache.valueAt(index);
-            } else {
-                cache = new android.util.SparseIntArray();
-                ATTR_COLOR_CACHE.put(theme, cache);
+            ThemeColors entry = ATTR_COLOR_CACHE.get(theme);
+            if (entry == null || entry.nightMode() != nightMode) {
+                entry = new ThemeColors(nightMode, new SparseIntArray());
+                ATTR_COLOR_CACHE.put(theme, entry);
             }
+            SparseIntArray cache = entry.colors();
+            int index = cache.indexOfKey(id);
+            if (index >= 0) return cache.valueAt(index);
             int color = resolveAttrColor(context, id);
             cache.put(id, color);
             return color;
@@ -76,10 +78,8 @@ public class DisplayUtil {
     private static int resolveAttrColor(Context context, int id) {
         int[] attrs = {id};
         try (TypedArray typedArray = context.obtainStyledAttributes(attrs)) {
-            int resourceId = typedArray.getResourceId(0, 0);
-            return context.getColor(resourceId);
-        } catch (Exception e) {
-            return 0;
+            // 直接取主题已解析的颜色，避免二次查资源时按系统模式选到另一套色板。
+            return typedArray.getColor(0, Color.TRANSPARENT);
         }
     }
 
@@ -103,7 +103,8 @@ public class DisplayUtil {
 
     @ColorInt
     public static int getTextColor(@ColorInt int backgroundColor) {
-        return Color.luminance(backgroundColor) > 0.5 ? Color.BLACK : Color.WHITE;
+        // 黑白文字的对比度在此亮度相等，取较高的一侧。
+        return Color.luminance(backgroundColor) > 0.179f ? Color.BLACK : Color.WHITE;
     }
 
     public static float dp2px(Context context, float dp) {
@@ -484,7 +485,7 @@ public class DisplayUtil {
         }
     }
 
-    private static final double[] DEFAULT_SCALES = {1.0};
+
 
     public static native MatchResult nativeMatchTemplate(Bitmap bitmap, Bitmap template, int downsample, double[] scales, boolean canny);
 
@@ -492,7 +493,7 @@ public class DisplayUtil {
         return matchTemplate(bitmap, template, area, similarity, 0, false);
     }
 
-    // speed 为旧接口用的整体降采样指数（0/1/2 → 1/2/4 倍）
+    // speed 是缩放选项的下标，解析规则与图片卡片一致。
     public static Rect matchTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
         MatchResult matchResult = matchTemplateResult(bitmap, template, area, similarity, speed, canny);
         if (matchResult == null) return null;
@@ -503,14 +504,8 @@ public class DisplayUtil {
         return matchTemplateResult(bitmap, template, area, similarity, 0, false);
     }
     public static MatchResult matchTemplateResult(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
-        return matchTemplateResult(bitmap, template, area, similarity, downsampleBySpeed(speed), DEFAULT_SCALES, canny);
-    }
-
-    // 旧 speed 参数（0/1/2 → 整体降采样 1/2/4 倍），越界值截断避免位移过大
-    private static int downsampleBySpeed(int speed) {
-        if (speed <= 0) return 1;
-        if (speed >= 4) return 16;
-        return 1 << speed;
+        ImageMatchUtil.MatchScale scale = ImageMatchUtil.resolveIndex(speed);
+        return matchTemplateResult(bitmap, template, area, similarity, scale.downsample(), scale.scales(), canny);
     }
 
     // downsample: 整体降采样倍数（旧「两倍/四倍」语义）；scales: 模板缩放比例数组（多尺度搜索）
@@ -536,7 +531,7 @@ public class DisplayUtil {
             }
 
             MatchResult matchResult = nativeMatchTemplate(src, tmplArgb, downsample, scales, canny);
-            if (matchResult == null) return null;
+            if (matchResult == null || matchResult.area.isEmpty()) return null;
             AppLog.d("图像", "matchTemplateResult: value = " + matchResult.value + ", scale = " + matchResult.scale);
             if (matchResult.value * 100 < similarity) return null;
             matchResult.area.offset(clipArea.left, clipArea.top);
@@ -556,7 +551,8 @@ public class DisplayUtil {
     public static native List<MatchResult> nativeMatchAllTemplate(Bitmap bitmap, Bitmap template, int similarity, int downsample, double[] scales, boolean canny);
 
     public static synchronized List<MatchResult> matchAllTemplate(Bitmap bitmap, Bitmap template, Rect area, int similarity, int speed, boolean canny) {
-        return matchAllTemplate(bitmap, template, area, similarity, downsampleBySpeed(speed), DEFAULT_SCALES, canny);
+        ImageMatchUtil.MatchScale scale = ImageMatchUtil.resolveIndex(speed);
+        return matchAllTemplate(bitmap, template, area, similarity, scale.downsample(), scale.scales(), canny);
     }
 
     // downsample: 整体降采样倍数；scales: 模板缩放比例数组，跨尺度结果统一去重后按分数降序

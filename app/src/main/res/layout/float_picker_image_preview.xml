@@ -66,7 +66,7 @@
                         <com.google.android.material.textview.MaterialTextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/image_action_scale"
+                            android:text="@string/vision_mode"
                             android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
 
                         <com.google.android.material.button.MaterialButton
@@ -86,35 +86,22 @@
 
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/threshold"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="center_vertical">
-
-                        <com.google.android.material.textview.MaterialTextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/image_action_canny"
-                            android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
-
-                        <FrameLayout
-                            android:layout_width="?attr/iconButtonSize"
-                            android:layout_height="?attr/smallIconButtonSize">
-
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/cannySwitch"
-                                android:layout_width="52dp"
-                                android:layout_height="?attr/iconButtonSize"
-                                android:layout_gravity="center"
-                                android:scaleX="0.5"
-                                android:scaleY="0.5" />
-
-                        </FrameLayout>
-
-                    </LinearLayout>
-
+                        android:layout_gravity="center_vertical"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
                 </LinearLayout>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/linkedHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxWidth="280dp"
+                    android:text="@string/vision_preview_link"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -171,29 +158,15 @@
 
                 </LinearLayout>
 
-                <FrameLayout
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/matchedImage"
-                        android:layout_width="match_parent"
-                        android:layout_height="96dp"
-                        android:layout_gravity="center"
-                        android:scaleType="fitCenter"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/similarity"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end|bottom"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="end">
+                        android:layout_gravity="center_horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/matchButton"
@@ -220,7 +193,22 @@
 
                     </LinearLayout>
 
-                </FrameLayout>
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/matchedImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="88dp"
+                        android:layout_gravity="center"
+                        android:scaleType="fitCenter"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/similarity"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginVertical="?attr/defaultOffset"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
+                </LinearLayout>
 
             </LinearLayout>
 

@@ -131,6 +131,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="?attr/defaultOffset"
+                android:textColor="?attr/colorOnTertiaryContainer"
                 android:textSize="9sp" />
 
         </com.google.android.material.card.MaterialCardView>

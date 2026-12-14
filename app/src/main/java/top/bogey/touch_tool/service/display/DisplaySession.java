@@ -37,7 +37,9 @@ import top.bogey.touch_tool.utils.AppLog;
 public final class DisplaySession {
     private static final String TAG = "虚拟屏";
     public static final int PREVIEW_MAX_FPS = 30;
-    private static final int CAPTURE_MAX_FPS = 10;
+    private final DisplayAudio audio = new DisplayAudio();
+    private final DisplayFrameRate rate = new DisplayFrameRate(SystemClock.uptimeMillis());
+    private final Set<FrameListener> previews = ConcurrentHashMap.newKeySet();
     private static final ExecutorService FRAME_OUTPUT = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "display-frame-output");
         thread.setDaemon(true);
@@ -253,6 +255,7 @@ public final class DisplaySession {
     // 特权服务断开后标记失效：不阻塞断开回调，由任务下一次动作清理并重建
     public void invalidate() {
         invalidated = true;
+        audio.end();
         synchronized (frameLock) {
             clearPendingFrame();
             frameLock.notifyAll();
@@ -422,6 +425,65 @@ public final class DisplaySession {
         return true;
     }
 
+    // 复用保留屏时，任务可能直接操作已在运行的应用。
+    public void beginTask(boolean reused) {
+        rate.reset(SystemClock.uptimeMillis());
+        audio.begin();
+        if (!isUsable()) {
+            audio.end();
+            return;
+        }
+        if (reused) {
+            try {
+                WindowTaskInfo info = service.topWindowTask(displayId);
+                if (info != null) audio.track(info.packageName);
+            } catch (RuntimeException e) {
+                AppLog.e(TAG, "读取保留屏应用失败", e);
+            }
+        }
+    }
+
+    public void endTask() {
+        audio.end();
+    }
+
+    // 启动失败仅撤销本次新增的包。主屏正在使用的目标由原有冲突检查处理。
+    public boolean launch(String name, java.util.function.BooleanSupplier start) {
+        boolean added = false;
+        boolean started = false;
+        try {
+            if (name != null && !name.isEmpty()) {
+                WindowTaskInfo main = service.topWindowTask(Display.DEFAULT_DISPLAY);
+                if (main == null || !name.equals(main.packageName)) added = audio.prepare(name);
+            }
+            started = isUsable() && start.getAsBoolean();
+            if (started) {
+                noteActivity();
+                audio.track(name);
+            }
+            return started;
+        } finally {
+            if (added && !started) audio.forget(name);
+        }
+    }
+
+    // 仅处理本工具的虚拟屏和主屏，外接显示器不参与。
+    public static void onAppWindow(int screen, String name) {
+        if (name == null || name.isEmpty() || SESSIONS.isEmpty()) return;
+        for (DisplaySession session : SESSIONS) {
+            if (!session.isUsable()) continue;
+            if (screen == Display.DEFAULT_DISPLAY) session.audio.forget(name);
+            else if (screen > 0 && screen == session.displayId) session.audio.track(name);
+        }
+    }
+
+    // 高频按键、手势与截图共用升档窗口。
+    public void noteActivity() {
+        int previous = captureFps();
+        rate.request(SystemClock.uptimeMillis());
+        if (captureFps() > previous && handler.hasCallbacks(drainFrame)) handler.post(drainFrame);
+    }
+
     // 没有消费者时只保留最新的原始帧，静止画面的按需截图也能立即取得当前画面。
     public void addConsumer(Object token) {
         if (token != null && isUsable() && consumers.add(token)) handler.post(drainFrame);
@@ -453,61 +515,78 @@ public final class DisplaySession {
         }
     }
 
-    public void addFrameListener(FrameListener listener) {
-        if (listener == null || !isUsable()) return;
-        frameListeners.addIfAbsent(listener);
+    // 预览窗口可能重复绑定；录制只订阅画面，不算可见窗口。
+    public synchronized void addFrameListener(FrameListener listener) {
+        if (listener == null || !isUsable() || !previews.add(listener)) return;
+        audio.preview(true);
+        subscribe(listener);
+    }
+
+    // 后台录制不会改变应用声音。
+    synchronized void addRecordingListener(FrameListener listener) {
+        subscribe(listener);
+    }
+
+    private void subscribe(FrameListener listener) {
+        if (!isUsable() || !frameListeners.addIfAbsent(listener)) return;
         addConsumer(listener);
     }
 
-    public void removeFrameListener(FrameListener listener) {
+    public synchronized void removeFrameListener(FrameListener listener) {
         if (listener == null) return;
         frameListeners.remove(listener);
         removeConsumer(listener);
-    }
-
-    private final Runnable drainFrame = () -> consumePendingFrame(false);
-    private long lastCopyAt;
-
-    private void onImageAvailable(ImageReader imageReader) {
-        try {
-            synchronized (frameLock) {
-                if (imageReader != reader || displayId <= 0 || !isUsable()) return;
-                Image image = imageReader.acquireLatestImage();
-                if (image == null) return;
-                clearPendingFrame();
-                pendingImage = image;
-                pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
-                        System.currentTimeMillis(), SystemClock.uptimeMillis(), displayRotation);
-            }
-            consumePendingFrame(false);
-        } catch (RuntimeException e) {
-            if (isUsable()) AppLog.e(TAG, "收帧失败", e);
+        if (previews.remove(listener) && previews.isEmpty()) {
+            rate.reset(SystemClock.uptimeMillis());
+            audio.preview(false);
         }
     }
 
-    // 消费后先关闭 Image，再分发位图。尾帧单独调度，避免静止前最后一帧被限速丢掉。
+    // 预览优先，只有录制订阅时保持录制的采样频率。
+    int captureFps() {
+        return rate.fps(SystemClock.uptimeMillis(), !previews.isEmpty(), !frameListeners.isEmpty(), probeActive);
+    }
+
+    private final Runnable drainFrame = () -> consumePendingFrame(false);
+    private long lastAcquireAt;
+
+    // 在获取缓冲区之前限速。多个回调合并为一次取最新帧，静止前的尾帧也会被处理。
+    private void onImageAvailable(ImageReader source) {
+        if (source != reader || handler.hasCallbacks(drainFrame)) return;
+        consumePendingFrame(false);
+    }
+
     private void consumePendingFrame(boolean requested) {
         synchronized (frameLock) {
-            if (!isUsable() || pendingImage == null || consumers.isEmpty() && !probeActive) return;
+            if (!isUsable() || displayId <= 0) return;
             long now = SystemClock.uptimeMillis();
-            int fps = frameListeners.isEmpty() ? CAPTURE_MAX_FPS : PREVIEW_MAX_FPS;
-            long wait = lastCopyAt + 1000 / fps - now;
+            long wait = lastAcquireAt + 1000 / captureFps() - now;
             handler.removeCallbacks(drainFrame);
             if (!requested && wait > 0) {
                 handler.postDelayed(drainFrame, wait);
                 return;
             }
             try {
-                if (!copyPendingFrame()) return;
-                frameInfo = pendingInfo;
-                lastCopyAt = now;
-                frameLock.notifyAll();
-                if (probeActive) analyzeProbeFrame();
+                Image image = reader.acquireLatestImage();
+                if (image != null) {
+                    clearPendingFrame();
+                    pendingImage = image;
+                    pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
+                            System.currentTimeMillis(), now, displayRotation);
+                    lastAcquireAt = now;
+                }
+                if (pendingImage == null || !requested && consumers.isEmpty() && !probeActive) return;
+                try {
+                    if (!copyPendingFrame()) return;
+                    frameInfo = pendingInfo;
+                    frameLock.notifyAll();
+                    if (probeActive) analyzeProbeFrame();
+                } finally {
+                    clearPendingFrame();
+                }
             } catch (RuntimeException e) {
-                AppLog.e(TAG, "复制虚拟屏帧失败", e);
+                if (isUsable()) AppLog.e(TAG, "采集虚拟屏帧失败", e);
                 return;
-            } finally {
-                clearPendingFrame();
             }
         }
         requestPreviewDispatch();
@@ -561,7 +640,7 @@ public final class DisplaySession {
             synchronized (frameLock) {
                 if (!isUsable() || fullFrame == null || frameInfo == null || frameListeners.isEmpty()) return;
                 long now = SystemClock.uptimeMillis();
-                long wait = lastDispatchAt + 1000 / PREVIEW_MAX_FPS - now;
+                long wait = lastDispatchAt + 1000 / captureFps() - now;
                 handler.removeCallbacks(dispatchFrame);
                 if (wait > 0) {
                     handler.postDelayed(dispatchFrame, wait);
@@ -598,7 +677,11 @@ public final class DisplaySession {
     public FrameSnapshot awaitFrame(long timeoutMillis) {
         long deadline = SystemClock.uptimeMillis() + timeoutMillis;
         synchronized (frameLock) {
-            if (pendingImage != null && timeoutMillis > 0) handler.post(() -> consumePendingFrame(true));
+            // 截图、取色、找图直接取队列中最新一帧，跳过后台采样间隔。
+            if (timeoutMillis > 0) {
+                noteActivity();
+                consumePendingFrame(true);
+            }
             while (isUsable()) {
                 if (frameInfo != null && fullFrame != null && (pendingImage == null || timeoutMillis == 0)) {
                     Bitmap copy = fullFrame.copy(Bitmap.Config.ARGB_8888, false);
@@ -614,6 +697,22 @@ public final class DisplaySession {
                 }
             }
             return null;
+        }
+    }
+
+    // 接管前先排空旧帧，后续必须拿到迁移后生成且可读取的画面。仅在工作线程调用。
+    public int takeoverFrameVersion() {
+        synchronized (frameLock) {
+            consumePendingFrame(true);
+            return imageVersion;
+        }
+    }
+
+    public boolean hasTakeoverFrame(int afterVersion) {
+        synchronized (frameLock) {
+            consumePendingFrame(true);
+            return isUsable() && frameInfo != null && frameInfo.version() > afterVersion
+                    && fullFrame != null && !fullFrame.isRecycled() && !isDarkFrame(fullFrame);
         }
     }
 
@@ -706,6 +805,7 @@ public final class DisplaySession {
         synchronized (geometryLock) {
             if (released) return;
             released = true;
+            audio.end();
             SESSIONS.remove(this);
             int id = displayId;
             displayId = -1;
@@ -735,6 +835,7 @@ public final class DisplaySession {
                 if (previewBuffer != null) previewBuffer.recycle();
                 previewBuffer = null;
             });
+            previews.clear();
             frameListeners.clear();
             consumers.clear();
             try {
