@@ -13,6 +13,7 @@
 """
 
 import argparse
+import html
 import re
 import sys
 from pathlib import Path
@@ -37,6 +38,18 @@ HEAD = """<!DOCTYPE html>
   .cards-page blockquote { color: var(--ifm-color-emphasis-700); }
   .cards-page ul { padding-left: 1.5rem; }
   .cards-page li { margin: .25rem 0; }
+  .cards-page [id] { scroll-margin-top: 5rem; }
+  .cards-page h3 { border-top: 1px solid rgba(128,128,128,.4); padding-top: 1.25rem; }
+  .cards-page h3 code { font-size: .8em; overflow-wrap: anywhere; }
+  .cards-page img { display: block; max-width: 100%; height: auto; margin: .45rem 0; border-radius: 8px; }
+  .cards-page .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .3rem 1rem; }
+  .cards-page blockquote p { margin: .4rem 0; }
+  .cards-page a { overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    .cards-nav a:nth-last-child(-n+2) { display: none; }
+    .cards-page { padding: 4.5rem 1rem 2rem; }
+    .cards-page ul { padding-left: 1.1rem; }
+  }
   .cards-page code { background: rgba(128,128,128,.18); border-radius: 4px; padding: 0 .3rem; }
   .cards-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: 1rem; padding: .75rem 1.25rem; background: var(--ifm-navbar-background-color, #1b1b1d); border-bottom: 1px solid rgba(128,128,128,.25); }
   .cards-nav a { color: var(--ifm-link-color, #4dabf7); text-decoration: none; }
@@ -47,14 +60,12 @@ HEAD = """<!DOCTYPE html>
 <nav class="cards-nav">
   <a href="/TouchTool/">← 返回首页</a>
   <b>卡片说明</b>
-  <a href="/TouchTool/docs/getting-started">快速开始</a>
+  <a href="#index">目录</a>
   <a href="/TouchTool/docs/actions/start">动作参考</a>
   <a href="https://github.com/moyuzaime/TouchTool" target="_blank" rel="noopener noreferrer">GitHub</a>
 </nav>
 <main class="cards-page">
   <h1>卡片说明</h1>
-  <p>全部动作卡片的用途、针脚含义与实际使用示例；每张卡附真机渲染图与源码位置链接。</p>
-  <p><em>本页由 <code>tools/docs/gen_cards_html.py</code> 从仓库根目录的卡片使用说明自动生成，勿手改。</em></p>
 """
 
 FOOT = """
@@ -64,25 +75,37 @@ FOOT = """
 """
 
 CARD_RE = re.compile(r"^###\s+(.+?)（`ActionType\.(\w+)`）\s*$")
-IMG_STYLE = 'style="max-width:480px;width:100%;border-radius:8px;border:1px solid rgba(128,128,128,.35);margin:8px 0;"'
+PREVIEW_RE = re.compile(r'\[<img src="(cards/\w+\.png)" alt="([^"]+)" width="(\d+)">\]\(\1\)')
 QUOTE_STYLE = "border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;"
 
 
 def inline(text: str, type_by_title: dict) -> str:
     """轻量行内转换：先转义，再处理 图片/链接/行内代码/粗体。"""
-    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # 只识别链接与图片路径相同的缩略图，其余 HTML 按普通文字转义。
+    preview = PREVIEW_RE.search(text)
+    if preview:
+        path, label, width = preview.groups()
+        return (inline(text[:preview.start()], type_by_title)
+                + f'<a href="../../{path}"><img src="../../{path}" loading="lazy" '
+                  f'alt="{html.escape(label)}" width="{width}" /></a>'
+                + inline(text[preview.end():], type_by_title))
+    text = html.escape(text, quote=False)
     # 图片
     def img(m):
         alt = m.group(1)
         path = m.group(2)
-        if path.endswith(".png"):
-            return f'<img src="../../cards/{alt}.png" alt="{alt}" {IMG_STYLE} />'
+        if path.startswith("cards/"):
+            return f'<img src="../../{path}" alt="{alt}" loading="lazy" width="400" />'
         return f'<img src="{path}" alt="{alt}" />'
     text = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", img, text)
     # 链接（相对仓库路径转 GitHub）
     def link(m):
         label = m.group(1)
         target = m.group(2)
+        if target.startswith("../app/src/"):
+            target = target[3:]
+        if target.split("#")[0].endswith(".md") or target.startswith("examples/"):
+            target = GITHUB_RAW + "docs/" + target
         if target.startswith("app/src/"):
             return f'<a href="{GITHUB_RAW}{target}" target="_blank" rel="noopener noreferrer">{label}</a>'
         if target.startswith("#"):
@@ -131,7 +154,7 @@ def parse() -> tuple[list[str], list[dict]]:
                 current_card = None
             i += 1
             continue
-        if line == "---" or not line.strip():
+        if line == "---" or not line.strip() or line.startswith('<a name="'):
             i += 1
             continue
         if line.startswith("> "):
@@ -142,6 +165,15 @@ def parse() -> tuple[list[str], list[dict]]:
                 current["quote"].append(quote_line)
             i += 1
             continue
+        if current_card is not None and line.startswith("  ```"):
+            i += 1
+            code = []
+            while i < len(lines) and lines[i].strip() != "```":
+                code.append(lines[i].removeprefix("  "))
+                i += 1
+            current_card["items"].append(("code", "\n".join(code)))
+            i += 1
+            continue
         if line.startswith("- ") and current_card is not None:
             current_card["items"].append(("li", line[2:].strip()))
             i += 1
@@ -150,6 +182,8 @@ def parse() -> tuple[list[str], list[dict]]:
             current_card["items"].append(("sub", line[4:].strip()))
             i += 1
             continue
+        if line.startswith("  ") and current_card is not None:
+            current_card["items"].append(("note", line.strip()))
         i += 1
     return header_quotes, chapters
 
@@ -162,19 +196,19 @@ def render() -> str:
             type_by_title.setdefault(card["title"], card["type"])
 
     parts = [HEAD]
-    parts.append('<h2 style="margin-top:2rem;">目录</h2>\n  <ul>')
+    parts.append('<h2 id="index">目录</h2>\n  <ul class="groups">')
     for number, chapter in enumerate(chapters, start=1):
-        parts.append(f'<li><a href="#group-{number}">{chapter["title"]}</a></li>')
+        parts.append(f'<li><a href="#group-{number}">{chapter["title"]}（{len(chapter["cards"])}）</a></li>')
     parts.append("</ul>")
     parts.append(f'  <blockquote style="{QUOTE_STYLE}">')
-    parts.append("<br />".join(inline(line, type_by_title) for line in header_quotes))
+    parts.extend(f'<p>{inline(line, type_by_title)}</p>' for line in header_quotes)
     parts.append("</blockquote>")
 
     for number, chapter in enumerate(chapters, start=1):
         parts.append(f'<h2 id="group-{number}" style="margin-top:2.5rem;">{chapter["title"]}</h2>')
         if chapter["quote"]:
             parts.append(f'<blockquote style="{QUOTE_STYLE}">')
-            parts.append("<br />".join(inline(line, type_by_title) for line in chapter["quote"]))
+            parts.extend(f'<p>{inline(line, type_by_title)}</p>' for line in chapter["quote"])
             parts.append("</blockquote>")
         for card in chapter["cards"]:
             parts.append(
@@ -182,11 +216,30 @@ def render() -> str:
                 f'（<code>ActionType.{card["type"]}</code>）</h3>'
             )
             parts.append("<ul>")
+            # 针脚是所属条目的子列表，脚本示例和说明留在同一条目内。
+            opened = nested = False
             for kind, text in card["items"]:
+                if kind != "sub" and nested:
+                    parts.append("</ul>")
+                    nested = False
                 if kind == "li":
+                    if opened:
+                        parts.append("</li>")
+                    parts.append(f"<li>{inline(text, type_by_title)}")
+                    opened = True
+                elif kind == "sub":
+                    if not nested:
+                        parts.append("<ul>")
+                        nested = True
                     parts.append(f"<li>{inline(text, type_by_title)}</li>")
-                else:
-                    parts.append(f"<li>{inline(text, type_by_title)}</li>")
+                elif kind == "code":
+                    parts.append(f"<pre><code>{html.escape(text)}</code></pre>")
+                elif kind == "note":
+                    parts.append(f"<p>{inline(text, type_by_title)}</p>")
+            if nested:
+                parts.append("</ul>")
+            if opened:
+                parts.append("</li>")
             parts.append("</ul>")
     parts.append(FOOT)
     return "\n".join(parts)
@@ -202,7 +255,7 @@ def main() -> int:
         if OUT.exists() and OUT.read_text(encoding="utf-8") == rendered:
             print("cards/index.html 与生成结果一致")
             return 0
-        print("cards/index.html 与生成结果不一致，请执行 --generate", file=sys.stderr)
+        print("cards/index.html 与生成结果不一致，请执行 python tools/docs/gen_cards_html.py", file=sys.stderr)
         return 1
     OUT.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"已生成：{OUT.relative_to(ROOT).as_posix()}")
