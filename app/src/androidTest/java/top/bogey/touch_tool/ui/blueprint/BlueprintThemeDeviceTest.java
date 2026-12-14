@@ -6,6 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Color;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatDelegate;
@@ -14,12 +17,16 @@ import androidx.core.graphics.ColorUtils;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.filters.SdkSuppress;
+
+import com.google.android.material.color.DynamicColors;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
+import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
@@ -28,6 +35,66 @@ import top.bogey.touch_tool.utils.ThemeUtil;
 
 @RunWith(AndroidJUnit4.class)
 public class BlueprintThemeDeviceTest {
+    // 用两种自选色各建一张真卡，核对底色、标题、工具按钮与取消选中后的颜色。
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    public void cardUsesCustomColorsInBothModes() {
+        org.junit.Assume.assumeTrue(DynamicColors.isDynamicColorAvailable());
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            int previous = AppCompatDelegate.getDefaultNightMode();
+            boolean enabled = SettingSaver.DYNAMIC_COLOR.get();
+            int source = SettingSaver.DYNAMIC_COLOR_OPTIONS.get();
+            try {
+                SettingSaver.DYNAMIC_COLOR.set(true);
+                for (int mode : new int[]{AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES}) {
+                    AppCompatDelegate.setDefaultNightMode(mode);
+                    assertNotEquals(checkCustomCard(0xFFFF82AC), checkCustomCard(Color.BLUE));
+                }
+            } finally {
+                SettingSaver.DYNAMIC_COLOR_OPTIONS.set(source);
+                SettingSaver.DYNAMIC_COLOR.set(enabled);
+                AppCompatDelegate.setDefaultNightMode(previous);
+            }
+        });
+    }
+
+    // 直接从主题核对主色，避免连续换色时测试和卡片同时命中旧缓存。
+    private static int checkCustomCard(int seed) {
+        SettingSaver.DYNAMIC_COLOR_OPTIONS.set(seed);
+        Context context = ThemeUtil.wrap(ApplicationProvider.getApplicationContext());
+        TypedValue value = new TypedValue();
+        assertTrue(context.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, value, true));
+        int primary = value.data;
+        assertEquals(primary, DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary));
+        Task task = new Task();
+        DelayAction action = new DelayAction();
+        task.addAction(action);
+        ActionCard card = new CardFactory().create(context, task, action);
+        int surface = card.getCardBackgroundColor().getDefaultColor();
+        int stroke = card.getStrokeColor();
+        assertNotEquals(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceContainerLow), surface);
+        assertNotEquals(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOutlineVariant), stroke);
+        BlueprintIconButton edit = card.findViewById(R.id.editButton);
+        // 顶部执行针脚也有 title，只在编辑按钮所在行查找卡片标题。
+        TextView title = ((View) edit.getParent()).findViewById(R.id.title);
+        assertEquals(primary, title.getCurrentTextColor());
+        assertEquals(primary, edit.getSupportImageTintList().getDefaultColor());
+        assertReadable(primary, surface);
+        card.setSelected(true);
+        assertEquals(primary, card.getStrokeColor());
+        assertReadable(primary, card.getCardBackgroundColor().getDefaultColor());
+        card.setSelected(false);
+        assertEquals(surface, card.getCardBackgroundColor().getDefaultColor());
+        assertEquals(stroke, card.getStrokeColor());
+        return surface;
+    }
+
+    // 标题在普通和选中底色上均应保持可读。
+    private static void assertReadable(int ink, int background) {
+        double contrast = ColorUtils.calculateContrast(ink, background);
+        assertTrue(Integer.toHexString(ink) + " / " + Integer.toHexString(background) + " = " + contrast, contrast >= 4.5);
+    }
+
     @Test
     public void cardsAndPinsUseTheSameDayNightPaletteAsInflatedText() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
@@ -67,13 +134,13 @@ public class BlueprintThemeDeviceTest {
         ActionCard card = new CardFactory().create(context, task, action);
         int surface = card.getCardBackgroundColor().getDefaultColor();
         assertEquals(context.getColor(R.color.theme_surface_container_low), surface);
-        TextView title = card.findViewById(R.id.title);
+        BlueprintIconButton edit = card.findViewById(R.id.editButton);
+        TextView title = ((View) edit.getParent()).findViewById(R.id.title);
         assertTrue(ColorUtils.calculateContrast(title.getCurrentTextColor(), surface) >= 4.5);
         TextView position = card.findViewById(R.id.position);
         int positionColor = ColorUtils.setAlphaComponent(position.getCurrentTextColor(),
                 Math.round(android.graphics.Color.alpha(position.getCurrentTextColor()) * position.getAlpha()));
         assertTrue(ColorUtils.calculateContrast(positionColor, surface) >= 4.5);
-        BlueprintIconButton edit = card.findViewById(R.id.editButton);
         assertTrue(ColorUtils.calculateContrast(edit.getSupportImageTintList().getDefaultColor(), surface) >= 3);
 
         int canvas = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurface);

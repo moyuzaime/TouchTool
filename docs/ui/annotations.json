@@ -1,6 +1,15 @@
 {
   "items": [
     {
+      "source": "blueprint-card-colors.png",
+      "out": "blueprint-card-colors.png",
+      "boxes": [
+        {"n": 1, "x": 67, "y": 69, "w": 455, "h": 376},
+        {"n": 2, "x": 603, "y": 69, "w": 454, "h": 215},
+        {"n": 3, "x": 605, "y": 294, "w": 453, "h": 70}
+      ]
+    },
+    {
       "source": "color-picker-preview.png",
       "out": "color-picker-preview.png",
       "boxes": [

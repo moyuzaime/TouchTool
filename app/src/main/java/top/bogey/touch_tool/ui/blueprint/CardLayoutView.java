@@ -353,6 +353,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         gridSize = DisplayUtil.dp2px(context, GRID_DP_SIZE);
         overview = new BlueprintOverview(context, gridSize, this::postInvalidateOnAnimation);
+        previewFill.setColor(BlueprintCardColors.resolve(context).surface());
 
         colorCanvasForeground = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant);
         colorSelection = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
@@ -1467,8 +1468,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
         canvas.drawPath(previewLinks, previewInk);
 
-        previewFill.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorSurfaceContainerHigh));
-        previewInk.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurface));
+        previewInk.setColor(colorSelection);
         previewInk.setTextSize(grid * 0.92f);
         float radius = grid * 0.72f;
         for (Action action : previewCandidates) {

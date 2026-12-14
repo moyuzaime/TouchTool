@@ -34,6 +34,7 @@ import android.widget.ListView;
 import androidx.annotation.ColorInt;
 import androidx.appcompat.widget.ListPopupWindow;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,7 +49,8 @@ public class DisplayUtil {
     // 属性色按 Theme 与当前昼夜配置缓存，避免同一 Theme 在配置变化后沿用旧值。
     // 蓝图每张卡构造都要解析三四个属性色（每次都 obtainStyledAttributes），1000 张卡就是几千次，
     // 这里按 (Theme, attr) 只解析一次；Theme 为 null（部分测试/非界面 Context）时退回直读。
-    private record ThemeColors(int nightMode, SparseIntArray colors) {}
+    // 样式序列相同的 Theme 可能相等，但动态色资源表不同。额外核对实例，弱引用避免留住窗口。
+    private record ThemeColors(WeakReference<Resources.Theme> owner, int nightMode, SparseIntArray colors) {}
     private static final java.util.WeakHashMap<Resources.Theme, ThemeColors> ATTR_COLOR_CACHE = new java.util.WeakHashMap<>();
 
     @ColorInt
@@ -60,8 +62,8 @@ public class DisplayUtil {
         int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         synchronized (ATTR_COLOR_CACHE) {
             ThemeColors entry = ATTR_COLOR_CACHE.get(theme);
-            if (entry == null || entry.nightMode() != nightMode) {
-                entry = new ThemeColors(nightMode, new SparseIntArray());
+            if (entry == null || entry.owner().get() != theme || entry.nightMode() != nightMode) {
+                entry = new ThemeColors(new WeakReference<>(theme), nightMode, new SparseIntArray());
                 ATTR_COLOR_CACHE.put(theme, entry);
             }
             SparseIntArray cache = entry.colors();

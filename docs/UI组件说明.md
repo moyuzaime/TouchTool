@@ -90,7 +90,7 @@
 | 项         | 取值                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------- |
 | 主题父类   | `Theme.Material3Expressive.DayNight.NoActionBar`                                                          |
-| 表面层级   | 页面 `colorSurface`；列表行/任务卡 `colorSurfaceContainerHighest`；蓝图卡片 `colorSurfaceContainerLow`；蓝图与悬浮控件 `canvasControlContainer`（`colorSurfaceContainerHigh`） |
+| 表面层级   | 页面用 `colorSurface`，列表行和任务卡用 `colorSurfaceContainerHighest`，蓝图卡片以 `colorSurfaceContainerLow` 为底，动态配色时混入主色容器色。浮动控件用 `canvasControlContainer`（`colorSurfaceContainerHigh`） |
 | 圆角       | 卡片 16dp；列表行按 `rowCorner` 拼首/中/末行；悬浮控件胶囊或 16dp                                          |
 | 字阶       | 分组标题 `TitleSmall.Emphasized`；任务卡标题 `BodyMedium.Emphasized`；对话框标题 `TitleLarge.Emphasized`；按钮 `LabelLarge` |
 | 图标按钮   | `Theme.TouchTool.IconButton*` 继承 `Widget.Material3Expressive.Button.IconButton*`，尺寸 `?attr/iconButtonSize`（36dp），内边距 `?attr/iconButtonPadding` |
@@ -194,6 +194,12 @@
 
 ### 4.2 卡片与针脚
 
+[<img src="ui/images/blueprint-card-colors.png" alt="粉色主题下蓝图卡片的底色、主色图标和不同类型的针脚" width="620">](ui/images/blueprint-card-colors.png)
+
+1. 在「设置 → 偏好设置 → [动态颜色](#color-picker-preview)」开启开关并保存自选色。卡片底色和描边随主题变化，平移预览和整图总览也使用这套配色。
+2. 标题、编辑、展开和复制按钮使用应用主色。锁定时按钮显示实心圆，删除按钮保留警示色。
+3. 图片列表和布尔结果的针脚仍按数据类型着色，连线颜色跟随针脚。
+
 [<img src="ui/images/gesture-picker.png" alt="加卡窗口中的手势分组" width="540">](ui/images/gesture-picker.png)
 
 1. 点蓝图底部的加号，在「预设」里选择「手势」。
@@ -236,9 +242,9 @@
 
 卡片状态色：
 
-- 未选中：`colorSurfaceContainerLow` 底 + `colorOutlineVariant` 1dp 描边；
-- 选中：`colorSecondaryContainer` 底 + `colorPrimary` 描边；
-- 普通工具图标使用 `colorOnSurface`，运行角标使用 `colorTertiary` 底 + `colorOnTertiary` 文字；
+- 未选中时，卡面使用低层表面色，描边使用 `colorOutlineVariant`。动态配色下，卡面混入 25% 的 `colorPrimaryContainer`，描边混入 45% 的 `colorPrimary`。
+- 选中时，描边使用主色。动态配色下，卡面在低层表面色上混入 60% 的 `colorSecondaryContainer`，固定配色直接使用 `colorSecondaryContainer`。
+- 普通工具图标使用 `colorPrimary`，运行角标使用 `colorTertiary` 底和 `colorOnTertiary` 文字。
 - 锁定：`colorPrimaryContainer` 实心圆 + `colorOnPrimaryContainer` 图标；
 - 删除预备：`colorError` 实心圆 + `colorOnError` 图标；
 - 卡片被选中时不把 `activated` 传给工具按钮，按钮填充只由各自的 `setChecked` 控制。

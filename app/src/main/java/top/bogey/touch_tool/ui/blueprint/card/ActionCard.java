@@ -36,6 +36,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -82,10 +83,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     private float dragRestX, dragRestY;
 
     // 表面/描边/选中色只解析一次缓存字段，选中/取消选中复用，避免反复走 getAttrColor
-    private final int colorCardSurface;
-    private final int colorCardStroke;
-    private final int colorCardSelectedStroke;
-    private final int colorSecondaryContainer;
+    private final BlueprintCardColors colors;
 
     public ActionCard(Context context, Task task, Action action) {
         super(context);
@@ -94,13 +92,9 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         // 建卡前由 CardFactory 设置：视口外预取的卡片先不建值控件
         lazyWidgets = nextLazyWidgets;
 
-        colorCardSurface = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceContainerLow);
-        colorCardStroke = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOutlineVariant);
-        colorCardSelectedStroke = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
-        colorSecondaryContainer = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSecondaryContainer);
-
-        setCardBackgroundColor(colorCardSurface);
-        setStrokeColor(colorCardStroke);
+        colors = BlueprintCardColors.resolve(context);
+        setCardBackgroundColor(colors.surface());
+        setStrokeColor(colors.stroke());
         setStrokeWidth((int) DisplayUtil.dp2px(context, 1));
         setRadius(DisplayUtil.dp2px(context, 16));
         setElevation(SHADOW_ELEVATION);
@@ -165,7 +159,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             if (info != null) icon.setImageResource(info.getIcon());
         }
 
-        if (title != null) title.setText(action.getTitle());
+        if (title != null) {
+            title.setText(action.getTitle());
+            title.setTextColor(colors.primary());
+        }
 
         if (des != null) {
             des.setText(action.getDescription());
@@ -404,12 +401,12 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     public void setSelected(boolean selected) {
         if (selected) {
             setStrokeWidth((int) DisplayUtil.dp2px(getContext(), 1));
-            setStrokeColor(colorCardSelectedStroke);
-            setCardBackgroundColor(colorSecondaryContainer);
+            setStrokeColor(colors.primary());
+            setCardBackgroundColor(colors.selectedSurface());
         } else {
             setStrokeWidth((int) DisplayUtil.dp2px(getContext(), 1));
-            setStrokeColor(colorCardStroke);
-            setCardBackgroundColor(colorCardSurface);
+            setStrokeColor(colors.stroke());
+            setCardBackgroundColor(colors.surface());
         }
     }
 

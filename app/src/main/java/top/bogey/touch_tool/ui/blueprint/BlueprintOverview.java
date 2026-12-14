@@ -71,12 +71,13 @@ final class BlueprintOverview {
         this.context = context;
         this.grid = grid;
         this.redraw = redraw;
-        surface = color(com.google.android.material.R.attr.colorSurfaceVariant);
+        BlueprintCardColors colors = BlueprintCardColors.resolve(context);
+        surface = colors.surface();
         header = color(com.google.android.material.R.attr.colorSecondaryContainer);
-        outline = color(com.google.android.material.R.attr.colorOutline);
+        outline = colors.stroke();
         text = color(com.google.android.material.R.attr.colorOnSurface);
         link = color(com.google.android.material.R.attr.colorOnSurfaceVariant);
-        pinColor = color(androidx.appcompat.R.attr.colorPrimary);
+        pinColor = colors.primary();
     }
 
     private int color(int attr) {
@@ -307,7 +308,7 @@ final class BlueprintOverview {
             }
         }
         drawText(canvas, action.getTitle(), area.left + grid * 2.5f, area.top + grid * 1.7f,
-                area.width() - grid * 3, grid * 1.12f);
+                area.width() - grid * 3, grid * 1.12f, pinColor);
         drawText(canvas, action.getDescription(), area.left + grid, area.top + grid * 3.15f,
                 area.width() - grid * 2, grid * 0.92f);
         for (Slot slot : card.slots.values()) drawPin(canvas, area, slot);
@@ -344,11 +345,16 @@ final class BlueprintOverview {
     }
 
     private void drawText(Canvas canvas, String value, float x, float baseline, float width, float size) {
+        drawText(canvas, value, x, baseline, width, size, text);
+    }
+
+    // 标题用主色，针脚和说明保留表面前景色。
+    private void drawText(Canvas canvas, String value, float x, float baseline, float width, float size, int color) {
         if (value == null || value.isEmpty() || width <= 0f) return;
         int end = Math.min(value.length(), 180);
         int newline = value.indexOf('\n');
         if (newline >= 0) end = Math.min(end, newline);
-        ink.setColor(text);
+        ink.setColor(color);
         ink.setTextSize(size);
         int count = ink.breakText(value, 0, end, true, width, null);
         if (count > 0 && Character.isHighSurrogate(value.charAt(count - 1))) count--;

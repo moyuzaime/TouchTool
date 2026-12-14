@@ -63,6 +63,7 @@
 <p><strong>查找卡片</strong>　下方 14 个章节覆盖 241 个不同动作。点章节名，再点卡名。也可用页面查找搜索中文卡名或 <code>ActionType</code>。跨章节的同一张卡共用一份说明，每章只统计正文收录的卡片。</p>
 <p><strong>读懂针脚</strong>　执行线决定下一步，数据线把上游结果交给下游。找不到参数时，先点眼睛切到全展开，再核对「方式」或「显示类型」。参见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/针脚类型说明.md" target="_blank" rel="noopener noreferrer">针脚类型与渲染图</a>和<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#pins" target="_blank" rel="noopener noreferrer">蓝图操作图解</a>。</p>
 <p><strong>查看卡片位置</strong>　右下角的 <code>x,y</code> 表示卡片左上角在蓝图网格中的位置。坐标在数据针脚下方单独显示，拖动卡片时随网格位置更新。</p>
+<p><strong>更改卡片配色</strong>　在「设置 → 偏好设置 → 动态颜色」开启开关，点文字区域选色并保存。卡面、描边、标题和普通工具图标随主题变化，针脚和连线保留类型色。</p>
 <p><strong>选择运行屏幕</strong>　在任务菜单中选「运行屏幕」，默认跟随设置。虚拟屏依赖 Root 或 Shizuku，首次建屏失败时可能回退主屏。运行点击或输入任务前，先核对目标屏幕。详见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/虚拟屏使用说明.md" target="_blank" rel="noopener noreferrer">虚拟屏使用说明</a>。</p>
 <p><strong>按场景选卡</strong>　下列组合按用途排列，连线时请区分执行针脚与数据针脚。点击渲染图可查看原图。</p>
 <p><strong>找到就点</strong>　<a href="#card-TOUCH_NODE_FIND">查找并点击</a> 可按文本或 ViewId 定位。找不到时从「未达成」接到<a href="#card-LOG">输出日志</a>。</p>
@@ -1299,6 +1300,8 @@ return String(n + 1);</code></pre>
 </ul>
 <h3 id="card-TOUCH_IMAGE" style="margin-top:2rem;">点击图片（<code>ActionType.TOUCH_IMAGE</code>）</h3>
 <ul>
+<li><strong>虚拟屏</strong>　按当前虚拟屏画面方向查找并点击。横屏时从横屏画面左上角量取查找区域，模板保持画面中看到的方向。自定义分辨率或 DPI 改变图标大小、位置时，请按实际画面核对模板和区域。
+</li>
 <li><strong>用途</strong>：截取当前屏幕，在其中查找目标图片并点击（或长按）匹配区域（中心点或随机点）；找不到时走「未达成」针脚。Android 11 以下需要在任务里配合「屏幕录制开关」动作截屏。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/TOUCH_IMAGE.png"><img src="../../cards/TOUCH_IMAGE.png" loading="lazy" alt="点击图片卡片" width="410" /></a>
@@ -3600,6 +3603,8 @@ return String(n + 1);</code></pre>
 </blockquote>
 <h3 id="card-GET_IMAGE" style="margin-top:2rem;">获取屏幕界面（<code>ActionType.GET_IMAGE</code>）</h3>
 <ul>
+<li><strong>虚拟屏</strong>　截图随当前虚拟屏方向转正。区域留空时返回完整画面，例如竖屏 1080×2400 转为横屏后返回 2400×1080。指定区域时按转正后的坐标裁剪。
+</li>
 <li><strong>用途</strong>：获取当前屏幕指定区域的图片。执行时对当前屏幕截图并按「区域」裁剪，输出图片与区域左上角坐标；开启实时模式后不参与执行链，由输入针脚变化触发刷新。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/GET_IMAGE.png"><img src="../../cards/GET_IMAGE.png" loading="lazy" alt="获取屏幕界面卡片" width="384" /></a>
@@ -3701,6 +3706,8 @@ return String(n + 1);</code></pre>
 </ul>
 <h3 id="card-FIND_IMAGE" style="margin-top:2rem;">识别图片（<code>ActionType.FIND_IMAGE</code>）</h3>
 <ul>
+<li><strong>虚拟屏</strong>　默认在转正后的虚拟屏截图中查找。横屏时可直接使用横屏区域，输出的命中区域与点击坐标一致。接入自定义图片时，区域以输入图片左上角为原点。
+</li>
 <li><strong>用途</strong>：识别目标图片在图片中的位置。按检查间隔反复匹配，单轮匹配成功时输出得分最高的命中区域与匹配相似度并走「执行」，超时仍未找到走「未达成」。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE.png"><img src="../../cards/FIND_IMAGE.png" loading="lazy" alt="识别图片卡片" width="410" /></a>
