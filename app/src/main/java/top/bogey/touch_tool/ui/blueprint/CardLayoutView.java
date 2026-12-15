@@ -206,6 +206,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final java.util.ArrayDeque<Action> materializeQueue = new java.util.ArrayDeque<>();
     private final Set<String> queuedIds = new HashSet<>();
     private boolean materializeScheduled = false;
+    private boolean yieldMaterializeFrame;
+    private boolean deferredMaterialize;
+    private long materializeFrameStart;
+    private long frameIntervalNs = 16_666_667L;
     // 同一帧只选一类工作，优先屏内骨架、屏内控件，最后才预取屏外卡片。
     private static final long WIDGET_BUDGET_NS = 3_000_000L;
     private final Set<ActionCard> widgetQueue = new LinkedHashSet<>();
@@ -442,6 +446,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         super.onAttachedToWindow();
         detached = false;
         LIVE_VIEWS.put(this, Boolean.TRUE);
+        // 为测量、绘制和触摸分发保留预算，高刷设备按实际刷新率缩短时间片。
+        if (getDisplay() != null) {
+            float rate = getDisplay().getRefreshRate();
+            if (rate >= 30 && rate <= 240) frameIntervalNs = (long) (1_000_000_000d / rate);
+        }
     }
 
     @Override
@@ -1266,6 +1275,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             }, 450);
         }
         virtualize = allActions.size() > BlueprintWindow.VIRTUALIZE_THRESHOLD;
+        previewDuringPan = virtualize && !isOverview();
         clearMaterializeQueue();
 
         // 切换任务时载入该任务自己的卡片组
@@ -1686,32 +1696,53 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (materializeScheduled || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
         if (materializeQueue.isEmpty() && widgetQueue.isEmpty() && prefetchQueue.isEmpty()) return;
         materializeScheduled = true;
+        // 本帧先提交布局与绘制，空余时间再建卡。上批超支时留一帧给输入和渲染。
         postOnAnimation(() -> {
-            materializeScheduled = false;
-            if (task == null || detached || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
-            if (!materializeQueue.isEmpty()) {
-                Action action = materializeQueue.removeFirst();
-                queuedIds.remove(action.getId());
-                attachQueuedCard(action);
-                if (materializeQueue.isEmpty()) previewDuringPan = false;
-            } else if (!widgetQueue.isEmpty()) {
-                ActionCard card = widgetQueue.iterator().next();
-                String id = card.getAction().getId();
-                if (cards.get(id) == card && !card.isCompact()
-                        && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
-                    card.loadWidgetBatch(System.nanoTime() + WIDGET_BUDGET_NS);
-                    scheduleReposition(card);
-                    if (card.isWidgetsEnsured()) widgetQueue.remove(card);
-                } else {
-                    widgetQueue.remove(card);
-                }
-            } else if (!prefetchQueue.isEmpty()) {
-                attachQueuedCard(prefetchQueue.removeFirst());
+            if (yieldMaterializeFrame) {
+                yieldMaterializeFrame = false;
+                materializeScheduled = false;
+                scheduleMaterializeFlush();
+                return;
             }
-            logWindowIfReady();
-            scheduleMaterializeFlush();
-            invalidate();
+            materializeFrameStart = System.nanoTime();
+            post(this::flushMaterialize);
         });
+    }
+
+    // 帧尾有其它耗时回调时最多让出一轮，持续繁忙也要保证挂载有进展。
+    private void flushMaterialize() {
+        materializeScheduled = false;
+        if (task == null || detached || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
+        long start = System.nanoTime();
+        if (!deferredMaterialize && start - materializeFrameStart > frameIntervalNs / 2) {
+            deferredMaterialize = true;
+            scheduleMaterializeFlush();
+            return;
+        }
+        deferredMaterialize = false;
+        if (!materializeQueue.isEmpty()) {
+            Action action = materializeQueue.removeFirst();
+            queuedIds.remove(action.getId());
+            attachQueuedCard(action);
+            if (materializeQueue.isEmpty()) previewDuringPan = false;
+        } else if (!widgetQueue.isEmpty()) {
+            ActionCard card = widgetQueue.iterator().next();
+            String id = card.getAction().getId();
+            if (cards.get(id) == card && !card.isCompact()
+                    && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
+                card.loadWidgetBatch(System.nanoTime() + WIDGET_BUDGET_NS);
+                scheduleReposition(card);
+                if (card.isWidgetsEnsured()) widgetQueue.remove(card);
+            } else {
+                widgetQueue.remove(card);
+            }
+        } else if (!prefetchQueue.isEmpty()) {
+            attachQueuedCard(prefetchQueue.removeFirst());
+        }
+        yieldMaterializeFrame = System.nanoTime() - start > frameIntervalNs / 2;
+        logWindowIfReady();
+        scheduleMaterializeFlush();
+        invalidate();
     }
 
     // 在最后一次补位之后记录首屏耗时，离屏预取与后续平移不算在内。
@@ -1747,6 +1778,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private void clearMaterializeQueue() {
         materializeQueue.clear();
+        yieldMaterializeFrame = false;
+        deferredMaterialize = false;
         queuedIds.clear();
         widgetQueue.clear();
         prefetchQueue.clear();
@@ -2032,7 +2065,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (!pendingReposition.contains(card)) pendingReposition.add(card);
         if (repositionScheduled) return;
         repositionScheduled = true;
-        postOnAnimation(() -> {
+        // 建卡发生在帧尾，等下一次布局完成再读取尺寸。
+        postOnAnimation(() -> post(() -> {
             repositionScheduled = false;
             for (int i = 0, size = pendingReposition.size(); i < size; i++) {
                 ActionCard c = pendingReposition.get(i);
@@ -2040,7 +2074,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             }
             pendingReposition.clear();
             logWindowIfReady();
-        });
+        }));
     }
 
     // 批量挂载：一次布局代替逐张 addView 触发的 N 次全量 measure/layout（加载 O(N²) 的主因）。
@@ -2063,7 +2097,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         } else {
             for (ActionCard card : batch) positionLaidOutCard(card);
         }
-        linkScene.markDirty();
+        if (batch.size() == 1) linkScene.appendCard(batch.get(0), cards);
+        else linkScene.markDirty();
     }
 
     // 临时态期间新加的卡：按临时态起点摆放（当前偏移里含临时平移量，直接写会叠两次）

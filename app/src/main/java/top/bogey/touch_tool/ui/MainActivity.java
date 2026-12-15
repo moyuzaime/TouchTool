@@ -68,6 +68,7 @@ public class MainActivity extends FloatViewActivity {
     private boolean syncingMenu = false;
     private boolean navListenerBound = false;
     private final Runnable warmUpRunnable = this::warmUpSettingTab;
+    private boolean warmUpDeferred;
 
     // 当前可见的页面：二级页优先，没有二级页时是当前选中的 Tab 页
     public static Fragment getCurrentFragment() {
@@ -327,6 +328,11 @@ public class MainActivity extends FloatViewActivity {
     private void warmUpSettingTab() {
         if (isFinishing() || isDestroyed()) return;
         if (tabFragments.containsKey(TAB_SETTING)) return;
+        // 列表就绪和兜底回调都可能在打开蓝图后到达，避免在编辑期间构建隐藏的设置页。
+        if (binding.tabBox.getVisibility() != View.VISIBLE || hasSecondPage()) {
+            warmUpDeferred = true;
+            return;
+        }
         Fragment fragment = ensureTab(TAB_SETTING);
         FragmentTransaction transaction = getSupportFragmentManager().beginTransaction().setReorderingAllowed(true);
         transaction.add(R.id.tabBox, fragment, tabTag(TAB_SETTING));
@@ -414,8 +420,14 @@ public class MainActivity extends FloatViewActivity {
     // 二级页压栈时藏起 Tab 容器（否则半透明的二级页会透出底下的 Tab 页），并收走底部导航栏
     private void applyDestination(int id) {
         boolean home = id == R.id.tab_home;
-        binding.tabBox.setVisibility(home ? View.VISIBLE : View.INVISIBLE);
+        // 二级页覆盖期间不测量底下的任务列表，返回时按最新数据布局。
+        binding.tabBox.setVisibility(home ? View.VISIBLE : View.GONE);
         if (home) {
+            if (warmUpDeferred) {
+                warmUpDeferred = false;
+                binding.getRoot().removeCallbacks(warmUpRunnable);
+                binding.getRoot().postDelayed(warmUpRunnable, TAB_WARM_UP_DELAY);
+            }
             showBottomNavigation();
         } else {
             hideBottomNavigation();

@@ -26,8 +26,8 @@ public class TaskSave {
     private volatile String triggerSignature;
     private volatile boolean triggerChanged = false;
     // origin 解析缓存：触发器重建会对同一任务连续取多次 origin，JSON 没变就复用上一次的解析结果
-    private volatile String originJson;
-    private volatile Task originTaskCache;
+    private record Origin(String json, Task task) {}
+    private volatile Origin origin;
     // 蓝图会话存活期间 pin 住，禁止回收（避免编辑中回收后 parse 出新实例互相覆盖）
     private volatile boolean pinned = false;
 
@@ -117,18 +117,16 @@ public class TaskSave {
         return time;
     }
 
+    // 同一存档的多类触发器共用一个快照。保存线程已经持有落盘文本，主线程无需重复解码 MMKV。
     public Task getOriginTask() {
         try {
-            String json = mmkv.decodeString(key);
+            String json = savedJson;
+            if (json == null) json = mmkv.decodeString(key);
             if (json == null) return null;
-            // 触发器重建一次保存会连续取多次 origin：JSON 没变就复用上次解析结果
-            if (json.equals(originJson)) {
-                Task cached = originTaskCache;
-                if (cached != null) return cached;
-            }
+            Origin cached = origin;
+            if (cached != null && json.equals(cached.json())) return cached.task();
             Task parsed = GsonUtil.getAsObject(json, Task.class, null);
-            originJson = json;
-            originTaskCache = parsed;
+            if (parsed != null) origin = new Origin(json, parsed);
             return parsed;
         } catch (Exception e) {
             AppLog.e(e);
@@ -170,12 +168,13 @@ public class TaskSave {
             return false;
         }
         String newSignature = TaskSummary.triggerSignature(json);
-        triggerChanged = triggerSignature == null || !java.util.Objects.equals(triggerSignature, newSignature);
+        // 首次写入且没有开始动作时，没有需要注册或撤销的触发器。签名解析失败仍走重建。
+        triggerChanged = !(saved == null && "".equals(newSignature))
+                && (triggerSignature == null || !java.util.Objects.equals(triggerSignature, newSignature));
         triggerSignature = newSignature;
         mmkv.encode(key, json);
         savedJson = json;
-        originJson = null;                    // 存档变了，origin 缓存作废
-        originTaskCache = null;
+        origin = null;
         // 触发器有变化时，主线程马上要拿 origin 做差量重建：在保存线程先解析好放进缓存，
         // 否则主线程会被整任务反序列化打断（上千张卡的任务能卡好几秒）
         if (triggerChanged) {
@@ -224,6 +223,7 @@ public class TaskSave {
     public void remove() {
         task = null;
         savedJson = null;
+        origin = null;
         mmkv.remove(key);
     }
 }

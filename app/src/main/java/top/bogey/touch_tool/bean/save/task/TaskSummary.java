@@ -164,6 +164,7 @@ public class TaskSummary {
             if (info != null && !StartAction.class.isAssignableFrom(info.getClazz())) continue;
             builder.append(action);
         }
+        if (builder.length() == 0) return "";
         return Integer.toHexString(builder.toString().hashCode()) + ":" + builder.length();
     }
 

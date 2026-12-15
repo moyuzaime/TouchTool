@@ -281,9 +281,9 @@ public class MainAccessibilityService extends AccessibilityService {
                 SettingSaver.APP_SERVICE.set(true);
             }
             A11yServiceController.syncBackgroundCheck(this);
-            setEnabled(SettingSaver.APP_SERVICE.get(), true);
-            // 服务实例换了：旧窗口的窗口令牌已经失效，先摘窗清表再复用界面
+            // 启用通知会同步创建保活窗口，先清旧令牌，避免刚建好的窗口又被拆掉重建。
             FloatWindow.resetAndRemove();
+            setEnabled(SettingSaver.APP_SERVICE.get(), true);
             EventBus.emit(EventBus.EVENT_ACCESSIBILITY_CONNECTED);
         } catch (Throwable e) {
             AppLog.e("无障碍服务", "onServiceConnected 异常", e);

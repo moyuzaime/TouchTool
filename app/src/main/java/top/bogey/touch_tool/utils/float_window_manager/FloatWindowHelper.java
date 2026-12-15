@@ -69,9 +69,12 @@ public class FloatWindowHelper {
         params.width = config.width;
         params.height = config.height;
 
-        viewParent = new FloatViewParent(ThemeUtil.wrap(context), this);
-        viewParent.setVisibility(View.INVISIBLE);
+        // 现成的窗口内容已有主题，外层容器沿用它，避免在主线程重复生成动态色资源表。
+        // WindowManager 和窗口类型仍取上面的服务上下文。
         View floatView = config.layoutView;
+        Context themed = floatView == null ? ThemeUtil.wrap(context) : floatView.getContext();
+        viewParent = new FloatViewParent(themed, this);
+        viewParent.setVisibility(View.INVISIBLE);
         if (floatView == null) {
             floatView = LayoutInflater.from(viewParent.getContext()).inflate(config.layoutId, viewParent, true);
             config.layoutView = floatView;

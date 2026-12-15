@@ -2,6 +2,8 @@ package top.bogey.touch_tool.ui.blueprint;
 
 import android.graphics.Point;
 import android.graphics.RectF;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Choreographer;
 
 import java.util.ArrayList;
@@ -46,6 +48,7 @@ public final class CardLoader {
     }
 
     private final Host host;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private int token = 0;
     private SceneState state = SceneState.EMPTY;
     private List<Action> snapshot = new ArrayList<>(); // 任务动作快照（非内部列表）
@@ -125,7 +128,7 @@ public final class CardLoader {
         if (!host.isViewLaidOut()) {
             waitLayout = true;                      // 首帧前：等 onLayout 再启动
         } else {
-            start(!host.fillAfterReady() && !host.isCardWorkPaused());
+            start();
         }
     }
 
@@ -133,15 +136,13 @@ public final class CardLoader {
     public void onLayoutReady() {
         if (!waitLayout) return;
         waitLayout = false;
-        start(false);
+        start();
     }
 
-    private void start(boolean buildImmediately) {
+    private void start() {
         order = host.fillAfterReady() ? buildOrderFrom(snapshot) : buildFirstCardOrder(snapshot);
         next = 0;
-        // 尺寸已经就绪时随任务回调挂首卡；布局回调中的建卡仍交给下一帧。
-        if (buildImmediately) buildBatch();
-        else scheduleNext();
+        scheduleNext();
     }
 
     /** 平移/缩放结束重排尚未物化的队列 */
@@ -167,12 +168,20 @@ public final class CardLoader {
         if (scheduled || state == SceneState.EMPTY || host.isCardWorkPaused()) return;
         final int t = token;
         scheduled = true;
+        // 大图先提交预览帧，再建首卡，避免把导航动画、首卡构造和测量挤到同一帧。
         Choreographer.getInstance().postFrameCallback(frameTimeNanos -> {
             if (t != token) return;
-            scheduled = false;
-            if (host.isDetached() || host.isCardWorkPaused()) return;
-            buildBatch();
+            if (host.fillAfterReady()) runScheduledBatch(t);
+            else main.post(() -> runScheduledBatch(t));
         });
+    }
+
+    // 帧尾执行前再次核对任务和相机状态，防止切图后挂回旧卡片。
+    private void runScheduledBatch(int t) {
+        if (t != token) return;
+        scheduled = false;
+        if (host.isDetached() || host.isCardWorkPaused()) return;
+        buildBatch();
     }
 
     private void buildBatch() {

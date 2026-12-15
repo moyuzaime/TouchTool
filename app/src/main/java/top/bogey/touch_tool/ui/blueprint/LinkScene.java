@@ -154,6 +154,24 @@ final class LinkScene {
         dirty = false;
     }
 
+    // 单张卡入树时只补它与现有卡之间的线，已缓存的路径、渐变和端点可以继续用。
+    void appendCard(ActionCard card, Map<String, ActionCard> cards) {
+        if (dirty) return;
+        for (Pin pin : card.getAction().getPins()) {
+            if (!pin.isLinked()) continue;
+            PinView local = card.getPinView(pin.getId());
+            if (local == null) continue;
+            for (Map.Entry<String, String> link : pin.getLinks().entrySet()) {
+                ActionCard other = cards.get(link.getValue());
+                if (other == null || (other == card && !pin.isOut())) continue;
+                PinView remote = other.getPinView(link.getKey());
+                if (remote == null) continue;
+                if (pin.isOut()) items.add(new Item(local, remote));
+                else if (remote.getPin().getLinks().containsKey(pin.getId())) items.add(new Item(remote, local));
+            }
+        }
+    }
+
     /**
      * 绘制全部连线。
      *

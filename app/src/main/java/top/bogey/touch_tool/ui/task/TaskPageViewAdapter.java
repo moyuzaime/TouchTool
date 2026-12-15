@@ -67,6 +67,21 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         }
     }
 
+    // 任务页常驻，蓝图覆盖列表时子项不会 detach。监听页面所在窗口的布局以暂停隐藏列表。
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        holder.root.getViewTreeObserver().addOnGlobalLayoutListener(holder);
+        holder.onGlobalLayout();
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
+        holder.root.getViewTreeObserver().removeOnGlobalLayoutListener(holder);
+        holder.adapter.setDetailsVisible(false);
+        super.onViewDetachedFromWindow(holder);
+    }
+
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         holder.refresh(tags.get(position));
@@ -108,7 +123,7 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         }
     }
 
-    public class ViewHolder extends RecyclerView.ViewHolder {
+    public class ViewHolder extends RecyclerView.ViewHolder implements android.view.ViewTreeObserver.OnGlobalLayoutListener {
         private final TaskPageItemRecyclerViewAdapter adapter;
         private final ViewTaskPageBinding binding;
         private final View root;
@@ -152,6 +167,12 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
                 }
             });
             updateEmptyState();
+        }
+
+        // 只在可见性跨界时处理当前已挂载的槽位。
+        @Override
+        public void onGlobalLayout() {
+            adapter.setDetailsVisible(root.isShown());
         }
 
         public void refresh(String tag) {

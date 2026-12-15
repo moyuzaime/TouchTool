@@ -503,7 +503,7 @@ public class TaskSaver {
             }
             // 只有最新一代负责通知：连续编辑时列表只刷一次，触发器也只重建一次
             if (generation.get() != gen) return;
-            final boolean triggers = isNew || save.isTriggerChanged();
+            final boolean triggers = save.isTriggerChanged();
             mainHandler.post(() -> {
                 if (saves.get(id) != save) return;
                 if (isNew) {

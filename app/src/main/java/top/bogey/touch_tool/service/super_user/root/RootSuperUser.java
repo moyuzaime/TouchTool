@@ -41,9 +41,11 @@ public class RootSuperUser implements ISuperUser {
     // 常驻 root 显示助手等待 Binder 的时间；超时后 root 仍可用，只是虚拟屏不可用
     private static final int DISPLAY_HELPER_TIMEOUT_SECONDS = 5;
 
-    private boolean existRoot = false;
-
-    private CommandShellSession commandShellSession;
+    // 串行建会话，退出只作废在途结果，不等待授权或命令探测。
+    private final Object openLock = new Object();
+    private final Object sessionLock = new Object();
+    private volatile long sessionGeneration;
+    private volatile CommandShellSession commandShellSession;
 
     private RootDisplayService displayService;
     private java.lang.Process helperProcess;
@@ -58,20 +60,25 @@ public class RootSuperUser implements ISuperUser {
 
     @Override
     public void init(BooleanResultCallback callback) {
-        openRootSession();
-        if (!existRoot) {
-            callback.onResult(false);
-            return;
+        // 服务重连可能与蓝图首屏同时发生，建会话和等待显示助手都留在工作线程。
+        long generation = sessionGeneration;
+        Handler main = new Handler(Looper.getMainLooper());
+        try {
+            ThreadUtil.getExecutorService().execute(() -> {
+                openRootSession(generation);
+                if (generation == sessionGeneration && isValid()) startDisplayHelper();
+                main.post(() -> callback.onResult(generation == sessionGeneration && isValid()));
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            main.post(() -> callback.onResult(false));
         }
-        // 拉起常驻 root 显示助手：会短暂等待 Binder，放到后台，回调切回主线程
-        ThreadUtil.execute(() -> {
-            startDisplayHelper();
-            new Handler(Looper.getMainLooper()).post(() -> callback.onResult(true));
-        });
     }
 
     @Override
     public void exit() {
+        synchronized (sessionLock) {
+            sessionGeneration++;
+        }
         // 屏还在被任务/悬浮窗使用时保留显示助手：无障碍服务重启（HyperOS 会周期性重绑）
         // 不该把正在跑的虚拟屏一起带走，否则表现就是「屏用着用着突然没了」
         if (top.bogey.touch_tool.service.display.DisplaySessionPool.getInstance().hasLiveLease()) {
@@ -84,16 +91,18 @@ public class RootSuperUser implements ISuperUser {
 
     // 只关 root 命令会话，不动显示助手（显示助手不该被 Shell 指令的会话恢复顺带杀掉）
     private void closeRootSession() {
-        if (commandShellSession != null) {
-            commandShellSession.close();
+        CommandShellSession previous;
+        synchronized (sessionLock) {
+            previous = commandShellSession;
             commandShellSession = null;
         }
-        existRoot = false;
+        if (previous != null) previous.close();
     }
 
     @Override
     public boolean isValid() {
-        return existRoot && commandShellSession != null && commandShellSession.isValid();
+        CommandShellSession session = commandShellSession;
+        return session != null && session.isValid();
     }
 
     @Override
@@ -105,8 +114,8 @@ public class RootSuperUser implements ISuperUser {
     public CmdResult runCommand(String cmd, int timeoutSeconds) {
         // 会话被超时清理或 su 进程退出后，这里顺手重开一次，调用方不用关心恢复
         if (!isValid()) openRootSession();
-        if (!isValid()) return null;
-        return commandShellSession.runCommand(cmd, timeoutSeconds);
+        CommandShellSession session = commandShellSession;
+        return session == null ? null : session.runCommand(cmd, timeoutSeconds);
     }
 
     // Root 模式也提供显示能力：Binder 来自 su 拉起的常驻 app_process 助手
@@ -182,17 +191,29 @@ public class RootSuperUser implements ISuperUser {
     }
 
     public void openRootSession() {
-        if (isValid()) return;
-        // 旧会话已失效，先清干净再重开（显示助手保持不动）
-        closeRootSession();
-        try {
-            commandShellSession = new CommandShellSession("su", this::runDetachedScript);
-            CmdResult result = commandShellSession.runCommand("echo root");
-            existRoot = result.getResult();
-            if (!existRoot) closeRootSession();
-        } catch (Exception e) {
-            AppLog.e(e);
+        openRootSession(sessionGeneration);
+    }
+
+    // 初始化与任务首次使用可能并发，只有探测成功且未退出的会话才能对外可见。
+    private void openRootSession(long generation) {
+        synchronized (openLock) {
+            if (generation != sessionGeneration || isValid()) return;
             closeRootSession();
+            CommandShellSession candidate = null;
+            try {
+                candidate = new CommandShellSession("su", this::runDetachedScript);
+                CmdResult result = candidate.runCommand("echo root");
+                if (result == null || !result.getResult()) return;
+                synchronized (sessionLock) {
+                    if (generation != sessionGeneration) return;
+                    commandShellSession = candidate;
+                    candidate = null;
+                }
+            } catch (Exception e) {
+                AppLog.e(e);
+            } finally {
+                if (candidate != null) candidate.close();
+            }
         }
     }
 

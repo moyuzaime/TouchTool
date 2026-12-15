@@ -296,14 +296,21 @@ public class BlueprintZoomDeviceTest {
         int column = Math.round((centerX + display.widthPixels / (BlueprintCamera.MIN_SCALE * grid) - 2) / 26f);
         int row = Math.round((centerY - 2) / 22f);
         DelayAction target = rows[row][column];
-        List<Long> frames = new ArrayList<>();
+        List<FrameMetrics> frames = new ArrayList<>();
+        long[] phases = new long[4];
         AtomicReference<Window> observed = new AtomicReference<>();
         Window.OnFrameMetricsAvailableListener listener = (window, metrics, dropped) ->
-                frames.add(metrics.getMetric(FrameMetrics.TOTAL_DURATION));
+                frames.add(new FrameMetrics(metrics));
         TaskSaver saver = TaskSaver.getInstance();
         saver.saveTask(task);
         try {
             openTask(instrumentation, task);
+            instrumentation.runOnMainSync(() -> {
+                MainActivity activity = MainApplication.getInstance().getActivity();
+                observed.set(activity.getWindow());
+                observed.get().addOnFrameMetricsAvailableListener(listener, new android.os.Handler(activity.getMainLooper()));
+                phases[0] = System.nanoTime();
+            });
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 if (layout == null || layout.getTask() != task || !layout.isLoaded()) return false;
@@ -313,8 +320,7 @@ public class BlueprintZoomDeviceTest {
             });
             instrumentation.runOnMainSync(() -> {
                 MainActivity activity = MainApplication.getInstance().getActivity();
-                activity.getWindow().addOnFrameMetricsAvailableListener(listener, new android.os.Handler(activity.getMainLooper()));
-                observed.set(activity.getWindow());
+                phases[1] = System.nanoTime();
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 layout.setScaleValue(BlueprintCamera.MIN_SCALE);
             });
@@ -325,6 +331,7 @@ public class BlueprintZoomDeviceTest {
             });
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                phases[2] = System.nanoTime();
                 layout.panBy(-layout.getWidth(), 0);
             });
             await(instrumentation, activity -> {
@@ -340,6 +347,7 @@ public class BlueprintZoomDeviceTest {
                 assertTrue(card.isCompact());
                 assertEquals(0, readyCount(card));
                 assertTrue(card.getAction().getPins().stream().anyMatch(pin -> pin.isLinked()));
+                phases[3] = System.nanoTime();
                 layout.setScaleValue(0.5f);
             });
             await(instrumentation, activity -> {
@@ -350,16 +358,75 @@ public class BlueprintZoomDeviceTest {
         } finally {
             instrumentation.runOnMainSync(() -> {
                 if (observed.get() != null) observed.get().removeOnFrameMetricsAvailableListener(listener);
-                if (!frames.isEmpty()) {
-                    frames.sort(Long::compare);
-                    android.util.Log.d("BlueprintPerf", "dense zoom/pan frames=" + frames.size()
-                            + " p50=" + frames.get(frames.size() / 2) / 1_000_000f
-                            + " p95=" + frames.get((frames.size() - 1) * 95 / 100) / 1_000_000f
-                            + " max=" + frames.get(frames.size() - 1) / 1_000_000f + " ms");
+                String[] labels = {"open", "shrink", "pan", "expand"};
+                for (int i = 0; i < phases.length; i++) {
+                    if (phases[i] > 0) reportFrames(labels[i], frames, phases[i],
+                            i == phases.length - 1 ? Long.MAX_VALUE : phases[i + 1]);
                 }
             });
             closeTask(instrumentation, saver, task);
         }
+    }
+
+    // 按实际帧开始时间分段。渲染管线有多帧在途，分别统计主线程用时和整帧耗时。
+    private static void reportFrames(String label, List<FrameMetrics> frames, long start, long end) {
+        List<Long> total = new ArrayList<>();
+        List<Long> main = new ArrayList<>();
+        int missed = 0;
+        for (FrameMetrics frame : frames) {
+            if (android.os.Build.VERSION.SDK_INT < 26) return;
+            long timestamp = frame.getMetric(FrameMetrics.VSYNC_TIMESTAMP);
+            if (timestamp < start || timestamp >= end) continue;
+            long duration = frame.getMetric(FrameMetrics.TOTAL_DURATION);
+            total.add(duration);
+            long ui = frame.getMetric(FrameMetrics.INPUT_HANDLING_DURATION)
+                    + frame.getMetric(FrameMetrics.ANIMATION_DURATION)
+                    + frame.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION)
+                    + frame.getMetric(FrameMetrics.DRAW_DURATION);
+            main.add(ui);
+            if (android.os.Build.VERSION.SDK_INT >= 31 && duration > frame.getMetric(FrameMetrics.DEADLINE)) {
+                missed++;
+                android.util.Log.d("BlueprintPerf", "late " + label + " at=" + (timestamp - start) / 1e6
+                        + " wait=" + frame.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION) / 1e6
+                        + " ui=" + ui / 1e6 + " total=" + duration / 1e6);
+            }
+        }
+        if (total.isEmpty()) return;
+        main.sort(Long::compare);
+        total.sort(Long::compare);
+        int last = total.size() - 1;
+        android.util.Log.d("BlueprintPerf", label + " n=" + total.size() + " missed=" + missed
+                + " main95=" + main.get(last * 95 / 100) / 1e6 + " mainMax=" + main.get(last) / 1e6
+                + " total95=" + total.get(last * 95 / 100) / 1e6 + " totalMax=" + total.get(last) / 1e6
+                + " ms");
+    }
+
+    // 中间卡最后进入视口时，同时补入线和出线，结果与全量重建一致。
+    @Test
+    public void appendLinksWorksInEitherDirection() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.runOnMainSync(() -> {
+            ContextThemeWrapper context = new ContextThemeWrapper(instrumentation.getTargetContext(),
+                    R.style.Theme_TouchTool_DayNight);
+            Task task = new Task();
+            DelayAction a = new DelayAction(), b = new DelayAction(), c = new DelayAction();
+            for (Action action : List.of(a, b, c)) task.addAction(action);
+            a.getOutPin().mutualAddLink(task, b.getInPin());
+            b.getOutPin().mutualAddLink(task, c.getInPin());
+            CardFactory factory = new CardFactory();
+            java.util.Map<String, ActionCard> cards = new java.util.HashMap<>();
+            cards.put(a.getId(), factory.create(context, task, a, true));
+            cards.put(c.getId(), factory.create(context, task, c, true));
+            LinkScene scene = new LinkScene();
+            scene.rebuild(cards);
+            assertEquals(0, scene.size());
+            ActionCard middle = factory.create(context, task, b, true);
+            cards.put(b.getId(), middle);
+            scene.appendCard(middle, cards);
+            assertEquals(2, scene.size());
+            scene.rebuild(cards);
+            assertEquals(2, scene.size());
+        });
     }
 
     // 单张多针脚卡也必须跨批加载，缩小期间不再创建控件。

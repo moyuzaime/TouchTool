@@ -70,6 +70,20 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     // 摘要尚未到达时显示进度。
     private boolean loading = false;
     private Runnable stateListener;
+    private boolean detailsVisible;
+    private final java.util.Set<ViewHolder> attachedHolders = new java.util.HashSet<>();
+
+    // 取消尚未执行的读取。已开始的读取允许自然结束，返回列表时复用缓存。
+    void setDetailsVisible(boolean visible) {
+        if (detailsVisible == visible) return;
+        detailsVisible = visible;
+        for (ViewHolder holder : attachedHolders) {
+            Slot slot = holder.boundSlot;
+            if (slot == null) continue;
+            if (visible) scheduleDetails(holder, slot);
+            else cancelDetails(slot);
+        }
+    }
 
     public TaskPageItemRecyclerViewAdapter(TaskView taskView) {
         this.taskView = taskView;
@@ -92,12 +106,14 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     @Override
     public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
         super.onViewAttachedToWindow(holder);
+        attachedHolders.add(holder);
         int position = holder.getBindingAdapterPosition();
         if (position >= 0 && position < slots.size()) scheduleDetails(holder, slots.get(position));
     }
 
     @Override
     public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
+        attachedHolders.remove(holder);
         cancelDetails(holder.boundSlot);
         super.onViewDetachedFromWindow(holder);
     }
@@ -112,9 +128,9 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
 
     // 第一帧只画摘要。挂载后仍在当前槽位的卡片才会提交详情读取。
     private void scheduleDetails(ViewHolder holder, Slot slot) {
-        if (slot.task != null || slot.detailRead != null) return;
+        if (!detailsVisible || slot.task != null || slot.detailRead != null) return;
         holder.itemView.postOnAnimation(() -> holder.itemView.post(() -> {
-            if (holder.itemView.isAttachedToWindow() && holder.slotAt(holder.getBindingAdapterPosition()) == slot) {
+            if (detailsVisible && holder.itemView.isShown() && holder.slotAt(holder.getBindingAdapterPosition()) == slot) {
                 requestDetails(slot);
             }
         }));
