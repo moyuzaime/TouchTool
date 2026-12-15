@@ -194,6 +194,98 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    // 测实际统一入口，覆盖连续命中、连续未命中及目标重现。
+    private void routedSsd() throws Exception {
+        for (boolean masked : new boolean[]{true, false}) {
+            for (boolean miss : new boolean[]{true, false}) {
+                String name = (masked ? "masked" : "solid") + (miss ? "-miss" : "-hit");
+                try (var sample = scene(160, 112, 24, miss, masked)) {
+                    if (!masked) {
+                        sample.target.eraseColor(Color.WHITE);
+                        if (!miss) new Canvas(sample.screen).drawBitmap(sample.target, 69, 45, null);
+                    }
+                    for (int r = 0; r < 3; r++) {
+                        environment(name + "-" + r);
+                        for (int i = -20; i < 100; ++i) {
+                            String previous = null;
+                            for (int k = 0; k < 2; ++k) {
+                                Mode mode = ((r+i+k)&1) == 0 ? Mode.reference : Mode.standard;
+                                long start = SystemClock.elapsedRealtimeNanos();
+                                var actual = sample.match(mode);
+                                long ns = SystemClock.elapsedRealtimeNanos() - start;
+                                assertEquals(name, miss, actual.isEmpty());
+                                if (!miss) assertEquals(sample.truth.get(0), actual.get(0).area);
+                                String sig = JSON.toJson(hits(actual));
+                                if (previous != null) assertEquals(name, previous, sig);
+                                previous = sig;
+                                if (i >= 0) write("time", name, mode, r, ns, null);
+                            }
+                        }
+                    }
+                    if (miss) {
+                        new Canvas(sample.screen).drawBitmap(sample.target, 119, 67, null);
+                        var actual = sample.match(Mode.standard);
+                        assertEquals(new Rect(119, 67, 143, 91), actual.get(0).area);
+                        assertEquals(JSON.toJson(hits(sample.match(Mode.reference))), JSON.toJson(hits(actual)));
+                    }
+                }
+            }
+        }
+    }
+
+    private static native int verifySsd();
+    private static native boolean measureSsd(Bitmap screen, Bitmap target, int threshold, boolean reverse,
+                                             boolean check, long[] result);
+
+    // 以直接写入的像素和位置作真值，透明度保留在模板中，避免叠加画布的混色误差。
+    private void ssd() throws Exception {
+        assertEquals("整数穷举差例编号", -1, verifySsd());
+        write("verified", "ssd", 10000);
+        for (String kind : List.of("solid", "gradient", "alpha10", "alpha50", "alpha90", "irregular")) {
+            for (boolean miss : new boolean[]{false, true}) {
+                try (var sample = scene(160, 112, 24, true, false)) {
+                    String name = kind + (miss ? "-miss" : "-hit");
+                    var target = sample.target;
+                    Random random = new Random(SEED);
+                    int x0 = sample.screen.getWidth() - 24, y0 = sample.screen.getHeight() - 24;
+                    for (int y = 0; y < 24; y++) {
+                        for (int x = 0; x < 24; x++) {
+                            int color = kind.equals("solid") ? Color.rgb(214, 213, 209)
+                                    : Color.rgb(180+x*3, 201+y*2, 255-x*2);
+                            if (kind.startsWith("alpha") && (x + y*24) % 10 >= kind.charAt(5)-'0')
+                                color = Color.TRANSPARENT;
+                            if (kind.equals("irregular")) {
+                                if (random.nextInt(3) == 0) color = Color.argb(127, 80, 75, 72);
+                                else if (x % 4 == 0) color = Color.argb(128, 240, 240, 240);
+                            }
+                            target.setPixel(x, y, color);
+                        }
+                    }
+                    if (!miss) {
+                        // 直接复制底层预乘像素，模板与来源采用相同位图格式。
+                        android.graphics.Paint paint = new android.graphics.Paint();
+                        paint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC));
+                        new Canvas(sample.screen).drawBitmap(target, x0, y0, paint);
+                    }
+                    long[] result = new long[14];
+                    for (int r = 0; r < 3; r++) {
+                        environment(name + "-" + r);
+                        for (int i = -20; i < 100; i++) {
+                            assertTrue(name, measureSsd(sample.screen, target, 95, ((r+i)&1) == 0, i == -20, result));
+                            assertEquals(name, miss ? -1 : x0, result[8]);
+                            assertEquals(name, miss ? -1 : y0, result[9]);
+                            if (i == -20) write("ssd", name, r, Arrays.copyOfRange(result, 2, 10), Arrays.copyOfRange(result, 11, 14));
+                            if (i < 0) continue;
+                            write("time", name, "original", r, result[0], null);
+                            write("time", name, "exact", r, result[1], null);
+                            write("time", name, "guarded", r, result[10], null);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static native boolean compareMulti(Bitmap screen, boolean reverse, long[] times);
 
     // 多点稀疏、密集和非整宽场景，逐个比较全部有序命中框。
@@ -582,6 +674,8 @@ public class VisionBaselineDeviceTest {
                 case "templates" -> templates();
                 case "paired" -> pairedCache();
                 case "multi" -> kernelColors();
+                case "ssd" -> ssd();
+                case "routed" -> routedSsd();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();

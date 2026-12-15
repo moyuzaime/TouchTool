@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed")
 
 
 def execute(adb, suite):
@@ -93,6 +93,7 @@ def report(suite):
     truth = {}
     seen = set()
     colors, rejected, cache = [], [], []
+    pruning, verified = [], {}
     for row in map(json.loads, raw.splitlines()):
         kind, name, *data = row
         if kind == "env":
@@ -100,6 +101,10 @@ def report(suite):
         elif kind == "time":
             mode, r, ns, stages, *extra = data
             times[name, mode].append((r, ns, stages, extra))
+        elif kind == "ssd":
+            pruning.append(row[1:])
+        elif kind == "verified":
+            verified[name] = data[0]
         elif kind == "cache":
             cache.append(row[1:])
         elif kind == "color":
@@ -122,6 +127,11 @@ def report(suite):
             signatures.setdefault(name, {})[mode] = hits
     if not env or env[0][0] != "start" or env[-1][0] != "end":
         raise ValueError("测试未完成 " + suite)
+    if suite == "routed" and len(times) != 8:
+        raise ValueError("缺少平方差入口对照")
+    if suite == "ssd":
+        if verified.get("ssd") != 10000 or len(pruning) != 36 or len(times) != 36:
+            raise ValueError("缺少平方差对照")
     if suite == "multi" and set(times) != {(s, m) for s in ("dense", "sparse") for m in ("original", "neon")}:
         raise ValueError("缺少多点找色对照")
     if suite == "paired":
@@ -199,6 +209,8 @@ def report(suite):
     summary = dict(samples=len(truth), rawSha256=hashlib.sha256(raw).hexdigest(), env=env, colors=colors,
                    rejectedAt100=rejected,
                    accuracy=accuracy, timing=timing)
+    if pruning:
+        summary.update(pruning=pruning, verified=verified)
     if cache:
         summary["cache"] = cache
     if suite == "corpus":

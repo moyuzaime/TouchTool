@@ -11,6 +11,7 @@
 #include "native-lib.h"
 #include "vision-template.h"
 #include "vision-neon.h"
+#include "vision-ssd.h"
 #include "logging.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -179,12 +180,13 @@ static Mat patternEdges(const Pattern &parent, const Mat &image, int low) {
 // 匹配前已按模式处理好两张图。阈值为零时只取最佳点。
 static bool matchOnce(const Mat &srcWork, const Mat &tmplWork, const Mat &mask,
                       int downsample, double scale, double scoreThreshold,
-                      vector<MatchCandidate> &out, int peakLimit = 100) {
+                      vector<MatchCandidate> &out, int peakLimit = 100, bool *usedSsd = nullptr) {
     if (tmplWork.cols < MIN_TEMPLATE_SIDE || tmplWork.rows < MIN_TEMPLATE_SIDE ||
         tmplWork.cols > srcWork.cols || tmplWork.rows > srcWork.rows) return false;
 
     // 透明掩码只被 TM_SQDIFF / TM_CCORR_NORMED 支持；纯色模板走平方差
     bool useSqDiff = !mask.empty() || is_flat_template(tmplWork);
+    if (usedSsd) *usedSsd = useSqDiff;
     Mat result;
     matchScores(srcWork, tmplWork, mask, useSqDiff, result);
     if (result.empty()) return false;
@@ -507,7 +509,21 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
     }
 }
 
+// 精确平方差只在整幅搜索均低于保守界限时直接判空。命中仍由原路径评分和打破同分。
+static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percent) {
+    const Mat &target = pattern->image;
+    if (percent < 90 || percent >= 100 || target.total() > 16384 ||
+        src.total() < 4096 || src.total() < target.total() * 4 ||
+        (pattern->mask.empty() && !is_flat_template(target))) return false;
+    auto data = templateCache.statistics(pattern);
+    // 整数上限额外放宽一个百分点仅用于拒绝；边界窗口、慢场景都按原阈值完整复核。
+    auto result = vision::exactSsd(src, target, pattern->mask, data->stats, percent - 1, src.total() * 48);
+    return !result.stopped && result.error == UINT64_MAX;
+}
+
 #ifndef NDEBUG
+#include "vision-ssd-test.h"
+
 // 仅对测试调用线程切换模板缓存，用同一构建隔离跨轮温度和调度差异。
 static thread_local bool bypassTemplateCache = false;
 extern "C" JNIEXPORT void JNICALL
@@ -673,6 +689,10 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     int lastSample = -1;
     Mat sampled, edges;
     bool valid = false;
+    bool probeEligible = pattern && opt.algorithm == 0 && opt.levels == 0 && opt.limit == 1 &&
+            scales.size() == 1 && scales[0] == 1 && !opt.smart && opt.sample == 1 &&
+            opt.threshold >= 0.90 && opt.threshold < 1.;
+    bool usedSsd = false;
     // 只在调用线程的比例边界查询任务状态。单次 OpenCV 算子结束后再响应取消。
     jmethodID cancelled = nullptr;
     if (opt.cancel && scales.size() > 1) {
@@ -697,6 +717,12 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         }
         valid = true;
         int sample = opt.levels ? 1 : sampleFor(opt.sample, min(target.cols, target.rows));
+        // 首次和连续命中走原路径。只在上次同模板平方差未命中时尝试提前排除。
+        if (probeEligible && pattern->probeMiss.load(std::memory_order_relaxed) &&
+            definitelyMissing(src, scaled, (int) std::lround(opt.threshold * 100))) {
+            usedSsd = true;
+            continue;
+        }
         int low = edgeLow;
         Mat small = target, smallMask = targetMask;
         Pattern reduced = scaled;
@@ -737,7 +763,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             if (low && edges.empty()) edges = edgesOf(sampled, low);
             double cutoff = opt.limit == 1 && !verify ? 0 : max(0.01, threshold);
             matchOnce(low ? edges : sampled, small, smallMask, sample, scale, cutoff, current,
-                      verify ? max(8, opt.limit * 2) : opt.limit);
+                      verify ? max(8, opt.limit * 2) : opt.limit, probeEligible ? &usedSsd : nullptr);
         }
         if (verify) {
             VISION_SPLIT(2);
@@ -753,6 +779,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             if (!hit.rect.empty()) hits.push_back(hit);
         }
     }
+    if (valid && probeEligible) pattern->probeMiss.store(usedSsd && hits.empty(), std::memory_order_relaxed);
     hits = suppressOverlapping(std::move(hits), opt.limit);
     VISION_SPLIT(2);
     return valid;

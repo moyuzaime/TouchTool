@@ -3,6 +3,7 @@
 #include "native-lib.h"
 #include <list>
 #include <array>
+#include <atomic>
 #include <algorithm>
 #include <memory>
 #include <mutex>
@@ -57,6 +58,8 @@ struct PreparedTemplate {
     Transform op = Transform::Original;
     double factor = 0;
     uint64_t hint = 0;
+    // 上次是否未命中只影响是否尝试平方差快速排除，不复用位置或识别结果。
+    mutable std::atomic<bool> probeMiss{false};
     cv::Mat rgba, image, mask;
     Statistics stats;
 

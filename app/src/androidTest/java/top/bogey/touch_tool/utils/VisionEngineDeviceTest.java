@@ -110,6 +110,36 @@ public class VisionEngineDeviceTest {
         }
     }
 
+    // 直接比较正式入口与独立 OpenCV 入口。纯色同分、临界分数、掩码及工作量回退均检查。
+    @Test public void ssdGuard() {
+        Bitmap src = Bitmap.createBitmap(139, 103, Bitmap.Config.ARGB_8888);
+        Bitmap target = Bitmap.createBitmap(21, 17, Bitmap.Config.ARGB_8888);
+        try {
+            for (int percent : new int[]{89, 90, 95, 98, 99, 100}) {
+                for (int delta : new int[]{80, 80, 0, 2, 3, 5, 6, 12, 13, 25, 26, 80}) {
+                    for (boolean masked : new boolean[]{false, true}) {
+                        target.eraseColor(Color.BLACK);
+                        src.eraseColor(Color.rgb(delta, delta, delta));
+                        if (masked) target.setPixel(11, 5, Color.TRANSPARENT);
+                        var expected = DisplayUtil.nativeMatchTemplate(src, target, 1, null, false);
+                        var actual = VisionEngine.search(src, target,
+                                VisionEngine.Options.reference(percent, 1, null), null).first();
+                        String id = percent + "/" + delta + "/" + masked;
+                        if (expected.area.isEmpty() || expected.value < percent / 100.0) assertNull(id, actual);
+                        else {
+                            assertNotNull(id, actual);
+                            assertEquals(id, expected.area, actual.area);
+                            assertEquals(id, expected.value, actual.value, 0);
+                        }
+                    }
+                }
+            }
+        } finally {
+            target.recycle();
+            src.recycle();
+        }
+    }
+
     // 两个读者交错退出、缓存替换及重复关闭均不得提前释放。
     @Test public void frameLifetime() {
         var cache = new top.bogey.touch_tool.service.ScreenFrame.Cache();
