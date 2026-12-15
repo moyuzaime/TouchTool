@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "correlation")
 
 
 def execute(adb, suite):
@@ -25,7 +25,7 @@ def execute(adb, suite):
     def call(*args):
         return subprocess.check_output([*adb, *args])
 
-    if suite == "corpus":
+    if suite in ("corpus", "featureReal"):
         build()
         tmp = "/data/local/tmp/vision-" + uuid.uuid4().hex + ".zip"
         path = DIR / "vision-input.zip"
@@ -84,6 +84,33 @@ def compare(expected, hits):
     return tp, len(hits) - tp, len(remaining), exact
 
 
+def feature_accuracy(cases, failures):
+    """单目标筛选比较首个框，触发回退时使用同帧原图。"""
+    modes = ["manual", "rgb4", "rgb8", "rgb16", "rgb32", "rgb64",
+             "gray4", "gray8", "gray16", "gray32", "gray64", "reverse16"]
+    result = collections.defaultdict(collections.Counter)
+    for name, truth, ref, data, _ in cases:
+        original = tuple(map(int, ref[0][0].split()))[:2] if ref else None
+        for i, mode in enumerate(modes):
+            row = data[2+10*i:12+10*i] if data else None
+            hit = tuple(row[1:3]) if row and row[1] >= 0 else None
+            fallback = not row or row[3] or len(truth) > 1
+            final = original if fallback else hit
+            # 极速模拟仅对不支持的输入回退；空集和复核失败保留为漏检。
+            fast = original if not row or row[9] or len(truth) > 1 else hit
+            if fast != original or final != original:
+                failures.append([name, mode, original, hit, fast, final])
+            for group in ("all", name.split("/")[0].split("-")[0]):
+                result[group, mode].update(n=1, fallback=int(bool(fallback)), rawDifferent=int(hit != original),
+                        different=int(final != original), fastDifferent=int(fast != original),
+                        fastFn=int(fast is None and original is not None),
+                        fastFp=int(fast is not None and original is None),
+                        truthDifferent=int(final != (rect(truth[0])[:2] if truth else None)),
+                        fp=int(final is not None and original is None),
+                        fn=int(final is None and original is not None))
+    return [dict(group=g, mode=m, **counts) for (g,m),counts in sorted(result.items())]
+
+
 def report(suite):
     """重放原始 JSONL，输出可跨阶段核对的签名、分组准确率与计时表。"""
     raw = (DIR / (suite + ".jsonl")).read_bytes()
@@ -95,6 +122,8 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    featurecases = []
+    features = []
     strict = []
     bounds = []
     integral = []
@@ -111,6 +140,10 @@ def report(suite):
             bounds.append(row[1:])
         elif kind == "strict":
             strict.append(row[1:])
+        elif kind == "featurecase":
+            featurecases.append(row[1:])
+        elif kind == "features":
+            features.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -145,6 +178,8 @@ def report(suite):
         raise ValueError("缺少 bounds 对照")
     if suite == "strict" and (len(times) != 10 or len(strict) != 16):
         raise ValueError("缺少 strict 对照")
+    if suite == "features" and (len(times) != 182 or len(features) != 21):
+        raise ValueError("缺少 features 对照")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -235,6 +270,24 @@ def report(suite):
         summary["bounds"] = bounds
     if strict:
         summary["strict"] = strict
+    if suite == "featureGen":
+        if len(featurecases) != 10000 or len({x[0] for x in featurecases}) != 10000:
+            raise ValueError("特征合成样本缺失")
+        summary["featureCases"] = len(featurecases)
+        summary["featureAccuracy"] = feature_accuracy(featurecases, failures)
+    if suite == "featureReal":
+        manifest = (DIR / "manifest.json").read_bytes()
+        if len(featurecases) != 1010 or {x[0] for x in featurecases} != {
+                b["id"] for s in json.loads(manifest) for b in s["labels"]}:
+            raise ValueError("特征样本与清单不符")
+        summary["manifestSha256"] = hashlib.sha256(manifest).hexdigest()
+        summary["featureCases"] = len(featurecases)
+        summary["featureAccuracy"] = feature_accuracy(featurecases, failures)
+    if features:
+        summary["features"] = features
+        summary["featureAccuracy"] = feature_accuracy(features[::3], failures)
+    if any(row["different"] for row in summary.get("featureAccuracy", [])):
+        raise ValueError("特征回退后仍有位置或命中差异")
     if correlation:
         summary["correlation"] = correlation
     if pruning:
@@ -268,6 +321,8 @@ def report(suite):
 
 def verify(summary, baseline):
     """对照冻结数据，缺少对照或输入有变动时拒绝给出通过结论。"""
+    if baseline.get("featureAccuracy") != summary.get("featureAccuracy"):
+        raise ValueError("特征候选与回退结果变化")
     if baseline.get("manifestSha256") != summary.get("manifestSha256"):
         raise ValueError("图库或标注已变动，不能直接比较")
     expected = dict(baseline.get("digest", {}))

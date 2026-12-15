@@ -940,6 +940,8 @@ static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, 
 }
 
 #ifndef NDEBUG
+#include "vision-features-test.h"
+
 // 使用相同的多点搜索，仅替换生成候选掩码的行内核。
 static void kernelColorMask(const Mat &rgba, int color, int tol, Mat &mask) {
     mask.create(rgba.size(), CV_8U);

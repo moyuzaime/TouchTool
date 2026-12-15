@@ -280,6 +280,86 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native int firstFeature(Bitmap image);
+    private static native boolean measureFeatures(Bitmap source, Bitmap target, int percent, int order, boolean audit, long[] data);
+    private static final String[] FEATURE_MODES = {"manual", "rgb4", "rgb8", "rgb16", "rgb32", "rgb64",
+            "gray4", "gray8", "gray16", "gray32", "gray64", "reverse16"};
+
+    // 计算参考搜索时间，若需回退则记入对应档位，复用同一帧的测量结果。
+    private void featureSample(Sample sample, boolean repeated) throws Exception {
+        long[] data = new long[122];
+        int rounds = repeated ? 3 : 1;
+        for (int r = 0; r < rounds; r++) {
+            if (repeated) environment(sample.id + "-" + r);
+            for (int i = repeated ? -20 : 0; i < (repeated ? 100 : 1); ++i) {
+                long start = SystemClock.elapsedRealtimeNanos();
+                var ref = sample.match(sample.threshold == 100 ? Mode.standard : Mode.reference);
+                long reference = SystemClock.elapsedRealtimeNanos()-start;
+                boolean measured = measureFeatures(sample.screen, sample.target, sample.threshold, i+20+r, i <= 0, data);
+                if (!measured) {
+                    for (int y = 0; y < sample.target.getHeight(); ++y)
+                        for (int x = 0; x < sample.target.getWidth(); ++x)
+                            if (Color.alpha(sample.target.getPixel(x, y)) > 127) fail(sample.id);
+                    write("featurecase", sample.id, sample.truth, hits(ref), null, reference);
+                    return;
+                }
+                if (i == 0) write(repeated ? "features" : "featurecase", sample.id, sample.truth, hits(ref), data, reference);
+                if (i < 0 || !repeated) continue;
+                write("time", sample.id, "reference", r, reference, null);
+                write("time", sample.id, "extract", r, data[0], null);
+                for (int k = 0; k < FEATURE_MODES.length; k++) {
+                    int offset = 2 + 10*k;
+                    write("time", sample.id, FEATURE_MODES[k], r, data[offset], null);
+                    write("time", sample.id, FEATURE_MODES[k]+"-fallback", r,
+                            data[offset] + (data[offset+3] == 1 ? reference : 0), null);
+                }
+            }
+        }
+    }
+
+    // 同一位置施加光效、局部遮挡、文字、压缩或单点变化，参考与候选都使用原尺寸。
+    private void features() throws Exception {
+        for (String name : List.of("normal", "highlight", "cover", "text", "jpeg", "key", "absent")) {
+            try (Sample sample = scene(160, 112, 32, name.equals("absent"), false)) {
+                var screen = sample.screen;
+                if (!sample.truth.isEmpty()) {
+                    Rect r = sample.truth.get(0);
+                    Canvas canvas = new Canvas(screen);
+                    android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    paint.setColor(Color.YELLOW);
+                    switch (name) {
+                        case "highlight" -> {
+                            paint.setAlpha(40);
+                            canvas.drawRect(r, paint);
+                        }
+                        case "cover" -> canvas.drawRect(r.left+2, r.top+3, r.left+9, r.top+10, paint);
+                        case "text" -> {
+                            paint.setTextSize(16);
+                            paint.setColor(Color.BLACK);
+                            new Canvas(sample.target).drawText("A5", 4, 21, paint);
+                            canvas.drawText("A5", r.left+4.25f, r.top+21, paint);
+                        }
+                        case "jpeg" -> {
+                            var stream = new java.io.ByteArrayOutputStream();
+                            screen.compress(Bitmap.CompressFormat.JPEG, 80, stream);
+                            byte[] bytes = stream.toByteArray();
+                            Bitmap copy = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                            canvas.drawBitmap(copy, 0, 0, null);
+                            copy.recycle();
+                        }
+                        case "key" -> {
+                            int pos = firstFeature(sample.target);
+                            assertTrue(pos >= 0);
+                            int x = pos % r.width(), y = pos / r.width();
+                            screen.setPixel(r.left+x, r.top+y, sample.target.getPixel(x, y) ^ 0x00ffffff);
+                        }
+                    }
+                }
+                featureSample(new Sample(name, screen, sample.target, sample.truth, 90, false, 1), true);
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -647,8 +727,11 @@ public class VisionBaselineDeviceTest {
                     for (Rect r : truth) screen.setPixel(r.left + x, r.top + y, color);
                 }
             }
-            compare(new Sample(groups[group] + "-" + i, screen, target, truth, threshold,
-                    group == 2 || group == 9, group == 4 ? 100 : 1));
+            var sample = new Sample(groups[group] + "-" + i, screen, target, truth, threshold,
+                    group == 2 || group == 9, group == 4 ? 100 : 1);
+            if ("featureGen".equals(args.getString("visionSuite"))) {
+                try (sample) { featureSample(sample, false); }
+            } else compare(sample);
             if (i % 500 == 499) environment("generated-" + (i + 1));
         }
     }
@@ -672,7 +755,10 @@ public class VisionBaselineDeviceTest {
                             rect.offset(-roi.left, -roi.top);
                             truth.add(rect);
                         }
-                        compare(new Sample(label.id, screen, target, truth, 90, hasMask(target), truth.size() > 1 ? 100 : 1));
+                        var sample = new Sample(label.id, screen, target, truth, 90, hasMask(target), truth.size() > 1 ? 100 : 1);
+                        if ("featureReal".equals(args.getString("visionSuite"))) {
+                            try (sample) { featureSample(sample, false); }
+                        } else compare(sample);
                     }
                     bitmap.recycle();
                 }
@@ -812,12 +898,13 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "features" -> features();
                 case "strict" -> strict();
                 case "bounds" -> bounds();
                 case "integral" -> integral();
-                case "generated" -> generated();
+                case "generated", "featureGen" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
-                case "corpus" -> corpus();
+                case "corpus", "featureReal" -> corpus();
                 default -> fail("未知测试组 " + suite);
             }
             environment("end");
