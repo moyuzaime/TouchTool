@@ -26,21 +26,18 @@ import top.bogey.touch_tool.utils.ui.IDragAbleRecycleViewAdapter;
 public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHolder> implements IDragAbleRecycleViewAdapter {
 
     private final TaskView taskView;
+    private final List<Task> selectedTasks;
     private final Set<String> selectedTags = new HashSet<>();
     private final List<String> tags = new ArrayList<>();
 
-    public TagViewAdapter(TaskView taskView) {
+    // 复用后台准备好的任务，只有所有任务都带的标签才勾选。
+    public TagViewAdapter(TaskView taskView, List<Task> tasks) {
         this.taskView = taskView;
+        selectedTasks = tasks;
         tags.addAll(TagSaver.getInstance().getTags());
-        if (taskView.selecting) {
-            for (String id : taskView.selected) {
-                Task task = TaskSaver.getInstance().getTask(id);
-                if (selectedTags.isEmpty()) {
-                    if (task != null && task.getTags() != null) selectedTags.addAll(task.getTags());
-                } else {
-                    if (task != null && task.getTags() != null) selectedTags.retainAll(task.getTags());
-                }
-            }
+        if (!tasks.isEmpty()) selectedTags.addAll(tasks.get(0).getTags());
+        for (int i = 1; i < tasks.size() && !selectedTags.isEmpty(); i++) {
+            selectedTags.retainAll(tasks.get(i).getTags());
         }
     }
 
@@ -91,15 +88,13 @@ public class TagViewAdapter extends RecyclerView.Adapter<TagViewAdapter.ViewHold
                 String tag = tags.get(index);
                 if (taskView.selecting) {
                     if (selectedTags.remove(tag)) {
-                        for (String id : taskView.selected) {
-                            Task task = TaskSaver.getInstance().getTask(id);
+                        for (Task task : selectedTasks) {
                             task.removeTag(tag);
                             task.save();
                         }
                     } else {
                         selectedTags.add(tag);
-                        for (String id : taskView.selected) {
-                            Task task = TaskSaver.getInstance().getTask(id);
+                        for (Task task : selectedTasks) {
                             task.addTag(tag);
                             task.save();
                         }

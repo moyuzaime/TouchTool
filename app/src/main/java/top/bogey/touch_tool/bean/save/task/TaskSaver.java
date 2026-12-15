@@ -6,6 +6,7 @@ import android.os.Looper;
 
 import com.tencent.mmkv.MMKV;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.other.Usage;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
@@ -34,6 +36,7 @@ import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.InstantActivity;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
+import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
 
 public class TaskSaver {
@@ -582,12 +585,75 @@ public class TaskSaver {
     }
 
     public List<Usage> getTaskUses(String id) {
+        return getTaskUses(Set.of(id));
+    }
+
+    // 后台预检一次收集全部引用，待删除项预热供确认使用，其余冷任务不进入常驻缓存。
+    public List<Usage> getTaskUses(Set<String> ids) {
         List<Usage> usages = new ArrayList<>();
-        saves.forEach((k, v) -> {
-            Task task = v.getTask();
-            usages.addAll(task.getTaskUses(id));
-        });
+        for (Map.Entry<String, TaskSave> entry : saves.entrySet()) {
+            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+            TaskSave save = entry.getValue();
+            Task task = ids.contains(entry.getKey()) ? save.getTask() : save.getCachedTask();
+            if (task == null) {
+                // 摘要不含子任务。完整存档连动作类型都没出现时才跳过解析。
+                String json = save.readJson();
+                if (json == null || !json.contains(ActionType.EXECUTE_TASK.name())) continue;
+                task = GsonUtil.getAsObject(json, Task.class, null);
+            }
+            if (task != null) usages.addAll(task.getTaskUses(ids));
+        }
         return usages;
+    }
+
+    // 复用尚未落盘的修改。冷任务只在当前迭代持有，避免整批源任务同时驻留。
+    private Task readForBatch(TaskSave save) {
+        if (save == null) return null;
+        Task cached = save.getCachedTask();
+        return cached != null ? cached : GsonUtil.getAsObject(save.readJson(), Task.class, null);
+    }
+
+    // 在保存队列逐个复制。上一份发布后才排下一份，普通保存仍可穿插执行。
+    public void copyTasks(Set<String> ids, ResultCallback<Integer> done) {
+        copyNext(new ArrayDeque<>(ids), 0, done);
+    }
+
+    // 单项失败继续处理其余项，完成后报告实际写入数。
+    private void copyNext(ArrayDeque<String> pending, int copied, ResultCallback<Integer> done) {
+        String sourceId = pending.poll();
+        if (sourceId == null) {
+            done.onResult(copied);
+            return;
+        }
+        saveExecutor.execute(() -> {
+            try {
+                Task source = readForBatch(saves.get(sourceId));
+                if (source != null) {
+                    Task copy = source.newCopy();
+                    copy.setTitle(MainApplication.getInstance().getString(R.string.copy_title, source.getTitle()));
+                    TaskSave save = new TaskSave(mmkv, copy);
+                    if (!mmkv.containsKey(copy.getId())) {
+                        mainHandler.post(() -> copyNext(pending, copied, done));
+                        return;
+                    }
+                    TaskSummarySaver.getInstance().save(save, copy);
+                    mainHandler.post(() -> {
+                        String id = copy.getId();
+                        // 新副本已有摘要和存档，只有注册触发器时需要现成的原始快照。
+                        saves.put(id, save.isTriggerChanged() ? save : new TaskSave(mmkv, id));
+                        for (TaskSaveListener listener : listeners) {
+                            if (listener != null) listener.onCreate(copy);
+                        }
+                        if (save.isTriggerChanged()) refreshTriggers(copy);
+                        copyNext(pending, copied + 1, done);
+                    });
+                    return;
+                }
+            } catch (Exception e) {
+                AppLog.e(e);
+            }
+            mainHandler.post(() -> copyNext(pending, copied, done));
+        });
     }
 
     public void removeTasksTag(String tag) {

@@ -21,7 +21,6 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.databinding.DialogTaskManagerItemBinding;
-import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 public class ExportTaskDialogAdapter extends RecyclerView.Adapter<ExportTaskDialogAdapter.ViewHolder> {
@@ -77,18 +76,10 @@ public class ExportTaskDialogAdapter extends RecyclerView.Adapter<ExportTaskDial
         notifyItemRangeChanged(0, getItemCount());
     }
 
-    public void refreshTasks(List<Task> newTasks) {
-        if (newTasks == null || newTasks.isEmpty()) {
-            int size = taskPackages.size();
-            taskPackages.clear();
-            notifyItemRangeRemoved(0, size);
-            return;
-        }
+    // 搜索只筛选现有任务包，不重复读取引用。
+    public void refreshTasks(List<TaskPackage> packages) {
         taskPackages.clear();
-        for (Task task : newTasks) {
-            taskPackages.add(new TaskPackage(task));
-        }
-        AppUtil.chineseSort(taskPackages, TaskPackage::getTitle);
+        taskPackages.addAll(packages);
         notifyDataSetChanged();
     }
 

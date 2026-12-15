@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Future;
 
 import top.bogey.touch_tool.MainApplication;
@@ -25,6 +26,7 @@ import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaveListener;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSummary;
+import top.bogey.touch_tool.bean.save.task.TaskSummarySaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemActionBinding;
 import top.bogey.touch_tool.databinding.ViewTaskPageItemBinding;
@@ -107,6 +109,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
     public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
         super.onViewAttachedToWindow(holder);
         attachedHolders.add(holder);
+        holder.refreshSelection();
         int position = holder.getBindingAdapterPosition();
         if (position >= 0 && position < slots.size()) scheduleDetails(holder, slots.get(position));
     }
@@ -116,6 +119,18 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
         attachedHolders.remove(holder);
         cancelDetails(holder.boundSlot);
         super.onViewDetachedFromWindow(holder);
+    }
+
+    // 全选只看当前页的槽位，包含尚未加载详情的离屏任务和搜索结果。
+    void toggleAll() {
+        Set<String> ids = slotIndex.keySet();
+        if (taskView.selected.equals(ids)) taskView.selected.clear();
+        else taskView.selected.addAll(ids);
+    }
+
+    // 勾选不重绑动作行、不校验蓝图。缓存的卡片重新挂载时单独同步。
+    void refreshSelection() {
+        for (ViewHolder holder : attachedHolders) holder.refreshSelection();
     }
 
     // 旧视口尚未开始的读取不占用新视口的队列，已开始的读取可留在缓存中。
@@ -238,7 +253,10 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
             }
             index = low;
         }
-        slots.add(index, new Slot(task.getId(), null, task));
+        // 批量复制的离屏副本只保留摘要，滚到该位置时再加载。
+        String id = task.getId();
+        Task cached = TaskSaver.getInstance().getCachedTask(id);
+        slots.add(index, new Slot(id, cached == null ? TaskSummarySaver.getInstance().get(id) : null, cached));
         reindex(index);
         notifyItemInserted(index);
     }
@@ -337,7 +355,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                     if (!taskView.selected.remove(slot.id)) {
                         taskView.selected.add(slot.id);
                     }
-                    notifyItemChanged(getBindingAdapterPosition());
+                    taskView.refreshSelection();
                 } else {
                     if (AppUtil.isRelease(context)) {
                         MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -361,7 +379,7 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                 if (!taskView.selecting) {
                     taskView.showBottomBar();
                     taskView.selected.add(slot.id);
-                    binding.getRoot().setChecked(true);
+                    taskView.refreshSelection();
                 }
                 helper.startDrag(this);
                 return true;
@@ -415,7 +433,12 @@ public class TaskPageItemRecyclerViewAdapter extends RecyclerView.Adapter<TaskPa
                             && slotAt(getBindingAdapterPosition()) == slot) bindErrors(slot.task);
                 }));
             }
-            binding.getRoot().setChecked(taskView.selected.contains(slot.id));
+            refreshSelection();
+        }
+
+        // 同一任务可能在多个分组中显示。
+        private void refreshSelection() {
+            binding.getRoot().setChecked(boundSlot != null && taskView.selected.contains(boundSlot.id));
         }
 
         // 占位：先用摘要把卡片画出来（解析完成后原位换真实内容，卡片高度不会大跳）

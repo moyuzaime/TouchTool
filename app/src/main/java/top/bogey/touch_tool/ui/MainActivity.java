@@ -97,6 +97,12 @@ public class MainActivity extends FloatViewActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 回到前台后再补上状态保存期间推迟的预热。
+        if (warmUpDeferred) {
+            warmUpDeferred = false;
+            binding.getRoot().removeCallbacks(warmUpRunnable);
+            binding.getRoot().postDelayed(warmUpRunnable, TAB_WARM_UP_DELAY);
+        }
         // 给了系统无障碍权限但应用内总开关没开的，回前台时自动补开（首次授权后无需再点总开关）
         MainAccessibilityService.syncEnableState();
         A11yServiceController.onMainOpened(this);
@@ -338,7 +344,8 @@ public class MainActivity extends FloatViewActivity {
         if (isFinishing() || isDestroyed()) return;
         if (tabFragments.containsKey(TAB_SETTING)) return;
         // 列表就绪和兜底回调都可能在打开蓝图后到达，避免在编辑期间构建隐藏的设置页。
-        if (binding.tabBox.getVisibility() != View.VISIBLE || hasSecondPage()) {
+        if (getSupportFragmentManager().isStateSaved()
+                || binding.tabBox.getVisibility() != View.VISIBLE || hasSecondPage()) {
             warmUpDeferred = true;
             return;
         }

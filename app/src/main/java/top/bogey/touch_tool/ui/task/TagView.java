@@ -16,7 +16,10 @@ import com.google.android.flexbox.FlexboxLayoutManager;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import java.util.List;
+
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.databinding.ViewTagListBinding;
@@ -28,7 +31,7 @@ import top.bogey.touch_tool.utils.ui.DragViewHolderHelper;
 public class TagView extends BottomSheetDialog {
     private final TaskView taskView;
 
-    public TagView(@NonNull Context context, TaskView taskView) {
+    public TagView(@NonNull Context context, TaskView taskView, List<Task> tasks) {
         super(context);
         this.taskView = taskView;
 
@@ -39,7 +42,7 @@ public class TagView extends BottomSheetDialog {
         behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         behavior.setSkipCollapsed(true);
 
-        TagViewAdapter adapter = new TagViewAdapter(taskView);
+        TagViewAdapter adapter = new TagViewAdapter(taskView, tasks);
         binding.tagBox.setAdapter(adapter);
         FlexboxLayoutManager layoutManager = (FlexboxLayoutManager) binding.tagBox.getLayoutManager();
         if (layoutManager != null) {
@@ -91,7 +94,6 @@ public class TagView extends BottomSheetDialog {
 
     @Override
     public void onDetachedFromWindow() {
-        taskView.unselectAll();
         taskView.hideBottomBar();
         super.onDetachedFromWindow();
     }

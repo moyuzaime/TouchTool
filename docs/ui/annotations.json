@@ -254,6 +254,15 @@
       ]
     },
     {
+      "source": "task-selection.png",
+      "out": "task-selection.png",
+      "boxes": [
+        {"n": 1, "x": 566, "y": 384, "w": 125, "h": 125},
+        {"n": 2, "x": 73, "y": 797, "w": 225, "h": 181},
+        {"n": 3, "x": 867, "y": 797, "w": 225, "h": 181}
+      ]
+    },
+    {
       "source": "task-list.png",
       "out": "task-list.png",
       "boxes": [

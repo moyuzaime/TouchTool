@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.task;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -20,6 +21,7 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 
@@ -33,6 +35,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -52,6 +57,7 @@ import top.bogey.touch_tool.ui.custom.dialog.EditTaskDialog;
 import top.bogey.touch_tool.ui.tool.task_manager.ExportTaskDialog;
 import top.bogey.touch_tool.ui.shortcut.TaskPickerDialog;
 import top.bogey.touch_tool.ui.tool.task_manager.ImportTaskDialog;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ShortcutUtil;
@@ -71,7 +77,10 @@ public class TaskView extends Fragment implements TaskSaveListener {
     private final Runnable refreshTags = this::resetTags;
 
     boolean selecting = false;
-    Set<String> selected = new HashSet<>();
+    final Set<String> selected = new HashSet<>();
+    private Future<?> preparation;
+    private AlertDialog loadingDialog;
+    private int selectionRevision;
 
     private TaskPageViewAdapter adapter;
     // 列表首屏加载完成回调：主界面据此把「设置」页预热挪到列表就绪之后，避免抢主线程
@@ -132,7 +141,6 @@ public class TaskView extends Fragment implements TaskSaveListener {
         @Override
         public void handleOnBackPressed() {
             if (selecting) {
-                unselectAll();
                 hideBottomBar();
             } else {
                 binding.searchView.hide();
@@ -143,6 +151,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
     @Override
     public void onPause() {
         saveSelectedTag();
+        cancelPreparation();
         super.onPause();
     }
 
@@ -159,6 +168,11 @@ public class TaskView extends Fragment implements TaskSaveListener {
         tagRevision++;
         binding.getRoot().removeCallbacks(refreshTags);
         TaskSaver.getInstance().removeListener(this);
+        cancelPreparation();
+        if (selecting && getActivity() instanceof MainActivity activity) activity.showBottomNavigationImmediately();
+        selecting = false;
+        selected.clear();
+        callback.setEnabled(false);
         binding.tasksBox.setAdapter(null);
         super.onDestroyView();
     }
@@ -260,71 +274,28 @@ public class TaskView extends Fragment implements TaskSaveListener {
         });
         resetTags();
 
-        binding.tagButton.setOnClickListener(v -> new TagView(requireContext(), this).show());
-
+        binding.tagButton.setOnClickListener(v -> showTags());
         binding.selectAllButton.setOnClickListener(v -> selectAll());
-
         binding.deleteButton.setOnClickListener(v -> {
-            List<Usage> usages = new ArrayList<>();
-            for (String id : selected) {
-                usages.addAll(TaskSaver.getInstance().getTaskUses(id));
-            }
-            if (!usages.isEmpty()) {
-                LinearLayout linearLayout = SelectActionItemRecyclerViewAdapter.getTipsLinearLayout(requireContext(), usages, R.string.task_delete_tips);
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle(R.string.remove_task)
-                        .setView(linearLayout)
-                        .setPositiveButton(R.string.enter, null)
-                        .setNegativeButton(R.string.force_delete, (dialog, which) -> {
-                            for (String id : selected) {
-                                TaskSaver.getInstance().removeTask(id);
-                                ShortcutUtil.disableForTask(requireContext(), id);
-                            }
-                            hideBottomBar();
-                        })
-                        .show();
-
-                int px = (int) DisplayUtil.dp2px(requireContext(), 32);
-                DisplayUtil.setViewMargin(linearLayout, px, px / 2, px, px / 2);
-            } else {
-                AppUtil.showDialog(requireContext(), R.string.remove_tips, result -> {
-                    if (result) {
-                        for (String id : selected) {
-                            TaskSaver.getInstance().removeTask(id);
-                            ShortcutUtil.disableForTask(requireContext(), id);
-                        }
-                        hideBottomBar();
-                    }
-                });
-            }
+            Set<String> ids = new HashSet<>(selected);
+            prepareSelection(() -> TaskSaver.getInstance().getTaskUses(ids), usages -> confirmDelete(ids, usages));
         });
-
         binding.exportButton.setOnClickListener(v -> {
-            List<Task> tasks = new ArrayList<>();
-            selected.forEach(id -> {
-                Task task = TaskSaver.getInstance().getTask(id);
-                if (task == null) return;
-                tasks.add(task);
+            Set<String> ids = new HashSet<>(selected);
+            prepareSelection(() -> ExportTaskDialog.prepare(loadSelected(ids)), prepared -> {
+                hideBottomBar();
+                ExportTaskDialog.showPrepared(requireContext(), prepared);
             });
-            ExportTaskDialog.showDialog(requireContext(), tasks);
-
-            unselectAll();
-            hideBottomBar();
         });
-
-        binding.moveButton.setOnClickListener(v -> new TagView(requireContext(), this).show());
-
+        binding.moveButton.setOnClickListener(v -> showTags());
         binding.copyButton.setOnClickListener(v -> {
-            selected.forEach(id -> {
-                Task task = TaskSaver.getInstance().getTask(id);
-                if (task == null) return;
-                Task copy = task.newCopy();
-                copy.setTitle(getString(R.string.copy_title, task.getTitle()));
-                copy.save();
-            });
-
-            unselectAll();
+            if (!selecting || selected.isEmpty() || preparation != null) return;
+            Set<String> ids = new HashSet<>(selected);
+            Context app = requireContext().getApplicationContext();
             hideBottomBar();
+            Toast.makeText(app, R.string.task_copy_start, Toast.LENGTH_SHORT).show();
+            TaskSaver.getInstance().copyTasks(ids, count -> Toast.makeText(app,
+                    app.getString(R.string.task_copy_result, count, ids.size()), Toast.LENGTH_SHORT).show());
         });
 
         binding.addButton.setOnClickListener(v -> {
@@ -340,6 +311,110 @@ public class TaskView extends Fragment implements TaskSaveListener {
         });
 
         return binding.getRoot();
+    }
+
+    // 只读操作先固定选择，标签和导出面板不在主线程解析冷任务。
+    private static List<Task> loadSelected(Set<String> ids) {
+        List<Task> tasks = new ArrayList<>();
+        for (String id : ids) {
+            if (Thread.currentThread().isInterrupted()) break;
+            Task task = TaskSaver.getInstance().getTask(id);
+            if (task != null) tasks.add(task);
+        }
+        return tasks;
+    }
+
+    // 普通入口管理标签，多选入口预先读取选中任务。
+    private void showTags() {
+        if (!selecting) {
+            new TagView(requireContext(), this, List.of()).show();
+            return;
+        }
+        Set<String> ids = new HashSet<>(selected);
+        prepareSelection(() -> loadSelected(ids), tasks -> new TagView(requireContext(), this, tasks).show());
+    }
+
+    // 快速命中缓存时直接打开，慢读取可取消。过期结果不能在新页面上弹窗。
+    private <T> void prepareSelection(Supplier<T> read, Consumer<T> show) {
+        if (!selecting || selected.isEmpty() || preparation != null) return;
+        int revision = ++selectionRevision;
+        try {
+            preparation = ThreadUtil.getExecutorService().submit(() -> {
+                try {
+                    T result = read.get();
+                    AppUtil.runOnUiThread(() -> {
+                        if (revision != selectionRevision) return;
+                        finishPreparation();
+                        if (isResumed() && getView() != null) show.accept(result);
+                    });
+                } catch (java.util.concurrent.CancellationException ignored) {
+                    // 选择已改变，取消方负责收起加载提示。
+                } catch (Exception e) {
+                    AppLog.e(e);
+                    AppUtil.runOnUiThread(() -> preparationFailed(revision));
+                }
+            });
+            binding.getRoot().postDelayed(() -> {
+                if (revision != selectionRevision || !isResumed()) return;
+                loadingDialog = new MaterialAlertDialogBuilder(requireContext())
+                        .setMessage(R.string.task_loading)
+                        .setNegativeButton(R.string.cancel, (dialog, which) -> cancelPreparation())
+                        .setOnCancelListener(dialog -> cancelPreparation())
+                        .show();
+            }, 250);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            AppLog.e(e);
+            preparationFailed(revision);
+        }
+    }
+
+    // 失败时保留选择，方便重试。
+    private void preparationFailed(int revision) {
+        if (revision != selectionRevision) return;
+        finishPreparation();
+        if (isResumed()) Toast.makeText(requireContext(), R.string.blueprint_task_load_failed, Toast.LENGTH_SHORT).show();
+    }
+
+    // 取消尚未展示的结果。
+    private void cancelPreparation() {
+        if (preparation != null) preparation.cancel(true);
+        finishPreparation();
+    }
+
+    // 使延迟显示的加载提示和旧回调同时失效。
+    private void finishPreparation() {
+        selectionRevision++;
+        preparation = null;
+        if (loadingDialog != null) loadingDialog.dismiss();
+        loadingDialog = null;
+    }
+
+    // 引用检查和最终确认共用同一批 id。
+    private void confirmDelete(Set<String> ids, List<Usage> usages) {
+        if (usages.isEmpty()) {
+            AppUtil.showDialog(requireContext(), R.string.remove_tips, result -> {
+                if (result) deleteTasks(ids);
+            });
+            return;
+        }
+        LinearLayout tips = SelectActionItemRecyclerViewAdapter.getTipsLinearLayout(requireContext(), usages, R.string.task_delete_tips);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.remove_task)
+                .setView(tips)
+                .setPositiveButton(R.string.enter, null)
+                .setNegativeButton(R.string.force_delete, (dialog, which) -> deleteTasks(ids))
+                .show();
+        int px = (int) DisplayUtil.dp2px(requireContext(), 32);
+        DisplayUtil.setViewMargin(tips, px, px / 2, px, px / 2);
+    }
+
+    // 用户确认后再移除任务及对应快捷方式。
+    private void deleteTasks(Set<String> ids) {
+        for (String id : ids) {
+            TaskSaver.getInstance().removeTask(id);
+            ShortcutUtil.disableForTask(requireContext(), id);
+        }
+        hideBottomBar();
     }
 
     // 导入任务：顶栏更多菜单与空分类提示共用
@@ -480,18 +555,28 @@ public class TaskView extends Fragment implements TaskSaveListener {
         }
     }
 
+    // 立即显示多选操作栏。
     public void showBottomBar() {
         MainApplication.getInstance().getActivity().hideBottomNavigationImmediately();
 
-        // 添加按钮先下沉收走，选择工具栏再浮上来
-        AnimUtil.swapSequential(binding.addButton, 16f, binding.bottomBar, 16f);
+        // 长按当帧就可操作，避免快速返回后排队的动画又把工具栏拉出来。
+        binding.addButton.animate().cancel();
+        binding.addButton.setVisibility(View.GONE);
+        binding.bottomBar.animate().cancel();
+        binding.bottomBar.setAlpha(1f);
+        binding.bottomBar.setTranslationY(0f);
+        binding.bottomBar.setVisibility(View.VISIBLE);
 
         selecting = true;
         selected.clear();
         callback.setEnabled(true);
     }
 
+    // 退出多选时清掉各页勾选。
     public void hideBottomBar() {
+        if (!selecting) return;
+        selected.clear();
+        refreshSelection();
         // 选择工具栏先下沉收走，再恢复底部导航栏与添加按钮
         AnimUtil.hide(binding.bottomBar, 16f, AnimUtil.DEFAULT_DURATION, () -> {
             MainApplication.getInstance().getActivity().showBottomNavigation();
@@ -499,42 +584,20 @@ public class TaskView extends Fragment implements TaskSaveListener {
         });
 
         selecting = false;
-        selected.clear();
         callback.setEnabled(false);
     }
 
+    // 使用列表已展示的分组或搜索结果，不重新读取任务库。
     public void selectAll() {
-        TabLayout.Tab tab = binding.tabBox.getTabAt(binding.tabBox.getSelectedTabPosition());
-        if (tab == null || tab.getText() == null) return;
-
-        String tag = tab.getText().toString();
-        List<Task> tasks = TaskSaver.getInstance().getTasks(tag);
-
-        boolean flag = true;
-        if (selected.size() == tasks.size()) {
-            boolean matched = true;
-            for (Task task : tasks) {
-                if (!selected.contains(task.getId())) {
-                    matched = false;
-                    break;
-                }
-            }
-            if (matched) {
-                flag = false;
-            }
-        }
-
-        if (flag) {
-            tasks.forEach(task -> selected.add(task.getId()));
-            adapter.notifyItemChanged(binding.tabBox.getSelectedTabPosition());
-        } else {
-            unselectAll();
-        }
+        if (!selecting) return;
+        adapter.toggleAll(binding.tasksBox.getCurrentItem());
+        refreshSelection();
     }
 
-    public void unselectAll() {
-        selected.clear();
-        adapter.notifyItemChanged(binding.tabBox.getSelectedTabPosition());
+    // 勾选改变后，之前的后台结果不能继续使用。
+    void refreshSelection() {
+        cancelPreparation();
+        adapter.refreshSelection();
     }
 
     @Override

@@ -181,19 +181,24 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     }
 
     public List<Usage> getTaskUses(String id) {
+        return getTaskUses(Set.of(id));
+    }
+
+    // 批量删除只遍历一次任务树，合并同一调用方的所有引用位置。
+    public List<Usage> getTaskUses(Set<String> ids) {
         List<Usage> usages = new ArrayList<>();
         List<Point> points = new ArrayList<>();
         for (Action action : getActions(ExecuteTaskAction.class)) {
             ExecuteTaskAction execute = (ExecuteTaskAction) action;
             String taskId = execute.getTaskId();
-            if (id.equals(taskId)) {
+            if (taskId != null && ids.contains(taskId)) {
                 points.add(action.getPos());
             }
         }
         if (!points.isEmpty()) usages.add(new Usage(this, points));
 
         for (Task task : getTasks()) {
-            usages.addAll(task.getTaskUses(id));
+            usages.addAll(task.getTaskUses(ids));
         }
         return usages;
     }

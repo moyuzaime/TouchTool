@@ -18,6 +18,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.google.android.material.card.MaterialCardView;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -26,7 +28,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -37,6 +41,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.save.task.TaskSave;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
+import top.bogey.touch_tool.bean.save.task.TaskSummarySaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
@@ -44,6 +49,107 @@ import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 @RunWith(AndroidJUnit4.class)
 public class TaskListLoadingDeviceTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+
+    // 真实点击多选栏，检查离屏任务、重复全选和复制后的选中状态。
+    @Test
+    public void selectAndCopyWithoutLoadingOffscreenTasks() throws Exception {
+        TaskSaver saver = TaskSaver.getInstance();
+        String group = "多选示例" + SystemClock.elapsedRealtime();
+        List<Task> tasks = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        String pkg = instrumentation.getTargetContext().getPackageName();
+        try (InputStream output = new ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
+                "am start -W -n " + pkg + "/" + MainActivity.class.getName()))) {
+            output.readAllBytes();
+        }
+        await(() -> taskView() != null && taskView().isResumed() && taskView().getCurrentTag() != null);
+        String[] previousGroup = new String[1];
+        try {
+            instrumentation.runOnMainSync(() -> {
+                previousGroup[0] = taskView().getCurrentTag();
+                for (int i = 0; i < 36; i++) {
+                    Task task = new Task();
+                    task.setTitle(String.format(Locale.ROOT, "示例任务 %02d", i + 1));
+                    task.addTag(group);
+                    if (i == 0) task.addAction(new ManualStartAction());
+                    saver.saveTask(task);
+                    tasks.add(task);
+                    ids.add(task.getId());
+                }
+            });
+            assertTrue(saver.flush(10000));
+            instrumentation.waitForIdleSync();
+            evictTestTasks(saver, tasks);
+            await(() -> {
+                taskView().gotoTargetTag(group);
+                return group.equals(taskView().getCurrentTag()) && card(0) != null
+                        && tasks.get(0).getTitle().contentEquals(((TextView) card(0).findViewById(R.id.taskName)).getText());
+            });
+            String lastId = tasks.get(tasks.size() - 1).getId();
+            instrumentation.runOnMainSync(() -> {
+                TaskView page = taskView();
+                assertTrue(card(0).performLongClick());
+                View all = page.requireView().findViewById(R.id.selectAllButton);
+                assertTrue(all.isShown());
+                assertNull(saver.getCachedTask(lastId));
+                long start = System.nanoTime();
+                assertTrue(all.performClick());
+                android.util.Log.i("TaskBatchTest", "selectAll us=" + (System.nanoTime() - start) / 1000);
+                assertTrue(page.selected.equals(ids));
+                assertTrue(((MaterialCardView) card(1)).isChecked());
+                assertTrue(all.performClick());
+                assertTrue(page.selected.isEmpty());
+                assertFalse(((MaterialCardView) card(0)).isChecked());
+                assertTrue(all.performClick());
+                assertNull(saver.getCachedTask(lastId));
+            });
+            if (Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("captureTaskSelection"))) {
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(450);
+                captureSelection(automation);
+            }
+            instrumentation.runOnMainSync(() -> {
+                TaskView page = taskView();
+                assertTrue(page.requireView().findViewById(R.id.copyButton).performClick());
+                assertFalse(page.selecting);
+                assertTrue(page.selected.isEmpty());
+            });
+            await(() -> currentList() != null && currentList().getAdapter().getItemCount() == ids.size() * 2);
+            assertNull(saver.getCachedTask(lastId));
+            Set<String> copies = new HashSet<>(saver.getTaskIds(group));
+            copies.removeAll(ids);
+            assertTrue(copies.size() == ids.size());
+            int starts = 0;
+            for (String id : copies) {
+                starts += TaskSummarySaver.getInstance().get(id).getStarts().size();
+                assertTrue(TaskSummarySaver.getInstance().get(id).getTitle().endsWith("_复制"));
+                assertNotNull(saver.readTaskJson(id));
+            }
+            assertTrue(starts == 1);
+        } finally {
+            List<String> cleanup = saver.getTaskIds(group);
+            instrumentation.runOnMainSync(() -> {
+                if (taskView() != null) taskView().gotoTargetTag(previousGroup[0]);
+                cleanup.forEach(saver::removeTask);
+            });
+        }
+    }
+
+    // 只截取示例任务和操作栏，避开通知及其它分组名称。
+    private void captureSelection(UiAutomation automation) throws Exception {
+        Bitmap screen = automation.takeScreenshot();
+        assertNotNull(screen);
+        int height = screen.getHeight();
+        Bitmap bar = Bitmap.createBitmap(screen, 0, height * 2 / 3, screen.getWidth(), height - height * 2 / 3);
+        File target = new File(instrumentation.getTargetContext().getExternalFilesDir(null), "task-selection.png");
+        try (FileOutputStream output = new FileOutputStream(target)) {
+            assertTrue(bar.compress(Bitmap.CompressFormat.PNG, 100, output));
+        } finally {
+            bar.recycle();
+            screen.recycle();
+        }
+    }
 
     @Test
     public void loadsOnlyReachedCardsAndOpensBlueprintFromList() throws Exception {

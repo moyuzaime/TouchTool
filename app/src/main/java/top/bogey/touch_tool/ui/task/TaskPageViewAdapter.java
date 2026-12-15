@@ -27,6 +27,7 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
     final List<String> tags = new ArrayList<>();
     private boolean search = false;
     private Page initialPage;
+    private final Set<ViewHolder> attachedPages = new HashSet<>();
     private final Set<TaskPageItemRecyclerViewAdapter> adapters = new HashSet<>();
     // 列表加载完成回调：主界面据此把「设置」页预热挪到列表就绪之后
     private Runnable loadFinishedListener;
@@ -71,12 +72,15 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
     @Override
     public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
         super.onViewAttachedToWindow(holder);
+        attachedPages.add(holder);
+        holder.adapter.refreshSelection();
         holder.root.getViewTreeObserver().addOnGlobalLayoutListener(holder);
         holder.onGlobalLayout();
     }
 
     @Override
     public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
+        attachedPages.remove(holder);
         holder.root.getViewTreeObserver().removeOnGlobalLayoutListener(holder);
         holder.adapter.setDetailsVisible(false);
         super.onViewDetachedFromWindow(holder);
@@ -90,6 +94,22 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
     @Override
     public int getItemCount() {
         return tags.size();
+    }
+
+    // 翻页复用期间，上一组的槽位不能参与新分组的全选。
+    void toggleAll(int position) {
+        if (position < 0 || position >= tags.size()) return;
+        for (ViewHolder holder : attachedPages) {
+            if (holder.getBindingAdapterPosition() == position && holder.pageReady) {
+                holder.adapter.toggleAll();
+                return;
+            }
+        }
+    }
+
+    // 同时更新相邻页面，避免跨分组切换时残留勾选。
+    void refreshSelection() {
+        for (ViewHolder page : attachedPages) page.adapter.refreshSelection();
     }
 
     public void setTags(List<String> tags, Page initialPage) {
@@ -128,6 +148,7 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         private final ViewTaskPageBinding binding;
         private final View root;
         private boolean searching;
+        private boolean pageReady;
         // 切分组后丢弃旧快照。
         private int loadGeneration = 0;
 
@@ -176,6 +197,7 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
         }
 
         public void refresh(String tag) {
+            pageReady = false;
             searching = search;
             final boolean searchMode = searching;
             final int generation = ++loadGeneration;
@@ -195,6 +217,7 @@ public class TaskPageViewAdapter extends RecyclerView.Adapter<TaskPageViewAdapte
 
         // 摘要到达即可显示列表，后续详情由实际挂载到屏幕的卡片请求。
         private void showPage(Page page) {
+            pageReady = true;
             adapter.showPage(page.tag(), page.ids(), page.summaries());
             if (loadFinishedListener != null) loadFinishedListener.run();
         }

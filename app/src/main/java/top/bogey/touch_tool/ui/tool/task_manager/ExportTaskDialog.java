@@ -48,13 +48,23 @@ public class ExportTaskDialog extends FrameLayout {
 
     public static void showDialog(Context context) {
         List<Task> tasks = TaskSaver.getInstance().getTasks();
-        ExportTaskDialog view = new ExportTaskDialog(context, tasks, false);
+        ExportTaskDialog view = new ExportTaskDialog(context, prepare(tasks), false);
         showDialog(context, view);
     }
 
-    public static void showDialog(Context context, List<Task> tasks) {
-        ExportTaskDialog view = new ExportTaskDialog(context, tasks, true);
-        showDialog(context, view);
+    // 列表多选在后台展开关联任务和变量，弹窗只绑定已准备好的数据。
+    public static List<TaskPackage> prepare(List<Task> tasks) {
+        List<TaskPackage> packages = new ArrayList<>();
+        for (Task task : tasks) {
+            if (Thread.currentThread().isInterrupted()) break;
+            packages.add(new TaskPackage(task));
+        }
+        AppUtil.chineseSort(packages, TaskPackage::getTitle);
+        return packages;
+    }
+
+    public static void showPrepared(Context context, List<TaskPackage> packages) {
+        showDialog(context, new ExportTaskDialog(context, packages, true));
     }
 
     public static void autoBackup(Context context) {
@@ -71,7 +81,7 @@ public class ExportTaskDialog extends FrameLayout {
     private final DialogTaskManagerBinding binding;
     private final ExportTaskDialogAdapter adapter;
 
-    public ExportTaskDialog(@NonNull Context context, List<Task> tasks, boolean selectAll) {
+    private ExportTaskDialog(@NonNull Context context, List<TaskPackage> tasks, boolean selectAll) {
         super(context);
         binding = DialogTaskManagerBinding.inflate(LayoutInflater.from(context), this, true);
 
@@ -89,9 +99,9 @@ public class ExportTaskDialog extends FrameLayout {
                 if (searchString.isEmpty()) {
                     adapter.refreshTasks(tasks);
                 } else {
-                    List<Task> searchTasks = new ArrayList<>();
-                    for (Task task : tasks) {
-                        if (AppUtil.isStringContains(task.getFullDescription(), searchString)) searchTasks.add(task);
+                    List<TaskPackage> searchTasks = new ArrayList<>();
+                    for (TaskPackage task : tasks) {
+                        if (AppUtil.isStringContains(task.getTask().getFullDescription(), searchString)) searchTasks.add(task);
                     }
                     adapter.refreshTasks(searchTasks);
                 }
