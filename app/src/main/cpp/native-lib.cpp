@@ -12,6 +12,7 @@
 #include "vision-template.h"
 #include "vision-neon.h"
 #include "vision-ssd.h"
+#include "vision-strict.h"
 #include "logging.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -526,6 +527,7 @@ static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percen
 #include "vision-correlation-test.h"
 #include "vision-integral-test.h"
 #include "vision-bound-test.h"
+#include "vision-strict-test.h"
 
 // 仅对测试调用线程切换模板缓存，用同一构建隔离跨轮温度和调度差异。
 static thread_local bool bypassTemplateCache = false;
@@ -776,6 +778,11 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         if (opt.smart == 1 && sample > 1 && current.empty()) {
             matchOnce(src, target, targetMask, 1, scale, opt.limit == 1 ? 0 : max(0.01, opt.threshold), current);
         }
+        // 原尺寸单目标的原始相关峰值偶尔稍低于 1，只有逐行完全相同才补回满分。
+        if (pattern && opt.threshold == 1 && opt.limit == 1 && opt.algorithm == 0 && opt.levels == 0 &&
+            (opt.smart == 0 || opt.smart == 3) && opt.sample == 1 && sample == 1 && scales.size() == 1 && scale == 1 &&
+            mask.empty() && current.size() == 1 && current[0].score < 1 &&
+            vision::identicalWindow(src, target, current[0].rect.tl())) current[0].score = 1;
         for (auto &hit : current) {
             if (hit.score < opt.threshold) continue;
             hit.rect &= Rect(0, 0, src.cols, src.rows);

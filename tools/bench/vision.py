@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "correlation")
 
 
 def execute(adb, suite):
@@ -95,6 +95,7 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    strict = []
     bounds = []
     integral = []
     for row in map(json.loads, raw.splitlines()):
@@ -108,6 +109,8 @@ def report(suite):
             integral.append(row[1:])
         elif kind == "bounds":
             bounds.append(row[1:])
+        elif kind == "strict":
+            strict.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -140,6 +143,8 @@ def report(suite):
         raise ValueError("缺少 integral 对照")
     if suite == "bounds" and (len(times) != 24 or len(bounds) != 18):
         raise ValueError("缺少 bounds 对照")
+    if suite == "strict" and (len(times) != 10 or len(strict) != 16):
+        raise ValueError("缺少 strict 对照")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -228,6 +233,8 @@ def report(suite):
         summary["integral"] = integral
     if bounds:
         summary["bounds"] = bounds
+    if strict:
+        summary["strict"] = strict
     if correlation:
         summary["correlation"] = correlation
     if pruning:
@@ -239,10 +246,22 @@ def report(suite):
     for mode in sorted({m for _, m in seen}):
         payload = [(name, truth[name], signatures[name][mode]) for name in sorted(signatures) if mode in signatures[name]]
         summary.setdefault("digest", {})[mode] = hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+    # P0 的满分差例只能从空结果变为对应位置的一项原尺寸满分命中。
+    if suite == "generated" and summary["digest"]["standard"] != summary["digest"]["reference"]:
+        frozen = Path(__file__).resolve().parents[2] / "docs/reports/vision/P0/generated-summary.json"
+        known = json.loads(frozen.read_text(encoding="utf-8"))["rejectedAt100"]
+        changed = {name for name, modes in signatures.items() if modes["reference"] != modes["standard"]}
+        if changed != {item[0] for item in known} or rejected != known:
+            raise ValueError("满分差异清单与冻结对照不一致")
+        for name, box, _ in known:
+            if (truth[name] != [tuple(map(int, box.split()))] or signatures[name]["reference"]
+                    or signatures[name]["standard"] != [[box, 1.0, 1.0]]):
+                raise ValueError("满分修正未命中唯一真值 " + name)
+        summary["verifiedAt100"] = sorted(changed)
     (DIR / f"{suite}-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (DIR / f"{suite}-cases.json").write_text(json.dumps(failures), encoding="utf-8")
     print(suite, "samples", len(truth), "timings", len(timing), "diffs", len(failures))
-    if suite in ("generated", "corpus") and summary["digest"]["standard"] != summary["digest"]["reference"]:
+    if suite in ("generated", "corpus") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
         raise ValueError("标准入口与原图参考不一致，详见差例")
     return summary
 
@@ -251,7 +270,13 @@ def verify(summary, baseline):
     """对照冻结数据，缺少对照或输入有变动时拒绝给出通过结论。"""
     if baseline.get("manifestSha256") != summary.get("manifestSha256"):
         raise ValueError("图库或标注已变动，不能直接比较")
-    if baseline.get("digest") != summary.get("digest"):
+    expected = dict(baseline.get("digest", {}))
+    if summary.get("verifiedAt100") and not baseline.get("verifiedAt100"):
+        # 原始参考、真值和其他档位仍逐位对照，标准档的全部变动已在上面严格核验。
+        if expected["reference"] != expected["standard"] or baseline["rejectedAt100"] != summary["rejectedAt100"]:
+            raise ValueError("旧基线与满分修正清单不一致")
+        expected["standard"] = summary["digest"]["standard"]
+    if expected != summary.get("digest", {}):
         raise ValueError("结果框、分数、比例或排序有变化，请逐例核查")
     old = {(row["scene"], row["mode"]): row for row in baseline["timing"]}
     for row in summary["timing"]:

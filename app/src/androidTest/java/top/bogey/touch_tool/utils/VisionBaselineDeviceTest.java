@@ -248,6 +248,38 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native int verifyStrict(long[] totals);
+    private static native boolean measureStrict(Bitmap screen, Bitmap target, int threshold, int order, long[] ns);
+
+    // 统计每轮确定排除和回退，保留完整参考作交错计时和结果校验。
+    private void strict() throws Exception {
+        long[] totals = new long[4];
+        assertEquals("严格浮点差例", -1, verifyStrict(totals));
+        write("strict", "verified", 10000, totals);
+        for (String kind : List.of("hit", "miss", "near", "low", "large")) {
+            int side = kind.equals("large") ? 64 : 17;
+            try (var sample = scene(95, 73, side, kind.equals("miss") || kind.equals("large"), false)) {
+                if (kind.equals("near")) sample.target.setPixel(0, 0, Color.rgb(254, 255, 255));
+                if (kind.equals("low")) {
+                    sample.target.eraseColor(Color.GRAY);
+                    sample.target.setPixel(0, 0, Color.GRAY+1);
+                }
+                long[] ns = new long[6];
+                for (int r = 0; r < 3; r++) {
+                    environment(kind + "-" + r);
+                    for (int i = -20; i < 100; ++i) {
+                        assertTrue(kind, measureStrict(sample.screen, sample.target, 90, r+i+20, ns));
+                        if (i == -20) write("strict", kind, r, Arrays.copyOfRange(ns, 2, 6));
+                        if (i >= 0) {
+                            write("time", kind, "original", r, ns[0], null);
+                            write("time", kind, "guard", r, ns[1], null);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -564,6 +596,15 @@ public class VisionBaselineDeviceTest {
                 long start = SystemClock.elapsedRealtimeNanos();
                 List<MatchResult> matches = sample.match(mode);
                 long ns = SystemClock.elapsedRealtimeNanos() - start;
+                // 新增满分命中必须在 Java 侧独立核对原图裁剪，禁止用相近分数直接补满分。
+                if (mode == Mode.standard && sample.threshold == 100 && !matches.isEmpty()) {
+                    Bitmap patch = crop(sample.screen, matches.get(0).area);
+                    try {
+                        assertTrue(sample.id, sample.target.sameAs(patch));
+                    } finally {
+                        patch.recycle();
+                    }
+                }
                 write("prediction", sample.id, mode, hits(matches), ns);
                 if (mode == Mode.reference && sample.threshold == 100 && matches.isEmpty()) {
                     var raw = DisplayUtil.nativeMatchTemplate(sample.screen, sample.target, 1, null, false);
@@ -771,6 +812,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "strict" -> strict();
                 case "bounds" -> bounds();
                 case "integral" -> integral();
                 case "generated" -> generated();
