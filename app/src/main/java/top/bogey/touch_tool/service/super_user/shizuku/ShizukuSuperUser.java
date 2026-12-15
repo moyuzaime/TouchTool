@@ -33,7 +33,7 @@ public class ShizukuSuperUser implements ISuperUser {
     private final static int SHIZUKU_CODE = 16777114;
     private final static String SHIZUKU_SUFFIX = "UserService";
 
-    private IShizukuService shizukuService = null;
+    private volatile IShizukuService shizukuService = null;
     private Shizuku.UserServiceArgs ARGS;
     // 当前 APK 的 versionCode：与运行中的 UserService 版本不一致时强制换新服务
     private int versionCode = -1;
@@ -152,7 +152,8 @@ public class ShizukuSuperUser implements ISuperUser {
 
     @Override
     public boolean isValid() {
-        return shizukuService != null && shizukuService.asBinder().isBinderAlive();
+        IShizukuService service = shizukuService;
+        return service != null && service.asBinder().isBinderAlive();
     }
 
     @Override

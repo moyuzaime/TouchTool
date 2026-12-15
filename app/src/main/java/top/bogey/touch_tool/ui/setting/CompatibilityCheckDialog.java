@@ -19,6 +19,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -60,13 +61,16 @@ public final class CompatibilityCheckDialog {
         AlertDialog dialog = builder.setTitle(R.string.compatibility_check)
                 .setView(panel.getRoot())
                 .show();
+        AtomicBoolean dismissed = new AtomicBoolean();
+        dialog.setOnDismissListener(ignored -> dismissed.set(true));
         panel.close.setOnClickListener(v -> dialog.dismiss());
         Button copy = panel.copyJson;
         Button toggle = panel.toggle;
 
         ThreadUtil.execute(() -> {
             try {
-                Report report = CompatibilityCheck.run();
+                Report report = CompatibilityCheck.run(dismissed::get);
+                if (report == null) return;
                 String json = report.toJson();
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;

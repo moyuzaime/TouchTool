@@ -47,7 +47,7 @@ public class RootSuperUser implements ISuperUser {
     private volatile long sessionGeneration;
     private volatile CommandShellSession commandShellSession;
 
-    private RootDisplayService displayService;
+    private volatile RootDisplayService displayService;
     private java.lang.Process helperProcess;
     private BroadcastReceiver binderReceiver;
     private String helperNonce;

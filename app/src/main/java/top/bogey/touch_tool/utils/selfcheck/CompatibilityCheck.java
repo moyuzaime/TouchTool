@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 
@@ -16,6 +17,9 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -177,26 +181,63 @@ public final class CompatibilityCheck {
     private CompatibilityCheck() {
     }
 
+    // 一份报告只使用一次连接快照，Root 命令会话与显示助手可能先后就绪。
+    record Channel(String name, boolean connected, IDisplayService display) {
+        // 不启用时不必等，已选模式只读取现有实例的状态。
+        static Channel current() {
+            ISuperUser user = SuperUser.getInstance();
+            if (user == null || user instanceof SuperUser) return new Channel(null, false, null);
+            String name = user instanceof top.bogey.touch_tool.service.super_user.shizuku.ShizukuSuperUser
+                    ? "Shizuku" : "Root";
+            return new Channel(name, user.isValid(), user.getDisplayService());
+        }
+    }
+
+    // 只观察已选择的通道，不重复初始化或发起授权。关闭弹窗时停止等待。
+    static Channel awaitChannel(Supplier<Channel> current, BooleanSupplier cancelled, long timeoutMs) {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        while (!cancelled.getAsBoolean()) {
+            Channel channel = current.get();
+            long remaining = deadline - System.nanoTime();
+            if (channel.name == null || (channel.connected && channel.display != null) || remaining <= 0) {
+                return channel;
+            }
+            try {
+                TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(50)));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        return null;
+    }
+
+    // 默认入口与设置页使用相同的连接检查。
     public static Report run() {
+        return run(() -> false);
+    }
+
+    // 后台最多等待 5 秒，未连接按实际状态报告，等待被取消时不建屏、不写报告。
+    public static Report run(BooleanSupplier cancelled) {
+        Channel channel = awaitChannel(Channel::current, cancelled,
+                Looper.myLooper() == Looper.getMainLooper() ? 0 : 5000);
+        if (channel == null || cancelled.getAsBoolean()) return null;
+        IDisplayService service = channel.display;
         Report report = new Report();
         Context context = MainApplication.getInstance();
         add(report, "android", "Android 版本", () -> Build.VERSION.SDK_INT >= 30
                 ? CheckResult.pass("Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
                 : CheckResult.fail("Android " + Build.VERSION.RELEASE + "，虚拟屏需要 Android 11+"));
         add(report, "a11y", "无障碍服务", () -> {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            return service != null ? CheckResult.pass("已连接") : CheckResult.fail("未连接/未启用");
+            MainAccessibilityService accessibility = MainApplication.getInstance().getService();
+            return accessibility != null ? CheckResult.pass("已连接") : CheckResult.fail("未连接/未启用");
         });
         add(report, "super_user", "超级用户通道", () -> {
-            ISuperUser superUser = SuperUser.getInstance();
-            if (superUser == null) return CheckResult.fail("未启用");
-            boolean valid = superUser.isValid();
-            return valid
-                    ? CheckResult.pass(superUser.getClass().getSimpleName() + " 已连接")
-                    : CheckResult.fail(superUser.getClass().getSimpleName() + " 未连接");
+            if (channel.name == null) return CheckResult.fail("未启用");
+            return channel.connected ? CheckResult.pass(channel.name + " 已连接")
+                    : CheckResult.fail(channel.name + " 未连接，请确认服务已启动并授权后重试。");
         });
         add(report, "display_channel", "虚拟屏能力", () -> {
-            IDisplayService service = DisplayCapability.displayService();
             if (service == null) return CheckResult.fail("无 Root/Shizuku 显示通道");
             return CheckResult.pass("可用（" + service.getClass().getSimpleName() + "）");
         });
@@ -218,18 +259,16 @@ public final class CompatibilityCheck {
         });
         // 接口和服务探测不发送触摸。实际滑动由新建屏上的接收窗口确认。
         add(report, "inject_a11y", "注入通道-无障碍手势", () -> {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service == null) return CheckResult.fail("无障碍服务未连接");
+            MainAccessibilityService accessibility = MainApplication.getInstance().getService();
+            if (accessibility == null) return CheckResult.fail("无障碍服务未连接");
             return CheckResult.pass("服务已连接（按屏手势 API " + (DisplayCapability.isApiSupported() ? "支持" : "降级") + "）");
         });
         add(report, "inject_privileged", "注入通道-特权注入", () -> {
-            IDisplayService service = DisplayCapability.displayService();
             if (service == null) return CheckResult.skip("无特权通道");
             boolean shizuku = service instanceof top.bogey.touch_tool.service.display.ShizukuDisplayService;
             return CheckResult.pass(shizuku ? "Shizuku 显示服务已连接" : "Root 显示服务已连接");
         });
         add(report, "inject_shell", "注入通道-input -d", () -> {
-            IDisplayService service = DisplayCapability.displayService();
             if (service == null) return CheckResult.skip("无特权通道");
             try {
                 var result = service.runCommand("input --help");
@@ -249,7 +288,8 @@ public final class CompatibilityCheck {
                 return CheckResult.warn("无法检测");
             }
         });
-        add(report, "display_build", "虚拟屏建屏", () -> displayProbe(report));
+        if (cancelled.getAsBoolean()) return null;
+        add(report, "display_build", "虚拟屏建屏", () -> displayProbe(report, service));
         if (report.items.stream().noneMatch(item -> "hidden_user_activity".equals(item.code))) {
             addDisplayPolicies(report, 0, -1, -1);
         }
@@ -261,7 +301,8 @@ public final class CompatibilityCheck {
                 report.items.stream().anyMatch(item -> "display_touch".equals(item.code) && item.severity == Severity.PASS)
                         ? CheckResult.pass("已通过特权通道向虚拟屏发送滑动。")
                         : CheckResult.skip("未确认特权通道可用，详见「虚拟屏滑动实测」。"));
-        add(report, "clipboard", "剪贴板通道", CompatibilityCheck::clipboardProbe);
+        if (cancelled.getAsBoolean()) return null;
+        add(report, "clipboard", "剪贴板通道", () -> clipboardProbe(service));
 
         report.suggestedFlagsPreset = suggestFlagsPreset(report);
         report.suggestion = suggestionText(report.suggestedFlagsPreset);
@@ -317,8 +358,7 @@ public final class CompatibilityCheck {
     }
 
     // 建屏探针：池里已有在用的屏就复用它（自检不再另建第二块），没有才建一块、测完释放
-    private static CheckResult displayProbe(Report report) {
-        IDisplayService service = DisplayCapability.displayService();
+    private static CheckResult displayProbe(Report report, IDisplayService service) {
         if (service == null) return CheckResult.skip("无显示通道");
         DisplaySessionPool pool = DisplaySessionPool.getInstance();
         DisplaySessionPool.Leased leased = null;
@@ -364,8 +404,7 @@ public final class CompatibilityCheck {
         }
     }
 
-    private static CheckResult clipboardProbe() {
-        IDisplayService service = DisplayCapability.displayService();
+    private static CheckResult clipboardProbe(IDisplayService service) {
         if (service == null) return CheckResult.skip("无显示通道");
         boolean set = service.setClipboardText("touch_tool_selfcheck");
         String read = service.getClipboardText();

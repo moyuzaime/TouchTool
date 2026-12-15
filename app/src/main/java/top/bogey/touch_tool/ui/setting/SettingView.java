@@ -617,6 +617,8 @@ public class SettingView extends Fragment {
                 ISuperUser instance = SuperUser.getInstance();
                 if (instance != null) {
                     instance.init(result -> {
+                        // 快速切换时，旧通道的失败回调不能重置后来选中的模式。
+                        if (SettingSaver.PERMISSION_SUPER_USER.get() != index || SuperUser.getInstance() != instance) return;
                         if (!result) {
                             SettingSaver.PERMISSION_SUPER_USER.set(0);
                             permissionBlock.superUserSelect.checkIndex(0);
