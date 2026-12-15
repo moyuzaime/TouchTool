@@ -11,7 +11,7 @@
 #include "native-lib.h"
 #include "vision-template.h"
 #include "vision-neon.h"
-#include "vision-ssd.h"
+#include "vision-schedule.h"
 #include "vision-strict.h"
 #include "logging.h"
 
@@ -511,19 +511,22 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
 }
 
 // 精确平方差只在整幅搜索均低于保守界限时直接判空。命中仍由原路径评分和打破同分。
-static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percent) {
+static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percent,
+                              const std::function<bool()> &cancel = {}) {
     const Mat &target = pattern->image;
     if (percent < 90 || percent >= 100 || target.total() > 16384 ||
         src.total() < 4096 || src.total() < target.total() * 4 ||
         (pattern->mask.empty() && !is_flat_template(target))) return false;
     auto data = templateCache.statistics(pattern);
     // 整数上限额外放宽一个百分点仅用于拒绝；边界窗口、慢场景都按原阈值完整复核。
-    auto result = vision::exactSsd(src, target, pattern->mask, data->stats, percent - 1, src.total() * 48);
+    auto result = vision::scheduledSsd(src, target, pattern->mask, data->stats, percent - 1,
+                                       0, src.total() * 48, cancel);
     return !result.stopped && result.error == UINT64_MAX;
 }
 
 #ifndef NDEBUG
 #include "vision-ssd-test.h"
+#include "vision-schedule-test.h"
 #include "vision-correlation-test.h"
 #include "vision-integral-test.h"
 #include "vision-bound-test.h"
@@ -698,9 +701,10 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             scales.size() == 1 && scales[0] == 1 && !opt.smart && opt.sample == 1 &&
             opt.threshold >= 0.90 && opt.threshold < 1.;
     bool usedSsd = false;
-    // 只在调用线程的比例边界查询任务状态。单次 OpenCV 算子结束后再响应取消。
+    // 只有发起请求的线程可以调用 Java，工作线程通过原子标志观察取消。
+    bool probe = probeEligible && pattern->probeMiss.load(std::memory_order_relaxed);
     jmethodID cancelled = nullptr;
-    if (opt.cancel && scales.size() > 1) {
+    if (opt.cancel && (scales.size() > 1 || probe)) {
         jclass type = env->GetObjectClass(opt.cancel);
         cancelled = env->GetMethodID(type, "getAsBoolean", "()Z");
         env->DeleteLocalRef(type);
@@ -723,10 +727,20 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         valid = true;
         int sample = opt.levels ? 1 : sampleFor(opt.sample, min(target.cols, target.rows));
         // 首次和连续命中走原路径。只在上次同模板平方差未命中时尝试提前排除。
-        if (probeEligible && pattern->probeMiss.load(std::memory_order_relaxed) &&
-            definitelyMissing(src, scaled, (int) std::lround(opt.threshold * 100))) {
-            usedSsd = true;
-            continue;
+        if (probe) {
+            bool stopped = false;
+            auto cancel = [&] {
+                if (cancelled) {
+                    jboolean stop = env->CallBooleanMethod(opt.cancel, cancelled);
+                    stopped = env->ExceptionCheck() || stop;
+                }
+                return stopped;
+            };
+            if (definitelyMissing(src, scaled, (int) std::lround(opt.threshold * 100), cancel)) {
+                usedSsd = true;
+                continue;
+            }
+            if (stopped) return false;
         }
         int low = edgeLow;
         Mat small = target, smallMask = targetMask;

@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "correlation")
 
 
 def execute(adb, suite):
@@ -122,6 +122,7 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    threads = []
     featurecases = []
     features = []
     strict = []
@@ -144,6 +145,8 @@ def report(suite):
             featurecases.append(row[1:])
         elif kind == "features":
             features.append(row[1:])
+        elif kind == "threads":
+            threads.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -180,6 +183,23 @@ def report(suite):
         raise ValueError("缺少 strict 对照")
     if suite == "features" and (len(times) != 182 or len(features) != 21):
         raise ValueError("缺少 features 对照")
+    if suite == "threads":
+        scenes = {"solid", "mask", "cross", "sparse", "dense", "small", "screen"}
+        required = {(name, mode) for name in scenes for mode in
+                    ("one", "two", "four", "adaptive", "hybrid", "previous")}
+        required.update((name, "opencv") for name in scenes if name != "screen")
+        required.update({("pair", "serial"), ("pair", "concurrent")})
+        if set(times) != required or len(threads) != 21 or {(name, r) for name, r, _ in threads} != {
+                (name, r) for name in scenes for r in range(3)}:
+            raise ValueError("缺少线程对照")
+        for name, _, (x, y, windows, skipped) in threads:
+            if name == "cross":
+                if (x, y) != (352, 122) or skipped:
+                    raise ValueError("跨区命中错误")
+            else:
+                w, h = {"screen": (720, 1600), "small": (113, 89)}.get(name, (369, 271))
+                if (x, y) != (-1, -1) or windows != (w-16)*(h-16):
+                    raise ValueError("未命中窗口数或位置错误 " + name)
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -288,6 +308,8 @@ def report(suite):
         summary["featureAccuracy"] = feature_accuracy(features[::3], failures)
     if any(row["different"] for row in summary.get("featureAccuracy", [])):
         raise ValueError("特征回退后仍有位置或命中差异")
+    if threads:
+        summary["threads"] = threads
     if correlation:
         summary["correlation"] = correlation
     if pruning:

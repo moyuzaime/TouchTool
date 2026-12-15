@@ -220,6 +220,28 @@ public class VisionEngineDeviceTest {
         }
     }
 
+    // 上次未命中后进入并行排除。取消回调仅由发起线程执行，取消后仍能读到新画面。
+    @Test public void cancelDuringStripes() {
+        try (var sample = VisionBaselineDeviceTest.scene(713, 541, 17, true, true)) {
+            var options = VisionEngine.Options.reference(90, 1, null);
+            assertNull(VisionEngine.search(sample.screen(), sample.target(), options, null).first());
+            AtomicInteger polls = new AtomicInteger();
+            Thread caller = Thread.currentThread();
+            var result = VisionEngine.search(new VisionEngine.Request(sample.screen(), sample.target(), options,
+                    null, () -> {
+                        assertSame(caller, Thread.currentThread());
+                        return polls.incrementAndGet() >= 3;
+                    }));
+            assertTrue(polls.get() >= 4);
+            assertTrue(result.hits().isEmpty());
+            assertEquals(MainApplication.getInstance().getString(R.string.cancel), result.reason());
+            new android.graphics.Canvas(sample.screen()).drawBitmap(sample.target(), 352, 122, null);
+            var hit = VisionEngine.search(sample.screen(), sample.target(), options, null).first();
+            assertNotNull(hit);
+            assertEquals(new Rect(352, 122, 369, 139), hit.area);
+        }
+    }
+
     // 在第二个比例开始时取消，即使第一项已命中也不能返回部分结果。
     @Test public void cancelBetweenScales() {
         try (var scene = VisionBaselineDeviceTest.scene(192, 128, 32, false, false)) {

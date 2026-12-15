@@ -120,11 +120,13 @@ inline uint32_t blockError(const uchar *src, const uchar *target, const uchar *m
 
 // 只处理单个比例的最佳命中。按行优先打破同分，不覆盖先出现的最佳点。
 inline SsdResult exactSsd(const cv::Mat &src, const cv::Mat &target, const cv::Mat &mask,
-                          const Statistics &stats, int percent, uint64_t budget = UINT64_MAX) {
+                          const Statistics &stats, int percent, uint64_t budget = UINT64_MAX,
+                          const std::vector<SsdBlock> *prepared = nullptr,
+                          uint64_t ceiling = UINT64_MAX) {
     SsdResult best;
     if (!stats.count || src.type() != CV_8UC3 || target.type() != CV_8UC3 ||
         target.rows > src.rows || target.cols > src.cols) return best;
-    uint64_t limit = ssdLimit(stats.count * 3, percent);
+    uint64_t limit = std::min(ceiling, ssdLimit(stats.count * 3, percent));
     bool solid = stats.count == target.total();
     for (int c = 0; solid && c < 3; ++c) {
         uint64_t v = target.ptr(0)[c];
@@ -132,7 +134,9 @@ inline SsdResult exactSsd(const cv::Mat &src, const cv::Mat &target, const cv::M
         solid = stats.squares[c] + v*v*stats.count == 2*v*stats.sum[c];
     }
     if (solid) return solidSearch(src, target, limit);
-    auto blocks = ssdBlocks(target, mask, stats);
+    std::vector<SsdBlock> local;
+    if (!prepared) local = ssdBlocks(target, mask, stats);
+    const auto &blocks = prepared ? *prepared : local;
     for (int y = 0; y <= src.rows - target.rows; ++y) {
         for (int x = 0; x <= src.cols - target.cols; ++x) {
             // 工作预算用尽后只能回退，禁止把未检查的窗口判为未命中。

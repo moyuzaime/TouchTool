@@ -360,6 +360,74 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native int verifyThreads();
+    private static native boolean measureThreads(Bitmap screen, Bitmap target, int order, long[] ns);
+
+    // 两个请求使用独立图片，共享模板缓存和工作线程，按一对请求的总时间比较。
+    private void parallelRequests() throws Exception {
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try (var a = scene(713, 541, 17, true, true);
+             var b = scene(713, 541, 17, true, true)) {
+            for (int r = 0; r < 3; ++r) {
+                environment("pair-" + r);
+                for (int i = -20; i < 100; ++i) {
+                    for (int j = 0; j < 2; ++j) {
+                        boolean parallel = (i+j+r)%2 == 0;
+                        long start = SystemClock.elapsedRealtimeNanos();
+                        boolean ok;
+                        if (parallel) {
+                            var left = pool.submit(() -> a.match(Mode.standard));
+                            var right = pool.submit(() -> b.match(Mode.standard));
+                            ok = left.get().isEmpty() & right.get().isEmpty();
+                        } else {
+                            ok = a.match(Mode.standard).isEmpty() & b.match(Mode.standard).isEmpty();
+                        }
+                        long elapsed = SystemClock.elapsedRealtimeNanos() - start;
+                        assertTrue(ok);
+                        if (i >= 0) write("time", "pair", parallel ? "concurrent" : "serial", r, elapsed, null);
+                    }
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    // 对照动态领块、条带重叠、回退和线程池竞争，纳秒表不含共用的位图转换。
+    private void threads() throws Exception {
+        assertEquals(0, verifyThreads());
+        parallelRequests();
+        String[] modes = {"opencv", "one", "two", "four", "adaptive", "hybrid", "previous"};
+        for (String kind : List.of("solid", "mask", "cross", "sparse", "dense", "small", "screen")) {
+            boolean solid = kind.equals("solid") || kind.equals("small");
+            boolean large = !kind.equals("small");
+            boolean full = kind.equals("screen");
+            try (var sample = scene(full ? 720 : large ? 369 : 113,
+                    full ? 1600 : large ? 271 : 89, 17, true, !solid)) {
+                if (solid) sample.target.eraseColor(Color.WHITE);
+                if (kind.equals("cross"))
+                    new Canvas(sample.screen).drawBitmap(sample.target, 352, 122, null);
+                if (kind.equals("sparse"))
+                    for (int y = 0; y < 17; ++y) for (int x = 0; x < 17; ++x)
+                        if ((x+y)%7 != 0) sample.target.setPixel(x, y, Color.TRANSPARENT);
+                if (kind.equals("dense")) {
+                    sample.screen.eraseColor(Color.rgb(204, 204, 204));
+                    sample.target.eraseColor(Color.WHITE);
+                    sample.target.setPixel(0, 0, Color.TRANSPARENT);
+                }
+                long[] ns = new long[11];
+                for (int r = 0; r < 3; r++) {
+                    environment(kind + "-" + r);
+                    for (int i = -20; i < 100; ++i) {
+                        assertTrue(kind + Arrays.toString(ns), measureThreads(sample.screen, sample.target, i+20+r, ns));
+                        if (i == -20) write("threads", kind, r, Arrays.copyOfRange(ns, 7, 11));
+                        if (i >= 0) for (int k = full ? 1 : 0; k < 7; k++) write("time", kind, modes[k], r, ns[k], null);
+                    }
+                }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -898,6 +966,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "threads" -> threads();
                 case "features" -> features();
                 case "strict" -> strict();
                 case "bounds" -> bounds();
