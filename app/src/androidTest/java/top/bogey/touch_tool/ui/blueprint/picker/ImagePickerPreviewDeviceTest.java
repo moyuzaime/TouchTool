@@ -120,6 +120,11 @@ public class ImagePickerPreviewDeviceTest {
                     NormalActionCard custom = new NormalActionCard(ctx, task, action);
                     custom.setNeedDraw(true);
                     saveView(custom, "vision-custom");
+                    ImagePickerPreview smart = new ImagePickerPreview(ctx, null, icon(), new FindImageAction().imageOptions());
+                    smart.findViewById(R.id.switchButton).performClick();
+                    smart.findViewById(R.id.parametersButton).performClick();
+                    assertNotNull(smart.findViewWithTag(R.string.vision_preference));
+                    saveView(smart, "vision-smart");
                     ImagePickerPreview preview = new ImagePickerPreview(ctx, null, icon(), options(action));
                     preview.findViewById(R.id.switchButton).performClick();
                     assertEquals("高级组合", ((TextView) preview.findViewById(R.id.spinner)).getText().toString());
@@ -315,7 +320,7 @@ public class ImagePickerPreviewDeviceTest {
             instrument.runOnMainSync(() -> {
                 preview.findViewById(R.id.threshold).performClick();
                 ((EditText) preview.findViewById(R.id.thresholdInput)).setText("87");
-                choose(preview, R.string.vision_preference, 2);
+                choose(preview, R.string.vision_preference, 0);
             });
             awaitUi(() -> preview.findViewById(R.id.thresholdInput).getWidth() > 0);
             instrument.runOnMainSync(() -> {

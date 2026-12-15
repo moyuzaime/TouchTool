@@ -895,7 +895,7 @@ public class VisionBaselineDeviceTest {
         }
     }
 
-    private static native boolean comparePattern(Bitmap target, boolean reverse, long[] times);
+    public static native boolean comparePattern(Bitmap target, boolean reverse, long[] times);
 
     // 轮换只有末像素不同的模板，避免低估相似图校验的开销。
     private void templates() throws Exception {
@@ -1046,6 +1046,11 @@ public class VisionBaselineDeviceTest {
                 long ns = SystemClock.elapsedRealtimeNanos() - start;
                 // 新增满分命中必须在 Java 侧独立核对原图裁剪，禁止用相近分数直接补满分。
                 if (mode == Mode.standard) {
+                    // 新卡默认智能精度优先，必须与标准档逐项一致。
+                    var precise = new VisionEngine.Options(sample.threshold, 1, new double[]{1}, 0, 0, 0,
+                            false, 3, sample.limit, null);
+                    assertEquals(sample.id, JSON.toJson(hits(matches)), JSON.toJson(hits(
+                            VisionEngine.search(sample.screen, sample.target, precise, null).hits())));
                     checkBatch(sample, matches);
                     var request = new VisionEngine.Request(sample.screen, sample.target,
                             mode.options(sample.threshold, sample.limit), null, null);
@@ -1445,6 +1450,144 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    // 阈值 100 涵盖两个像素完全相同的目标和一个改过角落像素的干扰项。
+    private void perfect() throws Exception {
+        for (int threshold : new int[]{99,100}) {
+            for (boolean empty : new boolean[]{false,true}) {
+                String name = "multiple-" + threshold + (empty ? "-miss" : "-hit");
+                try (var s = scene(320,224,48,true,false)) {
+                    Rect left = new Rect(0,0,48,48), right = new Rect(272,176,320,224);
+                    var canvas = new Canvas(s.screen);
+                    if (!empty) {
+                        canvas.drawBitmap(s.target,0,0,null);
+                        canvas.drawBitmap(s.target,272,176,null);
+                    }
+                    canvas.drawBitmap(s.target,120,80,null);
+                    s.screen.setPixel(167,127,Color.BLACK);
+                    var options = VisionEngine.Options.reference(threshold,100,null);
+                    var ref = options.withEngine(null,true);
+                    String[] first = new String[2];
+                    for (int round=0;round<3;round++) {
+                        environment(name+"-"+round);
+                        for (int index=-20;index<100;index++) {
+                            for (int j=0;j<2;j++) {
+                                int k = (index+round+j)&1;
+                                String mode = k==0 ? "reference" : "standard";
+                                long begin = System.nanoTime();
+                                var result = VisionEngine.search(s.screen,s.target,k==0 ? ref : options,null);
+                                long ns = System.nanoTime()-begin;
+                                String actual = JSON.toJson(hits(result.hits()));
+                                if (first[k]==null) {
+                                    first[k]=actual;
+                                    var truth = new ArrayList<Rect>();
+                                    if (!empty) { truth.add(left); truth.add(right); }
+                                    if (threshold==99) truth.add(new Rect(120,80,168,128));
+                                    write("result",name,mode,truth,hits(result.hits()));
+                                }
+                                assertEquals(name,first[k],actual);
+                                if (threshold==99 && first[1-k]!=null) assertEquals(first[1-k],actual);
+                                if (threshold==100 && k==1) {
+                                    assertEquals(empty?0:2,result.hits().size());
+                                    if (!empty) {
+                                        assertEquals(left,result.hits().get(0).area);
+                                        assertEquals(right,result.hits().get(1).area);
+                                    }
+                                }
+                                if (index>=0) write("time",name,mode,round,ns,null);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 分辨率、模板边长和区域全交叉。阈值、位置、目标个数循环分布，独立标注所有目标。
+    private void matrix(boolean all) throws Exception {
+        int[] sides = {8,16,24,32,48,64,96,128,256,512};
+        int[] scores = {60,70,80,85,90,95,98,100};
+        int index = 0;
+        for (int[] size : new int[][]{{720,1600},{1080,2400},{1220,2712},{1440,3200}}) {
+            for (int side : sides) {
+                environment("matrix-"+size[0]+"-"+side);
+                try (var sample = scene(size[0],size[1],side,true,false)) {
+                    Bitmap src = sample.screen;
+                    Canvas canvas = new Canvas(src);
+                    var rng = new Random(SEED + size[0] + side);
+                    for (int percent : new int[]{100,50,25,10,0}) {
+                        int threshold = scores[index % scores.length];
+                        int position = (index/5 + index%5) % 4;
+                        int kind = (index/10 + index%5) % 3;
+                        if (all) {
+                            for (int score : scores) for (int pos=0;pos<4;pos++) for (int type=0;type<3;type++)
+                                matrixCase(sample, canvas, rng, size, side, percent, score, pos, type);
+                        } else {
+                            matrixCase(sample, canvas, rng, size, side, percent, threshold, position, kind);
+                        }
+                        index++;
+                    }
+                }
+            }
+        }
+    }
+
+    // 每个组合重新建立真值与缓存，失败记录带完整参数。
+    private void matrixCase(Sample sample, Canvas canvas, Random rng, int[] size, int side,
+                            int percent, int threshold, int position, int kind) throws Exception {
+        Bitmap src = sample.screen;
+        int w = percent == 0 ? side + 16 : (int) (size[0] * Math.sqrt(percent/100.0));
+        int h = percent == 0 ? side + 16 : (int) (size[1] * Math.sqrt(percent/100.0));
+        int x = (size[0]-w)/2, y = (size[1]-h)/2;
+        Rect roi = new Rect(x,y,x+w,y+h);
+        String id = "matrix/" + size[0] + "x" + size[1] + "/" + side + "/" + percent +
+                "/" + threshold + "/" + position + "/" + kind;
+        // 保留模板大于 ROI 的输入。多目标挤不下时仍放一个目标并核对实际数量。
+        var truth = new ArrayList<Rect>();
+        src.eraseColor(Color.rgb(25,36,19));
+        if (w >= side && h >= side && kind != 2) {
+            int left = x + switch (position) {
+                case 0 -> 0;
+                case 1 -> (w-side)/2;
+                case 2 -> w-side;
+                default -> rng.nextInt(w-side+1);
+            };
+            int top = y + switch (position) {
+                case 0 -> 0;
+                case 1 -> (h-side)/2;
+                case 2 -> h-side;
+                default -> rng.nextInt(h-side+1);
+            };
+            truth.add(new Rect(left,top,left+side,top+side));
+            if (kind == 1) {
+                int other = top-y >= side ? y : y+h-side;
+                if (Math.abs(other-top) >= side) truth.add(new Rect(x,other,x+side,other+side));
+            }
+            for (var box : truth) canvas.drawBitmap(sample.target,box.left,box.top,null);
+        }
+        int limit = kind == 1 ? 100 : 1;
+        var exact = new VisionEngine.Options(threshold,1,new double[]{1},0,0,0,false,3,limit,roi);
+        write("truth",id,truth,threshold,limit);
+        VisionEngine.trim();
+        for (int phase=0;phase<3;phase++) {
+            String mode = phase == 0 ? "reference" : phase == 1 ? "cold" : "warm";
+            var opts = exact.withEngine(roi,phase==0);
+            long begin = System.nanoTime();
+            var result = VisionEngine.search(src,sample.target,opts,null);
+            long elapsed = System.nanoTime()-begin;
+            write("prediction",id,mode,hits(result.hits()),elapsed);
+            if (phase > 0 && threshold == 100) {
+                for (var hit : result.hits()) {
+                    Bitmap found = crop(src,hit.area);
+                    try {
+                        assertTrue(id,sample.target.sameAs(found));
+                    } finally {
+                        found.recycle();
+                    }
+                }
+            }
+        }
+    }
+
     // 仅显式指定的测试组会落盘，结束标记用于拒绝残缺报告。
     @Test public void run() throws Exception {
         String suite = args.getString("visionSuite");
@@ -1454,6 +1597,8 @@ public class VisionBaselineDeviceTest {
             output = writer;
             environment("start");
             switch (suite) {
+                case "perfect" -> perfect();
+                case "matrix", "matrixAll" -> matrix(suite.equals("matrixAll"));
                 case "smoke", "bench" -> performance(false);
                 case "full" -> performance(true);
                 case "regions" -> regions();
@@ -1475,7 +1620,7 @@ public class VisionBaselineDeviceTest {
                 case "integral" -> integral();
                 case "generated", "featureGen" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
-                case "corpus", "featureReal" -> corpus();
+                case "corpus", "holdout", "featureReal" -> corpus();
                 default -> fail("未知测试组 " + suite);
             }
             environment("end");

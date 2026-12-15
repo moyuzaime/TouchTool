@@ -14,9 +14,8 @@
     <string name="vision_area">查找区域</string>
     <string name="vision_preference">识别偏好</string>
     <string-array name="vision_preferences">
-        <item>均衡</item>
-        <item>速度优先</item>
         <item>精度优先</item>
+        <item>均衡</item>
     </string-array>
     <string name="vision_speed">加速倍率</string>
     <string-array name="vision_speeds">

@@ -183,7 +183,8 @@ static Mat patternEdges(const Pattern &parent, const Mat &image, int low) {
 // 匹配前已按模式处理好两张图。阈值为零时只取最佳点。
 static bool matchOnce(const Mat &srcWork, const Mat &tmplWork, const Mat &mask,
                       int downsample, double scale, double scoreThreshold,
-                      vector<MatchCandidate> &out, int peakLimit = 100, bool *usedSsd = nullptr) {
+                      vector<MatchCandidate> &out, int peakLimit = 100, bool *usedSsd = nullptr,
+                      bool restoreIdentical = false) {
     if (tmplWork.cols < MIN_TEMPLATE_SIDE || tmplWork.rows < MIN_TEMPLATE_SIDE ||
         tmplWork.cols > srcWork.cols || tmplWork.rows > srcWork.rows) return false;
 
@@ -201,6 +202,31 @@ static bool matchOnce(const Mat &srcWork, const Mat &tmplWork, const Mat &mask,
     if (useSqDiff && samples <= 0) return false;
 
     if (!useSqDiff) sanitize_scores(result);
+
+    // 多目标满分搜索必须在取峰前复核。先比两个不同颜色的像素，只有逐行完全相同才改分。
+    if (restoreIdentical && !useSqDiff && scoreThreshold == 1) {
+        Vec3b first = tmplWork.at<Vec3b>(0, 0);
+        Point probe;
+        for (int y = 0; y < tmplWork.rows && probe == Point(); ++y) {
+            const Vec3b *row = tmplWork.ptr<Vec3b>(y);
+            for (int x = 0; x < tmplWork.cols; ++x) {
+                if (row[x] != first) {
+                    probe = Point(x, y);
+                    break;
+                }
+            }
+        }
+        Vec3b second = tmplWork.at<Vec3b>(probe);
+        for (int y = 0; y < result.rows; ++y) {
+            float *scores = result.ptr<float>(y);
+            const Vec3b *a = srcWork.ptr<Vec3b>(y);
+            const Vec3b *b = srcWork.ptr<Vec3b>(y + probe.y) + probe.x;
+            for (int x = 0; x < result.cols; ++x) {
+                if (scores[x] < 1 && a[x] == first && b[x] == second &&
+                    vision::identicalWindow(srcWork, tmplWork, Point(x, y))) scores[x] = 1;
+            }
+        }
+    }
 
     // 结果框按整体降采样倍数换算回原图坐标
     auto toRect = [&](int x, int y) -> Rect {
@@ -787,6 +813,9 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             if (countNonZero(outline) < 4) low = 0;
             else small = outline;
         }
+        bool fullScore = pattern && opt.threshold == 1 && opt.algorithm == 0 && opt.levels == 0 &&
+                (opt.smart == 0 || opt.smart == 3) && opt.sample == 1 && sample == 1 &&
+                scales.size() == 1 && scale == 1 && mask.empty();
         bool verify = opt.review && (sample > 1 || low);
         double threshold = verify ? max(0.01, opt.threshold - 0.12) : opt.threshold;
         vector<MatchCandidate> current;
@@ -812,7 +841,8 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             if (low && edges.empty()) edges = edgesOf(sampled, low);
             double cutoff = opt.limit == 1 && !verify ? 0 : max(0.01, threshold);
             matchOnce(low ? edges : sampled, small, smallMask, sample, scale, cutoff, current,
-                      verify ? max(8, opt.limit * 2) : opt.limit, probeEligible ? &usedSsd : nullptr);
+                      verify ? max(8, opt.limit * 2) : opt.limit, probeEligible ? &usedSsd : nullptr,
+                      fullScore && opt.limit > 1);
         }
         if (verify) {
             VISION_SPLIT(2);
@@ -823,9 +853,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             matchOnce(src, target, targetMask, 1, scale, opt.limit == 1 ? 0 : max(0.01, opt.threshold), current);
         }
         // 原尺寸单目标的原始相关峰值偶尔稍低于 1，只有逐行完全相同才补回满分。
-        if (pattern && opt.threshold == 1 && opt.limit == 1 && opt.algorithm == 0 && opt.levels == 0 &&
-            (opt.smart == 0 || opt.smart == 3) && opt.sample == 1 && sample == 1 && scales.size() == 1 && scale == 1 &&
-            mask.empty() && current.size() == 1 && current[0].score < 1 &&
+        if (fullScore && opt.limit == 1 && current.size() == 1 && current[0].score < 1 &&
             vision::identicalWindow(src, target, current[0].rect.tl())) current[0].score = 1;
         for (auto &hit : current) {
             if (hit.score < opt.threshold) continue;

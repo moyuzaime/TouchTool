@@ -585,12 +585,12 @@ public class DisplayContractTest {
         fail("等待转正后的测试画面超时 rotation=" + rotation);
     }
 
-    private interface VirtualCheck {
+    interface VirtualCheck {
         void run(TaskRunnable runnable, IDisplayService service) throws Exception;
     }
 
     // 手势与找图共用真实任务线程，结束后检查控制租约已归还。
-    private static void runVirtualTask(DisplayProfile profile, VirtualCheck check) throws Throwable {
+    static void runVirtualTask(DisplayProfile profile, VirtualCheck check) throws Throwable {
         Assume.assumeTrue(DisplayCapability.isAvailable());
         IDisplayService service = DisplayCapability.displayService();
         AtomicReference<Throwable> failure = new AtomicReference<>();

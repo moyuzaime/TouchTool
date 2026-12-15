@@ -287,6 +287,26 @@ public class VisionEngineDeviceTest {
         }
     }
 
+    // 切换对照引擎或调度后，旧的局部位置不能盖过其他位置的更高分。
+    @Test public void sequenceSeparatesEngineAndPower() {
+        for (boolean raw : new boolean[]{false,true}) {
+            try (var sample = VisionBaselineDeviceTest.scene(112,88,16,true,false)) {
+                var seq = new VisionSequence();
+                var options = VisionEngine.Options.reference(90,1,null);
+                var canvas = new android.graphics.Canvas(sample.screen());
+                canvas.drawBitmap(sample.target(),70,10,null);
+                sample.screen().setPixel(71,11,Color.GRAY);
+                var first = new VisionEngine.Request(sample.screen(),sample.target(),options,null,null);
+                assertEquals(70,seq.search(this,0,0,true,first).first().area.left);
+                canvas.drawBitmap(sample.target(),2,51,null);
+                assertEquals(70,seq.search(this,0,0,true,first).first().area.left);
+                var changed = new VisionEngine.Options(90,1,null,0,0,0,false,0,1,null,raw,!raw);
+                var next = new VisionEngine.Request(sample.screen(),sample.target(),changed,null,null);
+                assertEquals(2,seq.search(this,0,0,true,next).first().area.left);
+            }
+        }
+    }
+
     // 同一对象原位改像素、点击、旋转和会话切换后，不能把上一次的结果当作当前答案。
     @Test public void sequenceInvalidation() {
         try (var sample = VisionBaselineDeviceTest.scene(112, 88, 16, false, false)) {

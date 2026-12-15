@@ -137,6 +137,23 @@ public class ImageMatchModesDeviceTest {
         assertTrue(pin(card, R.string.vision_indices).getValue(PinList.class).isEmpty());
     }
 
+    // 默认值、复制、旧下拉值均不能重新启用未通过准确率门槛的速度档。
+    @Test public void smartPreferenceGate() {
+        for (Action card : cards()) {
+            PinSingleSelect value = pin(card, R.string.vision_preference).getValue();
+            assertEquals(List.of("精度优先","均衡"),value.getOptions());
+            assertEquals(3,options(card).resolve(null,ImageMatchPins.Mode.SMART).smart());
+            value.setIndex(1);
+            assertEquals(1,options(card.copy()).resolve(null,ImageMatchPins.Mode.SMART).smart());
+            value.setOptions(new java.util.ArrayList<>(List.of("均衡","速度优先","精度优先")));
+            value.setIndex(1);
+            assertEquals(3,options(card).resolve(null,ImageMatchPins.Mode.SMART).smart());
+            Action restored = GsonUtil.gson.fromJson(GsonUtil.gson.toJsonTree(card), Action.class);
+            assertEquals(3,options(restored).resolve(null,ImageMatchPins.Mode.SMART).smart());
+            assertEquals(2,pin(restored,R.string.vision_preference).getValue(PinSingleSelect.class).getOptions().size());
+        }
+    }
+
     @Test public void sevenModesUseSameOptionsInPreviewAndTask() {
         Bitmap target = icon();
         Bitmap src = solid(320, 480, Color.WHITE);

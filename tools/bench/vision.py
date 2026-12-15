@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
+SUITES = ("matrixAll", "perfect", "matrix", "holdout", "smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
 
 
 def execute(adb, suite):
@@ -25,8 +25,12 @@ def execute(adb, suite):
     def call(*args):
         return subprocess.check_output([*adb, *args])
 
-    if suite in ("corpus", "featureReal"):
-        build()
+    if suite in ("corpus", "featureReal", "holdout"):
+        if suite == "holdout":
+            from vision_holdout import build_holdout
+            build_holdout()
+        else:
+            build()
         tmp = "/data/local/tmp/vision-" + uuid.uuid4().hex + ".zip"
         path = DIR / "vision-input.zip"
         call("push", str(path), tmp)
@@ -187,6 +191,34 @@ def report(suite):
             signatures.setdefault(name, {})[mode] = hits
     if not env or env[0][0] != "start" or env[-1][0] != "end":
         raise ValueError("测试未完成 " + suite)
+    if suite == "perfect" and set(times) != {
+            ("multiple-" + score + "-" + outcome, m) for score in ("99", "100")
+            for outcome in ("hit", "miss") for m in ("reference", "standard")}:
+        raise ValueError("多目标满分对照缺失")
+    matrix_errors = []
+    if suite in ("matrix", "matrixAll"):
+        grid = {(w, s, p) for w in ("720x1600", "1080x2400", "1220x2712", "1440x3200")
+                for s in (8, 16, 24, 32, 48, 64, 96, 128, 256, 512) for p in (100, 50, 25, 10, 0)}
+        if suite == "matrixAll":
+            grid = {(*case, str(threshold), str(pos), str(kind)) for case in grid
+                    for threshold in (60, 70, 80, 85, 90, 95, 98, 100) for pos in range(4) for kind in range(3)}
+        if len(truth) != len(grid) or set(truth) != set(signatures):
+            raise ValueError("矩阵不完整")
+        for name, values in signatures.items():
+            _, size, side, percent, threshold, pos, kind = name.split("/")
+            case = (size, int(side), int(percent))
+            grid.remove((*case, threshold, pos, kind) if suite == "matrixAll" else case)
+            if values["cold"] != values["warm"]:
+                matrix_errors.append("首次与缓存结果不一致 " + name)
+            boxes = [tuple(map(int, hit[0].split())) for hit in values["cold"]]
+            if sorted(boxes) != sorted(truth[name]):
+                matrix_errors.append("位置或数量不符 " + name)
+            if values["reference"] != values["cold"]:
+                expected = sorted(truth[name], key=lambda box: (box[1], box[0]))
+                original = [hit for hit in values["cold"] if hit in values["reference"]]
+                if (threshold != "100" or original != values["reference"] or boxes != expected or
+                        any(hit[1:] != [1.0, 1.0] for hit in values["cold"])):
+                    matrix_errors.append("精确匹配出现新增差异 " + name)
     if suite == "integral" and (len(times) != 12 or len(integral) != 9):
         raise ValueError("缺少 integral 对照")
     if suite == "bounds" and (len(times) != 24 or len(bounds) != 18):
@@ -281,13 +313,16 @@ def report(suite):
         raise ValueError("缺少截图或颜色对照")
     if suite == "generated" and len(truth) != 10000:
         raise ValueError("合成样本缺失")
-    if suite == "corpus":
-        manifest = (DIR / "manifest.json").read_bytes()
+    if suite in ("corpus", "holdout"):
+        manifest = (DIR / ("holdout-manifest.json" if suite == "holdout" else "manifest.json")).read_bytes()
+        if suite == "holdout" and hashlib.sha256(manifest).hexdigest() != (
+                "90b054d4b27de53be7a18f4f88eebe97a82162a612b0b65c2ce1f8c71ad13077"):
+            raise ValueError("独立保留集已变化，禁止直接对照")
         if set(truth) != {b["id"] for s in json.loads(manifest) for b in s["labels"]}:
             raise ValueError("素材与清单不符")
     for name, expected in truth.items():
         ref = signatures[name]["reference"]
-        if suite in ("generated", "corpus"):
+        if suite in ("generated", "corpus", "holdout"):
             required = {"reference", "standard", "balanced", "speed", "fast2", "fast4",
                         "gray", "edge", "pyramid", "scales"}
             if not required.issubset(signatures[name]):
@@ -389,12 +424,14 @@ def report(suite):
         summary.update(pruning=pruning, verified=verified)
     if cache:
         summary["cache"] = cache
-    if suite == "corpus":
+    if suite in ("corpus", "holdout"):
         summary["manifestSha256"] = hashlib.sha256(manifest).hexdigest()
     for mode in sorted({m for _, m in seen}):
         payload = [(name, truth[name], signatures[name][mode]) for name in sorted(signatures) if mode in signatures[name]]
         summary.setdefault("digest", {})[mode] = hashlib.sha256(json.dumps(payload).encode()).hexdigest()
     # P0 的满分差例只能从空结果变为对应位置的一项原尺寸满分命中。
+    if suite in ("matrix", "matrixAll"):
+        summary["errors"] = matrix_errors
     if suite == "generated" and summary["digest"]["standard"] != summary["digest"]["reference"]:
         frozen = Path(__file__).resolve().parents[2] / "docs/reports/vision/P0/generated-summary.json"
         known = json.loads(frozen.read_text(encoding="utf-8"))["rejectedAt100"]
@@ -409,8 +446,10 @@ def report(suite):
     (DIR / f"{suite}-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (DIR / f"{suite}-cases.json").write_text(json.dumps(failures), encoding="utf-8")
     print(suite, "samples", len(truth), "timings", len(timing), "diffs", len(failures))
-    if suite in ("generated", "corpus") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
+    if suite in ("generated", "corpus", "holdout") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
         raise ValueError("标准入口与原图参考不一致，详见差例")
+    if matrix_errors:
+        raise ValueError(f"矩阵中有 {len(matrix_errors)} 项异常，首项 {matrix_errors[0]}")
     return summary
 
 

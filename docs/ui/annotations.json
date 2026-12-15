@@ -108,6 +108,15 @@
       ]
     },
     {
+      "source": "vision-smart.png",
+      "out": "vision-smart.png",
+      "boxes": [
+        {"n": 1, "x": 32, "y": 111, "w": 512, "h": 81},
+        {"n": 2, "x": 32, "y": 197, "w": 512, "h": 77},
+        {"n": 3, "x": 32, "y": 278, "w": 512, "h": 81}
+      ]
+    },
+    {
       "source": "vision-settings.png",
       "out": "vision-settings.png",
       "boxes": [

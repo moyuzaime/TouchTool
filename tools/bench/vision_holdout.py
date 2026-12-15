@@ -1,0 +1,154 @@
+"""P13 独立来源封存与复放。只记录图片哈希、仓库相对路径和坐标，不分发截图。"""
+import collections
+import concurrent.futures
+import hashlib
+import json
+import random
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from PIL import Image
+
+from vision_corpus import DIR, ROOT, commons, label
+
+CACHE = DIR / "fd"
+FROZEN = Path(__file__).with_name("vision_holdout.json")
+BASE = "https://f-droid.org/repo"
+
+
+def fetch(item):
+    """只接受 F-Droid 索引内指定的公开图片及其完整哈希。"""
+    dest = CACHE / item["sha256"]
+    if len(dest.name) != 64 or set(dest.name) - set("0123456789abcdef") or dest.parent != CACHE:
+        raise ValueError("非预期哈希")
+    if not dest.is_file():
+        url = BASE + urllib.parse.quote(item["name"])
+        with urllib.request.urlopen(url, timeout=30) as response:
+            data = response.read(item["size"] + 1)
+        if hashlib.sha256(data).hexdigest() != dest.name:
+            raise ValueError(item["app"])
+        dest.write_bytes(data)
+    if hashlib.sha256(dest.read_bytes()).hexdigest() != dest.name:
+        raise ValueError(item["app"])
+    return dest
+
+
+def select_box(path, side):
+    """在图内等距取样，选择灰度变化充分的窗口，独立于识别引擎及其输出。"""
+    with Image.open(path) as im:
+        gray = im.convert("L")
+        width, height = gray.size
+        side = min(side, min(im.size) // 2)
+        boxes = []
+        for ix in range(1, 10):
+            for iy in range(1, 12):
+                x, y = (width - side) * ix // 10, (height - side) * iy // 12
+                tile = gray.crop((x, y, x + side, y + side))
+                hist = tile.histogram()
+                weight = sum(value > 0 for value in hist)
+                strength = 1 - max(hist) / (side * side)
+                boxes.append((strength * (weight + 16), x, y))
+        _, x, y = max(boxes)
+        return (x, y, side, side)
+
+
+def negative_region(path, box):
+    """从同一张图选无重叠的纯色块，确保有纹理的原目标确实不存在。"""
+    x, y, side, _ = box
+    with Image.open(path) as image:
+        width, height = image.size
+        image = image.convert("RGB")
+        if len(image.crop((x,y,x+side,y+side)).getcolors(2) or []) > 0:
+            return None
+        span = side + 16
+        for top in range(0, height-span, span):
+            for left in range(0, width-span, span):
+                if left+span > x and top+span > y and left < x+side and top < y+side:
+                    continue
+                region = (left, top, left+span, top+span)
+                if image.crop(region).getcolors(1):
+                    return region
+    return None
+
+
+def freeze():
+    """首次封存后只按清单复放，不按识别结果挑样。"""
+    if FROZEN.exists():
+        raise FileExistsError(FROZEN)
+    index = json.loads((DIR / "fd.json").read_bytes())
+    apps, games, seen = [], [], set()
+    for name, pkg in index["packages"].items():
+        meta = pkg["metadata"]
+        groups = meta.get("screenshots", {}).get("phone", {})
+        if not groups:
+            continue
+        game = any(x.endswith(" Game") for x in meta["categories"])
+        choices = groups.get("en-US", next(iter(groups.values())))
+        valid = [x for x in choices if 10000 < x["size"] < 1400000
+                 and x["name"].lower().endswith((".png", ".jpg", ".jpeg")) and x["sha256"] not in seen]
+        if not valid:
+            continue
+        item = valid[0] if game else min(valid, key=lambda t: abs(t["size"] - 89000))
+        seen.add(item["sha256"])
+        (games if game else apps).append(dict(item, app=name, game=game))
+    random.Random(20261216).shuffle(apps)
+    selected = []
+    negatives = 0
+    for item in games + apps:
+        path = CACHE / item["sha256"]
+        if not path.is_file():
+            continue
+        size = (24, 32, 48, 64, 96, 128, 256, 48, 64, 96)[len(selected) % 10]
+        box = select_box(fetch(item), size)
+        negative = negative_region(path, box) if negatives < 100 and size <= 64 else None
+        if negative:
+            negatives += 1
+        selected.append(dict(item, box=box, negative=negative))
+        if len(selected) == 1000:
+            break
+    if len(selected) != 1000 or negatives != 100:
+        raise ValueError(len(selected))
+    FROZEN.write_text(json.dumps(dict(timestamp=index["repo"]["timestamp"], sources=selected),
+                                 ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def build_holdout():
+    """预留页面和两张游戏截图用人工框，独立应用每个包只取一张图一个目标。"""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    sources = []
+    with zipfile.ZipFile(DIR / "vision-input.zip", "w") as archive:
+        def add(path, key, boxes, negative=None):
+            with Image.open(path) as image:
+                labels = [label(f"{key}/{i}", image.size, box, 41) for i, box in enumerate(boxes)]
+                if negative:
+                    labels.append(label("heldNegative/" + key, image.size, boxes[0], negative=negative))
+            data = path.read_bytes()
+            name = f"independent-{len(sources)}.png"
+            archive.writestr(name, data)
+            sources.append(dict(name=name, sha256=hashlib.sha256(data).hexdigest(), split="holdout", labels=labels))
+
+        ui = ROOT / "docs/ui"
+        for item in json.loads((ui / "annotations.json").read_text(encoding="utf-8"))["items"]:
+            name = item["source"]
+            if name.startswith(("theme-", "smart-takeover", "takeover-badge")):
+                cx, cy = item.get("crop", [0, 0])[:2]
+                add(ui / "images/src" / name, "reservedUI/" + name,
+                    [(cx + b["x"], cy + b["y"], min(160, b["w"]), min(128, b["h"])) for b in item["boxes"]])
+        add(commons(8), "reservedGame/8", [(704, 670, 40, 40), (463, 310, 41, 41), (1570, 430, 140, 113)]
+            + [(x, 730, 36, 35) for x in range(1400, 1841, 40)] + [(x, 792, 35, 35) for x in (1400, 1560, 1600)])
+        add(commons(10), "reservedGame/10", [(5, 19, 96, 18), (109, 19, 93, 18), (900, 755, 107, 21),
+            (893, 48, 126, 145), (889, 253, 74, 72), (498, 219, 56, 51), (442, 533, 56, 61)])
+        items = json.loads(FROZEN.read_text(encoding="utf-8"))["sources"]
+        if len(items) != 1000 or len({x["app"] for x in items}) != 1000 or len({x["sha256"] for x in items}) != 1000:
+            raise ValueError("独立应用或截图重复")
+        with concurrent.futures.ThreadPoolExecutor(5) as pool:
+            for item, path in zip(items, pool.map(fetch, items)):
+                group = "gameCrop" if item["game"] else "appCrop"
+                add(path, group + "/" + item["app"], [item["box"]], item["negative"])
+        manifest = json.dumps(sources, ensure_ascii=False, indent=1)
+        archive.writestr("manifest.json", manifest)
+        (DIR / "holdout-manifest.json").write_text(manifest, encoding="utf-8")
+        print("holdout", len(sources), collections.Counter(b["id"].split("/")[0]
+                                                           for s in sources for b in s["labels"]))

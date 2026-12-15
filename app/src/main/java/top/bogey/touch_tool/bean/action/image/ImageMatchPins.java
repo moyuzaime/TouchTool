@@ -60,8 +60,9 @@ public final class ImageMatchPins {
     final Pin pyramid = option(new PinBoolean(), R.string.image_action_pyramid, this::legacy);
     final Pin oldLevel = option(new PinInteger(), R.string.image_action_pyramid_level, this::legacy);
     final Pin region = new Pin(new PinArea(), R.string.vision_area, false, false, true);
-    private final Pin preference = option(new PinSingleSelect(R.array.vision_preferences, 2),
+    private final Pin preference = option(new PinSingleSelect(R.array.vision_preferences, 0),
             R.string.vision_preference, () -> selected() == Mode.SMART);
+    private final List<String> preferences = List.copyOf(preference.getValue(PinSingleSelect.class).getOptions());
     private final Pin algorithm = selector(R.array.vision_algorithms, R.string.vision_algorithm);
     private final Pin strategy = selector(R.array.vision_strategies, R.string.vision_strategy);
     private final Pin speed = option(new PinSingleSelect(R.array.vision_speeds, 0), R.string.vision_speed,
@@ -146,6 +147,8 @@ public final class ImageMatchPins {
         action.reAddPin(mode);
         if (action.getType() != ActionType.TOUCH_IMAGE) action.reAddPin(region);
         action.reAddPins(preference, algorithm, strategy, speed, level, scales, sensitivity, colorCheck, review);
+        // 仅保留通过准确率门槛的智能档，存档里的其他值回到首项精度优先。
+        preference.getValue(PinSingleSelect.class).setOptions(new ArrayList<>(preferences));
         if (all) action.reAddPin(limit);
         if (action.getType() == ActionType.FIND_IMAGE) action.reAddPin(previous);
         action.reAddPins(elapsed, ratio, reason, engine, lowPower);
@@ -266,7 +269,10 @@ public final class ImageMatchPins {
                 edge = 2;
             }
         } else {
-            if (choice == Mode.SMART) smart = index(task, preference) + 1;
+            if (choice == Mode.SMART) {
+                PinSingleSelect selected = read(task, preference);
+                smart = preferences.get(1).equals(selected.getValue()) ? 1 : 3;
+            }
             if (choice == Mode.EDGE) feature = 2;
             if (choice == Mode.CUSTOM) feature = index(task, algorithm);
             if (choice == Mode.MULTI || choice == Mode.CUSTOM) {

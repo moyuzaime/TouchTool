@@ -112,7 +112,7 @@ public final class VisionSequence {
             return VisionEngine.search(request);
         }
         var snapshot = new VisionEngine.Options(o.similarity(), o.downsample(), o.scales(), o.levels(),
-                o.algorithm(), o.sensitivity(), o.review(), o.smart(), o.limit(), bounds);
+                o.algorithm(), o.sensitivity(), o.review(), o.smart(), o.limit(), bounds, o.openCv(), o.lowPower());
         Key current = new Key(display, rotation, local, image.getWidth(), image.getHeight(), bounds,
                 color(image), color(target), flags(image)*4 + flags(target), snapshot);
         long epoch = interaction.get();
