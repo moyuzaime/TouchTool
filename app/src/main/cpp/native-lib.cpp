@@ -5,6 +5,7 @@
 #include <string>
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 
 #include "native-lib.h"
 #include "logging.h"
@@ -432,13 +433,50 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
     }
 }
 
+#ifndef NDEBUG
+// 仅设备基准开启当前调用线程的分段计时，正式构建不保留探针。
+struct VisionTimings {
+    bool active = false;
+    chrono::steady_clock::time_point start;
+    jlong ns[4]{};
+
+    void split(int index) {
+        if (!active) return;
+        auto now = chrono::steady_clock::now();
+        ns[index] += chrono::duration_cast<chrono::nanoseconds>(now - start).count();
+        start = now;
+    }
+};
+static thread_local VisionTimings timings;
+
+// 空数组参数启动下一次搜索，传入四项数组取回模板、源图、搜索和复核时间。
+extern "C" JNIEXPORT void JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_profile(JNIEnv *env, jclass, jlongArray out) {
+    if (!out) {
+        timings = {};
+        timings.active = true;
+    } else {
+        timings.active = false;
+        env->SetLongArrayRegion(out, 0, 4, timings.ns);
+    }
+}
+#define VISION_SPLIT(i) timings.split(i)
+#else
+#define VISION_SPLIT(i) ((void)0)
+#endif
+
 // 每次调用独立持有缓存，灰度、边缘和金字塔均不跨截图复用。
 static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray factors,
                         SearchOptions opt, vector<MatchCandidate> &hits) {
+#ifndef NDEBUG
+    if (timings.active) timings.start = chrono::steady_clock::now();
+#endif
     Mat mask;
     Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
+    VISION_SPLIT(0);
     if (tmpl.empty()) return false;
     Mat src = readBitmapColors(env, bitmap);
+    VISION_SPLIT(1);
     if (src.empty()) return false;
     vector<double> scales(factors ? env->GetArrayLength(factors) : 0);
     if (scales.empty()) scales.push_back(1);
@@ -517,7 +555,11 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             matchOnce(low ? edges : sampled, small, smallMask, sample, scale, cutoff, current,
                       verify ? max(8, opt.limit * 2) : opt.limit);
         }
-        if (verify) verifyHits(src, target, targetMask, sample, opt.threshold, current, max(8, opt.limit * 2));
+        if (verify) {
+            VISION_SPLIT(2);
+            verifyHits(src, target, targetMask, sample, opt.threshold, current, max(8, opt.limit * 2));
+            VISION_SPLIT(3);
+        }
         if (opt.smart == 1 && sample > 1 && current.empty()) {
             matchOnce(src, target, targetMask, 1, scale, opt.limit == 1 ? 0 : max(0.01, opt.threshold), current);
         }
@@ -528,8 +570,10 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         }
     }
     hits = suppressOverlapping(std::move(hits), opt.limit);
+    VISION_SPLIT(2);
     return valid;
 }
+#undef VISION_SPLIT
 
 // 统一构造去重后的列表。只有新接口区分无可用模板与未命中。
 static jobject searchList(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray scales,

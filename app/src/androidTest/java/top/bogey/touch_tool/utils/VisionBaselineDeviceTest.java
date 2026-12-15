@@ -1,0 +1,408 @@
+package top.bogey.touch_tool.utils;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Debug;
+import android.os.PowerManager;
+import android.os.Process;
+import android.os.SystemClock;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.google.gson.Gson;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.service.display.DisplayCapability;
+import top.bogey.touch_tool.service.display.DisplayContractTest;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplayTestActivity;
+
+// 仅由 tools/bench/vision.py 显式启动。每次只保留一个场景，避免大图影响后续样本。
+@RunWith(AndroidJUnit4.class)
+public class VisionBaselineDeviceTest {
+    private static final long SEED = 20261216L;
+    private static final Gson JSON = new Gson();
+    private final Bundle args = InstrumentationRegistry.getArguments();
+    private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private BufferedWriter output;
+
+    // 只在 Debug 基准采集底层计时，顺序为模板读取、源图读取、搜索、原图复核。
+    private static native void profile(long[] times);
+
+    // 固定现有卡片的参数，标准原图使用独立 JNI 入口作对照。
+    enum Mode {
+        reference, standard, balanced, speed, fast2, fast4, gray, edge, pyramid, scales, colors;
+
+        ImageMatcher.Options options(int threshold, int limit) {
+            int sample = this == fast2 ? 2 : this == fast4 ? 4 : 1;
+            return new ImageMatcher.Options(threshold, sample, this == scales ?
+                    new double[]{0.8, 1, 1.2} : null, this == pyramid ? 4 : 0,
+                    this == gray ? 1 : this == edge ? 2 : 0, 0, sample > 1,
+                    this == balanced ? 1 : this == speed ? 2 : 0, limit, null);
+        }
+    }
+
+    // 多点找色只对无掩码的单目标比较，三个点定义完整框，容差固定为 10。
+    record Sample(String id, Bitmap screen, Bitmap target, List<Rect> truth, int threshold,
+                  boolean mask, int limit) implements AutoCloseable {
+        List<MatchResult> match(Mode mode) {
+            if (mode == Mode.colors) {
+                int x = target.getWidth() - 1, y = target.getHeight() - 1;
+                return DisplayUtil.nativeFindMultiColors(screen, new int[]{target.getPixel(0, 0),
+                        target.getPixel(x, y), target.getPixel(x / 2, y / 2)},
+                        new int[]{x, y, x / 2, y / 2}, 10, 1);
+            }
+            if (mode == Mode.reference) {
+                if (limit > 1) return DisplayUtil.nativeMatchAllTemplate(screen, target, threshold, 1, null, false);
+                MatchResult best = DisplayUtil.nativeMatchTemplate(screen, target, 1, null, false);
+                return best.area.isEmpty() || best.value < threshold / 100.0 ? List.of() : List.of(best);
+            }
+            return ImageMatcher.search(screen, target, mode.options(threshold, limit), null).hits();
+        }
+
+        // 样本位图均由测试独占。
+        @Override public void close() {
+            screen.recycle();
+            target.recycle();
+        }
+    }
+
+    // 记录原始精度，离线检查完整结果顺序和分数。
+    private static List<Object[]> hits(List<MatchResult> matches) {
+        List<Object[]> result = new ArrayList<>();
+        for (MatchResult m : matches) result.add(new Object[]{m.area.flattenToString(), m.value, m.scale});
+        return result;
+    }
+
+    // 每条记录独立成行，可定位热状态变化、异常结果和中止点。
+    private void write(Object... fields) throws IOException {
+        output.write(JSON.toJson(fields));
+        output.newLine();
+    }
+
+    // 电池温度单位 0.1 摄氏度；CPU 为进程累计毫秒，PSS 为采样值。
+    private void environment(String label) throws Exception {
+        Intent battery = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        write("env", label, System.currentTimeMillis(), Build.MODEL, Build.VERSION.SDK_INT,
+                battery == null ? null : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1),
+                Build.VERSION.SDK_INT >= 29 ? app.getSystemService(PowerManager.class).getCurrentThermalStatus() : -1,
+                Process.getElapsedCpuTime(), Debug.getPss(), Debug.getNativeHeapAllocatedSize(),
+                app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName, SEED);
+        output.flush();
+    }
+
+    // 确定性像素图案，含多色结构和随机背景，未命中样本不绘制模板。
+    static Sample scene(int width, int height, int side, boolean missing, boolean mask) {
+        Random rng = new Random(SEED + width + side);
+        Bitmap screen = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        int[] row = new int[width];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) row[x] = 0xff000000 | rng.nextInt() & 0x7f7f7f;
+            screen.setPixels(row, 0, width, 0, y, width, 1);
+        }
+        Bitmap target = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(target);
+        c.drawColor(Color.WHITE);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setColor(Color.BLUE);
+        c.drawRect(2, 2, side * 0.4f, side - 3, paint);
+        paint.setColor(Color.RED);
+        c.drawRect(side * 0.45f, side / 3f, side - 2, side - 4, paint);
+        if (mask) for (int i = 0; i < side; i++) target.setPixel(i, i, Color.TRANSPARENT);
+        int x = (width - side) / 2 + 1, y = (height - side) / 2 + 1;
+        if (!missing) new Canvas(screen).drawBitmap(target, x, y, null);
+        return new Sample(width + "x" + height + "-" + side + (missing ? "-miss" : "-hit")
+                + (mask ? "-alpha" : ""), screen, target, missing ? List.of() :
+                List.of(new Rect(x, y, x + side, y + side)), 90, mask, 1);
+    }
+
+    // 逐轮交错执行，各轮倒换起点。计时不含写文件、校验和 JNI 计时开关。
+    private void benchmark(Sample sample, int count, Mode... modes) throws Exception {
+        int rounds = args.getString("visionSuite").equals("smoke") ? 1 : 3;
+        if (rounds == 1) count = 3;
+        String[] signatures = new String[modes.length];
+        for (int r = 0; r < rounds; r++) {
+            environment(sample.id + "-" + r);
+            long[] times = new long[4];
+            for (int i = -(rounds == 1 ? 1 : 20); i < count; i++) {
+                for (int k = 0; k < modes.length; k++) {
+                    int j = Math.floorMod(k + i + r, modes.length);
+                    Mode mode = modes[j];
+                    boolean trace = mode != Mode.colors;
+                    if (trace) profile(null);
+                    long start = SystemClock.elapsedRealtimeNanos();
+                    List<MatchResult> matches = sample.match(mode);
+                    long elapsed = SystemClock.elapsedRealtimeNanos() - start;
+                    if (trace) profile(times);
+                    String sig = JSON.toJson(hits(matches));
+                    if (signatures[j] == null) {
+                        signatures[j] = sig;
+                        write("result", sample.id, mode, sample.truth, hits(matches));
+                    }
+                    assertEquals(sample.id + "/" + mode, signatures[j], sig);
+                    if (i >= 0) write("time", sample.id, mode, r, elapsed, trace ? times : null);
+                }
+            }
+        }
+        output.flush();
+    }
+
+    // 全屏和区域分别测试，避免把面积缩小计作算法提速。
+    private void performance(boolean full) throws Exception {
+        for (boolean miss : new boolean[]{false, true}) {
+            try (Sample s = scene(full ? 1080 : 320, full ? 2400 : 224, full ? 96 : 48, miss, false)) {
+                if (full) benchmark(s, 100, Mode.reference, Mode.balanced, Mode.speed);
+                else benchmark(s, 100, Mode.values());
+            }
+        }
+        if (full) return;
+        try (Sample s = scene(320, 224, 48, false, true)) {
+            benchmark(s, 100, Mode.reference, Mode.standard, Mode.balanced, Mode.fast2);
+        }
+        try (Sample s = scene(112, 88, 16, false, false)) {
+            benchmark(s, 1000, Mode.reference, Mode.standard);
+        }
+        try (Sample s = scene(320, 224, 144, false, false)) {
+            benchmark(s, 100, Mode.reference, Mode.balanced, Mode.speed);
+        }
+    }
+
+    // 标注和预测分别写入报告，不能用参考算法的命中框替代真值。
+    private void compare(Sample sample) throws IOException {
+        try (sample) {
+            write("truth", sample.id, sample.truth, sample.threshold, sample.limit);
+            for (Mode mode : Mode.values()) {
+                if (mode == Mode.colors && (sample.mask || sample.limit > 1)) continue;
+                long start = SystemClock.elapsedRealtimeNanos();
+                List<MatchResult> matches = sample.match(mode);
+                long ns = SystemClock.elapsedRealtimeNanos() - start;
+                write("prediction", sample.id, mode, hits(matches), ns);
+                if (mode == Mode.reference && sample.threshold == 100 && matches.isEmpty()) {
+                    var raw = DisplayUtil.nativeMatchTemplate(sample.screen, sample.target, 1, null, false);
+                    write("threshold", sample.id, raw.area.flattenToString(), raw.value);
+                }
+            }
+        }
+    }
+
+    // 由种子独立生成各例。目标位置、缺失和重复次数由生成器决定。
+    private void generated() throws Exception {
+        String[] groups = {"corner", "noise", "alpha", "absent", "duplicate", "light", "flat", "thin", "threshold", "transparent"};
+        int[] thresholds = {60, 70, 80, 85, 90, 95, 98, 100};
+        for (int i = 0; i < 10000; i++) {
+            int group = i % groups.length;
+            Random random = new Random(SEED + i);
+            int w = 8 + random.nextInt(12), h = group == 7 ? 32 : 8 + random.nextInt(12);
+            int width = 2 * w + 7 + random.nextInt(5), height = h + 13;
+            Bitmap screen = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Bitmap target = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            screen.eraseColor(Color.rgb(18, 27, 42));
+            int threshold = group == 8 ? thresholds[(i / 10) % thresholds.length] : 90;
+            int left = random.nextBoolean() ? 0 : width - w, top = random.nextBoolean() ? 0 : height - h;
+            boolean absent = group == 3 || group == 9;
+            List<Rect> truth = new ArrayList<>();
+            if (!absent) truth.add(new Rect(left, top, left + w, top + h));
+            if (group == 4) {
+                int other = width - w - left;
+                truth.add(new Rect(other, top, other + w, top + h));
+            }
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int color = group == 6 ? Color.rgb(235, 175, 72) :
+                            Color.rgb(random.nextInt(210), random.nextInt(210), random.nextInt(210));
+                    if (group == 9 || (group == 2 && random.nextBoolean())) color = Color.TRANSPARENT;
+                    target.setPixel(x, y, color);
+                    if (color == Color.TRANSPARENT) continue;
+                    if (group == 5) color += 0x202020;
+                    if (group == 1 && random.nextInt(12) == 0) color ^= 0x003f3f3f;
+                    for (Rect r : truth) screen.setPixel(r.left + x, r.top + y, color);
+                }
+            }
+            compare(new Sample(groups[group] + "-" + i, screen, target, truth, threshold,
+                    group == 2 || group == 9, group == 4 ? 100 : 1));
+            if (i % 500 == 499) environment("generated-" + (i + 1));
+        }
+    }
+
+    // 外部真机素材只放在调试包缓存。每个来源只解码一次，按清单取搜索区域和模板。
+    private void corpus() throws Exception {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new File(app.getCacheDir(), "vision-input.zip"));
+             var reader = new java.io.InputStreamReader(zip.getInputStream(zip.getEntry("manifest.json")),
+                     java.nio.charset.StandardCharsets.UTF_8)) {
+            for (Source source : JSON.fromJson(reader, Source[].class)) {
+                try (var stream = zip.getInputStream(zip.getEntry(source.name))) {
+                    Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(stream);
+                    assertNotNull(source.name, bitmap);
+                    for (Label label : source.labels) {
+                        Rect roi = Rect.unflattenFromString(label.region);
+                        Bitmap screen = crop(bitmap, roi);
+                        Bitmap target = crop(bitmap, Rect.unflattenFromString(label.target));
+                        List<Rect> truth = new ArrayList<>();
+                        for (String box : label.boxes) {
+                            Rect rect = Rect.unflattenFromString(box);
+                            rect.offset(-roi.left, -roi.top);
+                            truth.add(rect);
+                        }
+                        compare(new Sample(label.id, screen, target, truth, 90, hasMask(target), truth.size() > 1 ? 100 : 1));
+                    }
+                    bitmap.recycle();
+                }
+                output.flush();
+            }
+        }
+    }
+
+    // 含透明像素的图片不使用没有掩码语义的多点找色对照。
+    private static boolean hasMask(Bitmap bitmap) {
+        if (!bitmap.hasAlpha()) return false;
+        int[] row = new int[bitmap.getWidth()];
+        for (int i = 0; i < bitmap.getHeight(); i++) {
+            bitmap.getPixels(row, 0, row.length, 0, i, row.length, 1);
+            for (int color : row) if (Color.alpha(color) != 255) return true;
+        }
+        return false;
+    }
+
+    // 整图裁剪可能返回自身，外层原图由来源管理。
+    private static Bitmap crop(Bitmap source, Rect area) {
+        Bitmap bitmap = Bitmap.createBitmap(source, area.left, area.top, area.width(), area.height());
+        return bitmap == source ? source.copy(Bitmap.Config.ARGB_8888, false) : bitmap;
+    }
+
+    private record Source(String name, Label[] labels) {}
+    private record Label(String id, String region, String target, String[] boxes) {}
+
+    // 只打开测试包的单色页，在中心窗口复核颜色，不写入任何设备截图。
+    private void capture(boolean virtual) throws Exception {
+        var ins = InstrumentationRegistry.getInstrumentation();
+        var automation = ins.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        String start = "am start -W -n " + ins.getContext().getPackageName() + "/" + DisplayTestActivity.class.getName();
+        DisplaySession session = null;
+        Bitmap target = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        target.eraseColor(virtual ? Color.BLUE : Color.RED);
+        try {
+            if (virtual) {
+                DisplayContractTest.connectRequestedChannel();
+                var service = DisplayCapability.displayService();
+                assertNotNull("需要已授权的显示通道", service);
+                session = DisplaySession.create(service, 720, 1600, 320);
+                session.addConsumer(this);
+                var launch = service.runCommandOnDisplay(session.getDisplayId(), start + " --ez blue true");
+                assertTrue(String.valueOf(launch.getOutput()), launch.getResult());
+            } else {
+                shell(automation, start);
+                long deadline = SystemClock.uptimeMillis() + 10000;
+                while (MainApplication.getInstance().getService() == null && SystemClock.uptimeMillis() < deadline)
+                    SystemClock.sleep(100);
+                assertNotNull("未连接无障碍服务", MainApplication.getInstance().getService());
+            }
+            SystemClock.sleep(800);
+            String channel = virtual ? "virtual" : "accessibility";
+            Bitmap previous = null;
+            for (int r = 0; r < 3; r++) {
+                environment(channel + "-" + r);
+                for (int i = -20; i < 100; i++) {
+                    long startNs = SystemClock.elapsedRealtimeNanos();
+                    Bitmap screen;
+                    if (virtual) {
+                        var frame = session.awaitTaskFrame(1000);
+                        assertNotNull(frame);
+                        screen = frame.bitmap();
+                    } else {
+                        screen = MainApplication.getInstance().getService().getScreenShotByAccessibility();
+                    }
+                    long gotNs = SystemClock.elapsedRealtimeNanos();
+                    assertNotNull(screen);
+                    int x = screen.getWidth() / 2, y = screen.getHeight() / 2;
+                    var options = new ImageMatcher.Options(98, 1, null, 0, 0, 0, false, 0, 1,
+                            new Rect(x - 12, y - 12, x + 12, y + 12));
+                    var hit = ImageMatcher.search(screen, target, options, null).first();
+                    long endNs = SystemClock.elapsedRealtimeNanos();
+                    if (i == -20) {
+                        Bitmap patch = crop(screen, options.area());
+                        var raw = java.nio.ByteBuffer.allocate(patch.getByteCount());
+                        patch.copyPixelsToBuffer(raw);
+                        var best = DisplayUtil.nativeMatchTemplate(patch, target, 1, null, false);
+                        write("color", channel, screen.getColorSpace().getName(),
+                                Integer.toHexString(screen.getPixel(x, y)), Arrays.copyOf(raw.array(), 4), best.value);
+                        patch.recycle();
+                    }
+                    assertEquals("测试页不可见", virtual ? Color.BLUE : Color.RED, screen.getPixel(x, y));
+                    if (hit != null) assertEquals(options.area(), hit.area);
+                    // 在同一帧做独立的 sRGB 对照。保留实际卡片路径的漏检，不将对照时间计入原路径。
+                    long controlStart = SystemClock.elapsedRealtimeNanos();
+                    Bitmap rgb = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+                    new Canvas(rgb).drawBitmap(screen, options.area(), new Rect(0, 0, 24, 24), null);
+                    var control = ImageMatcher.search(rgb, target, Mode.standard.options(98, 1), null).first();
+                    long controlNs = SystemClock.elapsedRealtimeNanos() - controlStart;
+                    rgb.recycle();
+                    assertNotNull("同帧 sRGB 对照未命中", control);
+                    if (i >= 0) write("time", screen.getWidth() + "x" + screen.getHeight(), channel, r,
+                            endNs - startNs, new long[]{gotNs - startNs, endNs - gotNs}, screen == previous,
+                            hit != null, controlNs, control.value);
+                    previous = screen;
+                    if (virtual) screen.recycle();
+                }
+            }
+        } finally {
+            target.recycle();
+            if (virtual) {
+                if (session != null) session.release();
+                DisplayContractTest.restoreMode();
+            } else {
+                shell(automation, start + " --ez finishProbe true");
+            }
+        }
+    }
+
+    // 等待测试页启动命令完成。
+    private static void shell(android.app.UiAutomation automation, String cmd) throws IOException {
+        try (var in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(cmd))) {
+            byte[] buf = new byte[512];
+            while (in.read(buf) != -1) { /* 读至命令结束 */ }
+        }
+    }
+
+    // 仅显式指定的测试组会落盘，结束标记用于拒绝残缺报告。
+    @Test public void run() throws Exception {
+        String suite = args.getString("visionSuite");
+        if (suite == null) return;
+        System.loadLibrary("native");
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(new File(app.getCacheDir(), "vision-result.jsonl")))) {
+            output = writer;
+            environment("start");
+            switch (suite) {
+                case "smoke", "bench" -> performance(false);
+                case "full" -> performance(true);
+                case "generated" -> generated();
+                case "virtual", "main" -> capture(suite.equals("virtual"));
+                case "corpus" -> corpus();
+                default -> fail("未知测试组 " + suite);
+            }
+            environment("end");
+        }
+    }
+}

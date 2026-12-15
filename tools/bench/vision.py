@@ -1,0 +1,229 @@
+"""TouchVision 真机基准。示例 python tools/bench/vision.py -s SERIAL generated corpus bench full"""
+import argparse
+import collections
+import csv
+import hashlib
+import json
+import math
+import os
+import shutil
+import statistics
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+from vision_corpus import DIR, build
+
+APP = "top.bogey.touch_tool.debug"
+TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main")
+
+
+def execute(adb, suite):
+    """只操作选定的在线真机；收集完整数据后才覆盖上一份结果。"""
+    def call(*args):
+        return subprocess.check_output([*adb, *args])
+
+    if suite == "corpus":
+        build()
+        tmp = "/data/local/tmp/vision-" + uuid.uuid4().hex + ".zip"
+        path = DIR / "vision-input.zip"
+        call("push", str(path), tmp)
+        try:
+            call("shell", f"cat {tmp} | run-as {APP} sh -c 'cat > cache/vision-input.zip'")
+            digest = call("shell", "run-as", APP, "sha256sum", "cache/vision-input.zip").split()[0]
+            if digest.decode() != hashlib.sha256(path.read_bytes()).hexdigest():
+                raise ValueError("设备端测试集摘要不一致")
+        finally:
+            call("shell", "rm", tmp)
+    command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", suite]
+    if suite == "virtual":
+        command.extend(["-e", "displayShizuku", "true"])
+    command.append(APP + ".test/androidx.test.runner.AndroidJUnitRunner")
+    start = time.monotonic()
+    result = subprocess.check_output(command).decode("utf-8", "replace")
+    if "OK (1 test)" not in result:
+        raise RuntimeError(result)
+    raw = call("exec-out", "run-as", APP, "cat", "cache/vision-result.jsonl")
+    rows = raw.splitlines()
+    if json.loads(rows[0])[:2] != ["env", "start"] or json.loads(rows[-1])[:2] != ["env", "end"]:
+        raise ValueError("缺少起止标记")
+    (DIR / (suite + ".jsonl")).write_bytes(raw)
+    print(suite, len(rows), "rows", round(time.monotonic() - start, 2), "s", flush=True)
+
+
+def quantile(values, pct):
+    """P50 用中位数，其余百分位采用最邻近秩。"""
+    return statistics.median(values) if pct == 50 else sorted(values)[math.ceil(len(values) * pct / 100) - 1]
+
+
+def rect(box):
+    return tuple(box[k] for k in ("left", "top", "right", "bottom"))
+
+
+def iou(a, b):
+    """半开区间上的交并比。"""
+    overlap = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return overlap / ((a[2]-a[0])*(a[3]-a[1]) + (b[2]-b[0])*(b[3]-b[1]) - overlap)
+
+
+def compare(expected, hits):
+    """按分数从高到低一对一匹配，完全重合与 IoU 达标分别计数。"""
+    remaining = expected.copy()
+    tp = exact = 0
+    for area, _, _ in hits:
+        pred = tuple(map(int, area.split()))
+        if not remaining:
+            break
+        best = max(remaining, key=lambda b: iou(pred, b))
+        if iou(pred, best) >= 0.5:
+            remaining.remove(best)
+            tp += 1
+            exact += best == pred
+    return tp, len(hits) - tp, len(remaining), exact
+
+
+def report(suite):
+    """重放原始 JSONL，输出可跨阶段核对的签名、分组准确率与计时表。"""
+    raw = (DIR / (suite + ".jsonl")).read_bytes()
+    env, signatures, failures = [], {}, []
+    counts = collections.defaultdict(collections.Counter)
+    times = collections.defaultdict(list)
+    truth = {}
+    seen = set()
+    colors, rejected = [], []
+    for row in map(json.loads, raw.splitlines()):
+        kind, name, *data = row
+        if kind == "env":
+            env.append(row[1:])
+        elif kind == "time":
+            mode, r, ns, stages, *extra = data
+            times[name, mode].append((r, ns, stages, extra))
+        elif kind == "color":
+            colors.append(row[1:])
+        elif kind == "threshold":
+            rejected.append(row[1:])
+        elif kind == "truth":
+            if name in truth:
+                raise ValueError("重复样本 " + name)
+            truth[name] = [rect(b) for b in data[0]]
+        elif kind in ("prediction", "result"):
+            if kind == "result":
+                mode, actual, hits = data
+                truth[name] = [rect(b) for b in actual]
+            else:
+                mode, hits, _ = data
+            if (name, mode) in seen:
+                raise ValueError("重复预测 " + name)
+            seen.add((name, mode))
+            signatures.setdefault(name, {})[mode] = hits
+    if not env or env[0][0] != "start" or env[-1][0] != "end":
+        raise ValueError("测试未完成 " + suite)
+    if suite == "generated" and len(truth) != 10000:
+        raise ValueError("合成样本缺失")
+    if suite == "corpus":
+        manifest = (DIR / "manifest.json").read_bytes()
+        if set(truth) != {b["id"] for s in json.loads(manifest) for b in s["labels"]}:
+            raise ValueError("素材与清单不符")
+    for name, expected in truth.items():
+        ref = signatures[name]["reference"]
+        if suite in ("generated", "corpus"):
+            required = {"reference", "standard", "balanced", "speed", "fast2", "fast4",
+                        "gray", "edge", "pyramid", "scales"}
+            if not required.issubset(signatures[name]):
+                raise ValueError("缺少识别方式 " + name)
+        for mode, hits in signatures[name].items():
+            tp, fp, fn, exact = compare(expected, hits)
+            diff = hits != ref
+            if fp or fn or exact != tp or diff:
+                failures.append([name, mode, expected, hits, ref])
+            for group in ("all", name.split("/")[0].split("-")[0]):
+                counts[group, mode].update(n=1, tp=tp, fp=fp, fn=fn, exact=exact, different=int(diff),
+                                           equalBoxes=int([b[0] for b in hits] == [b[0] for b in ref]))
+    accuracy = []
+    for (group, mode), c in sorted(counts.items()):
+        tp, fp, fn = c["tp"], c["fp"], c["fn"]
+        accuracy.append(dict(group=group, mode=mode, **c,
+                             precision=tp/(tp+fp) if tp+fp else None, recall=tp/(tp+fn) if tp+fn else None,
+                             f1=2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else None))
+    timing = []
+    for (name, mode), samples in sorted(times.items()):
+        ns = [s[1] for s in samples]
+        rounds = collections.Counter(s[0] for s in samples)
+        if suite != "smoke" and rounds != {r: 1000 if name.startswith("112x88") else 100 for r in range(3)}:
+            raise ValueError((name, mode, rounds))
+        capture = suite in ("main", "virtual")
+        stages = ("capture", "verify") if capture else ("template", "source", "search", "review")
+        row = dict(scene=name, mode=mode, n=len(samples), mean=statistics.mean(ns)/1e6, maximum=max(ns)/1e6,
+                   perSecond=1e9/statistics.mean(ns))
+        for pct in (50, 90, 95, 99):
+            row[f"p{pct}"] = quantile(ns, pct)/1e6
+        if samples[0][2] is not None:
+            for i, stage in enumerate(stages):
+                row[stage] = statistics.median(s[2][i] for s in samples)/1e6
+        if capture:
+            row["sameObject"] = sum(s[3][0] for s in samples)
+            row["hits"] = sum(s[3][1] for s in samples)
+            row["controlHits"] = sum(s[3][3] >= 0.98 for s in samples)
+            row["controlMs"] = statistics.median(s[3][2] for s in samples)/1e6
+        timing.append(row)
+    for suffix, entries in (("accuracy", accuracy), ("timing", timing)):
+        if entries:
+            with (DIR / f"{suite}-{suffix}.csv").open("w", encoding="utf-8", newline="") as out:
+                writer = csv.DictWriter(out, fieldnames=list(dict.fromkeys(k for e in entries for k in e)))
+                writer.writeheader()
+                writer.writerows(entries)
+    summary = dict(samples=len(truth), rawSha256=hashlib.sha256(raw).hexdigest(), env=env, colors=colors,
+                   rejectedAt100=rejected,
+                   accuracy=accuracy, timing=timing)
+    if suite == "corpus":
+        summary["manifestSha256"] = hashlib.sha256(manifest).hexdigest()
+    for mode in sorted({m for _, m in seen}):
+        payload = [(name, truth[name], signatures[name][mode]) for name in sorted(signatures) if mode in signatures[name]]
+        summary.setdefault("digest", {})[mode] = hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+    (DIR / f"{suite}-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (DIR / f"{suite}-cases.json").write_text(json.dumps(failures), encoding="utf-8")
+    print(suite, "samples", len(truth), "timings", len(timing), "diffs", len(failures))
+    if suite in ("generated", "corpus") and summary["digest"]["standard"] != summary["digest"]["reference"]:
+        raise ValueError("标准入口与原图参考不一致，详见差例")
+    return summary
+
+
+def verify(summary, baseline):
+    """对照冻结数据，缺少对照或输入有变动时拒绝给出通过结论。"""
+    if baseline.get("manifestSha256") != summary.get("manifestSha256"):
+        raise ValueError("图库或标注已变动，不能直接比较")
+    if baseline.get("digest") != summary.get("digest"):
+        raise ValueError("结果框、分数、比例或排序有变化，请逐例核查")
+    old = {(row["scene"], row["mode"]): row for row in baseline["timing"]}
+    for row in summary["timing"]:
+        previous = old.pop((row["scene"], row["mode"]))
+        print(row["scene"], row["mode"], *(f"{k} {row[k]/previous[k]-1:+.1%}" for k in ("p50", "p95")))
+        if row.get("hits", 0) < previous.get("hits", 0):
+            raise ValueError("取帧识别命中减少")
+    if old:
+        raise ValueError("缺少测速场景")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suites", choices=SUITES, nargs="+")
+    parser.add_argument("-s", "--serial")
+    parser.add_argument("--report", action="store_true", help="只分析本地原始结果")
+    parser.add_argument("--compare", type=Path, help="包含各组 summary.json 的基准目录")
+    opt = parser.parse_args()
+    DIR.mkdir(parents=True, exist_ok=True)
+    if not opt.report:
+        if not opt.serial or opt.serial.startswith("emulator-"):
+            parser.error("请通过 -s 指定真机序列号")
+        exe = shutil.which("adb") or str(Path(os.environ.get("ANDROID_HOME", r"D:\AndroidDev\sdk")) / "platform-tools/adb.exe")
+        device = [exe, "-s", opt.serial]
+        if subprocess.check_output([*device, "shell", "getprop", "ro.kernel.qemu"]).strip() == b"1":
+            parser.error("模拟器不能用于正式验收")
+    for suite in opt.suites:
+        if not opt.report:
+            execute(device, suite)
+        current = report(suite)
+        if opt.compare:
+            verify(current, json.loads((opt.compare / f"{suite}-summary.json").read_text(encoding="utf-8")))
