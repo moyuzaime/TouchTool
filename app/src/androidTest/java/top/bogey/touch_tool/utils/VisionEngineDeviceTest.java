@@ -143,6 +143,26 @@ public class VisionEngineDeviceTest {
         }
     }
 
+    // 迟到帧不能覆盖新结果，通道独立，缓存重读不得刷新时间戳。
+    @Test public void frameOrdering() {
+        var cache = new top.bogey.touch_tool.service.ScreenFrame.Cache(
+                top.bogey.touch_tool.service.ScreenFrame.Channel.ACCESSIBILITY);
+        var first = Bitmap.createBitmap(13, 17, Bitmap.Config.ARGB_8888);
+        var late = Bitmap.createBitmap(13, 17, Bitmap.Config.ARGB_8888);
+        try (var current = cache.publish(first, 101); var old = cache.publish(late, 99);
+             var fallback = cache.publish(null, 104)) {
+            assertTrue(late.isRecycled());
+            assertSame(first, old.bitmap());
+            assertSame(first, fallback.bitmap());
+            assertEquals(101, fallback.startedAt());
+            assertEquals(current.version(), fallback.version());
+            assertEquals(top.bogey.touch_tool.service.ScreenFrame.Channel.ACCESSIBILITY, old.channel());
+        } finally {
+            cache.clear();
+        }
+        assertTrue(first.isRecycled());
+    }
+
     // 两个读者交错退出、缓存替换及重复关闭均不得提前释放。
     @Test public void frameLifetime() {
         var cache = new top.bogey.touch_tool.service.ScreenFrame.Cache();

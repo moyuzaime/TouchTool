@@ -530,6 +530,7 @@ static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percen
 #ifndef NDEBUG
 #include "vision-ssd-test.h"
 #include "vision-schedule-test.h"
+#include "vision-plane-test.h"
 #include "vision-correlation-test.h"
 #include "vision-integral-test.h"
 #include "vision-bound-test.h"

@@ -338,6 +338,7 @@ public class MainAccessibilityService extends AccessibilityService {
     public void onDestroy() {
         super.onDestroy();
         screenShot.clear();
+        projectionFrame.clear();
         GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
@@ -1467,7 +1468,7 @@ public class MainAccessibilityService extends AccessibilityService {
     // 录屏 ----------------------------------------------------------------------------- start
     private BooleanResultCallback captureCallback;
     private ServiceConnection captureConnection = null;
-    private CaptureService.CaptureBinder captureBinder = null;
+    private volatile CaptureService.CaptureBinder captureBinder = null;
 
     public boolean isCaptureEnabled() {
         if (isEnabled()) {
@@ -1490,7 +1491,7 @@ public class MainAccessibilityService extends AccessibilityService {
         }
     }
 
-    public void stopCapture() {
+    public synchronized void stopCapture() {
         if (captureConnection != null) {
             try {
                 unbindService(captureConnection);
@@ -1500,6 +1501,7 @@ public class MainAccessibilityService extends AccessibilityService {
             }
         }
         captureBinder = null;
+        projectionFrame.clear();
     }
 
     public void bindCapture(boolean result, Intent data) {
@@ -1536,14 +1538,16 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 截图 ----------------------------------------------------------------------------- start
 
-    private final ScreenFrame.Cache screenShot = new ScreenFrame.Cache();
+    private final ScreenFrame.Cache screenShot = new ScreenFrame.Cache(ScreenFrame.Channel.ACCESSIBILITY);
+    private final ScreenFrame.Cache projectionFrame = new ScreenFrame.Cache(ScreenFrame.Channel.PROJECTION);
     // 无障碍截图有系统级最小间隔限制，连续截图会以限频错误失败：按 50ms 间隔重试，总预算 3 秒
     private final static long SCREENSHOT_RETRY_INTERVAL_MS = 50;
     private final static long SCREENSHOT_RETRY_BUDGET_MS = 3000;
 
     // 录屏服务返回独立位图，短暂没有新帧时借用缓存。
     private synchronized ScreenFrame acquireCaptureFrame() {
-        return screenShot.publish(captureBinder == null ? null : captureBinder.getScreenShot());
+        long startedAt = SystemClock.uptimeMillis();
+        return projectionFrame.publish(captureBinder == null ? null : captureBinder.getScreenShot(), startedAt);
     }
 
     // 限频等待期间不持有缓存锁。
@@ -1553,10 +1557,11 @@ public class MainAccessibilityService extends AccessibilityService {
         long deadline = SystemClock.uptimeMillis() + SCREENSHOT_RETRY_BUDGET_MS;
         int retryCount = 0;
         while (true) {
+            long startedAt = SystemClock.uptimeMillis();
             ScreenShotAttempt attempt = takeScreenShotOnce();
             if (attempt.bitmap != null) {
                 if (retryCount > 0) AppLog.d("截图", "无障碍截图限频重试 " + retryCount + " 次后成功");
-                return screenShot.publish(attempt.bitmap);
+                return screenShot.publish(attempt.bitmap, startedAt);
             }
             // 只有限频错误值得重试：无权限、显示无效等错误重试也不会成功
             boolean retryable = attempt.errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && SystemClock.uptimeMillis() < deadline;
@@ -1595,7 +1600,7 @@ public class MainAccessibilityService extends AccessibilityService {
                     return;
                 }
 
-                future.complete(new ScreenShotAttempt(copy, 0));
+                if (!future.complete(new ScreenShotAttempt(copy, 0))) copy.recycle();
             }
 
             @Override
@@ -1616,7 +1621,13 @@ public class MainAccessibilityService extends AccessibilityService {
             // 等待上限略大于重试预算：回调丢失时不能把任务线程永久卡住
             return future.get(SCREENSHOT_RETRY_BUDGET_MS + 1000, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
-            AppLog.e("截图", "无障碍截图等待超时", e);
+            // 退出后迟到的回调由 complete 的返回值判断是否需要直接回收。
+            if (!future.cancel(false)) {
+                ScreenShotAttempt late = future.getNow(null);
+                if (late != null && late.bitmap != null) late.bitmap.recycle();
+            }
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            else AppLog.e("截图", "无障碍截图等待超时", e);
             return new ScreenShotAttempt(null, ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR);
         }
     }

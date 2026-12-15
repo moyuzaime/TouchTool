@@ -38,6 +38,7 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.vision.VisionSequence;
 import top.bogey.touch_tool.vision.VisionBatch;
+import top.bogey.touch_tool.service.VisionPipeline;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayContractTest;
 import top.bogey.touch_tool.service.display.DisplaySession;
@@ -589,6 +590,52 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native boolean readPlane(java.nio.ByteBuffer pixels, int width, int height,
+                                            int stride, Bitmap reference, boolean reverse, long[] ns);
+
+    // 真机上让 Surface 输出带行填充的图案，持有 Image 时直接读 RGBA；释放后不保留地址。
+    private void plane() throws Exception {
+        int w = 721, h = 405;
+        try (var reader = android.media.ImageReader.newInstance(w,h,android.graphics.PixelFormat.RGBA_8888,2);
+             var scene = scene(w,h,32,false,false)) {
+            var surface = reader.getSurface();
+            Canvas canvas = surface.lockCanvas(null);
+            try { canvas.drawBitmap(scene.screen,0,0,null); }
+            finally { surface.unlockCanvasAndPost(canvas); }
+            try (var image = reader.acquireLatestImage()) {
+                assertNotNull(image);
+                var plane = image.getPlanes()[0];
+                int stride = plane.getRowStride();
+                assertEquals(4,plane.getPixelStride());
+                var pixels = plane.getBuffer();
+                byte[] bytes = new byte[w*h*4];
+                Bitmap copy = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+                long[] ns = new long[2];
+                try {
+                    for (int r = 0; r < 3; ++r) {
+                        environment("plane-"+r);
+                        write("plane", r, w, h, stride);
+                        for (int i = -20; i < 100; ++i) {
+                            long start = SystemClock.elapsedRealtimeNanos();
+                            pixels.rewind();
+                            int n = top.bogey.touch_tool.service.capture.RgbaImagePacker.pack(pixels,w,h,4,stride,bytes);
+                            copy.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes));
+                            long pack = SystemClock.elapsedRealtimeNanos()-start;
+                            assertEquals(bytes.length,n);
+                            pixels.rewind();
+                            assertTrue(readPlane(pixels,w,h,stride,copy,(i+r)%2==0,ns));
+                            if (i == -20) assertTrue(scene.screen.sameAs(copy));
+                            if (i >= 0) {
+                                write("time","plane","copy",r,ns[0]+pack,null);
+                                write("time","plane","direct",r,ns[1],null);
+                            }
+                        }
+                    }
+                } finally { copy.recycle(); }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -1051,6 +1098,193 @@ public class VisionBaselineDeviceTest {
     private record Source(String name, Label[] labels) {}
     private record Label(String id, String region, String target, String[] boxes) {}
 
+    // 返回匹配结束时间；独立颜色真值和单次完整搜索均必须通过。
+    private long checkFrame(Bitmap frame, Bitmap target, int color) {
+        int x = frame.getWidth()/2, y = frame.getHeight()/2;
+        var options = VisionEngine.Options.reference(98, 1, new Rect(x-12,y-12,x+12,y+12));
+        var hit = VisionEngine.search(frame,target,options,null).first();
+        long end = SystemClock.elapsedRealtimeNanos();
+        assertEquals(color, frame.getPixel(x,y));
+        assertNotNull(hit);
+        assertEquals(options.area(), hit.area);
+        return end;
+    }
+
+    // 同时启动目标显示器各自的生产者，消费线程依次取主屏和副屏的最新租约。
+    private void measurePipeline(VisionPipeline main, VisionPipeline secondary, int id, boolean projection)
+            throws Exception {
+        Bitmap red = Bitmap.createBitmap(24,24,Bitmap.Config.ARGB_8888);
+        Bitmap blue = Bitmap.createBitmap(24,24,Bitmap.Config.ARGB_8888);
+        red.eraseColor(Color.RED);
+        blue.eraseColor(Color.BLUE);
+        long[] previous = {-1,-1};
+        try {
+            for (int r = 0; r < 3; ++r) {
+                environment("pipeline-"+r);
+                for (int i = -20; i < 100; ++i) {
+                    for (int k = 0; k < (secondary == null ? 1 : 2); ++k) {
+                        var pipe = k == 0 ? main : secondary;
+                        long start = SystemClock.elapsedRealtimeNanos();
+                        try (var frame = pipe.next(5000)) {
+                            long got = SystemClock.elapsedRealtimeNanos();
+                            assertNotNull("取帧超时",frame);
+                            assertEquals(k == 0 ? 0 : id, frame.display());
+                            assertTrue(frame.version() >= previous[k]);
+                            if (k == 0 && !projection) assertTrue("无障碍回退旧帧",frame.version() > previous[k]);
+                            previous[k] = frame.version();
+                            long end = checkFrame(frame.bitmap(), k == 0 ? red : blue, k == 0 ? Color.RED : Color.BLUE);
+                            if (i >= 0) write("time", "pipeline", k == 1 ? "virtual" : projection ?
+                                    "projection" : "accessibility", r, end-start, null,
+                                    frame.captureNs(), got-start, end-got, frame.ageMs(), frame.version(),
+                                    frame.display(), frame.session(), frame.rotation(), pipe.dropped());
+                            if (i == -20) write("pipe", k, r, end-start, frame.captureNs(), frame.ageMs());
+                        }
+                    }
+                }
+            }
+        } finally {
+            red.recycle();
+            blue.recycle();
+        }
+    }
+
+    // 只对已验证为测试页的独立副屏注入点击，随后检查旧颜色消失和方向变更。
+    private void changePage(DisplaySession session, VisionPipeline secondary, android.app.UiAutomation automation)
+            throws Exception {
+        int display = session.getDisplayId();
+        assertTrue(display > 0);
+        long version;
+        try (var before = secondary.next(1000)) {
+            assertNotNull(before);
+            version = before.version();
+            assertEquals(Color.BLUE, before.bitmap().getPixel(360,800));
+        }
+        secondary.beforeInteraction();
+        long start = SystemClock.uptimeMillis();
+        shell(automation, "input -d " + display + " tap 360 800");
+        long deadline = start + 4000;
+        int old = 0;
+        boolean visible = false;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try (var newer = secondary.next(500)) {
+                if (newer == null) continue;
+                assertTrue(newer.version() > version);
+                if (newer.bitmap().getPixel(360,800) != Color.WHITE) { ++old; continue; }
+                visible = true;
+                write("pipe", "tap", SystemClock.uptimeMillis()-start, old, newer.version(), version);
+                break;
+            }
+        }
+        assertTrue("点击后未见白色测试页", visible);
+        secondary.beforeInteraction();
+        assertTrue(session.applyRotationLock(1));
+        deadline = SystemClock.uptimeMillis() + 5000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try (var rotated = secondary.next(500)) {
+                if (rotated == null || rotated.bitmap().getWidth() != 1600) continue;
+                assertEquals(Color.WHITE, rotated.bitmap().getPixel(800,360));
+                write("pipe", "rotate", rotated.rotation(), rotated.bitmap().getWidth(),
+                        rotated.bitmap().getHeight(), rotated.version());
+                return;
+            }
+        }
+        fail("副屏未转到横屏");
+    }
+
+    // 录屏只在用户批准系统弹窗后采集；测试页只保存时序和判断结果，不写出像素。
+    private void pipeline(boolean projection) throws Exception {
+        var ins = InstrumentationRegistry.getInstrumentation();
+        var automation = ins.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        String start = "am start -W -n " + ins.getContext().getPackageName() + "/" + DisplayTestActivity.class.getName();
+        DisplaySession session = null;
+        boolean requested = false;
+        top.bogey.touch_tool.ui.MainActivity foreground = null;
+        shell(automation, start);
+        long deadline = SystemClock.uptimeMillis()+15000;
+        while (MainApplication.getInstance().getService() == null && SystemClock.uptimeMillis() < deadline)
+            SystemClock.sleep(100);
+        var access = MainApplication.getInstance().getService();
+        assertNotNull(access);
+        try {
+            if (projection) {
+                assertFalse(access.isCaptureEnabled());
+                // 让授权请求和纯色测试页同属一个前台任务，支持系统的单应用共享。
+                String name = top.bogey.touch_tool.ui.MainActivity.class.getName();
+                var monitor = ins.addMonitor(name, null, false);
+                shell(automation, "am start -W -n " + ins.getTargetContext().getPackageName() + "/" + name);
+                var activity = (top.bogey.touch_tool.ui.MainActivity) ins.waitForMonitorWithTimeout(monitor, 10000);
+                assertNotNull("未启动前台测试任务", activity);
+                ins.waitForIdleSync();
+                foreground = activity;
+                var done = new java.util.concurrent.CountDownLatch(1);
+                requested = true;
+                ins.runOnMainSync(() -> {
+                    var view = new android.view.View(activity);
+                    view.setBackgroundColor(Color.RED);
+                    activity.addContentView(view,new android.view.ViewGroup.LayoutParams(-1,-1));
+                    activity.launchCapture((code, data) -> {
+                        if (code == android.app.Activity.RESULT_OK) access.bindCapture(true, data);
+                        done.countDown();
+                    });
+                });
+                assertTrue("等待 Android 录屏授权超时", done.await(600, java.util.concurrent.TimeUnit.SECONDS));
+                long binding = SystemClock.uptimeMillis()+5000;
+                while (!access.isCaptureEnabled() && SystemClock.uptimeMillis() < binding) SystemClock.sleep(50);
+                assertTrue("未取得录屏授权",access.isCaptureEnabled());
+            } else {
+                // 无障碍启动也会初始化特权通道，避免两个初始化请求覆盖同一连接回调。
+                SystemClock.sleep(1000);
+                DisplayContractTest.connectRequestedChannel();
+                var service = DisplayCapability.displayService();
+                assertNotNull(service);
+                SystemClock.sleep(500);
+                session = DisplaySession.create(service, 720, 1600, 320);
+                session.addConsumer(this);
+                var launch = service.runCommandOnDisplay(session.getDisplayId(),
+                        start + " --activity-multiple-task --ez blue true --ez touches true");
+                assertTrue(String.valueOf(launch.getOutput()), launch.getResult());
+            }
+            SystemClock.sleep(900);
+            if (projection) {
+                Bitmap target = Bitmap.createBitmap(24,24,Bitmap.Config.ARGB_8888);
+                target.eraseColor(Color.RED);
+                try {
+                    for (int r = 0; r < 3; ++r) {
+                        environment("projection-"+r);
+                        for (int i = -20; i < 100; ++i) {
+                            long begin = SystemClock.elapsedRealtimeNanos();
+                            try (var frame = access.acquireScreenFrame()) {
+                                assertEquals(top.bogey.touch_tool.service.ScreenFrame.Channel.PROJECTION, frame.channel());
+                                long end = checkFrame(frame.bitmap(),target,Color.RED);
+                                if (i >= 0) write("time","serial","projection",r,end-begin,null);
+                            }
+                            SystemClock.sleep(16);
+                        }
+                    }
+                } finally {
+                    target.recycle();
+                }
+            }
+            try (var main = VisionPipeline.main(access, projection, projection ? 16 : 1);
+                 var side = projection ? null : VisionPipeline.virtual(session, 16)) {
+                if (!projection) changePage(session, side, automation);
+                if (!projection) {
+                    var service = DisplayCapability.displayService();
+                    assertTrue(session.applyRotationLock(0));
+                    service.runCommandOnDisplay(session.getDisplayId(),start + " --ez blue true");
+                    SystemClock.sleep(1000);
+                }
+                measurePipeline(main, side, projection ? -1 : session.getDisplayId(), projection);
+            }
+        } finally {
+            if (requested) ins.runOnMainSync(access::stopCapture);
+            if (foreground != null) ins.runOnMainSync(foreground::finish);
+            if (session != null) session.release();
+            if (!projection) DisplayContractTest.restoreMode();
+            shell(automation, start + " --ez finishProbe true");
+        }
+    }
+
     // 只打开测试包的单色页，在中心窗口复核颜色，不写入任何设备截图。
     private void capture(boolean virtual) throws Exception {
         var ins = InstrumentationRegistry.getInstrumentation();
@@ -1162,7 +1396,9 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "plane" -> plane();
                 case "batch" -> batch();
+                case "pipeline", "projection" -> pipeline(suite.equals("projection"));
                 case "sequence" -> sequence();
                 case "threads" -> threads();
                 case "features" -> features();

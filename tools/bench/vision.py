@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "pipeline", "projection", "plane", "correlation")
 
 
 def execute(adb, suite):
@@ -38,7 +38,7 @@ def execute(adb, suite):
         finally:
             call("shell", "rm", tmp)
     command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", suite]
-    if suite in ("virtual", "batch"):
+    if suite in ("virtual", "batch", "pipeline"):
         command.extend(["-e", "displayShizuku", "true"])
     command.append(APP + ".test/androidx.test.runner.AndroidJUnitRunner")
     start = time.monotonic()
@@ -122,7 +122,9 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    plane = []
     batch = []
+    pipes = []
     sequence = []
     threads = []
     featurecases = []
@@ -151,8 +153,12 @@ def report(suite):
             threads.append(row[1:])
         elif kind == "sequence":
             sequence.append(row[1:])
+        elif kind == "pipe":
+            pipes.append(row[1:])
         elif kind == "batch":
             batch.append(row[1:])
+        elif kind == "plane":
+            plane.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -214,6 +220,22 @@ def report(suite):
                     for s in scenes for r in range(3)}
         if set(map(tuple, sequence)) != expected:
             raise ValueError("连续识别命中数或双目标位置优先语义变化")
+    if suite in ("pipeline", "projection"):
+        channels = {"accessibility", "virtual"} if suite == "pipeline" else {"projection"}
+        required = {("pipeline", channel) for channel in channels}
+        if suite == "projection":
+            required.add(("serial", "projection"))
+        if set(times) != required:
+            raise ValueError("截图通道缺失")
+        if len(pipes) != (8 if suite == "pipeline" else 3):
+            raise ValueError("缺少首帧或交互对照")
+        if suite == "pipeline":
+            taps = [p for p in pipes if p[0] == "tap"]
+            rotations = [p for p in pipes if p[0] == "rotate"]
+            if len(taps) != 1 or taps[0][2] != 0 or taps[0][3] <= taps[0][4]:
+                raise ValueError("点击后返回旧帧")
+            if len(rotations) != 1 or rotations[0][1:4] != [1, 1600, 720]:
+                raise ValueError("副屏旋转后方向或尺寸不符")
     if suite == "batch":
         expected = {}
         for count in (1, 5, 10, 20, 50, 100):
@@ -224,6 +246,8 @@ def report(suite):
         if len(batch) != 54 or {(s, r): indices for s, r, indices in batch} != {
                 (s, r): matches for s, matches in expected.items() for r in range(3)}:
             raise ValueError("批量命中索引或顺序有误")
+    if suite == "plane" and (len(times) != 2 or len(plane) != 3):
+        raise ValueError("缺少 plane 对照")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -298,6 +322,17 @@ def report(suite):
             row["hits"] = sum(s[3][1] for s in samples)
             row["controlHits"] = sum(s[3][3] >= 0.98 for s in samples)
             row["controlMs"] = statistics.median(s[3][2] for s in samples)/1e6
+        if name == "serial" and suite == "projection":
+            row.update(hits=len(samples))
+        if name == "pipeline":
+            for i, metric in enumerate(("capture", "wait", "search", "age")):
+                values = [s[3][i] / (1e6 if i < 3 else 1) for s in samples]
+                for pct in (50, 95, 99):
+                    row[metric+str(pct)] = quantile(values, pct)
+            row.update(versions=len({s[3][4] for s in samples}), dropped=samples[-1][3][8],
+                       display=samples[-1][3][5], session=samples[-1][3][6], hits=len(samples))
+            if len({tuple(s[3][5:8]) for s in samples}) != 1:
+                raise ValueError("截图期间来源或方向变化")
         timing.append(row)
     for suffix, entries in (("accuracy", accuracy), ("timing", timing)):
         if entries:
@@ -336,8 +371,12 @@ def report(suite):
         summary["threads"] = threads
     if sequence:
         summary["sequence"] = sequence
+    if pipes:
+        summary["pipeline"] = pipes
     if batch:
         summary["batch"] = batch
+    if plane:
+        summary["plane"] = plane
     if correlation:
         summary["correlation"] = correlation
     if pruning:
