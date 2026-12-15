@@ -194,6 +194,30 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native boolean measureIntegral(Bitmap image, Bitmap target, int order, boolean verify, long[] result);
+
+    // 验证窗口统计和点积逐项相等，分开记录构建、已建表查询和完整成本。
+    private void integral() throws Exception {
+        for (int[] size : new int[][]{{127, 83, 17}, {151, 105, 48}, {1440, 3200, 32}}) {
+            try (var sample = scene(size[0], size[1], size[2], false, false)) {
+                String name = sample.id;
+                long[] ns = new long[8];
+                for (int r = 0; r < 3; r++) {
+                    environment(name + "-" + r);
+                    for (int i = -20; i < 100; i++) {
+                        assertTrue(name, measureIntegral(sample.screen, sample.target, r+i+20, i == -20, ns));
+                        if (i == -20) write("integral", name, r, Arrays.copyOfRange(ns, 3, 8));
+                        if (i < 0) continue;
+                        write("time", name, "direct", r, ns[0], null);
+                        write("time", name, "total", r, ns[1], null);
+                        write("time", name, "query", r, ns[2], null);
+                        write("time", name, "build", r, ns[1]-ns[2], null);
+                    }
+                }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -717,6 +741,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "integral" -> integral();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();

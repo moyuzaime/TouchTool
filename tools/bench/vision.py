@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "correlation")
 
 
 def execute(adb, suite):
@@ -95,6 +95,7 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    integral = []
     for row in map(json.loads, raw.splitlines()):
         kind, name, *data = row
         if kind == "env":
@@ -102,6 +103,8 @@ def report(suite):
         elif kind == "time":
             mode, r, ns, stages, *extra = data
             times[name, mode].append((r, ns, stages, extra))
+        elif kind == "integral":
+            integral.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -130,6 +133,8 @@ def report(suite):
             signatures.setdefault(name, {})[mode] = hits
     if not env or env[0][0] != "start" or env[-1][0] != "end":
         raise ValueError("测试未完成 " + suite)
+    if suite == "integral" and (len(times) != 12 or len(integral) != 9):
+        raise ValueError("缺少 integral 对照")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -214,6 +219,8 @@ def report(suite):
     summary = dict(samples=len(truth), rawSha256=hashlib.sha256(raw).hexdigest(), env=env, colors=colors,
                    rejectedAt100=rejected,
                    accuracy=accuracy, timing=timing)
+    if integral:
+        summary["integral"] = integral
     if correlation:
         summary["correlation"] = correlation
     if pruning:
