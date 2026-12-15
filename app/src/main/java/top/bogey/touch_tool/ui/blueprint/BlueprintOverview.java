@@ -382,7 +382,34 @@ final class BlueprintOverview {
     }
 
     // 总览可展示常用参数，滑动中的预览只画标题、图标和针脚。
-    void drawCard(Canvas canvas, Card card, boolean preview) {
+    void drawPreview(Canvas canvas, Card card) {
+        if (Build.VERSION.SDK_INT < 29 || !canvas.isHardwareAccelerated()) {
+            drawCard(canvas, card, true);
+            return;
+        }
+        // 临时卡面随预览缓存一起失效。只录卡面，连线仍逐帧追踪已经挂载的真实针脚。
+        RenderNode node = card.previewNode;
+        if (node == null) {
+            node = new RenderNode("Blueprint card preview");
+            node.setClipToBounds(false);
+            RectF area = card.area;
+            node.setPosition((int) Math.floor(area.left), (int) Math.floor(area.top),
+                    (int) Math.ceil(area.right), (int) Math.ceil(area.bottom));
+            card.previewNode = node;
+        }
+        if (!node.hasDisplayList()) {
+            Canvas recording = node.beginRecording();
+            try {
+                recording.translate(-node.getLeft(), -node.getTop());
+                drawCard(recording, card, true);
+            } finally {
+                node.endRecording();
+            }
+        }
+        canvas.drawRenderNode(node);
+    }
+
+    private void drawCard(Canvas canvas, Card card, boolean preview) {
         RectF area = card.area;
         Action action = card.action;
         canvas.save();
@@ -526,6 +553,7 @@ final class BlueprintOverview {
         final Action action;
         final RectF area = new RectF();
         final Map<String, Slot> slots = new LinkedHashMap<>();
+        RenderNode previewNode;
         Geometry layout;
         float rowStart;
 

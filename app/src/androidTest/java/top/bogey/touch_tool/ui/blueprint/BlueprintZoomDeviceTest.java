@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.blueprint;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -344,6 +345,45 @@ public class BlueprintZoomDeviceTest {
         sendTouch(layout, down, duration + 5, end, y, x + dx);
     }
 
+    // 连续打开不同任务时，预建布局不能带入前一张画布的卡片或监听。
+    @Test
+    public void reopenBindsFreshCanvas() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        TaskSaver saver = TaskSaver.getInstance();
+        Task first = new Task();
+        Task second = new Task();
+        DelayAction oldAction = new DelayAction();
+        DelayAction newAction = new DelayAction();
+        first.addAction(oldAction);
+        second.addAction(newAction);
+        saver.saveTask(first);
+        saver.saveTask(second);
+        AtomicReference<CardLayoutView> previous = new AtomicReference<>();
+        try {
+            openTask(instrumentation, first);
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                if (layout == null || layout.getTask() != first || layout.getActionCard(oldAction) == null) return false;
+                previous.set(layout);
+                return true;
+            });
+            instrumentation.runOnMainSync(() -> MainActivity.navController().popBackStack());
+            await(instrumentation, activity -> activity.findViewById(R.id.cardLayout) == null);
+            instrumentation.runOnMainSync(() -> MainActivity.openBlueprint(second.getId()));
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                if (layout == null || layout.getTask() != second || !layout.isLoaded()) return false;
+                assertNotSame(previous.get(), layout);
+                assertNull(layout.getActionCard(oldAction));
+                ActionCard card = layout.getActionCard(newAction);
+                return card != null && card.isWidgetsEnsured();
+            });
+        } finally {
+            closeTask(instrumentation, saver, second);
+            closeTask(instrumentation, saver, first);
+        }
+    }
+
     // 千卡蓝图在加载途中平移一整屏，检查旧窗口回收、低倍率不建控件以及放大后补齐。
     @Test
     public void densePanReplacesPendingWindow() throws Exception {
@@ -377,12 +417,23 @@ public class BlueprintZoomDeviceTest {
         TaskSaver saver = TaskSaver.getInstance();
         saver.saveTask(task);
         try {
-            openTask(instrumentation, task);
-            instrumentation.runOnMainSync(() -> {
+            openTask(instrumentation, task, () -> {
                 MainActivity activity = MainApplication.getInstance().getActivity();
                 observed.set(activity.getWindow());
                 observed.get().addOnFrameMetricsAvailableListener(listener, new android.os.Handler(activity.getMainLooper()));
                 phases[0] = System.nanoTime();
+                View decor = observed.get().getDecorView();
+                decor.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                        if (layout != null && layout.getTask() == task) {
+                            decor.getViewTreeObserver().removeOnPreDrawListener(this);
+                            android.util.Log.d("BlueprintPerf", "first pre-draw ms=" + (System.nanoTime() - phases[0]) / 1e6);
+                        }
+                        return true;
+                    }
+                });
             });
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
@@ -470,11 +521,13 @@ public class BlueprintZoomDeviceTest {
         List<Long> total = new ArrayList<>();
         List<Long> main = new ArrayList<>();
         int missed = 0;
+        long first = Long.MAX_VALUE;
         for (FrameMetrics frame : frames) {
             if (android.os.Build.VERSION.SDK_INT < 26) return;
             long timestamp = frame.getMetric(FrameMetrics.VSYNC_TIMESTAMP);
             if (timestamp < start || timestamp >= end) continue;
             long duration = frame.getMetric(FrameMetrics.TOTAL_DURATION);
+            first = Math.min(first, timestamp - start);
             total.add(duration);
             long ui = frame.getMetric(FrameMetrics.INPUT_HANDLING_DURATION)
                     + frame.getMetric(FrameMetrics.ANIMATION_DURATION)
@@ -485,7 +538,8 @@ public class BlueprintZoomDeviceTest {
                 missed++;
                 android.util.Log.d("BlueprintPerf", "late " + label + " at=" + (timestamp - start) / 1e6
                         + " wait=" + frame.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION) / 1e6
-                        + " ui=" + ui / 1e6 + " total=" + duration / 1e6);
+                        + " ui=" + ui / 1e6 + " layout=" + frame.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION) / 1e6
+                        + " draw=" + frame.getMetric(FrameMetrics.DRAW_DURATION) / 1e6 + " total=" + duration / 1e6);
             }
         }
         if (total.isEmpty()) return;
@@ -493,6 +547,7 @@ public class BlueprintZoomDeviceTest {
         total.sort(Long::compare);
         int last = total.size() - 1;
         android.util.Log.d("BlueprintPerf", label + " n=" + total.size() + " missed=" + missed
+                + " firstVsync=" + first / 1e6
                 + " main95=" + main.get(last * 95 / 100) / 1e6 + " mainMax=" + main.get(last) / 1e6
                 + " total95=" + total.get(last * 95 / 100) / 1e6 + " totalMax=" + total.get(last) / 1e6
                 + " ms");
@@ -703,6 +758,11 @@ public class BlueprintZoomDeviceTest {
     }
 
     private static void openTask(Instrumentation instrumentation, Task task) throws Exception {
+        openTask(instrumentation, task, null);
+    }
+
+    // 在同一条主线程消息中先启用采样再导航，避免漏掉构造布局和 Fragment 切换。
+    private static void openTask(Instrumentation instrumentation, Task task, Runnable beforeOpen) throws Exception {
         UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
         String pkg = instrumentation.getTargetContext().getPackageName();
         try (InputStream output = new ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(
@@ -710,7 +770,10 @@ public class BlueprintZoomDeviceTest {
             output.readAllBytes();
         }
         await(instrumentation, activity -> activity != null && MainActivity.navController() != null);
-        instrumentation.runOnMainSync(() -> MainActivity.openBlueprint(task.getId()));
+        instrumentation.runOnMainSync(() -> {
+            if (beforeOpen != null) beforeOpen.run();
+            MainActivity.openBlueprint(task.getId());
+        });
     }
 
     private static void closeTask(Instrumentation instrumentation, TaskSaver saver, Task task) {

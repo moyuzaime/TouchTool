@@ -35,6 +35,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.ActivityMainBinding;
 import top.bogey.touch_tool.service.A11yServiceController;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLayoutCache;
 import top.bogey.touch_tool.ui.blueprint.BlueprintView;
 import top.bogey.touch_tool.ui.blueprint.selecter.gamepad.GamepadConfigDialog;
 import top.bogey.touch_tool.ui.setting.SettingView;
@@ -69,6 +70,12 @@ public class MainActivity extends FloatViewActivity {
     private boolean navListenerBound = false;
     private final Runnable warmUpRunnable = this::warmUpSettingTab;
     private boolean warmUpDeferred;
+    private final BlueprintLayoutCache blueprintLayout = new BlueprintLayoutCache();
+
+    // 蓝图页面只取本 Activity 准备的空布局。
+    public BlueprintLayoutCache getBlueprintLayout() {
+        return blueprintLayout;
+    }
 
     // 当前可见的页面：二级页优先，没有二级页时是当前选中的 Tab 页
     public static Fragment getCurrentFragment() {
@@ -114,6 +121,7 @@ public class MainActivity extends FloatViewActivity {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         GamepadConfigDialog.notifyConfigurationChanged();
+        if (binding != null && binding.tabBox.getVisibility() == View.VISIBLE) blueprintLayout.prepare(this);
     }
 
     @Override
@@ -126,6 +134,7 @@ public class MainActivity extends FloatViewActivity {
         setContentView(binding.getRoot());
 
         SettingSaver.getInstance().init(this);
+        blueprintLayout.prepare(this);
 
         restoreTabs(savedInstanceState);
         setupNavigation();
@@ -423,6 +432,7 @@ public class MainActivity extends FloatViewActivity {
         // 二级页覆盖期间不测量底下的任务列表，返回时按最新数据布局。
         binding.tabBox.setVisibility(home ? View.VISIBLE : View.GONE);
         if (home) {
+            blueprintLayout.prepare(this);
             if (warmUpDeferred) {
                 warmUpDeferred = false;
                 binding.getRoot().removeCallbacks(warmUpRunnable);

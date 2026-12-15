@@ -149,6 +149,7 @@ tasks.withType<PackageAndroidArtifact>().configureEach {
 dependencies {
 
     implementation(libs.appcompat)
+    implementation(libs.asynclayoutinflater)
     implementation(libs.material)
 
     implementation(libs.nav.fragment)

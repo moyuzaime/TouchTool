@@ -345,6 +345,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         @Override public float scaleGridSize() { return getScaleGridSize(); }
         @Override public boolean isViewLaidOut() { return getWidth() > 0 && getHeight() > 0; }
         @Override public boolean isDetached() { return detached; }
+        @Override public long frameIntervalNs() { return frameIntervalNs; }
         @Override public boolean fillAfterReady() { return !virtualize; }
         @Override public boolean isCardWorkPaused() { return isPanCardWorkPaused(); }
         @Override public boolean canMaterialize(String actionId) {
@@ -446,19 +447,19 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     scheduleMaterializeFlush();
                 }
             }
-        });
+        }, longTouchHandler);
         // 单手快速缩放：框架的 quick scale（双击后按住上下拖）已能完成，
         // 不再另写一套 GestureDetector——它与 ScaleGestureDetector 抢事件反而容易互相打断
         detector.setQuickScaleEnabled(true);
-
-        TaskSaver.getInstance().addListener(this);
-        VariableSaver.getInstance().addListener(this);
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         detached = false;
+        // 后台准备的空画布尚未进入页面，只有挂到窗口的实例才能接收任务和变量事件。
+        TaskSaver.getInstance().addListener(this);
+        VariableSaver.getInstance().addListener(this);
         LIVE_VIEWS.put(this, Boolean.TRUE);
         // 为测量、绘制和触摸分发保留预算，高刷设备按实际刷新率缩短时间片。
         if (getDisplay() != null) {
@@ -1506,7 +1507,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 }
             }
         }
-        for (BlueprintOverview.Card card : visiblePreviews) overview.drawCard(canvas, card, true);
+        for (BlueprintOverview.Card card : visiblePreviews) overview.drawPreview(canvas, card);
         visiblePreviews.clear();
         canvas.restore();
     }

@@ -775,7 +775,10 @@ public class BlueprintView extends Fragment {
         TaskExecutionRegistry.addObserver(runObserver);
         updateRunButton();
         setHideActivityBackground(false);
-        binding.getRoot().post(() -> binding.cardLayout.initCacheBoxArea(binding.baseToolBar, binding.cachedPinBox));
+        ViewBlueprintBinding current = binding;
+        current.getRoot().post(() -> {
+            if (binding == current) current.cardLayout.initCacheBoxArea(current.baseToolBar, current.cachedPinBox);
+        });
     }
 
     @Nullable
@@ -798,10 +801,10 @@ public class BlueprintView extends Fragment {
                     | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         }
 
-        binding = ViewBlueprintBinding.inflate(inflater, container, false);
+        binding = requireActivity() instanceof MainActivity activity
+                ? activity.getBlueprintLayout().take(activity) : null;
+        if (binding == null) binding = ViewBlueprintBinding.inflate(inflater, container, false);
         searching = false;
-
-        updateTopBarMargin();
 
         // 撤销/重做：会话级双栈，按钮状态随历史变化
         undoManager = new BlueprintUndoManager();

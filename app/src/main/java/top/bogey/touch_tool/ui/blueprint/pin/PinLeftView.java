@@ -2,15 +2,16 @@ package top.bogey.touch_tool.ui.blueprint.pin;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.databinding.PinLeftBinding;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLayoutCache;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.IDynamicPinCard;
 import android.view.View;
@@ -24,7 +25,7 @@ public class PinLeftView extends PinView {
 
     public PinLeftView(@NonNull Context context, ActionCard card, Pin pin) {
         super(context, card, pin, false);
-        binding = PinLeftBinding.inflate(LayoutInflater.from(context), this, true);
+        binding = PinLeftBinding.bind(BlueprintLayoutCache.attachPart(this, R.layout.pin_left));
         init();
     }
 

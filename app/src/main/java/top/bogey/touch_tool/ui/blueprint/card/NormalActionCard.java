@@ -4,18 +4,19 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.PointF;
 import android.graphics.RectF;
-import android.view.LayoutInflater;
 
 import com.google.android.material.button.MaterialButton;
 
 import java.util.Arrays;
 import java.util.List;
 
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.CardNormalBinding;
+import top.bogey.touch_tool.ui.blueprint.BlueprintLayoutCache;
 import top.bogey.touch_tool.ui.blueprint.pin.PinBottomView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinLeftView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinRightView;
@@ -34,7 +35,7 @@ public class NormalActionCard extends ActionCard {
 
     @Override
     public void init() {
-        binding = CardNormalBinding.inflate(LayoutInflater.from(getContext()), this, true);
+        binding = CardNormalBinding.bind(BlueprintLayoutCache.attachPart(this, R.layout.card_normal));
 
         initCardInfo(binding.icon, binding.title, binding.des);
         initEditDesc(binding.editButton, binding.des);

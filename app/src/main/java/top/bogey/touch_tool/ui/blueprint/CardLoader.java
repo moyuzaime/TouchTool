@@ -42,6 +42,7 @@ public final class CardLoader {
         float scaleGridSize();                       // getScaleGridSize()：每格像素
         boolean isViewLaidOut();                     // getWidth/getHeight > 0
         boolean isDetached();                        // onDetachedFromWindow 置位
+        long frameIntervalNs();
         boolean fillAfterReady();
         boolean isCardWorkPaused();
         boolean canMaterialize(String actionId);     // 动作还在任务里且尚未物化（窗口刷新可能已经建过）
@@ -56,6 +57,7 @@ public final class CardLoader {
     private int next = 0;
     private final List<Runnable> readyQueue = new ArrayList<>();
     private boolean waitLayout = false;              // 首帧/尺寸未就绪，等 onLayout
+    private boolean deferredFirstCard;
     private boolean scheduled = false;
     private boolean ready = false;                    // 首批已出，whenLoaded 已放行
     private boolean filling = false;                  // 后台还在往 limit 填
@@ -108,6 +110,7 @@ public final class CardLoader {
     /** 切换任务 / 退出页面：作废在途批次 */
     public void cancel() {
         token++;
+        deferredFirstCard = false;
         scheduled = false;
         waitLayout = false;
         ready = false;
@@ -168,19 +171,25 @@ public final class CardLoader {
         if (scheduled || state == SceneState.EMPTY || host.isCardWorkPaused()) return;
         final int t = token;
         scheduled = true;
-        // 大图先提交预览帧，再建首卡，避免把导航动画、首卡构造和测量挤到同一帧。
+        // 大图先提交预览帧，帧尾再创建首卡。小任务没有预览，优先显示第一张卡。
         Choreographer.getInstance().postFrameCallback(frameTimeNanos -> {
             if (t != token) return;
-            if (host.fillAfterReady()) runScheduledBatch(t);
-            else main.post(() -> runScheduledBatch(t));
+            if (ready || host.fillAfterReady()) runScheduledBatch(t, frameTimeNanos);
+            else main.post(() -> runScheduledBatch(t, frameTimeNanos));
         });
     }
 
-    // 帧尾执行前再次核对任务和相机状态，防止切图后挂回旧卡片。
-    private void runScheduledBatch(int t) {
+    // 本帧已经用掉一半时让出一次，连续繁忙也不会一直阻塞首卡和定位回调。
+    private void runScheduledBatch(int t, long frameTimeNanos) {
         if (t != token) return;
         scheduled = false;
         if (host.isDetached() || host.isCardWorkPaused()) return;
+        if (!ready && !host.fillAfterReady() && !deferredFirstCard
+                && System.nanoTime() - frameTimeNanos > host.frameIntervalNs() / 2) {
+            deferredFirstCard = true;
+            scheduleNext();
+            return;
+        }
         buildBatch();
     }
 
@@ -190,7 +199,7 @@ public final class CardLoader {
         List<ActionCard> batch = new ArrayList<>();
         long start = System.nanoTime();
         boolean fillAfterReady = host.fillAfterReady();
-        while (next < order.size() && (fillAfterReady || batch.isEmpty())
+        while (next < order.size() && ((ready && fillAfterReady) || batch.isEmpty())
                 && (System.nanoTime() - start) < FRAME_BUDGET_NS) {
             Action action = order.get(next++);
             if (action == null) continue;
