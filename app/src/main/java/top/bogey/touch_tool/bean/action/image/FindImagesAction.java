@@ -1,6 +1,5 @@
 package top.bogey.touch_tool.bean.action.image;
 
-import android.graphics.Bitmap;
 import android.os.Build;
 
 import com.google.gson.JsonObject;
@@ -19,6 +18,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.MatchResult;
 
@@ -54,10 +54,13 @@ public class FindImagesAction extends FindExecuteAction implements ImageMatchPin
 
     @Override
     public boolean find(TaskRunnable runnable) {
-        Bitmap bitmap = sourcePin.isLinked() ? this.<PinImage>getPinValue(runnable, sourcePin).getImage()
-                : runnable.tryGetScreenShot();
-        PinImage template = getPinValue(runnable, templatePin);
-        List<MatchResult> rectList = options.run(runnable, bitmap, template.getImage()).hits();
+        List<MatchResult> rectList;
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            PinImage template = getPinValue(runnable, templatePin);
+            rectList = options.run(runnable, frame.bitmap(), template.getImage()).hits();
+        }
         if (!rectList.isEmpty()) {
             rectList.forEach(result -> {
                 areasPin.getValue(PinList.class).add(new PinArea(result.area));

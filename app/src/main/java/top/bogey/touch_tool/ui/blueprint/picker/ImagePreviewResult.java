@@ -16,7 +16,7 @@ import top.bogey.touch_tool.utils.MatchResult;
 
 // 预览仅保留缩略图和屏幕坐标，不把整张截图带回主线程。
 record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail) {
-    // 区域模式只复制交集，避免先复制全屏再由匹配器裁剪一次。
+    // 预览持有截图租约，使用与卡片相同的色域转换和原始区域坐标。
     static ImagePreviewResult search(Bitmap screen, Bitmap target, VisionEngine.Options params,
                                      Rect area, float density) {
         if (screen == null || screen.isRecycled()) return failure(R.string.vision_preview_capture_error);
@@ -24,26 +24,13 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail) {
         if (area != null && !area.isEmpty() && !bounds.intersect(area)) {
             return failure(R.string.vision_invalid_area);
         }
-        Bitmap frame = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888);
-        try {
-            // 服务复用截图缓存，复制期间若被回收则放弃本次测试。
-            try {
-                new Canvas(frame).drawBitmap(screen, bounds, new Rect(0, 0, frame.getWidth(), frame.getHeight()), null);
-            } catch (RuntimeException e) {
-                if (screen.isRecycled()) return failure(R.string.vision_preview_capture_error);
-                throw e;
-            }
-            VisionEngine.Options local = new VisionEngine.Options(params.similarity(), params.downsample(),
-                    params.scales(), params.levels(), params.algorithm(), params.sensitivity(),
-                    params.review(), params.smart(), params.limit(), null);
-            VisionEngine.Outcome result = VisionEngine.search(frame, target, local, null);
-            MatchResult best = result.first();
-            Bitmap preview = best == null ? null : thumbnail(frame, best.area, density);
-            for (MatchResult hit : result.hits()) hit.area.offset(bounds.left, bounds.top);
-            return new ImagePreviewResult(result, preview);
-        } finally {
-            frame.recycle();
-        }
+        VisionEngine.Options local = new VisionEngine.Options(params.similarity(), params.downsample(),
+                params.scales(), params.levels(), params.algorithm(), params.sensitivity(),
+                params.review(), params.smart(), params.limit(), bounds);
+        VisionEngine.Outcome result = VisionEngine.search(screen, target, local, null);
+        MatchResult best = result.first();
+        Bitmap preview = best == null ? null : thumbnail(screen, bounds, best.area, density);
+        return new ImagePreviewResult(result, preview);
     }
 
     // 截图和区域错误尚未进入识别阶段，不计耗时。
@@ -53,11 +40,11 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail) {
     }
 
     // 直接缩绘到预览尺寸，红框按缩略图像素描边，贴边命中也能看清。
-    private static Bitmap thumbnail(Bitmap frame, Rect hit, float density) {
+    private static Bitmap thumbnail(Bitmap frame, Rect bounds, Rect hit, float density) {
         int padding = Math.round(16 * density);
         Rect crop = new Rect(hit);
         crop.inset(-padding, -padding);
-        if (!crop.intersect(0, 0, frame.getWidth(), frame.getHeight())) return null;
+        if (!crop.intersect(bounds)) return null;
         float scale = Math.min(1f, Math.min(112 * density / crop.width(), 76 * density / crop.height()));
         int width = Math.max(1, Math.round(crop.width() * scale));
         int height = Math.max(1, Math.round(crop.height() * scale));

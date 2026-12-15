@@ -1,6 +1,5 @@
 package top.bogey.touch_tool.bean.action.image;
 
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Build;
 
@@ -21,6 +20,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
 import top.bogey.touch_tool.utils.MatchResult;
@@ -59,16 +59,19 @@ public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Ow
     public void execute(TaskRunnable runnable, Pin pin) {
         // 虚拟屏模式下截图取画面帧、点击下发到副屏
         int displayId = runnable.requireDisplay();
-        Bitmap bitmap = runnable.tryGetScreenShot();
+        PinBoolean random;
+        int pressTime;
+        MatchResult match;
+        try (ScreenFrame frame = runnable.acquireVisionFrame()) {
+            PinImage template = getPinValue(runnable, templatePin);
+            random = getPinValue(runnable, randomPin);
+            PinValueArea longTime = getPinValue(runnable, longTimePin);
+            int longTimeValue = longTime.getRandomValue();
+            // 长按时长不为 0 时按它按住，否则按常规点击时长
+            pressTime = longTimeValue > 0 ? longTimeValue : 50;
 
-        PinImage template = getPinValue(runnable, templatePin);
-        PinBoolean random = getPinValue(runnable, randomPin);
-        PinValueArea longTime = getPinValue(runnable, longTimePin);
-        int longTimeValue = longTime.getRandomValue();
-        // 长按时长不为 0 时按它按住，否则按常规点击时长
-        int pressTime = longTimeValue > 0 ? longTimeValue : 50;
-
-        MatchResult match = options.run(runnable, bitmap, template.getImage()).first();
+            match = options.run(runnable, frame.bitmap(), template.getImage()).first();
+        }
         Rect rect = match == null ? null : match.area;
         if (rect == null || rect.isEmpty()) {
             executeNext(runnable, elsePin);

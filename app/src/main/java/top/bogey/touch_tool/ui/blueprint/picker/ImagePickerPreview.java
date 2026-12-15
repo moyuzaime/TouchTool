@@ -271,8 +271,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             MainAccessibilityService service = MainApplication.getInstance().getService();
             try {
                 ThreadUtil.getExecutorService().execute(() -> {
-                    try {
-                        Bitmap screen = service == null || !service.isEnabled() ? null : service.tryGetScreenShot();
+                    try (var frame = service == null || !service.isEnabled() ? null : service.acquireScreenFrame()) {
+                        Bitmap screen = frame == null ? null : frame.bitmap();
                         if (!touch) main.post(() -> {
                             if (isCurrent(id)) FloatWindow.show(tag);
                         });

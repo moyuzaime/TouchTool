@@ -52,6 +52,8 @@ public class VisionBaselineDeviceTest {
 
     // 只在 Debug 基准采集底层计时，顺序为模板读取、源图读取、搜索、原图复核。
     private static native void profile(long[] times);
+    private static native boolean compareFrame(Bitmap bitmap, int w, int h, boolean gray,
+                                               boolean reverse, long[] times);
 
     // 固定现有卡片的参数，标准原图使用独立 JNI 入口作对照。
     enum Mode {
@@ -111,7 +113,8 @@ public class VisionBaselineDeviceTest {
                 battery == null ? null : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1),
                 Build.VERSION.SDK_INT >= 29 ? app.getSystemService(PowerManager.class).getCurrentThermalStatus() : -1,
                 Process.getElapsedCpuTime(), Debug.getPss(), Debug.getNativeHeapAllocatedSize(),
-                app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName, SEED);
+                app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName, SEED,
+                Debug.getRuntimeStat("art.gc.gc-count"), Debug.getRuntimeStat("art.gc.gc-time"));
         output.flush();
     }
 
@@ -188,6 +191,69 @@ public class VisionBaselineDeviceTest {
         }
         try (Sample s = scene(320, 224, 144, false, false)) {
             benchmark(s, 100, Mode.reference, Mode.balanced, Mode.speed);
+        }
+    }
+
+    // 小、中区域对比裁剪开销，大帧验证行跨度。两条路径使用相同原图算法、阈值与位置。
+    private void regions() throws Exception {
+        // 交替横竖尺寸，单独测色彩转换；逐像素比对不计入转换耗时。
+        for (int width : new int[]{1440, 3200}) {
+            int height = width == 1440 ? 3200 : 1440;
+            try (var sample = scene(width, height, 32, false, false)) {
+                for (boolean gray : new boolean[]{false, true}) {
+                    String name = width + "x" + height + (gray ? "-gray" : "-bgr");
+                    long[] times = new long[2];
+                    for (int r = 0; r < 3; r++) {
+                        environment(name + "-" + r);
+                        for (int i = -20; i < 100; i++) {
+                            assertTrue(name, compareFrame(sample.screen, width, height, gray,
+                                    ((r + i) & 1) == 0, times));
+                            if (i >= 0) {
+                                write("time", name, "old", r, times[0], null);
+                                write("time", name, "direct", r, times[1], null);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        try (var sample = scene(480, 320, 32, false, false)) {
+            regionPair(sample, 153, 101, 100);
+            regionPair(sample, 339, 227, 100);
+        }
+        try (var sample = scene(1440, 3200, 32, false, false)) {
+            regionPair(sample, 113, 89, 1000);
+        }
+    }
+
+    private void regionPair(Sample sample, int w, int h, int count) throws Exception {
+        int x = (sample.screen.getWidth() - w) / 2, y = (sample.screen.getHeight() - h) / 2;
+        Rect bounds = new Rect(x, y, x + w, y + h);
+        String name = w + "x" + h + "-roi";
+        var options = VisionEngine.Options.reference(90, 1, bounds);
+        var whole = VisionEngine.Options.reference(90, 1, null);
+        String signature = null;
+        for (int r = 0; r < 3; r++) {
+            environment(name + "-" + r);
+            for (int i = -20; i < count; i++) {
+                for (int j = 0; j < 2; j++) {
+                    boolean copy = ((r + i + j) & 1) == 0;
+                    long start = SystemClock.elapsedRealtimeNanos();
+                    Bitmap screen = copy ? crop(sample.screen, bounds) : sample.screen;
+                    MatchResult hit = VisionEngine.search(screen, sample.target, copy ? whole : options, null).first();
+                    if (copy) {
+                        screen.recycle();
+                        if (hit != null) hit.area.offset(x, y);
+                    }
+                    long ns = SystemClock.elapsedRealtimeNanos() - start;
+                    assertNotNull(name, hit);
+                    assertEquals(sample.truth.get(0), hit.area);
+                    String actual = JSON.toJson(hits(List.of(hit)));
+                    if (signature == null) signature = actual;
+                    assertEquals(name, signature, actual);
+                    if (i >= 0) write("time", name, copy ? "crop" : "roi", r, ns, null);
+                }
+            }
         }
     }
 
@@ -327,45 +393,47 @@ public class VisionBaselineDeviceTest {
                 environment(channel + "-" + r);
                 for (int i = -20; i < 100; i++) {
                     long startNs = SystemClock.elapsedRealtimeNanos();
-                    Bitmap screen;
-                    if (virtual) {
-                        var frame = session.awaitTaskFrame(1000);
-                        assertNotNull(frame);
-                        screen = frame.bitmap();
-                    } else {
-                        screen = MainApplication.getInstance().getService().getScreenShotByAccessibility();
+                    try (var lease = virtual ? null : MainApplication.getInstance().getService().acquireAccessibilityFrame()) {
+                        Bitmap screen;
+                        if (virtual) {
+                            var frame = session.awaitTaskFrame(1000);
+                            assertNotNull(frame);
+                            screen = frame.bitmap();
+                        } else {
+                            screen = lease.bitmap();
+                        }
+                        long gotNs = SystemClock.elapsedRealtimeNanos();
+                        assertNotNull(screen);
+                        int x = screen.getWidth() / 2, y = screen.getHeight() / 2;
+                        var options = new VisionEngine.Options(98, 1, null, 0, 0, 0, false, 0, 1,
+                                new Rect(x - 12, y - 12, x + 12, y + 12));
+                        var hit = VisionEngine.search(screen, target, options, null).first();
+                        long endNs = SystemClock.elapsedRealtimeNanos();
+                        if (i == -20) {
+                            Bitmap patch = crop(screen, options.area());
+                            var raw = java.nio.ByteBuffer.allocate(patch.getByteCount());
+                            patch.copyPixelsToBuffer(raw);
+                            var best = DisplayUtil.nativeMatchTemplate(patch, target, 1, null, false);
+                            write("color", channel, screen.getColorSpace().getName(),
+                                    Integer.toHexString(screen.getPixel(x, y)), Arrays.copyOf(raw.array(), 4), best.value);
+                            patch.recycle();
+                        }
+                        assertEquals("测试页不可见", virtual ? Color.BLUE : Color.RED, screen.getPixel(x, y));
+                        if (hit != null) assertEquals(options.area(), hit.area);
+                        // 在同一帧做独立的 sRGB 对照。保留实际卡片路径的漏检，不将对照时间计入原路径。
+                        long controlStart = SystemClock.elapsedRealtimeNanos();
+                        Bitmap rgb = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+                        new Canvas(rgb).drawBitmap(screen, options.area(), new Rect(0, 0, 24, 24), null);
+                        var control = VisionEngine.search(rgb, target, Mode.standard.options(98, 1), null).first();
+                        long controlNs = SystemClock.elapsedRealtimeNanos() - controlStart;
+                        rgb.recycle();
+                        assertNotNull("同帧 sRGB 对照未命中", control);
+                        if (i >= 0) write("time", screen.getWidth() + "x" + screen.getHeight(), channel, r,
+                                endNs - startNs, new long[]{gotNs - startNs, endNs - gotNs}, screen == previous,
+                                hit != null, controlNs, control.value);
+                        previous = screen;
+                        if (virtual) screen.recycle();
                     }
-                    long gotNs = SystemClock.elapsedRealtimeNanos();
-                    assertNotNull(screen);
-                    int x = screen.getWidth() / 2, y = screen.getHeight() / 2;
-                    var options = new VisionEngine.Options(98, 1, null, 0, 0, 0, false, 0, 1,
-                            new Rect(x - 12, y - 12, x + 12, y + 12));
-                    var hit = VisionEngine.search(screen, target, options, null).first();
-                    long endNs = SystemClock.elapsedRealtimeNanos();
-                    if (i == -20) {
-                        Bitmap patch = crop(screen, options.area());
-                        var raw = java.nio.ByteBuffer.allocate(patch.getByteCount());
-                        patch.copyPixelsToBuffer(raw);
-                        var best = DisplayUtil.nativeMatchTemplate(patch, target, 1, null, false);
-                        write("color", channel, screen.getColorSpace().getName(),
-                                Integer.toHexString(screen.getPixel(x, y)), Arrays.copyOf(raw.array(), 4), best.value);
-                        patch.recycle();
-                    }
-                    assertEquals("测试页不可见", virtual ? Color.BLUE : Color.RED, screen.getPixel(x, y));
-                    if (hit != null) assertEquals(options.area(), hit.area);
-                    // 在同一帧做独立的 sRGB 对照。保留实际卡片路径的漏检，不将对照时间计入原路径。
-                    long controlStart = SystemClock.elapsedRealtimeNanos();
-                    Bitmap rgb = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
-                    new Canvas(rgb).drawBitmap(screen, options.area(), new Rect(0, 0, 24, 24), null);
-                    var control = VisionEngine.search(rgb, target, Mode.standard.options(98, 1), null).first();
-                    long controlNs = SystemClock.elapsedRealtimeNanos() - controlStart;
-                    rgb.recycle();
-                    assertNotNull("同帧 sRGB 对照未命中", control);
-                    if (i >= 0) write("time", screen.getWidth() + "x" + screen.getHeight(), channel, r,
-                            endNs - startNs, new long[]{gotNs - startNs, endNs - gotNs}, screen == previous,
-                            hit != null, controlNs, control.value);
-                    previous = screen;
-                    if (virtual) screen.recycle();
                 }
             }
         } finally {
@@ -398,6 +466,7 @@ public class VisionBaselineDeviceTest {
             switch (suite) {
                 case "smoke", "bench" -> performance(false);
                 case "full" -> performance(true);
+                case "regions" -> regions();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();

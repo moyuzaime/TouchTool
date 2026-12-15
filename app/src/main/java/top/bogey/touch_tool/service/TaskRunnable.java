@@ -576,31 +576,45 @@ public class TaskRunnable implements Runnable {
     // 截图与序号同时取得；主屏没有虚拟屏帧元数据。
     public DisplaySession.FrameSnapshot tryGetScreenFrame() {
         int current = requireDisplay();
-        if (current != Display.DEFAULT_DISPLAY) {
-            DisplaySession session = getDisplaySession();
-            if (session == null) return null;
-            Object consumer = new Object();
-            // 截图只在取帧期间持有消费者引用：取完立即释放，挂机时不额外拷贝
-            session.addConsumer(consumer);
-            try {
-                if (isCurrentInterrupt()) return null;
-                DisplaySession.FrameSnapshot frame = session.awaitTaskFrame(1000);
-                if (frame != null && getDisplaySession() != session) {
-                    frame.bitmap().recycle();
-                    return null;
-                }
-                return frame;
-            } finally {
-                session.removeConsumer(consumer);
-            }
-        }
+        if (current != Display.DEFAULT_DISPLAY) return getVirtualFrame();
         MainAccessibilityService service = MainApplication.getInstance().getService();
         Bitmap bitmap = service == null ? null : service.tryGetScreenShot();
-        if (bitmap != null && current != getDisplayId()) {
-            bitmap.recycle();
-            return null;
+        return bitmap == null || current != getDisplayId() ? null : new DisplaySession.FrameSnapshot(bitmap, null);
+    }
+
+    // 识图结束前保护主屏旧帧，虚拟屏独立快照用完即回收。
+    public ScreenFrame acquireVisionFrame() {
+        int current = requireDisplay();
+        if (current != Display.DEFAULT_DISPLAY) {
+            DisplaySession.FrameSnapshot frame = getVirtualFrame();
+            return ScreenFrame.owned(frame == null ? null : frame.bitmap());
         }
-        return bitmap == null ? null : new DisplaySession.FrameSnapshot(bitmap, null);
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null) return ScreenFrame.borrowed(null);
+        ScreenFrame frame = service.acquireScreenFrame();
+        if (current == getDisplayId()) return frame;
+        frame.close();
+        return ScreenFrame.borrowed(null);
+    }
+
+    // 同时获取虚拟屏图片与元数据，切屏后的旧结果不可返回。
+    private DisplaySession.FrameSnapshot getVirtualFrame() {
+        DisplaySession session = getDisplaySession();
+        if (session == null) return null;
+        Object consumer = new Object();
+        // 截图只在取帧期间持有消费者引用：取完立即释放，挂机时不额外拷贝
+        session.addConsumer(consumer);
+        try {
+            if (isCurrentInterrupt()) return null;
+            DisplaySession.FrameSnapshot frame = session.awaitTaskFrame(1000);
+            if (frame != null && getDisplaySession() != session) {
+                frame.bitmap().recycle();
+                return null;
+            }
+            return frame;
+        } finally {
+            session.removeConsumer(consumer);
+        }
     }
 
     // 注入通道记录（B1）：统一聚合到任务，结束写一行

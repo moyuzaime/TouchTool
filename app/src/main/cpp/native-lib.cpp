@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <mutex>
 
 #include "native-lib.h"
 #include "logging.h"
@@ -398,7 +399,49 @@ struct SearchOptions {
     int smart, limit;
     double threshold;
     jobject cancel = nullptr;
+    Rect region{};
 };
+
+// 识图临时颜色缓冲只保留一份空闲内存，借出后由当前调用独占。旧 JNI 对照不使用池。
+namespace {
+std::mutex frameMutex;
+Mat idleColors;
+uint64_t frameEpoch = 0;
+
+struct FrameColors {
+    Mat colors;
+    uint64_t epoch = 0;
+
+    // 锁像素期间只转换指定区域，OpenCV 的子矩阵保留原始行跨度。
+    bool read(JNIEnv *env, jobject bitmap, Rect region, bool gray) {
+        LockedRgba lock(env, bitmap);
+        const Mat &src = lock.view();
+        if (region.empty() || region.x < 0 || region.y < 0 ||
+            region.x > src.cols - region.width || region.y > src.rows - region.height) return false;
+        {
+            lock_guard<mutex> guard(frameMutex);
+            epoch = frameEpoch;
+            if (idleColors.size() == region.size() && idleColors.channels() == (gray ? 1 : 3))
+                colors = std::move(idleColors);
+        }
+        cvtColor(src(region), colors, gray ? COLOR_RGBA2GRAY : COLOR_RGBA2BGR);
+        return true;
+    }
+
+    ~FrameColors() {
+        if (colors.empty() || colors.total() * colors.elemSize() > 16 * 1024 * 1024) return;
+        lock_guard<mutex> guard(frameMutex);
+        if (epoch == frameEpoch) idleColors = std::move(colors);
+    }
+};
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeTrim(JNIEnv *, jclass) {
+    lock_guard<mutex> guard(frameMutex);
+    ++frameEpoch;
+    idleColors.release();
+}
 
 // 单独缩放模板，整体降采样由搜索策略决定。避免无效比例和过大分配。
 static Mat scaledTemplate(const Mat &tmpl, double scale, Size bounds) {
@@ -435,6 +478,29 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
 }
 
 #ifndef NDEBUG
+// 对比整帧转换的实际工作量。像素校验在两个计时段之外执行。
+extern "C" JNIEXPORT jboolean JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_compareFrame(
+        JNIEnv *env, jclass, jobject bitmap, jint width, jint height, jboolean gray,
+        jboolean reverse, jlongArray output) {
+    Mat reference;
+    FrameColors direct;
+    jlong elapsed[2]{};
+    for (int i = 0; i < 2; i++) {
+        int index = reverse ? 1 - i : i;
+        auto start = chrono::steady_clock::now();
+        if (index == 0) {
+            reference = readBitmapColors(env, bitmap);
+            if (gray) cvtColor(reference, reference, COLOR_BGR2GRAY);
+        } else if (!direct.read(env, bitmap, Rect(0, 0, width, height), gray)) {
+            return JNI_FALSE;
+        }
+        elapsed[index] = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now() - start).count();
+    }
+    env->SetLongArrayRegion(output, 0, 2, elapsed);
+    return norm(reference, direct.colors, NORM_INF) == 0;
+}
+
 // 仅设备基准开启当前调用线程的分段计时，正式构建不保留探针。
 struct VisionTimings {
     bool active = false;
@@ -476,7 +542,10 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
     VISION_SPLIT(0);
     if (tmpl.empty()) return false;
-    Mat src = readBitmapColors(env, bitmap);
+    FrameColors frame;
+    bool direct = !opt.region.empty();
+    if (direct && !frame.read(env, bitmap, opt.region, opt.algorithm == 1)) return false;
+    Mat src = direct ? frame.colors : readBitmapColors(env, bitmap);
     VISION_SPLIT(1);
     if (src.empty()) return false;
     vector<double> scales(factors ? env->GetArrayLength(factors) : 0);
@@ -495,9 +564,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         }
     }
     if (opt.algorithm == 1) {
-        Mat gray;
-        cvtColor(src, gray, COLOR_BGR2GRAY);
-        src = gray;
+        if (!direct) cvtColor(src, src, COLOR_BGR2GRAY);
         cvtColor(tmpl, tmpl, COLOR_BGR2GRAY);
     }
     int edgeLow = 0;
@@ -608,9 +675,11 @@ static jobject searchList(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArra
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeSearch(JNIEnv *env, jclass, jobject bitmap, jobject temp,
         jint similarity, jint sample, jdoubleArray scales, jint levels, jint algorithm, jint sensitivity,
-        jboolean review, jint smart, jint limit, jobject cancel) {
+        jboolean review, jint smart, jint limit, jobject cancel, jint x, jint y, jint width, jint height) {
+    if (width <= 0 || height <= 0) return nullptr;
     return searchList(env, bitmap, temp, scales, {sample, clamp(levels, 0, 4), algorithm, sensitivity,
-            review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0, cancel}, true);
+            review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0, cancel,
+            Rect(x, y, width, height)}, true);
 }
 
 // 保留旧 JNI 入口，取图工具和已有调用方也使用相同的尺寸保护和边缘回退。

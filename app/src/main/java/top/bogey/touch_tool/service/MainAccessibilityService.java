@@ -43,7 +43,6 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.MutableLiveData;
 
-import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -338,6 +337,7 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        screenShot.clear();
         GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
@@ -1536,28 +1536,19 @@ public class MainAccessibilityService extends AccessibilityService {
 
     // 截图 ----------------------------------------------------------------------------- start
 
-    private SoftReference<Bitmap> screenShot = new SoftReference<>(null);
+    private final ScreenFrame.Cache screenShot = new ScreenFrame.Cache();
     // 无障碍截图有系统级最小间隔限制，连续截图会以限频错误失败：按 50ms 间隔重试，总预算 3 秒
     private final static long SCREENSHOT_RETRY_INTERVAL_MS = 50;
     private final static long SCREENSHOT_RETRY_BUDGET_MS = 3000;
 
-    public synchronized Bitmap getScreenShotByCapture() {
-        Bitmap cachedBitmap = screenShot.get();
-        if (captureBinder == null) return cachedBitmap;
-
-        Bitmap bitmap = captureBinder.getScreenShot();
-        if (bitmap == null) {
-            return cachedBitmap;
-        } else {
-            if (cachedBitmap != null && !cachedBitmap.isRecycled()) cachedBitmap.recycle();
-            screenShot = new SoftReference<>(bitmap);
-            return bitmap;
-        }
+    // 录屏服务返回独立位图，短暂没有新帧时借用缓存。
+    private synchronized ScreenFrame acquireCaptureFrame() {
+        return screenShot.publish(captureBinder == null ? null : captureBinder.getScreenShot());
     }
 
-    // 不能递归调用，会锁死
-    public Bitmap getScreenShotByAccessibility() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return getScreenShotByCapture();
+    // 限频等待期间不持有缓存锁。
+    public ScreenFrame acquireAccessibilityFrame() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return acquireCaptureFrame();
 
         long deadline = SystemClock.uptimeMillis() + SCREENSHOT_RETRY_BUDGET_MS;
         int retryCount = 0;
@@ -1565,7 +1556,7 @@ public class MainAccessibilityService extends AccessibilityService {
             ScreenShotAttempt attempt = takeScreenShotOnce();
             if (attempt.bitmap != null) {
                 if (retryCount > 0) AppLog.d("截图", "无障碍截图限频重试 " + retryCount + " 次后成功");
-                return attempt.bitmap;
+                return screenShot.publish(attempt.bitmap);
             }
             // 只有限频错误值得重试：无权限、显示无效等错误重试也不会成功
             boolean retryable = attempt.errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && SystemClock.uptimeMillis() < deadline;
@@ -1604,9 +1595,6 @@ public class MainAccessibilityService extends AccessibilityService {
                     return;
                 }
 
-                Bitmap cachedBitmap = screenShot.get();
-                if (cachedBitmap != null && !cachedBitmap.isRecycled()) cachedBitmap.recycle();
-                screenShot = new SoftReference<>(copy);
                 future.complete(new ScreenShotAttempt(copy, 0));
             }
 
@@ -1634,26 +1622,28 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 无障碍截图失败后的兜底：先给缓存的上一帧，没有缓存再退回录屏通道
-    private Bitmap getScreenShotFallback() {
-        Bitmap cached = screenShot.get();
-        if (cached != null && !cached.isRecycled()) return cached;
-        if (isCaptureEnabled()) return getScreenShotByCapture();
-        return null;
+    private ScreenFrame getScreenShotFallback() {
+        ScreenFrame cached = screenShot.acquire();
+        if (cached.bitmap() != null || !isCaptureEnabled()) return cached;
+        cached.close();
+        return acquireCaptureFrame();
     }
 
     private record ScreenShotAttempt(Bitmap bitmap, int errorCode) {
     }
 
+    // 识图调用者在整个读取期间持有租约。
+    public ScreenFrame acquireScreenFrame() {
+        if (isCaptureEnabled()) return acquireCaptureFrame();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return acquireAccessibilityFrame();
+        return ScreenFrame.borrowed(null);
+    }
+
+    // 其他入口沿用缓存有效期，下一次换帧后不再保证位图可用。
     public Bitmap tryGetScreenShot() {
-        if (isCaptureEnabled()) {
-            return getScreenShotByCapture();
+        try (ScreenFrame frame = acquireScreenFrame()) {
+            return frame.bitmap();
         }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return getScreenShotByAccessibility();
-        }
-
-        return null;
     }
 
     // 截图 ----------------------------------------------------------------------------- end

@@ -3,6 +3,9 @@ package top.bogey.touch_tool.utils;
 import static org.junit.Assert.*;
 
 import android.graphics.Rect;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.ColorSpace;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -11,6 +14,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -21,6 +26,71 @@ import top.bogey.touch_tool.vision.VisionEngine;
 public class VisionEngineDeviceTest {
     @BeforeClass public static void load() {
         System.loadLibrary("native");
+    }
+
+    // 两个读者交错退出、缓存替换及重复关闭均不得提前释放。
+    @Test public void frameLifetime() {
+        var cache = new top.bogey.touch_tool.service.ScreenFrame.Cache();
+        Bitmap first = Bitmap.createBitmap(21, 23, Bitmap.Config.ARGB_8888);
+        Bitmap second = Bitmap.createBitmap(22, 24, Bitmap.Config.ARGB_8888);
+        try (var a = cache.publish(first); var b = cache.acquire(); var c = cache.publish(second)) {
+            cache.clear();
+            a.close();
+            a.close();
+            assertFalse(b.bitmap().isRecycled());
+            assertFalse(c.bitmap().isRecycled());
+            b.close();
+            assertTrue(first.isRecycled());
+        }
+        assertTrue(second.isRecycled());
+    }
+
+    // 广色域纯红和 sRGB 纯红应一致；交换模板色域后也必须命中。
+    @Test public void wideGamut() {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 26);
+        Bitmap p3 = Bitmap.createBitmap(63, 45, Bitmap.Config.ARGB_8888, true,
+                ColorSpace.get(ColorSpace.Named.DISPLAY_P3));
+        Bitmap rgb = Bitmap.createBitmap(63, 45, Bitmap.Config.ARGB_8888);
+        try {
+            p3.eraseColor(Color.RED);
+            rgb.eraseColor(Color.RED);
+            var options = VisionEngine.Options.reference(98, 1, null);
+            assertNotNull(VisionEngine.search(p3, rgb, options, null).first());
+            assertNotNull(VisionEngine.search(rgb, p3, options, null).first());
+            p3.eraseColor(Color.TRANSPARENT);
+            assertNull(VisionEngine.search(rgb, p3, options, null).first());
+        } finally {
+            p3.recycle();
+            rgb.recycle();
+        }
+    }
+
+    // 多线程交错读奇数宽度、有行跨距的同一来源，同时触发内存回收。
+    @Test public void concurrentRegions() throws Exception {
+        var workers = Executors.newFixedThreadPool(4);
+        try (var scene = VisionBaselineDeviceTest.scene(321, 241, 32, false, false)) {
+            Future<?>[] jobs = new Future<?>[4];
+            for (int i = 0; i < jobs.length; i++) {
+                int index = i;
+                jobs[i] = workers.submit(() -> {
+                    for (int j = 0; j < 100; j++) {
+                        if (index == 0 && j % 10 == 0) VisionEngine.trim();
+                        int x = index % 2 == 0 ? 117 : 0;
+                        var options = new VisionEngine.Options(98, 1, null, 0, index / 2, 0, false, 0,
+                                1, new Rect(x, 69, x + 91, 164));
+                        var hit = VisionEngine.search(scene.screen(), scene.target(), options, null).first();
+                        if (x == 0) assertNull(hit);
+                        else assertEquals(scene.truth().get(0), hit.area);
+                    }
+                });
+            }
+            for (var job : jobs) job.get();
+            scene.screen().eraseColor(Color.BLACK);
+            assertNull(VisionEngine.search(scene.screen(), scene.target(),
+                    VisionEngine.Options.reference(90, 1, null), null).first());
+        } finally {
+            workers.shutdownNow();
+        }
     }
 
     // 区域取交集、坐标仅偏移一次，外部修改参数不会改变已创建的搜索。
