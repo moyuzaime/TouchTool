@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi")
 
 
 def execute(adb, suite):
@@ -122,6 +122,8 @@ def report(suite):
             signatures.setdefault(name, {})[mode] = hits
     if not env or env[0][0] != "start" or env[-1][0] != "end":
         raise ValueError("测试未完成 " + suite)
+    if suite == "multi" and set(times) != {(s, m) for s in ("dense", "sparse") for m in ("original", "neon")}:
+        raise ValueError("缺少多点找色对照")
     if suite == "paired":
         if set(times) != {(mode + "-" + outcome, variant) for mode in ("edge", "scales", "pyramid")
                           for outcome in ("hit", "miss") for variant in ("original", "cache")}:
@@ -171,7 +173,7 @@ def report(suite):
     for (name, mode), samples in sorted(times.items()):
         ns = [s[1] for s in samples]
         rounds = collections.Counter(s[0] for s in samples)
-        if suite != "smoke" and rounds != {r: 1000 if name.startswith(("112x88", "113x89", "template-")) else 100 for r in range(3)}:
+        if suite != "smoke" and rounds != {r: 1000 if suite == "multi" or name.startswith(("112x88", "113x89", "template-")) else 100 for r in range(3)}:
             raise ValueError((name, mode, rounds))
         capture = suite in ("main", "virtual")
         stages = ("capture", "verify") if capture else ("template", "source", "search", "review")

@@ -10,6 +10,7 @@
 
 #include "native-lib.h"
 #include "vision-template.h"
+#include "vision-neon.h"
 #include "logging.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -845,6 +846,7 @@ static bool withinAverage(const Vec4b &pixel, int color, int tol) {
 }
 
 // 只搜索能容纳整组偏移的起点。首色密度仍在原图上统计，避免改变 4096 分界处的容差语义。
+template<auto makeMask = colorMask>
 static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, const vector<int> &offsets,
                                      int tol, int cap) {
     int left = 0, top = 0, right = 0, bottom = 0;
@@ -860,7 +862,7 @@ static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, 
     Rect valid(-left, -top, src.cols - width + 1, src.rows - height + 1);
 
     Mat first;
-    colorMask(src, colors.front(), tol, first);
+    makeMask(src, colors.front(), tol, first);
     vector<Rect> hits;
     bool dense = colors.size() > 1 && countNonZero(first) > 4096;
 
@@ -872,7 +874,7 @@ static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, 
         for (size_t i = 1; dense && i < colors.size(); ++i) {
             if (!countNonZero(candidates)) break;
             Point shift(offsets[2 * i - 2], offsets[2 * i - 1]);
-            colorMask(src(strip + shift), colors[i], tol, next);
+            makeMask(src(strip + shift), colors[i], tol, next);
             bitwise_and(candidates, next, candidates);
         }
         for (int row = 0; row < candidates.rows; ++row) {
@@ -899,6 +901,35 @@ static vector<Rect> findColorPattern(const Mat &src, const vector<int> &colors, 
     }
     return hits;
 }
+
+#ifndef NDEBUG
+// 使用相同的多点搜索，仅替换生成候选掩码的行内核。
+static void kernelColorMask(const Mat &rgba, int color, int tol, Mat &mask) {
+    mask.create(rgba.size(), CV_8U);
+    for (int y = 0; y < rgba.rows; ++y)
+        vision::colorRow(rgba.ptr<uchar>(y), mask.ptr<uchar>(y), rgba.cols,
+                         color >> 16, color >> 8, color, tol);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_compareMulti(
+        JNIEnv *env, jclass, jobject bitmap, jboolean reverse, jlongArray output) {
+    LockedRgba pixels(env, bitmap);
+    if (pixels.view().empty()) return JNI_FALSE;
+    vector<int> colors{0xffffff, 0xff, 0xff0000}, offsets{4, 6, 32, 27};
+    jlong times[2]{};
+    vector<Rect> hits[2];
+    for (int i = 0; i < 2; ++i) {
+        int k = reverse ? 1 - i : i;
+        auto start = chrono::steady_clock::now();
+        hits[k] = k ? findColorPattern<kernelColorMask>(pixels.view(), colors, offsets, 10, 100)
+                    : findColorPattern(pixels.view(), colors, offsets, 10, 100);
+        times[k] = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now() - start).count();
+    }
+    env->SetLongArrayRegion(output, 0, 2, times);
+    return hits[0] == hits[1] && !hits[0].empty();
+}
+#endif
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_utils_DisplayUtil_nativeFindMultiColors(JNIEnv *env, jclass clazz, jobject bitmap, jintArray colors, jintArray offsets, jint threshold, jint limit) {

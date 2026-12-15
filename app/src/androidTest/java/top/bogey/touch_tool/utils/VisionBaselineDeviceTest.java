@@ -194,6 +194,32 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native boolean compareMulti(Bitmap screen, boolean reverse, long[] times);
+
+    // 多点稀疏、密集和非整宽场景，逐个比较全部有序命中框。
+    private void kernelColors() throws Exception {
+        for (boolean dense : new boolean[]{false, true}) {
+            String name = dense ? "dense" : "sparse";
+            try (var sample = scene(641, 359, 48, false, false)) {
+                if (dense) {
+                    sample.screen.eraseColor(Color.WHITE);
+                    new Canvas(sample.screen).drawBitmap(sample.target, 280, 170, null);
+                }
+                long[] times = new long[2];
+                for (int r = 0; r < 3; r++) {
+                    environment(name + "-" + r);
+                    for (int i = -20; i < 1000; ++i) {
+                        assertTrue(name, compareMulti(sample.screen, ((i + r) & 1) == 0, times));
+                        if (i >= 0) {
+                            write("time", name, "original", r, times[0], null);
+                            write("time", name, "neon", r, times[1], null);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static native void bypassCache(boolean bypass);
 
     // 配对计时不改变搜索策略或帧处理，每次核对完整分数与坐标。
@@ -555,6 +581,7 @@ public class VisionBaselineDeviceTest {
                 case "regions" -> regions();
                 case "templates" -> templates();
                 case "paired" -> pairedCache();
+                case "multi" -> kernelColors();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();
