@@ -218,6 +218,36 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native boolean measureBounds(Bitmap image, Bitmap target, int threshold, int order,
+                                                boolean audit, long[] times);
+
+    // 同一组输入逐级叠加分块上界，先穷举再复算每个被拒绝窗口。
+    private void bounds() throws Exception {
+        String[] modes = {"direct", "grid2", "grid4", "grid8"};
+        for (String kind : List.of("odd", "negative", "duplicate", "soft", "strict", "cross")) {
+            int width = kind.equals("cross") ? 537 : 69;
+            int side = kind.equals("odd") ? 17 : 32;
+            int threshold = kind.equals("strict") ? 100 : kind.equals("soft") ? 60 : 90;
+            try (var sample = scene(width, kind.equals("cross") ? 34 : 53, side, kind.equals("negative"), false)) {
+                if (kind.equals("duplicate") || kind.equals("cross")) {
+                    sample.screen.eraseColor(Color.BLACK);
+                    Canvas canvas = new Canvas(sample.screen);
+                    canvas.drawBitmap(sample.target, width-side, 0, null);
+                    canvas.drawBitmap(sample.target, 0, 1, null);
+                }
+                long[] ns = new long[12];
+                for (int r = 0; r < 3; r++) {
+                    environment(kind + "-" + r);
+                    for (int i = -20; i < 100; ++i) {
+                        assertTrue(kind, measureBounds(sample.screen, sample.target, threshold, i+20+r, i == -20, ns));
+                        if (i == -20) write("bounds", kind, r, Arrays.copyOfRange(ns, 4, 12));
+                        if (i >= 0) for (int k = 0; k < 4; k++) write("time", kind, modes[k], r, ns[k], null);
+                    }
+                }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -741,6 +771,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "bounds" -> bounds();
                 case "integral" -> integral();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
