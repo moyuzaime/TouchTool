@@ -29,7 +29,7 @@ import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.ImageMatchUtil;
-import top.bogey.touch_tool.utils.ImageMatcher;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.MatchResult;
 
 // 四张图片卡组合使用，旧针脚仍由各自卡片按原顺序恢复。
@@ -236,13 +236,13 @@ public final class ImageMatchPins {
             return fields;
         }
 
-        public ImageMatcher.Options resolve() {
+        public VisionEngine.Options resolve() {
             return pins.resolve(null, pins.selected());
         }
     }
 
     // 仅求值当前分支，避免隐藏的旧参数触发连线上的计算卡。
-    public ImageMatcher.Options resolve(TaskRunnable task, Mode choice) {
+    public VisionEngine.Options resolve(TaskRunnable task, Mode choice) {
         int sample = 1, levels = 0, feature = 0, edge = 0, smart = 0;
         boolean verify = false;
         double[] factors = {1};
@@ -281,15 +281,16 @@ public final class ImageMatchPins {
         }
         PinArea value = read(task, region);
         Rect area = value.getRegionOrNull();
-        return new ImageMatcher.Options(Math.max(0, Math.min(100, number(task, similarity))),
+        return new VisionEngine.Options(Math.max(0, Math.min(100, number(task, similarity))),
                 sample, factors, levels, feature, edge, verify, smart,
                 all ? Math.max(1, Math.min(100, number(task, limit))) : 1, area);
     }
 
     // 每次更新诊断输出，避免未命中时残留上次命中的比例。
-    ImageMatcher.Outcome run(TaskRunnable task, Bitmap bitmap, Bitmap target) {
+    VisionEngine.Outcome run(TaskRunnable task, Bitmap bitmap, Bitmap target) {
         boolean local = action.getType() == ActionType.FIND_IMAGE && enabled(task, previous);
-        ImageMatcher.Outcome result = ImageMatcher.search(bitmap, target, resolve(task, selected()), local ? lastHit : null);
+        VisionEngine.Outcome result = VisionEngine.search(new VisionEngine.Request(bitmap, target,
+                resolve(task, selected()), local ? lastHit : null, task == null ? null : task::isCurrentInterrupt));
         MatchResult first = result.first();
         lastHit = local && first != null ? new Rect(first.area) : null;
         elapsed.getValue(PinInteger.class).setValue(result.elapsed());

@@ -11,13 +11,13 @@ import java.util.Collections;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
-import top.bogey.touch_tool.utils.ImageMatcher;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.MatchResult;
 
 // 预览仅保留缩略图和屏幕坐标，不把整张截图带回主线程。
-record ImagePreviewResult(ImageMatcher.Outcome outcome, Bitmap thumbnail) {
+record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail) {
     // 区域模式只复制交集，避免先复制全屏再由匹配器裁剪一次。
-    static ImagePreviewResult search(Bitmap screen, Bitmap target, ImageMatcher.Options params,
+    static ImagePreviewResult search(Bitmap screen, Bitmap target, VisionEngine.Options params,
                                      Rect area, float density) {
         if (screen == null || screen.isRecycled()) return failure(R.string.vision_preview_capture_error);
         Rect bounds = new Rect(0, 0, screen.getWidth(), screen.getHeight());
@@ -33,10 +33,10 @@ record ImagePreviewResult(ImageMatcher.Outcome outcome, Bitmap thumbnail) {
                 if (screen.isRecycled()) return failure(R.string.vision_preview_capture_error);
                 throw e;
             }
-            ImageMatcher.Options local = new ImageMatcher.Options(params.similarity(), params.downsample(),
+            VisionEngine.Options local = new VisionEngine.Options(params.similarity(), params.downsample(),
                     params.scales(), params.levels(), params.algorithm(), params.sensitivity(),
                     params.review(), params.smart(), params.limit(), null);
-            ImageMatcher.Outcome result = ImageMatcher.search(frame, target, local, null);
+            VisionEngine.Outcome result = VisionEngine.search(frame, target, local, null);
             MatchResult best = result.first();
             Bitmap preview = best == null ? null : thumbnail(frame, best.area, density);
             for (MatchResult hit : result.hits()) hit.area.offset(bounds.left, bounds.top);
@@ -48,7 +48,7 @@ record ImagePreviewResult(ImageMatcher.Outcome outcome, Bitmap thumbnail) {
 
     // 截图和区域错误尚未进入识别阶段，不计耗时。
     static ImagePreviewResult failure(int message) {
-        return new ImagePreviewResult(new ImageMatcher.Outcome(Collections.emptyList(), 0,
+        return new ImagePreviewResult(new VisionEngine.Outcome(Collections.emptyList(), 0,
                 MainApplication.getInstance().getString(message)), null);
     }
 

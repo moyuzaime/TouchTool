@@ -49,7 +49,7 @@ import top.bogey.touch_tool.bean.action.image.FindImagesAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.action.image.IsImageExistAction;
 import top.bogey.touch_tool.bean.action.image.TouchImageAction;
-import top.bogey.touch_tool.utils.ImageMatcher;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
@@ -125,7 +125,7 @@ public class ImagePickerPreviewDeviceTest {
                     assertEquals("高级组合", ((TextView) preview.findViewById(R.id.spinner)).getText().toString());
                     Bitmap frame = solid(320, 480, Color.WHITE);
                     new Canvas(frame).drawBitmap(icon(), 64, 64, null);
-                    ImageMatcher.Options params = options(action).resolve(null, options(action).selected());
+                    VisionEngine.Options params = options(action).resolve(null, options(action).selected());
                     ImagePreviewResult result = ImagePreviewResult.search(frame, icon(), params, params.area(), 2f);
                     assertNotNull(result.outcome().first());
                     preview.showResult(result);
@@ -186,8 +186,8 @@ public class ImagePickerPreviewDeviceTest {
             for (ImageMatchPins.Mode mode : ImageMatchPins.Mode.values()) {
                 if (mode == ImageMatchPins.Mode.LEGACY) continue;
                 preview.select(mode);
-                ImageMatcher.Options expected = source.resolve(null, mode);
-                ImageMatcher.Options actual = preview.resolve();
+                VisionEngine.Options expected = source.resolve(null, mode);
+                VisionEngine.Options actual = preview.resolve();
                 assertEquals(expected.smart(), actual.smart());
                 assertEquals(expected.algorithm(), actual.algorithm());
                 assertEquals(expected.levels(), actual.levels());
@@ -209,7 +209,7 @@ public class ImagePickerPreviewDeviceTest {
             assertTrue(copy.visibleOptions().isEmpty());
             assertEquals(0, copy.resolve().algorithm());
             copy.select(ImageMatchPins.Mode.CUSTOM);
-            ImageMatcher.Options result = copy.resolve();
+            VisionEngine.Options result = copy.resolve();
             assertEquals(87, result.similarity());
             assertEquals(2, result.algorithm());
             assertEquals(4, result.downsample());
@@ -234,7 +234,7 @@ public class ImagePickerPreviewDeviceTest {
         Action action = new FindImageAction();
         PinArea area = pin(action, R.string.vision_area).getValue();
         area.setValue(new Rect(150, 260, 460, 520));
-        ImageMatcher.Options params = options(action).resolve(null, ImageMatchPins.Mode.STANDARD);
+        VisionEngine.Options params = options(action).resolve(null, ImageMatchPins.Mode.STANDARD);
         ImagePreviewResult result = ImagePreviewResult.search(frame, target, params, params.area(), 2f);
         assertEquals(new Rect(224, 384, 320, 480), result.outcome().first().area);
         assertNotNull(result.thumbnail());

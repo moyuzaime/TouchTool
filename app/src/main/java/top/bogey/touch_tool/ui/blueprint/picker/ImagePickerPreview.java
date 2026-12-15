@@ -31,7 +31,7 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
-import top.bogey.touch_tool.utils.ImageMatcher;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.MatchResult;
 import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
@@ -59,7 +59,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         preview = new ImageMatchPins.Preview(options);
         settings = new ImagePreviewSettings(binding.settings, options, this::closeSettings);
         mode = options.selected();
-        ImageMatcher.Options initial = options.resolve(null, mode);
+        VisionEngine.Options initial = options.resolve(null, mode);
         testArea = initial.area();
         scopeRegion = testArea != null;
         binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, initial.similarity()));
@@ -261,7 +261,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             showResult(ImagePreviewResult.failure(R.string.vision_preview_empty));
             return;
         }
-        ImageMatcher.Options params = preview.resolve();
+        VisionEngine.Options params = preview.resolve();
         Rect area = scopeRegion ? testArea : null;
         float density = getResources().getDisplayMetrics().density;
         setRunning(true);
@@ -333,7 +333,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         setRunning(false);
         if (result.thumbnail() == null) binding.matchedImage.setImageDrawable(null);
         else binding.matchedImage.setImageBitmap(result.thumbnail());
-        ImageMatcher.Outcome outcome = result.outcome();
+        VisionEngine.Outcome outcome = result.outcome();
         MatchResult best = outcome.first();
         if (best == null) {
             binding.resultTitle.setText(R.string.vision_preview_miss);

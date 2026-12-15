@@ -30,7 +30,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
-import top.bogey.touch_tool.utils.ImageMatcher;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.MatchResult;
 
 @RunWith(AndroidJUnit4.class)
@@ -85,8 +85,8 @@ public class ImageMatchModesDeviceTest {
             for (int i = 0; i < 7; i++) {
                 mode.setIndex(i);
                 ImageMatchPins pins = options(action);
-                ImageMatcher.Options preview = pins.resolve(null, pins.selected());
-                ImageMatcher.Options run = pins.resolve(runnable, pins.selected());
+                VisionEngine.Options preview = pins.resolve(null, pins.selected());
+                VisionEngine.Options run = pins.resolve(runnable, pins.selected());
                 assertArrayEquals(preview.scales(), run.scales(), 0);
                 assertEquals(preview.levels(), run.levels());
                 assertEquals(preview.downsample(), run.downsample());
@@ -143,22 +143,22 @@ public class ImageMatchModesDeviceTest {
         Bitmap blue = solid(160, 128, Color.BLUE), red = solid(32, 32, Color.RED);
         ImageMatchPins pins = options(new FindImageAction());
         var edge = pins.resolve(null, ImageMatchPins.Mode.EDGE);
-        assertNull(ImageMatcher.search(blue, red, edge, null).first());
+        assertNull(VisionEngine.search(blue, red, edge, null).first());
         assertNull(DisplayUtil.matchTemplateResult(blue, red, null, 80, 1, true));
         red.eraseColor(Color.TRANSPARENT);
-        assertNull(ImageMatcher.search(blue, red, edge, null).first());
+        assertNull(VisionEngine.search(blue, red, edge, null).first());
         new Canvas(red).drawBitmap(solid(18, 18, Color.BLUE), 8, 8, null);
-        assertNotNull(ImageMatcher.search(blue, red, edge, null).first());
+        assertNotNull(VisionEngine.search(blue, red, edge, null).first());
     }
 
     @Test public void denseColorIsBoundedAndEmptyAreaDoesNotClick() {
         Bitmap src = solid(512, 640, Color.BLUE);
         Bitmap target = solid(24, 24, Color.BLUE);
-        var dense = new ImageMatcher.Options(90, 1, new double[]{1}, 0, 0, 0, false, 0, 8, null);
-        assertEquals(8, ImageMatcher.search(src, target, dense, null).hits().size());
-        var outside = new ImageMatcher.Options(90, 1, new double[]{1}, 0, 0, 0, false, 0, 1,
+        var dense = new VisionEngine.Options(90, 1, new double[]{1}, 0, 0, 0, false, 0, 8, null);
+        assertEquals(8, VisionEngine.search(src, target, dense, null).hits().size());
+        var outside = new VisionEngine.Options(90, 1, new double[]{1}, 0, 0, 0, false, 0, 1,
                 new Rect(900, 100, 950, 200));
-        assertNull(ImageMatcher.search(src, target, outside, null).first());
+        assertNull(VisionEngine.search(src, target, outside, null).first());
     }
 
     @Test public void regionOffsetsAndCustomScale() {
@@ -170,9 +170,9 @@ public class ImageMatchModesDeviceTest {
         pin(action, R.string.vision_algorithm).getValue(PinSingleSelect.class).setIndex(1);
         pin(action, R.string.vision_strategy).getValue(PinSingleSelect.class).setIndex(2);
         var custom = pins.resolve(null, ImageMatchPins.Mode.CUSTOM);
-        var area = new ImageMatcher.Options(80, 1, custom.scales(), custom.levels(), custom.algorithm(),
+        var area = new VisionEngine.Options(80, 1, custom.scales(), custom.levels(), custom.algorithm(),
                 0, false, 0, 1, new Rect(-50, 32, 300, 300));
-        MatchResult hit = ImageMatcher.search(src, target, area, new Rect(0, 0, 20, 20)).first();
+        MatchResult hit = VisionEngine.search(src, target, area, new Rect(0, 0, 20, 20)).first();
         assertNotNull(hit);
         assertEquals(new Rect(80, 68, 224, 212), hit.area);
         assertEquals(1.5, hit.scale, 0);

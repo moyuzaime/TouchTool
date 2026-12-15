@@ -397,6 +397,7 @@ struct SearchOptions {
     bool review;
     int smart, limit;
     double threshold;
+    jobject cancel = nullptr;
 };
 
 // 单独缩放模板，整体降采样由搜索策略决定。避免无效比例和过大分配。
@@ -509,7 +510,19 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     int lastSample = -1;
     Mat sampled, edges;
     bool valid = false;
+    // 只在调用线程的比例边界查询任务状态。单次 OpenCV 算子结束后再响应取消。
+    jmethodID cancelled = nullptr;
+    if (opt.cancel && scales.size() > 1) {
+        jclass type = env->GetObjectClass(opt.cancel);
+        cancelled = env->GetMethodID(type, "getAsBoolean", "()Z");
+        env->DeleteLocalRef(type);
+        if (!cancelled) return false;
+    }
     for (double scale : scales) {
+        if (cancelled) {
+            jboolean stop = env->CallBooleanMethod(opt.cancel, cancelled);
+            if (env->ExceptionCheck() || stop) return false;
+        }
         Mat target = scaledTemplate(tmpl, scale, src.size());
         if (target.empty()) continue;
         Mat targetMask;
@@ -593,11 +606,11 @@ static jobject searchList(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArra
 }
 
 extern "C" JNIEXPORT jobject JNICALL
-Java_top_bogey_touch_1tool_utils_ImageMatcher_nativeSearch(JNIEnv *env, jclass, jobject bitmap, jobject temp,
+Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeSearch(JNIEnv *env, jclass, jobject bitmap, jobject temp,
         jint similarity, jint sample, jdoubleArray scales, jint levels, jint algorithm, jint sensitivity,
-        jboolean review, jint smart, jint limit) {
+        jboolean review, jint smart, jint limit, jobject cancel) {
     return searchList(env, bitmap, temp, scales, {sample, clamp(levels, 0, 4), algorithm, sensitivity,
-            review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0}, true);
+            review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0, cancel}, true);
 }
 
 // 保留旧 JNI 入口，取图工具和已有调用方也使用相同的尺寸保护和边缘回退。

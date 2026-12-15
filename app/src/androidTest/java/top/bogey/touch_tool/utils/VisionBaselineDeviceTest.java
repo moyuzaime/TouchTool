@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Random;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayContractTest;
 import top.bogey.touch_tool.service.display.DisplaySession;
@@ -56,9 +57,9 @@ public class VisionBaselineDeviceTest {
     enum Mode {
         reference, standard, balanced, speed, fast2, fast4, gray, edge, pyramid, scales, colors;
 
-        ImageMatcher.Options options(int threshold, int limit) {
+        VisionEngine.Options options(int threshold, int limit) {
             int sample = this == fast2 ? 2 : this == fast4 ? 4 : 1;
-            return new ImageMatcher.Options(threshold, sample, this == scales ?
+            return new VisionEngine.Options(threshold, sample, this == scales ?
                     new double[]{0.8, 1, 1.2} : null, this == pyramid ? 4 : 0,
                     this == gray ? 1 : this == edge ? 2 : 0, 0, sample > 1,
                     this == balanced ? 1 : this == speed ? 2 : 0, limit, null);
@@ -80,7 +81,7 @@ public class VisionBaselineDeviceTest {
                 MatchResult best = DisplayUtil.nativeMatchTemplate(screen, target, 1, null, false);
                 return best.area.isEmpty() || best.value < threshold / 100.0 ? List.of() : List.of(best);
             }
-            return ImageMatcher.search(screen, target, mode.options(threshold, limit), null).hits();
+            return VisionEngine.search(screen, target, mode.options(threshold, limit), null).hits();
         }
 
         // 样本位图均由测试独占。
@@ -337,9 +338,9 @@ public class VisionBaselineDeviceTest {
                     long gotNs = SystemClock.elapsedRealtimeNanos();
                     assertNotNull(screen);
                     int x = screen.getWidth() / 2, y = screen.getHeight() / 2;
-                    var options = new ImageMatcher.Options(98, 1, null, 0, 0, 0, false, 0, 1,
+                    var options = new VisionEngine.Options(98, 1, null, 0, 0, 0, false, 0, 1,
                             new Rect(x - 12, y - 12, x + 12, y + 12));
-                    var hit = ImageMatcher.search(screen, target, options, null).first();
+                    var hit = VisionEngine.search(screen, target, options, null).first();
                     long endNs = SystemClock.elapsedRealtimeNanos();
                     if (i == -20) {
                         Bitmap patch = crop(screen, options.area());
@@ -356,7 +357,7 @@ public class VisionBaselineDeviceTest {
                     long controlStart = SystemClock.elapsedRealtimeNanos();
                     Bitmap rgb = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
                     new Canvas(rgb).drawBitmap(screen, options.area(), new Rect(0, 0, 24, 24), null);
-                    var control = ImageMatcher.search(rgb, target, Mode.standard.options(98, 1), null).first();
+                    var control = VisionEngine.search(rgb, target, Mode.standard.options(98, 1), null).first();
                     long controlNs = SystemClock.elapsedRealtimeNanos() - controlStart;
                     rgb.recycle();
                     assertNotNull("同帧 sRGB 对照未命中", control);
