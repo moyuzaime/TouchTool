@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.bean.action.image;
 
+import android.graphics.Rect;
 import android.os.Build;
 
 import com.google.gson.JsonObject;
@@ -61,6 +62,8 @@ public class FindImageAction extends FindExecuteAction implements ImageMatchPins
             matchResult = options.run(runnable, frame.bitmap(), template.getImage()).first();
         }
         if (matchResult == null) {
+            areaPin.getValue(PinArea.class).setValue(new Rect());
+            resultSimilarityPin.getValue(PinInteger.class).setValue(0);
             return false;
         }
         areaPin.getValue(PinArea.class).setValue(matchResult.area);

@@ -131,6 +131,8 @@ public class DisplayTestActivity extends Activity {
                 if (marker != null) {
                     int[] xy = new int[2];
                     marker.getLocationOnScreen(xy);
+                    android.util.Log.i("VisionProbe", "up=" + event.getRawX() + "," + event.getRawY()
+                            + " center=" + (xy[0] + 24) + "," + (xy[1] + 24));
                     boolean hit = Math.abs(event.getRawX() - xy[0] - 24) <= 3
                             && Math.abs(event.getRawY() - xy[1] - 24) <= 3;
                     setProbeColor(hit ? Color.GREEN : Color.MAGENTA);
@@ -141,7 +143,10 @@ public class DisplayTestActivity extends Activity {
                         : event.getEventTime() - event.getDownTime() >= 500 ? Color.YELLOW : Color.WHITE;
                 setProbeColor(color);
             }
-            case MotionEvent.ACTION_CANCEL -> content.setBackgroundColor(Color.MAGENTA);
+            case MotionEvent.ACTION_CANCEL -> {
+                if (marker != null) android.util.Log.i("VisionProbe", "cancel");
+                content.setBackgroundColor(Color.MAGENTA);
+            }
         }
         return true;
     }

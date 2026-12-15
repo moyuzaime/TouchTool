@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "pipeline", "projection", "plane", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
 
 
 def execute(adb, suite):
@@ -257,6 +257,10 @@ def report(suite):
             raise ValueError("缺少平方差对照")
     if suite == "multi" and set(times) != {(s, m) for s in ("dense", "sparse") for m in ("original", "neon")}:
         raise ValueError("缺少多点找色对照")
+    if suite == "cards":
+        if verified != {"112x88-fixed": 3000, "changing": 300, "absent": 300} or set(times) != {
+                (s, m) for s in verified for m in ("jni", "engine", "card", "cardOpenCV")}:
+            raise ValueError("卡片对照缺失")
     if suite == "paired":
         if set(times) != {(mode + "-" + outcome, variant) for mode in ("edge", "scales", "pyramid")
                           for outcome in ("hit", "miss") for variant in ("original", "cache")}:
@@ -379,6 +383,8 @@ def report(suite):
         summary["plane"] = plane
     if correlation:
         summary["correlation"] = correlation
+    if suite == "cards":
+        summary["verified"] = verified
     if pruning:
         summary.update(pruning=pruning, verified=verified)
     if cache:

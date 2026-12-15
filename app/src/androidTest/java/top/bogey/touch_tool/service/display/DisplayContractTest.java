@@ -42,6 +42,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.action.image.GetImageAction;
 import top.bogey.touch_tool.bean.action.image.TouchImageAction;
 import top.bogey.touch_tool.bean.action.node.ScrollContainerAction;
@@ -529,7 +531,17 @@ public class DisplayContractTest {
                     titled(find.getPins(), R.string.find_image_action_template).getValue(PinImage.class).setImage(template);
                     titled(find.getPins(), R.string.vision_area).getValue(PinArea.class).setValue(region);
                     assertTrue("右侧区域找图 rotation=" + rotation, find.find(runnable));
-                    assertTrue(region.contains(titled(find.getPins(), R.string.pin_area).getValue(PinArea.class).getValue()));
+                    Rect actual = titled(find.getPins(), R.string.pin_area).getValue(PinArea.class).getValue();
+                    android.util.Log.i("VisionProbe", "rotation=" + rotation + " found=" + actual);
+                    assertEquals(new Rect(2060, 400, 2108, 448), actual);
+                    FindImageBatchAction batch = new FindImageBatchAction();
+                    PinImage item = new PinImage();
+                    item.setImage(template);
+                    titled(batch.getPins(), R.string.vision_targets).getValue(PinList.class).add(item);
+                    titled(batch.getPins(), R.string.vision_area).getValue(PinArea.class).setValue(region);
+                    assertTrue(batch.find(runnable));
+                    PinList areas = titled(batch.getPins(), R.string.vision_regions).getValue();
+                    assertEquals(actual, ((PinArea) areas.get(0)).getValue());
                     TouchImageAction touch = new TouchImageAction();
                     touch.getTemplatePin().getValue(PinImage.class).setImage(template);
                     titled(touch.getPins(), R.string.vision_area).getValue(PinArea.class).setValue(region);
@@ -554,7 +566,10 @@ public class DisplayContractTest {
                 if (frame.info().rotation() != rotation) continue;
                 assertEquals(rotation == 0 ? 1080 : 2400, image.getWidth());
                 assertEquals(rotation == 0 ? 2400 : 1080, image.getHeight());
-                if (rotation == 0 || image.getPixel(2070, 414) == Color.BLUE) {
+                // 启动动画中蓝色中心可能已入框，但左右边缘仍在缩放。独立验明四边后再测试静止目标。
+                if (rotation == 0 || (image.getPixel(2070, 414) == Color.BLUE &&
+                        image.getPixel(2060, 400) == Color.WHITE && image.getPixel(2107, 447) == Color.WHITE &&
+                        image.getPixel(2059, 400) == Color.RED && image.getPixel(2108, 447) == Color.RED)) {
                     DisplaySession.FrameSnapshot raw = runnable.getPreviewFrame();
                     assertNotNull(raw);
                     assertEquals(1080, raw.bitmap().getWidth());

@@ -30,11 +30,13 @@ final class OpenCvMatcher {
         used = true;
         return nativeSearch(source.image(), target, options.similarity(), options.downsample(), options.scales(),
                 options.levels(), options.algorithm(), options.sensitivity(), options.review(), smart,
-                options.limit(), cancel, source.x(), source.y(), source.width(), source.height());
+                options.limit(), cancel, source.x(), source.y(), source.width(), source.height(),
+                options.openCv(), options.lowPower());
     }
 
     // null 表示没有可比较的模板；空列表表示分数未达标。
     private static native List<MatchResult> nativeSearch(Bitmap src, Bitmap template, int similarity,
             int downsample, double[] scales, int levels, int algorithm, int sensitivity,
-            boolean review, int smart, int limit, BooleanSupplier cancel, int x, int y, int width, int height);
+            boolean review, int smart, int limit, BooleanSupplier cancel, int x, int y, int width, int height,
+            boolean openCv, boolean lowPower);
 }

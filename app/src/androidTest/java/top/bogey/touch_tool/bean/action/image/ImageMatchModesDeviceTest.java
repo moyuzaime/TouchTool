@@ -20,6 +20,9 @@ import org.junit.runner.RunWith;
 import java.util.List;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.service.ScreenFrame;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
@@ -69,6 +72,69 @@ public class ImageMatchModesDeviceTest {
         paint.setColor(Color.GREEN);
         canvas.drawRect(24, 48, 48, 64, paint);
         return icon;
+    }
+
+    // 一批只取一帧，重复目标保留原下标，重载后使用相同策略。
+    @Test public void batchPinsAndRunControl() throws Exception {
+        Bitmap src = solid(320, 480, Color.WHITE);
+        new Canvas(src).drawBitmap(icon(), 64, 64, null);
+        Task task = new Task();
+        var frames = new java.util.concurrent.atomic.AtomicInteger();
+        TaskRunnable run = new TaskRunnable(task, null) {
+            @Override public ScreenFrame acquireVisionFrame() {
+                frames.incrementAndGet();
+                return ScreenFrame.borrowed(src);
+            }
+        };
+        var card = new FindImageBatchAction();
+        task.addAction(card);
+        PinList targets = pin(card, R.string.vision_targets).getValue();
+        for (Bitmap bitmap : List.of(solid(32,32,Color.MAGENTA), icon(), icon())) {
+            var image = new PinImage();
+            image.setImage(bitmap);
+            targets.add(image);
+        }
+        for (int i = 0; i < 4; i++) {
+            pin(card, R.string.vision_policy).getValue(PinSingleSelect.class).setIndex(i);
+            assertEquals(i != 2, card.find(run));
+            assertEquals(i+1, frames.get());
+            int expected = i == 0 ? 2 : i == 2 ? 0 : 1;
+            for (int id : new int[]{R.string.vision_indices, R.string.vision_scores, R.string.vision_regions})
+                assertEquals(expected, pin(card, id).getValue(PinList.class).size());
+            for (int j = 0; j < expected; j++) {
+                assertEquals(j+1, ((PinInteger)pin(card, R.string.vision_indices).getValue(PinList.class).get(j)).intValue());
+                assertEquals(new Rect(64,64,160,160), ((PinArea)pin(card, R.string.vision_regions)
+                        .getValue(PinList.class).get(j)).getValue());
+            }
+        }
+        pin(card, R.string.vision_engine).getValue(PinSingleSelect.class).setIndex(1);
+        var restored = (FindImageBatchAction) GsonUtil.gson.fromJson(GsonUtil.gson.toJsonTree(card), Action.class);
+        assertTrue(restored.imageOptions().resolve(run, ImageMatchPins.Mode.SMART).openCv());
+        assertEquals(3, pin(restored, R.string.vision_policy).getValue(PinSingleSelect.class).getIndex());
+        assertTrue(restored.find(run));
+        var all = new FindImagesAction();
+        task.addAction(all);
+        pin(all, R.string.find_images_action_template).getValue(PinImage.class).setImage(icon());
+        assertTrue(all.find(run));
+        src.eraseColor(Color.BLACK);
+        assertFalse(all.find(run));
+        assertFalse(card.find(run));
+        var wake = new java.util.concurrent.CountDownLatch(1);
+        run.forcePause();
+        Thread worker = new Thread(() -> { run.sleep(5); if (card.find(run)) wake.countDown(); });
+        try {
+            worker.start();
+            Thread.sleep(100);
+            assertTrue(worker.isAlive());
+            new Canvas(src).drawBitmap(icon(), 64, 64, null);
+            run.forceResume();
+            assertTrue(wake.await(4, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            run.stop();
+            worker.join(2000);
+        }
+        assertFalse(card.find(run));
+        assertTrue(pin(card, R.string.vision_indices).getValue(PinList.class).isEmpty());
     }
 
     @Test public void sevenModesUseSameOptionsInPreviewAndTask() {

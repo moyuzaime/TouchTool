@@ -42,7 +42,7 @@ public final class VisionSequence {
             return display == other.display && rotation == other.rotation && local == other.local &&
                     width == other.width && height == other.height && bounds.equals(other.bounds) &&
                     Objects.equals(sourceColor, other.sourceColor) && Objects.equals(targetColor, other.targetColor) &&
-                    flags == other.flags && a.similarity() == b.similarity() && a.limit() == b.limit() &&
+                    a.openCv() == b.openCv() && a.lowPower() == b.lowPower() && flags == other.flags && a.similarity() == b.similarity() && a.limit() == b.limit() &&
                     a.algorithm() == b.algorithm() && a.downsample() == b.downsample() && a.smart() == b.smart() &&
                     a.review() == b.review() && a.levels() == b.levels() && a.sensitivity() == b.sensitivity() &&
                     Arrays.equals(a.scales(), b.scales());

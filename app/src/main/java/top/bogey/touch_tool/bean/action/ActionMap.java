@@ -251,6 +251,7 @@ public class ActionMap {
                     ActionType.SAVE_IMAGE,
                     ActionType.FIND_IMAGE,
                     ActionType.FIND_IMAGES,
+                    ActionType.FIND_IMAGE_BATCH,
                     ActionType.IS_IMAGE_EXIST,
                     ActionType.TOUCH_IMAGE,
                     ActionType.YOLO_DETECT

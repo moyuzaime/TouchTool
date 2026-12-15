@@ -54,6 +54,9 @@ public class FindImagesAction extends FindExecuteAction implements ImageMatchPin
 
     @Override
     public boolean find(TaskRunnable runnable) {
+        // 超时重试和连续运行独立输出本轮命中。
+        areasPin.getValue(PinList.class).clear();
+        similaritiesPin.getValue(PinList.class).clear();
         List<MatchResult> rectList;
         try (ScreenFrame frame = sourcePin.isLinked()
                 ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())

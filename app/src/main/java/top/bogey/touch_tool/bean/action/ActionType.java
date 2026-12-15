@@ -304,4 +304,5 @@ public enum ActionType {
 
     // 回桌面时托管应用
     HOME_TAKEOVER,
+    FIND_IMAGE_BATCH,
 }

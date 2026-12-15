@@ -54,202 +54,219 @@
             android:scaleType="fitCenter"
             app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small" />
 
-        <LinearLayout
+        <ScrollView
             android:id="@+id/testBox"
             android:layout_width="248dp"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:layout_weight="1"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/spinner"
-                    style="@style/VisionPreviewButton"
-                    android:layout_width="0dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    app:icon="@drawable/icon_keyboard_arrow_down" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/threshold"
-                    style="@style/VisionPreviewButton"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    app:icon="@drawable/icon_edit" />
-
-            </LinearLayout>
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/linkedHint"
-                style="@style/VisionPreviewLabel"
-                android:text="@string/vision_preview_link"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/scopeFullButton"
-                    style="@style/VisionPreviewButton.Scope"
-                    android:layout_weight="1"
-                    android:text="@string/picker_test_scope_full" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/scopeRegionButton"
-                    style="@style/VisionPreviewButton.Scope"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_weight="1"
-                    android:text="@string/picker_test_scope_region" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/regionSelectButton"
-                    style="@style/VisionPreviewButton"
-                    android:layout_weight="1"
-                    android:text="@string/picker_test_region_select" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/copyAreaButton"
-                    style="?attr/iconButton"
-                    android:contentDescription="@string/picker_test_copy_area"
-                    android:tooltipText="@string/picker_test_copy_area"
-                    app:icon="@drawable/icon_copy"
-                    app:iconSize="20dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/pasteAreaButton"
-                    style="?attr/iconButton"
-                    android:contentDescription="@string/picker_test_paste_area"
-                    android:tooltipText="@string/picker_test_paste_area"
-                    app:icon="@drawable/icon_content_paste"
-                    app:iconSize="20dp" />
-
-            </LinearLayout>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                app:cardBackgroundColor="?attr/colorSurface"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:paddingVertical="6dp">
+                    android:gravity="center_vertical">
 
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/spinner"
+                        style="@style/VisionPreviewButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        app:icon="@drawable/icon_keyboard_arrow_down" />
 
-                        <com.google.android.material.textview.MaterialTextView
-                            style="@style/VisionPreviewLabel"
-                            android:text="@string/vision_preview_target" />
-
-                        <ImageView
-                            android:id="@+id/targetImage"
-                            android:layout_width="match_parent"
-                            android:layout_height="76dp"
-                            android:layout_marginTop="4dp"
-                            android:paddingHorizontal="6dp"
-                            android:scaleType="fitCenter" />
-
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="match_parent"
-                        android:background="?attr/colorOutlineVariant" />
-
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/threshold"
+                        style="@style/VisionPreviewButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <com.google.android.material.textview.MaterialTextView
-                            android:id="@+id/resultTitle"
-                            style="@style/VisionPreviewLabel"
-                            android:text="@string/vision_preview_result"
-                            android:textColor="?attr/colorPrimary" />
-
-                        <FrameLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="76dp"
-                            android:layout_marginTop="4dp">
-
-                            <ImageView
-                                android:id="@+id/matchedImage"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:paddingHorizontal="6dp"
-                                android:scaleType="fitCenter" />
-
-                            <ProgressBar
-                                android:id="@+id/progress"
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_gravity="center"
-                                android:visibility="gone" />
-
-                        </FrameLayout>
-
-                    </LinearLayout>
+                        app:icon="@drawable/icon_edit" />
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/linkedHint"
+                    style="@style/VisionPreviewLabel"
+                    android:text="@string/vision_preview_link"
+                    android:visibility="gone" />
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/similarity"
-                style="@style/VisionPreviewLabel"
-                android:layout_marginVertical="4dp"
-                android:accessibilityLiveRegion="polite"
-                android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/scopeFullButton"
+                        style="@style/VisionPreviewButton.Scope"
+                        android:layout_weight="1"
+                        android:text="@string/picker_test_scope_full" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/scopeRegionButton"
+                        style="@style/VisionPreviewButton.Scope"
+                        android:layout_marginHorizontal="4dp"
+                        android:layout_weight="1"
+                        android:text="@string/picker_test_scope_region" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/regionSelectButton"
+                        style="@style/VisionPreviewButton"
+                        android:layout_weight="1"
+                        android:text="@string/picker_test_region_select" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/copyAreaButton"
+                        style="?attr/iconButton"
+                        android:contentDescription="@string/picker_test_copy_area"
+                        android:tooltipText="@string/picker_test_copy_area"
+                        app:icon="@drawable/icon_copy"
+                        app:iconSize="20dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/pasteAreaButton"
+                        style="?attr/iconButton"
+                        android:contentDescription="@string/picker_test_paste_area"
+                        android:tooltipText="@string/picker_test_paste_area"
+                        app:icon="@drawable/icon_content_paste"
+                        app:iconSize="20dp" />
+
+                </LinearLayout>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:baselineAligned="false"
+                        android:paddingVertical="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                style="@style/VisionPreviewLabel"
+                                android:text="@string/vision_preview_target" />
+
+                            <ImageView
+                                android:id="@+id/targetImage"
+                                android:layout_width="match_parent"
+                                android:layout_height="76dp"
+                                android:layout_marginTop="4dp"
+                                android:paddingHorizontal="6dp"
+                                android:scaleType="fitCenter" />
+
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/colorOutlineVariant" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/resultTitle"
+                                style="@style/VisionPreviewLabel"
+                                android:text="@string/vision_preview_result"
+                                android:textColor="?attr/colorPrimary" />
+
+                            <FrameLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="76dp"
+                                android:layout_marginTop="4dp">
+
+                                <ImageView
+                                    android:id="@+id/matchedImage"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:paddingHorizontal="6dp"
+                                    android:scaleType="fitCenter" />
+
+                                <ProgressBar
+                                    android:id="@+id/progress"
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:layout_gravity="center"
+                                    android:visibility="gone" />
+
+                            </FrameLayout>
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/similarity"
+                    style="@style/VisionPreviewLabel"
+                    android:layout_marginVertical="4dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/timings"
+                    style="@style/VisionPreviewLabel"
+                    android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/matchButton"
+                    android:id="@+id/benchButton"
                     style="@style/VisionPreviewButton"
-                    android:layout_width="0dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:minHeight="40dp"
-                    android:text="@string/vision_preview_retry"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:backgroundTint="?attr/colorPrimary"
-                    app:icon="@drawable/icon_refresh"
-                    app:iconGravity="textStart"
-                    app:iconTint="?attr/colorOnPrimary"
-                    app:strokeWidth="0dp" />
+                    android:layout_width="match_parent"
+                    android:layout_marginVertical="4dp"
+                    android:text="@string/vision_bench" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/touchButton"
-                    style="@style/VisionPreviewButton"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:minHeight="40dp"
-                    android:text="@string/vision_preview_touch"
-                    app:icon="@drawable/icon_touch_app"
-                    app:iconGravity="textStart" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/matchButton"
+                        style="@style/VisionPreviewButton"
+                        android:layout_width="0dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/vision_preview_retry"
+                        android:textColor="?attr/colorOnPrimary"
+                        app:backgroundTint="?attr/colorPrimary"
+                        app:icon="@drawable/icon_refresh"
+                        app:iconGravity="textStart"
+                        app:iconTint="?attr/colorOnPrimary"
+                        app:strokeWidth="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/touchButton"
+                        style="@style/VisionPreviewButton"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/vision_preview_touch"
+                        app:icon="@drawable/icon_touch_app"
+                        app:iconGravity="textStart" />
+
+                </LinearLayout>
             </LinearLayout>
-
-        </LinearLayout>
+        </ScrollView>
 
         <com.google.android.material.button.MaterialButtonGroup
             android:id="@+id/footer"

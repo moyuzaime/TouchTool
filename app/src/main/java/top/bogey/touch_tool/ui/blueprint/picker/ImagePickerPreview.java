@@ -46,7 +46,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private final ImagePreviewSettings settings;
     private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
-    private int requestId;
+    private volatile int requestId;
+    private boolean measuring;
     private boolean scopeRegion;
     private Rect testArea;
 
@@ -123,6 +124,15 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             }
         });
         applyScope();
+        binding.benchButton.setOnClickListener(v -> {
+            if (measuring) {
+                requestId++;
+                showResult(ImagePreviewResult.failure(R.string.cancel));
+                return;
+            }
+            showChoices(v, java.util.Arrays.asList(getResources().getStringArray(R.array.vision_runs)),
+                    index -> runTest(false, new int[]{0, 10, 100, 1000}[index]));
+        });
         binding.matchButton.setOnClickListener(v -> runTest());
         binding.touchButton.setOnClickListener(v -> runTest(true));
     }
@@ -233,10 +243,14 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 测试中禁用重复提交，切换参数仍可发起新请求。
     private void setRunning(boolean running) {
         boolean ready = !running && template != null && !template.isRecycled();
+        if (!running) measuring = false;
+        binding.benchButton.setEnabled(ready || measuring);
+        binding.benchButton.setText(measuring ? R.string.vision_stop : R.string.vision_bench);
         binding.matchButton.setEnabled(ready);
         binding.touchButton.setEnabled(ready);
         binding.progress.setVisibility(running ? VISIBLE : GONE);
         if (running) {
+            binding.timings.setVisibility(GONE);
             binding.matchedImage.setImageDrawable(null);
             binding.resultTitle.setText(R.string.vision_preview_result);
             binding.similarity.setText(R.string.vision_preview_running);
@@ -255,6 +269,12 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
 
     // 普通识别截完图即恢复窗口，测试点击则等手势结束再恢复，避免点到浮窗。
     private void runTest(boolean touch) {
+        runTest(touch, 1);
+    }
+
+    // 测速只获取一份截图，切换方式、停止或退出时让旧请求在轮次之间退出。
+    private void runTest(boolean touch, int count) {
+        measuring = count != 1;
         int id = ++requestId;
         Bitmap target = template;
         if (target == null || target.isRecycled()) {
@@ -271,12 +291,17 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             MainAccessibilityService service = MainApplication.getInstance().getService();
             try {
                 ThreadUtil.getExecutorService().execute(() -> {
+                    long start = System.nanoTime();
                     try (var frame = service == null || !service.isEnabled() ? null : service.acquireScreenFrame()) {
+                        long capture = System.nanoTime() - start;
                         Bitmap screen = frame == null ? null : frame.bitmap();
                         if (!touch) main.post(() -> {
                             if (isCurrent(id)) FloatWindow.show(tag);
                         });
-                        ImagePreviewResult result = ImagePreviewResult.search(screen, target, params, area, density);
+                        ImagePreviewResult result = ImagePreviewResult.measure(screen, target, params, area, density,
+                                count, capture, () -> id != requestId, done -> main.post(() -> {
+                                    if (isCurrent(id)) binding.similarity.setText(done + " / " + count);
+                                }));
                         main.post(() -> finishTest(id, result, touch, service));
                     } catch (RuntimeException e) {
                         AppLog.e(e);
@@ -331,6 +356,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 命中和失败都替换上次的图片与说明。
     void showResult(ImagePreviewResult result) {
         setRunning(false);
+        binding.timings.setText(result.details());
+        binding.timings.setVisibility(result.details().isEmpty() ? GONE : VISIBLE);
         if (result.thumbnail() == null) binding.matchedImage.setImageDrawable(null);
         else binding.matchedImage.setImageBitmap(result.thumbnail());
         VisionEngine.Outcome outcome = result.outcome();

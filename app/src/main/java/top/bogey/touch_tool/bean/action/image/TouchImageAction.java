@@ -74,6 +74,7 @@ public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Ow
             match = options.run(runnable, frame.bitmap(), template.getImage()).first();
         }
         Rect rect = match == null ? null : match.area;
+        if (runnable.isCurrentInterrupt()) return;
         if (rect == null || rect.isEmpty()) {
             executeNext(runnable, elsePin);
             return;

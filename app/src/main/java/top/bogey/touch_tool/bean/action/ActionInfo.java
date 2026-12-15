@@ -37,6 +37,7 @@ import top.bogey.touch_tool.bean.action.image.FindColorsAction;
 import top.bogey.touch_tool.bean.action.image.FindMultiColorsAction;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.FindImagesAction;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.action.image.GetColorAction;
 import top.bogey.touch_tool.bean.action.image.GetImageAction;
 import top.bogey.touch_tool.bean.action.image.IsColorExistAction;
@@ -475,6 +476,7 @@ public class ActionInfo {
     private final static ActionInfo SAVE_IMAGE_INFO = new ActionInfo(ActionType.SAVE_IMAGE, SaveImageAction.class, R.drawable.icon_save, R.string.save_image_action, R.string.save_image_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo FIND_IMAGE_INFO = new ActionInfo(ActionType.FIND_IMAGE, FindImageAction.class, R.drawable.icon_visibility, R.string.find_image_action, R.string.find_image_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo FIND_IMAGES_INFO = new ActionInfo(ActionType.FIND_IMAGES, FindImagesAction.class, R.drawable.icon_visibility, R.string.find_images_action, R.string.find_images_action_desc, 0, NormalActionCard.class);
+    private final static ActionInfo FIND_IMAGE_BATCH_INFO = new ActionInfo(ActionType.FIND_IMAGE_BATCH, FindImageBatchAction.class, R.drawable.icon_visibility, R.string.find_image_batch_action, R.string.find_image_batch_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo IS_IMAGE_EXIST_INFO = new ActionInfo(ActionType.IS_IMAGE_EXIST, IsImageExistAction.class, R.drawable.icon_check, R.string.is_image_exist_action, R.string.is_image_exist_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo TOUCH_IMAGE_INFO = new ActionInfo(ActionType.TOUCH_IMAGE, TouchImageAction.class, R.drawable.icon_touch_app, R.string.touch_image_action, R.string.touch_image_action_desc, 0, NormalActionCard.class);
     private final static ActionInfo CREATE_QRCODE_INFO = new ActionInfo(ActionType.CREATE_QRCODE, CreateQRCodeAction.class, R.drawable.icon_qr_code, R.string.create_qrcode_action, R.string.create_qrcode_action_desc, 0, NormalActionCard.class);
@@ -763,6 +765,7 @@ public class ActionInfo {
             case SAVE_IMAGE -> SAVE_IMAGE_INFO;
             case FIND_IMAGE -> FIND_IMAGE_INFO;
             case FIND_IMAGES -> FIND_IMAGES_INFO;
+            case FIND_IMAGE_BATCH -> FIND_IMAGE_BATCH_INFO;
             case IS_IMAGE_EXIST -> IS_IMAGE_EXIST_INFO;
             case TOUCH_IMAGE -> TOUCH_IMAGE_INFO;
             case CREATE_QRCODE -> CREATE_QRCODE_INFO;

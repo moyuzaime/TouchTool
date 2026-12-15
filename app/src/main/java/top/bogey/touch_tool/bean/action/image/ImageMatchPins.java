@@ -35,7 +35,7 @@ import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.vision.VisionSequence;
 import top.bogey.touch_tool.utils.MatchResult;
 
-// 四张图片卡组合使用，旧针脚仍由各自卡片按原顺序恢复。
+// 五张图片卡组合使用，旧针脚仍由各自卡片按原顺序恢复。
 public final class ImageMatchPins {
     public interface Owner {
         ImageMatchPins imageOptions();
@@ -50,14 +50,17 @@ public final class ImageMatchPins {
     private final boolean find;
     private final VisionSequence sequence = new VisionSequence();
 
-    private final Pin mode = new NotLinkAblePin(new PinSingleSelect(R.array.vision_modes, 0), R.string.vision_mode);
+    private final Pin mode = new NotLinkAblePin(new PinSingleSelect(R.array.vision_modes, 0), R.string.vision_mode, false, false, true);
+    private final Pin engine = new NotLinkAblePin(new PinSingleSelect(R.array.vision_engines, 0),
+            R.string.vision_engine, false, false, true);
+    private final Pin lowPower = new Pin(new PinBoolean(), R.string.vision_low_power, false, false, true);
     final Pin scale = option(new PinSingleSelect(R.array.match_image_scale, 1), R.string.image_action_scale, this::legacy);
     final Pin canny = option(new PinBoolean(), R.string.image_action_canny, this::legacy);
     final Pin oldScales = option(new PinMultiSelect(new PinInteger()), R.string.image_action_scales, this::legacy);
     final Pin pyramid = option(new PinBoolean(), R.string.image_action_pyramid, this::legacy);
     final Pin oldLevel = option(new PinInteger(), R.string.image_action_pyramid_level, this::legacy);
     final Pin region = new Pin(new PinArea(), R.string.vision_area, false, false, true);
-    private final Pin preference = option(new PinSingleSelect(R.array.vision_preferences, 0),
+    private final Pin preference = option(new PinSingleSelect(R.array.vision_preferences, 2),
             R.string.vision_preference, () -> selected() == Mode.SMART);
     private final Pin algorithm = selector(R.array.vision_algorithms, R.string.vision_algorithm);
     private final Pin strategy = selector(R.array.vision_strategies, R.string.vision_strategy);
@@ -82,6 +85,7 @@ public final class ImageMatchPins {
         this.action = action;
         this.template = template;
         this.similarity = similarity;
+        preference.setHide(true);
         all = action.getType() == ActionType.FIND_IMAGES;
         find = all || action.getType() == ActionType.FIND_IMAGE;
     }
@@ -144,7 +148,7 @@ public final class ImageMatchPins {
         action.reAddPins(preference, algorithm, strategy, speed, level, scales, sensitivity, colorCheck, review);
         if (all) action.reAddPin(limit);
         if (action.getType() == ActionType.FIND_IMAGE) action.reAddPin(previous);
-        action.reAddPins(elapsed, ratio, reason);
+        action.reAddPins(elapsed, ratio, reason, engine, lowPower);
         fillScales(scales);
         if (find) fillScales(oldScales);
     }
@@ -202,6 +206,8 @@ public final class ImageMatchPins {
 
         public Preview(ImageMatchPins source) {
             pins = new ImageMatchPins(source.action, source.template, new Pin(source.similarity.getValue().copy()));
+            pins.engine.setValue(source.engine.getValue().copy());
+            pins.lowPower.setValue(source.lowPower.getValue().copy());
             pins.mode.setValue(source.mode.getValue().copy());
             pins.limit.setValue(source.limit.getValue().copy());
             List<Pin> from = source.previewOptions();
@@ -286,7 +292,7 @@ public final class ImageMatchPins {
         Rect area = value.getRegionOrNull();
         return new VisionEngine.Options(Math.max(0, Math.min(100, number(task, similarity))),
                 sample, factors, levels, feature, edge, verify, smart,
-                all ? Math.max(1, Math.min(100, number(task, limit))) : 1, area);
+                all ? Math.max(1, Math.min(100, number(task, limit))) : 1, area, index(task, engine) == 1, enabled(task, lowPower));
     }
 
     // 每次更新诊断输出，避免未命中时残留上次命中的比例。
@@ -295,7 +301,7 @@ public final class ImageMatchPins {
         var request = new VisionEngine.Request(bitmap, target, resolve(task, selected()), null,
                 task == null ? null : task::isCurrentInterrupt);
         VisionEngine.Outcome result;
-        if (task == null || action.getType() == ActionType.TOUCH_IMAGE) {
+        if (task == null || request.options().openCv() || action.getType() == ActionType.TOUCH_IMAGE) {
             result = VisionEngine.search(request);
         } else {
             int id = task.getDisplayId();
@@ -304,11 +310,16 @@ public final class ImageMatchPins {
             result = sequence.search(display == null ? null : task, id, display == null ? 0 : display.getRotation(),
                     local, request);
         }
+        diagnostics(result);
+        return result;
+    }
+
+    // 批量卡按输出首项显示比例，耗时使用整批用时。
+    void diagnostics(VisionEngine.Outcome result) {
         MatchResult first = result.first();
         elapsed.getValue(PinInteger.class).setValue(result.elapsed());
         ratio.getValue(PinInteger.class).setValue(first == null ? 0 : Math.round(first.scale * 100));
         reason.getValue(PinString.class).setValue(result.reason());
-        return result;
     }
 
     // 只检查静态值，连接变量的参数在运行时限制范围。

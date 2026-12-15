@@ -430,6 +430,7 @@ struct SearchOptions {
     double threshold;
     jobject cancel = nullptr;
     Rect region{};
+    bool openCv = false, lowPower = false;
 };
 
 // 识图临时颜色缓冲只保留一份空闲内存，借出后由当前调用独占。旧 JNI 对照不使用池。
@@ -515,7 +516,7 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
 
 // 精确平方差只在整幅搜索均低于保守界限时直接判空。命中仍由原路径评分和打破同分。
 static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percent,
-                              const std::function<bool()> &cancel = {}) {
+                              const std::function<bool()> &cancel = {}, bool lowPower = false) {
     const Mat &target = pattern->image;
     if (percent < 90 || percent >= 100 || target.total() > 16384 ||
         src.total() < 4096 || src.total() < target.total() * 4 ||
@@ -523,7 +524,7 @@ static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percen
     auto data = templateCache.statistics(pattern);
     // 整数上限额外放宽一个百分点仅用于拒绝；边界窗口、慢场景都按原阈值完整复核。
     auto result = vision::scheduledSsd(src, target, pattern->mask, data->stats, percent - 1,
-                                       0, src.total() * 48, cancel);
+                                       lowPower ? 1 : 0, src.total() * 48, cancel);
     return !result.stopped && result.error == UINT64_MAX;
 }
 
@@ -607,7 +608,8 @@ Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_compareFrame(
     return norm(reference, direct.colors, NORM_INF) == 0;
 }
 
-// 仅设备基准开启当前调用线程的分段计时，正式构建不保留探针。
+#endif
+// 仅基准或预览显式请求时启动当前线程的时钟。
 struct VisionTimings {
     bool active = false;
     chrono::steady_clock::time_point start;
@@ -624,30 +626,31 @@ static thread_local VisionTimings timings;
 
 // 空数组参数启动下一次搜索，传入四项数组取回模板、源图、搜索和复核时间。
 extern "C" JNIEXPORT void JNICALL
-Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_profile(JNIEnv *env, jclass, jlongArray out) {
+Java_top_bogey_touch_1tool_vision_VisionEngine_profile(JNIEnv *env, jclass, jlongArray out) {
     if (!out) {
         timings = {};
         timings.active = true;
     } else {
         timings.active = false;
-        env->SetLongArrayRegion(out, 0, 4, timings.ns);
+        if (env->GetArrayLength(out) >= 4) env->SetLongArrayRegion(out, 0, 4, timings.ns);
     }
 }
-#define VISION_SPLIT(i) timings.split(i)
-#else
-#define VISION_SPLIT(i) ((void)0)
+#ifndef NDEBUG
+extern "C" JNIEXPORT void JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_profile(JNIEnv *env, jclass cls, jlongArray out) {
+    Java_top_bogey_touch_1tool_vision_VisionEngine_profile(env, cls, out);
+}
 #endif
+#define VISION_SPLIT(i) timings.split(i)
 
 // 每次调用独立持有缓存，灰度、边缘和金字塔均不跨截图复用。
 static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray factors,
                         SearchOptions opt, vector<MatchCandidate> &hits) {
-#ifndef NDEBUG
     if (timings.active) timings.start = chrono::steady_clock::now();
-#endif
     bool direct = !opt.region.empty();
     Pattern pattern;
     Mat mask, tmpl;
-    bool cacheable = direct;
+    bool cacheable = direct && !opt.openCv;
 #ifndef NDEBUG
     cacheable = cacheable && !bypassTemplateCache;
 #endif
@@ -662,7 +665,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     VISION_SPLIT(0);
     if (tmpl.empty()) return false;
     FrameColors frame;
-    auto shared = direct && vision::batch && !vision::batch->busy && vision::batch->select(env, bitmap, opt.region, opt.algorithm == 1)
+    auto shared = direct && !opt.openCv && vision::batch && !vision::batch->busy && vision::batch->select(env, bitmap, opt.region, opt.algorithm == 1)
                   ? vision::batch.get() : nullptr;
     vision::BatchUse batchUse(shared);
     if (direct && (!shared || shared->colors.empty())) {
@@ -754,7 +757,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
                 }
                 return stopped;
             };
-            if (definitelyMissing(src, scaled, (int) std::lround(opt.threshold * 100), cancel)) {
+            if (definitelyMissing(src, scaled, (int) std::lround(opt.threshold * 100), cancel, opt.lowPower)) {
                 usedSsd = true;
                 continue;
             }
@@ -857,11 +860,12 @@ static jobject searchList(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArra
 extern "C" JNIEXPORT jobject JNICALL
 Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeSearch(JNIEnv *env, jclass, jobject bitmap, jobject temp,
         jint similarity, jint sample, jdoubleArray scales, jint levels, jint algorithm, jint sensitivity,
-        jboolean review, jint smart, jint limit, jobject cancel, jint x, jint y, jint width, jint height) {
+        jboolean review, jint smart, jint limit, jobject cancel, jint x, jint y, jint width, jint height,
+        jboolean openCv, jboolean lowPower) {
     if (width <= 0 || height <= 0) return nullptr;
     return searchList(env, bitmap, temp, scales, {sample, clamp(levels, 0, 4), algorithm, sensitivity,
             review != 0, smart, clamp(limit, 1, 100), clamp(similarity, 0, 100) / 100.0, cancel,
-            Rect(x, y, width, height)}, true);
+            Rect(x, y, width, height), openCv != 0, lowPower != 0}, true);
 }
 
 // 保留旧 JNI 入口，取图工具和已有调用方也使用相同的尺寸保护和边缘回退。

@@ -60,7 +60,7 @@ public class ImagePickerPreviewDeviceTest {
     }
 
     private static Action[] cards() {
-        return new Action[]{new FindImageAction(), new FindImagesAction(), new IsImageExistAction(), new TouchImageAction()};
+        return new Action[]{new FindImageAction(), new FindImagesAction(), new top.bogey.touch_tool.bean.action.image.FindImageBatchAction(), new IsImageExistAction(), new TouchImageAction()};
     }
 
     private static Pin pin(Action action, int title) {
@@ -132,6 +132,9 @@ public class ImagePickerPreviewDeviceTest {
                     assertTrue(((TextView) preview.findViewById(R.id.resultTitle)).getText().toString().contains("112, 112"));
                     assertTrue(((TextView) preview.findViewById(R.id.similarity)).getText().toString().contains("ms"));
                     saveView(preview, "vision-preview");
+                    preview.showResult(ImagePreviewResult.measure(frame, icon(), params, params.area(), 2f,
+                            0, 0, () -> false, done -> {}));
+                    saveView(preview, "vision-compare");
                     preview.findViewById(R.id.parametersButton).performClick();
                     EditText input = preview.findViewById(R.id.thresholdInput);
                     input.setText("101");
@@ -247,6 +250,24 @@ public class ImagePickerPreviewDeviceTest {
         assertNotSame(target, result.thumbnail());
         assertNotNull(result.outcome().first());
         assertEquals(Color.WHITE, target.getPixel(0, 0));
+    }
+
+    // 同帧重复测量必须稳定；取消后不再提交剩余轮次。
+    @Test public void repeatedAndComparedPreview() {
+        Bitmap target = icon();
+        var params = VisionEngine.Options.reference(80, 1, null);
+        for (int count : new int[]{0, 10, 100, 1000}) {
+            var result = ImagePreviewResult.measure(target, target, params, null, 1f, count, 0,
+                    () -> false, done -> {});
+            assertNotNull(result.outcome().first());
+            assertTrue(result.details(), result.details().contains(count == 0 ? "一致" : count + " 次"));
+            if (count > 0) assertTrue(result.details().contains("差异 0"));
+        }
+        var stop = new AtomicBoolean();
+        var result = ImagePreviewResult.measure(target, target, params, null, 1f, 1000, 0, stop::get,
+                done -> { assertEquals(10, done); stop.set(true); });
+        assertNull(result.outcome().first());
+        assertTrue(stop.get());
     }
 
     // 无模板时给出明确提示，不能发起识别或点击。

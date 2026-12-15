@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import time
+import subprocess
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -109,15 +110,19 @@ def build():
             archive.writestr(name, data)
             sources.append(dict(name=name, sha256=hashlib.sha256(data).hexdigest(), split=split, labels=labels))
 
-        ui = ROOT / "docs/ui"
-        items = json.loads((ui / "annotations.json").read_text(encoding="utf-8"))["items"]
+        # 文档图与卡片会随开发变化。直接从 P0 的 Git 对象读取固定像素和框，避免引入新样本。
+        base = "e42d8ab13bdb977854d93e17c4fb0138188a7e5c"
+        payload = subprocess.check_output(["git", "archive", "--format=zip", base,
+                                           "docs/ui/annotations.json", "docs/ui/images/src", "docs/cards"], cwd=ROOT)
+        frozen = zipfile.ZipFile(io.BytesIO(payload))
+        items = json.loads(frozen.read("docs/ui/annotations.json"))["items"]
         for item in items:
             name = item["source"]
             # 未参与调参的页面留给最终验收。
             if name.startswith(("theme-", "smart-takeover", "takeover-badge")):
                 continue
-            path = ui / "images/src" / name
-            with Image.open(path) as im:
+            data = frozen.read("docs/ui/images/src/" + name)
+            with Image.open(io.BytesIO(data)) as im:
                 size = im.size
             cx, cy = item.get("crop", [0, 0])[:2]
             labels = []
@@ -129,16 +134,18 @@ def build():
                     x += (b["w"] - w) // 2
                     y += (b["h"] - h) // 2
                 labels.append(label(f"ui/{name}/{b['n']}", size, (x, y, w, h)))
-            add(name, path.read_bytes(), labels, "validation" if name.startswith("settings") else "dev")
+            add(name, data, labels, "validation" if name.startswith("settings") else "dev")
 
         # 真机渲染卡片。按左上角文字所在行定位标题，另取带圆角透明像素的左上区域。
-        for path in sorted((ROOT / "docs/cards").glob("*.png")):
-            with Image.open(path) as im:
+        for path in sorted(Path(n) for n in frozen.namelist() if n.startswith("docs/cards/") and n.endswith(".png")):
+            data = frozen.read(path.as_posix())
+            with Image.open(io.BytesIO(data)) as im:
                 row = im.crop((38, 43, 156, 76)).convert("L")
                 y = 39 if row.getextrema()[0] < 100 else 111
                 boxes = [label(f"title/{path.stem}", im.size, (36, y, 136, 44)),
                          label(f"card/{path.stem}", im.size, (11, 10, 110, 148))]
-            add("card-" + path.name, path.read_bytes(), boxes, "validation")
+            add("card-" + path.name, data, boxes, "validation")
+        frozen.close()
 
         for i in range(8):
             path = commons(i)

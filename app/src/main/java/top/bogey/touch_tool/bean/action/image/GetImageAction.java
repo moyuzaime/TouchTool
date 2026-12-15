@@ -74,7 +74,7 @@ public class GetImageAction extends ExecuteOrCalculateAction {
         Action action = task.getAction(linkedPin.getOwnerId());
         if (action == null) return;
 
-        Set<ActionType> types = new HashSet<>(Arrays.asList(ActionType.FIND_IMAGE, ActionType.FIND_IMAGES, ActionType.FIND_COLORS, ActionType.FIND_OCR_TEXT, ActionType.GET_OCR_TEXT, ActionType.YOLO_DETECT));
+        Set<ActionType> types = new HashSet<>(Arrays.asList(ActionType.FIND_IMAGE, ActionType.FIND_IMAGES, ActionType.FIND_IMAGE_BATCH, ActionType.FIND_COLORS, ActionType.FIND_OCR_TEXT, ActionType.GET_OCR_TEXT, ActionType.YOLO_DETECT));
         if (types.contains(action.getType()) && !posPin.isLinked()) {
             result.addResult(ActionCheckResult.ResultType.INFO, R.string.check_may_need_use_pos_pin_warning);
         }

@@ -34,6 +34,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
+import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.image.*;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
+import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.ScreenFrame;
+import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.vision.VisionSequence;
@@ -432,6 +444,61 @@ public class VisionBaselineDeviceTest {
     }
 
     // 逐帧交错对照完整搜索。固定场景每轮 1000 次，其他场景每轮 100 帧。
+    // 使用卡片真实针脚输出，不把测试读数耗时计入卡片。
+    private static Pin field(Action card, int title) {
+        return card.getPins().stream().filter(pin -> pin.getTitleId() == title).findFirst().orElseThrow();
+    }
+
+    // 固定同一张输入，交错比较原 JNI、统一入口、蓝图查找以及关闭跨帧复用的对照。
+    private void cards() throws Exception {
+        String[] names = {"jni", "engine", "card", "cardOpenCV"};
+        for (String name : List.of("112x88-fixed", "changing", "absent")) {
+            boolean miss = name.equals("absent");
+            try (var sample = scene(112, 88, 16, miss, false)) {
+                var task = new Task();
+                var run = new TaskRunnable(task, null) {
+                    @Override public ScreenFrame acquireVisionFrame() { return ScreenFrame.borrowed(sample.screen); }
+                };
+                var cards = new FindImageAction[]{new FindImageAction(), new FindImageAction()};
+                for (var card : cards) {
+                    task.addAction(card);
+                    field(card, R.string.find_image_action_template).getValue(PinImage.class).setImage(sample.target);
+                    field(card, R.string.find_image_action_similarity).getValue(PinInteger.class).setValue(90);
+                }
+                field(cards[1], R.string.vision_engine).getValue(PinSingleSelect.class).setIndex(1);
+                var params = cards[0].imageOptions().resolve(run, ImageMatchPins.Mode.SMART);
+                assertEquals(3, params.smart());
+                int count = name.startsWith("112") ? 1000 : 100;
+                for (int round = 0; round < 3; round++) {
+                    environment(name + "-" + round);
+                    for (int turn = -20; turn < count; turn++) {
+                        if (name.equals("changing")) sample.screen.setPixel(0, 0, turn % 2 == 0 ? Color.BLACK : Color.WHITE);
+                        int[] scores = new int[4];
+                        for (int j = 0; j < 4; j++) {
+                            int k = (turn + 20 + round + j) % 4;
+                            long start = System.nanoTime();
+                            List<MatchResult> list = k == 0 ? sample.match(Mode.reference) :
+                                    k == 1 ? VisionEngine.search(sample.screen, sample.target, params, null).hits() : null;
+                            boolean hit = list == null ? cards[k-2].find(run) : !list.isEmpty();
+                            long ns = System.nanoTime() - start;
+                            assertEquals(name, !miss, hit);
+                            if (hit) {
+                                Rect box = list == null ? field(cards[k-2], R.string.pin_area).getValue(PinArea.class).getValue()
+                                        : list.get(0).area;
+                                assertEquals(name, sample.truth.get(0), box);
+                                scores[k] = list == null ? field(cards[k-2], R.string.find_image_action_result_similarity)
+                                        .getValue(PinInteger.class).intValue() : (int) (list.get(0).value * 100);
+                            }
+                            if (turn >= 0) write("time", name, names[k], round, ns, null);
+                        }
+                        for (int k = 1; k < 4; k++) assertEquals(name, scores[0], scores[k]);
+                    }
+                }
+                write("verified", name, 3 * count);
+            }
+        }
+    }
+
     private void sequence() throws Exception {
         String[] modes = {"full", "exact", "local"};
         for (String kind : List.of("112x88-fixed", "move", "jump", "gone", "better", "patch", "animation")) {
@@ -1397,6 +1464,7 @@ public class VisionBaselineDeviceTest {
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
                 case "plane" -> plane();
+                case "cards" -> cards();
                 case "batch" -> batch();
                 case "pipeline", "projection" -> pipeline(suite.equals("projection"));
                 case "sequence" -> sequence();

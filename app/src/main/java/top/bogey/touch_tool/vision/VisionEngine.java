@@ -37,7 +37,19 @@ public final class VisionEngine {
     }
 
     public record Options(int similarity, int downsample, double[] scales, int levels, int algorithm,
-                          int sensitivity, boolean review, int smart, int limit, Rect area) {
+                          int sensitivity, boolean review, int smart, int limit, Rect area, boolean openCv, boolean lowPower) {
+        // 普通调用默认启用混合引擎和自适应调度。
+        public Options(int similarity, int downsample, double[] scales, int levels, int algorithm,
+                       int sensitivity, boolean review, int smart, int limit, Rect area) {
+            this(similarity, downsample, scales, levels, algorithm, sensitivity, review, smart, limit, area, false, false);
+        }
+
+        // 同帧比较保留全部参数，仅切换底层引擎及预览区域。
+        public Options withEngine(Rect bounds, boolean raw) {
+            return new Options(similarity, downsample, scales, levels, algorithm, sensitivity, review,
+                    smart, limit, bounds, raw, lowPower);
+        }
+
         public Options {
             similarity = Math.max(0, Math.min(100, similarity));
             limit = Math.max(1, Math.min(100, limit));
@@ -72,6 +84,9 @@ public final class VisionEngine {
             return hits.isEmpty() ? null : hits.get(0);
         }
     }
+
+    // 在预览工作线程开启或取回本轮模板、源图、搜索、复核计时。
+    public static native void profile(long[] output);
 
     // 不依赖任务的预览和测试复用同一入口。
     public static Outcome search(Bitmap image, Bitmap template, Options options, Rect preferred) {
