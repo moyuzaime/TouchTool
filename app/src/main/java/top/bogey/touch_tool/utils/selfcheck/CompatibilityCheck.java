@@ -11,7 +11,6 @@ import android.provider.Settings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
-import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -240,24 +239,6 @@ public final class CompatibilityCheck {
                 return CheckResult.fail("input 探测异常：" + e.getMessage());
             }
         });
-        // A4/B2：隐藏接口可用性（只检查方法是否存在，不实际调用）
-        add(report, "hidden_user_activity", "隐藏接口 userActivity", () -> {
-            boolean exists = methodExists(PowerManager.class, "userActivity",
-                    int.class, long.class, int.class, int.class);
-            return exists ? CheckResult.pass("存在（按屏保活可用）")
-                    : CheckResult.warn("不存在：按屏保活降级，依赖挂机保活设置");
-        });
-        add(report, "hidden_ime_policy", "隐藏接口 setDisplayImePolicy", () -> {
-            boolean exists = methodExists(android.hardware.display.DisplayManager.class,
-                    "setDisplayImePolicy", int.class, int.class);
-            return exists ? CheckResult.pass("存在")
-                    : CheckResult.warn("不存在（Android 14/17 已移除）：输入法可能弹主屏，卡级降级为 setText/剪贴板");
-        });
-        add(report, "hidden_input_manager", "隐藏接口 InputManager", () -> {
-            Class<?> type = ClassForName.inputManager();
-            return methodExists(type, "getInstance") ? CheckResult.pass("可找到 " + type.getSimpleName() + ".getInstance")
-                    : CheckResult.warn("应用进程未找到输入接口，请查看虚拟屏滑动实测");
-        });
         add(report, "battery_whitelist", "电池优化白名单", () -> {
             try {
                 PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -269,9 +250,17 @@ public final class CompatibilityCheck {
             }
         });
         add(report, "display_build", "虚拟屏建屏", () -> displayProbe(report));
+        if (report.items.stream().noneMatch(item -> "hidden_user_activity".equals(item.code))) {
+            addDisplayPolicies(report, 0, -1, -1);
+        }
         if (report.items.stream().noneMatch(item -> "display_touch".equals(item.code))) {
             add(report, "display_touch", "虚拟屏滑动实测", () -> CheckResult.skip("未取得测试屏"));
         }
+        // 实测首选通道收到完整滑动才能确认定向接口。备用通道与失败原因由实测项说明。
+        add(report, "hidden_input_manager", "定向输入接口", () ->
+                report.items.stream().anyMatch(item -> "display_touch".equals(item.code) && item.severity == Severity.PASS)
+                        ? CheckResult.pass("已通过特权通道向虚拟屏发送滑动。")
+                        : CheckResult.skip("未确认特权通道可用，详见「虚拟屏滑动实测」。"));
         add(report, "clipboard", "剪贴板通道", CompatibilityCheck::clipboardProbe);
 
         report.suggestedFlagsPreset = suggestFlagsPreset(report);
@@ -306,6 +295,27 @@ public final class CompatibilityCheck {
         }
     }
 
+    // 保留原 JSON 检查码。按屏保活只适用于独立显示组，未知结果不推断系统缺少接口。
+    static void addDisplayPolicies(Report report, int flags, int keepAwake, int ime) {
+        add(report, "hidden_user_activity", "按屏保活", () -> {
+            if (flags == 0) return CheckResult.skip("未取得虚拟屏建屏参数");
+            if ((flags & DisplayFlags.OWN_DISPLAY_GROUP) == 0) {
+                return CheckResult.skip("当前虚拟屏与主屏共用显示组，不单独保活。");
+            }
+            return switch (keepAwake) {
+                case 1 -> CheckResult.pass("正在定期向虚拟屏发送保活请求。");
+                case 0 -> CheckResult.warn("按屏保活未运行。若长时间挂机时休眠，请检查「虚拟屏」中的「挂机保活」。");
+                default -> CheckResult.skip("显示服务未返回保活状态。");
+            };
+        });
+        add(report, "hidden_ime_policy", "虚拟屏输入法", () -> switch (ime) {
+            case 1 -> CheckResult.pass("已确认输入法策略为在虚拟屏显示。");
+            case 0 -> CheckResult.warn("系统未将键盘设在虚拟屏，输入文字可改用粘贴。");
+            default -> CheckResult.skip(flags == 0 ? "未取得虚拟屏输入法策略"
+                    : "无法确认键盘显示位置，输入文字可改用粘贴。");
+        });
+    }
+
     // 建屏探针：池里已有在用的屏就复用它（自检不再另建第二块），没有才建一块、测完释放
     private static CheckResult displayProbe(Report report) {
         IDisplayService service = DisplayCapability.displayService();
@@ -321,11 +331,8 @@ public final class CompatibilityCheck {
             DisplaySession session = leased.session;
             String flags = session.getActualFlags() == 0 ? "未知"
                     : String.format("0x%08X", session.getActualFlags());
-            String ime = switch (session.getImePolicy()) {
-                case 1 -> "分屏策略已生效";
-                case 0 -> "无策略";
-                default -> "不可用（系统移除）";
-            };
+            addDisplayPolicies(report, session.getActualFlags(),
+                    service.getDisplayKeepAwakeState(session.getDisplayId()), session.getImePolicy());
             DisplaySessionPool.Leased probeLease = leased;
             add(report, "display_touch", "虚拟屏滑动实测", () -> DisplayTouchProbe.run(service, probeLease));
             // TC-A1-02：只改 DPI（尺寸不变）也必须真正下发 resizeDisplay。
@@ -346,7 +353,7 @@ public final class CompatibilityCheck {
             return CheckResult.pass((reused ? "复用现有虚拟屏" : "建屏成功")
                     + " displayId=" + session.getDisplayId()
                     + "，参数 " + profile.label() + "，" + session.getWidth() + "×" + session.getHeight()
-                    + "@" + session.getDensityDpi() + "，flags=" + flags + "，IME " + ime
+                    + "@" + session.getDensityDpi() + "，flags=" + flags
                     + "，DPI-only resize=" + (reused ? "跳过（复用中）" : dpiOnly ? "成功" : "失败")
                     + "，按屏命令=" + (commandOk ? "可用" : "不可用")
                     + "，系统内本应用虚拟屏=" + DisplayBootstrap.countTouchToolDisplays() + " 块");
@@ -405,32 +412,7 @@ public final class CompatibilityCheck {
         return manufacturer.isEmpty() ? "unknown" : manufacturer;
     }
 
-    private static boolean methodExists(Class<?> clazz, String name, Class<?>... parameterTypes) {
-        if (clazz == null) return false;
-        try {
-            clazz.getDeclaredMethod(name, parameterTypes);
-            return true;
-        } catch (Throwable e) {
-            return false;
-        }
-    }
-
     private interface Probe {
         CheckResult run() throws Throwable;
-    }
-
-    // 单独抽出来，方便方法不存在时返回 null 而不是抛异常
-    private static final class ClassForName {
-        static Class<?> inputManager() {
-            try {
-                try {
-                    return Class.forName("android.hardware.input.InputManagerGlobal");
-                } catch (ClassNotFoundException e) {
-                    return Class.forName("android.hardware.input.InputManager");
-                }
-            } catch (Throwable e) {
-                return null;
-            }
-        }
     }
 }

@@ -15,7 +15,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
@@ -46,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import top.bogey.touch_tool.service.display.DisplayTouchInjector;
 import top.bogey.touch_tool.service.display.DisplayCommand;
 import top.bogey.touch_tool.service.display.DisplayFlags;
+import top.bogey.touch_tool.service.display.DisplaySystemPolicy;
 import top.bogey.touch_tool.service.display.DisplaySurfaceFactory;
 import top.bogey.touch_tool.service.display.DisplayRotation;
 import top.bogey.touch_tool.service.display.IDisplayService;
@@ -83,8 +83,6 @@ public class ShizukuService extends IShizukuService.Stub {
     private final Map<Integer, Integer> imePolicies = new ConcurrentHashMap<>();
     // 按屏保活任务：displayId → 周期 Runnable，释放时移除
     private final Map<Integer, Runnable> keepAwakeTasks = new ConcurrentHashMap<>();
-    // 按屏 userActivity 是否可用：只探测一次，避免反复刷异常日志
-    private volatile Boolean keepAwakeSupported = null;
     // DisplayManager/VirtualDisplay 的部分路径要求有 Looper，显示操作统一走专属线程
     private HandlerThread displayThread;
     private Handler displayHandler;
@@ -324,6 +322,14 @@ public class ShizukuService extends IShizukuService.Stub {
         checkCaller();
         Integer flags = displayFlags.get(displayId);
         return flags == null ? 0 : flags;
+    }
+
+    // 首次按屏请求成功后才会保留周期任务。
+    @Override
+    public int getDisplayKeepAwakeState(int displayId) {
+        checkCaller();
+        if (!displays.containsKey(displayId)) return -1;
+        return keepAwakeTasks.containsKey(displayId) ? 1 : 0;
     }
 
     @Override
@@ -819,10 +825,8 @@ public class ShizukuService extends IShizukuService.Stub {
         displayFlags.put(displayId, flags);
         AppLog.d(TAG_DISPLAY, "已创建虚拟屏 displayId=" + displayId + " trusted=" + trusted
                 + " preset=" + preset + " flags=" + flags);
-        // 输入法出现在本屏而不是主屏（隐藏接口，失败不影响建屏；结果回传 App）
-        imePolicies.put(displayId, applyImePolicy(manager, displayId));
-        // 自成一组的屏需要持续喂唤醒事件，否则会跟着主屏一起休眠（按屏 userActivity，不点亮主屏）
-        startKeepAwake(displayId);
+        imePolicies.put(displayId, DisplaySystemPolicy.applyImePolicy(displayId, flags));
+        if ((flags & DisplayFlags.OWN_DISPLAY_GROUP) != 0) startKeepAwake(displayId, flags);
         return displayId;
     }
 
@@ -925,20 +929,6 @@ public class ShizukuService extends IShizukuService.Stub {
         String output = result.getOutput();
         if (output == null) return true;
         return !output.contains("Error:") && !output.contains("Exception:") && !output.contains("does not exist");
-    }
-
-    // 设置输入法策略并回传结果（B2）：1 成功、-1 不可用（Android 14/17 已移除该隐藏方法，只打日志不再静默）
-    private int applyImePolicy(DisplayManager manager, int displayId) {
-        try {
-            Method method = DisplayManager.class.getDeclaredMethod("setDisplayImePolicy", int.class, int.class);
-            method.setAccessible(true);
-            // 1 = DISPLAY_IME_POLICY_LOCAL：输入法显示在这块屏上
-            method.invoke(manager, displayId, 1);
-            return 1;
-        } catch (Throwable e) {
-            AppLog.e(TAG_DISPLAY, "设置输入法策略失败，输入法可能弹在主屏（已回传 App 标记 IME 不可用）", e);
-            return -1;
-        }
     }
 
     private synchronized DisplayManager displayManager() throws Exception {
@@ -1125,14 +1115,14 @@ public class ShizukuService extends IShizukuService.Stub {
     }
 
     // 按屏保活：每 30 秒给该屏补一次用户活动，避免自成一组的屏跟随主屏休眠
-    private void startKeepAwake(int displayId) {
+    private void startKeepAwake(int displayId, int flags) {
         Handler handler = ensureDisplayHandler();
         if (handler == null) return;
         stopKeepAwake(displayId);
         Runnable[] holder = new Runnable[1];
         holder[0] = () -> {
             if (!displays.containsKey(displayId)) return;
-            if (!userActivity(displayId)) {
+            if (!DisplaySystemPolicy.userActivity(displayId, flags)) {
                 // 当前系统拿不到 per-display 唤醒接口：不保活，也不退回会点亮主屏的全局唤醒
                 keepAwakeTasks.remove(displayId);
                 return;
@@ -1149,31 +1139,6 @@ public class ShizukuService extends IShizukuService.Stub {
         Runnable task = keepAwakeTasks.remove(displayId);
         if (task != null && displayHandler != null) {
             displayHandler.removeCallbacks(task);
-        }
-    }
-
-    // per-display userActivity 是隐藏接口；拿不到就不保活，绝不退回会点亮主屏的全局唤醒
-    private boolean userActivity(int displayId) {
-        if (Boolean.FALSE.equals(keepAwakeSupported)) return false;
-        try {
-            Context base = baseContext();
-            PowerManager powerManager = base == null ? null : (PowerManager) base.getSystemService(Context.POWER_SERVICE);
-            if (powerManager == null) {
-                keepAwakeSupported = false;
-                return false;
-            }
-            Method method = PowerManager.class.getDeclaredMethod("userActivity", int.class, long.class, int.class, int.class);
-            method.setAccessible(true);
-            // event=0（OTHER）、flags=0
-            method.invoke(powerManager, displayId, SystemClock.uptimeMillis(), 0, 0);
-            keepAwakeSupported = true;
-            return true;
-        } catch (Throwable e) {
-            if (!Boolean.FALSE.equals(keepAwakeSupported)) {
-                AppLog.e(TAG_DISPLAY, "当前系统不支持按屏保活，虚拟屏可能随主屏休眠", e);
-            }
-            keepAwakeSupported = false;
-            return false;
         }
     }
 

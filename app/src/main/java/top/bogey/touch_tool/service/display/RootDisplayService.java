@@ -367,6 +367,18 @@ public final class RootDisplayService implements IDisplayService {
         }
     }
 
+    // 旧版服务不支持查询时保留未知状态。
+    @Override
+    public int getDisplayKeepAwakeState(int displayId) {
+        IRootDisplayService service = service();
+        if (service == null) return -1;
+        try {
+            return service.getDisplayKeepAwakeState(displayId);
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
     @Override
     public int getDisplayImePolicy(int displayId) {
         IRootDisplayService service = service();

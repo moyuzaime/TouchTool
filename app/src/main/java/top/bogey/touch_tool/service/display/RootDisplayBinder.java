@@ -10,7 +10,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -60,7 +59,6 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
     private final Handler commandHandler;
     private DisplayManager displayManager;
     private final Map<Integer, Runnable> keepAwakeTasks = new ConcurrentHashMap<>();
-    private volatile Boolean keepAwakeSupported = null;
     // dumpsys 缓存
     private final Object dumpLock = new Object();
     private String cachedActivityDump;
@@ -144,9 +142,8 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
         displays.put(displayId, display);
         displayFlags.put(displayId, flags);
         Log.i(TAG, "建屏成功 displayId=" + displayId + " preset=" + preset + " flags=" + flags);
-        int imePolicy = applyImePolicy(manager, displayId);
-        imePolicies.put(displayId, imePolicy);
-        startKeepAwake(displayId);
+        imePolicies.put(displayId, DisplaySystemPolicy.applyImePolicy(displayId, flags));
+        if ((flags & DisplayFlags.OWN_DISPLAY_GROUP) != 0) startKeepAwake(displayId, flags);
         return displayId;
     }
 
@@ -474,6 +471,14 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
         return flags == null ? 0 : flags;
     }
 
+    // 首次按屏请求成功后才会保留周期任务。
+    @Override
+    public int getDisplayKeepAwakeState(int displayId) {
+        checkCaller();
+        if (!displays.containsKey(displayId)) return -1;
+        return keepAwakeTasks.containsKey(displayId) ? 1 : 0;
+    }
+
     @Override
     public int getDisplayImePolicy(int displayId) {
         checkCaller();
@@ -580,53 +585,25 @@ final class RootDisplayBinder extends IRootDisplayService.Stub {
         return displayManager;
     }
 
-    // 设置输入法策略并回传结果（B2）：1 成功、-1 不可用（Android 17 已无该隐藏方法）
-    private int applyImePolicy(DisplayManager manager, int displayId) {
-        try {
-            Method method = DisplayManager.class.getMethod("setDisplayImePolicy", int.class, int.class);
-            method.setAccessible(true);
-            method.invoke(manager, displayId, 1);
-            return 1;
-        } catch (Throwable e) {
-            Log.w(TAG, "设置输入法策略失败（Android 14/17 可能已移除）", e);
-            return -1;
-        }
-    }
-
-    private void startKeepAwake(int displayId) {
+    // 建屏线程先执行一次，失败就不排后续保活。
+    private void startKeepAwake(int displayId, int flags) {
         stopKeepAwake(displayId);
         Runnable[] holder = new Runnable[1];
         holder[0] = () -> {
             if (!displays.containsKey(displayId)) return;
-            if (!userActivity(displayId)) {
+            if (!DisplaySystemPolicy.userActivity(displayId, flags)) {
                 keepAwakeTasks.remove(displayId);
                 return;
             }
             displayHandler.postDelayed(holder[0], 30_000);
         };
         keepAwakeTasks.put(displayId, holder[0]);
-        displayHandler.post(holder[0]);
+        holder[0].run();
     }
 
     private void stopKeepAwake(int displayId) {
         Runnable task = keepAwakeTasks.remove(displayId);
         if (task != null) displayHandler.removeCallbacks(task);
-    }
-
-    private boolean userActivity(int displayId) {
-        if (Boolean.FALSE.equals(keepAwakeSupported)) return false;
-        try {
-            PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-            Method method = PowerManager.class.getDeclaredMethod("userActivity", int.class, long.class, int.class, int.class);
-            method.setAccessible(true);
-            method.invoke(powerManager, displayId, SystemClock.uptimeMillis(), 0, 0);
-            keepAwakeSupported = true;
-            return true;
-        } catch (Throwable e) {
-            keepAwakeSupported = false;
-            Log.w(TAG, "当前系统不支持按屏保活", e);
-            return false;
-        }
     }
 
     // 反射取 ActivityTaskManager 服务（D2 切屏用）

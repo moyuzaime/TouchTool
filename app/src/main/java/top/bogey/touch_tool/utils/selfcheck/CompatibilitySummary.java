@@ -42,8 +42,7 @@ public final class CompatibilitySummary {
     public static String detail(Item item) {
         if (item.severity == Severity.WARN) {
             return switch (item.code) {
-                case "hidden_ime_policy" -> "键盘可能弹在主屏，可改用粘贴输入。";
-                case "hidden_user_activity" -> "未检测到按屏保活接口，请检查挂机保活设置。";
+                case "notification" -> "未授予。如需接收通知，请在系统的应用通知设置中允许通知。";
                 case "battery_whitelist" -> item.detail.startsWith("未加入")
                         ? "系统可能中断长时间运行的任务。可在「应用设置」中选择「忽略电量限制」。" : item.detail;
                 case "overlay" -> "未授予悬浮窗权限，无法显示预览和悬浮窗。";
@@ -59,7 +58,7 @@ public final class CompatibilitySummary {
                 case "inject_privileged" -> item.detail.startsWith("Shizuku")
                         ? "Shizuku 显示服务已连接" : "Root 显示服务已连接";
                 case "display_build" -> item.detail.replace(" displayId=", "，屏幕编号 ")
-                        .replaceFirst("，flags=[^，]*", "").replace("，IME ", "。输入法")
+                        .replaceFirst("，flags=[^，]*", "")
                         .replace("，DPI-only resize=", "。单独调整像素密度")
                         .replace("，按屏命令=", "，按屏命令").replace("，系统内本应用虚拟屏=", "。本应用虚拟屏 ");
                 default -> item.detail.replace("RootSuperUser", "Root").replace("ShizukuSuperUser", "Shizuku")

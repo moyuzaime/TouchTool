@@ -7,6 +7,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
+import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.utils.selfcheck.CompatibilityCheck.Item;
 import top.bogey.touch_tool.utils.selfcheck.CompatibilityCheck.Report;
 import top.bogey.touch_tool.utils.selfcheck.CompatibilityCheck.Severity;
@@ -38,5 +39,35 @@ public class CompatibilitySummaryTest {
         assertEquals(error.detail, CompatibilitySummary.detail(error));
         Item unknown = new Item("battery_whitelist", "电池优化白名单", Severity.WARN, "无法检测");
         assertEquals(unknown.detail, CompatibilitySummary.detail(unknown));
+    }
+
+    // 独立显示组按保活任务状态判断，输入法只认服务端确认的本屏策略。
+    @Test
+    public void usesServiceResultsForIndependentDisplay() {
+        Report report = new Report();
+        CompatibilityCheck.addDisplayPolicies(report, DisplayFlags.OWN_DISPLAY_GROUP, 1, 0);
+        assertEquals("hidden_user_activity", report.items.get(0).code);
+        assertEquals(Severity.PASS, report.items.get(0).severity);
+        assertEquals("hidden_ime_policy", report.items.get(1).code);
+        assertEquals(Severity.WARN, report.items.get(1).severity);
+        Report reversed = new Report();
+        CompatibilityCheck.addDisplayPolicies(reversed, DisplayFlags.OWN_DISPLAY_GROUP, 0, 1);
+        assertEquals(Severity.WARN, reversed.items.get(0).severity);
+        assertEquals(Severity.PASS, reversed.items.get(1).severity);
+    }
+
+    // 共用主屏显示组无需按屏保活，旧服务和建屏失败也不能推断接口缺失。
+    @Test
+    public void skipsSharedGroupAndUnknownResults() {
+        Report shared = new Report();
+        CompatibilityCheck.addDisplayPolicies(shared, DisplayFlags.PUBLIC, 0, 0);
+        assertEquals(Severity.SKIP, shared.items.get(0).severity);
+        assertEquals(Severity.WARN, shared.items.get(1).severity);
+        for (int flags : new int[]{0, DisplayFlags.OWN_DISPLAY_GROUP}) {
+            Report unknown = new Report();
+            CompatibilityCheck.addDisplayPolicies(unknown, flags, -1, -1);
+            assertEquals(2, unknown.count(Severity.SKIP));
+            assertEquals(2, unknown.items.size());
+        }
     }
 }

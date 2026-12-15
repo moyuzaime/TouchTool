@@ -69,4 +69,7 @@ interface IRootDisplayService {
     boolean injectGamepadStick(int displayId, float lx, float ly, float rx, float ry,
                                float lt, float rt, int durationMs, int targetUid);
     String gamepadCapabilities();
+
+    // 按屏保活任务：1 运行中，0 未运行，-1 未知。
+    int getDisplayKeepAwakeState(int displayId);
 }

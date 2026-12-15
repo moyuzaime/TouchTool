@@ -30,7 +30,12 @@ public interface IDisplayService {
         return 0;
     }
 
-    // 屏输入法策略（B2）：-1 不可用/未知，0 无策略，1 分屏策略
+    // 按屏保活任务：1 运行中，0 未运行，-1 未知。
+    default int getDisplayKeepAwakeState(int displayId) {
+        return -1;
+    }
+
+    // 屏输入法策略（B2）：-1 不可用/未知，0 非本屏，1 分屏策略
     default int getDisplayImePolicy(int displayId) {
         return -1;
     }

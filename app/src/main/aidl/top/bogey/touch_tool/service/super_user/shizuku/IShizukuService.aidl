@@ -51,7 +51,7 @@ interface IShizukuService {
     int createDisplayEx(in Surface surface, int width, int height, int densityDpi, int flagsPreset, boolean destroyContent) = 22;
     // 本次建屏实际使用的 flags（取不到返回 0），供自检回显
     int getDisplayFlags(int displayId) = 23;
-    // 屏输入法策略：-1 不可用/未知，0 无策略，1 分屏策略（结果回传 App，方案 B2）
+    // 屏输入法策略：-1 不可用/未知，0 非本屏，1 分屏策略（结果回传 App，方案 B2）
     int getDisplayImePolicy(int displayId) = 24;
     // 按屏执行白名单命令（E3）：服务端再校验一次白名单与元字符
     String runCommandOnDisplay(int displayId, String command) = 25;
@@ -83,4 +83,7 @@ interface IShizukuService {
                                float lt, float rt, int durationMs, int targetUid) = 39;
     // 能力探测：uhid/assoc/inject/vgamepad/sdk
     String gamepadCapabilities() = 40;
+
+    // 按屏保活任务：1 运行中，0 未运行，-1 未知。
+    int getDisplayKeepAwakeState(int displayId) = 41;
 }

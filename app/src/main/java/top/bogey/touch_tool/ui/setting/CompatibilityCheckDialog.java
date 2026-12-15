@@ -23,6 +23,7 @@ import java.util.Locale;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.databinding.DialogCompatibilityCheckBinding;
+import top.bogey.touch_tool.databinding.DialogCompatibilityPanelBinding;
 import top.bogey.touch_tool.databinding.ItemCompatibilityCheckBinding;
 import top.bogey.touch_tool.databinding.ItemCompatibilityTotalBinding;
 import top.bogey.touch_tool.service.display.DisplayFlags;
@@ -53,17 +54,15 @@ public final class CompatibilityCheckDialog {
                 .setBackgroundInsetTop(inset)
                 .setBackgroundInsetBottom(inset);
         LayoutInflater inflater = LayoutInflater.from(builder.getContext());
-        DialogCompatibilityCheckBinding binding = DialogCompatibilityCheckBinding.inflate(inflater);
+        // 滚动区只占按钮行以外的高度，避免系统按钮栏在窄屏堆叠后被裁切。
+        DialogCompatibilityPanelBinding panel = DialogCompatibilityPanelBinding.inflate(inflater);
+        DialogCompatibilityCheckBinding binding = panel.report;
         AlertDialog dialog = builder.setTitle(R.string.compatibility_check)
-                .setView(binding.getRoot())
-                .setPositiveButton(R.string.check_copy_json, null)
-                .setNeutralButton(R.string.check_original, null)
-                .setNegativeButton(R.string.close, null)
+                .setView(panel.getRoot())
                 .show();
-        Button copy = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        Button toggle = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-        copy.setEnabled(false);
-        toggle.setEnabled(false);
+        panel.close.setOnClickListener(v -> dialog.dismiss());
+        Button copy = panel.copyJson;
+        Button toggle = panel.toggle;
 
         ThreadUtil.execute(() -> {
             try {

@@ -690,7 +690,7 @@ public class TaskRunnable implements Runnable {
         return session;
     }
 
-    // IME 策略结果（B2）：-1 表示当前系统已移除该隐藏接口，输入法可能弹在主屏
+    // IME 策略结果（B2）：仅 1 表示已确认本屏输入法策略
     private final AtomicBoolean imeFallbackLogged = new AtomicBoolean(false);
 
     public boolean isDisplayImeLocal() {
@@ -703,7 +703,7 @@ public class TaskRunnable implements Runnable {
         DisplaySession session = getDisplaySession();
         if (session == null || session.getImePolicy() == 1) return;
         if (imeFallbackLogged.compareAndSet(false, true)) {
-            addLog("IME 不可用（当前系统无分屏输入法策略），已降级为节点 setText / 剪贴板注入");
+            addLog("未确认虚拟屏本地输入法策略，已降级为节点 setText / 剪贴板注入");
         }
     }
 

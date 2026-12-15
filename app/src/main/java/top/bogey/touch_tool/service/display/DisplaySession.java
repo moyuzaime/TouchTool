@@ -228,7 +228,7 @@ public final class DisplaySession {
         return actualFlags;
     }
 
-    // IME 策略：-1 不可用/未知，0 无策略，1 分屏策略（B2）
+    // IME 策略：-1 不可用/未知，0 非本屏，1 分屏策略（B2）
     public int getImePolicy() {
         return imePolicy;
     }
