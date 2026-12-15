@@ -224,6 +224,7 @@ public class BlueprintZoomDeviceTest {
         float center = layout.getWidth() * 0.52f;
         float y = layout.getHeight() * 0.73f;
         float spread = layout.getWidth() * 0.14f;
+        layout.setScaleValue(0.30f);
         float initialScale = layout.getScaleValue();
         sendTouch(layout, down, 0, MotionEvent.ACTION_DOWN, y, center - spread);
         sendTouch(layout, down, 12, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
@@ -233,6 +234,8 @@ public class BlueprintZoomDeviceTest {
             sendTouch(layout, down, 12 + 15 * step, MotionEvent.ACTION_MOVE, y, center - half, center + half);
         }
         assertTrue(layout.getScaleValue() > initialScale);
+        assertTrue("实际缩放 " + layout.getScaleValue(), layout.getScaleValue() >= BlueprintWindow.WIDGET_SCALE);
+        assertTrue("捏合中保留紧凑卡面", anchorCard.isCompact());
         float anchorX = anchorCard.getX();
         float half = spread * 2.44f;
         float move = layout.getWidth() * 0.05f;
@@ -246,6 +249,7 @@ public class BlueprintZoomDeviceTest {
         sendTouch(layout, down, 237, MotionEvent.ACTION_MOVE, y, left + move);
         sendTouch(layout, down, 252, MotionEvent.ACTION_UP, y, left + move);
         assertEquals(anchorX + 2f * move, anchorCard.getX(), 1f);
+        assertFalse("结束捏合后恢复编辑", anchorCard.isCompact());
         assertTrue(layout.getSelectedActions().isEmpty());
     }
 
@@ -269,6 +273,75 @@ public class BlueprintZoomDeviceTest {
         } finally {
             event.recycle();
         }
+    }
+
+    // 快速甩动有惯性，按下立即刹停，慢速微调和取消手势都不续滑。
+    @Test
+    public void backgroundFlingStopsOnTouch() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Task task = new Task();
+        task.setTitle("蓝图惯性平移");
+        DelayAction action = new DelayAction();
+        action.setPos(6, 4);
+        task.addAction(action);
+        TaskSaver saver = TaskSaver.getInstance();
+        saver.saveTask(task);
+        float[] position = new float[2];
+        try {
+            openTask(instrumentation, task);
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout == null ? null : layout.getActionCard(action);
+                return card != null && card.getWidth() > 0 && card.isNeedDraw();
+            });
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(action);
+                float dx = layout.getWidth() * 0.15f;
+                position[0] = card.getX() - dx;
+                swipeBackground(layout, -dx, 80, MotionEvent.ACTION_UP);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                return layout.getActionCard(action).getX() < position[0] - 3;
+            });
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(action);
+                float x = card.getX();
+                float dx = layout.getWidth() * 0.12f;
+                swipeBackground(layout, dx, 800, MotionEvent.ACTION_UP);
+                assertEquals(x + dx, card.getX(), 1f);
+                swipeBackground(layout, -dx, 70, MotionEvent.ACTION_CANCEL);
+                assertEquals(x, card.getX(), 1f);
+                swipeBackground(layout, dx, 55, MotionEvent.ACTION_UP);
+                assertEquals("续滑时子卡仍在临时起点", x, card.getX(), 1f);
+                long down = SystemClock.uptimeMillis();
+                sendTouch(layout, down, 0, MotionEvent.ACTION_DOWN, layout.getHeight() * 0.8f, layout.getWidth() * 0.5f);
+                sendTouch(layout, down, 10, MotionEvent.ACTION_CANCEL, layout.getHeight() * 0.8f, layout.getWidth() * 0.5f);
+                position[1] = card.getX();
+                assertEquals(x + dx, position[1], 1f);
+            });
+            SystemClock.sleep(420);
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                assertEquals(position[1], layout.getActionCard(action).getX(), 1f);
+                assertTrue(layout.getSelectedActions().isEmpty());
+            });
+        } finally {
+            closeTask(instrumentation, saver, task);
+        }
+    }
+
+    // 连续采样一条水平滑动轨迹，避免仅用 DOWN/UP 时系统无法估算速度。
+    private static void swipeBackground(CardLayoutView layout, float dx, int duration, int end) {
+        long down = SystemClock.uptimeMillis();
+        float x = layout.getWidth() * 0.5f, y = layout.getHeight() * 0.8f;
+        sendTouch(layout, down, 0, MotionEvent.ACTION_DOWN, y, x);
+        for (int i = 1; i <= 5; i++) {
+            sendTouch(layout, down, duration * i / 5, MotionEvent.ACTION_MOVE, y, x + dx * i / 5);
+        }
+        sendTouch(layout, down, duration + 5, end, y, x + dx);
     }
 
     // 千卡蓝图在加载途中平移一整屏，检查旧窗口回收、低倍率不建控件以及放大后补齐。
@@ -355,6 +428,9 @@ public class BlueprintZoomDeviceTest {
                 ActionCard card = layout.getActionCard(target);
                 return card != null && card.isNeedDraw() && card.isWidgetsEnsured() && !card.isCompact();
             });
+            if (InstrumentationRegistry.getArguments().containsKey("captureZoom")) {
+                capturePanPreview(instrumentation);
+            }
         } finally {
             instrumentation.runOnMainSync(() -> {
                 if (observed.get() != null) observed.get().removeOnFrameMetricsAvailableListener(listener);
@@ -365,6 +441,27 @@ public class BlueprintZoomDeviceTest {
                 }
             });
             closeTask(instrumentation, saver, task);
+        }
+    }
+
+    // 截图时保持手指按下，让画面同时包含已加载卡片和刚进入屏幕的预览。
+    private static void capturePanPreview(Instrumentation instrumentation) throws Exception {
+        long down = SystemClock.uptimeMillis();
+        instrumentation.runOnMainSync(() -> {
+            CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+            layout.setEditable(false);
+            float y = layout.getHeight() * 0.8f;
+            sendTouch(layout, down, 0, MotionEvent.ACTION_DOWN, y, layout.getWidth() * 0.92f);
+            sendTouch(layout, down, 90, MotionEvent.ACTION_MOVE, y, layout.getWidth() * 0.12f);
+        });
+        try {
+            captureZoom(instrumentation, "blueprint-pan-preview.png");
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                sendTouch(layout, down, 600, MotionEvent.ACTION_CANCEL, layout.getHeight() * 0.8f, layout.getWidth() * 0.12f);
+                layout.setEditable(true);
+            });
         }
     }
 

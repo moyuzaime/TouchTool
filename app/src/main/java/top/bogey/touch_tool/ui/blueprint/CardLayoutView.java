@@ -30,6 +30,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -38,6 +39,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.OverScroller;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -75,6 +77,7 @@ import top.bogey.touch_tool.bean.save.variable.VariableSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.CardDragMath;
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinCachedView;
@@ -235,9 +238,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final RectF previewCoverage = new RectF();
     private final RectF previewViewport = new RectF();
     private final RectF previewBounds = new RectF();
-    private final RectF previewTargetBounds = new RectF();
-    private final Path previewLinks = new Path();
-    private final Paint previewFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<BlueprintOverview.Card> visiblePreviews = new ArrayList<>();
     private final Paint previewInk = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean previewDuringPan;
     private float previewScale;
@@ -245,6 +246,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // begin/commit；期间卡片坐标就是提交时的基准，谁也不能再 updateCardsPos，否则平移量会被叠两次
     private boolean cameraTransient = false;
     private float cameraBaseOffsetX, cameraBaseOffsetY;     // 临时态起点，画布平移量 = 当前偏移 - 基线
+    // 只给单指拖动画布续速。双指缩放、拖卡和连线的速度不能带入惯性。
+    private final OverScroller panScroller;
+    private final Runnable flingTick = this::advanceFling;
+    private VelocityTracker panVelocity;
+    private float flingStartX, flingStartY;
     private ValueAnimator offsetAnimator;                   // 当前平移动画，用于打断上一次
     // 连线场景：内容坐标 + 场景索引 + 同色合并；只在成员变化时重建（见 LinkScene）
     private final LinkScene linkScene = new LinkScene();
@@ -363,9 +369,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         longTouchHandler = new Handler(Looper.getMainLooper());
         doubleTouchHandler = new Handler(Looper.getMainLooper());
 
+        panScroller = new OverScroller(context);
         gridSize = DisplayUtil.dp2px(context, GRID_DP_SIZE);
         overview = new BlueprintOverview(context, gridSize, this::postInvalidateOnAnimation);
-        previewFill.setColor(BlueprintCardColors.resolve(context).surface());
+        previewInk.setStyle(Paint.Style.STROKE);
+        previewInk.setStrokeWidth(gridSize * 0.25f);
 
         colorCanvasForeground = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant);
         colorSelection = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
@@ -423,6 +431,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 previousFocusX = detector.getFocusX();
                 previousFocusY = detector.getFocusY();
                 touchState = TouchState.TOUCH_SCALE;
+                if (virtualize) previewDuringPan = true;
                 return true;
             }
 
@@ -430,7 +439,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             public void onScaleEnd(@NonNull ScaleGestureDetector detector) {
                 touchState = TouchState.TOUCH_NONE;
                 if (virtualize) scheduleZoomWindow();
-                else loader.reorderRemaining();
+                else {
+                    loader.reorderRemaining();
+                    loader.resume();
+                    updateCardsPos();
+                    scheduleMaterializeFlush();
+                }
             }
         });
         // 单手快速缩放：框架的 quick scale（双击后按住上下拖）已能完成，
@@ -456,6 +470,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     @Override
     protected void onDetachedFromWindow() {
         detached = true;
+        stopOffsetAnimation();
+        recycleVelocity();
+        cameraTransient = false;
         clearLinkGesture();
         cancelPanWindow();
         clearMaterializeQueue();
@@ -506,6 +523,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 释放视口外卡片（虚拟化会按需重建），并清掉会话缓存与连线缓存；执行大任务前也会调用来腾堆
     public void releaseOffscreenCards() {
+        overview.clearPreviews();
         clearCardPool();
         prefetchQueue.clear();
         warmWidgetIds.clear();
@@ -1224,6 +1242,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     public void setTask(Task task) {
         Trace.beginSection("task.load");                    // Step 0 打点：任务加载总入口
         loadStartNanos = System.nanoTime();                  // 加载耗时打点起点
+        stopOffsetAnimation();
+        recycleVelocity();
         windowFillLogged = false;
         lastRefreshVp.setEmpty();
         overview.clear();
@@ -1447,74 +1467,47 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return card != null && card.isNeedDraw() && card.getWidth() > 0;
     }
 
-    // 平移中新露出的卡片保持标题和连接位置，值控件在相机稳定后补齐。
+    // 预览与真实卡使用同一个内容坐标系和走线路径；只为视口内缺失的卡片计算槽位。
     private void drawPanPreviews(Canvas canvas, float grid) {
         collectPreviewCandidates(grid);
         canvas.save();
         canvas.translate(offsetX, offsetY);
-        previewInk.setColor(colorCanvasForeground);
-        previewInk.setStyle(Paint.Style.STROKE);
-        previewInk.setStrokeWidth(grid * 0.18f);
-        previewLinks.rewind();
+        canvas.scale(scale, scale);
+        previewInk.setPathEffect(linkCornerEffect);
         for (Action action : previewCandidates) {
             if (isRealCardDrawn(action)) continue;
             getPreviewBounds(action, grid, previewBounds, false);
             if (!RectF.intersects(previewViewport, previewBounds)) continue;
-            for (Pin pin : action.getPins()) {
+            BlueprintOverview.Card card = overview.preview(task, action);
+            visiblePreviews.add(card);
+            for (BlueprintOverview.Slot slot : card.slots.values()) {
+                Pin pin = slot.pin;
                 if (!pin.isLinked()) continue;
                 for (Map.Entry<String, String> link : pin.getLinks().entrySet()) {
                     Action target = actionById.get(link.getValue());
-                    if (target == null) continue;
-                    boolean realTarget = isRealCardDrawn(target);
-                    if (!realTarget && !pin.isOut() && previewCandidateIds.contains(target.getId())) continue;
-                    getPreviewBounds(target, grid, previewTargetBounds, false);
-                    if (previewTargetBounds.isEmpty()) continue;
-                    float fromX = pin.isVertical() ? previewBounds.centerX() : pin.isOut() ? previewBounds.right : previewBounds.left;
-                    float fromY = pin.isVertical() ? pin.isOut() ? previewBounds.bottom : previewBounds.top : previewBounds.centerY();
-                    float toX = pin.isVertical() ? previewTargetBounds.centerX() : pin.isOut() ? previewTargetBounds.left : previewTargetBounds.right;
-                    float toY = pin.isVertical() ? pin.isOut() ? previewTargetBounds.top : previewTargetBounds.bottom : previewTargetBounds.centerY();
-                    if (realTarget) {
+                    if (target == null || target.getPos() == null) continue;
+                    PointF end;
+                    if (isRealCardDrawn(target)) {
                         PinView view = cards.get(target.getId()).getPinView(link.getKey());
-                        if (view != null) {
-                            PointF end = view.getSlotPosInContent(gridSize, linkEndTmp);
-                            toX = end.x * scale;
-                            toY = end.y * scale;
-                        }
-                    }
-                    previewLinks.moveTo(fromX, fromY);
-                    if (pin.isVertical()) {
-                        float middle = (fromY + toY) / 2f;
-                        previewLinks.lineTo(fromX, middle);
-                        previewLinks.lineTo(toX, middle);
+                        if (view == null) continue;
+                        end = view.getSlotPosInContent(gridSize, linkEndTmp);
                     } else {
-                        float middle = (fromX + toX) / 2f;
-                        previewLinks.lineTo(middle, fromY);
-                        previewLinks.lineTo(middle, toY);
+                        // 两端都是屏内预览时只从输出端绘制。对端在屏外时仍需保留穿过边界的线。
+                        if (!pin.isOut() && previewCandidateIds.contains(target.getId())) {
+                            getPreviewBounds(target, grid, previewBounds, false);
+                            if (RectF.intersects(previewViewport, previewBounds)) continue;
+                        }
+                        BlueprintOverview.Slot remote = overview.preview(task, target).slots.get(link.getKey());
+                        if (remote == null) continue;
+                        end = remote.center;
                     }
-                    previewLinks.lineTo(toX, toY);
+                    previewInk.setColor(slot.color);
+                    canvas.drawPath(slot.pathTo(link.getKey(), end, gridSize), previewInk);
                 }
             }
         }
-        canvas.drawPath(previewLinks, previewInk);
-
-        previewInk.setColor(colorSelection);
-        previewInk.setTextSize(grid * 0.92f);
-        float radius = grid * 0.72f;
-        for (Action action : previewCandidates) {
-            if (isRealCardDrawn(action)) continue;
-            getPreviewBounds(action, grid, previewBounds, false);
-            if (!RectF.intersects(previewViewport, previewBounds)) continue;
-            canvas.drawRoundRect(previewBounds, radius, radius, previewFill);
-            previewInk.setStyle(Paint.Style.STROKE);
-            canvas.drawRoundRect(previewBounds, radius, radius, previewInk);
-            String title = action.getTitle();
-            if (title != null) {
-                previewInk.setStyle(Paint.Style.FILL);
-                int count = previewInk.breakText(title, true, Math.max(1f, previewBounds.width() - grid * 1.4f), null);
-                canvas.drawText(title, 0, count, previewBounds.left + grid * 0.7f,
-                        previewBounds.top + grid * 1.4f, previewInk);
-            }
-        }
+        for (BlueprintOverview.Card card : visiblePreviews) overview.drawCard(canvas, card, true);
+        visiblePreviews.clear();
         canvas.restore();
     }
 
@@ -1526,8 +1519,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         for (int i = previewCandidates.size() - 1; i >= 0; i--) {
             Action action = previewCandidates.get(i);
             if (isRealCardDrawn(action)) continue;
-            getPreviewBounds(action, grid, previewBounds, false);
-            if (!previewBounds.contains(x - offsetX, y - offsetY)) continue;
+            if (!overview.preview(task, action).area.contains((x - offsetX) / scale, (y - offsetY) / scale)) continue;
             ActionCard card = cards.get(action.getId());
             removeQueuedAction(action.getId());
             if (card == null) {
@@ -1688,7 +1680,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private ActionCard obtainCard(Action action, boolean lazyWidgets) {
         ActionCard pooled = takePooledCard(action);
         if (pooled != null) return pooled;
-        return factory.create(getContext(), task, action, lazyWidgets);
+        ActionCard card = factory.create(getContext(), task, action, lazyWidgets);
+        // 已有同内容卡的完整测量结果时，先为值控件预留宽度，避免加载完成后整列变宽。
+        if (virtualize && lazyWidgets && card instanceof NormalActionCard) {
+            long size = ActionCard.cachedMeasureSize(action, getResources().getDisplayMetrics().scaledDensity);
+            if (size != 0) card.setMinimumWidth((int) (size >>> 32));
+        }
+        return card;
     }
 
     // 相机稳定后每帧挂一张骨架，或给一张卡补一批值控件。两者不在同帧叠加。
@@ -1732,7 +1730,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
                 card.loadWidgetBatch(System.nanoTime() + WIDGET_BUDGET_NS);
                 scheduleReposition(card);
-                if (card.isWidgetsEnsured()) widgetQueue.remove(card);
+                if (card.isWidgetsEnsured()) {
+                    if (card instanceof NormalActionCard) card.setMinimumWidth(0);
+                    widgetQueue.remove(card);
+                }
             } else {
                 widgetQueue.remove(card);
             }
@@ -2025,7 +2026,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (scale > 0f) card.setDragRest(restX / scale, restY / scale);
         else card.clearDragRest();
 
-        card.setCompact(scale < BlueprintWindow.WIDGET_SCALE);
+        card.setCompact(keepCompact(card));
         boolean visible;
         boolean wasVisible = card.isNeedDraw();
         if (cardW <= 0 || cardH <= 0) {
@@ -2070,7 +2071,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             repositionScheduled = false;
             for (int i = 0, size = pendingReposition.size(); i < size; i++) {
                 ActionCard c = pendingReposition.get(i);
-                if (c.getParent() == this) updateCardPos(c);
+                if (c.getParent() == this) {
+                    updateCardPos(c);
+                    if (virtualize) overview.rememberLayout(c);
+                }
             }
             pendingReposition.clear();
             logWindowIfReady();
@@ -2110,7 +2114,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
         card.updateCardPos(pos.x * g + cameraBaseOffsetX, pos.y * g + cameraBaseOffsetY);
-        card.setCompact(scale < BlueprintWindow.WIDGET_SCALE);
+        card.setCompact(keepCompact(card));
         card.setNeedDraw(true);
         scheduleReposition(card);
     }
@@ -2189,8 +2193,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         invalidate();
     }
 
+    // 捏合跨过编辑阈值时，已显示的值保持原样，已隐藏的等松手后再恢复。
+    private boolean keepCompact(ActionCard card) {
+        return scale < BlueprintWindow.WIDGET_SCALE || (touchState == TouchState.TOUCH_SCALE && card.isCompact());
+    }
+
     private boolean isPanCardWorkPaused() {
-        return virtualize && (cameraTransient || panSettling || touchState == TouchState.TOUCH_SCALE);
+        return touchState == TouchState.TOUCH_SCALE || (virtualize && (cameraTransient || panSettling));
     }
 
     // 手势和缩放条共用延后刷新，只为最后一个视口加载完整卡片。
@@ -2237,8 +2246,47 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         });
     }
 
+    // 用屏幕像素计算速度。低速微调原地停下，快速甩动沿用 Android 的减速曲线。
+    private boolean startFling() {
+        if (panVelocity == null || !cameraTransient || capturing || detached) return false;
+        ViewConfiguration config = ViewConfiguration.get(getContext());
+        panVelocity.computeCurrentVelocity(1000, config.getScaledMaximumFlingVelocity());
+        float vx = panVelocity.getXVelocity(), vy = panVelocity.getYVelocity();
+        float speed = (float) Math.hypot(vx, vy);
+        if (speed < Math.max(config.getScaledMinimumFlingVelocity(), gridSize * 15f)) return false;
+        float factor = Math.min(1f, Math.max(getWidth(), getHeight()) * 4f / speed);
+        flingStartX = offsetX;
+        flingStartY = offsetY;
+        // 从相对原点滚动，保留相机的小数偏移，不卡在负坐标或大坐标边界。
+        panScroller.fling(0, 0, Math.round(vx * factor), Math.round(vy * factor),
+                Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        postOnAnimation(flingTick);
+        return true;
+    }
+
+    // 手指离开后继续同一次画布平移，只在停稳时结算一次卡片位置。
+    private void advanceFling() {
+        if (!cameraTransient || detached) return;
+        if (panScroller.computeScrollOffset()) {
+            offsetX = flingStartX + panScroller.getCurrX();
+            offsetY = flingStartY + panScroller.getCurrY();
+            invalidate();
+        }
+        if (panScroller.isFinished()) commitCameraTransient();
+        else postOnAnimation(flingTick);
+    }
+
+    // 手势结束、多指接管或退出页面时丢弃旧速度。
+    private void recycleVelocity() {
+        if (panVelocity == null) return;
+        panVelocity.recycle();
+        panVelocity = null;
+    }
+
     // 相机只允许一个写者：新手势/缩放/缩放条开始时先停掉在途平移动画（收尾交给调用方决定）
     private void stopOffsetAnimation() {
+        removeCallbacks(flingTick);
+        panScroller.forceFinished(true);
         if (offsetAnimator == null) return;
         offsetAnimator.removeAllListeners();
         offsetAnimator.removeAllUpdateListeners();
@@ -2528,11 +2576,14 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             scaleAllowedForStream = false;
+            recycleVelocity();
+            panVelocity = VelocityTracker.obtain();
             stopOffsetAnimation();
             commitCameraTransient();
             cancelEdgeScroll();
             if (touchState == TouchState.TOUCH_SCALE) touchState = TouchState.TOUCH_NONE;
         } else if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+            recycleVelocity();
             scaleAllowedForStream = true;
             // 第二指接管时结束单指编辑。即使第一指按在子控件上，缩放识别器也会收到完整事件流。
             if (touchState != TouchState.TOUCH_SCALE) {
@@ -2544,8 +2595,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             clearPressedState();
             requestDisallowInterceptTouchEvent(false);
         }
+        if (panVelocity != null) panVelocity.addMovement(event);
         detector.onTouchEvent(event);
-        return super.dispatchTouchEvent(event);
+        boolean handled = super.dispatchTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL
+                || !handled) recycleVelocity();
+        return handled;
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -2759,8 +2814,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     }
 
                     case TOUCH_DRAG_BACKGROUND -> {
-                        // 先把画布平移量归零，再把最终偏移一次性写进所有卡片（视觉上连续，不跳）
-                        commitCameraTransient();
+                        if (!startFling()) commitCameraTransient();
                     }
 
                     case TOUCH_CARD -> {
@@ -2820,8 +2874,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                         dragOnPin = null;
                     }
                 }
-                // 兜底：缩放/空态收尾时若还留着临时态（例如先抬起的是第二根手指），这里统一提交
-                commitCameraTransient();
+                // 惯性滑动沿用拖动的基准坐标，其他手势在这里统一收尾。
+                if (panScroller.isFinished()) commitCameraTransient();
                 touchState = TouchState.TOUCH_NONE;
                 lastX = 0;
                 lastY = 0;
@@ -3094,6 +3148,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
      * 会改动卡片位置，必须在 UI 线程调用；之后用 {@link #drawCaptureBand} 在后台逐带绘制。
      */
     public CaptureContext prepareTaskCapture() {
+        stopOffsetAnimation();
+        commitCameraTransient();
         cleanSelectedCards();
         materializeAll();                      // 虚拟化：截图/导出需整张图，先把全部卡片物化
         // 导出在后台线程逐带绘制，连线列表必须在这里（UI 线程）定稿
