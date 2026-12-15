@@ -80,6 +80,11 @@ public final class VisionEngine {
 
     // 仅显式位置优先且只取一个结果时先试局部。取消后丢弃中间结果。
     public static Outcome search(Request request) {
+        return search(request, null);
+    }
+
+    // 位置优先先搜预测窗口，再搜覆盖变化像素的完整模板区域，最后回退全范围。
+    static Outcome search(Request request, Rect changed) {
         long start = SystemClock.elapsedRealtime();
         Bitmap image = request.image();
         Bitmap template = request.template();
@@ -107,6 +112,11 @@ public final class VisionEngine {
                     List<MatchResult> local = searchArea(src, target.image(), request, roi);
                     if (request.cancelled()) return outcome(null, start, R.string.cancel);
                     if (local != null && !local.isEmpty()) return outcome(local, start, 0);
+                    if (changed != null && changed.intersect(bounds) && !changed.equals(bounds) && !roi.contains(changed)) {
+                        local = searchArea(src, target.image(), request, changed);
+                        if (request.cancelled()) return outcome(null, start, R.string.cancel);
+                        if (local != null && !local.isEmpty()) return outcome(local, start, 0);
+                    }
                 }
             }
             List<MatchResult> hits = searchArea(src, target.image(), request, bounds);
@@ -125,6 +135,11 @@ public final class VisionEngine {
             for (MatchResult hit : hits) hit.area.offset(bounds.left, bounds.top);
         }
         return hits;
+    }
+
+    // 连续识别等待或比较帧期间取消也返回相同的空结果。
+    static Outcome cancelled(long start) {
+        return outcome(null, start, R.string.cancel);
     }
 
     // 耗时仅包含本次识别和复核，不包含获取截图及卡片的轮询间隔。

@@ -2,6 +2,8 @@ package top.bogey.touch_tool.bean.action.image;
 
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.view.Display;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +32,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.ImageMatchUtil;
 import top.bogey.touch_tool.vision.VisionEngine;
+import top.bogey.touch_tool.vision.VisionSequence;
 import top.bogey.touch_tool.utils.MatchResult;
 
 // 四张图片卡组合使用，旧针脚仍由各自卡片按原顺序恢复。
@@ -45,7 +48,7 @@ public final class ImageMatchPins {
     private final Pin similarity;
     private final boolean all;
     private final boolean find;
-    private Rect lastHit;
+    private final VisionSequence sequence = new VisionSequence();
 
     private final Pin mode = new NotLinkAblePin(new PinSingleSelect(R.array.vision_modes, 0), R.string.vision_mode);
     final Pin scale = option(new PinSingleSelect(R.array.match_image_scale, 1), R.string.image_action_scale, this::legacy);
@@ -289,10 +292,19 @@ public final class ImageMatchPins {
     // 每次更新诊断输出，避免未命中时残留上次命中的比例。
     VisionEngine.Outcome run(TaskRunnable task, Bitmap bitmap, Bitmap target) {
         boolean local = action.getType() == ActionType.FIND_IMAGE && enabled(task, previous);
-        VisionEngine.Outcome result = VisionEngine.search(new VisionEngine.Request(bitmap, target,
-                resolve(task, selected()), local ? lastHit : null, task == null ? null : task::isCurrentInterrupt));
+        var request = new VisionEngine.Request(bitmap, target, resolve(task, selected()), null,
+                task == null ? null : task::isCurrentInterrupt);
+        VisionEngine.Outcome result;
+        if (task == null || action.getType() == ActionType.TOUCH_IMAGE) {
+            result = VisionEngine.search(request);
+        } else {
+            int id = task.getDisplayId();
+            DisplayManager manager = MainApplication.getInstance().getSystemService(DisplayManager.class);
+            Display display = manager == null ? null : manager.getDisplay(id);
+            result = sequence.search(display == null ? null : task, id, display == null ? 0 : display.getRotation(),
+                    local, request);
+        }
         MatchResult first = result.first();
-        lastHit = local && first != null ? new Rect(first.area) : null;
         elapsed.getValue(PinInteger.class).setValue(result.elapsed());
         ratio.getValue(PinInteger.class).setValue(first == null ? 0 : Math.round(first.scale * 100));
         reason.getValue(PinString.class).setValue(result.reason());

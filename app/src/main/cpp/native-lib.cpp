@@ -12,6 +12,7 @@
 #include "vision-template.h"
 #include "vision-neon.h"
 #include "vision-schedule.h"
+#include "vision-sequence.h"
 #include "vision-strict.h"
 #include "logging.h"
 
@@ -468,6 +469,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeTrim(JNIEnv *, jclass) {
     lock_guard<mutex> guard(frameMutex);
     templateCache.clear();
+    vision::history.clear();
     ++frameEpoch;
     idleColors.release();
 }

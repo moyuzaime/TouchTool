@@ -20,6 +20,7 @@ import java.util.concurrent.Future;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.vision.VisionEngine;
+import top.bogey.touch_tool.vision.VisionSequence;
 
 // 接口契约与实际 JNI 一起验证。
 @RunWith(AndroidJUnit4.class)
@@ -217,6 +218,40 @@ public class VisionEngineDeviceTest {
             assertEquals("", result.reason());
             assertFalse(scene.screen().isRecycled());
             assertFalse(scene.target().isRecycled());
+        }
+    }
+
+    // 同一对象原位改像素、点击、旋转和会话切换后，不能把上一次的结果当作当前答案。
+    @Test public void sequenceInvalidation() {
+        try (var sample = VisionBaselineDeviceTest.scene(112, 88, 16, false, false)) {
+            var seq = new VisionSequence();
+            var opts = VisionEngine.Options.reference(90, 1, null);
+            var request = new VisionEngine.Request(sample.screen(), sample.target(), opts, null, null);
+            var original = new Rect(sample.truth().get(0));
+            seq.search(this, 0, 0, false, request).first().area.setEmpty();
+            assertEquals(original, seq.search(this, 0, 0, false, request).first().area);
+            sample.screen().eraseColor(Color.BLACK);
+            assertNull(seq.search(this, 0, 0, false, request).first());
+            var canvas = new android.graphics.Canvas(sample.screen());
+            canvas.drawBitmap(sample.target(), 70, 10, null);
+            sample.screen().setPixel(71,11, Color.GRAY);
+            assertEquals(70, seq.search(this, 0, 0, true, request).first().area.left);
+            canvas.drawBitmap(sample.target(), 2, 51, null);
+            assertEquals(70, seq.search(this, 0, 0, true, request).first().area.left);
+            VisionSequence.afterClick();
+            assertEquals(2, seq.search(this, 0, 0, true, request).first().area.left);
+            assertEquals(2, seq.search(new Object(), 1, 1, true, request).first().area.left);
+            var roi = VisionEngine.Options.reference(90, 1, new Rect(64,0,112,88));
+            assertEquals(70, seq.search(this, 0, 0, false,
+                    new VisionEngine.Request(sample.screen(), sample.target(), roi, null, null)).first().area.left);
+            sample.target().eraseColor(Color.GREEN);
+            assertNull(seq.search(this, 0, 0, false, request).first());
+            sample.target().eraseColor(Color.BLACK);
+            assertNotNull(seq.search(this, 0, 0, false, request).first());
+            VisionEngine.trim();
+            assertNotNull(seq.search(this, 0, 0, false, request).first());
+            assertTrue(seq.search(this, 0, 0, false, new VisionEngine.Request(
+                    sample.screen(), sample.target(), opts, null, () -> true)).hits().isEmpty());
         }
     }
 

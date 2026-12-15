@@ -36,6 +36,7 @@ import java.util.Random;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.vision.VisionEngine;
+import top.bogey.touch_tool.vision.VisionSequence;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayContractTest;
 import top.bogey.touch_tool.service.display.DisplaySession;
@@ -428,6 +429,69 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    // 逐帧交错对照完整搜索。固定场景每轮 1000 次，其他场景每轮 100 帧。
+    private void sequence() throws Exception {
+        String[] modes = {"full", "exact", "local"};
+        for (String kind : List.of("112x88-fixed", "move", "jump", "gone", "better", "patch", "animation")) {
+            try (var sample = scene(112, 88, 16, true, false)) {
+                Canvas canvas = new Canvas(sample.screen);
+                long[] ns = new long[3];
+                var options = VisionEngine.Options.reference(90, 1, null);
+                for (int r = 0; r < 3; ++r) {
+                    var exact = new VisionSequence();
+                    var local = new VisionSequence();
+                    environment(kind + "-" + r);
+                    int expectedHits = 0, localDifferent = 0;
+                    for (int i = -20; i < (kind.startsWith("112x88") ? 1000 : 100); ++i) {
+                        int tick = i+20;
+                        boolean missing = kind.equals("gone") && tick%10 < 4;
+                        boolean twin = kind.equals("better") && tick%2 == 1;
+                        boolean tracking = kind.equals("move") || kind.equals("jump") || kind.equals("gone");
+                        int x = kind.equals("jump") ? (tick%2 == 0 ? 0 : 96) : kind.equals("move") ?
+                                90-Math.abs((tick/10*55 + tick%10*(tick%10+1)/2)%180-90) : 24;
+                        if (i == -20 || tracking || kind.equals("better") || kind.equals("animation")) {
+                            sample.screen.eraseColor(kind.equals("animation") ?
+                                    Color.rgb(tick%120, (tick*31)%128, (tick*7)%128) : Color.BLACK);
+                            if (!missing) canvas.drawBitmap(sample.target, x, 29, null);
+                            if (kind.equals("better")) {
+                                sample.screen.setPixel(x+1, 30, Color.GRAY);
+                                if (twin) canvas.drawBitmap(sample.target, 93, 62, null);
+                            }
+                        }
+                        if (kind.equals("patch")) sample.screen.setPixel(111, 87, i%2 == 0 ? Color.RED : Color.BLUE);
+                        var request = new VisionEngine.Request(sample.screen, sample.target, options, null, null);
+                        VisionEngine.Outcome[] hits = new VisionEngine.Outcome[3];
+                        for (int j = 0; j < 3; ++j) {
+                            int k = (tick+r+j)%3;
+                            long start = SystemClock.elapsedRealtimeNanos();
+                            hits[k] = k == 0 ? VisionEngine.search(request) :
+                                    (k == 1 ? exact : local).search(this, 0, 0, k == 2, request);
+                            ns[k] = SystemClock.elapsedRealtimeNanos()-start;
+                        }
+                        assertEquals(kind, missing, hits[0].first() == null);
+                        assertEquals(kind, missing, hits[1].first() == null);
+                        assertEquals(kind, missing, hits[2].first() == null);
+                        if (!missing) {
+                            var best = hits[0].first();
+                            assertEquals(kind, twin ? new Rect(93,62,109,78) : new Rect(x,29,x+16,45), best.area);
+                            assertEquals(kind, best.area, hits[1].first().area);
+                            assertEquals(kind, best.value, hits[1].first().value, 0);
+                            assertEquals(kind, best.scale, hits[1].first().scale, 0);
+                            if (!best.area.equals(hits[2].first().area)) {
+                                assertTrue(kind, twin);
+                                assertEquals(new Rect(24,29,40,45), hits[2].first().area);
+                                if (i >= 0) ++localDifferent;
+                            }
+                            if (i >= 0) ++expectedHits;
+                        }
+                        if (i >= 0) for (int k = 0; k < 3; ++k) write("time", kind, modes[k], r, ns[k], null);
+                    }
+                    write("sequence", kind, r, expectedHits, localDifferent);
+                }
+            }
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -745,6 +809,15 @@ public class VisionBaselineDeviceTest {
                 List<MatchResult> matches = sample.match(mode);
                 long ns = SystemClock.elapsedRealtimeNanos() - start;
                 // 新增满分命中必须在 Java 侧独立核对原图裁剪，禁止用相近分数直接补满分。
+                if (mode == Mode.standard) {
+                    var request = new VisionEngine.Request(sample.screen, sample.target,
+                            mode.options(sample.threshold, sample.limit), null, null);
+                    var sequence = new VisionSequence();
+                    for (int i = 0; i < 2; ++i) {
+                        var result = sequence.search(this, 0, 0, false, request);
+                        assertEquals(sample.id, JSON.toJson(hits(matches)), JSON.toJson(hits(result.hits())));
+                    }
+                }
                 if (mode == Mode.standard && sample.threshold == 100 && !matches.isEmpty()) {
                     Bitmap patch = crop(sample.screen, matches.get(0).area);
                     try {
@@ -966,6 +1039,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "sequence" -> sequence();
                 case "threads" -> threads();
                 case "features" -> features();
                 case "strict" -> strict();

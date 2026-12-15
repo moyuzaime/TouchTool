@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import java.util.List;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.vision.VisionSequence;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.ActionType;
@@ -86,6 +87,7 @@ public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Ow
             GesturePacing.press(runnable, displayId, rect.centerX(), rect.centerY(), pressTime);
             if (displayId == android.view.Display.DEFAULT_DISPLAY) TouchPathFloatView.showGesture(rect.centerX(), rect.centerY());
         }
+        VisionSequence.afterClick();
         executeNext(runnable, outPin);
     }
 

@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "correlation")
 
 
 def execute(adb, suite):
@@ -122,6 +122,7 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    sequence = []
     threads = []
     featurecases = []
     features = []
@@ -147,6 +148,8 @@ def report(suite):
             features.append(row[1:])
         elif kind == "threads":
             threads.append(row[1:])
+        elif kind == "sequence":
+            sequence.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -200,6 +203,14 @@ def report(suite):
                 w, h = {"screen": (720, 1600), "small": (113, 89)}.get(name, (369, 271))
                 if (x, y) != (-1, -1) or windows != (w-16)*(h-16):
                     raise ValueError("未命中窗口数或位置错误 " + name)
+    if suite == "sequence":
+        scenes = {"112x88-fixed", "move", "jump", "gone", "better", "patch", "animation"}
+        if set(times) != {(s, m) for s in scenes for m in ("full", "exact", "local")} or len(sequence) != 21:
+            raise ValueError("缺少连续识别对照")
+        expected = {(s, r, {"112x88-fixed": 1000, "gone": 60}.get(s, 100), 50 if s == "better" else 0)
+                    for s in scenes for r in range(3)}
+        if set(map(tuple, sequence)) != expected:
+            raise ValueError("连续识别命中数或双目标位置优先语义变化")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -310,6 +321,8 @@ def report(suite):
         raise ValueError("特征回退后仍有位置或命中差异")
     if threads:
         summary["threads"] = threads
+    if sequence:
+        summary["sequence"] = sequence
     if correlation:
         summary["correlation"] = correlation
     if pruning:
