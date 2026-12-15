@@ -194,6 +194,92 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native void bypassCache(boolean bypass);
+
+    // 配对计时不改变搜索策略或帧处理，每次核对完整分数与坐标。
+    private void pairedCache() throws Exception {
+        try {
+            for (boolean miss : new boolean[]{false, true}) {
+                try (var sample = scene(320, 224, 48, miss, false)) {
+                    for (Mode mode : List.of(Mode.edge, Mode.scales, Mode.pyramid)) {
+                        String name = mode.name() + (miss ? "-miss" : "-hit");
+                        for (int r = 0; r < 3; r++) {
+                            environment(name + "-" + r);
+                            for (int i = -20; i < 100; ++i) {
+                                String previous = null;
+                                for (int k = 0; k < 2; ++k) {
+                                    boolean bypass = ((r + i + k) & 1) == 0;
+                                    bypassCache(bypass);
+                                    long start = SystemClock.elapsedRealtimeNanos();
+                                    var found = sample.match(mode);
+                                    long ns = SystemClock.elapsedRealtimeNanos() - start;
+                                    String actual = JSON.toJson(hits(found));
+                                    if (previous != null) assertEquals(name, previous, actual);
+                                    previous = actual;
+                                    if (i >= 0) write("time", name, bypass ? "original" : "cache", r, ns, null);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            bypassCache(false);
+        }
+    }
+
+    private static native boolean comparePattern(Bitmap target, boolean reverse, long[] times);
+
+    // 轮换只有末像素不同的模板，避免低估相似图校验的开销。
+    private void templates() throws Exception {
+        // 先走生产入口，确保内存回收逻辑已登记 Native 库可用。
+        try (var init = scene(64, 64, 16, false, false)) {
+            assertFalse(init.match(Mode.standard).isEmpty());
+        }
+        for (int count : new int[]{1, 10, 100}) templateGroup(count, 128, false);
+        templateGroup(1, 128, true);
+        templateGroup(100, 256, false);
+    }
+
+    private void templateGroup(int count, int side, boolean cold) throws Exception {
+        String name = "template-" + side + "-" + count + (cold ? "-cold" : "");
+        Bitmap[] targets = new Bitmap[count];
+        long[] times = new long[4], versions = new long[count];
+        try (var sample = scene(side + 4, side + 4, side, false, true)) {
+            for (int k = 0; k < count; k++) {
+                targets[k] = sample.target.copy(Bitmap.Config.ARGB_8888, true);
+                targets[k].setPixel(side - 1, side - 1, Color.rgb(k, 7, 28));
+            }
+            for (int r = 0; r < 3; r++) {
+                VisionEngine.trim();
+                Arrays.fill(versions, 0L);
+                environment(name + "-" + r);
+                int warmup = Math.max(20, count);
+                long peak = 0;
+                int hits = 0;
+                for (int i = -warmup; i < 1000; i++) {
+                    if (cold) VisionEngine.trim();
+                    int current = Math.floorMod(i, count);
+                    assertTrue(name, comparePattern(targets[current], ((r + i) & 1) == 0, times));
+                    assertTrue(times[3] > 0 && times[3] <= 32L * 1024 * 1024);
+                    peak = Math.max(times[3], peak);
+                    if (i >= 0) {
+                        if (times[2] != 0 && versions[current] == times[2]) hits++;
+                        write("time", name, "original", r, times[0], null);
+                        write("time", name, "cache", r, times[1], null);
+                    }
+                    versions[current] = times[2];
+                }
+                write("cache", name, r, hits, peak);
+                if (side == 256) assertTrue(name, hits > 0 && hits < 1000);
+                else assertEquals(name, cold ? 0 : 1000, hits);
+            }
+        } finally {
+            for (Bitmap item : targets) if (item != null) item.recycle();
+            VisionEngine.trim();
+        }
+    }
+
     // 小、中区域对比裁剪开销，大帧验证行跨度。两条路径使用相同原图算法、阈值与位置。
     private void regions() throws Exception {
         // 交替横竖尺寸，单独测色彩转换；逐像素比对不计入转换耗时。
@@ -467,6 +553,8 @@ public class VisionBaselineDeviceTest {
                 case "smoke", "bench" -> performance(false);
                 case "full" -> performance(true);
                 case "regions" -> regions();
+                case "templates" -> templates();
+                case "paired" -> pairedCache();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();

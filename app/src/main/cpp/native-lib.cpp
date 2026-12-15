@@ -9,6 +9,7 @@
 #include <mutex>
 
 #include "native-lib.h"
+#include "vision-template.h"
 #include "logging.h"
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
@@ -148,6 +149,30 @@ static Mat edgesOf(const Mat &bgr, int low) {
     cvtColor(bgr, gray, COLOR_BGR2GRAY);
     Canny(gray, edges, low, low * 3);
     return edges;
+}
+
+using vision::Pattern;
+using vision::Transform;
+using vision::PreparedTemplate;
+static vision::TemplateManager templateCache;
+
+// 同一模板的降采样和金字塔按相对原图的精确比例复用。
+static Pattern resizedPattern(const Pattern &parent, double factor, Transform op) {
+    if (factor == 1) return parent;
+    return templateCache.derive(parent, op, factor, [&](PreparedTemplate &item) {
+        resize(parent->image, item.image, Size(), factor, factor,
+               op == Transform::Reduce || factor < 1 ? INTER_AREA : INTER_LINEAR);
+        if (!parent->mask.empty())
+            resize(parent->mask, item.mask, item.image.size(), 0, 0, INTER_NEAREST);
+    });
+}
+
+// 模板边缘与来源边缘独立计算，阈值参与缓存键。
+static Mat patternEdges(const Pattern &parent, const Mat &image, int low) {
+    if (!parent) return edgesOf(image, low);
+    return templateCache.derive(parent, Transform::Edge, low, [&](PreparedTemplate &item) {
+        item.image = edgesOf(image, low);
+    })->image;
 }
 
 // 匹配前已按模式处理好两张图。阈值为零时只取最佳点。
@@ -302,7 +327,7 @@ static vector<Rect> collectPyramidSeeds(Mat &scores, Size size, double threshold
 }
 
 // 金字塔只负责候选定位，最后一层在原图上精化。
-static bool pyramidMatch(vector<Mat> &levels, const Mat &tmpl, const Mat &tmplMask, double scale,
+static bool pyramidMatch(const Pattern &pattern, vector<Mat> &levels, const Mat &tmpl, const Mat &tmplMask, double scale,
                          int edgeLow, int maxLevel, double strictThreshold, int seedLimit,
                          vector<MatchCandidate> &out) {
     const Mat &srcBgr = levels.front();
@@ -323,19 +348,26 @@ static bool pyramidMatch(vector<Mat> &levels, const Mat &tmpl, const Mat &tmplMa
         if (levels[i].empty()) resize(levels[i - 1], levels[i], Size(), 0.5, 0.5, INTER_AREA);
     }
     const Mat &srcLevel = levels[level];
-    Mat tmplLevel = tmpl;
-    if (level > 0) {
-        double factor = 1.0 / (1 << level);
-        resize(tmpl, tmplLevel, Size(), factor, factor, INTER_AREA);
-    }
-    if (tmplLevel.cols > srcLevel.cols || tmplLevel.rows > srcLevel.rows) return false;
-
-    // 粗层边缘丢失时回到原尺寸的边缘，在粗层不比较两张空白图。
-    Mat tmplWork = edgeLow ? edgesOf(tmplLevel, edgeLow) : tmplLevel;
-    if (edgeLow && countNonZero(tmplWork) < 4) return false;
+    // 每层都从当前比例原图生成，避免逐层降采样的舍入差异。
+    auto prepareLevel = [&](int index, Mat &image, Mat &mask) {
+        double factor = 1.0 / (1 << index);
+        Pattern layer;
+        if (pattern) {
+            layer = resizedPattern(pattern, factor, Transform::Reduce);
+            image = layer->image;
+            mask = layer->mask;
+        } else {
+            resize(tmpl, image, Size(), factor, factor, INTER_AREA);
+            if (!tmplMask.empty()) resize(tmplMask, mask, image.size(), 0, 0, INTER_NEAREST);
+        }
+        if (!edgeLow) return true;
+        image = patternEdges(layer, image, edgeLow);
+        return countNonZero(image) >= 4;
+    };
+    Mat tmplWork, mask;
+    if (!prepareLevel(level, tmplWork, mask)) return false;
+    if (tmplWork.cols > srcLevel.cols || tmplWork.rows > srcLevel.rows) return false;
     Mat srcWork = edgeLow ? edgesOf(srcLevel, edgeLow) : srcLevel;
-    Mat mask;
-    if (!tmplMask.empty()) resize(tmplMask, mask, tmplLevel.size(), 0, 0, INTER_NEAREST);
 
     bool useSqDiff = !mask.empty() || is_flat_template(tmplWork);
     Mat result;
@@ -363,17 +395,9 @@ static bool pyramidMatch(vector<Mat> &levels, const Mat &tmpl, const Mat &tmplMa
     // 逐层精化：把候选坐标映射到下一层并局部重搜
     for (int current = level; current >= 0; --current) {
         const Mat &levelSrc = levels[current];
-        double factor = 1.0 / (1 << current);
         Mat tmplAtLevel = tmplWork;
         Mat maskAtLevel = mask;
-        if (current != level) {
-            resize(tmpl, tmplAtLevel, Size(), factor, factor, INTER_AREA);
-            if (edgeLow) {
-                tmplAtLevel = edgesOf(tmplAtLevel, edgeLow);
-                if (countNonZero(tmplAtLevel) < 4) return false;
-            }
-            if (!mask.empty()) resize(tmplMask, maskAtLevel, tmplAtLevel.size(), 0, 0, INTER_NEAREST);
-        }
+        if (current != level && !prepareLevel(current, tmplAtLevel, maskAtLevel)) return false;
 
         // 小窗口顺序精化，保留种子顺序。只在跨层时换算坐标。
         vector<Rect> refinedSeeds;
@@ -439,15 +463,20 @@ struct FrameColors {
 extern "C" JNIEXPORT void JNICALL
 Java_top_bogey_touch_1tool_vision_OpenCvMatcher_nativeTrim(JNIEnv *, jclass) {
     lock_guard<mutex> guard(frameMutex);
+    templateCache.clear();
     ++frameEpoch;
     idleColors.release();
 }
 
 // 单独缩放模板，整体降采样由搜索策略决定。避免无效比例和过大分配。
-static Mat scaledTemplate(const Mat &tmpl, double scale, Size bounds) {
+static Mat scaledTemplate(const Mat &tmpl, double scale, Size bounds, Pattern &pattern) {
     if (!isfinite(scale) || scale <= 0 || scale * tmpl.cols > bounds.width + 0.49 ||
         scale * tmpl.rows > bounds.height + 0.49 || scale * min(tmpl.cols, tmpl.rows) < MIN_TEMPLATE_SIDE - 0.49) return {};
     if (scale == 1) return tmpl;
+    if (pattern) {
+        pattern = resizedPattern(pattern, scale, Transform::Scale);
+        return pattern->image;
+    }
     Mat scaled;
     resize(tmpl, scaled, Size(), scale, scale, scale < 1 ? INTER_AREA : INTER_LINEAR);
     return scaled;
@@ -478,6 +507,54 @@ static void verifyHits(const Mat &src, const Mat &tmpl, const Mat &mask, int rad
 }
 
 #ifndef NDEBUG
+// 仅对测试调用线程切换模板缓存，用同一构建隔离跨轮温度和调度差异。
+static thread_local bool bypassTemplateCache = false;
+extern "C" JNIEXPORT void JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_bypassCache(JNIEnv *, jclass, jboolean bypass) {
+    bypassTemplateCache = bypass;
+}
+
+// 模板单项计时包含锁定像素、内容校验和缓存维护，矩阵逐项比对另算。
+extern "C" JNIEXPORT jboolean JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_comparePattern(
+        JNIEnv *env, jclass, jobject bitmap, jboolean reverse, jlongArray output) {
+    Mat image, mask;
+    Pattern pattern;
+    jlong elapsed[4]{};
+    for (int i = 0; i < 2; i++) {
+        int index = reverse ? 1 - i : i;
+        auto start = chrono::steady_clock::now();
+        if (index == 0) image = bitmap_to_cv_mat_with_mask(env, bitmap, mask);
+        else pattern = templateCache.read(env, bitmap);
+        elapsed[index] = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now() - start).count();
+    }
+    if (!pattern || pattern->mask.empty() != mask.empty()) return JNI_FALSE;
+    elapsed[2] = (jlong) pattern->id;
+    elapsed[3] = (jlong) templateCache.bytes();
+    env->SetLongArrayRegion(output, 0, 4, elapsed);
+    return norm(image, pattern->image, NORM_INF) == 0 &&
+           (mask.empty() || norm(mask, pattern->mask, NORM_INF) == 0);
+}
+
+// 只向设备测试导出统计值，不暴露指针或位图引用。
+extern "C" JNIEXPORT jdoubleArray JNICALL
+Java_top_bogey_touch_1tool_utils_VisionEngineDeviceTest_templateStats(JNIEnv *env, jclass, jobject bitmap) {
+    auto base = templateCache.read(env, bitmap);
+    if (!base) return nullptr;
+    auto data = templateCache.statistics(base);
+    const auto &s = data->stats;
+    jdouble values[16] = {(double) base->id, (double) data->id, (double) s.count, (double) s.spans.size()};
+    for (int c = 0; c < 3; ++c) {
+        values[4 + c] = (double) s.sum[c];
+        values[7 + c] = (double) s.squares[c];
+        values[10 + c] = s.mean[c];
+        values[13 + c] = s.variance[c];
+    }
+    jdoubleArray out = env->NewDoubleArray(16);
+    env->SetDoubleArrayRegion(out, 0, 16, values);
+    return out;
+}
+
 // 对比整帧转换的实际工作量。像素校验在两个计时段之外执行。
 extern "C" JNIEXPORT jboolean JNICALL
 Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_compareFrame(
@@ -538,12 +615,24 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
 #ifndef NDEBUG
     if (timings.active) timings.start = chrono::steady_clock::now();
 #endif
-    Mat mask;
-    Mat tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
+    bool direct = !opt.region.empty();
+    Pattern pattern;
+    Mat mask, tmpl;
+    bool cacheable = direct;
+#ifndef NDEBUG
+    cacheable = cacheable && !bypassTemplateCache;
+#endif
+    if (cacheable) {
+        pattern = templateCache.read(env, temp);
+        if (!pattern) return false;
+        tmpl = pattern->image;
+        mask = pattern->mask;
+    } else {
+        tmpl = bitmap_to_cv_mat_with_mask(env, temp, mask);
+    }
     VISION_SPLIT(0);
     if (tmpl.empty()) return false;
     FrameColors frame;
-    bool direct = !opt.region.empty();
     if (direct && !frame.read(env, bitmap, opt.region, opt.algorithm == 1)) return false;
     Mat src = direct ? frame.colors : readBitmapColors(env, bitmap);
     VISION_SPLIT(1);
@@ -565,12 +654,18 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     }
     if (opt.algorithm == 1) {
         if (!direct) cvtColor(src, src, COLOR_BGR2GRAY);
-        cvtColor(tmpl, tmpl, COLOR_BGR2GRAY);
+        if (pattern) {
+            pattern = templateCache.derive(pattern, Transform::Gray, 0, [&](PreparedTemplate &item) {
+                cvtColor(tmpl, item.image, COLOR_BGR2GRAY);
+                item.mask = mask;
+            });
+            tmpl = pattern->image;
+        } else cvtColor(tmpl, tmpl, COLOR_BGR2GRAY);
     }
     int edgeLow = 0;
     if (opt.algorithm == 2 && mask.empty()) {
         edgeLow = opt.sensitivity == 1 ? 80 : opt.sensitivity == 3 ? 20 : 50;
-        if (!opt.sensitivity && countNonZero(edgesOf(tmpl, edgeLow)) < 8) edgeLow = 20;
+        if (!opt.sensitivity && countNonZero(patternEdges(pattern, tmpl, edgeLow)) < 8) edgeLow = 20;
     }
     vector<Mat> levels(clamp(opt.levels, 0, 4) + 1);
     levels[0] = src;
@@ -590,30 +685,38 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
             jboolean stop = env->CallBooleanMethod(opt.cancel, cancelled);
             if (env->ExceptionCheck() || stop) return false;
         }
-        Mat target = scaledTemplate(tmpl, scale, src.size());
+        Pattern scaled = pattern;
+        Mat target = scaledTemplate(tmpl, scale, src.size(), scaled);
         if (target.empty()) continue;
         Mat targetMask;
         if (!mask.empty()) {
-            resize(mask, targetMask, target.size(), 0, 0, INTER_NEAREST);
+            if (scaled) targetMask = scaled->mask;
+            else resize(mask, targetMask, target.size(), 0, 0, INTER_NEAREST);
             if (!countNonZero(targetMask)) continue;
         }
         valid = true;
         int sample = opt.levels ? 1 : sampleFor(opt.sample, min(target.cols, target.rows));
         int low = edgeLow;
         Mat small = target, smallMask = targetMask;
+        Pattern reduced = scaled;
         if (sample > 1) {
-            resize(target, small, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
-            if (!targetMask.empty()) {
-                resize(targetMask, smallMask, small.size(), 0, 0, INTER_NEAREST);
-                if (!countNonZero(smallMask)) {
-                    small = target;
-                    smallMask = targetMask;
-                    sample = 1;
-                }
+            if (scaled) {
+                reduced = resizedPattern(scaled, 1.0 / sample, Transform::Reduce);
+                small = reduced->image;
+                smallMask = reduced->mask;
+            } else {
+                resize(target, small, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
+                if (!targetMask.empty()) resize(targetMask, smallMask, small.size(), 0, 0, INTER_NEAREST);
+            }
+            if (!smallMask.empty() && !countNonZero(smallMask)) {
+                reduced = scaled;
+                small = target;
+                smallMask = targetMask;
+                sample = 1;
             }
         }
         if (low) {
-            Mat outline = edgesOf(small, low);
+            Mat outline = patternEdges(reduced, small, low);
             if (countNonZero(outline) < 4) low = 0;
             else small = outline;
         }
@@ -621,7 +724,7 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         double threshold = verify ? max(0.01, opt.threshold - 0.12) : opt.threshold;
         vector<MatchCandidate> current;
         // 分层不可用时直接搜原图；有效粗搜未命中时仅智能均衡执行一次全图回退。
-        bool searched = opt.levels > 0 && pyramidMatch(levels, target, targetMask, scale, low, opt.levels,
+        bool searched = opt.levels > 0 && pyramidMatch(scaled, levels, target, targetMask, scale, low, opt.levels,
                 threshold, max(16, opt.limit * 2), current);
         if (!searched || (current.empty() && opt.smart == 1)) {
             if (lastSample != sample) {

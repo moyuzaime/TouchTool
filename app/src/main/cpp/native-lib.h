@@ -156,10 +156,8 @@ inline cv::Mat bitmap_to_cv_mat(JNIEnv *env, jobject bitmap, int code) {
 
 // 读取为 3 通道 BGR；若位图存在半透明像素，同时输出 8UC1 掩码（alpha > 127 为 255），
 // 透明 PNG 模板靠掩码只比较可见像素，避免透明区域的垃圾颜色造成假匹配
-inline cv::Mat bitmap_to_cv_mat_with_mask(JNIEnv *env, jobject bitmap, cv::Mat &mask) {
+inline cv::Mat rgba_to_bgr_with_mask(const cv::Mat &rgba, cv::Mat &mask) {
     mask.release();
-    LockedRgba locked(env, bitmap);
-    const cv::Mat &rgba = locked.view();
     if (rgba.empty()) return {};
 
     bool hasAlpha = false;
@@ -184,4 +182,10 @@ inline cv::Mat bitmap_to_cv_mat_with_mask(JNIEnv *env, jobject bitmap, cv::Mat &
     cv::Mat bgr;
     cv::cvtColor(rgba, bgr, cv::COLOR_RGBA2BGR);
     return bgr;
+}
+
+// 已持有像素锁时复用上面的转换，避免二次加锁。
+inline cv::Mat bitmap_to_cv_mat_with_mask(JNIEnv *env, jobject bitmap, cv::Mat &mask) {
+    LockedRgba locked(env, bitmap);
+    return rgba_to_bgr_with_mask(locked.view(), mask);
 }

@@ -28,6 +28,88 @@ public class VisionEngineDeviceTest {
         System.loadLibrary("native");
     }
 
+    private static native double[] templateStats(Bitmap target);
+
+    // 同内容共享，颜色和掩码原位变化均失效。读取前后核对有效段与 BGR 统计。
+    @Test public void versionAndMask() {
+        try (var init = VisionBaselineDeviceTest.scene(64, 64, 16, false, false)) {
+            assertFalse(init.match(VisionBaselineDeviceTest.Mode.standard).isEmpty());
+        }
+        Bitmap target = Bitmap.createBitmap(11, 9, Bitmap.Config.ARGB_8888);
+        target.setPixel(1, 1, Color.RED);
+        target.setPixel(2, 1, Color.BLUE);
+        target.setPixel(4, 1, Color.GREEN);
+        target.setPixel(1, 2, Color.RED);
+        Bitmap other = target.copy(Bitmap.Config.ARGB_8888, false);
+        try {
+            double[] base = templateStats(target);
+            assertArrayEquals(base, templateStats(other), 0);
+            assertArrayEquals(new double[]{base[0], base[1], 4, 3, 255, 255, 510, 65025, 65025, 130050,
+                    63.75, 63.75, 127.5, 12192.1875, 12192.1875, 16256.25}, base, 0);
+            target.setPixel(4, 1, Color.RED);
+            double[] changed = templateStats(target);
+            assertNotEquals(base[0], changed[0], 0);
+            assertEquals(765, changed[6], 0);
+            target.setPixel(4, 1, Color.TRANSPARENT);
+            assertEquals(3, templateStats(target)[2], 0);
+            target.eraseColor(Color.TRANSPARENT);
+            assertNull(templateStats(target));
+            assertArrayEquals(base, templateStats(other), 0);
+            VisionEngine.trim();
+            assertNotEquals(base[0], templateStats(other)[0], 0);
+        } finally {
+            other.recycle();
+            target.recycle();
+        }
+    }
+
+    // 重复访问新图触发真正的 LRU 淘汰。重新请求首张时必须重建，结果保持一致。
+    @Test public void evictedTemplate() {
+        try (var sample = VisionBaselineDeviceTest.scene(278, 278, 256, false, true)) {
+            VisionEngine.trim();
+            var target = sample.target();
+            var mode = VisionBaselineDeviceTest.Mode.standard;
+            var first = sample.match(mode).get(0);
+            double[] original = templateStats(target);
+            int color = target.getPixel(0, 0);
+            for (int i = 0; i < 80; i++) {
+                target.setPixel(0, 0, Color.rgb(i, 33, 91));
+                templateStats(target);
+                assertTrue(templateStats(target)[0] > 0);
+            }
+            target.setPixel(0, 0, color);
+            templateStats(target);
+            double[] rebuilt = templateStats(target);
+            assertTrue(rebuilt[0] > original[0]);
+            for (int i = 2; i < original.length; i++) assertEquals(original[i], rebuilt[i], 0);
+            var last = sample.match(mode).get(0);
+            assertEquals(first.area, last.area);
+            assertEquals(first.value, last.value, 0);
+        }
+    }
+
+    // 校验已缓存的多尺度、金字塔和边缘图不会污染原图。
+    @Test public void transformations() {
+        for (boolean masked : new boolean[]{true, false}) {
+            try (var scene = VisionBaselineDeviceTest.scene(213, 171, 65, false, masked)) {
+                for (var mode : VisionBaselineDeviceTest.Mode.values()) {
+                    if (mode == VisionBaselineDeviceTest.Mode.colors) continue;
+                    VisionEngine.trim();
+                    var cold = scene.match(mode);
+                    var hot = scene.match(mode);
+                    assertEquals(cold.size(), hot.size());
+                    for (int i = 0; i < cold.size(); ++i) {
+                        assertEquals(cold.get(i).area, hot.get(i).area);
+                        assertEquals(cold.get(i).value, hot.get(i).value, 0);
+                        assertEquals(cold.get(i).scale, hot.get(i).scale, 0);
+                    }
+                }
+                scene.target().eraseColor(Color.BLACK);
+                assertTrue(scene.match(VisionBaselineDeviceTest.Mode.standard).isEmpty());
+            }
+        }
+    }
+
     // 两个读者交错退出、缓存替换及重复关闭均不得提前释放。
     @Test public void frameLifetime() {
         var cache = new top.bogey.touch_tool.service.ScreenFrame.Cache();
