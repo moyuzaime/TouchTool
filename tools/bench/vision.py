@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "correlation")
+SUITES = ("smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "correlation")
 
 
 def execute(adb, suite):
@@ -38,7 +38,7 @@ def execute(adb, suite):
         finally:
             call("shell", "rm", tmp)
     command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", suite]
-    if suite == "virtual":
+    if suite in ("virtual", "batch"):
         command.extend(["-e", "displayShizuku", "true"])
     command.append(APP + ".test/androidx.test.runner.AndroidJUnitRunner")
     start = time.monotonic()
@@ -122,6 +122,7 @@ def report(suite):
     colors, rejected, cache = [], [], []
     pruning, verified = [], {}
     correlation = []
+    batch = []
     sequence = []
     threads = []
     featurecases = []
@@ -150,6 +151,8 @@ def report(suite):
             threads.append(row[1:])
         elif kind == "sequence":
             sequence.append(row[1:])
+        elif kind == "batch":
+            batch.append(row[1:])
         elif kind == "correlation":
             correlation.append(row[1:])
         elif kind == "ssd":
@@ -211,6 +214,16 @@ def report(suite):
                     for s in scenes for r in range(3)}
         if set(map(tuple, sequence)) != expected:
             raise ValueError("连续识别命中数或双目标位置优先语义变化")
+    if suite == "batch":
+        expected = {}
+        for count in (1, 5, 10, 20, 50, 100):
+            for kind, indices in (("none", []), ("single", [count-1]), ("many", [0, 4] if count == 5 else list(range(0, count, 5)))):
+                expected[f"{kind}-{count}"] = indices
+        if set(times) != {(s, m) for s in expected for m in ("independent", "shared", "batch")}:
+            raise ValueError("缺少批量计时")
+        if len(batch) != 54 or {(s, r): indices for s, r, indices in batch} != {
+                (s, r): matches for s, matches in expected.items() for r in range(3)}:
+            raise ValueError("批量命中索引或顺序有误")
     if suite == "correlation" and (len(times) != 21 or len(correlation) != 21):
         raise ValueError("缺少相关分数对照")
     if suite == "routed" and len(times) != 8:
@@ -323,6 +336,8 @@ def report(suite):
         summary["threads"] = threads
     if sequence:
         summary["sequence"] = sequence
+    if batch:
+        summary["batch"] = batch
     if correlation:
         summary["correlation"] = correlation
     if pruning:

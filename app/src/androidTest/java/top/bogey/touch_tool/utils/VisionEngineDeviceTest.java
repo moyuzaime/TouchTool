@@ -21,6 +21,8 @@ import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.vision.VisionSequence;
+import top.bogey.touch_tool.vision.VisionBatch;
+import java.util.List;
 
 // 接口契约与实际 JNI 一起验证。
 @RunWith(AndroidJUnit4.class)
@@ -218,6 +220,50 @@ public class VisionEngineDeviceTest {
             assertEquals("", result.reason());
             assertFalse(scene.screen().isRecycled());
             assertFalse(scene.target().isRecycled());
+        }
+    }
+
+    // 区域、比例和方式交错切换，所有结果与同帧逐个搜索完全一致。
+    @Test public void batchIsolation() {
+        try (var sample = VisionBaselineDeviceTest.scene(208, 171, 36, false, false)) {
+            var source = sample.screen();
+            var target = sample.target();
+            var items = new java.util.ArrayList<VisionBatch.Item>();
+            for (int pass = 0; pass < 2; ++pass) {
+                for (var mode : List.of(VisionBaselineDeviceTest.Mode.standard, VisionBaselineDeviceTest.Mode.gray,
+                        VisionBaselineDeviceTest.Mode.pyramid, VisionBaselineDeviceTest.Mode.fast2,
+                        VisionBaselineDeviceTest.Mode.edge, VisionBaselineDeviceTest.Mode.scales)) {
+                    for (int i = 0; i < 2; ++i) items.add(new VisionBatch.Item(target, mode.options(90+i,1), 0));
+                }
+                items.add(new VisionBatch.Item(target, VisionEngine.Options.reference(98,1,
+                        new Rect(1, 4, 58, 66)), 0));
+            }
+            var batch = VisionBatch.search(source, items, VisionBatch.Policy.EACH, items.size(), null);
+            int matched = 0;
+            for (int i = 0; i < items.size(); i++) {
+                var ref = VisionEngine.search(source,target,items.get(i).options(),null).first();
+                if (ref == null) continue;
+                var hit = batch.hits().get(matched++);
+                assertEquals(i, hit.index());
+                assertEquals(ref.area, hit.match().area);
+                assertEquals(ref.value, hit.match().value, 0);
+                assertEquals(ref.scale, hit.match().scale, 0);
+            }
+            assertEquals(matched, batch.hits().size());
+            var first = items.get(0);
+            var top = new VisionBatch.Item(target, first.options(), 4);
+            var ordered = List.of(first, top, items.get(items.size()-1));
+            for (var policy : List.of(VisionBatch.Policy.ANY, VisionBatch.Policy.BEST))
+                assertEquals(1, VisionBatch.search(source, ordered, policy, 2, null).hits().get(0).index());
+            assertTrue(VisionBatch.search(source, ordered, VisionBatch.Policy.ALL, 1, null).hits().isEmpty());
+            assertEquals(1, VisionBatch.search(source, ordered, VisionBatch.Policy.EACH, 1, null).hits().size());
+            AtomicInteger polls = new AtomicInteger();
+            var cancelled = VisionBatch.search(source, ordered, VisionBatch.Policy.EACH, 3,
+                    () -> polls.incrementAndGet() > 4);
+            assertTrue(cancelled.cancelled());
+            assertTrue(cancelled.hits().isEmpty());
+            source.eraseColor(Color.BLACK);
+            assertTrue(VisionBatch.search(source, ordered, VisionBatch.Policy.EACH, 3, null).hits().isEmpty());
         }
     }
 

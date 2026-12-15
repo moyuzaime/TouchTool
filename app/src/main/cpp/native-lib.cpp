@@ -13,6 +13,7 @@
 #include "vision-neon.h"
 #include "vision-schedule.h"
 #include "vision-sequence.h"
+#include "vision-batch.h"
 #include "vision-strict.h"
 #include "logging.h"
 
@@ -660,8 +661,14 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     VISION_SPLIT(0);
     if (tmpl.empty()) return false;
     FrameColors frame;
-    if (direct && !frame.read(env, bitmap, opt.region, opt.algorithm == 1)) return false;
-    Mat src = direct ? frame.colors : readBitmapColors(env, bitmap);
+    auto shared = direct && vision::batch && !vision::batch->busy && vision::batch->select(env, bitmap, opt.region, opt.algorithm == 1)
+                  ? vision::batch.get() : nullptr;
+    vision::BatchUse batchUse(shared);
+    if (direct && (!shared || shared->colors.empty())) {
+        if (!frame.read(env, bitmap, opt.region, opt.algorithm == 1)) return false;
+        if (shared) shared->colors = std::move(frame.colors);
+    }
+    Mat src = shared ? shared->colors : direct ? frame.colors : readBitmapColors(env, bitmap);
     VISION_SPLIT(1);
     if (src.empty()) return false;
     vector<double> scales(factors ? env->GetArrayLength(factors) : 0);
@@ -694,7 +701,9 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         edgeLow = opt.sensitivity == 1 ? 80 : opt.sensitivity == 3 ? 20 : 50;
         if (!opt.sensitivity && countNonZero(patternEdges(pattern, tmpl, edgeLow)) < 8) edgeLow = 20;
     }
-    vector<Mat> levels(clamp(opt.levels, 0, 4) + 1);
+    vector<Mat> localLevels;
+    auto &levels = shared ? shared->levels : localLevels;
+    levels.resize(clamp(opt.levels, 0, 4) + 1);
     levels[0] = src;
     int lastSample = -1;
     Mat sampled, edges;
@@ -728,6 +737,12 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         }
         valid = true;
         int sample = opt.levels ? 1 : sampleFor(opt.sample, min(target.cols, target.rows));
+        if (shared && probeEligible && target.total() <= 16384 && shared->constantSource() &&
+            (!targetMask.empty() || is_flat_template(target)) &&
+            shared->excluded(templateCache.statistics(scaled)->stats, int(std::lround(opt.threshold*100)))) {
+            usedSsd = true;
+            continue;
+        }
         // 首次和连续命中走原路径。只在上次同模板平方差未命中时尝试提前排除。
         if (probe) {
             bool stopped = false;
@@ -777,7 +792,16 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
         if (!searched || (current.empty() && opt.smart == 1)) {
             if (lastSample != sample) {
                 sampled = src;
-                if (sample > 1) resize(src, sampled, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
+                if (sample > 1) {
+                    if (shared && shared->sample == sample) sampled = shared->thumbnail;
+                    else {
+                        resize(src, sampled, Size(), 1.0 / sample, 1.0 / sample, INTER_AREA);
+                        if (shared) {
+                            shared->thumbnail = sampled;
+                            shared->sample = sample;
+                        }
+                    }
+                }
                 edges.release();
                 lastSample = sample;
             }

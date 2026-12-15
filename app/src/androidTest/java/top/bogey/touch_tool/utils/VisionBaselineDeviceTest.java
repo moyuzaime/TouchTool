@@ -37,6 +37,7 @@ import java.util.Random;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.vision.VisionSequence;
+import top.bogey.touch_tool.vision.VisionBatch;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayContractTest;
 import top.bogey.touch_tool.service.display.DisplaySession;
@@ -492,6 +493,102 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    // 固定测试页逐模板取独立快照，与一帧逐个搜索和同帧批量逐框逐分核对。
+    private List<VisionBatch.Hit> runBatch(DisplaySession session, List<VisionBatch.Item> items, int mode) {
+        Bitmap shared = mode == 0 ? null : session.awaitTaskFrame(1000).bitmap();
+        try {
+            if (mode == 2)
+                return VisionBatch.search(shared, items, VisionBatch.Policy.EACH, items.size(), null).hits();
+            var results = new ArrayList<VisionBatch.Hit>();
+            for (int index = 0; index < items.size(); ++index) {
+                var item = items.get(index);
+                Bitmap frame = shared == null ? session.awaitTaskFrame(1000).bitmap() : shared;
+                try {
+                    var outcome = VisionEngine.search(frame, item.template(), item.options(), null);
+                    for (var hit : outcome.hits()) results.add(new VisionBatch.Hit(index, hit));
+                } finally {
+                    if (shared == null) frame.recycle();
+                }
+            }
+            return results;
+        } finally {
+            if (shared != null) shared.recycle();
+        }
+    }
+
+    private void batch() throws Exception {
+        DisplaySession session = null;
+        var ins = InstrumentationRegistry.getInstrumentation();
+        String start = "am start -W -n " + ins.getContext().getPackageName() + "/" + DisplayTestActivity.class.getName();
+        try {
+            DisplayContractTest.connectRequestedChannel();
+            var service = DisplayCapability.displayService();
+            assertNotNull(service);
+            // 调试包覆盖安装后等待特权服务绑定稳定。
+            SystemClock.sleep(500);
+            session = DisplaySession.create(service, 360, 720, 160);
+            session.addConsumer(this);
+            var launch = service.runCommandOnDisplay(session.getDisplayId(), start + " --ez blue true");
+            assertTrue(String.valueOf(launch.getOutput()), launch.getResult());
+            SystemClock.sleep(800);
+            Bitmap first = session.awaitTaskFrame(1000).bitmap();
+            int x = first.getWidth()/2, y = first.getHeight()/2;
+            assertEquals(Color.BLUE, first.getPixel(x,y));
+            first.recycle();
+            String[] modes = {"independent", "shared", "batch"};
+            for (int count : new int[]{1, 5, 10, 20, 50, 100}) {
+                for (String kind : List.of("none", "single", "many")) {
+                    String name = kind + "-" + count;
+                    var items = new ArrayList<VisionBatch.Item>();
+                    var indices = new ArrayList<Integer>();
+                    for (int i = 0; i < count; ++i) {
+                        boolean present = kind.equals("single") && i == count-1 || kind.equals("many") && (i%5 == 0 || count == 5 && i == 4);
+                        Bitmap t = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+                        t.eraseColor(present ? Color.rgb(i%12, 0, 255) : Color.rgb(255, i, 0));
+                        if (present) indices.add(i);
+                        var options = VisionEngine.Options.reference(90+i%5, 1, new Rect(x-32, y-32, x+32, y+32));
+                        items.add(new VisionBatch.Item(t, options, 0));
+                    }
+                    try {
+                        var expected = runBatch(session, items, 1);
+                        assertEquals(indices.size(), expected.size());
+                        for (int j = 0; j < expected.size(); ++j) {
+                            assertEquals((int)indices.get(j), expected.get(j).index());
+                            assertTrue(items.get(indices.get(j)).options().area().contains(expected.get(j).match().area));
+                        }
+                        for (int r = 0; r < 3; ++r) {
+                            environment(name+"-"+r);
+                            write("batch", name, r, indices);
+                            for (int i = -20; i < 100; ++i) {
+                                for (int k = 0; k < 3; ++k) {
+                                    int mode = (i+20+r+k)%3;
+                                    long begin = SystemClock.elapsedRealtimeNanos();
+                                    var actual = runBatch(session, items, mode);
+                                    long ns = SystemClock.elapsedRealtimeNanos()-begin;
+                                    assertEquals(name, expected.size(), actual.size());
+                                    for (int j = 0; j < actual.size(); ++j) {
+                                        var hit = actual.get(j);
+                                        var ref = expected.get(j);
+                                        assertEquals(ref.index(), hit.index());
+                                        assertEquals(ref.match().area, hit.match().area);
+                                        assertEquals(ref.match().value, hit.match().value, 0);
+                                        assertEquals(ref.match().scale, hit.match().scale, 0);
+                                    }
+                                    if (i >= 0) write("time", name, modes[mode], r, ns, null);
+                                }
+                            }
+                        }
+                    } finally {
+                        for (var item : items) item.template().recycle();
+                    }
+                }
+            }
+        } finally {
+            if (session != null) session.release();
+            DisplayContractTest.restoreMode();
+        }
+    }
+
     private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
 
     // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
@@ -799,6 +896,31 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    // 用同一输入的五种请求组成真实批次，按输入索引和有序结果逐项对照独立请求。
+    private void checkBatch(Sample sample, List<MatchResult> standard) {
+        var options = Mode.standard.options(sample.threshold, sample.limit);
+        var items = List.of(new VisionBatch.Item(sample.target, options, 0),
+                new VisionBatch.Item(sample.target, Mode.standard.options(95, 1), 0),
+                new VisionBatch.Item(sample.target, Mode.gray.options(90, 1), 0),
+                new VisionBatch.Item(sample.target, Mode.fast2.options(90, 1), 0),
+                new VisionBatch.Item(sample.target, options, 0));
+        var result = VisionBatch.search(sample.screen, items, VisionBatch.Policy.EACH, 500, null);
+        assertFalse(result.cancelled());
+        int pos = 0;
+        for (int i = 0; i < items.size(); i++) {
+            var expected = i == 0 || i == 4 ? standard :
+                    VisionEngine.search(sample.screen, sample.target, items.get(i).options(), null).hits();
+            for (var ref : expected) {
+                var actual = result.hits().get(pos++);
+                assertEquals(sample.id, i, actual.index());
+                assertEquals(sample.id, ref.area, actual.match().area);
+                assertEquals(sample.id, ref.value, actual.match().value, 0);
+                assertEquals(sample.id, ref.scale, actual.match().scale, 0);
+            }
+        }
+        assertEquals(sample.id, pos, result.hits().size());
+    }
+
     // 标注和预测分别写入报告，不能用参考算法的命中框替代真值。
     private void compare(Sample sample) throws IOException {
         try (sample) {
@@ -810,6 +932,7 @@ public class VisionBaselineDeviceTest {
                 long ns = SystemClock.elapsedRealtimeNanos() - start;
                 // 新增满分命中必须在 Java 侧独立核对原图裁剪，禁止用相近分数直接补满分。
                 if (mode == Mode.standard) {
+                    checkBatch(sample, matches);
                     var request = new VisionEngine.Request(sample.screen, sample.target,
                             mode.options(sample.threshold, sample.limit), null, null);
                     var sequence = new VisionSequence();
@@ -1039,6 +1162,7 @@ public class VisionBaselineDeviceTest {
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
                 case "correlation" -> correlation();
+                case "batch" -> batch();
                 case "sequence" -> sequence();
                 case "threads" -> threads();
                 case "features" -> features();
