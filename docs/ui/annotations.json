@@ -126,10 +126,17 @@
     {
       "source": "blueprint-min-zoom.png",
       "out": "blueprint-min-zoom.png",
-      "crop": [0, 1240, 1440, 1380],
+      "crop": [530, 1090, 910, 510],
       "boxes": [
-        {"n": 1, "x": 60, "y": 720, "w": 120, "h": 612},
-        {"n": 2, "x": 838, "y": 290, "w": 246, "h": 177}
+        {"n": 1, "x": 74, "y": 54, "w": 220, "h": 180}
+      ]
+    },
+    {
+      "source": "blueprint-edit-zoom.png",
+      "out": "blueprint-edit-zoom.png",
+      "crop": [469, 760, 970, 440],
+      "boxes": [
+        {"n": 2, "x": 65, "y": 54, "w": 351, "h": 288}
       ]
     },
     {

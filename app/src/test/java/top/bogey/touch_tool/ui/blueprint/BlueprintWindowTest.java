@@ -42,6 +42,25 @@ public class BlueprintWindowTest {
         assertEquals(1000f * BlueprintWindow.MARGIN_RATIO, BlueprintWindow.margin(500f, 1000f), 0.0001f);
     }
 
+    // 屏内和贴边距离为零，四边及斜角都按屏幕像素计算。
+    @Test
+    public void distanceToViewportUsesNearestEdges() {
+        assertEquals(0, BlueprintWindow.distance(-5, -5, 10, 10, 100, 200), 0);
+        assertEquals(0, BlueprintWindow.distance(100, 20, 110, 40, 100, 200), 0);
+        assertEquals(12, BlueprintWindow.distance(-22, 20, -12, 40, 100, 200), 0);
+        assertEquals(21, BlueprintWindow.distance(105, -32, 120, -21, 100, 200), 0);
+        assertEquals(30, BlueprintWindow.distance(110, 230, 140, 240, 100, 200), 0);
+    }
+
+    // 同时约束倍率、距离和数量，防止密集卡片把预加载区撑满。
+    @Test
+    public void editorPrefetchRequiresAllThreeLimits() {
+        assertTrue(BlueprintWindow.prefetchWidgets(0.35f, 100, 300, 2));
+        assertFalse(BlueprintWindow.prefetchWidgets(0.34f, 0, 300, 0));
+        assertFalse(BlueprintWindow.prefetchWidgets(1, 101, 300, 0));
+        assertFalse(BlueprintWindow.prefetchWidgets(1, 0, 300, 3));
+    }
+
     @Test
     public void intersectsIgnoresEmptyRectanglesAndTouchingEdges() {
         assertTrue(BlueprintWindow.intersects(0, 0, 10, 10, 5, 5, 15, 15));

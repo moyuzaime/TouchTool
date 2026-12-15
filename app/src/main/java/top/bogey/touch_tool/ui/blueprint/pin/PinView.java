@@ -75,7 +75,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     private boolean cardAreaValid = false;
 
     // 值控件懒建：视口外预取的卡片先不建（一张卡的 widget 往往占掉半张卡的子 View），
-    // 进入视口时由 ActionCard 统一调 ensureWidget 补建。槽位、标题、按钮仍然在 init 里建好。
+    // 画布按距离、缩放和帧预算调用 ensureWidget 补建。槽位、标题、按钮仍然在 init 里建好。
     private boolean widgetAllowed;
 
     // widget 实例缓存：值类型/值对象变化才重建，避免连线/改标题时反复 newInstance
@@ -251,6 +251,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     }
 
     private boolean isTouchInWidgetBox(MotionEvent event) {
+        if (widget == null || widget.getVisibility() != VISIBLE) return false;
         ViewGroup box = getWidgetBox();
         if (box == null || box.getVisibility() != VISIBLE || box.getWidth() <= 0 || box.getHeight() <= 0) {
             return false;
@@ -323,6 +324,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
                     widgetInfo = info;
                     widgetValue = pin.getValue();
                     widgetBox.addView(widget);
+                    if (card != null && card.isCompact()) setWidgetVisible(false);
                     attachValueCommitListeners(widget);
                 } catch (Exception e) {
                     AppLog.e(e);
@@ -332,7 +334,17 @@ public abstract class PinView extends FrameLayout implements PinListener {
         }
     }
 
-    // 卡片进入视口时补齐可见针脚；普通卡片的隐藏针脚首次展开时再创建值控件。
+    // 只控制控件本身，保留针脚行因连线、展开状态设置的显隐。
+    public void setWidgetVisible(boolean visible) {
+        if (widget != null) widget.setVisibility(visible ? VISIBLE : INVISIBLE);
+    }
+
+    // 普通卡片隐藏的针脚首次展开时再创建值控件。
+    public boolean needsWidget() {
+        return !widgetAllowed && (!(card instanceof NormalActionCard) || getVisibility() == VISIBLE);
+    }
+
+    // 保留各类针脚自己的初始化逻辑。
     public void ensureWidget() {
         if (widgetAllowed) return;
         if (card instanceof NormalActionCard && card.isLazyWidgets() && getVisibility() != VISIBLE) return;
@@ -398,7 +410,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
                     || (expandType == Action.ExpandType.HALF && !pin.isHide()));
             setVisibility(visible ? VISIBLE : GONE);
         }
-        if (card instanceof NormalActionCard && card.isWidgetsEnsured() && getVisibility() == VISIBLE) ensureWidget();
+        if (card instanceof NormalActionCard && !card.isCompact() && card.isWidgetsEnsured() && getVisibility() == VISIBLE) ensureWidget();
     }
 
     public PointF getSlotPosInLayout(float scale) {

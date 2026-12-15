@@ -52,6 +52,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -205,6 +206,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final java.util.ArrayDeque<Action> materializeQueue = new java.util.ArrayDeque<>();
     private final Set<String> queuedIds = new HashSet<>();
     private boolean materializeScheduled = false;
+    // 同一帧只选一类工作，优先屏内骨架、屏内控件，最后才预取屏外卡片。
+    private static final long WIDGET_BUDGET_NS = 3_000_000L;
+    private final Set<ActionCard> widgetQueue = new LinkedHashSet<>();
+    private final java.util.ArrayDeque<Action> prefetchQueue = new java.util.ArrayDeque<>();
+    private final Set<String> warmWidgetIds = new HashSet<>();
+    private record Nearby(Action action, float distance) {}
     // 物化窗口（内容坐标）：视口没变就不重算
     private final RectF windowAreaContent = new RectF();
     private final RectF viewportTmp = new RectF();           // 视口（内容坐标），供加载排序复用
@@ -220,6 +227,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private boolean panSettling;
     private final Runnable settlePan = this::settlePanWindow;
     private final List<Action> previewCandidates = new ArrayList<>();
+    private final Set<String> previewCandidateIds = new HashSet<>();
     private final RectF previewCoverage = new RectF();
     private final RectF previewViewport = new RectF();
     private final RectF previewBounds = new RectF();
@@ -441,6 +449,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         detached = true;
         clearLinkGesture();
         cancelPanWindow();
+        clearMaterializeQueue();
         cancelEdgeScroll();
         LIVE_VIEWS.remove(this);
         loader.cancel();                                    // 取消在途批次
@@ -489,6 +498,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // 释放视口外卡片（虚拟化会按需重建），并清掉会话缓存与连线缓存；执行大任务前也会调用来腾堆
     public void releaseOffscreenCards() {
         clearCardPool();
+        prefetchQueue.clear();
+        warmWidgetIds.clear();
         sceneCache.clear();
         // 小蓝图只全量加载一次，回收已挂载的卡片后没有窗口队列把它补回来。
         if (!virtualize || cards.isEmpty() || capturing) return;
@@ -542,6 +553,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void setCameraScale(float value) {
         boolean wasOverview = isOverview();
         scale = value;
+        if (scale < BlueprintWindow.WIDGET_SCALE) widgetQueue.clear();
         if (wasOverview != isOverview()) {
             lastRefreshVp.setEmpty();
             if (isOverview()) {
@@ -1380,16 +1392,22 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (previewScale == scale && previewCoverage.contains(previewViewport)) return;
         previewScale = scale;
         previewCoverage.set(previewViewport);
-        previewCoverage.inset(-grid * 3f, -grid * 3f);
+        // 缩小时三格只剩十几像素，至少预留一段平移距离，避免每帧重扫整棵任务。
+        float padding = Math.max(grid * 3f, Math.min(getWidth(), getHeight()) * 0.12f);
+        previewCoverage.inset(-padding, -padding);
         previewCandidates.clear();
+        previewCandidateIds.clear();
         for (Action action : allActions) {
             if (action == null) continue;
             getPreviewBounds(action, grid, previewBounds, false);
-            if (RectF.intersects(previewCoverage, previewBounds)) previewCandidates.add(action);
+            if (RectF.intersects(previewCoverage, previewBounds)) {
+                previewCandidates.add(action);
+                previewCandidateIds.add(action.getId());
+            }
         }
     }
 
-    // 优先使用实测或同内容尺寸。没有尺寸时，按布局结构预留绘制空间。
+    // 平移绘制和命中只查动作实测尺寸。内容指纹要遍历针脚并格式化值，仅在窗口停稳后查询。
     private void getPreviewBounds(Action action, float grid, RectF out, boolean useContentCache) {
         Point pos = action.getPos();
         if (pos == null) {
@@ -1430,7 +1448,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         previewLinks.rewind();
         for (Action action : previewCandidates) {
             if (isRealCardDrawn(action)) continue;
-            getPreviewBounds(action, grid, previewBounds, true);
+            getPreviewBounds(action, grid, previewBounds, false);
             if (!RectF.intersects(previewViewport, previewBounds)) continue;
             for (Pin pin : action.getPins()) {
                 if (!pin.isLinked()) continue;
@@ -1438,8 +1456,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     Action target = actionById.get(link.getValue());
                     if (target == null) continue;
                     boolean realTarget = isRealCardDrawn(target);
-                    if (!realTarget && !pin.isOut() && previewCandidates.contains(target)) continue;
-                    getPreviewBounds(target, grid, previewTargetBounds, true);
+                    if (!realTarget && !pin.isOut() && previewCandidateIds.contains(target.getId())) continue;
+                    getPreviewBounds(target, grid, previewTargetBounds, false);
                     if (previewTargetBounds.isEmpty()) continue;
                     float fromX = pin.isVertical() ? previewBounds.centerX() : pin.isOut() ? previewBounds.right : previewBounds.left;
                     float fromY = pin.isVertical() ? pin.isOut() ? previewBounds.bottom : previewBounds.top : previewBounds.centerY();
@@ -1474,7 +1492,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float radius = grid * 0.72f;
         for (Action action : previewCandidates) {
             if (isRealCardDrawn(action)) continue;
-            getPreviewBounds(action, grid, previewBounds, true);
+            getPreviewBounds(action, grid, previewBounds, false);
             if (!RectF.intersects(previewViewport, previewBounds)) continue;
             canvas.drawRoundRect(previewBounds, radius, radius, previewFill);
             previewInk.setStyle(Paint.Style.STROKE);
@@ -1498,17 +1516,15 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         for (int i = previewCandidates.size() - 1; i >= 0; i--) {
             Action action = previewCandidates.get(i);
             if (isRealCardDrawn(action)) continue;
-            getPreviewBounds(action, grid, previewBounds, true);
+            getPreviewBounds(action, grid, previewBounds, false);
             if (!previewBounds.contains(x - offsetX, y - offsetY)) continue;
             ActionCard card = cards.get(action.getId());
             removeQueuedAction(action.getId());
             if (card == null) {
                 if (action instanceof SyncAction syncAction) syncAction.sync(task);
                 card = obtainCard(action, true);
-                card.ensureWidgets();
                 attachBatch(List.of(card));
             } else {
-                card.ensureWidgets();
                 updateCardPos(card);
             }
             addSelectedCard(card);
@@ -1534,18 +1550,42 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return left < width && right > 0 && top < height && bottom > 0;
     }
 
-    // 仅给屏内卡片排入 View 创建队列，屏外卡片由平移预览覆盖。
+    // 停稳后按离视口的距离分层，预取范围独立于平移绘制的候选缓存。
     private void applyWindow() {
         float g = getScaleGridSize();
-        collectPreviewCandidates(g);
+        float margin = BlueprintWindow.margin(getWidth(), getHeight());
+        clearMaterializeQueue();
         windowKeepIds.clear();
         windowVisibleActions.clear();
-        for (Action action : previewCandidates) {
+        List<Nearby> nearby = new ArrayList<>(BlueprintWindow.PREFETCH_COUNT);
+        for (Action action : allActions) {
+            if (action == null || action.getPos() == null) continue;
+            getPreviewBounds(action, g, windowTmpRect, false);
+            if (windowDistance() > margin) continue;
             getPreviewBounds(action, g, windowTmpRect, true);
             if (RectF.intersects(windowAreaContent, windowTmpRect)) {
                 windowKeepIds.add(action.getId());
                 windowVisibleActions.add(action);
+            } else {
+                float distance = windowDistance();
+                if (distance > margin) continue;
+                // 密集蓝图也只保存最近的几张，等距时沿用任务顺序。
+                int slot = nearby.size();
+                while (slot > 0 && nearby.get(slot - 1).distance() > distance) slot--;
+                if (slot == BlueprintWindow.PREFETCH_COUNT) continue;
+                if (nearby.size() == BlueprintWindow.PREFETCH_COUNT) nearby.remove(nearby.size() - 1);
+                nearby.add(slot, new Nearby(action, distance));
             }
+        }
+        for (int i = 0; i < nearby.size(); i++) {
+            Nearby candidate = nearby.get(i);
+            Action action = candidate.action();
+            String id = action.getId();
+            windowKeepIds.add(id);
+            boolean warm = BlueprintWindow.prefetchWidgets(scale, candidate.distance(), margin, i);
+            if (warm) warmWidgetIds.add(id);
+            ActionCard card = cards.get(id);
+            if (card == null || (warm && !card.isWidgetsEnsured())) prefetchQueue.addLast(action);
         }
 
         // 回收离开窗口的卡片（removeView 触发 detach，释放针脚/动作监听）
@@ -1578,18 +1618,26 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             }
         }
 
-        // 松手后从上到下补齐；相机变动时丢弃旧窗口的优先级。
-        clearMaterializeQueue();
+        // 松手后从上到下补齐，预览在真实卡片挂载前负责填补空白。
         windowVisibleActions.sort(java.util.Comparator.comparingInt((Action action) -> action.getPos().y)
                 .thenComparingInt(action -> action.getPos().x));
         for (Action action : windowVisibleActions) {
             String id = action.getId();
             ActionCard card = cards.get(id);
-            if ((card == null || !card.isWidgetsEnsured()) && queuedIds.add(id)) materializeQueue.addLast(action);
+            if (card == null && queuedIds.add(id)) materializeQueue.addLast(action);
+            else if (card != null) updateCardPos(card);
         }
+        previewDuringPan = !materializeQueue.isEmpty();
+        logWindowIfReady();
         scheduleMaterializeFlush();
         android.util.Log.d("BlueprintPerf", "window keep=" + windowKeepIds.size()
                 + " visible=" + windowVisibleActions.size() + " cards=" + cards.size() + " queue=" + materializeQueue.size());
+    }
+
+    // 估算矩形还未加上相机偏移，换算后再与屏幕比较。
+    private float windowDistance() {
+        return BlueprintWindow.distance(windowTmpRect.left + offsetX, windowTmpRect.top + offsetY,
+                windowTmpRect.right + offsetX, windowTmpRect.bottom + offsetY, getWidth(), getHeight());
     }
 
     // ===== 卡片复用池 =====
@@ -1633,49 +1681,82 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return factory.create(getContext(), task, action, lazyWidgets);
     }
 
-    // 每帧只处理一张卡，挂载、测量与补值控件也留在该批次内。
+    // 相机稳定后每帧挂一张骨架，或给一张卡补一批值控件。两者不在同帧叠加。
     private void scheduleMaterializeFlush() {
-        if (materializeScheduled || materializeQueue.isEmpty() || isOverview() || isPanCardWorkPaused()) return;
+        if (materializeScheduled || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
+        if (materializeQueue.isEmpty() && widgetQueue.isEmpty() && prefetchQueue.isEmpty()) return;
         materializeScheduled = true;
         postOnAnimation(() -> {
             materializeScheduled = false;
-            if (task == null || detached || isOverview() || isPanCardWorkPaused()) return;
-            Action action = materializeQueue.poll();
-            if (action != null) {
-                String id = action.getId();
-                queuedIds.remove(id);
-                ActionCard card = cards.get(id);
-                if (actionById.get(id) == action) {
-                    if (card == null) {
-                        if (action instanceof SyncAction syncAction) syncAction.sync(task);
-                        attachBatch(List.of(obtainCard(action, true)));
-                    } else {
-                        updateCardPos(card);
-                    }
-                }
-            }
+            if (task == null || detached || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
             if (!materializeQueue.isEmpty()) {
-                scheduleMaterializeFlush();
-            } else {
-                previewDuringPan = false;
-                if (!windowFillLogged && !cards.isEmpty()) {
-                    windowFillLogged = true;
-                    long ms = (System.nanoTime() - loadStartNanos) / 1_000_000;
-                    android.util.Log.d("BlueprintPerf", "window " + task.getTitle()
-                            + ": " + ms + " ms, cards=" + cards.size());
+                Action action = materializeQueue.removeFirst();
+                queuedIds.remove(action.getId());
+                attachQueuedCard(action);
+                if (materializeQueue.isEmpty()) previewDuringPan = false;
+            } else if (!widgetQueue.isEmpty()) {
+                ActionCard card = widgetQueue.iterator().next();
+                String id = card.getAction().getId();
+                if (cards.get(id) == card && !card.isCompact()
+                        && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
+                    card.loadWidgetBatch(System.nanoTime() + WIDGET_BUDGET_NS);
+                    scheduleReposition(card);
+                    if (card.isWidgetsEnsured()) widgetQueue.remove(card);
+                } else {
+                    widgetQueue.remove(card);
                 }
+            } else if (!prefetchQueue.isEmpty()) {
+                attachQueuedCard(prefetchQueue.removeFirst());
             }
+            logWindowIfReady();
+            scheduleMaterializeFlush();
             invalidate();
         });
+    }
+
+    // 在最后一次补位之后记录首屏耗时，离屏预取与后续平移不算在内。
+    private void logWindowIfReady() {
+        if (!virtualize || windowFillLogged || task == null || cards.isEmpty() || lastRefreshVp.isEmpty()
+                || !materializeQueue.isEmpty() || !widgetQueue.isEmpty() || !pendingReposition.isEmpty()) return;
+        windowFillLogged = true;
+        long ms = (System.nanoTime() - loadStartNanos) / 1_000_000;
+        android.util.Log.d("BlueprintPerf", "window " + task.getTitle()
+                + ": " + ms + " ms, cards=" + cards.size());
+    }
+
+    // 切任务、撤销、删除或点预览都可能令队列中的动作失效。
+    private void attachQueuedCard(Action action) {
+        String id = action.getId();
+        if (actionById.get(id) != action) return;
+        ActionCard card = cards.get(id);
+        if (card == null) {
+            if (action instanceof SyncAction syncAction) syncAction.sync(task);
+            card = obtainCard(action, true);
+            attachBatch(List.of(card));
+        } else {
+            updateCardPos(card);
+        }
+        if (warmWidgetIds.contains(id)) queueWidgets(card);
+    }
+
+    // 离屏骨架不创建编辑器，进入视口或最近一圈才允许升级。
+    private void queueWidgets(ActionCard card) {
+        if (capturing || card.isCompact() || card.isWidgetsEnsured()) return;
+        if (widgetQueue.add(card)) scheduleMaterializeFlush();
     }
 
     private void clearMaterializeQueue() {
         materializeQueue.clear();
         queuedIds.clear();
+        widgetQueue.clear();
+        prefetchQueue.clear();
+        warmWidgetIds.clear();
     }
 
     // 队列里可能有已删除的动作：按 id 摘掉（队列很短，线性扫描足够）
     private void removeQueuedAction(String actionId) {
+        prefetchQueue.removeIf(action -> actionId.equals(action.getId()));
+        warmWidgetIds.remove(actionId);
         if (!queuedIds.remove(actionId)) return;
         java.util.Iterator<Action> iterator = materializeQueue.iterator();
         while (iterator.hasNext()) {
@@ -1686,7 +1767,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 虚拟化下需要整图操作（截图/导出）时，先把全部卡片物化（导出要完整卡片，不懒建 widget）
     private void materializeAll() {
-        if (!virtualize || task == null) return;
+        if (task == null) return;
         List<ActionCard> batch = null;
         for (int i = 0, size = allActions.size(); i < size; i++) {
             Action action = allActions.get(i);
@@ -1698,6 +1779,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (batch != null) attachBatch(batch);
         for (ActionCard card : cards.values()) {
             card.ensureWidgets();
+            // 导出会紧接着读取实际边界，不能等下一帧的布局遍历。
+            if (card.isLayoutRequested() || card.getWidth() == 0) {
+                card.measure(0, 0);
+                card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
+            }
         }
         clearMaterializeQueue();
         updateCardsPosForce();
@@ -1906,6 +1992,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (scale > 0f) card.setDragRest(restX / scale, restY / scale);
         else card.clearDragRest();
 
+        card.setCompact(scale < BlueprintWindow.WIDGET_SCALE);
         boolean visible;
         boolean wasVisible = card.isNeedDraw();
         if (cardW <= 0 || cardH <= 0) {
@@ -1931,10 +2018,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float writeOffsetX = cameraTransient ? cameraBaseOffsetX : offsetX;
         float writeOffsetY = cameraTransient ? cameraBaseOffsetY : offsetY;
         card.updateCardPos(pos.x * g + writeOffsetX + restX, pos.y * g + writeOffsetY + restY);
-        boolean canDraw = visible && (!isPanCardWorkPaused() || card.isWidgetsEnsured());
-        card.setNeedDraw(canDraw);
-        // 新进入视口的卡补一次校验（首帧的全量校验只覆盖首屏）
-        if (canDraw && !wasVisible) scheduleCheckCard(card);
+        card.setNeedDraw(visible);
+        // 首次布局后才按真实尺寸判定，避免把离屏预取卡误当成屏内卡升级。
+        if (visible && cardW > 0 && cardH > 0) queueWidgets(card);
+        if (visible && !wasVisible) scheduleCheckCard(card);
     }
 
     // 未布局卡片的补位统一合并到下一帧：逐卡 post 会让一窗卡片排几十个 Runnable
@@ -1952,6 +2039,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 if (c.getParent() == this) updateCardPos(c);
             }
             pendingReposition.clear();
+            logWindowIfReady();
         });
     }
 
@@ -1987,9 +2075,9 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
         card.updateCardPos(pos.x * g + cameraBaseOffsetX, pos.y * g + cameraBaseOffsetY);
-        // 预取卡就在视口边上，值控件补建后再让它参与绘制，避免「先画一帧没有值控件的卡」
+        card.setCompact(scale < BlueprintWindow.WIDGET_SCALE);
         card.setNeedDraw(true);
-        card.ensureWidgets();
+        scheduleReposition(card);
     }
 
     public void updateCardsPos() {
@@ -2013,7 +2101,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         float baseX = cameraTransient ? cameraBaseOffsetX : offsetX;
         float baseY = cameraTransient ? cameraBaseOffsetY : offsetY;
         for (ActionCard card : cards.values()) {
-            if (card == null || card.isNeedDraw() || (showPanPreviews() && !card.isWidgetsEnsured())) continue;
+            if (card == null || card.isNeedDraw()) continue;
             float cardWidth = card.getWidth() * scale;
             float cardHeight = card.getHeight() * scale;
             if (cardWidth <= 0f || cardHeight <= 0f) continue;
@@ -2075,6 +2163,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (!virtualize) return;
         removeCallbacks(settlePan);
         panSettling = true;
+        previewDuringPan = !isOverview();
         lastRefreshVp.setEmpty();
         postDelayed(settlePan, ZOOM_SETTLE_MS);
     }
@@ -2086,6 +2175,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         previewDuringPan = false;
         previewCoverage.setEmpty();
         previewCandidates.clear();
+        previewCandidateIds.clear();
     }
 
     private void settlePanWindow() {
@@ -2193,12 +2283,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     public void focusCard(String actionId) {
-        if (isOverview() && actionById.containsKey(actionId)) setScaleValue(0.65f);
+        if (scale < BlueprintWindow.WIDGET_SCALE && actionById.containsKey(actionId)) setScaleValue(0.65f);
         // 虚拟化下目标卡可能还没物化：先按需建出来再聚焦
         if (!cards.containsKey(actionId) && task != null) {
             Action action = actionById.get(actionId);
             if (action != null) {
-                ActionCard card = factory.create(getContext(), task, action);
+                ActionCard card = obtainCard(action, true);
                 cards.put(actionId, card);
                 addView(card);
                 updateCardPos(card);
@@ -2210,6 +2300,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     public void focusCard(ActionCard card) {
         if (card == null) return;
+        if (scale < BlueprintWindow.WIDGET_SCALE) setScaleValue(0.65f);
 
         cleanSelectedCards();
         addSelectedCard(card);

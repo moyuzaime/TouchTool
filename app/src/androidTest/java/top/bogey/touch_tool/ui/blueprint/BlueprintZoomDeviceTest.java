@@ -1,6 +1,7 @@
 package top.bogey.touch_tool.ui.blueprint;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -12,8 +13,11 @@ import android.graphics.Bitmap;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
+import android.view.FrameMetrics;
 import android.view.InputDevice;
+import android.view.Window;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -26,6 +30,8 @@ import org.junit.runner.RunWith;
 import java.io.InputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
@@ -34,6 +40,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.bool.BooleanNotAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
+import top.bogey.touch_tool.bean.action.system.GetTimeAction;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.MainActivity;
@@ -183,8 +190,17 @@ public class BlueprintZoomDeviceTest {
                 layout.fitBlueprint();
                 assertTrue(layout.getScaleValue() < BlueprintCamera.MIN_SCALE);
                 assertEquals(layout.getScaleValue(), card.getScaleX(), 0f);
-                assertTrue(card.isNeedDraw() && card.isWidgetsEnsured());
+                assertTrue(card.isNeedDraw() && card.isCompact());
                 assertTrue(layout.getActionCard(outside).isNeedDraw());
+                layout.prepareTaskCapture();
+                try {
+                    assertFalse(card.isCompact());
+                    assertTrue(card.isWidgetsEnsured());
+                    assertTrue(card.getWidth() > 0);
+                } finally {
+                    layout.restoreTaskCapture();
+                }
+                assertTrue(card.isCompact());
             });
             if (Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("captureSmallBlueprint"))) {
                 instrumentation.waitForIdleSync();
@@ -255,22 +271,158 @@ public class BlueprintZoomDeviceTest {
         }
     }
 
+    // 千卡蓝图在加载途中平移一整屏，检查旧窗口回收、低倍率不建控件以及放大后补齐。
     @Test
-    public void minimumZoomLoadsFullCardsAndZoomingBackRecyclesThem() throws Exception {
+    public void densePanReplacesPendingWindow() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         DisplayMetrics display = instrumentation.getTargetContext().getResources().getDisplayMetrics();
         float grid = display.density * CardLayoutView.GRID_DP_SIZE;
         Task task = new Task();
-        task.setTitle("BlueprintZoomDeviceTest");
+        task.setTitle("千卡平移");
+        DelayAction[][] rows = new DelayAction[40][25];
+        for (int y = 0; y < rows.length; y++) {
+            for (int x = 0; x < rows[y].length; x++) {
+                DelayAction action = new DelayAction();
+                action.setExpandType(Action.ExpandType.FULL);
+                action.setPos(2 + x * 26, 2 + y * 22);
+                task.addAction(action);
+                rows[y][x] = action;
+                if (y > 0) rows[y - 1][x].getOutPin().mutualAddLink(task, action.getInPin());
+            }
+        }
+        // 以移动后的屏幕中心选目标，兼容不同尺寸的设备。
+        float centerX = (display.widthPixels / (2f * grid) - 5f) / 0.75f;
+        float centerY = (display.heightPixels / (2f * grid) - 5f) / 0.75f;
+        int column = Math.round((centerX + display.widthPixels / (BlueprintCamera.MIN_SCALE * grid) - 2) / 26f);
+        int row = Math.round((centerY - 2) / 22f);
+        DelayAction target = rows[row][column];
+        List<Long> frames = new ArrayList<>();
+        AtomicReference<Window> observed = new AtomicReference<>();
+        Window.OnFrameMetricsAvailableListener listener = (window, metrics, dropped) ->
+                frames.add(metrics.getMetric(FrameMetrics.TOTAL_DURATION));
+        TaskSaver saver = TaskSaver.getInstance();
+        saver.saveTask(task);
+        try {
+            openTask(instrumentation, task);
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                if (layout == null || layout.getTask() != task || !layout.isLoaded()) return false;
+                // 等首屏编辑器可用后再采样，避免把页面切换动画算作平移。
+                ActionCard first = layout.getActionCard(rows[2][0]);
+                return first != null && first.isWidgetsEnsured();
+            });
+            instrumentation.runOnMainSync(() -> {
+                MainActivity activity = MainApplication.getInstance().getActivity();
+                activity.getWindow().addOnFrameMetricsAvailableListener(listener, new android.os.Handler(activity.getMainLooper()));
+                observed.set(activity.getWindow());
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                layout.setScaleValue(BlueprintCamera.MIN_SCALE);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard edge = layout.getActionCard(rows[3][2]);
+                return edge != null && edge.isNeedDraw() && edge.isCompact();
+            });
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                layout.panBy(-layout.getWidth(), 0);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(target);
+                return card != null && card.isNeedDraw() && card.getWidth() > 0
+                        && layout.getActionCard(rows[0][0]) == null;
+            });
+            instrumentation.runOnMainSync(() -> {
+                MainActivity activity = MainApplication.getInstance().getActivity();
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(target);
+                assertTrue(card.isCompact());
+                assertEquals(0, readyCount(card));
+                assertTrue(card.getAction().getPins().stream().anyMatch(pin -> pin.isLinked()));
+                layout.setScaleValue(0.5f);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(target);
+                return card != null && card.isNeedDraw() && card.isWidgetsEnsured() && !card.isCompact();
+            });
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                if (observed.get() != null) observed.get().removeOnFrameMetricsAvailableListener(listener);
+                if (!frames.isEmpty()) {
+                    frames.sort(Long::compare);
+                    android.util.Log.d("BlueprintPerf", "dense zoom/pan frames=" + frames.size()
+                            + " p50=" + frames.get(frames.size() / 2) / 1_000_000f
+                            + " p95=" + frames.get((frames.size() - 1) * 95 / 100) / 1_000_000f
+                            + " max=" + frames.get(frames.size() - 1) / 1_000_000f + " ms");
+                }
+            });
+            closeTask(instrumentation, saver, task);
+        }
+    }
+
+    // 单张多针脚卡也必须跨批加载，缩小期间不再创建控件。
+    @Test
+    public void editorBatchHonorsCountAndDeadline() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.runOnMainSync(() -> {
+            ContextThemeWrapper context = new ContextThemeWrapper(instrumentation.getTargetContext(),
+                    R.style.Theme_TouchTool_DayNight);
+            Task task = new Task();
+            GetTimeAction action = new GetTimeAction();
+            action.setExpandType(Action.ExpandType.FULL);
+            task.addAction(action);
+            ActionCard card = new CardFactory().create(context, task, action, true);
+            card.setCompact(true);
+            card.loadWidgetBatch(Long.MAX_VALUE);
+            assertEquals(0, readyCount(card));
+            card.setCompact(false);
+            card.loadWidgetBatch(0);
+            assertEquals(1, readyCount(card));
+            card.loadWidgetBatch(Long.MAX_VALUE);
+            assertEquals(3, readyCount(card));
+            assertFalse(card.isWidgetsEnsured());
+            card.ensureWidgets();
+            assertEquals(action.getPins().size(), readyCount(card));
+        });
+    }
+
+    // 只统计已完成初始化的针脚。
+    private static long readyCount(ActionCard card) {
+        return card.getPinViews().values().stream().filter(PinView::isWidgetReady).count();
+    }
+
+    // 骨架、针脚控件分别加载。缩小时展开、放大后恢复编辑、回到总览再定位。
+    @Test
+    public void minimumZoomDefersEditorsAndZoomingBackRestoresThem() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        DisplayMetrics display = instrumentation.getTargetContext().getResources().getDisplayMetrics();
+        float grid = display.density * CardLayoutView.GRID_DP_SIZE;
+        Task task = new Task();
+        task.setTitle("蓝图缩放");
         DelayAction first = new DelayAction();
+        first.setExpandType(Action.ExpandType.FULL);
         first.setPos(5, 5);
         task.addAction(first);
+        float margin = BlueprintWindow.margin(display.widthPixels, display.heightPixels);
+        float right = display.widthPixels - 5 * grid;
+        DelayAction nearest = new DelayAction();
+        nearest.setExpandType(Action.ExpandType.FULL);
+        nearest.setPos((int) ((right + margin * 0.15f) / (grid * 0.75f)), 8);
+        task.addAction(nearest);
+        DelayAction skeleton = new DelayAction();
+        skeleton.setExpandType(Action.ExpandType.FULL);
+        skeleton.setPos((int) ((right + margin * 0.55f) / (grid * 0.75f)), 30);
+        task.addAction(skeleton);
         DelayAction zoomOnly = new DelayAction();
         zoomOnly.setExpandType(Action.ExpandType.NONE);
-        zoomOnly.setPos((int) (display.widthPixels / (grid * 0.75f)) + 5,
+        zoomOnly.setPos((int) ((right + margin * 1.1f) / (grid * 0.75f)),
                 (int) (display.heightPixels / (grid * 3f)));
         task.addAction(zoomOnly);
-        first.getOutPin().mutualAddLink(task, zoomOnly.getInPin());
+        first.getOutPin().mutualAddLink(task, nearest.getInPin());
+        nearest.getOutPin().mutualAddLink(task, skeleton.getInPin());
+        skeleton.getOutPin().mutualAddLink(task, zoomOnly.getInPin());
         for (int i = 0; i < BlueprintWindow.VIRTUALIZE_THRESHOLD; i++) {
             DelayAction offscreen = new DelayAction();
             offscreen.setPos(3000 + i * 30, 3000);
@@ -282,11 +434,17 @@ public class BlueprintZoomDeviceTest {
             openTask(instrumentation, task);
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
-                return layout != null && layout.isLoaded() && layout.getTask() == task;
+                if (layout == null || !layout.isLoaded() || layout.getTask() != task) return false;
+                ActionCard near = layout.getActionCard(nearest);
+                ActionCard outer = layout.getActionCard(skeleton);
+                return near != null && near.isWidgetsEnsured() && !near.isNeedDraw()
+                        && outer != null && outer.getWidth() > 0 && !outer.isNeedDraw();
             });
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
                 assertNull(layout.getActionCard(zoomOnly));
+                assertFalse(layout.getActionCard(skeleton).isWidgetsEnsured());
+                assertTrue(layout.getActionCard(first).isWidgetsEnsured());
                 layout.setScaleValue(0.55f);
                 layout.setScaleValue(0.35f);
                 layout.setScaleValue(BlueprintCamera.MIN_SCALE);
@@ -294,7 +452,7 @@ public class BlueprintZoomDeviceTest {
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 ActionCard card = layout.getActionCard(zoomOnly);
-                return card != null && card.isNeedDraw() && card.getWidth() > 0 && card.isWidgetsEnsured();
+                return card != null && card.isNeedDraw() && card.getWidth() > 0 && card.isCompact();
             });
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
@@ -304,15 +462,50 @@ public class BlueprintZoomDeviceTest {
                 PinView valuePin = card.getPinView(zoomOnly.getDelay().getId());
                 assertEquals(0, valuePin.getWidgetBox().getChildCount());
                 card.expand();
-                assertTrue(valuePin.isWidgetReady() && valuePin.getWidgetBox().getChildCount() > 0);
+                assertFalse(valuePin.isWidgetReady());
+                PinView firstPin = layout.getActionCard(first).getPinView(first.getDelay().getId());
+                assertEquals(View.INVISIBLE, firstPin.getWidgetBox().getChildAt(0).getVisibility());
+                assertTrue(skeleton.getOutPin().isLinked());
+            });
+            captureZoom(instrumentation, "blueprint-min-zoom.png");
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                layout.setScaleValue(BlueprintWindow.WIDGET_SCALE);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(skeleton);
+                return card != null && card.isWidgetsEnsured() && !card.isCompact();
+            });
+            captureZoom(instrumentation, "blueprint-edit-zoom.png");
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                PinView restored = layout.getActionCard(first).getPinView(first.getDelay().getId());
+                assertEquals(View.VISIBLE, restored.getWidgetBox().getChildAt(0).getVisibility());
+                PinView loaded = layout.getActionCard(skeleton).getPinView(skeleton.getDelay().getId());
+                assertEquals(View.VISIBLE, loaded.getWidgetBox().getChildAt(0).getVisibility());
                 layout.setScaleValue(0.75f);
             });
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 return layout.getActionCard(zoomOnly) == null && layout.getActionCard(first).isNeedDraw();
             });
+            // 从屏幕外滑入的近邻直接复用预取卡，原有值控件和连线仍可用。
+            AtomicReference<ActionCard> prefetched = new AtomicReference<>();
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                prefetched.set(layout.getActionCard(nearest));
+                layout.panBy(-margin * 0.6f, 0);
+            });
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                return prefetched.get().isNeedDraw() && layout.getActionCard(zoomOnly) != null;
+            });
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                assertSame(prefetched.get(), layout.getActionCard(nearest));
+                assertTrue(prefetched.get().isWidgetsEnsured());
+                assertTrue(nearest.getOutPin().isLinked());
                 layout.fitBlueprint();
                 assertTrue(layout.getScaleValue() < BlueprintCamera.MIN_SCALE);
                 assertNull(layout.getActionCard(first));
@@ -321,11 +514,27 @@ public class BlueprintZoomDeviceTest {
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 ActionCard card = layout.getActionCard(zoomOnly);
-                return layout.getScaleValue() >= BlueprintCamera.MIN_SCALE && card != null
-                        && card.isNeedDraw() && card.getWidth() > 0;
+                return layout.getScaleValue() >= BlueprintWindow.WIDGET_SCALE && card != null
+                        && card.isNeedDraw() && card.getWidth() > 0 && card.isWidgetsEnsured()
+                        && card.getPinView(zoomOnly.getDelay().getId()).isWidgetReady();
             });
         } finally {
             closeTask(instrumentation, saver, task);
+        }
+    }
+
+    // 只在更新说明截图时启用。
+    private static void captureZoom(Instrumentation instrumentation, String name) throws Exception {
+        if (!InstrumentationRegistry.getArguments().containsKey("captureZoom")) return;
+        instrumentation.waitForIdleSync();
+        SystemClock.sleep(450);
+        Bitmap screenshot = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+                .takeScreenshot();
+        File target = new File(instrumentation.getTargetContext().getExternalFilesDir(null), name);
+        try (FileOutputStream output = new FileOutputStream(target)) {
+            assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output));
+        } finally {
+            screenshot.recycle();
         }
     }
 

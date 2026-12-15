@@ -15,6 +15,20 @@ public final class BlueprintWindow {
     public static final int MIN_LIMIT = 8;
     public static final int MAX_LIMIT = 48;
 
+    // 编辑缩放下限以上仍可保留真实卡片，只省略难以操作的针脚值控件。
+    public static final float WIDGET_SCALE = 0.35f;
+    public static final int WIDGET_PREFETCH_COUNT = 3;
+
+    // 用离视口最近的边计算距离，角落按较远的轴判断。单位与画布偏移一致。
+    public static float distance(float left, float top, float right, float bottom, float width, float height) {
+        return Math.max(0f, Math.max(Math.max(-right, left - width), Math.max(-bottom, top - height)));
+    }
+
+    // 仅为紧邻屏幕的少量卡片预建值控件，外圈只建骨架。
+    public static boolean prefetchWidgets(float scale, float distance, float margin, int rank) {
+        return scale >= WIDGET_SCALE && distance <= margin / 3f && rank < WIDGET_PREFETCH_COUNT;
+    }
+
     private BlueprintWindow() {
     }
 

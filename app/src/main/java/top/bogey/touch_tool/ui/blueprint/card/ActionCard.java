@@ -53,9 +53,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     private boolean needDelete = false;
     private boolean needDraw = true;
     // 懒建值控件：由 CardFactory 建卡前设置一次，构造期间读进本卡字段；
-    // 视口外预取的卡片先不建 widget，进入可见区由 setNeedDraw 触发 ensureWidgets
+    // 卡片挂载与值控件加载分别由画布按帧调度
     private static boolean nextLazyWidgets = false;
     private final boolean lazyWidgets;
+    private boolean compact;
     private boolean widgetsEnsured;        // 值控件已补齐，之后新增的针脚直接建
     // 一次针脚拖动排序的手势起点：拖动开始时抓整份针脚顺序
     private List<Pin> pinReorderBefore;
@@ -91,6 +92,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         this.action = action;
         // 建卡前由 CardFactory 设置：视口外预取的卡片先不建值控件
         lazyWidgets = nextLazyWidgets;
+        widgetsEnsured = !lazyWidgets;
 
         colors = BlueprintCardColors.resolve(context);
         setCardBackgroundColor(colors.surface());
@@ -524,7 +526,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         // 内容指纹命中缓存：
         // 1) 已按这个尺寸量过（复用池回来的卡）——子 View 的测量结果还在，直接沿用，整棵树不用再量；
         // 2) 新建的同类卡——按缓存尺寸一次 EXACTLY 测量，省掉「自然测量」那一趟
-        String signature = measureSignature(action, getResources().getDisplayMetrics().scaledDensity);
+        // 骨架和分批挂载中的中间尺寸不能覆盖完整卡片的测量缓存。
+        String signature = widgetsEnsured ? measureSignature(action, getResources().getDisplayMetrics().scaledDensity) : null;
         Long cached = CardMeasureCache.get(signature);
         if (cached != null) {
             int width = CardMeasureCache.getWidth(cached);
@@ -680,18 +683,41 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
             // 卡片就只剩一圈轮廓阴影、内容永远不出现，即「透明卡」
             if (needDraw) invalidate();
         }
-        // 可见卡（含构造后一直可见的普通卡）都要把懒建的值控件补齐；
-        // 补建会触发一次 requestLayout，赶在这一帧绘制前完成测量，卡片尺寸不会跳变
-        if (needDraw) ensureWidgets();
     }
 
-    // 值控件懒建：只在本卡第一次进入可见区时补齐，之后不再延迟
-    public void ensureWidgets() {
-        if (widgetsEnsured) return;
-        widgetsEnsured = true;
-        for (PinView pinView : pinViews.values()) {
-            if (pinView != null) pinView.ensureWidget();
+    // 缩小时保留已建控件的占位，跨过阈值不会改变已有连线端点。
+    public void setCompact(boolean compact) {
+        if (this.compact == compact) return;
+        this.compact = compact;
+        for (PinView view : pinViews.values()) {
+            view.setWidgetVisible(!compact);
+            if (!compact && view.needsWidget()) widgetsEnsured = false;
         }
+    }
+
+    public boolean isCompact() {
+        return compact;
+    }
+
+    // 每批按当前针脚集合补建，跨帧不持有迭代器，允许中途增删或展开针脚。
+    public void loadWidgetBatch(long deadlineNanos) {
+        if (compact || widgetsEnsured) return;
+        int created = 0;
+        for (PinView view : pinViews.values()) {
+            if (!view.needsWidget()) continue;
+            if (created >= 2 || (created > 0 && System.nanoTime() >= deadlineNanos)) return;
+            view.ensureWidget();
+            created++;
+        }
+        widgetsEnsured = true;
+    }
+
+    // 导出需要在测量前同步补全控件。
+    public void ensureWidgets() {
+        setCompact(false);
+        if (widgetsEnsured) return;
+        for (PinView view : pinViews.values()) view.ensureWidget();
+        widgetsEnsured = true;
     }
 
     public boolean isWidgetsEnsured() {

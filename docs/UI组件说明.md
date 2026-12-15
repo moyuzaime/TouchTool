@@ -276,17 +276,20 @@
 
 [<img src="ui/images/blueprint-pan-preview.png" alt="真机上平移大蓝图时的卡片预览" width="720">](ui/images/blueprint-pan-preview.png)
 
-1. 已加载的卡片随画布平移，保留针脚和控件。
-2. 新露出的卡片先显示标题和连线预览。松手后，视口内的卡片逐帧补齐。点按仍在预览中的卡片可优先打开它。
+1. 画布停稳后，先加载屏幕内的卡片，再按距离预加载屏幕外的卡片。最近的几张可以提前加载针脚值控件，稍远的先加载标题、针脚和槽位。
+2. 平移到尚未加载的区域时，会先看到标题和连线预览。点按预览可优先打开这张卡片。松手后，屏幕内的卡片和针脚值控件逐帧补齐。
 
 <a name="zoom"></a>
 
-### 4.4 20% 编辑缩放
+### 4.4 缩放与针脚编辑
 
-[<img src="ui/images/blueprint-min-zoom.png" alt="真机蓝图缩至 20% 时显示完整卡片" width="520">](ui/images/blueprint-min-zoom.png)
+[<img src="ui/images/blueprint-min-zoom.png" alt="20% 时延时卡显示时长针脚和连线，隐藏数值输入框" width="620">](ui/images/blueprint-min-zoom.png)
 
-1. 缩放条的下限为 20%。双指继续捏合可进入整图总览。
-2. 缩放停止后，视口内逐帧补齐完整卡片。标题、备注、针脚、值控件及连线随画布一起缩放，针脚可见性沿用各卡片的展开状态。
+1. 缩放条最低为 20%。低于 35% 时，卡片隐藏针脚值控件。图中的「延时」卡仍显示「时长」针脚和执行连线，已填的数值和卡片展开状态都会保留。
+
+[<img src="ui/images/blueprint-edit-zoom.png" alt="35% 时延时卡恢复最小值和最大值输入框" width="620">](ui/images/blueprint-edit-zoom.png)
+
+2. 放大到 35% 或以上，可继续编辑「最小」「最大」值。新进入画面的控件会分批出现。若针脚仍未显示，可点卡片上的眼睛展开。导出整图时会包含已展开针脚的值控件。
 
 <a name="overview"></a>
 

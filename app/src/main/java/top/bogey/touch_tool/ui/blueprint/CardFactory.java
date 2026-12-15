@@ -23,8 +23,8 @@ public final class CardFactory {
     }
 
     /**
-     * @param lazyWidgets true 表示这张卡建出来时先不建针脚的值控件（视口外预取用），
-     *                    进入可见区后由 {@link ActionCard#ensureWidgets()} 补建
+     * @param lazyWidgets true 表示这张卡建出来时先不建针脚的值控件，
+     *                    由画布调用 {@link ActionCard#loadWidgetBatch(long)} 分帧补建
      */
     public ActionCard create(Context context, Task task, Action action, boolean lazyWidgets) {
         ActionInfo info = ActionInfo.getActionInfo(action.getType());
