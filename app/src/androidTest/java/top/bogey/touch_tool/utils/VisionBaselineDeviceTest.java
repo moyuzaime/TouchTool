@@ -194,6 +194,46 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private static native boolean measureCorrelation(Bitmap screen, Bitmap target, int order, long[] ns, double[] info);
+
+    // 同帧逐窗口比较，覆盖近常量输入、退化窗口、重复目标和严格阈值。
+    private void correlation() throws Exception {
+        String[] modes = {"opencv", "scalar", "neon"};
+        for (String kind : List.of("odd", "textured", "absent", "duplicate", "low", "flat", "constant-window")) {
+            int side = kind.equals("textured") ? 32 : 17;
+            try (var sample = scene(side + 26, side + 13, side, kind.equals("absent"), false)) {
+                switch (kind) {
+                    case "duplicate" -> {
+                        sample.screen.eraseColor(Color.BLACK);
+                        Canvas canvas = new Canvas(sample.screen);
+                        canvas.drawBitmap(sample.target, 0, 0, null);
+                        canvas.drawBitmap(sample.target, 26, 13, null);
+                    }
+                    case "low" -> {
+                        sample.screen.eraseColor(Color.GRAY);
+                        sample.target.eraseColor(Color.GRAY);
+                        sample.target.setPixel(7, 8, Color.GRAY + 1);
+                        new Canvas(sample.screen).drawBitmap(sample.target, 4, 7, null);
+                    }
+                    case "flat" -> sample.target.eraseColor(Color.GREEN);
+                    case "constant-window" -> sample.screen.eraseColor(Color.WHITE);
+                }
+                long[] ns = new long[3];
+                double[] info = new double[11];
+                for (int r = 0; r < 3; r++) {
+                    environment(kind + "-" + r);
+                    for (int i = -20; i < 100; i++) {
+                        boolean ok = measureCorrelation(sample.screen, sample.target, (i+21+r)%3, ns, info);
+                        if (!ok) fail(kind + Arrays.toString(info));
+                        if (i == -20) write("correlation", kind, r, info);
+                        if (i >= 0) for (int k = 0; k < ns.length; k++)
+                            write("time", kind, modes[k], r, ns[k], null);
+                    }
+                }
+            }
+        }
+    }
+
     // 测实际统一入口，覆盖连续命中、连续未命中及目标重现。
     private void routedSsd() throws Exception {
         for (boolean masked : new boolean[]{true, false}) {
@@ -676,6 +716,7 @@ public class VisionBaselineDeviceTest {
                 case "multi" -> kernelColors();
                 case "ssd" -> ssd();
                 case "routed" -> routedSsd();
+                case "correlation" -> correlation();
                 case "generated" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
                 case "corpus" -> corpus();

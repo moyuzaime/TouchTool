@@ -523,6 +523,7 @@ static bool definitelyMissing(const Mat &src, const Pattern &pattern, int percen
 
 #ifndef NDEBUG
 #include "vision-ssd-test.h"
+#include "vision-correlation-test.h"
 
 // 仅对测试调用线程切换模板缓存，用同一构建隔离跨轮温度和调度差异。
 static thread_local bool bypassTemplateCache = false;
