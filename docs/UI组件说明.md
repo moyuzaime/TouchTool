@@ -729,16 +729,17 @@
 
 ### 8.1 工具页入口
 
-[<img src="ui/images/tools-installed-plugin.png" alt="工具页已安装插件入口" width="720">](ui/images/tools-installed-plugin.png)
+[<img src="ui/images/tools-installed-plugin.png" alt="工具页已安装插件和虚拟屏预览入口" width="720">](ui/images/tools-installed-plugin.png)
 
 图例：
 
 1. 「已安装插件」入口：工具页第 2 行左侧卡片，点击进入插件列表；右侧链接按钮复制 `tt://open_tool?installed_plugin`。
+2. 「虚拟屏预览」在「任务日志」旁边。点一次查看当前屏，再点一次关闭实时预览。也可以关掉点击穿透的预览窗。没有虚拟屏时会提示「当前没有虚拟屏」。
 
 要点：
 
-- 入口与其它工具卡同款（图标 + 名称 + 复制链接），不额外占用悬浮窗或权限；
-- 卡片顺序在「模型管理」之后、「应用信息」之前。
+- 「已安装插件」在「模型管理」之后、「应用信息」之前。
+- 「虚拟屏预览」只允许在工具页点按，不提供外部启动链接。它只查看当前运行或保留的虚拟屏，不修改自动预览开关，不建屏、不续租。控制权变更或屏释放后预览自动关闭。
 
 <a name="plugins"></a>
 
@@ -818,13 +819,13 @@
 
 [<img src="ui/images/task-preview.png" alt="实时预览" width="286">](ui/images/task-preview.png)
 
-1. 标题栏显示「实时预览」和屏号。拖动标题栏移动窗口。
+1. 标题栏显示「实时预览」和屏号。轻点标题栏或箭头切换大窗和小窗，同时恢复完整画面。拖动标题栏移动窗口。
 2. 预览区按虚拟屏实际宽高等比显示，转屏或调整分辨率后，窗口随画面改变尺寸。两侧和底部各留 2 dp 边框。首帧到达前显示等待状态。双指可缩放画面，放大后可单指平移。
 3. 点关闭按钮结束预览，按钮触控区为 48 × 48 dp。
 
 [<img src="ui/images/task-preview-passthrough.png" alt="点击穿透模式的标题栏" width="464">](ui/images/task-preview-passthrough.png)
 
-4. 开启点击穿透时，标题栏高度从 48 dp 降到 42 dp，显示「点击穿透」和屏号。关闭按钮隐藏，触摸传给下方应用。
+4. 开启点击穿透时，标题栏高度为 42 dp，显示「点击穿透」和屏号。缩放和关闭按钮隐藏，触摸传给下方应用。点「工具 → 虚拟屏预览」可关窗。
 
 [<img src="ui/images/preview-timeout.png" alt="虚拟屏预览未收到首帧时的诊断提示" width="242">](ui/images/preview-timeout.png)
 
@@ -836,7 +837,7 @@
 
 [<img src="ui/images/windowed-app.png" alt="窗口化虚拟屏" width="295">](ui/images/windowed-app.png)
 
-1. 独立标题栏显示应用名称、屏号与「可操作」状态。只读镜像显示「仅预览」。
+1. 独立标题栏显示应用名称、屏号与「可操作」状态。只读镜像显示「仅预览」。轻点标题栏或箭头切换大窗和小窗，虚拟屏分辨率保持不变。
 2. 色调填充关闭按钮归还窗口租约。拖动标题栏可移动窗口。
 3. 取景区保持虚拟屏比例。有控制权时可在画面内点按或滑动。
 

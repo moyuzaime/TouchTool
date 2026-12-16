@@ -10,8 +10,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +22,7 @@ import top.bogey.touch_tool.databinding.ViewToolBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
 import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview;
+import top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView;
 import top.bogey.touch_tool.ui.tool.app_info.AppInfoFloatView;
 import top.bogey.touch_tool.ui.tool.log.LogFloatView;
 
@@ -49,6 +48,11 @@ public class ToolView extends Fragment {
         items.add(new ToolItem(TOOL_NODE_PICKER, R.drawable.icon_widgets, R.string.node_picker));
         items.add(new ToolItem(TOOL_COLOR_PICKER, R.drawable.icon_palette, R.string.color_picker));
         items.add(new ToolItem(TOOL_RUNNING_LOG, R.drawable.icon_draw, R.string.running_log));
+        // 只允许用户在工具页主动显示屏幕内容，不通过外部 open_tool 链接弹窗。
+        items.add(new ToolItem("display_preview", R.drawable.icon_visibility, R.string.task_menu_display_preview,
+                () -> {
+                    if (checkService()) DisplayPreviewFloatView.toggleCurrent(requireContext());
+                }));
 
         ToolViewAdapter adapter = new ToolViewAdapter(items);
         binding.toolList.setAdapter(adapter);

@@ -1253,6 +1253,83 @@ public class DisplayContractTest {
         }
     }
 
+    // 从工具卡打开只读预览，穿透时仍能关窗，归还控制权后不能跟到下一次运行。
+    @Test
+    public void toolPreviewOnlyObservesCurrentScreen() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        shell(automation, "am start -W -n " + app.getPackageName() + "/" + MainActivity.class.getName());
+        awaitAccessibility(app);
+        instrumentation.runOnMainSync(() -> app.getActivity().findViewById(R.id.tool).performClick());
+        AtomicReference<View> card = new AtomicReference<>();
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            SystemClock.sleep(100);
+            instrumentation.runOnMainSync(() -> {
+                android.view.ViewGroup list = app.getActivity().findViewById(R.id.toolList);
+                if (list == null || !list.isShown()) return;
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    View child = list.getChildAt(i);
+                    android.widget.TextView title = child.findViewById(R.id.title);
+                    if (app.getString(R.string.task_menu_display_preview).contentEquals(title.getText())) card.set(child);
+                }
+            });
+        } while (card.get() == null && SystemClock.uptimeMillis() < deadline);
+        assertNotNull(card.get());
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        Assume.assumeTrue(pool.currentSession() == null);
+        String tag = DisplayPreviewFloatView.class.getName();
+        boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        boolean previousPass = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
+        Task task = new Task();
+        task.setDisplayPreviewEnabled(false);
+        TaskRunnable runnable = new TaskRunnable(task, new ManualStartAction());
+        try {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
+            SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(false);
+            savePreviewScreenshot(app, automation, "tools-installed-plugin.png");
+            instrumentation.runOnMainSync(card.get()::performClick);
+            assertNull(pool.currentSession());
+            String pkg = instrumentation.getContext().getPackageName();
+            assertTrue(runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), id ->
+                    DisplayCapability.displayService().runCommandOnDisplay(id,
+                            "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName()).getResult()));
+            DisplaySession session = pool.currentSession();
+            assertNotNull(session);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
+            instrumentation.runOnMainSync(card.get()::performClick);
+            awaitPreviewUi(instrumentation, tag, true);
+            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
+            SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(true);
+            instrumentation.runOnMainSync(card.get()::performClick);
+            awaitPreviewUi(instrumentation, tag, false);
+            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
+            assertTrue(pool.currentSession() == session && pool.isControlled(session));
+            assertFalse(SettingSaver.TASK_DISPLAY_PREVIEW.get());
+            assertFalse(task.isDisplayPreviewEnabled());
+            instrumentation.runOnMainSync(card.get()::performClick);
+            awaitPreviewUi(instrumentation, tag, false);
+            runnable.releaseDisplay();
+            SystemClock.sleep(1300);
+            assertTrue(pool.currentSession() == session);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
+            // 留池期间可以单独查看，不取得控制权。
+            instrumentation.runOnMainSync(card.get()::performClick);
+            awaitPreviewUi(instrumentation, tag, false);
+            assertFalse(pool.isControlled(session));
+            instrumentation.runOnMainSync(card.get()::performClick);
+        } finally {
+            runnable.releaseDisplay();
+            DisplayBootstrap.releaseAll(DisplayCapability.displayService());
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
+            SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(previousPass);
+        }
+    }
+
     @Test
     public void previewUiShowsControlsAndPassThrough() throws Exception {
         String component = InstrumentationRegistry.getArguments().getString("displayPreviewApp");
@@ -1281,6 +1358,7 @@ public class DisplayContractTest {
             awaitPreviewUi(instrumentation, DisplayPreviewFloatView.class.getName(), true);
             savePreviewScreenshot(application, automation, "task-preview.png");
             checkCompactPreview(instrumentation);
+            checkWindowResize(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
             DisplayPreviewFloatView.dismissFor(runnable);
             instrumentation.waitForIdleSync();
 
@@ -1305,6 +1383,7 @@ public class DisplayContractTest {
 
             DisplayWindowFloatView.show(packageName);
             awaitPreviewUi(instrumentation, DisplayWindowFloatView.class.getName(), true);
+            checkWindowResize(instrumentation, automation, DisplayWindowFloatView.class.getName(), false);
             if ("com.miui.calculator".equals(packageName)) {
                 int[] initial = previewBounds(instrumentation, R.id.displayViewport);
                 int[] header = previewBounds(instrumentation, R.id.displayHeader);
@@ -1378,10 +1457,35 @@ public class DisplayContractTest {
         fail(error[0]);
     }
 
+    // 真实点击标题栏两次，检查窗口一大一小且仍在同一块虚拟屏上。
+    private static void checkWindowResize(Instrumentation instrumentation, UiAutomation automation,
+                                          String tag, boolean small) throws Exception {
+        DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+        int original = previewBounds(instrumentation, tag, R.id.displayViewport)[2];
+        for (int i = 0; i < 2; i++) {
+            tapPreview(automation, previewBounds(instrumentation, tag, R.id.displayResize), .5, .5);
+            long deadline = SystemClock.uptimeMillis() + 2500;
+            int width;
+            do {
+                SystemClock.sleep(100);
+                width = previewBounds(instrumentation, tag, R.id.displayViewport)[2];
+                if (i == 0 ? width != original : width == original) break;
+            } while (SystemClock.uptimeMillis() < deadline);
+            if (i == 0) assertTrue("窗口尺寸未切换 " + tag, small ? width > original : width < original);
+            else assertEquals(original, width);
+            assertTrue(session == DisplaySessionPool.getInstance().currentSession());
+            if (small) checkCompactPreview(instrumentation);
+        }
+    }
+
     private static int[] previewBounds(Instrumentation instrumentation, int id) {
+        return previewBounds(instrumentation, DisplayWindowFloatView.class.getName(), id);
+    }
+
+    private static int[] previewBounds(Instrumentation instrumentation, String tag, int id) {
         int[] bounds = new int[4];
         instrumentation.runOnMainSync(() -> {
-            View viewport = FloatWindow.getView(DisplayWindowFloatView.class.getName()).findViewById(id);
+            View viewport = FloatWindow.getView(tag).findViewById(id);
             viewport.getLocationOnScreen(bounds);
             bounds[2] = viewport.getWidth();
             bounds[3] = viewport.getHeight();
@@ -1412,6 +1516,7 @@ public class DisplayContractTest {
                 View waiting = root.findViewById(R.id.displayWaiting);
                 View close = root.findViewById(R.id.displayClose);
                 ready.set(waiting != null && waiting.getVisibility() == View.GONE && close != null
+                        && root.findViewById(R.id.displayResize).isShown() == closeVisible
                         && (close.getVisibility() == View.VISIBLE) == closeVisible);
             });
             if (ready.get()) return;

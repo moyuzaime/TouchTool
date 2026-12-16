@@ -13,6 +13,7 @@ import android.view.Surface;
 import android.view.TextureView;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -22,12 +23,14 @@ import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplaySessionPool;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 // 虚拟屏实时预览：输出线程通过 TextureView 硬件 Canvas 绘制，最高 30 帧/秒。
 // 双指缩放、放大后单指拖动；可选点击穿透（设置页开关）。
@@ -39,7 +42,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     private final TaskRunnable runnable;
     private DisplaySession boundSession;
     private final DisplayPreviewChrome chrome;
-    private final int minHeaderWidth;
+    private final BooleanSupplier manualTargetValid;
     private final int viewportColor;
     private final TextureView textureView;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -72,10 +75,27 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             }
             MainAccessibilityService service = MainApplication.getInstance().getService();
             if (service == null) return;
-            DisplayPreviewFloatView view = new DisplayPreviewFloatView(service, runnable);
+            DisplayPreviewFloatView view = new DisplayPreviewFloatView(service, runnable, null);
             current = view;
             view.show();
         });
+    }
+
+    // 工具页在主线程切换已有画面。只订阅帧，不申请虚拟屏、改变自动预览设置或接管应用。
+    public static void toggleCurrent(Context context) {
+        if (current != null) {
+            current.dismiss();
+            return;
+        }
+        DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+        if (session == null) {
+            Toast.makeText(context, R.string.display_pool_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null) return;
+        current = new DisplayPreviewFloatView(service, null, session);
+        current.show();
     }
 
     public static void dismissFor(TaskRunnable runnable) {
@@ -85,16 +105,17 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         }
     }
 
-    private DisplayPreviewFloatView(@NonNull Context context, TaskRunnable runnable) {
+    private DisplayPreviewFloatView(@NonNull Context context, TaskRunnable runnable, DisplaySession session) {
         super(context);
         this.runnable = runnable;
+        boundSession = session;
+        manualTargetValid = session == null ? null : DisplaySessionPool.getInstance().watchController(session);
         this.clickThrough = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
-        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss);
+        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::resizeWindow);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(getContext().getText(R.string.display_preview_compact_title),
                 getContext().getString(clickThrough ? R.string.display_preview_passthrough : R.string.display_preview_screen,
-                        runnable.getDisplayId()), R.drawable.icon_visibility);
-        minHeaderWidth = chrome.compactHeaderWidth();
+                        displayId()), R.drawable.icon_visibility);
         textureView = chrome.binding.displayTexture;
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
@@ -165,7 +186,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         lastWindowWidth = size[0];
         lastWindowHeight = size[1];
         // 场景变化时由帧回调驱动画面更新。
-        bindPreview();
+        if (runnable == null) boundSession.addFrameListener(frameListener);
+        else bindPreview();
         handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
@@ -177,63 +199,64 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         boundSession = session;
     }
 
-    // 逻辑尺寸已包含旋转。用原有预览范围等比容纳画面，去掉画面以外的空间。
+    // 自动预览跟随任务，工具预览只绑定打开时的屏。
+    private int displayId() {
+        return runnable == null ? boundSession.getDisplayId() : runnable.getDisplayId();
+    }
+
+    // 逻辑尺寸已包含旋转。
     private int[] windowSize() {
-        Rect screen = DisplayUtil.getScreenArea(getContext(), runnable.getDisplayId());
+        Rect screen = DisplayUtil.getScreenArea(getContext(), displayId());
         if (screen.isEmpty() && lastWindowWidth > 0) {
             return new int[]{lastWindowWidth, lastWindowHeight};
         }
-        boolean landscape = screen.width() > screen.height();
-        int width = Math.round(DisplayUtil.dp2px(getContext(), landscape ? 204 : 134));
-        int height = Math.round(DisplayUtil.dp2px(getContext(), landscape ? 110 : 235));
-        if (!screen.isEmpty()) {
-            float fit = Math.min((float) width / screen.width(), (float) height / screen.height());
-            // 窄屏适当增加高度以容纳完整标题，极端比例下限制窗口高度并居中显示。
-            int minWidth = Math.min(width, minHeaderWidth);
-            width = Math.round(screen.width() * fit);
-            height = Math.round(screen.height() * fit);
-            if (width < minWidth) {
-                width = minWidth;
-                height = Math.min(Math.round(DisplayUtil.dp2px(getContext(), 260)),
-                        Math.round(screen.height() * (float) width / screen.width()));
-            }
-        }
-        return chrome.windowSize(width, height);
+        return screen.isEmpty() ? chrome.windowSize(1440, 3200) : chrome.windowSize(screen.width(), screen.height());
     }
 
-    // 状态检查：任务结束就关窗；会话重建后旧监听随旧会话释放，这里重新挂一次（DisplaySession 去重）
-    private void tick() {
-        if (dismissed) return;
-        if (runnable.isFinished() || runnable.isStopped()) {
-            dismiss();
-            return;
-        }
-        // 横竖屏切换：窗口尺寸跟随画面方向
+    // 切换窗口大小时恢复完整画面。
+    private void resizeWindow() {
+        applyScale(1f);
+        updateWindowSize();
+    }
+
+    // 横竖屏切换时保留当前窗口档位。
+    private void updateWindowSize() {
         int[] size = windowSize();
         if (size[0] != lastWindowWidth || size[1] != lastWindowHeight) {
             lastWindowWidth = size[0];
             lastWindowHeight = size[1];
             try {
-                FloatWindow.setSize(DisplayPreviewFloatView.class.getName(), size[0], size[1]);
+                chrome.resizeWindow(DisplayPreviewFloatView.class.getName(), size);
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    // 任务结束、屏释放或工具观察的控制者变更后关闭预览。
+    private void tick() {
+        if (dismissed) return;
+        if (runnable == null ? !manualTargetValid.getAsBoolean() : runnable.isFinished() || runnable.isStopped()) {
+            dismiss();
+            return;
+        }
+        updateWindowSize();
         // 虚拟屏静止时合成器不出新帧：首帧主动取一次缓存画面，避免预览一直空着
         if (!hasDrawnFrame) chrome.checkWaiting(boundSession, textureReady);
         if (textureReady && !hasDrawnFrame) {
-            DisplaySession.FrameSnapshot frame = runnable.getPreviewFrame();
+            DisplaySession.FrameSnapshot frame = runnable == null ? boundSession.awaitFrame(0) : runnable.getPreviewFrame();
             if (frame != null) {
                 drawFrame(frame.bitmap(), frame.info());
                 frame.bitmap().recycle();
             }
         }
-        bindPreview();
+        if (runnable != null) bindPreview();
         handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
     // 收帧线程直绘：等比缩放居中（保持整幅画面可见），上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
         if (dismissed || frame == null || frame.isRecycled() || !textureReady) return;
+        if (manualTargetValid != null && !manualTargetValid.getAsBoolean()) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;
         if (!drawing.compareAndSet(false, true)) return;
@@ -360,6 +383,11 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     }
 
     private void applyTransform() {
+        // 局部放大后限制平移范围，防止把画面整个拖出窗口。
+        float limitX = textureView.getWidth() * (scale - 1f) / 2f;
+        float limitY = textureView.getHeight() * (scale - 1f) / 2f;
+        translateX = Math.max(-limitX, Math.min(limitX, translateX));
+        translateY = Math.max(-limitY, Math.min(limitY, translateY));
         textureView.setScaleX(scale);
         textureView.setScaleY(scale);
         textureView.setTranslationX(translateX);

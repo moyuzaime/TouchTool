@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.utils.AppLog;
@@ -188,6 +189,12 @@ public final class DisplaySessionPool {
     public boolean isControlled(DisplaySession session) {
         Leased lease = controller;
         return lease != null && lease.session == session;
+    }
+
+    // 工具预览只旁观当前控制者，不续租。即使复用同一块屏，也不能继续显示下一任务的画面。
+    public BooleanSupplier watchController(DisplaySession session) {
+        Leased owner = controller;
+        return () -> controller == owner && currentSession() == session;
     }
 
     // 归还（A3）：按策略销毁或留池；返回是否已销毁

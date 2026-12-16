@@ -145,7 +145,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         super(context);
         this.packageName = packageName;
         appLabel = applicationLabel(context, packageName);
-        chrome = new DisplayPreviewChrome(this, false, false, this::dismiss);
+        chrome = new DisplayPreviewChrome(this, false, false, this::dismiss, this::resizeWindow);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(appLabel, getContext().getText(R.string.display_preview_waiting), R.drawable.icon_touch_app);
         textureView = chrome.binding.displayTexture;
@@ -226,33 +226,26 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     // 窗口尺寸：跟随虚拟屏当前方向（横屏时窗口横过来），比例取旋转后的逻辑宽高
     private int[] windowSize(DisplaySession target) {
-        Rect screen = DisplayUtil.getScreenArea(getContext());
-        int screenWidth = screen.width();
         int rotation = target == null ? 0 : target.getDisplayRotation();
         int[] oriented = target == null ? new int[]{1440, 3200}
                 : DisplayRotation.orientedSize(target.getWidth(), target.getHeight(), rotation);
-        int logicalWidth = Math.max(1, oriented[0]);
-        int logicalHeight = Math.max(1, oriented[1]);
-        boolean landscape = logicalWidth > logicalHeight;
-        int width = landscape
-                ? (int) Math.min(DisplayUtil.dp2px(getContext(), 560), screenWidth * 0.85f)
-                : (int) Math.min(DisplayUtil.dp2px(getContext(), 300), screenWidth * 0.7f);
-        // 控件占用独立空间，按可用高度缩小取景面并保持原有宽高比。
-        int maxHeight = Math.max(1, Math.round(screen.height() * 0.88f) - chrome.windowSize(0, 0)[1]);
-        width = Math.max(1, Math.min(width, Math.round(maxHeight * (float) logicalWidth / logicalHeight)));
-        int height = Math.max(1, (int) (width * (float) logicalHeight / logicalWidth));
-        return chrome.windowSize(width, height);
+        return chrome.windowSize(Math.max(1, oriented[0]), Math.max(1, oriented[1]));
+    }
+
+    // 切换窗口大小时结束旧坐标系下的手势。
+    private void resizeWindow() {
+        cancelGesture();
+        updateWindowSize(session);
     }
 
     // 方向变化（应用横竖屏切换）时同步窗口尺寸
     private void updateWindowSize(DisplaySession target) {
-        if (target == null) return;
         int[] size = windowSize(target);
         if (size[0] == lastWindowWidth && size[1] == lastWindowHeight) return;
         lastWindowWidth = size[0];
         lastWindowHeight = size[1];
         try {
-            FloatWindow.setSize(DisplayWindowFloatView.class.getName(), size[0], size[1]);
+            chrome.resizeWindow(DisplayWindowFloatView.class.getName(), size);
         } catch (Throwable ignored) {
         }
     }
