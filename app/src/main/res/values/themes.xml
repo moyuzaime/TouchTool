@@ -56,6 +56,7 @@
         <item name="iconButtonFilled">@style/Theme.TouchTool.IconButton.Filled</item>
         <item name="iconButtonTonal">@style/Theme.TouchTool.IconButton.Tonal</item>
 
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.TouchTool.ChoiceDialog</item>
         <item name="listItemCardViewStyle">@style/Theme.TouchTool.ListItemCardView</item>
         <item name="materialCardViewFilledStyle">@style/Theme.TouchTool.Card.Filled</item>
     </style>

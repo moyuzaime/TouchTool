@@ -118,6 +118,30 @@
 1. 工具卡：72dp 高、16dp 圆角、`colorSurfaceContainerHighest` 底，标题使用 `TitleSmall.Emphasized`；
 2. 复制链接：36dp 透明图标按钮，与卡片点击区域分开。
 
+### 普通、单选与多选弹窗
+
+下面用动作、建屏参数和缓存分类演示三种列表行。示例在测试窗口中展示，实际入口的标题和按钮随操作而定。
+
+[<img src="ui/images/choice-actions.png" alt="普通列表中的动作与取消按钮" width="340">](ui/images/choice-actions.png)
+[<img src="ui/images/choice-cache.png" alt="多选弹窗中的已选分类及确认、取消操作" width="340">](ui/images/choice-cache.png)
+
+- **普通列表**　点左图 ① 中的一项进入对应操作，点 ② 取消并关闭。
+- **多选列表**　右图 ① 可连续勾选或取消多项。在清理缓存、编辑任务标签等操作中，点 ②「确定」才应用选择，点「取消」放弃本次修改。
+
+[<img src="ui/images/choice-profile.png" alt="浅色模式的建屏参数单选行" width="280">](ui/images/choice-profile.png)
+[<img src="ui/images/choice-profile-land.png" alt="深色横屏中的当前选项和可滚动列表" width="400">](ui/images/choice-profile-land.png)
+
+**单选列表**　① 的圆点和底色表示当前值。点 ② 的其他选项切换，列表超出窗口高度时可上下滑动。普通、单选和多选的行高至少为 56dp。
+
+### 动态筛选标签（Chip）
+
+日志分类和云端模型服务商使用单选标签。切换日志分类会刷新列表，选择服务商会填入相应预设，保存后才写入配置。
+
+[<img src="ui/images/choice-references.png" alt="导入预览里有同 ID 的任务和普通变量标签" width="300">](ui/images/choice-references.png)
+[<img src="ui/images/choice-references-land.png" alt="深色横屏下的同 ID 引用提示和普通选中标签" width="400">](ui/images/choice-references-land.png)
+
+导入预览中，勾号表示已选择该引用。① 使用警示色，表示本地已有相同 ID 的任务或变量，② 是普通选中状态。是否创建副本由「导入副本」开关决定。导出时，引用跟随所选任务，点标签无法单独去掉所需的依赖。
+
 [↑ 返回操作索引](#ui-index)
 
 <a name="tasks"></a>
@@ -142,11 +166,15 @@
 - 读取分组摘要时显示环形进度。该分组为空时显示图标、「该分类还没有任务」、说明与「导入任务」；搜索无结果时只保留搜索空态文案，不显示新建/导入提示；
 - 新增任务按钮固定在右下角，使用实心主色（纯黑主题为黑底白字），避免与列表滚动冲突。
 
-### Tasker 插件选择任务
+### 桌面快捷方式和 Tasker 插件选择任务
 
-[<img src="ui/images/tasker-selection.png" alt="Tasker 插件配置页的关闭按钮和手动任务列表" width="360">](ui/images/tasker-selection.png)
+[<img src="ui/images/choice-shortcut.png" alt="创建桌面快捷方式时选择手动任务或取消" width="340">](ui/images/choice-shortcut.png)
+[<img src="ui/images/tasker-selection.png" alt="Tasker 插件配置页的关闭按钮和手动任务列表" width="340">](ui/images/tasker-selection.png)
 
-在 Tasker 或 Locale 中配置「点击助手任务」时，点 ① 关闭或按系统返回键取消。点 ② 列表中的任务，将任务 ID 和标题返回给调用方。未命名时显示任务 ID。列表只提供手动任务，没有可选任务时显示提示。选择本身不会运行任务。
+两个入口只列出有手动执行入口的任务。列表可以滚动，未命名的任务显示 ID，没有可选任务时显示提示。选择本身不会运行任务。
+
+- **桌面快捷方式**　点左图 ① 的任务，向系统申请固定该任务的快捷方式。点 ② 取消。
+- **Tasker 或 Locale**　配置「点击助手任务」时，点右图 ① 关闭或按系统返回键取消。点 ② 的任务，向调用方返回任务 ID 和标题。同名任务按选中的条目回传。
 
 ### 任务多选与批量操作
 

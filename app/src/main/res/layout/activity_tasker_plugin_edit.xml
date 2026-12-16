@@ -24,23 +24,10 @@
         android:accessibilityHeading="true"
         android:text="@string/manual_start_action" />
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/tasks"
+    <include
+        android:id="@+id/manualList"
+        layout="@layout/view_manual_task_list"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="16dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
-
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/empty"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:padding="24dp"
-        android:text="@string/shortcut_no_task"
-        android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 </LinearLayout>

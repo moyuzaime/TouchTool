@@ -845,10 +845,10 @@
     {
       "source": "tasker-selection.png",
       "out": "tasker-selection.png",
-      "crop": [0, 0, 1080, 762],
+      "crop": [0, 0, 1080, 758],
       "boxes": [
-        {"n": 1, "x": 25, "y": 80, "w": 115, "h": 110},
-        {"n": 2, "x": 42, "y": 332, "w": 995, "h": 345}
+        {"n": 1, "x": 20, "y": 85, "w": 112, "h": 112},
+        {"n": 2, "x": 38, "y": 335, "w": 1005, "h": 360}
       ]
     },
     {
@@ -907,6 +907,69 @@
       "crop": [0, 824, 1080, 330],
       "boxes": [
         {"n": 1, "x": 962, "y": 69, "w": 99, "h": 99}
+      ]
+    },
+    {
+      "source": "choice-actions.png",
+      "out": "choice-actions.png",
+      "crop": [10, 582, 1060, 822],
+      "boxes": [
+        {"n": 1, "x": 118, "y": 260, "w": 825, "h": 298},
+        {"n": 2, "x": 722, "y": 600, "w": 182, "h": 112}
+      ]
+    },
+    {
+      "source": "choice-profile.png",
+      "out": "choice-profile.png",
+      "crop": [10, 365, 1060, 1258],
+      "boxes": [
+        {"n": 1, "x": 118, "y": 403, "w": 825, "h": 148},
+        {"n": 2, "x": 118, "y": 555, "w": 825, "h": 438}
+      ]
+    },
+    {
+      "source": "choice-cache.png",
+      "out": "choice-cache.png",
+      "crop": [10, 515, 1060, 955],
+      "boxes": [
+        {"n": 1, "x": 118, "y": 250, "w": 825, "h": 298},
+        {"n": 2, "x": 502, "y": 740, "w": 412, "h": 118}
+      ]
+    },
+    {
+      "source": "choice-shortcut.png",
+      "out": "choice-shortcut.png",
+      "crop": [10, 565, 1060, 852],
+      "boxes": [
+        {"n": 1, "x": 118, "y": 227, "w": 825, "h": 355},
+        {"n": 2, "x": 728, "y": 637, "w": 180, "h": 115}
+      ]
+    },
+    {
+      "source": "choice-references.png",
+      "out": "choice-references.png",
+      "crop": [10, 612, 1060, 758],
+      "boxes": [
+        {"n": 1, "x": 115, "y": 336, "w": 285, "h": 105},
+        {"n": 2, "x": 410, "y": 336, "w": 288, "h": 105}
+      ]
+    },
+    {
+      "source": "choice-references-land.png",
+      "out": "choice-references-land.png",
+      "crop": [240, 185, 1440, 768],
+      "boxes": [
+        {"n": 1, "x": 155, "y": 343, "w": 285, "h": 105},
+        {"n": 2, "x": 450, "y": 343, "w": 290, "h": 105}
+      ]
+    },
+    {
+      "source": "choice-profile-land.png",
+      "out": "choice-profile-land.png",
+      "crop": [240, 42, 1440, 1035],
+      "boxes": [
+        {"n": 1, "x": 155, "y": 246, "w": 1135, "h": 145},
+        {"n": 2, "x": 155, "y": 396, "w": 1168, "h": 418}
       ]
     }
   ]

@@ -126,4 +126,36 @@
     <dimen name="blueprint_group_row">48dp</dimen>
     <dimen name="blueprint_group_width">224dp</dimen>
     <dimen name="blueprint_group_padding">4dp</dimen>
+
+    <!-- 只覆盖列表行。原生列表继续管理索引、滚动、勾选和确认/取消回调。 -->
+    <style name="ThemeOverlay.TouchTool.ChoiceDialog" parent="ThemeOverlay.Material3Expressive.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.TouchTool.Choice</item>
+    </style>
+
+    <style name="MaterialAlertDialog.TouchTool.Choice" parent="MaterialAlertDialog.Material3Expressive">
+        <item name="listItemLayout">@layout/item_dialog_choice</item>
+        <item name="singleChoiceItemLayout">@layout/item_dialog_single_choice</item>
+        <item name="multiChoiceItemLayout">@layout/item_dialog_multi_choice</item>
+    </style>
+
+    <style name="Theme.TouchTool.DialogChoice" parent="Widget.Material3.TextView.ListItem.LabelText">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingHorizontal">32dp</item>
+        <item name="android:paddingVertical">12dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:background">@drawable/dialog_choice_background</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.BodyLarge</item>
+        <item name="android:textColor">@color/choice_menu_text</item>
+        <item name="android:drawablePadding">12dp</item>
+    </style>
+
+    <!-- 导入时用 activated 表示本地存在同 ID 的引用，勾选后才显示冲突色。 -->
+    <style name="Theme.TouchTool.Chip.Filter.Dynamic" parent="Theme.TouchTool.Chip.Filter">
+        <item name="android:checkable">true</item>
+        <item name="checkedIconVisible">true</item>
+        <item name="chipBackgroundColor">@color/filter_chip_surface</item>
+        <item name="android:textColor">@color/filter_chip_content</item>
+        <item name="chipIconTint">@color/filter_chip_content</item>
+        <item name="checkedIconTint">@color/filter_chip_content</item>
+    </style>
 </resources>

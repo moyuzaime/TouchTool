@@ -54,6 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.databinding.ItemFilterChipBinding;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
@@ -866,10 +867,8 @@ public class SettingView extends Fragment {
             if (!categories.contains(log.category())) categories.add(log.category());
         }
         for (String category : categories) {
-            Chip chip = new Chip(requireContext());
+            Chip chip = ItemFilterChipBinding.inflate(LayoutInflater.from(requireContext()), dialogBinding.categoryGroup, false).getRoot();
             chip.setText(category == null ? getString(R.string.app_setting_log_filter_all) : category);
-            chip.setCheckable(true);
-            chip.setCheckedIconVisible(true);
             chip.setChecked(category == null);
             chip.setOnClickListener(v -> {
                 adapter.setCategoryFilter(category);

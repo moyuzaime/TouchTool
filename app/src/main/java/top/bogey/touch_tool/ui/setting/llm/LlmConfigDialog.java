@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.databinding.ItemFilterChipBinding;
 import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.bean.save.llm.LlmConfigSaver;
 import top.bogey.touch_tool.bean.save.llm.LlmProfile;
@@ -141,10 +142,9 @@ public class LlmConfigDialog {
 
     private void setupProviderChips() {
         for (LlmProvider provider : LlmProvider.values()) {
-            Chip chip = new Chip(context);
+            Chip chip = ItemFilterChipBinding.inflate(LayoutInflater.from(context), binding.providerGroup, false).getRoot();
             chip.setId(View.generateViewId());
             chip.setText(provider.getDisplayName(context));
-            chip.setCheckable(true);
             chip.setTag(provider);
             chipProviders.put(chip.getId(), provider);
             binding.providerGroup.addView(chip);
