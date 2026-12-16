@@ -45,6 +45,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
@@ -941,6 +943,68 @@ public class DisplayContractTest {
             first.end();
             second.end();
         }
+    }
+
+    // 用两次独立运行验证应用流转留屏、按包召回原页面和只销毁来源屏。
+    @Test
+    public void recallsRetainedAppFromAnotherTask() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String start = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName();
+        Task senderTask = new Task();
+        senderTask.setDisplayPreviewEnabled(false);
+        TaskRunnable sender = new TaskRunnable(senderTask, new ManualStartAction());
+        Task receiverTask = new Task();
+        receiverTask.setDisplayMode(Task.DISPLAY_MODE_VIRTUAL);
+        TaskRunnable receiver = new TaskRunnable(receiverTask, new ManualStartAction());
+        try {
+            assertTrue(sender.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), pkg,
+                    id -> service.runCommandOnDisplay(id, start + " --ez blue true").getResult()));
+            int screen = sender.getDisplayId();
+            int id = sender.confirmedTaskId(service, screen, pkg);
+            assertTrue(id > 0);
+            sender.trackDisplayApp(pkg, id);
+            assertFalse("不抢正在运行的任务", receiver.moveAppToMainDisplay(pkg, false));
+            assertFalse("指定错误的包名不能搬走当前应用", sender.moveAppToMainDisplay(pkg + ".missing", false));
+            assertEquals(screen, sender.getDisplayId());
+            var other = pool.acquireControl(DisplayProfile.followMain(), DisplayFlags.PRESET_DEFAULT,
+                    DisplayKeepAlivePolicy.keepUntilIdle(), DisplayBootstrap.epoch(), false);
+            assertNotNull(other);
+            pool.releaseAfterTask(other);
+            sender.releaseDisplay();
+            assertNotNull(pool.sessionFor(screen));
+            assertFalse("留空不跨任务", receiver.moveAppToMainDisplay());
+            assertFalse("指定其他应用不搬走当前页面", receiver.moveAppToMainDisplay(pkg + ".missing", false));
+            assertEquals(id, sender.confirmedTaskId(service, screen, pkg));
+            String record = activityRecord(service, id);
+            MoveAppDisplayAction action = new MoveAppDisplayAction();
+            titled(action.getPins(), R.string.move_app_display_action_app).getValue(PinApplication.class).setPackageName(pkg);
+            action.execute(receiver, action.getInPin());
+            assertEquals("后续动作切回主屏", 0, receiver.requireDisplay());
+            assertEquals("主屏收到原任务", id, receiver.confirmedTaskId(service, 0, pkg));
+            assertEquals("仍是原页面", record, activityRecord(service, id));
+            assertNull(pool.sessionFor(screen));
+            assertNull(MainApplication.getInstance().getSystemService(android.hardware.display.DisplayManager.class)
+                    .getDisplay(screen));
+            assertTrue(other.session.isUsable());
+            assertEquals(1, pool.size());
+        } finally {
+            sender.releaseDisplay();
+            receiver.releaseDisplay();
+            service.runCommand(start + " --ez finishProbe true");
+            DisplayBootstrap.releaseAll(service);
+        }
+    }
+
+    // 对比系统 ActivityRecord 的标识，防止同包重启被当成召回。
+    private static String activityRecord(IDisplayService service, int id) {
+        String dump = service.runCommandOnDisplay(0, "dumpsys activity activities").getOutput();
+        var matcher = java.util.regex.Pattern.compile("ActivityRecord\\{(\\w+) [^}\\n]*DisplayTestActivity t"
+                + id + "\\b").matcher(dump);
+        assertTrue("找不到原测试页面 #" + id, matcher.find());
+        return matcher.group(1);
     }
 
     @Test

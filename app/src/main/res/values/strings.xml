@@ -736,12 +736,12 @@
     <string name="home_takeover_delay">等待（毫秒）</string>
     <string name="home_takeover_detail">结果说明</string>
     <string name="move_app_display_action">移动应用到屏幕</string>
-    <string name="move_app_display_action_desc">运行中把应用任务移到主屏或虚拟屏：移回主屏可选接管（保持前台）或停放（恢复原应用）；切到虚拟屏会自动租一块屏并继续按屏执行</string>
+    <string name="move_app_display_action_desc">移到主屏时指定应用，可从已结束任务保留的虚拟屏召回原页面，成功后释放该屏。留空只移回当前任务的应用。移到虚拟屏时自动申请屏幕。</string>
     <string name="move_app_display_action_target">目标屏幕</string>
     <string name="move_app_display_action_mode">移回主屏后</string>
     <string name="move_app_display_action_app">应用（可留空沿用当前虚拟屏应用）</string>
     <string name="cast_app_action">应用流转（投到虚拟屏并保持）</string>
-    <string name="cast_app_action_desc">把应用投到虚拟屏并保持运行：任务结束后屏保留到空闲再回收，主屏不可见；可在虚拟屏设置里一键收回</string>
+    <string name="cast_app_action_desc">把应用投到虚拟屏，任务结束后保留到空闲。需要取回原页面时，用「移动应用到屏幕」选择主屏并指定同一应用。</string>
 
     <!-- 设置-蓝图设置 -->
     <string name="blueprint_setting">蓝图设置</string>

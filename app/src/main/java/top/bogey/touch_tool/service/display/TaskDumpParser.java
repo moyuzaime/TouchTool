@@ -1,5 +1,6 @@
 package top.bogey.touch_tool.service.display;
 
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -11,6 +12,7 @@ public final class TaskDumpParser {
     private static final Pattern TASK_COMPONENT = Pattern.compile("I=([^\\s}/]+)/");
     // 任务头里的任务 id：#51
     private static final Pattern TASK_ID = Pattern.compile("\\* Task\\{[^#]*#(\\d+)");
+    private static final Pattern DISPLAY_HEADER = Pattern.compile("Display #(\\d+) \\(activities from top to bottom\\):");
     // 任务头里的窗口模式：mode=fullscreen / mode=freeform / mode=multi-window ...
     private static final Pattern TASK_MODE = Pattern.compile("\\bmode=([A-Za-z0-9_-]+)");
     // 顶层 Activity：topResumedActivity=ActivityRecord{... u0 pkg/.Activity t51}
@@ -152,6 +154,39 @@ public final class TaskDumpParser {
             if (fallback < 0) fallback = taskId;
         }
         return fallback;
+    }
+
+    public record RecallTask(int displayId, int taskId) {}
+
+    // 仅在允许接手的虚拟屏中找当前用户的独立任务。多个同包窗口或嵌套任务无法安全定位。
+    public static RecallTask findRecallTask(String dump, Set<Integer> screens, String pkg, int user) {
+        if (dump == null || screens.isEmpty() || pkg == null || pkg.isEmpty()) return null;
+        RecallTask match = null;
+        int screen = -1;
+        String owner = " U=" + user + " ";
+        for (String raw : dump.split("\n")) {
+            String line = raw.trim();
+            if (line.contains("Display: mDisplayId=")) break;
+            if (line.startsWith("Display #")) {
+                Matcher header = DISPLAY_HEADER.matcher(line);
+                screen = -1;
+                if (header.matches()) {
+                    try {
+                        screen = Integer.parseInt(header.group(1));
+                    } catch (NumberFormatException e) {
+                        return null;
+                    }
+                }
+                continue;
+            }
+            if (screen <= 0 || !screens.contains(screen) || !line.startsWith("* Task{")
+                    || !line.contains(owner) || !pkg.equals(taskPackage(line))) continue;
+            int id = taskIdOf(line);
+            if (match != null || id <= 0 || raw.indexOf('*') != 2 || line.contains("rootTaskId=")
+                    || !line.contains("type=standard")) return null;
+            match = new RecallTask(screen, id);
+        }
+        return match;
     }
 
     // 搬移确认按任务 id 匹配，不能用屏上同包名的另一个任务代替。

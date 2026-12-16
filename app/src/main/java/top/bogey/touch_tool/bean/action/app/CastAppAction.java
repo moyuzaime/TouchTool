@@ -15,7 +15,7 @@ import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.IDisplayService;
 
 // 「应用流转」入口（F1）：把某个 App 投到虚拟屏并保持运行（屏按「保留到空闲」策略留池），
-// 任务结束不必带着 App 一起消失；可随时在设置页「释放所有虚拟屏」一键收回。
+// 任务结束后可用「移动应用到屏幕」指定同一应用召回原任务。
 public class CastAppAction extends ExecuteAction {
     private final transient Pin appPin = new Pin(new PinApplication(PinSubType.SINGLE_APP), R.string.pin_app);
     private final transient Pin elsePin = new Pin(new PinExecute(), R.string.node_touch_action_else, true);
@@ -67,7 +67,7 @@ public class CastAppAction extends ExecuteAction {
         runnable.applyDisplayRotation(packageName, null);
         runnable.probeRenderState(packageName);
         runnable.addLog("已把 " + packageName + " 投到虚拟屏 displayId=" + runnable.getDisplayId()
-                + "，任务结束后保留到空闲；可到虚拟屏设置里一键收回");
+                + "，任务结束后保留到空闲，可用「移动应用到屏幕」指定该应用召回主屏");
         executeNext(runnable, outPin);
     }
 }

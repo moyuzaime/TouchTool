@@ -17,6 +17,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -772,6 +773,11 @@ public class TaskRunnable implements Runnable {
     }
 
     private void releaseDisplayLocked() {
+        releaseDisplayLocked(null);
+    }
+
+    // 指定应用召回后只销毁来源屏。调用方另有运行屏时，结束控制并留池。
+    private void releaseDisplayLocked(DisplaySessionPool.Leased recalled) {
         top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.dismissFor(this);
         stopRecorder();
         stopActivityKeepAlive();
@@ -787,9 +793,11 @@ public class TaskRunnable implements Runnable {
         leased.session.endTask();
         try {
             // 应用流转可以显式请求保留，普通任务按有效的生命周期收尾。
-            if (retain && leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY) {
+            if (leased == recalled) {
+                DisplaySessionPool.getInstance().destroyControlled(leased);
+            } else if (recalled != null || (retain && leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY)) {
                 DisplaySessionPool.getInstance().releaseKeeping(leased);
-                addLog("按应用流转策略保留虚拟屏到空闲（displayId=" + releasedId + "）");
+                addLog("保留虚拟屏到空闲（displayId=" + releasedId + "）");
             } else {
                 DisplaySessionPool.getInstance().releaseAfterTask(leased);
             }
@@ -1051,18 +1059,66 @@ public class TaskRunnable implements Runnable {
     }
 
     public boolean moveAppToMainDisplay(boolean park) {
+        return moveAppToMainDisplay(null, park);
+    }
+
+    // 留空沿用本次运行的目标；明确指定包名时才查找已结束任务留下的屏。
+    public boolean moveAppToMainDisplay(String packageName, boolean park) {
         TaskRunnable rootRunnable = getRoot();
-        if (rootRunnable != this) return rootRunnable.moveAppToMainDisplay(park);
+        if (rootRunnable != this) return rootRunnable.moveAppToMainDisplay(packageName, park);
         synchronized (displayLock) {
-            return moveAppToMainDisplayLocked(park);
+            IDisplayService service = DisplayCapability.displayService();
+            if (service == null || isStopped() || isFinished() || displayEpoch != DisplayBootstrap.epoch()) return false;
+            if (packageName != null && !packageName.isEmpty()) {
+                return recallAppLocked(service, packageName, park);
+            }
+            return moveAppToMainDisplayLocked(service, park);
+        }
+    }
+
+    // 查栈和搬移不占用屏池全局锁。取得控制权后再核对屏号、包名和原任务编号。
+    private boolean recallAppLocked(IDisplayService service, String pkg, boolean park) {
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        Map<Integer, DisplaySessionPool.Target> available = new HashMap<>();
+        for (var target : pool.targets()) {
+            if (!target.controlled() || target.controller() == displayLeased) {
+                available.put(target.session().getDisplayId(), target);
+            }
+        }
+        int user = android.os.Process.myUid() / 100_000;
+        var match = available.isEmpty() ? null : TaskDumpParser.findRecallTask(
+                readDisplayTasks(service, Display.DEFAULT_DISPLAY), available.keySet(), pkg, user);
+        if (match == null) {
+            addLog("召回失败：当前屏和已保留的虚拟屏中未找到唯一的 " + pkg + " 任务");
+            return false;
+        }
+        var target = available.get(match.displayId());
+        boolean borrowed = !target.controlled();
+        var source = borrowed ? pool.acquireRetained(target, displayEpoch) : displayLeased;
+        if (source == null) {
+            addLog("召回失败：目标虚拟屏已释放或已被其他任务接管");
+            return false;
+        }
+        boolean moved = false;
+        try {
+            if (borrowed && !match.equals(TaskDumpParser.findRecallTask(
+                    readDisplayTasks(service, match.displayId()), available.keySet(), pkg, user))) {
+                addLog("召回失败：原应用任务已改变");
+                return false;
+            }
+            if (isStopped() || isFinished() || !source.session.isUsable()
+                    || displayEpoch != DisplayBootstrap.epoch()) return false;
+            moved = moveToMainLocked(service, match.taskId(), pkg, park, source);
+            return moved;
+        } finally {
+            if (borrowed && !moved) pool.releaseKeeping(source);
         }
     }
 
     // 持有原租约，直到按任务 id 确认主屏已接收应用。
-    private boolean moveAppToMainDisplayLocked(boolean park) {
-        IDisplayService service = DisplayCapability.displayService();
+    private boolean moveAppToMainDisplayLocked(IDisplayService service, boolean park) {
         DisplaySession session = getDisplaySessionLocked();
-        if (service == null || session == null || !session.isUsable()) return false;
+        if (session == null || !session.isUsable()) return false;
         int current = session.getDisplayId();
         // 「打开应用」返回后目标任务不一定立刻出现在屏上；等最多 2 秒再搬，
         // 否则 topTaskId 取到 -1，卡片会在应用真正出现前就走「未达成」。
@@ -1076,13 +1132,23 @@ public class TaskRunnable implements Runnable {
             WindowTaskInfo info = service.topWindowTask(current);
             movedPackage = info == null ? null : info.packageName;
         }
+        return moveToMainLocked(service, taskId, movedPackage, park, null);
+    }
+
+    // 只移动原任务，不重新启动应用。确认主屏接收后才释放源屏、切换后续动作的运行位置。
+    private boolean moveToMainLocked(IDisplayService service, int taskId, String movedPackage, boolean park,
+                                     DisplaySessionPool.Leased recalled) {
         String restore = park ? mainTopComponent(service) : null;
         boolean moved = moveAndConfirm(service, taskId, Display.DEFAULT_DISPLAY);
         if (moved) {
             addLog(park ? "已把应用停放到主屏（恢复原应用）" : "已把应用移到主屏（接管）");
             // 切回主屏后本次运行不再自动建屏，否则下一个按屏动作又会把应用挪回虚拟屏
             displayFallback = true;
-            releaseDisplay();
+            if (recalled != null && recalled != displayLeased) {
+                DisplaySessionPool.getInstance().destroyControlled(recalled);
+            }
+            if (displayLeased != null) releaseDisplayLocked(recalled);
+            if (recalled != null) displayAppPackage = movedPackage;
             if (park && movedPackage != null && shouldRestore(restore, movedPackage)) {
                 restoreMainComponent(service, restore);
                 scheduleRestoreMainComponent(service, restore, movedPackage);

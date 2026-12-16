@@ -45,7 +45,7 @@ public class MoveAppDisplayAction extends ExecuteAction {
         if (target.getIndex() == 0) {
             // 0 接管（保持前台）/ 1 停放（恢复原应用）
             boolean park = mode != null && mode.getIndex() == 1;
-            moved = runnable.moveAppToMainDisplay(park);
+            moved = runnable.moveAppToMainDisplay(packageName, park);
             runnable.addLog(moved
                     ? (park ? "已把应用停放到主屏" : "已把应用移到主屏")
                     : "移到主屏失败：当前通道不支持或没有目标任务");

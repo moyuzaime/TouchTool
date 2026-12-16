@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.Set;
+
 // dumpsys activity activities 顶部任务包名解析
 public class TaskDumpParserTest {
     private static final String DUMP = "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)\n"
@@ -76,6 +78,29 @@ public class TaskDumpParserTest {
                 + "  * Task{1 #8 type=standard A=10:com.same U=0 visible=false}\n"
                 + "  * Task{2 #9 type=standard A=10:com.same U=0 visible=true}\n";
         assertEquals(9, TaskDumpParser.topTaskIdOfPackage(dump, 1, "com.same"));
+    }
+
+    // 跨任务只能取候选虚拟屏上的原窗口，不能误取主屏、外屏、分身或相似包名。
+    @Test
+    public void recallMatchesOnlyEligibleScreenAndUser() {
+        String pkg = "com.android.settings";
+        assertEquals(new TaskDumpParser.RecallTask(2, 52),
+                TaskDumpParser.findRecallTask(DUMP, Set.of(0, 2), pkg, 0));
+        assertNull(TaskDumpParser.findRecallTask(DUMP, Set.of(0, 3), pkg, 0));
+        assertNull(TaskDumpParser.findRecallTask(DUMP, Set.of(2), pkg, 10));
+        assertNull(TaskDumpParser.findRecallTask(DUMP, Set.of(2), "com.android", 0));
+        assertNull(TaskDumpParser.findRecallTask(null, Set.of(2), pkg, 0));
+    }
+
+    // 同包多实例和嵌套任务均不猜测来源。
+    @Test
+    public void recallRejectsAmbiguousOrNestedTasks() {
+        String pkg = "com.android.settings";
+        String more = "  * Task{aaa #99 type=standard A=10193:com.android.settings U=0 visible=false}\n";
+        assertNull(TaskDumpParser.findRecallTask(DUMP + more, Set.of(2), pkg, 0));
+        assertNull(TaskDumpParser.findRecallTask(DUMP + "Display #3 (activities from top to bottom):\n"
+                + more, Set.of(2, 3), pkg, 0));
+        assertNull(TaskDumpParser.findRecallTask(DUMP.replace("  * Task{333", "    * Task{333"), Set.of(2), pkg, 0));
     }
 
     // P0 小窗检测：任务头的 mode= 与顶层 Activity

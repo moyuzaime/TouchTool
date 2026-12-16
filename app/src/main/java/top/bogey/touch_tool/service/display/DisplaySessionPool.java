@@ -181,6 +181,15 @@ public final class DisplaySessionPool {
         }
     }
 
+    // 召回只接手快照中的原留池屏。查栈期间发生过复用或释放时，不另建屏也不抢占新控制者。
+    public Leased acquireRetained(Target target, long epoch) {
+        synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
+            if (epoch != DisplayBootstrap.epoch() || !isCurrent(target) || target.controlled()) return null;
+            var item = lease.acquireAny(session -> session == target.session() && isAlive(session));
+            return item == null ? null : control(item, DisplayKeepAlivePolicy.destroy(), target.taskTitle());
+        }
+    }
+
     // 发布控制者时仅保存标题，不长期持有任务对象。
     private Leased control(DisplayLease.Lease<DisplaySession> item, DisplayKeepAlivePolicy policy, String title) {
         Leased owner = new Leased(item, policy == null ? DisplayKeepAlivePolicy.destroy() : policy, true);
@@ -251,11 +260,18 @@ public final class DisplaySessionPool {
     // 当前控制任务选择销毁时，结束同一会话的只读镜像与历史保留期限。
     public void releaseAfterTask(Leased leased) {
         if (leased == null) return;
+        if (leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY && leased.controls) {
+            destroyControlled(leased);
+        } else {
+            release(leased);
+        }
+    }
+
+    // 原任务已到主屏时忽略旧保留期限，只销毁仍由本租约控制的源屏。
+    public void destroyControlled(Leased leased) {
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
-            if (leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY && relinquish(leased)) {
-                if (lease.peek(leased.item.key) == leased.session) lease.destroy(leased.item.key);
-            } else {
-                release(leased);
+            if (relinquish(leased) && lease.peek(leased.item.key) == leased.session) {
+                lease.destroy(leased.item.key);
             }
         }
     }
