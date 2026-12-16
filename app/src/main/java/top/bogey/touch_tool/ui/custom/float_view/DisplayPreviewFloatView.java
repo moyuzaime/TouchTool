@@ -41,10 +41,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 // 虚拟屏实时预览：输出线程通过 TextureView 硬件 Canvas 绘制，最高 30 帧/秒。
-// 双指缩放、放大后单指拖动；可选点击穿透（设置页开关）。
+// 右下角拖动或双指缩放整个悬浮窗。点击穿透时不拦截手势。
 public class DisplayPreviewFloatView extends FrameLayout implements FloatInterface {
     private static final long STATE_CHECK_INTERVAL_MS = 1000L;
-    private static final float MAX_SCALE = 4f;
     private static volatile DisplayPreviewFloatView current;
 
     private final TaskRunnable runnable;
@@ -60,11 +59,6 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     // 当前窗口尺寸（跟随虚拟屏横竖方向，旋转时用 FloatWindow.setSize 更新）
     private int lastWindowWidth;
     private int lastWindowHeight;
-    private float scale = 1f;
-    private float translateX = 0f;
-    private float translateY = 0f;
-    private float lastTouchX;
-    private float lastTouchY;
 
     // 画面通道：TextureView 的 SurfaceTexture 包成 Surface，收帧线程用硬件 Canvas 直绘
     private volatile Surface renderSurface;
@@ -184,7 +178,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         manualTarget = target;
         boundSession = target == null ? null : target.session();
         this.clickThrough = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
-        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::resizeWindow);
+        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::updateWindowSize);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(getContext().getText(R.string.display_preview_compact_title),
                 getContext().getString(clickThrough ? R.string.display_preview_passthrough : R.string.display_preview_screen,
@@ -226,12 +220,22 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             }
         });
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private float initialWidth, initialSpan;
+
+            @Override
+            public boolean onScaleBegin(ScaleGestureDetector detector) {
+                initialWidth = textureView.getWidth();
+                initialSpan = detector.getCurrentSpan();
+                return initialSpan > 0 && initialWidth > 0;
+            }
+
             @Override
             public boolean onScale(ScaleGestureDetector detector) {
-                applyScale(scale * detector.getScaleFactor());
+                chrome.resizeTo(initialWidth * detector.getCurrentSpan() / initialSpan);
                 return true;
             }
         });
+        scaleDetector.setQuickScaleEnabled(false);
     }
 
     @Override
@@ -286,14 +290,9 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         return screen.isEmpty() ? chrome.windowSize(1440, 3200) : chrome.windowSize(screen.width(), screen.height());
     }
 
-    // 切换窗口大小时恢复完整画面。
-    private void resizeWindow() {
-        applyScale(1f);
-        updateWindowSize();
-    }
-
     // 横竖屏切换时保留当前窗口档位。
     private void updateWindowSize() {
+        if (dismissed) return;
         int[] size = windowSize();
         if (size[0] != lastWindowWidth || size[1] != lastWindowHeight) {
             lastWindowWidth = size[0];
@@ -409,68 +408,18 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         }
     }
 
-    // 双指缩放 + 放大后单指拖动；缩放到 1 倍时恢复整窗拖动
+    // 单指留给父窗移动。双指只调整窗体，手势结束后恢复单指拖动。
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (clickThrough) return false;
-        scaleDetector.onTouchEvent(event);
         if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
-            // 只在当前画面手势内禁止父窗口拦截，标题栏仍可以拖动。
             requestDisallowInterceptTouchEvent(true);
-        } else if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP && event.getPointerCount() == 2) {
-            int remaining = 1 - event.getActionIndex();
-            lastTouchX = event.getX(remaining);
-            lastTouchY = event.getY(remaining);
         }
-        if (scale > 1.01f && event.getPointerCount() == 1) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN -> {
-                    requestDisallowInterceptTouchEvent(true);
-                    lastTouchX = event.getX();
-                    lastTouchY = event.getY();
-                }
-                case MotionEvent.ACTION_MOVE -> {
-                    translateX += event.getX() - lastTouchX;
-                    translateY += event.getY() - lastTouchY;
-                    lastTouchX = event.getX();
-                    lastTouchY = event.getY();
-                    applyTransform();
-                }
-                default -> {
-                }
-            }
-        }
+        scaleDetector.onTouchEvent(event);
         if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             requestDisallowInterceptTouchEvent(false);
-            if (scale <= 1.01f) {
-                scale = 1f;
-                translateX = 0;
-                translateY = 0;
-                applyTransform();
-            }
         }
         return true;
-    }
-
-    private void applyScale(float newScale) {
-        scale = Math.max(1f, Math.min(MAX_SCALE, newScale));
-        if (scale <= 1.01f) {
-            translateX = 0;
-            translateY = 0;
-        }
-        applyTransform();
-    }
-
-    private void applyTransform() {
-        // 局部放大后限制平移范围，防止把画面整个拖出窗口。
-        float limitX = textureView.getWidth() * (scale - 1f) / 2f;
-        float limitY = textureView.getHeight() * (scale - 1f) / 2f;
-        translateX = Math.max(-limitX, Math.min(limitX, translateX));
-        translateY = Math.max(-limitY, Math.min(limitY, translateY));
-        textureView.setScaleX(scale);
-        textureView.setScaleY(scale);
-        textureView.setTranslationX(translateX);
-        textureView.setTranslationY(translateY);
     }
 
     @Override

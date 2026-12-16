@@ -14,7 +14,11 @@ public final class DisplaySurfaceFactory {
     // 部分 ROM 不接受带刷新率的配置，保留原有 flags 和建屏回退逻辑。
     public static VirtualDisplay create(DisplayManager manager, String name, int width, int height,
                                         int density, Surface surface, int flags) {
-        if (Build.VERSION.SDK_INT >= 34) {
+        // 小米 Android 17 的合成器会按指定刷新率跳过几何更新，静止窗口可能从未送出首帧。
+        // 交给系统调度合成，读帧与预览仍由 DisplaySession 限速。
+        boolean systemRate = Build.VERSION.SDK_INT >= 37 && ("Xiaomi".equalsIgnoreCase(Build.MANUFACTURER)
+                || "Redmi".equalsIgnoreCase(Build.BRAND) || "POCO".equalsIgnoreCase(Build.BRAND));
+        if (Build.VERSION.SDK_INT >= 34 && !systemRate) {
             try {
                 VirtualDisplayConfig config = new VirtualDisplayConfig.Builder(name, width, height, density)
                         .setFlags(flags).setSurface(surface)

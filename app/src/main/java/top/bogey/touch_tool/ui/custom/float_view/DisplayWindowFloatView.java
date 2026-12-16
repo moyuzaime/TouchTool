@@ -246,6 +246,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     // 切换窗口大小时结束旧坐标系下的手势。
     private void resizeWindow() {
+        if (dismissed) return;
         cancelGesture();
         updateWindowSize(session);
     }

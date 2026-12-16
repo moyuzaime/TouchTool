@@ -108,5 +108,15 @@
                 android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/displayGrip"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="bottom|right"
+            android:contentDescription="@string/display_preview_drag_resize"
+            android:padding="6dp"
+            android:src="@drawable/icon_line_curve"
+            android:tint="?attr/colorPrimary" />
     </FrameLayout>
 </LinearLayout>

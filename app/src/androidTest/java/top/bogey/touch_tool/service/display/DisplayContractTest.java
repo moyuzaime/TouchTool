@@ -1545,6 +1545,8 @@ public class DisplayContractTest {
             savePreviewScreenshot(application, automation, "task-preview.png");
             checkCompactPreview(instrumentation);
             checkWindowResize(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
+            checkGripResize(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
+            checkPreviewPinch(instrumentation, automation);
             DisplayPreviewFloatView.dismissFor(runnable);
             instrumentation.waitForIdleSync();
 
@@ -1594,6 +1596,7 @@ public class DisplayContractTest {
                 tapPreview(automation, after, .835, .909);
             }
             savePreviewScreenshot(application, automation, "interactive-preview.png");
+            checkGripResize(instrumentation, automation, DisplayWindowFloatView.class.getName(), false);
         } finally {
             DisplayPreviewFloatView.dismissFor(runnable);
             DisplayWindowFloatView.dismissWindow();
@@ -1641,6 +1644,82 @@ public class DisplayContractTest {
             SystemClock.sleep(100);
         } while (SystemClock.uptimeMillis() < deadline);
         fail(error[0]);
+    }
+
+    // 拖动右下角后窗口外框和取景区都要变化，定时检查不能把它复位，屏幕本身保持原尺寸。
+    private static void checkGripResize(Instrumentation instrumentation, UiAutomation automation,
+                                        String tag, boolean grow) throws Exception {
+        DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+        assertNotNull(session);
+        int width = session.getWidth(), height = session.getHeight();
+        int[] initial = previewBounds(instrumentation, tag, R.id.displayViewport);
+        int[] grip = previewBounds(instrumentation, tag, R.id.displayGrip);
+        int x = grip[0] + grip[2] / 2, y = grip[1] + grip[3] / 2;
+        int delta = (grow ? 1 : -1) * Math.round(DisplayUtil.dp2px(MainApplication.getInstance(), 64));
+        shell(automation, "input swipe " + x + " " + y + " " + x + " " + (y + delta) + " 450");
+        SystemClock.sleep(1200);
+        int[] result = previewBounds(instrumentation, tag, R.id.displayViewport);
+        assertTrue("拖动应改变窗宽 " + initial[2] + " → " + result[2],
+                grow ? result[2] > initial[2] : result[2] < initial[2]);
+        assertTrue(grow ? result[3] > initial[3] : result[3] < initial[3]);
+        assertEquals(initial[1], result[1], 2);
+        assertTrue(Math.abs(result[2] * height - result[3] * width) <= Math.max(width, height));
+        assertTrue(session == DisplaySessionPool.getInstance().currentSession());
+        assertEquals(width, session.getWidth());
+        assertEquals(height, session.getHeight());
+        instrumentation.runOnMainSync(() -> {
+            View root = FloatWindow.getView(tag);
+            assertTrue(root.getWidth() > result[2] && root.getHeight() > result[3]);
+            assertEquals(1f, root.findViewById(R.id.displayTexture).getScaleX(), 0f);
+            assertEquals(1f, root.findViewById(R.id.displayTexture).getScaleY(), 0f);
+        });
+    }
+
+    // 在只读画面上双指张开，检查窗口边界和画面一起变大，纹理没有局部放大。
+    private static void checkPreviewPinch(Instrumentation instrumentation, UiAutomation automation) {
+        String tag = DisplayPreviewFloatView.class.getName();
+        int[] before = previewBounds(instrumentation, tag, R.id.displayViewport);
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = i;
+            props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = before[0] + before[2] * .5f;
+            coords[i].pressure = 1;
+        }
+        long down = SystemClock.uptimeMillis();
+        for (int i = 0; i <= 15; i++) {
+            int action = switch (i) {
+                case 0 -> MotionEvent.ACTION_DOWN;
+                case 1 -> MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+                case 14 -> MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+                case 15 -> MotionEvent.ACTION_UP;
+                default -> MotionEvent.ACTION_MOVE;
+            };
+            float offset = .15f + .02f * Math.max(0, Math.min(12, i - 1));
+            coords[0].y = before[1] + before[3] * (.5f - offset);
+            coords[1].y = before[1] + before[3] * (.5f + offset);
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                    i == 0 || i == 15 ? 1 : 2, props, coords, 0, 0, 1, 1, 0, 0,
+                    android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+            try {
+                assertTrue(automation.injectInputEvent(event, true));
+            } finally {
+                event.recycle();
+            }
+            SystemClock.sleep(22);
+        }
+        instrumentation.waitForIdleSync();
+        int[] after = previewBounds(instrumentation, tag, R.id.displayViewport);
+        assertTrue("双指张开应放大悬浮窗", after[2] > before[2] && after[3] > before[3]);
+        instrumentation.runOnMainSync(() -> {
+            View root = FloatWindow.getView(tag);
+            assertTrue(root.getWidth() > after[2] && root.getHeight() > after[3]);
+            assertEquals(1f, root.findViewById(R.id.displayTexture).getScaleX(), 0f);
+            assertEquals(1f, root.findViewById(R.id.displayTexture).getScaleY(), 0f);
+        });
     }
 
     // 真实点击标题栏两次，检查窗口一大一小且仍在同一块虚拟屏上。
@@ -1702,6 +1781,7 @@ public class DisplayContractTest {
                 View waiting = root.findViewById(R.id.displayWaiting);
                 View close = root.findViewById(R.id.displayClose);
                 ready.set(waiting != null && waiting.getVisibility() == View.GONE && close != null
+                        && root.findViewById(R.id.displayGrip).isShown() == closeVisible
                         && root.findViewById(R.id.displayResize).isShown() == closeVisible
                         && (close.getVisibility() == View.VISIBLE) == closeVisible);
             });
