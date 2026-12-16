@@ -158,7 +158,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     }
 
     // 只有选中不同的屏才替换现有预览。
-    private static void openTarget(Context context, Target target) {
+    public static void openTarget(Context context, Target target) {
         if (current != null && current.boundSession == target.session() && current.stillValid()) {
             current.chrome.setCollapsed(false);
             return;

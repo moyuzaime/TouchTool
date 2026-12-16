@@ -633,6 +633,8 @@ def row_meta(row, sources):
     activity = sources["activity"]
     definition = defs_by_title.get(row["title"])
     widget = row["widget"]
+    if row["id"] == "taskDisplayModeSelect" and definition:
+        return "屏幕选择器", arrays["task_display_mode"][definition["default"]]
     if widget == "Select":
         kind = "单选（可展开）" if row["collapsible"] else "单选"
     elif widget == "Switch":

@@ -56,6 +56,12 @@ public class TaskSummary {
     private String id;
     private String title;
     private String description;
+    private String screenId;
+
+    // 旧版摘要没有指定屏绑定，管理页只需加载当前用户选择的整份任务。
+    public String getScreenId() {
+        return screenId == null ? "" : screenId;
+    }
     private List<String> tags = new ArrayList<>();
     private long createTime;
     private int actionCount;
@@ -173,6 +179,7 @@ public class TaskSummary {
         TaskSummary summary = new TaskSummary();
         summary.id = task.getId();
         summary.title = task.getTitle();
+        if (task.getDisplayMode() == Task.DISPLAY_MODE_NAMED) summary.screenId = task.getScreenId();
         summary.description = task.getDescription();
         summary.tags = new ArrayList<>(task.getTags());
         summary.createTime = task.getCreateTime();
@@ -207,6 +214,7 @@ public class TaskSummary {
             TaskSummary summary = new TaskSummary();
             summary.id = string(root, "id");
             summary.title = string(root, "title");
+            if (number(root, "displayMode") == Task.DISPLAY_MODE_NAMED) summary.screenId = string(root, "screenId");
             summary.description = string(root, "description");
             summary.createTime = number(root, "createTime");
             summary.tags = new ArrayList<>();

@@ -90,24 +90,10 @@ public class DisplaySettingActivity extends BaseActivity {
         statusRow.setClickable(false);
         statusRow.setFocusable(false);
 
-        // 任务默认运行屏幕：没有 Root/Shizuku 或系统版本低时不允许选虚拟屏，提示原因并退回主屏
-        binding.taskDisplayModeSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (refreshing || !isChecked) return;
-            int index = group.indexOfChild(group.findViewById(checkedId));
-            if (index < 0) return;
-            if (index == 1 && !DisplayCapability.isAvailable()) {
-                Toast.makeText(this, unavailableReason(), Toast.LENGTH_SHORT).show();
-                binding.taskDisplayModeSelect.checkIndex(0);
-                return;
-            }
-            SettingSaver.TASK_DISPLAY_MODE.set(index == 1 ? 1 : 0);
-            // 系统未声明支持副屏只作提示，不作硬门槛（方案阶段 0）
-            if (index == 1 && !DisplayCapability.hasSecondaryDisplayFeature(this)) {
-                Toast.makeText(this, R.string.display_secondary_not_declared, Toast.LENGTH_SHORT).show();
-            }
-        });
+        // 全局选择与蓝图共用屏幕列表，支持离线编辑。
+        binding.taskDisplayModeSelect.setOnClickListener(v ->
+                top.bogey.touch_tool.ui.display.ScreenPicker.global(this, this::refreshStatus));
 
-        // A1 建屏参数：跟随主屏 / 预设 / 自定义
         binding.displayProfileSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (refreshing || !isChecked) return;
             int index = group.indexOfChild(group.findViewById(checkedId));
@@ -277,9 +263,12 @@ public class DisplaySettingActivity extends BaseActivity {
         for (DisplaySessionPool.Target target : pool.targets()) {
             DisplaySession session = target.session();
             if (lines.length() > 0) lines.append('\n');
+            var screen = top.bogey.touch_tool.service.display.ScreenConfig.find(pool.namedId(session));
+            if (screen != null) lines.append(screen.name).append(" · ");
             lines.append(getString(R.string.display_pool_active, session.getDisplayId(), session.getWidth(),
-                    session.getHeight(), session.getDensityDpi(), getString(target.controlled()
-                            ? R.string.display_pool_controlled : R.string.display_pool_retained)));
+                    session.getHeight(), session.getDensityDpi(), target.controlled()
+                            ? getString(R.string.display_pool_controlled) : screen == null
+                            ? getString(R.string.display_pool_retained) : "已启动"));
         }
         String text = lines.length() == 0 ? getString(R.string.display_pool_empty) : lines.toString();
         if (real >= 0) text = getString(R.string.display_pool_system_count, text, real);
@@ -291,10 +280,8 @@ public class DisplaySettingActivity extends BaseActivity {
     private void refreshStatus() {
         if (binding == null) return;
         refreshing = true;
-        binding.taskDisplayModeSelect.checkIndex(SettingSaver.TASK_DISPLAY_MODE.get() == 1 ? 1 : 0);
+        binding.taskDisplayModeSelect.setDescription(top.bogey.touch_tool.ui.display.ScreenPicker.globalName());
         refreshing = false;
-        // 无特权通道时整行置灰（仍可展开，点虚拟屏会提示原因并回退）
-        binding.taskDisplayModeSelect.setAlpha(DisplayCapability.isAvailable() ? 1f : 0.5f);
         binding.displayPreviewSwitch.setChecked(SettingSaver.TASK_DISPLAY_PREVIEW.get());
         binding.displayPreviewClickThroughSwitch.setChecked(SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get());
         binding.displayRecordSwitch.setChecked(SettingSaver.TASK_DISPLAY_RECORD.get());
@@ -338,6 +325,7 @@ public class DisplaySettingActivity extends BaseActivity {
         refreshing = true;
         binding.displayKeepAliveSelect.checkIndex(Math.max(0, Math.min(2, mode)));
         refreshing = false;
+        binding.displayKeepAliveMinutes.setVisibility(mode == DisplayKeepAlivePolicy.MODE_KEEP_MINUTES ? View.VISIBLE : View.GONE);
         binding.displayKeepAliveMinutes.setDescription(
                 getString(R.string.display_keep_alive_minutes_value,
                         SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get()));
@@ -430,42 +418,51 @@ public class DisplaySettingActivity extends BaseActivity {
                     top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView::showMirror);
             return;
         }
-        if (targets.size() == 1 && targets.get(0).controlled()) {
+        if (targets.size() == 1 && (targets.get(0).controlled()
+                || DisplaySessionPool.getInstance().namedId(targets.get(0).session()) != null)) {
             top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.showMirror(targets.get(0));
             return;
         }
+        pickApp(this, packageName -> {
+            top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.show(packageName);
+            Toast.makeText(this, R.string.display_window_started, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    // 屏幕管理与实验悬浮窗共用原有的应用搜索和系统应用过滤。
+    public static void pickApp(android.content.Context context, java.util.function.Consumer<String> callback) {
         try {
             java.util.List<android.content.pm.PackageInfo> apps = new java.util.ArrayList<>();
-            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+            android.widget.LinearLayout root = new android.widget.LinearLayout(context);
             root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            int padding = (int) top.bogey.touch_tool.utils.DisplayUtil.dp2px(this, 20);
+            int padding = (int) top.bogey.touch_tool.utils.DisplayUtil.dp2px(context, 20);
             root.setPadding(padding, 0, padding, 0);
 
-            android.widget.EditText search = new android.widget.EditText(this);
+            android.widget.EditText search = new android.widget.EditText(context);
             search.setHint(R.string.display_window_search_hint);
             search.setSingleLine(true);
             root.addView(search);
 
             com.google.android.material.materialswitch.MaterialSwitch systemSwitch =
-                    new com.google.android.material.materialswitch.MaterialSwitch(this);
+                    new com.google.android.material.materialswitch.MaterialSwitch(context);
             systemSwitch.setText(R.string.display_window_include_system);
             root.addView(systemSwitch);
             // 默认包含系统应用：vivo/部分 ROM 的目标应用就是系统应用，只列第三方会选不到
             systemSwitch.setChecked(true);
 
-            android.widget.ListView list = new android.widget.ListView(this);
+            android.widget.ListView list = new android.widget.ListView(context);
             android.widget.LinearLayout.LayoutParams listParams = new android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
             root.addView(list, listParams);
             top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter adapter =
-                    new top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter(this, apps);
+                    new top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter(context, apps);
             list.setAdapter(adapter);
-            int height = (int) (getResources().getDisplayMetrics().heightPixels * 0.62f);
+            int height = (int) (context.getResources().getDisplayMetrics().heightPixels * 0.62f);
             root.setLayoutParams(new android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT, height));
 
-            androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.display_window_select_app)
+            androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(context)
+                    .setTitle("选择应用")
                     .setView(root)
                     .setNegativeButton(R.string.cancel, null)
                     .create();
@@ -477,7 +474,7 @@ public class DisplaySettingActivity extends BaseActivity {
                 // 过滤掉只有资源/服务、没有 Activity 的包（覆盖层、驱动包等），避免选了必然启动失败
                 found.removeIf(info -> info.applicationInfo == null
                         || info.activities == null || info.activities.length == 0);
-                found.sort(java.util.Comparator.comparing(this::appLabel,
+                found.sort(java.util.Comparator.comparing(info -> appLabel(context, info),
                         String.CASE_INSENSITIVE_ORDER));
                 apps.clear();
                 apps.addAll(found);
@@ -494,20 +491,19 @@ public class DisplaySettingActivity extends BaseActivity {
                 if (position < 0 || position >= apps.size()) return;
                 String packageName = apps.get(position).packageName;
                 dialog.dismiss();
-                top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.show(packageName);
-                Toast.makeText(this, R.string.display_window_started, Toast.LENGTH_SHORT).show();
+                callback.accept(packageName);
             });
             refresh.run();
             dialog.show();
         } catch (Throwable e) {
-            Toast.makeText(this, R.string.display_capability_unavailable_generic, Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, R.string.display_capability_unavailable_generic, Toast.LENGTH_SHORT).show();
         }
     }
 
-    private String appLabel(android.content.pm.PackageInfo info) {
+    private static String appLabel(android.content.Context context, android.content.pm.PackageInfo info) {
         try {
-            return getPackageManager().getApplicationLabel(
-                    getPackageManager().getApplicationInfo(info.packageName, 0)).toString();
+            return context.getPackageManager().getApplicationLabel(
+                    context.getPackageManager().getApplicationInfo(info.packageName, 0)).toString();
         } catch (Throwable e) {
             return info.packageName;
         }

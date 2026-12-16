@@ -122,6 +122,11 @@
         </activity>
 
         <activity
+            android:name=".ui.display.ScreenActivity"
+            android:exported="false"
+            android:label="@string/screen_manager" />
+
+        <activity
             android:name=".ui.setting.DisplaySettingActivity"
             android:exported="false"
             android:label="@string/display_setting_title" />

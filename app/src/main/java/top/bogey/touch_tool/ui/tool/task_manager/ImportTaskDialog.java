@@ -209,8 +209,12 @@ public class ImportTaskDialog extends FrameLayout {
             }
         }
 
+        List<Task> missing = new ArrayList<>();
         for (Task task : taskRecord.tasks()) {
             taskSaver.saveTask(task);
+            if (task.getDisplayMode() == Task.DISPLAY_MODE_NAMED
+                    && top.bogey.touch_tool.service.display.ScreenConfig.find(task.getScreenId()) == null)
+                missing.add(task);
         }
         for (Variable variable : taskRecord.variables()) {
             // 副本模式不覆盖本地已有的全局变量
@@ -218,6 +222,13 @@ public class ImportTaskDialog extends FrameLayout {
             variableSaver.saveVar(variable);
         }
 
+        // 外部屏号不能在本机按名称猜测，保留原绑定直到用户明确重选。
+        if (!missing.isEmpty()) {
+            new MaterialAlertDialogBuilder(getContext()).setTitle("导入任务的虚拟屏不存在")
+                    .setItems(missing.stream().map(t -> t.getTitle() + " · " + t.getScreenName()).toArray(String[]::new),
+                            (d, i) -> top.bogey.touch_tool.ui.display.ScreenPicker.show(getContext(), missing.get(i), false))
+                    .setNegativeButton("稍后设置", null).show();
+        }
         if (!binding.importTag.isChecked()) return;
         TagSaver tagSaver = TagSaver.getInstance();
         List<String> tags = tagSaver.getTags();

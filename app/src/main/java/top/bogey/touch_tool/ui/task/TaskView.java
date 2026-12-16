@@ -275,6 +275,15 @@ public class TaskView extends Fragment implements TaskSaveListener {
         resetTags();
 
         binding.tagButton.setOnClickListener(v -> showTags());
+        binding.screenRunButton.setOnClickListener(v -> {
+            if (selected.size() != 1) return;
+            String id = selected.iterator().next();
+            prepareSelection(() -> TaskSaver.getInstance().getTask(id), task -> {
+                if (task == null) return;
+                hideBottomBar();
+                top.bogey.touch_tool.ui.display.ScreenPicker.show(requireContext(), task, true);
+            });
+        });
         binding.selectAllButton.setOnClickListener(v -> selectAll());
         binding.deleteButton.setOnClickListener(v -> {
             Set<String> ids = new HashSet<>(selected);
@@ -596,6 +605,7 @@ public class TaskView extends Fragment implements TaskSaveListener {
 
     // 勾选改变后，之前的后台结果不能继续使用。
     void refreshSelection() {
+        binding.screenRunBox.setVisibility(selected.size() == 1 ? View.VISIBLE : View.GONE);
         cancelPreparation();
         adapter.refreshSelection();
     }

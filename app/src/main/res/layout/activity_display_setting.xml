@@ -49,17 +49,15 @@
                     style="@style/Theme.TouchTool.SectionHeader" />
             </LinearLayout>
 
-            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+            <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                 android:id="@+id/taskDisplayModeSelect"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="?attr/defaultOffset"
                 android:layout_marginTop="?attr/defaultOffset"
-                app:collapsible="true"
                 app:description="@string/task_setting_display_mode_desc"
                 app:icon="@drawable/icon_mobile"
-                app:options="@array/task_display_mode"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/task_setting_display_mode" />
 
             <!-- A1：建屏参数（跟随主屏 / 预设 / 自定义） -->

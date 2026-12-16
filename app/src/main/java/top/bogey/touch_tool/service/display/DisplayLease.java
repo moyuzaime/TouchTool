@@ -51,6 +51,21 @@ public final class DisplayLease<T> {
         }
     }
 
+    // 指定屏独占这个键空间，自动租借和淘汰都不能碰它。
+    static final String NAMED = "screen:";
+
+    public synchronized void retain(String key, int minutes) {
+        Entry<T> entry = entries.get(key);
+        if (entry != null) entry.keepUntil = minutes <= 0 ? Long.MAX_VALUE
+                : clock.getAsLong() + minutes * 60_000L;
+    }
+
+    public synchronized long remaining(String key) {
+        Entry<T> entry = entries.get(key);
+        return entry == null || entry.refs != 0 || entry.keepUntil == Long.MAX_VALUE
+                ? -1 : Math.max(0, entry.keepUntil - clock.getAsLong());
+    }
+
     private final Factory<T> factory;
     private final LongSupplier clock;
     private final Map<String, Entry<T>> entries = new LinkedHashMap<>();
@@ -125,7 +140,7 @@ public final class DisplayLease<T> {
             if (alive != null && !alive.test(entry.value)) {
                 destroyEntry(entry);
                 removed = true;
-            } else if (entry.refs == 0 && (idle == null || entry.key.startsWith(profile + "#"))) {
+            } else if (!entry.key.startsWith(NAMED) && entry.refs == 0 && (idle == null || entry.key.startsWith(profile + "#"))) {
                 idle = entry;
             }
         }
@@ -149,7 +164,7 @@ public final class DisplayLease<T> {
     // 达到上限时先踢掉一块「空闲留池」的屏（refs==0），给新租约腾位置；返回是否踢掉
     public synchronized boolean evictIdle() {
         for (Entry<T> entry : new ArrayList<>(entries.values())) {
-            if (entry.refs == 0) {
+            if (entry.refs == 0 && !entry.key.startsWith(NAMED)) {
                 destroyEntry(entry);
                 notifyChanged();
                 return true;

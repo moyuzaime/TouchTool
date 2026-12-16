@@ -60,6 +60,9 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     private int flag = 0;
 
     // 运行屏幕（任务级路由，默认跟随全局，老任务行为不变）
+    public static final int DISPLAY_MODE_NAMED = 3;
+    private String screenId = "";
+    private String screenName = "";
     private int displayMode = DISPLAY_MODE_GLOBAL;
 
     // 建屏参数（A1）：JSON 字符串，空串表示跟随全局默认；老存档缺字段按跟随主屏处理
@@ -100,6 +103,8 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         tagManager = GsonUtil.getAsObject(jsonObject, "tagManager", TagManager.class, new TagManager());
 
         flag = GsonUtil.getAsInt(jsonObject, "flag", 0);
+        screenId = GsonUtil.getAsString(jsonObject, "screenId", "");
+        screenName = GsonUtil.getAsString(jsonObject, "screenName", "");
         displayMode = GsonUtil.getAsInt(jsonObject, "displayMode", DISPLAY_MODE_GLOBAL);
         displayProfile = GsonUtil.getAsString(jsonObject, "displayProfile", "");
         displayKeepAliveMode = GsonUtil.getAsInt(jsonObject, "displayKeepAliveMode", -1);
@@ -505,6 +510,21 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     }
 
     // 任务运行屏幕：0 跟随全局，1 主屏，2 虚拟屏
+    public String getScreenId() { return screenId; }
+    public String getScreenName() { return screenName; }
+
+    // 仅保存逻辑标识。名称只用于导入到其他设备后的缺失提示。
+    public void setScreen(String id, String name) {
+        screenId = id == null ? "" : id;
+        screenName = name == null ? "" : name;
+    }
+
+    public String resolvedScreenId() {
+        if (displayMode == DISPLAY_MODE_NAMED) return screenId;
+        if (displayMode == DISPLAY_MODE_GLOBAL) return SettingSaver.DISPLAY_DEFAULT_ID.get();
+        return "";
+    }
+
     public int getDisplayMode() {
         return displayMode;
     }
@@ -515,7 +535,7 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
 
     // 本次运行是否要跑在虚拟屏上：任务级设置优先，否则跟随全局默认
     public boolean isRunOnVirtualDisplay() {
-        if (displayMode == DISPLAY_MODE_VIRTUAL) return true;
+        if (displayMode == DISPLAY_MODE_NAMED || !resolvedScreenId().isEmpty() || displayMode == DISPLAY_MODE_VIRTUAL) return true;
         if (displayMode == DISPLAY_MODE_MAIN) return false;
         return SettingSaver.TASK_DISPLAY_MODE.get() == 1;
     }

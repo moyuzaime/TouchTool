@@ -784,6 +784,21 @@ public final class DisplaySession {
 
     private final Runnable dispatchFrame = this::requestPreviewDispatch;
 
+    // 管理页缩略图直接从最新帧转正并缩小，避免每秒复制多张全分辨率位图。
+    public Bitmap thumbnail(int limit) {
+        synchronized (frameLock) {
+            if (!isUsable()) return null;
+            consumePendingFrame(true);
+            if (frameInfo == null || fullFrame == null) return null;
+            float scale = Math.min(1f, (float) limit / Math.max(fullFrame.getWidth(), fullFrame.getHeight()));
+            Matrix matrix = new Matrix();
+            matrix.setRotate(-90f * frameInfo.rotation());
+            matrix.postScale(scale, scale);
+            Bitmap image = Bitmap.createBitmap(fullFrame, 0, 0, fullFrame.getWidth(), fullFrame.getHeight(), matrix, true);
+            return image == fullFrame ? image.copy(Bitmap.Config.ARGB_8888, false) : image;
+        }
+    }
+
     // 有待处理的较新帧时等待它，屏幕静止时复用已经确认的最后一帧。
     public FrameSnapshot awaitFrame(long timeoutMillis) {
         return awaitFrame(timeoutMillis, false);

@@ -11,6 +11,21 @@ import java.util.Set;
 
 // dumpsys activity activities 顶部任务包名解析
 public class TaskDumpParserTest {
+    @Test
+    public void managerListsOnlyIndependentWindowsOfCurrentUser() {
+        String text = "Display #0 (activities from top to bottom):\n"
+                + "  * Task{a #1 type=standard A=101:host U=0 visible=true}\n"
+                + "  * Task{a #2 type=standard A=101:clock U=0 visible=false}\n"
+                + "  * Task{a #3 type=home A=101:home U=0 visible=true}\n"
+                + "Display #5 (activities from top to bottom):\n"
+                + "  * Task{a #4 type=standard A=101:other.affinity U=0 visible=true}\n"
+                + "    * Hist  #1: ActivityRecord{9bfe5f u0 clock/.Main t4}\n"
+                + "    * Task{a #5 type=standard A=101:child U=0 rootTaskId=4 visible=true}\n"
+                + "  * Task{a #6 type=standard A=101:another U=10 visible=true}\n";
+        assertEquals(java.util.Arrays.asList(new TaskDumpParser.AppWindow(0, 2, "clock", false),
+                new TaskDumpParser.AppWindow(5, 4, "clock", true)), TaskDumpParser.windows(text, 0, "host"));
+    }
+
     private static final String DUMP = "ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)\n"
             + "Display #0 (activities from top to bottom):\n"
             + "  * Task{5c61608 #51 type=standard A=10194:top.bogey.touch_tool.debug U=0 visible=true visibleRequested=true}\n"

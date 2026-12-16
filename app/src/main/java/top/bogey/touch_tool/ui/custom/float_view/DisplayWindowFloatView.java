@@ -69,7 +69,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
     private final CharSequence appLabel;
     private final Handler handler = new Handler(Looper.getMainLooper());
     // 任务已控制屏幕时，悬浮窗持有只读租约。
-    private DisplaySessionPool.Leased ownedLease;
+    private volatile DisplaySessionPool.Leased ownedLease;
     private volatile DisplaySession session;
     private volatile boolean dismissed;
     private final long epoch = DisplayBootstrap.epoch();
@@ -131,6 +131,16 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         show(null, target);
     }
 
+    // 指定现有会话时以空串区分手动控制和只读镜像，不启动新应用。
+    public static void control(DisplaySessionPool.Target target) {
+        show("", target);
+    }
+
+    public static boolean controls(DisplaySessionPool.Target target) {
+        return current != null && current.ownedLease != null && current.ownedLease.controls
+                && current.ownedLease == target.controller();
+    }
+
     // 在主线程切换可操作窗口和只读镜像。
     private static void show(String packageName, DisplaySessionPool.Target target) {
         new Handler(Looper.getMainLooper()).post(() -> {
@@ -156,7 +166,8 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         super(context);
         this.packageName = packageName;
         mirrorTarget = target;
-        appLabel = target == null ? applicationLabel(context, packageName) : context.getText(R.string.display_preview_mirror);
+        appLabel = target == null ? applicationLabel(context, packageName) : packageName == null
+                ? context.getText(R.string.display_preview_mirror) : "屏 " + target.session().getDisplayId();
         chrome = new DisplayPreviewChrome(this, false, false, this::dismiss, this::resizeWindow,
                 this::onCollapseChanged);
         viewportColor = chrome.viewportColor();
@@ -316,13 +327,14 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
             try {
                 IDisplayService service = DisplayCapability.displayService();
                 if (!dismissed && service != null) {
-                    lease = mirrorTarget != null ? pool.acquireMirror(mirrorTarget, epoch)
+                    lease = mirrorTarget != null ? (packageName == null ? pool.acquireMirror(mirrorTarget, epoch)
+                            : pool.takeControl(mirrorTarget, epoch, "手动控制"))
                             : pool.acquireControl(DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()),
                             DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get()),
                             DisplayKeepAlivePolicy.destroy(), epoch, true);
                     if (lease != null && !dismissed && lease.controls) {
-                        code = service.startApp(lease.getDisplayId(), packageName);
-                        if (code == IDisplayService.START_OK) applyAppOrientation(lease.session, packageName);
+                        code = mirrorTarget != null ? IDisplayService.START_OK : service.startApp(lease.getDisplayId(), packageName);
+                        if (mirrorTarget == null && code == IDisplayService.START_OK) applyAppOrientation(lease.session, packageName);
                     }
                 }
             } catch (RuntimeException e) {
@@ -379,10 +391,16 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
     // 屏被手动释放时关闭；系统回收或断连时可尝试改绑。
     private final Runnable checkSession = this::tick;
 
+    private boolean controlsLease() {
+        var lease = ownedLease;
+        return lease != null && lease.controls && lease.session.isUsable();
+    }
+
     private void tick() {
         if (dismissed) return;
         if (epoch != DisplayBootstrap.epoch() || (mirrorTarget != null
-                && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget))) {
+                && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget)
+                && !controlsLease())) {
             toast(R.string.display_window_released);
             dismiss();
             return;
@@ -423,7 +441,8 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     // 收帧线程直绘到 TextureView：硬件 Canvas 零拷贝 blit，主线程不参与；上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
-        if (mirrorTarget != null && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget)) return;
+        if (mirrorTarget != null && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget)
+                && !controlsLease()) return;
         if (dismissed || chrome.isCollapsed() || session == null || session.getDisplayId() != info.displayId() || frame == null || frame.isRecycled() || !textureReady) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;

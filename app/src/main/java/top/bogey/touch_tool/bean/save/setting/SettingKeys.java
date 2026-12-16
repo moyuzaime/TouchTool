@@ -81,6 +81,11 @@ public class SettingKeys {
     public final static SettingDef<Boolean> TASK_VOLUME_KEY_STOP = new SettingDef<>("TASK_VOLUME_KEY_STOP", "任务", false, R.string.task_setting_volume_button_exit);
 
     /// 任务默认运行屏幕（0 = 主屏，1 = 虚拟屏；任务自身的「运行屏幕」可覆盖）
+    public final static SettingDef<String> DISPLAY_SCREENS = new SettingDef<>("DISPLAY_SCREENS", "任务", "[]", R.string.task_setting_display_mode);
+    public final static SettingDef<String> DISPLAY_DEFAULT_ID = new SettingDef<>("DISPLAY_DEFAULT_ID", "任务", "", R.string.task_setting_display_mode);
+    public final static SettingDef<Boolean> DISPLAY_SHOW_TEMP = new SettingDef<>("DISPLAY_SHOW_TEMP", "任务", true, R.string.task_setting_display_mode);
+    public final static SettingDef<Boolean> DISPLAY_SHOW_THUMB = new SettingDef<>("DISPLAY_SHOW_THUMB", "任务", true, R.string.task_setting_display_mode);
+    public final static SettingDef<Boolean> DISPLAY_PARK_MAIN = new SettingDef<>("DISPLAY_PARK_MAIN", "任务", false, R.string.task_setting_display_mode);
     public final static SettingDef<Integer> TASK_DISPLAY_MODE = new SettingDef<>("TASK_DISPLAY_MODE", "任务", 0, R.string.task_setting_display_mode);
 
     /// 手势节奏（0 = 自然，1 = 瞬时；瞬时供回放/测试使用）

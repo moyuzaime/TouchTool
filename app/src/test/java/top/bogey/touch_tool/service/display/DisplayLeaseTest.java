@@ -18,6 +18,40 @@ import java.util.concurrent.atomic.AtomicLong;
 
 // 屏租借（G1）：申请/复用/上限/归还策略/超时回收，注入假时钟不依赖真实时间
 public class DisplayLeaseTest {
+    @Test
+    public void namedScreenIsNeverTakenByAutomaticOrEvicted() {
+        var pool = lease(1);
+        String id = DisplayLease.NAMED + "fixed";
+        var fixed = pool.acquire(id, null);
+        pool.retain(id, 0);
+        assertFalse(pool.release(fixed, DisplayLease.POLICY_DESTROY, 0));
+        assertNull(pool.acquireExclusive("sameProfile", value -> true));
+        assertFalse(pool.evictIdle());
+        now.addAndGet(86400000);
+        assertTrue(pool.sweep().isEmpty());
+        assertEquals(fixed.value, pool.peek(id));
+        pool.retain(id, 2);
+        assertEquals(120000, pool.remaining(id));
+        now.addAndGet(120001);
+        assertEquals(1, pool.sweep().size());
+    }
+
+    @Test
+    public void controllerTimerSurvivesReadOnlyMirror() {
+        var pool = lease(2);
+        String id = DisplayLease.NAMED + "fixed";
+        var fixed = pool.acquire(id, null);
+        var mirror = pool.acquireAny(value -> true);
+        pool.retain(id, 1);
+        pool.release(fixed, DisplayLease.POLICY_DESTROY, 0);
+        now.addAndGet(30000);
+        pool.release(mirror, DisplayLease.POLICY_DESTROY, 0);
+        assertEquals(30000, pool.remaining(id));
+        pool.retain(id, 0);
+        now.addAndGet(60000);
+        assertTrue(pool.sweep().isEmpty());
+    }
+
     private final AtomicInteger created = new AtomicInteger();
     private final AtomicInteger destroyed = new AtomicInteger();
     private final List<String> destroyedKeys = new ArrayList<>();

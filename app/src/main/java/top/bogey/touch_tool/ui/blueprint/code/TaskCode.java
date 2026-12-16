@@ -93,6 +93,8 @@ public class TaskCode {
         object.addProperty("title", title);
         object.addProperty("description", "");
         object.addProperty("flag", 0);
+        object.addProperty("screenId", "");
+        object.addProperty("screenName", "");
         object.addProperty("displayMode", Task.DISPLAY_MODE_GLOBAL);
         object.addProperty("displayProfile", "");
         object.addProperty("displayKeepAliveMode", -1);
@@ -142,6 +144,8 @@ public class TaskCode {
         parsed.title = getStringOrDefault(object, "title", "");
         parsed.description = getStringOrDefault(object, "description", "");
         parsed.flag = getIntOrDefault(object, "flag", 0);
+        parsed.screenId = getStringOrDefault(object, "screenId", "");
+        parsed.screenName = getStringOrDefault(object, "screenName", "");
         parsed.displayMode = getIntOrDefault(object, "displayMode", Task.DISPLAY_MODE_GLOBAL);
         parsed.displayProfile = getStringOrDefault(object, "displayProfile", "");
         parsed.displayKeepAliveMode = getIntOrDefault(object, "displayKeepAliveMode", -1);
@@ -200,6 +204,7 @@ public class TaskCode {
         task.setDescription(parsed.description);
         task.setFlag(parsed.flag);
         task.setDisplayMode(parsed.displayMode);
+        task.setScreen(parsed.screenId, parsed.screenName);
         task.setDisplayProfile(parsed.displayProfile);
         task.setDisplayKeepAlive(parsed.displayKeepAliveMode, parsed.displayKeepAliveMinutes);
         task.setTags(new ArrayList<>(parsed.tags));
@@ -399,6 +404,8 @@ public class TaskCode {
         object.addProperty("title", task.getTitle() == null ? "" : task.getTitle());
         object.addProperty("description", task.getDescription() == null ? "" : task.getDescription());
         object.addProperty("flag", task.getFlag());
+        object.addProperty("screenId", task.getScreenId());
+        object.addProperty("screenName", task.getScreenName());
         object.addProperty("displayMode", task.getDisplayMode());
         object.addProperty("displayProfile", task.getDisplayProfile());
         object.addProperty("displayKeepAliveMode", task.getDisplayKeepAliveMode());
@@ -535,10 +542,12 @@ public class TaskCode {
         private String title;
         private String description;
         private int flag;
+        private String screenId = "";
+        private String screenName = "";
         private int displayMode = Task.DISPLAY_MODE_GLOBAL;
-    private String displayProfile = "";
-    private int displayKeepAliveMode = -1;
-    private int displayKeepAliveMinutes = 0;
+        private String displayProfile = "";
+        private int displayKeepAliveMode = -1;
+        private int displayKeepAliveMinutes = 0;
         private List<String> tags = new ArrayList<>();
         private List<Variable> variables = new ArrayList<>();
         private List<Action> actions = new ArrayList<>();

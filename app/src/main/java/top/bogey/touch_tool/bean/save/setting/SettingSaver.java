@@ -80,6 +80,11 @@ public class SettingSaver {
     /// 是否启用音量键关闭任务
     public final static SettingSave<Boolean> TASK_VOLUME_KEY_STOP = new SettingSave<>(SettingKeys.TASK_VOLUME_KEY_STOP);
     /// 任务默认运行屏幕（0 = 主屏，1 = 虚拟屏）
+    public final static SettingSave<String> DISPLAY_SCREENS = new SettingSave<>(SettingKeys.DISPLAY_SCREENS);
+    public final static SettingSave<String> DISPLAY_DEFAULT_ID = new SettingSave<>(SettingKeys.DISPLAY_DEFAULT_ID);
+    public final static SettingSave<Boolean> DISPLAY_SHOW_TEMP = new SettingSave<>(SettingKeys.DISPLAY_SHOW_TEMP);
+    public final static SettingSave<Boolean> DISPLAY_SHOW_THUMB = new SettingSave<>(SettingKeys.DISPLAY_SHOW_THUMB);
+    public final static SettingSave<Boolean> DISPLAY_PARK_MAIN = new SettingSave<>(SettingKeys.DISPLAY_PARK_MAIN);
     public final static SettingSave<Integer> TASK_DISPLAY_MODE = new SettingSave<>(SettingKeys.TASK_DISPLAY_MODE);
     public final static SettingSave<Integer> TASK_GESTURE_PACING = new SettingSave<>(SettingKeys.TASK_GESTURE_PACING);
     public final static SettingSave<Boolean> TASK_DISPLAY_PREVIEW = new SettingSave<>(SettingKeys.TASK_DISPLAY_PREVIEW);

@@ -824,7 +824,7 @@ public class SettingView extends Fragment {
 
         // 虚拟屏二级页：运行位置、特权通道、预览与建屏信息集中管理
         taskBlock.displaySettingEntry.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), DisplaySettingActivity.class)));
+                startActivity(new Intent(requireContext(), top.bogey.touch_tool.ui.display.ScreenActivity.class)));
         updateDisplaySettingSummary();
 
         taskBlock.gesturePacingSelect.setOnButtonCheckedListener((group, checkedId, isChecked) -> {
@@ -1219,14 +1219,13 @@ public class SettingView extends Fragment {
         View root = binding.getRoot();
         Context context = requireContext().getApplicationContext();
         ThreadUtil.execute(() -> {
-            String place = SettingSaver.TASK_DISPLAY_MODE.get() == 1
-                    ? context.getString(R.string.display_status_virtual) : context.getString(R.string.display_status_main);
+            String place = top.bogey.touch_tool.ui.display.ScreenPicker.globalName();
             String preview = SettingSaver.TASK_DISPLAY_PREVIEW.get()
                     ? context.getString(R.string.display_status_preview_on) : context.getString(R.string.display_status_preview_off);
             String summary = context.getString(R.string.display_status_summary, place, preview);
             String profile = top.bogey.touch_tool.service.display.DisplayProfile
                     .fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()).label();
-            summary = summary + " · " + profile;
+            if (SettingSaver.DISPLAY_DEFAULT_ID.get().isEmpty()) summary = summary + " · " + profile;
             if (!DisplayCapability.isAvailable()) {
                 summary = summary + " · " + context.getString(R.string.display_status_unavailable);
             }

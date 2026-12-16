@@ -113,7 +113,7 @@ public class TaskRunnable implements Runnable {
     // 目标屏幕：默认主屏，任务选择虚拟屏时在第一次需要手机动作时懒创建
     private volatile int displayId = Display.DEFAULT_DISPLAY;
     // 屏池租约（A2/G1）：会话由 DisplaySessionPool 统一申请/归还
-    private DisplaySessionPool.Leased displayLeased;
+    private volatile DisplaySessionPool.Leased displayLeased;
     // 本次运行开始时的虚拟屏代次：一键释放后旧运行不再自动建屏，避免刚释放又建一块
     private volatile long displayEpoch;
     // 虚拟屏上启动的 App 包名：用户在主屏打开它时暂停任务
@@ -121,6 +121,9 @@ public class TaskRunnable implements Runnable {
     private volatile boolean mainTakeoverPaused;
     // 建屏失败后本次运行不再重试，避免每个动作都卡在同样的失败上
     private boolean displayFallback = false;
+    private final String requestedScreen;
+    private final boolean virtualRequested;
+    private final boolean namedRequested;
     private final Object displayLock = new Object();
     private boolean retainDisplayOnRelease;
     // 失败原因分级（D3）：运行态列表/自检汇总用，只记首个原因
@@ -163,6 +166,9 @@ public class TaskRunnable implements Runnable {
 
     public TaskRunnable(Task task, StartAction startAction, TaskInfoSummary.SensorInfo sensorInfo, GamepadEvent gamepadInfo) {
         this.task = task;
+        this.requestedScreen = task.resolvedScreenId();
+        this.namedRequested = task.getDisplayMode() == Task.DISPLAY_MODE_NAMED || !requestedScreen.isEmpty();
+        this.virtualRequested = namedRequested || task.isRunOnVirtualDisplay();
         this.startAction = startAction;
         this.sensorInfo = sensorInfo;
         this.gamepadInfo = gamepadInfo;
@@ -212,6 +218,11 @@ public class TaskRunnable implements Runnable {
                     LogSaver.getInstance().clearLog(task.getId());
                 }
 
+                // 指定屏在首个动作之前取得控制，缺失、占用或启动失败时整次运行停止。
+                if (getRoot() == this && namedRequested) {
+                    if (requestedScreen.isEmpty()) throw stopForDisplayLoss("缺少指定屏幕标识，请重新选择");
+                    requireDisplay();
+                }
                 task.execute(this, startAction, result -> {
                     if (result) listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onStart(this));
                 });
@@ -345,7 +356,12 @@ public class TaskRunnable implements Runnable {
         if (runnable != null) runnable.recordInject(result);
     }
 
-    // 当前运行的目标屏：分支沿用根运行的屏，避免同一任务内跨屏
+    // 管理页停止任务前核对控制者，屏号复用后不干扰新任务。
+    public boolean controlsScreen(DisplaySessionPool.Target target) {
+        return target != null && target.controlled() && target.controller() == displayLeased;
+    }
+
+    // 分支沿用根运行的屏，避免同一任务内跨屏。
     public int getDisplayId() {
         TaskRunnable rootRunnable = getRoot();
         if (rootRunnable != this) return rootRunnable.getDisplayId();
@@ -394,7 +410,7 @@ public class TaskRunnable implements Runnable {
         synchronized (displayLock) {
             if (isStopped()) throw new IllegalStateException("任务已停止");
             if (displayEpoch != DisplayBootstrap.epoch()) {
-                if (displayLeased != null) throw stopForDisplayLoss("虚拟屏已被手动释放");
+                if (displayLeased != null || !requestedScreen.isEmpty()) throw stopForDisplayLoss("虚拟屏已被手动释放");
                 return Display.DEFAULT_DISPLAY;
             }
             DisplaySession session = getDisplaySessionLocked();
@@ -405,13 +421,14 @@ public class TaskRunnable implements Runnable {
                 session.syncGeometry(false);
                 return displayId;
             }
-            if (displayFallback || task == null || !task.isRunOnVirtualDisplay()) return displayId;
+            if (displayFallback || task == null || !virtualRequested) return displayId;
 
             try {
                 DisplaySessionPool.Leased leased = acquireDisplayLocked(resolveKeepAlivePolicy());
                 if (leased != null) {
                     attachDisplayLocked(leased);
                 } else {
+                    if (!requestedScreen.isEmpty()) throw stopForDisplayLoss("无法启动指定虚拟屏，请检查特权通道及配置");
                     displayFallback = true;
                     addLog("初次申请虚拟屏失败，已回退主屏");
                 }
@@ -489,8 +506,10 @@ public class TaskRunnable implements Runnable {
                     return null;
                 }
             }
-            DisplaySessionPool.Leased leased = DisplaySessionPool.getInstance().acquireControl(
-                    profile, resolveFlagsPreset(), policy, displayEpoch, false, task == null ? null : task.getTitle());
+            DisplaySessionPool pool = DisplaySessionPool.getInstance();
+            DisplaySessionPool.Leased leased = requestedScreen.isEmpty()
+                    ? pool.acquireControl(profile, resolveFlagsPreset(), policy, displayEpoch, false, task.getTitle())
+                    : pool.acquireNamed(requestedScreen, displayEpoch, task.getTitle(), false);
             if (leased != null) {
                 if (!isStopped() && !isFinished() && leased.session.isUsable()
                         && displayEpoch == DisplayBootstrap.epoch()) {
@@ -540,6 +559,7 @@ public class TaskRunnable implements Runnable {
             if (displayEpoch != DisplayBootstrap.epoch() || !displayLeased.session.isUsable()) {
                 throw stopForDisplayLoss("启动应用期间虚拟屏已失效");
             }
+            if (!requestedScreen.isEmpty()) throw stopForDisplayLoss("未能在指定屏幕打开应用");
             startOnMain.run();
             displayFallback = true;
             releaseDisplayLocked();
@@ -962,7 +982,8 @@ public class TaskRunnable implements Runnable {
         stopActivityKeepAlive();
         int mode;
         try {
-            mode = SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP.get();
+            var config = requestedScreen.isEmpty() ? null : top.bogey.touch_tool.service.display.ScreenConfig.find(requestedScreen);
+            mode = config != null && config.activityKeep >= 0 ? config.activityKeep : SettingSaver.TASK_DISPLAY_ACTIVITY_KEEP.get();
         } catch (Throwable e) {
             return;
         }

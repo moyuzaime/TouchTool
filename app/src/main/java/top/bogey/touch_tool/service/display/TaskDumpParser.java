@@ -156,6 +156,49 @@ public final class TaskDumpParser {
         return fallback;
     }
 
+    private static final Pattern HISTORY_APP = Pattern.compile(
+            "\\* Hist\\s+#\\d+: ActivityRecord\\{[^}]*? u(\\d+) ([\\w.]+)/[^}]*? t(\\d+)[ }]");
+    public record AppWindow(int display, int task, String pkg, boolean visible) {}
+
+    // 只列本用户的独立标准窗口。跳过嵌套、桌面和 dump 末尾重复的窗口树。
+    public static java.util.List<AppWindow> windows(String dump, int user, String host) {
+        java.util.List<AppWindow> windows = new java.util.ArrayList<>();
+        if (dump == null) return windows;
+        int display = -1;
+        String[] lines = dump.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String raw = lines[i];
+            String line = raw.trim();
+            if (line.contains("Display: mDisplayId=")) break;
+            if (line.startsWith("Display #")) {
+                Matcher header = DISPLAY_HEADER.matcher(line);
+                display = -1;
+                if (header.matches()) {
+                    try { display = Integer.parseInt(header.group(1)); }
+                    catch (NumberFormatException ignored) { }
+                }
+            }
+            if (display < 0 || raw.indexOf('*') != 2 || !line.startsWith("* Task{")
+                    || !line.contains(" U=" + user + " ") || !line.contains("type=standard ")
+                    || line.contains("rootTaskId=")) continue;
+            String pkg = taskPackage(line);
+            int id = taskIdOf(line);
+            // Task 的 A= 可能是自定义 affinity，优先采用同用户、同任务的顶部 Activity。
+            for (int j = i + 1; j < lines.length; j++) {
+                String detail = lines[j].trim();
+                if (detail.startsWith("* Task{") || detail.startsWith("Display")) break;
+                if (!detail.startsWith("* Hist")) continue;
+                Matcher actual = HISTORY_APP.matcher(detail);
+                if (actual.find() && actual.group(1).equals(String.valueOf(user))
+                        && actual.group(3).equals(String.valueOf(id))) pkg = actual.group(2);
+                break;
+            }
+            if (id > 0 && pkg != null && !pkg.equals(host) && !pkg.equals("ui.FloatViewActivity")
+                    && pkg.matches("[a-zA-Z0-9_.]+")) windows.add(new AppWindow(display, id, pkg, line.contains("visible=true")));
+        }
+        return windows;
+    }
+
     public record RecallTask(int displayId, int taskId) {}
 
     // 仅在允许接手的虚拟屏中找当前用户的独立任务。多个同包窗口或嵌套任务无法安全定位。

@@ -1,0 +1,6 @@
+<resources>
+    <string name="screen_manager">虚拟屏管理</string>
+    <string name="screen_run">选屏</string>
+    <string name="screen_run_desc">指定屏幕运行</string>
+    <item name="screenPreviewChoice" type="id" />
+</resources>

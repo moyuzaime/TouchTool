@@ -1250,7 +1250,84 @@ public class DisplayContractTest {
         assertEquals(Task.FLAG_DEBUG, task.getFlag());
     }
 
-    // 在临时蓝图上分别点整行和开关，重开菜单检查回显与总开关提示。
+    // 同名不同 id 不能互借，任务复制与代码保存应保留长期目标及旧的自动分配参数。
+    @Test
+    public void namedScreenRoutingAndCompatibility() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        ScreenConfig config = new ScreenConfig();
+        config.name = "测试屏";
+        config.profile = DisplayProfile.preset(0).toJson();
+        ScreenConfig.save(config);
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        Task saved = new Task();
+        saved.setDisplayMode(Task.DISPLAY_MODE_NAMED);
+        saved.setScreen(config.id, config.name);
+        saved.setDisplayProfile(DisplayProfile.preset(1).toJson());
+        saved.setDisplayKeepAlive(2, 17);
+        try {
+            String code = TaskCode.dump(saved);
+            saved.setScreen("", "");
+            TaskCode.apply(saved, code);
+            assertEquals(config.id, saved.copy().resolvedScreenId());
+            assertEquals(config.name, saved.getScreenName());
+            assertEquals(17, saved.getDisplayKeepAliveMinutes());
+            assertEquals(DisplayProfile.preset(1).toJson(), saved.getDisplayProfile());
+            // APK 更新后 Shizuku 可能短暂返回旧 Binder，等待特权服务实际响应。
+            DisplaySessionPool.Leased lease = null;
+            long readyBy = SystemClock.elapsedRealtime() + 5000;
+            do {
+                lease = pool.acquireNamed(config.id, DisplayBootstrap.epoch(), "控制者", false);
+                if (lease == null) SystemClock.sleep(200);
+            } while (lease == null && SystemClock.elapsedRealtime() < readyBy);
+            assertNotNull(lease);
+            int display = lease.getDisplayId();
+            assertTrue(display > 0);
+            assertEquals(1280, lease.session.getWidth());
+            try {
+                var rejected = new TaskRunnable(saved, new ManualStartAction());
+                rejected.run();
+                assertTrue(rejected.isStopped());
+                assertEquals(DisplayFailureReason.DISPLAY_BUSY, rejected.getDisplayFailure());
+                assertEquals(lease, pool.namedTarget(config.id).controller());
+            } finally {
+                pool.release(lease);
+            }
+            var routed = new java.util.concurrent.atomic.AtomicInteger(-1);
+            Task task = new Task() {
+                @Override public void execute(TaskRunnable run, StartAction start, BooleanResultCallback callback) {
+                    routed.set(run.requireDisplay());
+                }
+            };
+            task.setDisplayMode(Task.DISPLAY_MODE_NAMED);
+            task.setScreen(config.id, config.name);
+            task.setDisplayPreviewEnabled(false);
+            new TaskRunnable(task, new ManualStartAction()).run();
+            assertEquals(display, routed.get());
+            long deadline = SystemClock.uptimeMillis() + 3000;
+            while (pool.namedTarget(config.id).controlled() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50);
+            pool.closeNamed(config.id, pool.namedTarget(config.id));
+            task.setScreen("missing", config.name);
+            routed.set(-1);
+            var missing = new TaskRunnable(task, new ManualStartAction());
+            missing.run();
+            assertTrue(missing.isStopped());
+            assertEquals(-1, routed.get());
+            var json = new JSONObject(code);
+            json.remove("screenId");
+            json.remove("screenName");
+            json.put("displayMode", Task.DISPLAY_MODE_VIRTUAL);
+            TaskCode.apply(saved, json.toString());
+            assertTrue(saved.resolvedScreenId().isEmpty());
+            assertTrue(saved.isRunOnVirtualDisplay());
+        } finally {
+            var target = pool.namedTarget(config.id);
+            if (target != null && !target.controlled()) pool.closeNamed(config.id, target);
+            ScreenConfig.delete(config.id);
+        }
+    }
+
+    // 从蓝图进入统一的屏幕选择器，检查总开关提示与保存后回显。
+
     @Test
     public void previewMenuKeepsLocalChoice() throws Exception {
         Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 29);
@@ -1286,7 +1363,7 @@ public class DisplayContractTest {
                 do {
                     instrumentation.runOnMainSync(() -> {
                         for (View window : WindowInspector.getGlobalWindowViews()) {
-                            View found = window.findViewById(R.id.rowTaskDisplayPreview);
+                            View found = window.findViewById(R.id.rowTaskDisplayMode);
                             if (found != null && found.isShown()) row.set(found);
                         }
                     });
@@ -1294,19 +1371,28 @@ public class DisplayContractTest {
                     SystemClock.sleep(40);
                 } while (SystemClock.uptimeMillis() < deadline);
                 assertNotNull(row.get());
+                instrumentation.runOnMainSync(() -> row.get().performClick());
+                instrumentation.waitForIdleSync();
+                AtomicReference<View> save = new AtomicReference<>();
                 instrumentation.runOnMainSync(() -> {
-                    assertEquals(!global, row.get().findViewById(R.id.displayPreviewHint).isShown());
-                    CompoundButton button = row.get().findViewById(R.id.displayPreviewSwitch);
-                    assertEquals(!global, button.isChecked());
-                    if (global) button.performClick();
-                    else row.get().performClick();
-                    assertEquals(global, task.isDisplayPreviewEnabled());
-                    assertEquals(global, SettingSaver.TASK_DISPLAY_PREVIEW.get());
+                    for (View window : WindowInspector.getGlobalWindowViews()) {
+                        CompoundButton button = window.findViewById(R.id.screenPreviewChoice);
+                        if (button == null || !button.isShown()) continue;
+                        button.requestRectangleOnScreen(new Rect(0, 0, button.getWidth(), button.getHeight()), true);
+                        assertEquals(!global, button.getText().toString().contains("总开关已关"));
+                        assertEquals(!global, button.isChecked());
+                        button.performClick();
+                        assertEquals(!global, task.isDisplayPreviewEnabled());
+                        save.set(window.findViewById(android.R.id.button1));
+                    }
                 });
+                assertNotNull(save.get());
                 if (InstrumentationRegistry.getArguments().containsKey("capturePreviewMenu")) {
                     savePreviewScreenshot(app, automation, global ? "preview-menu.png" : "preview-menu-off.png");
                 }
-                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                instrumentation.runOnMainSync(() -> save.get().performClick());
+                assertEquals(global, task.isDisplayPreviewEnabled());
+                assertEquals(global, SettingSaver.TASK_DISPLAY_PREVIEW.get());
                 instrumentation.waitForIdleSync();
             }
         } finally {
