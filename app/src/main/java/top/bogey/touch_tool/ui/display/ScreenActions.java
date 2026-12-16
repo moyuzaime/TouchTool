@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.display;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.LinearLayout;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.task.TaskSummary;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -59,7 +61,7 @@ final class ScreenActions {
         for (var app : windows) {
             var card = ui.card(box, false);
             ui.option(card, label(app.pkg()) + (app.visible() ? "　前台" : "　后台") + "　›",
-                    () -> appMenu(app, target));
+                    () -> appMenu(card, app, target));
             ui.text(card, app.pkg() + " · #" + app.task(), 12, ui.muted);
         }
         var row = ui.row(box);
@@ -68,16 +70,25 @@ final class ScreenActions {
         ui.button(row, "移入应用", false, () -> incoming(target)).setEnabled(!target.controlled());
     }
 
-    private void appMenu(AppWindow app, Target source) {
-        new MaterialAlertDialogBuilder(page).setTitle(label(app.pkg()))
-                .setItems(new String[]{"切到前台", "移回主屏", "移动到其他屏幕", "查看应用信息"}, (dialog, index) -> {
-                    if (index == 3) {
-                        page.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg())));
-                    } else if (source.controlled()) ui.toast("请先结束控制");
-                    else if (index == 0) open(source, app.pkg());
-                    else if (index == 1) move(app, source, null);
-                    else chooseDestination(app, source);
-                }).show();
+    // 以应用卡片为锚点，查看信息不要求屏幕空闲。
+    private void appMenu(View anchor, AppWindow app, Target source) {
+        ScreenMenu menu = new ScreenMenu(ui);
+        menu.item(R.drawable.icon_app, R.string.screen_app_front,
+                () -> whenIdle(source, () -> open(source, app.pkg())));
+        menu.item(R.drawable.icon_mobile, R.string.screen_app_home,
+                () -> whenIdle(source, () -> move(app, source, null)));
+        menu.item(R.drawable.icon_swap_horiz, R.string.screen_app_move,
+                () -> whenIdle(source, () -> chooseDestination(app, source)));
+        menu.divider();
+        menu.item(R.drawable.icon_info, R.string.screen_app_info, () -> page.startActivity(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg()))));
+        menu.show(anchor);
+    }
+
+    // 保留控制期间禁止切换应用的提示。
+    private void whenIdle(Target source, Runnable action) {
+        if (source.controlled()) ui.toast("请先结束控制");
+        else action.run();
     }
 
     // 已有其他窗口时先征求用户选择，不能直接重启或挤走另一个任务。

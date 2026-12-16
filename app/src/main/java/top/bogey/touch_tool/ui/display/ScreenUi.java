@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.display;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -45,6 +46,13 @@ final class ScreenUi {
 
     int color(int attr) { return DisplayUtil.getAttrColor(context, attr); }
     int dp(int n) { return (int) DisplayUtil.dp2px(context, n); }
+
+    // 顶栏使用当前主题的图标色，独立着色以免影响其他位置的同一资源。
+    Drawable toolbarIcon(@androidx.annotation.DrawableRes int icon) {
+        Drawable drawable = context.getDrawable(icon).mutate();
+        drawable.setTint(color(androidx.appcompat.R.attr.colorControlNormal));
+        return drawable;
+    }
 
     LinearLayout column(int padding) {
         LinearLayout box = new LinearLayout(context);

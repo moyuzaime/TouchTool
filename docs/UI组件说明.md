@@ -757,11 +757,26 @@
 2. 点右下角「添加屏幕」。编辑页填写名称，选择显示参数、启动应用、生命周期和兼容模式。顶栏保存配置，滚到底部可保存并启动。复制配置会分配独立标识。更改已启动屏幕的分辨率、方向或兼容模式需重启生效。
 3. 点卡片进入详情，点卡片右上角菜单可重命名、复制、关闭或删除。屏幕关闭后配置仍在。删除前先解除任务和全局绑定。自动分配与托管产生的临时屏只提供状态和预览。
 
+[<img src="ui/images/screen-menu-dark.png" alt="管理页更多菜单" width="318">](ui/images/screen-menu-dark.png) [<img src="ui/images/screen-detail-menu.png" alt="已启动屏幕的详情菜单" width="318">](ui/images/screen-detail-menu.png)
+
+- 管理页顶栏的「更多」按显示选项、诊断工具和释放操作分组。隐藏临时屏或缩略图只影响列表显示。释放全部虚拟屏需要确认。
+- 屏幕卡片与详情页的「更多」只操作当前屏幕。顶部可编辑、重命名和复制，运行时增加重启和关闭，删除在末尾。
+
+[<img src="ui/images/screen-editor-dark.png" alt="编辑屏幕的关闭与保存按钮" width="318">](ui/images/screen-editor-dark.png) [<img src="ui/images/screen-settings-dark.png" alt="全局设置的返回按钮和默认运行屏幕" width="318">](ui/images/screen-settings-dark.png)
+
+编辑页点左上角关闭可放弃修改，点右上角保存配置。全局设置页可修改默认运行屏幕，点左上角箭头返回管理页。
+
 [<img src="ui/images/screen-land.png" alt="横屏左选屏右看详情" width="690">](ui/images/screen-land.png)
 
 宽屏左侧选屏，右侧显示画面和「应用 / 任务 / 配置」。点顶栏加号添加屏幕。预览区只读，点「手动操作」可在悬浮窗点击和滑动。任务与手动窗口不能同时控制同一屏幕。
 
+[<img src="ui/images/screen-menu-land.png" alt="横屏卡片菜单向上展开" width="600">](ui/images/screen-menu-land.png)
+
+横屏时点左侧卡片或右侧详情标题旁的「更多」操作单个屏幕。菜单下方空间不足时向上展开，可在菜单内滑动查看末项。
+
 [<img src="ui/images/screen-app.png" alt="应用窗口列表" width="300">](ui/images/screen-app.png) [<img src="ui/images/screen-move.png" alt="选择应用移动目标" width="300">](ui/images/screen-move.png)
+
+[<img src="ui/images/screen-app-menu.png" alt="应用行的移屏与应用信息菜单" width="318">](ui/images/screen-app-menu.png)
 
 - 「打开应用」从安装列表中选择应用。「移入应用」按来源屏和窗口编号选择已有窗口。主屏卡片提供「移入应用」和「移出应用」。
 - 点应用行可切到前台、移回主屏、移动到其他屏幕或查看应用信息。目标未启动时会先启动，目标已有应用时会提示切换前台。移回主屏可选立即打开或留在后台。

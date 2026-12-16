@@ -47,7 +47,7 @@ final class ScreenEditor {
         LinearLayout root = ui.column(0);
         MaterialToolbar bar = new MaterialToolbar(context);
         bar.setTitle(creating ? "添加虚拟屏" : "编辑虚拟屏");
-        bar.setNavigationIcon(R.drawable.icon_close);
+        bar.setNavigationIcon(ui.toolbarIcon(R.drawable.icon_close));
         bar.setNavigationContentDescription("取消");
         root.addView(bar, -1, -2);
         LinearLayout body = ui.column(18);

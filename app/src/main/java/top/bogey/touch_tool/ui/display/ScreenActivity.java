@@ -15,7 +15,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.appcompat.widget.PopupMenu;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -93,7 +92,7 @@ public final class ScreenActivity extends BaseActivity {
             return insets;
         });
         bar = new MaterialToolbar(this);
-        bar.setNavigationIcon(R.drawable.icon_arrow_back);
+        bar.setNavigationIcon(R.drawable.menu_arrow_back);
         bar.setNavigationContentDescription("返回");
         bar.setNavigationOnClickListener(v -> back());
         root.addView(bar, -1, -2);
@@ -274,25 +273,20 @@ public final class ScreenActivity extends BaseActivity {
         selected = screen == null ? null : screen.id;
         bar.setTitle(wide || screen == null ? "虚拟屏管理" : screen.name);
         bar.getMenu().clear();
-        bar.getMenu().add("全局设置").setIcon(R.drawable.icon_settings).setOnMenuItemClickListener(item -> {
+        bar.getMenu().add("全局设置").setIcon(ui.toolbarIcon(R.drawable.icon_settings)).setOnMenuItemClickListener(item -> {
             startActivity(new Intent(this, DisplaySettingActivity.class));
             return true;
         }).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        if (wide) bar.getMenu().add("添加屏幕").setIcon(R.drawable.icon_add)
+        if (wide) bar.getMenu().add("添加屏幕").setIcon(ui.toolbarIcon(R.drawable.icon_add))
                 .setOnMenuItemClickListener(item -> { edit(null); return true; })
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        if (screen == null || wide) {
-            menu("刷新状态", this::reloadTasks);
-            menu(SettingSaver.DISPLAY_SHOW_TEMP.get() ? "隐藏临时虚拟屏" : "显示临时虚拟屏", () -> {
-                SettingSaver.DISPLAY_SHOW_TEMP.set(!SettingSaver.DISPLAY_SHOW_TEMP.get()); render();
-            });
-            menu(SettingSaver.DISPLAY_SHOW_THUMB.get() ? "隐藏画面缩略图" : "显示画面缩略图", () -> {
-                SettingSaver.DISPLAY_SHOW_THUMB.set(!SettingSaver.DISPLAY_SHOW_THUMB.get()); render();
-            });
-            menu("兼容性自检", () -> CompatibilityCheckDialog.show(this));
-            menu("导出诊断日志", () -> DisplayDiagnosticsExporter.exportAndShare(this));
-            menu("释放全部虚拟屏", this::releaseAll);
-        } else screenMenu(bar.getMenu(), screen);
+        ScreenConfig current = screen;
+        bar.getMenu().add(R.string.more).setIcon(R.drawable.icon_more_vert)
+                .setOnMenuItemClickListener(item -> {
+                    if (current == null || wide) managerMenu();
+                    else screenMenu(bar, current);
+                    return true;
+                }).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         LinearLayout panes = new LinearLayout(this);
         content.addView(panes, -1, -1);
         if (screen == null || wide) {
@@ -326,8 +320,27 @@ public final class ScreenActivity extends BaseActivity {
         }
     }
 
-    private void menu(String label, Runnable run) {
-        bar.getMenu().add(label).setOnMenuItemClickListener(item -> { run.run(); return true; });
+    // 每次展开时读取当前显示偏好，诊断和释放操作单独分组。
+    private void managerMenu() {
+        ScreenMenu menu = new ScreenMenu(ui);
+        menu.item(R.drawable.icon_refresh, R.string.display_refresh_status, this::reloadTasks);
+        boolean temp = SettingSaver.DISPLAY_SHOW_TEMP.get();
+        menu.item(R.drawable.icon_hourglass_bottom, temp ? R.string.screen_hide_temporary : R.string.screen_show_temporary, () -> {
+            SettingSaver.DISPLAY_SHOW_TEMP.set(!temp);
+            render();
+        });
+        boolean thumb = SettingSaver.DISPLAY_SHOW_THUMB.get();
+        menu.item(thumb ? R.drawable.icon_visibility_off : R.drawable.icon_visibility,
+                thumb ? R.string.screen_hide_thumbnail : R.string.screen_show_thumbnail, () -> {
+            SettingSaver.DISPLAY_SHOW_THUMB.set(!thumb);
+            render();
+        });
+        menu.divider();
+        menu.item(R.drawable.icon_check_circle, R.string.compatibility_check, () -> CompatibilityCheckDialog.show(this));
+        menu.item(R.drawable.icon_share, R.string.display_export_log, () -> DisplayDiagnosticsExporter.exportAndShare(this));
+        menu.divider();
+        menu.item(R.drawable.icon_stop, R.string.screen_release_all, this::releaseAll);
+        menu.show(bar);
     }
 
     private void overview(LinearLayout box, List<ScreenConfig> configs) {
@@ -414,11 +427,7 @@ public final class ScreenActivity extends BaseActivity {
         more.setColorFilter(ui.muted);
         more.setContentDescription(config.name + " 更多");
         row.addView(more, ui.dp(44), ui.dp(48));
-        more.setOnClickListener(v -> {
-            PopupMenu popup = new PopupMenu(this, more);
-            screenMenu(popup.getMenu(), config);
-            popup.show();
-        });
+        more.setOnClickListener(v -> screenMenu(v, config));
     }
 
     private void select(ScreenConfig config, int index) {
@@ -500,22 +509,26 @@ public final class ScreenActivity extends BaseActivity {
         timer.setText("等待关闭 · " + (minutes == 0 ? "即将检查" : "约 " + minutes + " 分钟") + "　取消倒计时");
     }
 
-    private void screenMenu(android.view.Menu menu, ScreenConfig config) {
-        menu.add("编辑屏幕").setOnMenuItemClickListener(i -> { edit(config); return true; });
-        menu.add("重命名").setOnMenuItemClickListener(i -> { edit(config); return true; });
-        menu.add("复制配置").setOnMenuItemClickListener(i -> {
+    // 卡片与详情页使用相同的操作，运行中的屏幕才显示重启和关闭。
+    private void screenMenu(View anchor, ScreenConfig config) {
+        ScreenMenu menu = new ScreenMenu(ui);
+        menu.item(R.drawable.icon_edit, R.string.screen_edit, () -> edit(config));
+        menu.item(R.drawable.icon_text_fields, R.string.screen_rename, () -> edit(config));
+        menu.item(R.drawable.icon_content_copy, R.string.screen_copy, () -> {
             var copy = ScreenConfig.find(config.id);
-            if (copy == null) return true;
+            if (copy == null) return;
             copy.id = UUID.randomUUID().toString();
             copy.name += " 副本";
             edit(copy);
-            return true;
         });
         if (pool.namedTarget(config.id) != null) {
-            menu.add("重启屏幕").setOnMenuItemClickListener(i -> { close(config, () -> start(config, t -> render())); return true; });
-            menu.add("关闭屏幕").setOnMenuItemClickListener(i -> { close(config, null); return true; });
+            menu.divider();
+            menu.item(R.drawable.icon_refresh, R.string.screen_restart, () -> close(config, () -> start(config, t -> render())));
+            menu.item(R.drawable.icon_stop, R.string.screen_close, () -> close(config, null));
         }
-        menu.add("删除屏幕").setOnMenuItemClickListener(i -> { delete(config); return true; });
+        menu.divider();
+        menu.item(R.drawable.icon_delete, R.string.screen_delete, () -> delete(config));
+        menu.show(anchor);
     }
 
     private void edit(ScreenConfig config) {
