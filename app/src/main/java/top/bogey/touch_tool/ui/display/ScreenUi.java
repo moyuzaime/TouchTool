@@ -1,15 +1,16 @@
 package top.bogey.touch_tool.ui.display;
 
 import android.content.Context;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.material.R.style;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -19,6 +20,8 @@ import com.google.android.material.textview.MaterialTextView;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 
+import top.bogey.touch_tool.databinding.WidgetSettingNormalBinding;
+import top.bogey.touch_tool.databinding.WidgetSettingSwitchBinding;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.display.DisplayProfile;
 import top.bogey.touch_tool.ui.setting.widget.SettingInputDialog;
@@ -29,7 +32,7 @@ final class ScreenUi {
     final Context context;
     final int primary;
     final int muted;
-    final int surface;
+    final int onSurface;
     final int accent;
     final int onAccent;
     final int error;
@@ -38,7 +41,7 @@ final class ScreenUi {
         this.context = context;
         primary = color(androidx.appcompat.R.attr.colorPrimary);
         muted = color(com.google.android.material.R.attr.colorOnSurfaceVariant);
-        surface = color(com.google.android.material.R.attr.colorSurfaceContainer);
+        onSurface = color(com.google.android.material.R.attr.colorOnSurface);
         accent = color(com.google.android.material.R.attr.colorSecondaryContainer);
         onAccent = color(com.google.android.material.R.attr.colorOnSecondaryContainer);
         error = color(androidx.appcompat.R.attr.colorError);
@@ -76,27 +79,43 @@ final class ScreenUi {
     }
 
     LinearLayout card(LinearLayout root, boolean emphasized) {
-        MaterialCardView card = new MaterialCardView(context);
-        card.setRadius(dp(22));
-        card.setCardElevation(0);
-        card.setStrokeWidth(0);
-        card.setCardBackgroundColor(emphasized ? accent : surface);
+        MaterialCardView card = new MaterialCardView(context, null,
+                com.google.android.material.R.attr.materialCardViewFilledStyle);
+        if (emphasized) card.setCardBackgroundColor(accent);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = dp(10);
+        params.bottomMargin = dp(8);
         root.addView(card, params);
-        LinearLayout box = column(14);
-        box.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout box = column(16);
+        box.setPadding(dp(16), dp(8), dp(16), dp(8));
         card.addView(box, -1, -2);
         return box;
     }
 
-    TextView text(LinearLayout root, String title, int size, int tint) {
+    // 整张卡片承接主题涟漪，卡内操作按钮仍独立响应。
+    void onCardClick(LinearLayout box, Runnable click) {
+        MaterialCardView card = (MaterialCardView) box.getParent();
+        card.setFocusable(true);
+        card.setOnClickListener(v -> click.run());
+    }
+
+    void title(LinearLayout root, String title, int tint) {
+        text(root, title, style.TextAppearance_Material3_TitleMedium_Emphasized, tint);
+    }
+
+    void body(LinearLayout root, String title, int tint) {
+        text(root, title, style.TextAppearance_Material3_BodyMedium, tint);
+    }
+
+    void caption(LinearLayout root, String title, int tint) {
+        text(root, title, style.TextAppearance_Material3_BodySmall, tint);
+    }
+
+    private TextView text(LinearLayout root, String title, int appearance, int tint) {
         TextView label = new MaterialTextView(context);
         label.setText(title);
-        label.setTextSize(size);
+        label.setTextAppearance(appearance);
         label.setTextColor(tint);
         label.setPadding(0, dp(3), 0, dp(3));
-        if (size >= 16) label.setTypeface(Typeface.DEFAULT_BOLD);
         if (root.getOrientation() == LinearLayout.HORIZONTAL) weight(root, label);
         else root.addView(label, -1, -2);
         return label;
@@ -107,7 +126,9 @@ final class ScreenUi {
     }
 
     void section(LinearLayout root, String title) {
-        text(root, title, 14, primary).setPadding(dp(6), dp(12), 0, dp(8));
+        TextView heading = text(root, title, style.TextAppearance_Material3_TitleSmall_Emphasized, primary);
+        heading.setPadding(dp(16), dp(12), 0, dp(8));
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
     }
 
     MaterialButton button(LinearLayout root, String label, boolean filled, Runnable click) {
@@ -116,11 +137,11 @@ final class ScreenUi {
                 : com.google.android.material.R.attr.materialButtonOutlinedStyle);
         view.setText(label);
         view.setAllCaps(false);
-        view.setTextSize(14);
+        view.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
         view.setMinimumWidth(0);
         view.setMinWidth(0);
         view.setMinHeight(dp(48));
-        view.setPadding(dp(6), dp(6), dp(6), dp(6));
+        view.setPaddingRelative(dp(8), view.getPaddingTop(), dp(8), view.getPaddingBottom());
         view.setOnClickListener(v -> click.run());
         if (root.getOrientation() == LinearLayout.HORIZONTAL) {
             var params = new LinearLayout.LayoutParams(0, -2, 1);
@@ -130,22 +151,44 @@ final class ScreenUi {
         return view;
     }
 
-    // 设置行和长文本按钮整行响应，避免窄屏截断。
-    TextView option(LinearLayout box, String label, Runnable action) {
-        TextView text = text(box, label, 15, primary);
-        text.setGravity(Gravity.CENTER_VERTICAL);
-        text.setMinHeight(dp(48));
-        text.setPadding(dp(6), dp(8), dp(6), dp(8));
-        android.util.TypedValue value = new android.util.TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
-        text.setBackgroundResource(value.resourceId);
-        text.setOnClickListener(v -> action.run());
-        return text;
+    // 编辑和只读详情复用设置页的图标、两行排版和分组圆角。
+    LinearLayout group(LinearLayout parent) {
+        LinearLayout rows = column(0);
+        parent.addView(rows, -1, -2);
+        return rows;
     }
 
+    void option(LinearLayout rows, int icon, String title, String value, View.OnClickListener action) {
+        var item = WidgetSettingNormalBinding.inflate(LayoutInflater.from(context), rows, true);
+        item.icon.setImageResource(icon);
+        item.title.setText(title);
+        item.description.setText(value);
+        item.description.setVisibility(value.isEmpty() ? View.GONE : View.VISIBLE);
+        if (action == null) {
+            item.arrow.setVisibility(View.GONE);
+            item.getRoot().setClickable(false);
+            item.getRoot().setFocusable(false);
+        } else {
+            item.getRoot().setOnClickListener(action);
+        }
+    }
+
+    void switchRow(LinearLayout rows, int icon, String title, boolean checked, Consumer<Boolean> update) {
+        var item = WidgetSettingSwitchBinding.inflate(LayoutInflater.from(context), rows, true);
+        item.icon.setImageResource(icon);
+        item.title.setText(title);
+        item.description.setVisibility(View.GONE);
+        item.switchButton.setChecked(checked);
+        item.switchButton.setContentDescription(title);
+        item.switchButton.setOnCheckedChangeListener((v, value) -> update.accept(value));
+        item.getRoot().setOnClickListener(v -> item.switchButton.toggle());
+    }
+
+    // 任务选屏弹窗保留有文字的独立开关，便于按控件 ID 读写状态。
     MaterialSwitch toggle(LinearLayout root, String text, boolean checked) {
         MaterialSwitch view = new MaterialSwitch(context);
         view.setText(text);
+        view.setTextAppearance(style.TextAppearance_Material3_BodyMedium);
         view.setChecked(checked);
         view.setMinHeight(dp(48));
         root.addView(view, -1, -2);

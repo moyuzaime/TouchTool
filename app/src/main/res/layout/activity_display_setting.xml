@@ -30,24 +30,14 @@
             android:padding="?attr/defaultPadding">
 
             <!-- 运行位置 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_run"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_run" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                 android:id="@+id/taskDisplayModeSelect"
@@ -117,24 +107,14 @@
                 android:layout_height="?attr/defaultPadding" />
 
             <!-- 智能接管 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_takeover"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_takeover" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                 android:id="@+id/displayAutoMoveBackSwitch"
@@ -200,24 +180,14 @@
                 android:layout_height="?attr/defaultPadding" />
 
             <!-- 特权通道 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_channel"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_channel" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                 android:id="@+id/displaySuperUserStatus"
@@ -227,7 +197,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_super_user_status_desc"
                 app:icon="@drawable/icon_person_check"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/display_super_user_status" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
@@ -249,7 +219,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_refresh_status_desc"
                 app:icon="@drawable/icon_undo"
-                app:rowCorner="middle"
+                app:rowCorner="bottom"
                 app:title="@string/display_refresh_status" />
 
             <Space
@@ -257,24 +227,14 @@
                 android:layout_height="?attr/defaultPadding" />
 
             <!-- 画面与建屏 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_screen"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_screen" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
                 android:id="@+id/displayPreviewSwitch"
@@ -284,7 +244,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/task_setting_display_preview_desc"
                 app:icon="@drawable/icon_mobile"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/task_setting_display_preview" />
 
             <!-- F3：预览点击穿透 -->
@@ -378,7 +338,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_release_all_desc"
                 app:icon="@drawable/icon_delete"
-                app:rowCorner="middle"
+                app:rowCorner="bottom"
                 app:title="@string/display_release_all" />
 
             <Space
@@ -386,24 +346,14 @@
                 android:layout_height="?attr/defaultPadding" />
 
             <!-- E1 挂机保活 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_keep_alive"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_keep_alive" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
                 android:id="@+id/displayActivityKeepSelect"
@@ -415,7 +365,7 @@
                 app:description="@string/display_activity_keep_desc"
                 app:icon="@drawable/icon_person_check"
                 app:options="@array/display_activity_keep"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/display_activity_keep" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
@@ -437,7 +387,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_battery_whitelist_desc"
                 app:icon="@drawable/icon_person_check"
-                app:rowCorner="middle"
+                app:rowCorner="bottom"
                 app:title="@string/display_battery_whitelist" />
 
             <Space
@@ -445,24 +395,14 @@
                 android:layout_height="?attr/defaultPadding" />
 
             <!-- 诊断 -->
-            <LinearLayout
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/Theme.TouchTool.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Space
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="wrap_content" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="?attr/defaultPadding"
-                    android:layout_weight="1"
-                    android:text="@string/display_group_diagnose"
-                    style="@style/Theme.TouchTool.SectionHeader" />
-            </LinearLayout>
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginVertical="?attr/defaultPadding"
+                android:accessibilityHeading="true"
+                android:text="@string/display_group_diagnose" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                 android:id="@+id/displayCompatibilityCheck"
@@ -472,7 +412,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/compatibility_check_desc"
                 app:icon="@drawable/icon_person_check"
-                app:rowCorner="middle"
+                app:rowCorner="top"
                 app:title="@string/compatibility_check" />
 
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
@@ -483,7 +423,7 @@
                 android:layout_marginTop="?attr/defaultOffset"
                 app:description="@string/display_export_log_desc"
                 app:icon="@drawable/icon_person_check"
-                app:rowCorner="middle"
+                app:rowCorner="bottom"
                 app:title="@string/display_export_log" />
 
         </LinearLayout>

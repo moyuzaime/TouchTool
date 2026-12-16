@@ -9,8 +9,6 @@ import android.os.Build;
 import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -20,6 +18,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.databinding.DialogPermissionCheckBinding;
+import top.bogey.touch_tool.databinding.WidgetSettingNormalBinding;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.SuperUser;
@@ -50,28 +51,29 @@ public class PermissionCheckDialog {
 
         List<PermissionCheckResult.Item> missing = result.getMissing();
         // 消息与条目一起放进自定义视图：Material 对话框同时 setMessage 与 setItems 时只渲染消息，列表项不出现
-        View content = LayoutInflater.from(activity).inflate(R.layout.dialog_permission_check, null);
-        ((TextView) content.findViewById(R.id.message)).setText(
-                activity.getString(R.string.permission_check_message, result.getItems().size(), missing.size()));
-        LinearLayout itemContainer = content.findViewById(R.id.items);
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
+        var builder = new MaterialAlertDialogBuilder(activity);
+        var inflater = LayoutInflater.from(builder.getContext());
+        var content = DialogPermissionCheckBinding.inflate(inflater);
+        content.message.setText(activity.getString(R.string.permission_check_message,
+                result.getItems().size(), missing.size()));
+        AlertDialog dialog = builder
                 .setTitle(R.string.permission_check_title)
-                .setView(content)
+                .setView(content.getRoot())
                 .setPositiveButton(R.string.close, null)
                 .create();
 
-        // 逐项铺进弹窗：点哪一项就跳哪一项的授权页，关掉弹窗继续用
+        // 与设置页共用整行点击、说明和右侧跳转箭头。
         for (PermissionCheckResult.Item item : missing) {
-            View row = LayoutInflater.from(activity).inflate(R.layout.item_permission_check, itemContainer, false);
-            ((TextView) row.findViewById(R.id.title)).setText(item.titleRes());
-            ((TextView) row.findViewById(R.id.description)).setText(item.descRes());
-            row.setOnClickListener(v -> {
+            var row = WidgetSettingNormalBinding.inflate(inflater, content.items, true);
+            row.icon.setVisibility(View.GONE);
+            row.title.setText(item.titleRes());
+            row.description.setText(item.descRes());
+            row.getRoot().setOnClickListener(v -> {
                 dialog.dismiss();
                 openSetting(activity, item.type());
             });
-            itemContainer.addView(row);
         }
+        SettingRowCorner.applyGroup(content.items);
         dialog.show();
     }
 

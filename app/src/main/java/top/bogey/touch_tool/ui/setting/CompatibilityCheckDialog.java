@@ -28,6 +28,7 @@ import top.bogey.touch_tool.databinding.DialogCompatibilityPanelBinding;
 import top.bogey.touch_tool.databinding.ItemCompatibilityCheckBinding;
 import top.bogey.touch_tool.databinding.ItemCompatibilityTotalBinding;
 import top.bogey.touch_tool.service.display.DisplayFlags;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
@@ -74,6 +75,7 @@ public final class CompatibilityCheckDialog {
                 String json = report.toJson();
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
+                    binding.progress.setVisibility(View.GONE);
                     bindOverview(binding, inflater, report, onPresetChanged);
                     toggle.setEnabled(true);
                     toggle.setOnClickListener(v -> {
@@ -96,6 +98,7 @@ public final class CompatibilityCheckDialog {
                 AppLog.e("兼容性自检", "生成报告失败", e);
                 activity.runOnUiThread(() -> {
                     if (dialog.isShowing() && !activity.isDestroyed() && !activity.isFinishing()) {
+                        binding.progress.setVisibility(View.GONE);
                         binding.status.setText(R.string.check_error);
                     }
                 });
@@ -130,6 +133,7 @@ public final class CompatibilityCheckDialog {
             background.setColor(ColorUtils.setAlphaComponent(tint, 28));
             row.badge.setBackground(background);
         }
+        SettingRowCorner.applyGroup(binding.items);
         binding.overview.setVisibility(View.VISIBLE);
     }
 

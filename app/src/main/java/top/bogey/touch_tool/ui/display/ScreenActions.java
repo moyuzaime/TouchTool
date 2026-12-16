@@ -13,6 +13,7 @@ import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.bean.save.task.TaskSummary;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -55,18 +56,19 @@ final class ScreenActions {
 
     void apps(LinearLayout box, Target target) {
         ui.section(box, "当前屏幕应用");
-        if (target.controlled()) ui.text(box, "屏幕正在使用，结束控制后可移动应用。", 14, ui.muted);
+        if (target.controlled()) ui.body(box, "屏幕正在使用，结束控制后可移动应用。", ui.muted);
         var windows = on(target);
-        if (windows.isEmpty()) ui.text(box, "没有可识别的应用窗口", 14, ui.muted);
+        if (windows.isEmpty()) ui.body(box, "没有可识别的应用窗口", ui.muted);
+        var rows = ui.group(box);
         for (var app : windows) {
-            var card = ui.card(box, false);
-            ui.option(card, label(app.pkg()) + (app.visible() ? "　前台" : "　后台") + "　›",
-                    () -> appMenu(card, app, target));
-            ui.text(card, app.pkg() + " · #" + app.task(), 12, ui.muted);
+            ui.option(rows, R.drawable.icon_apps, label(app.pkg()) + (app.visible() ? " · 前台" : " · 后台"),
+                    app.pkg() + " · #" + app.task(), anchor -> appMenu(anchor, app, target));
         }
+        SettingRowCorner.applyGroup(rows);
         var row = ui.row(box);
-        ui.button(row, "＋ 打开应用", true, () -> DisplaySettingActivity.pickApp(page, pkg -> open(target, pkg)))
-                .setEnabled(!target.controlled());
+        var open = ui.button(row, "打开应用", true, () -> DisplaySettingActivity.pickApp(page, pkg -> open(target, pkg)));
+        open.setIconResource(R.drawable.icon_add);
+        open.setEnabled(!target.controlled());
         ui.button(row, "移入应用", false, () -> incoming(target)).setEnabled(!target.controlled());
     }
 
@@ -212,18 +214,18 @@ final class ScreenActions {
     void tasks(LinearLayout box, ScreenConfig screen, Target target) {
         if (target != null && target.controlled()) {
             ui.section(box, "当前控制者");
-            ui.option(box, target.taskTitle() + "　·　停止", () -> stop(target));
+            ui.button(box, target.taskTitle() + " · 停止", false, () -> stop(target));
         }
         var tasks = page.bound(screen.id);
         ui.section(box, "关联任务  ·  " + tasks.size());
         for (TaskSummary task : tasks) {
             var card = ui.card(box, false);
-            ui.text(card, task.getTitle(), 16, ui.muted);
+            ui.title(card, task.getTitle(), ui.muted);
             var tools = ui.row(card);
             ui.button(tools, "运行", true, () -> page.load(task, t -> ScreenPicker.run(page, t)));
             ui.button(tools, "更改屏幕", false, () -> page.load(task, t -> ScreenPicker.show(page, t, false, page::reloadTasks)));
         }
-        ui.button(box, "＋ 关联任务", false, () -> selectTask(screen, true));
+        ui.button(box, "关联任务", false, () -> selectTask(screen, true)).setIconResource(R.drawable.icon_add);
         ui.button(box, "临时运行其他任务", false, () -> selectTask(screen, false));
     }
 

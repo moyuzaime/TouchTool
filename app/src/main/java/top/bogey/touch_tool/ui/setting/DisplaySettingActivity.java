@@ -85,11 +85,14 @@ public class DisplaySettingActivity extends BaseActivity {
         setContentView(binding.getRoot());
         binding.toolBar.setNavigationOnClickListener(v -> finish());
         displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
-        // 虚拟屏状态行只读，去掉通用设置项自带的点击反馈与箭头。
-        binding.displayPoolStatus.findViewById(R.id.arrow).setVisibility(View.GONE);
-        View statusRow = binding.displayPoolStatus.getChildAt(0);
-        statusRow.setClickable(false);
-        statusRow.setFocusable(false);
+        // 只读状态行不显示导航箭头，也不拦截点击。
+        for (var status : java.util.List.of(binding.displayPoolStatus, binding.displayCapabilityStatus,
+                binding.displayBuildInfo, binding.displayActualFlags)) {
+            status.findViewById(R.id.arrow).setVisibility(View.GONE);
+            View row = status.getChildAt(0);
+            row.setClickable(false);
+            row.setFocusable(false);
+        }
 
         // 全局选择与蓝图共用屏幕列表，支持离线编辑。
         binding.taskDisplayModeSelect.setOnClickListener(v ->

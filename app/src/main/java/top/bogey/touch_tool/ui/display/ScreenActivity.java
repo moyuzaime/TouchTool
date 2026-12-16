@@ -32,6 +32,10 @@ import java.util.function.Supplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.databinding.ItemScreenTitleBinding;
+import top.bogey.touch_tool.databinding.ScreenDetailTabsBinding;
+import top.bogey.touch_tool.databinding.WidgetSettingSelectButtonHorizontalBinding;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -281,7 +285,7 @@ public final class ScreenActivity extends BaseActivity {
                 .setOnMenuItemClickListener(item -> { edit(null); return true; })
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         ScreenConfig current = screen;
-        bar.getMenu().add(R.string.more).setIcon(R.drawable.icon_more_vert)
+        bar.getMenu().add(R.string.more).setIcon(ui.toolbarIcon(R.drawable.icon_more_vert))
                 .setOnMenuItemClickListener(item -> {
                     if (current == null || wide) managerMenu();
                     else screenMenu(bar, current);
@@ -347,23 +351,22 @@ public final class ScreenActivity extends BaseActivity {
         LinearLayout header = ui.card(box, true);
         int mode = SettingSaver.PERMISSION_SUPER_USER.get();
         String channel = mode == 1 ? "Shizuku" : mode == 2 ? "Root" : "特权通道";
-        ui.text(header, channel + (connected ? " 已连接" : " 未连接") + "　" + targets.size() + " / " + pool.max() + " 运行中", 16, ui.onAccent);
-        if (!wide) ui.text(header, "默认运行 · " + ScreenPicker.globalName(), 14, ui.onAccent);
-        header.setOnClickListener(v -> ScreenPicker.global(this, this::render));
-        if (!connected) ui.text(header, "可编辑配置，启动前请在超级用户中连接通道", 13, ui.onAccent);
+        ui.title(header, channel + (connected ? " 已连接" : " 未连接") + "　" + targets.size() + " / " + pool.max() + " 运行中", ui.onAccent);
+        if (!wide) ui.body(header, "默认运行 · " + ScreenPicker.globalName(), ui.onAccent);
+        ui.onCardClick(header, () -> ScreenPicker.global(this, this::render));
+        if (!connected) ui.caption(header, "可编辑配置，启动前请在超级用户中连接通道", ui.onAccent);
         LinearLayout mainCard = wide ? box : ui.card(box, false);
         int[] size = DisplaySession.mainMetrics();
-        if (!wide) ui.text(mainCard, "主屏  ·  " + size[0] + " × " + size[1], 16, ui.muted);
+        if (!wide) ui.title(mainCard, "主屏  ·  " + size[0] + " × " + size[1], ui.onSurface);
         var buttons = ui.row(mainCard);
         ui.button(buttons, wide ? "移回主屏" : "移入应用", false, () -> actions.incoming(null));
         ui.button(buttons, wide ? "从主屏移出" : "移出应用", false, () -> actions.outgoing(null));
         ui.section(box, "我的虚拟屏  ·  " + configs.size());
-        if (configs.isEmpty()) ui.text(box, "添加一块屏幕，即可独立打开应用或关联任务。", 14, ui.muted);
+        if (configs.isEmpty()) ui.body(box, "添加一块屏幕，即可独立打开应用或关联任务。", ui.muted);
         for (var config : configs) {
             var target = pool.namedTarget(config.id);
             var card = ui.card(box, config.id.equals(selected));
-            card.setClickable(true);
-            card.setOnClickListener(v -> select(config, 0));
+            ui.onCardClick(card, () -> select(config, 0));
             title(card, config, target);
             if (wide) continue;
             if (target != null) {
@@ -371,16 +374,16 @@ public final class ScreenActivity extends BaseActivity {
                 if (SettingSaver.DISPLAY_SHOW_THUMB.get() && hasContent(target)) preview(row, target.session(), false);
                 var info = ui.column(6);
                 ui.weight(row, info);
-                ui.text(info, actions.top(target), 15, ui.primary);
-                if (target.controlled()) ui.text(info, owner(target), 13, ui.muted);
-                ui.text(info, metrics(target.session()), 13, ui.muted);
+                ui.body(info, actions.top(target), ui.primary);
+                if (target.controlled()) ui.caption(info, owner(target), ui.muted);
+                ui.caption(info, metrics(target.session()), ui.muted);
                 var shortcuts = ui.row(card);
                 ui.button(shortcuts, "预览", true, () -> DisplayPreviewFloatView.openTarget(this, target));
                 ui.button(shortcuts, "应用", false, () -> select(config, 0));
                 ui.button(shortcuts, "任务", false, () -> select(config, 1));
             } else {
                 var row = ui.row(card);
-                ui.text(row, config.resolve().label() + (loaded ? "\n关联 " + bound(config.id).size() + " 个任务" : ""), 13, ui.muted);
+                ui.caption(row, config.resolve().label() + (loaded ? "\n关联 " + bound(config.id).size() + " 个任务" : ""), ui.muted);
                 LinearLayout button = ui.column(0);
                 row.addView(button, ui.dp(82), -2);
                 ui.button(button, "启动", true, () -> start(config, t -> render())).setEnabled(busy == null);
@@ -391,9 +394,9 @@ public final class ScreenActivity extends BaseActivity {
             if (pool.namedId(target.session()) != null) continue;
             if (first) { ui.section(box, "临时虚拟屏"); first = false; }
             var card = ui.card(box, false);
-            ui.text(card, owner(target) + " · " + state(target), 16, ui.primary);
-            ui.text(card, metrics(target.session()) + " · " + (target.controlled()
-                    ? target.controller().policy.label() : "等待回收"), 13, ui.muted);
+            ui.title(card, owner(target) + " · " + state(target), ui.primary);
+            ui.caption(card, metrics(target.session()) + " · " + (target.controlled()
+                    ? target.controller().policy.label() : "等待回收"), ui.muted);
             ui.button(card, "预览", false, () -> DisplayPreviewFloatView.openTarget(this, target));
         }
     }
@@ -415,19 +418,34 @@ public final class ScreenActivity extends BaseActivity {
     }
 
     private void title(LinearLayout box, ScreenConfig config, Target target) {
-        var row = ui.row(box);
-        ui.text(row, config.name, 17, ui.color(com.google.android.material.R.attr.colorOnSurface));
-        TextView status = new TextView(this);
-        status.setText(config.id.equals(busy) ? "处理中…" : target == null && failedScreens.contains(config.id)
-                ? "异常 · 可重试" : state(target));
-        status.setTextColor(target == null ? ui.muted : ui.primary);
-        row.addView(status);
-        var more = new androidx.appcompat.widget.AppCompatImageButton(this, null, androidx.appcompat.R.attr.actionButtonStyle);
-        more.setImageResource(R.drawable.icon_more_vert);
-        more.setColorFilter(ui.muted);
-        more.setContentDescription(config.name + " 更多");
-        row.addView(more, ui.dp(44), ui.dp(48));
-        more.setOnClickListener(v -> screenMenu(v, config));
+        var row = ItemScreenTitleBinding.inflate(getLayoutInflater(), box, true);
+        row.title.setText(config.name);
+        boolean failed = target == null && failedScreens.contains(config.id) && !config.id.equals(busy);
+        row.status.setText(config.id.equals(busy) ? "处理中…" : failed ? "异常 · 可重试" : state(target));
+        if (failed || target != null) {
+            row.badge.setCardBackgroundColor(ui.color(failed ? com.google.android.material.R.attr.colorErrorContainer
+                    : com.google.android.material.R.attr.colorPrimaryContainer));
+            row.status.setTextColor(ui.color(failed ? com.google.android.material.R.attr.colorOnErrorContainer
+                    : com.google.android.material.R.attr.colorOnPrimaryContainer));
+        }
+        row.more.setContentDescription(config.name + " 更多");
+        row.more.setOnClickListener(v -> screenMenu(v, config));
+    }
+
+    // 先恢复选中项再监听，避免重建详情时触发第二次选屏。
+    private void addTabs(LinearLayout box, ScreenConfig config) {
+        var tabs = ScreenDetailTabsBinding.inflate(getLayoutInflater(), box, true).getRoot();
+        for (String name : new String[]{"应用", "任务", "配置"}) {
+            var button = WidgetSettingSelectButtonHorizontalBinding.inflate(getLayoutInflater(), tabs, true).getRoot();
+            button.setId(View.generateViewId());
+            button.setText(name);
+            // 详情页没有设置卡片衬底，用表面容器色区分未选项。
+            button.setBackgroundTintList(getColorStateList(R.color.screen_detail_tab));
+        }
+        tabs.check(tabs.getChildAt(tab).getId());
+        tabs.addOnButtonCheckedListener((group, id, checked) -> {
+            if (checked) select(config, group.indexOfChild(group.findViewById(id)));
+        });
     }
 
     private void select(ScreenConfig config, int index) {
@@ -444,7 +462,7 @@ public final class ScreenActivity extends BaseActivity {
 
     private void preview(LinearLayout box, DisplaySession session, boolean large) {
         ImageView image = new ImageView(this);
-        image.setBackgroundColor(0xff191a1d);
+        image.setBackgroundColor(ui.color(com.google.android.material.R.attr.colorSurfaceContainerLow));
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setContentDescription(large ? "实时画面，仅预览" : "屏幕缩略图");
         box.addView(image, large ? -1 : ui.dp(96), ui.dp(large ? (wide ? 142 : 208) : 72));
@@ -455,13 +473,13 @@ public final class ScreenActivity extends BaseActivity {
         Target target = pool.namedTarget(config.id);
         if (wide) title(box, config, target);
         if (target == null) {
-            ui.text(box, config.resolve().label() + " · " + config.lifeLabel(), 15, ui.muted);
+            ui.body(box, config.resolve().label() + " · " + config.lifeLabel(), ui.muted);
             ui.button(box, config.id.equals(busy) ? "正在启动…" : "启动屏幕", true,
                     () -> start(config, t -> render())).setEnabled(busy == null);
         } else {
             if (hasContent(target)) preview(box, target.session(), true);
-            else ui.text(ui.card(box, false), "等待应用画面", 15, ui.muted);
-            if (!wide) ui.text(box, state(target) + " · " + metrics(target.session()), 13, ui.muted);
+            else ui.body(ui.card(box, false), "等待应用画面", ui.muted);
+            if (!wide) ui.caption(box, state(target) + " · " + metrics(target.session()), ui.muted);
             var tools = ui.row(box);
             ui.button(tools, "悬浮预览", false, () -> DisplayPreviewFloatView.openTarget(this, target));
             ui.button(tools, DisplayWindowFloatView.controls(target) ? "结束控制" : "手动操作", true, () -> {
@@ -471,7 +489,7 @@ public final class ScreenActivity extends BaseActivity {
             });
             ui.button(tools, "关闭屏幕", false, () -> close(config, null));
             if (!target.controlled() && config.lifetime > 0) {
-                timer = ui.option(box, "", () -> async(() -> {
+                timer = ui.button(box, "", false, () -> async(() -> {
                     pool.cancelTimer(config.id);
                     return true;
                 }, done -> render()));
@@ -479,26 +497,23 @@ public final class ScreenActivity extends BaseActivity {
                 timerScreen = config.id;
             }
         }
-        var tabs = ui.row(box);
-        String[] names = {"应用", "任务", "配置"};
-        for (int i = 0; i < names.length; i++) {
-            int index = i;
-            ui.button(tabs, names[i], tab == i, () -> select(config, index));
-        }
+        addTabs(box, config);
         if (tab == 0) {
-            if (target == null) ui.text(box, "启动屏幕后可打开或移入应用。", 14, ui.muted);
+            if (target == null) ui.body(box, "启动屏幕后可打开或移入应用。", ui.muted);
             else actions.apps(box, target);
         } else if (tab == 1) actions.tasks(box, config, target);
         else {
-            var card = ui.card(box, false);
-            if (target != null) ui.text(card, metrics(target.session()), 15, ui.muted);
-            ui.text(card, "建屏参数　" + config.resolve().label(), 15, ui.muted);
-            ui.text(card, "关闭方式　" + config.lifeLabel(), 15, ui.muted);
-            ui.text(card, "任务自动启动　" + (config.autoStart ? "开启" : "关闭"), 15, ui.muted);
-            ui.text(card, "默认应用　" + (config.app.isEmpty() ? "无" : actions.label(config.app)), 15, ui.muted);
-            if (target != null) ui.text(card, "实际 flags　" + DisplayFlags.presetName(target.session().getFlagsPreset())
-                    + " · 0x" + Integer.toHexString(target.session().getActualFlags()), 14, ui.muted);
-            ui.button(card, "编辑配置", true, () -> edit(config));
+            var rows = ui.group(box);
+            if (target != null) ui.option(rows, R.drawable.icon_mobile, "当前屏幕", metrics(target.session()), null);
+            ui.option(rows, R.drawable.icon_settings, "建屏参数", config.resolve().label(), null);
+            ui.option(rows, R.drawable.icon_timer, "关闭方式", config.lifeLabel(), null);
+            ui.option(rows, R.drawable.icon_play_arrow, "任务自动启动", config.autoStart ? "开启" : "关闭", null);
+            ui.option(rows, R.drawable.icon_apps, "默认应用", config.app.isEmpty() ? "无" : actions.label(config.app), null);
+            if (target != null) ui.option(rows, R.drawable.icon_person_check, "实际 flags",
+                    DisplayFlags.presetName(target.session().getFlagsPreset())
+                            + " · 0x" + Integer.toHexString(target.session().getActualFlags()), null);
+            SettingRowCorner.applyGroup(rows);
+            ui.button(box, "编辑配置", true, () -> edit(config));
         }
     }
 

@@ -18,7 +18,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -906,7 +905,7 @@ public class SettingView extends Fragment {
         if (!isAdded()) return;
         MaterialTextView textView = new MaterialTextView(requireContext());
         textView.setText(ThreadUtil.debugSnapshot());
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        textView.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         textView.setTypeface(Typeface.MONOSPACE);
         int padding = (int) DisplayUtil.dp2px(requireContext(), 16);
         textView.setPadding(padding, padding, padding, padding);

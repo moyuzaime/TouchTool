@@ -13,7 +13,7 @@
         android:orientation="vertical"
         android:paddingVertical="8dp">
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -22,6 +22,13 @@
             android:text="@string/compatibility_check_running"
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:indeterminate="true" />
 
         <LinearLayout
             android:id="@+id/overview"
@@ -35,9 +42,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                style="?attr/materialCardViewFilledStyle">
 
                 <LinearLayout
                     android:id="@+id/totals"
@@ -56,7 +61,7 @@
                 android:minHeight="48dp"
                 android:orientation="horizontal">
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preset"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -66,7 +71,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/applyPreset"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/display_apply_suggested_short" />
@@ -76,20 +81,18 @@
                 android:id="@+id/items"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:showDividers="beginning|middle"
-                android:divider="@drawable/compatibility_divider" />
+                android:orientation="vertical" />
 
         </LinearLayout>
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/original"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
             android:textColor="?attr/colorOnSurface"
             android:textIsSelectable="true"
-            android:textSize="12sp"
+            android:textAppearance="?attr/textAppearanceBodySmall"
             android:visibility="gone" />
 
     </LinearLayout>

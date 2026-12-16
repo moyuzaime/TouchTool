@@ -13,6 +13,7 @@ import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
@@ -98,7 +99,7 @@ public final class ScreenPicker {
             add(group, config.name + "  ·  " + state + "\n" + config.resolve().label(), 3, config.id, options);
         }
         if (mode == 3 && ScreenConfig.find(id) == null)
-            ui.text(box, "指定屏幕已缺失，请重新选择 " + (task == null ? "" : task.getScreenName()), 14, ui.error);
+            ui.body(box, "指定屏幕已缺失，请重新选择 " + (task == null ? "" : task.getScreenName()), ui.error);
         var actions = ui.row(box);
         box.addView(options);
         update(options);
@@ -108,13 +109,13 @@ public final class ScreenPicker {
                 .setTitle(task == null ? "默认运行屏幕" : run ? "指定屏幕运行" : "运行屏幕")
                 .setView(ui.scroll(box)).setNegativeButton("取消", null)
                 .setPositiveButton(run ? "运行" : "保存", null).create();
-        ui.button(actions, "＋ 新建屏幕", false, () -> {
+        ui.button(actions, "新建屏幕", false, () -> {
             dialog.dismiss();
             ScreenEditor.show(ui.context, null, false, (screen, start) -> {
                 if (screen != null) { mode = 3; id = screen.id; }
                 show(refresh);
             });
-        });
+        }).setIconResource(R.drawable.icon_add);
         ui.button(actions, "管理屏幕", false, () -> {
             dialog.dismiss();
             ui.context.startActivity(new Intent(ui.context, ScreenActivity.class));
@@ -163,6 +164,7 @@ public final class ScreenPicker {
     private void add(RadioGroup group, String label, int value, String screen, LinearLayout options) {
         RadioButton radio = new MaterialRadioButton(ui.context);
         radio.setId(android.view.View.generateViewId());
+        radio.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
         radio.setText(label);
         radio.setMinHeight(ui.dp(52));
         group.addView(radio, -1, -2);
@@ -181,13 +183,13 @@ public final class ScreenPicker {
         String selected = mode == 0 ? SettingSaver.DISPLAY_DEFAULT_ID.get() : id;
         if (mode == 3 || (mode == 0 && !selected.isEmpty())) {
             ScreenConfig config = ScreenConfig.find(selected);
-            if (config != null) ui.option(box, config.resolve().label() + " · " + config.lifeLabel() + "  ›",
-                    () -> ui.context.startActivity(new Intent(ui.context, ScreenActivity.class).putExtra("screen", selected)));
+            if (config != null) ui.option(box, R.drawable.icon_mobile, config.name, config.resolve().label() + " · " + config.lifeLabel(),
+                    anchor -> ui.context.startActivity(new Intent(ui.context, ScreenActivity.class).putExtra("screen", selected)));
         } else if (mode == 2 || SettingSaver.TASK_DISPLAY_MODE.get() == 1) {
-            ui.option(box, "建屏参数　" + (profile.isEmpty() ? "跟随全局" : DisplayProfile.fromJson(profile).label()),
-                    () -> ui.profile(profile, json -> { profile = json; update(box); }));
-            ui.option(box, "屏生命周期　" + (life < 0 ? "跟随全局" : DisplayKeepAlivePolicy.of(life, minutes).label()),
-                    () -> ui.choose("屏生命周期", new String[]{"跟随全局", "任务结束销毁", "保留到空闲", "保留指定分钟"},
+            ui.option(box, R.drawable.icon_settings, "建屏参数", (profile.isEmpty() ? "跟随全局" : DisplayProfile.fromJson(profile).label()),
+                    anchor -> ui.profile(profile, json -> { profile = json; update(box); }));
+            ui.option(box, R.drawable.icon_timer, "屏生命周期", (life < 0 ? "跟随全局" : DisplayKeepAlivePolicy.of(life, minutes).label()),
+                    anchor -> ui.choose("屏生命周期", new String[]{"跟随全局", "任务结束销毁", "保留到空闲", "保留指定分钟"},
                             life + 1, index -> {
                                 if (index == 3) SettingInputDialog.showNumber(ui.context, R.string.display_keep_alive_minutes,
                                         minutes > 0 ? minutes : 5, 1, 120, value -> {
@@ -196,6 +198,7 @@ public final class ScreenPicker {
                                 else { life = index - 1; update(box); }
                             }));
         }
+        SettingRowCorner.applyGroup(box);
         var choice = ui.toggle(box, "自动显示预览" + (SettingSaver.TASK_DISPLAY_PREVIEW.get() ? "" : "（总开关已关）"), preview);
         choice.setId(R.id.screenPreviewChoice);
         choice.setOnCheckedChangeListener((v, value) -> preview = value);
