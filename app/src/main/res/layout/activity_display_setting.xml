@@ -101,7 +101,7 @@
                 app:rowCorner="middle"
                 app:title="@string/display_keep_alive_minutes" />
 
-            <!-- 当前单屏状态 -->
+            <!-- 各块虚拟屏状态 -->
             <top.bogey.touch_tool.ui.setting.widget.SettingWidgetNormal
                 android:id="@+id/displayPoolStatus"
                 android:layout_width="match_parent"

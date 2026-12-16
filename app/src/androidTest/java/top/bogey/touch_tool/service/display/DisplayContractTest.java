@@ -202,13 +202,23 @@ public class DisplayContractTest {
             }
             assertNotNull(manager.getDisplay(control.getDisplayId()));
             assertEquals(1, DisplayBootstrap.countTouchToolDisplays());
+            var second = pool.acquireControl(DisplayProfile.custom(640, 480, 200),
+                    DisplayFlags.PRESET_DEFAULT, policy, epoch, false);
+            var third = pool.acquireControl(DisplayProfile.custom(640, 480, 200),
+                    DisplayFlags.PRESET_DEFAULT, policy, epoch, false);
+            assertNotNull(second);
+            assertNotNull(third);
+            assertFalse(second.session == control.session || third.session == control.session || third.session == second.session);
+            assertNull(pool.currentSession());
             try {
                 pool.acquireControl(DisplayProfile.followMain(), DisplayFlags.PRESET_DEFAULT, policy, epoch, false);
-                fail("第二个控制租约应报告忙");
+                fail("达到上限后不能占用其他任务的屏");
             } catch (DisplaySessionPool.BusyException expected) {
-                assertEquals(1, pool.size());
+                assertEquals(pool.max(), pool.size());
             }
             DisplayBootstrap.releaseAll(DisplayCapability.displayService());
+            assertFalse(second.session.isUsable());
+            assertFalse(third.session.isUsable());
             assertNull(pool.acquireControl(DisplayProfile.followMain(), DisplayFlags.PRESET_DEFAULT, policy, epoch, true));
             assertFalse(control.session.isUsable());
             assertEquals(0, pool.size());
@@ -857,7 +867,7 @@ public class DisplayContractTest {
             }
             SystemClock.sleep(40);
         } while (SystemClock.uptimeMillis() < deadline);
-        assertEquals("副屏触摸接收页的颜色", Integer.toHexString(expected), Integer.toHexString(actual));
+        assertEquals("副屏触摸接收页的颜色 " + session.frameStatus(), Integer.toHexString(expected), Integer.toHexString(actual));
     }
 
     @Test
@@ -907,6 +917,32 @@ public class DisplayContractTest {
     }
 
     // 使用测试包实际搬移，不改动用户应用和系统音量。
+    // 同一包在两个屏上运行，打开其中一个预览或结束其中一个任务都不能提前恢复声音。
+    @Test
+    public void sharedAppStaysMutedUntilLastBackgroundScreenEnds() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        String op = "appops get " + pkg + " PLAY_AUDIO";
+        DisplayAudio first = new DisplayAudio();
+        DisplayAudio second = new DisplayAudio();
+        try {
+            first.begin();
+            second.begin();
+            assertTrue(first.prepare(pkg));
+            assertTrue(second.prepare(pkg));
+            first.preview(true);
+            first.end();
+            SystemClock.sleep(500);
+            awaitAudio(service, op, true);
+            second.end();
+            awaitAudio(service, op, false);
+        } finally {
+            first.end();
+            second.end();
+        }
+    }
+
     @Test
     public void restoresAudioOnMoveBackToMain() {
         Assume.assumeTrue(DisplayCapability.isAvailable());
@@ -1253,12 +1289,8 @@ public class DisplayContractTest {
         }
     }
 
-    // 从工具卡打开只读预览，穿透时仍能关窗，归还控制权后不能跟到下一次运行。
-    @Test
-    public void toolPreviewOnlyObservesCurrentScreen() throws Exception {
-        Assume.assumeTrue(DisplayCapability.isAvailable());
-        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+    // 打开实际工具页并找到预览卡。
+    private static View previewTool(Instrumentation instrumentation, UiAutomation automation) throws Exception {
         MainApplication app = MainApplication.getInstance();
         shell(automation, "am start -W -n " + app.getPackageName() + "/" + MainActivity.class.getName());
         awaitAccessibility(app);
@@ -1278,8 +1310,19 @@ public class DisplayContractTest {
             });
         } while (card.get() == null && SystemClock.uptimeMillis() < deadline);
         assertNotNull(card.get());
+        return card.get();
+    }
+
+    // 从工具卡打开只读预览，穿透时仍能关窗，归还控制权后不能跟到下一次运行。
+    @Test
+    public void toolPreviewOnlyObservesCurrentScreen() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        View card = previewTool(instrumentation, automation);
         DisplaySessionPool pool = DisplaySessionPool.getInstance();
-        Assume.assumeTrue(pool.currentSession() == null);
+        Assume.assumeTrue(pool.targets().isEmpty());
         String tag = DisplayPreviewFloatView.class.getName();
         boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
         boolean previousPass = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
@@ -1290,7 +1333,7 @@ public class DisplayContractTest {
             SettingSaver.TASK_DISPLAY_PREVIEW.set(false);
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(false);
             savePreviewScreenshot(app, automation, "tools-installed-plugin.png");
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             assertNull(pool.currentSession());
             String pkg = instrumentation.getContext().getPackageName();
             assertTrue(runnable.transitionToVirtualDisplay(DisplayKeepAlivePolicy.keepUntilIdle(), id ->
@@ -1299,35 +1342,178 @@ public class DisplayContractTest {
             DisplaySession session = pool.currentSession();
             assertNotNull(session);
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, true);
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(true);
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, false);
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
             assertTrue(pool.currentSession() == session && pool.isControlled(session));
             assertFalse(SettingSaver.TASK_DISPLAY_PREVIEW.get());
             assertFalse(task.isDisplayPreviewEnabled());
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, false);
             runnable.releaseDisplay();
             SystemClock.sleep(1300);
             assertTrue(pool.currentSession() == session);
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
             // 留池期间可以单独查看，不取得控制权。
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, false);
             assertFalse(pool.isControlled(session));
-            instrumentation.runOnMainSync(card.get()::performClick);
+            instrumentation.runOnMainSync(card::performClick);
         } finally {
             runnable.releaseDisplay();
             DisplayBootstrap.releaseAll(DisplayCapability.displayService());
             SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(previousPass);
         }
+    }
+
+    // 同参数的两个真实任务同时持屏，切换预览后结束其中一个，另一个的屏号和画面不变。
+    @Test
+    public void parallelTasksChoosePreview() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        View card = previewTool(instrumentation, automation);
+        DisplaySessionPool pool = DisplaySessionPool.getInstance();
+        Assume.assumeTrue(pool.targets().isEmpty());
+        boolean pass = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
+        SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(false);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch[] finish = {new CountDownLatch(1), new CountDownLatch(1)};
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        String[] names = {"红色画面", "蓝色画面"};
+        int[] colors = {Color.RED, Color.BLUE};
+        int[] ids = new int[2];
+        String pkg = instrumentation.getContext().getPackageName();
+        String start = "am start -W -f 0x18000000 -n " + pkg + "/" + DisplayTestActivity.class.getName();
+        var workers = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 2; i++) {
+                int index = i;
+                Task task = new Task() {
+                    @Override
+                    public void execute(TaskRunnable run, StartAction action, BooleanResultCallback callback) {
+                        try {
+                            ids[index] = run.requireDisplay();
+                            assertTrue(ids[index] > 0);
+                            assertTrue(DisplayCapability.displayService().runCommandOnDisplay(ids[index],
+                                    start + " --ez blue " + (index == 1)).getResult());
+                            DisplaySession session = run.addFrameConsumer(this);
+                            assertNotNull(session);
+                            try {
+                                assertTrue(session == pool.sessionFor(ids[index]));
+                                assertProbeColor(session, colors[index]);
+                            } finally {
+                                session.removeConsumer(this);
+                            }
+                        } catch (Throwable e) {
+                            failure.compareAndSet(null, e);
+                        } finally {
+                            ready.countDown();
+                        }
+                        try {
+                            finish[index].await(45, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                };
+                task.setTitle(names[i]);
+                task.setDisplayMode(Task.DISPLAY_MODE_VIRTUAL);
+                task.setDisplayPreviewEnabled(false);
+                task.setDisplayProfile(DisplayProfile.custom(720, 1440, 320).toJson());
+                task.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_DESTROY, 0);
+                workers.execute(new TaskRunnable(task, new ManualStartAction()));
+            }
+            assertTrue(ready.await(20, TimeUnit.SECONDS));
+            if (failure.get() != null) throw new AssertionError(failure.get());
+            assertFalse(ids[0] == ids[1]);
+            assertEquals(2, pool.targets().size());
+            DisplaySessionPool.Target red = pool.targets().stream()
+                    .filter(target -> target.session().getDisplayId() == ids[0]).findFirst().orElseThrow();
+            String tag = DisplayPreviewFloatView.class.getName();
+            for (int index : new int[]{0, 1}) {
+                instrumentation.runOnMainSync(card::performClick);
+                instrumentation.waitForIdleSync();
+                if (index == 1) savePreviewScreenshot(app, automation, "display-chooser.png");
+                String name = names[index];
+                choosePreview(instrumentation, name);
+                awaitPreviewUi(instrumentation, tag, true);
+                SystemClock.sleep(350);
+                instrumentation.runOnMainSync(() -> {
+                    View root = FloatWindow.getView(tag);
+                    assertEquals(app.getString(R.string.display_preview_screen, ids[index]),
+                            root.<android.widget.TextView>findViewById(R.id.displaySubtitle).getText().toString());
+                    Bitmap frame = root.<android.view.TextureView>findViewById(R.id.displayTexture).getBitmap(20, 20);
+                    assertNotNull(frame);
+                    assertEquals(colors[index], frame.getPixel(10, 10));
+                    frame.recycle();
+                });
+            }
+            instrumentation.runOnMainSync(() -> FloatWindow.getView(tag).findViewById(R.id.displayClose).performClick());
+            DisplayWindowFloatView.showMirror(red);
+            awaitPreviewUi(instrumentation, DisplayWindowFloatView.class.getName(), true);
+            instrumentation.runOnMainSync(() -> {
+                View mirror = FloatWindow.getView(DisplayWindowFloatView.class.getName());
+                assertEquals(app.getString(R.string.display_window_mirror_title, ids[0]),
+                        mirror.<android.widget.TextView>findViewById(R.id.displaySubtitle).getText().toString());
+            });
+            DisplayWindowFloatView.dismissWindow();
+            instrumentation.runOnMainSync(() -> app.startActivity(
+                    new Intent(app, DisplaySettingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+            savePreviewScreenshot(app, automation, "display-multi-status.png");
+            shell(automation, "input keyevent KEYCODE_BACK");
+            SystemClock.sleep(600);
+            instrumentation.runOnMainSync(card::performClick);
+            instrumentation.waitForIdleSync();
+            finish[0].countDown();
+            long deadline = SystemClock.uptimeMillis() + 4000;
+            while (pool.targets().size() > 1 && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100);
+            assertNull(pool.sessionFor(ids[0]));
+            assertFalse(pool.isCurrent(red));
+            assertNull(pool.acquireMirror(red, DisplayBootstrap.epoch()));
+            choosePreview(instrumentation, names[0]);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
+            assertEquals(ids[1], pool.currentSession().getDisplayId());
+            assertProbeColor(pool.currentSession(), Color.BLUE);
+            instrumentation.runOnMainSync(card::performClick);
+            awaitPreviewUi(instrumentation, tag, true);
+            instrumentation.runOnMainSync(card::performClick);
+        } finally {
+            for (var latch : finish) latch.countDown();
+            DisplayWindowFloatView.dismissWindow();
+            workers.shutdown();
+            workers.awaitTermination(5, TimeUnit.SECONDS);
+            DisplayBootstrap.releaseAll(DisplayCapability.displayService());
+            SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(pass);
+        }
+    }
+
+    // 按列表展示的任务名选择目标，避免依赖两个工作线程取得屏号的先后顺序。
+    private static void choosePreview(Instrumentation instrumentation, String name) {
+        instrumentation.runOnMainSync(() -> {
+            for (View root : WindowInspector.getGlobalWindowViews()) {
+                View first = root.findViewById(R.id.displayTargetTitle);
+                if (first == null || !first.isShown()) continue;
+                android.widget.ListView list = (android.widget.ListView) first.getParent().getParent();
+                for (int j = 0; j < list.getChildCount(); j++) {
+                    View row = list.getChildAt(j);
+                    android.widget.TextView title = row.findViewById(R.id.displayTargetTitle);
+                    if (title != null && title.getText().toString().contains(name)) {
+                        list.performItemClick(row, j, j);
+                        return;
+                    }
+                }
+            }
+            fail("未找到预览目标 " + name);
+        });
     }
 
     @Test

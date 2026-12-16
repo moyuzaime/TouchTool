@@ -489,7 +489,7 @@ public class TaskRunnable implements Runnable {
                 }
             }
             DisplaySessionPool.Leased leased = DisplaySessionPool.getInstance().acquireControl(
-                    profile, resolveFlagsPreset(), policy, displayEpoch, false);
+                    profile, resolveFlagsPreset(), policy, displayEpoch, false, task == null ? null : task.getTitle());
             if (leased != null) {
                 if (!isStopped() && !isFinished() && leased.session.isUsable()
                         && displayEpoch == DisplayBootstrap.epoch()) {
@@ -515,7 +515,7 @@ public class TaskRunnable implements Runnable {
         startRecorderIfNeeded();
         try {
             if (task.isDisplayPreviewEnabled() && SettingSaver.TASK_DISPLAY_PREVIEW.get()) {
-                top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.show(this);
+                top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.show(this, true);
             }
         } catch (Throwable ignored) {
         }

@@ -118,9 +118,10 @@ public final class AppTakeoverController {
         if (state == null || !state.away()) return failed("未确认桌面或原任务已改变");
         DisplaySessionPool.Leased lease;
         try {
-            lease = DisplaySessionPool.getInstance().acquireManaged(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get());
+            lease = DisplaySessionPool.getInstance().acquireManaged(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get(),
+                    task.getTask().getTitle());
         } catch (DisplaySessionPool.BusyException e) {
-            return failed("虚拟屏已占用或仍有保留屏");
+            return failed(e.getMessage());
         }
         if (lease == null) return failed("未能创建托管屏");
         Session session = new Session(target, launcher, lease);

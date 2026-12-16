@@ -11,11 +11,17 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.Surface;
 import android.view.TextureView;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -24,13 +30,15 @@ import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.service.display.DisplaySessionPool;
+import top.bogey.touch_tool.service.display.DisplaySessionPool.Target;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.float_window_manager.FloatInterface;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 // 虚拟屏实时预览：输出线程通过 TextureView 硬件 Canvas 绘制，最高 30 帧/秒。
 // 双指缩放、放大后单指拖动；可选点击穿透（设置页开关）。
@@ -42,7 +50,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     private final TaskRunnable runnable;
     private DisplaySession boundSession;
     private final DisplayPreviewChrome chrome;
-    private final BooleanSupplier manualTargetValid;
+    private final Target manualTarget;
     private final int viewportColor;
     private final TextureView textureView;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -67,10 +75,16 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     private final DisplaySession.FrameListener frameListener = this::drawFrame;
 
     public static void show(TaskRunnable runnable) {
+        show(runnable, false);
+    }
+
+    // 后启动的任务不抢走正在看的画面，点执行悬浮窗上的屏号仍能主动切换。
+    public static void show(TaskRunnable runnable, boolean automatic) {
         if (runnable == null) return;
         new Handler(Looper.getMainLooper()).post(() -> {
+            if (runnable.isFinished() || runnable.isStopped() || runnable.getDisplayId() <= 0) return;
             if (current != null) {
-                if (current.runnable == runnable) return;
+                if (current.runnable == runnable || (automatic && current.stillValid())) return;
                 current.dismiss();
             }
             MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -83,18 +97,77 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
 
     // 工具页在主线程切换已有画面。只订阅帧，不申请虚拟屏、改变自动预览设置或接管应用。
     public static void toggleCurrent(Context context) {
-        if (current != null) {
-            current.dismiss();
+        List<Target> targets = DisplaySessionPool.getInstance().targets();
+        if (targets.size() > 1) {
+            chooseTarget(context, targets, target -> openTarget(context, target));
             return;
         }
-        DisplaySession session = DisplaySessionPool.getInstance().currentSession();
-        if (session == null) {
+        if (current != null && !current.stillValid()) current.dismiss();
+        if (targets.isEmpty()) {
             Toast.makeText(context, R.string.display_pool_empty, Toast.LENGTH_SHORT).show();
+        } else if (current != null && current.boundSession == targets.get(0).session()) {
+            current.dismiss();
+        } else {
+            openTarget(context, targets.get(0));
+        }
+    }
+
+    // 列表保留打开时的屏号和控制者，任务结束后点旧条目不能跳到其他屏。
+    public static void chooseTarget(Context context, List<Target> targets, Consumer<Target> select) {
+        DisplayPreviewFloatView previous = current;
+        String windowTag = DisplayWindowFloatView.class.getName();
+        View window = FloatWindow.getView(windowTag);
+        if (window != null && !window.isShown()) window = null;
+        View previousWindow = window;
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        ArrayAdapter<Target> adapter = new ArrayAdapter<>(builder.getContext(), R.layout.item_display_preview_target,
+                R.id.displayTargetTitle, targets) {
+            @NonNull @Override
+            public View getView(int position, View convertView, @NonNull ViewGroup parent) {
+                View row = super.getView(position, convertView, parent);
+                Target target = targets.get(position);
+                DisplaySession session = target.session();
+                String name = target.taskTitle();
+                boolean selected = previous != null && previous.boundSession == session;
+                String state = context.getString(selected ? R.string.display_preview_selected
+                        : target.controlled() ? R.string.display_pool_controlled : R.string.display_pool_retained);
+                TextView title = row.findViewById(R.id.displayTargetTitle);
+                title.setText(name == null || name.isEmpty()
+                        ? context.getString(R.string.display_preview_screen, session.getDisplayId())
+                        : context.getString(R.string.display_preview_target, session.getDisplayId(), name));
+                TextView detail = row.findViewById(R.id.displayTargetState);
+                detail.setText(context.getString(R.string.display_preview_item, state, session.getWidth(), session.getHeight()));
+                return row;
+            }
+        };
+        if (previousWindow != null) FloatWindow.hide(windowTag);
+        if (previous != null) {
+            FloatWindow.hide(DisplayPreviewFloatView.class.getName());
+            builder.setNeutralButton(R.string.display_preview_close, (dialog, which) -> previous.dismiss());
+        }
+        builder.setTitle(R.string.display_preview_select)
+                .setAdapter(adapter, (dialog, which) -> {
+                    Target target = targets.get(which);
+                    if (DisplaySessionPool.getInstance().isCurrent(target)) select.accept(target);
+                    else Toast.makeText(context, R.string.display_preview_changed, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .setOnDismissListener(dialog -> {
+                    if (previous != null && previous == current) FloatWindow.show(DisplayPreviewFloatView.class.getName());
+                    if (previousWindow != null && previousWindow == FloatWindow.getView(windowTag)) FloatWindow.show(windowTag);
+                }).show();
+    }
+
+    // 只有选中不同的屏才替换现有预览。
+    private static void openTarget(Context context, Target target) {
+        if (current != null && current.boundSession == target.session() && current.stillValid()) return;
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        if (service == null || !DisplaySessionPool.getInstance().isCurrent(target)) {
+            Toast.makeText(context, R.string.display_preview_changed, Toast.LENGTH_SHORT).show();
             return;
         }
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service == null) return;
-        current = new DisplayPreviewFloatView(service, null, session);
+        if (current != null) current.dismiss();
+        current = new DisplayPreviewFloatView(service, null, target);
         current.show();
     }
 
@@ -105,11 +178,11 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         }
     }
 
-    private DisplayPreviewFloatView(@NonNull Context context, TaskRunnable runnable, DisplaySession session) {
+    private DisplayPreviewFloatView(@NonNull Context context, TaskRunnable runnable, Target target) {
         super(context);
         this.runnable = runnable;
-        boundSession = session;
-        manualTargetValid = session == null ? null : DisplaySessionPool.getInstance().watchController(session);
+        manualTarget = target;
+        boundSession = target == null ? null : target.session();
         this.clickThrough = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
         chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::resizeWindow);
         viewportColor = chrome.viewportColor();
@@ -232,10 +305,16 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         }
     }
 
+    // 预览绑定的是本次控制权，不能跟随屏池槽位复用。
+    private boolean stillValid() {
+        return manualTarget != null ? DisplaySessionPool.getInstance().isCurrent(manualTarget)
+                : !runnable.isFinished() && !runnable.isStopped() && runnable.getDisplayId() > 0;
+    }
+
     // 任务结束、屏释放或工具观察的控制者变更后关闭预览。
     private void tick() {
         if (dismissed) return;
-        if (runnable == null ? !manualTargetValid.getAsBoolean() : runnable.isFinished() || runnable.isStopped()) {
+        if (!stillValid()) {
             dismiss();
             return;
         }
@@ -256,7 +335,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     // 收帧线程直绘：等比缩放居中（保持整幅画面可见），上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
         if (dismissed || frame == null || frame.isRecycled() || !textureReady) return;
-        if (manualTargetValid != null && !manualTargetValid.getAsBoolean()) return;
+        if (manualTarget != null && !DisplaySessionPool.getInstance().isCurrent(manualTarget)) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;
         if (!drawing.compareAndSet(false, true)) return;

@@ -117,12 +117,23 @@ public final class DisplayLease<T> {
         return null;
     }
 
-    // 单屏池在同一把锁下复用活屏、清掉失效屏或建屏。
-    public synchronized Lease<T> acquireSingle(String key, Predicate<T> alive) {
-        Lease<T> existing = acquireAny(alive);
-        if (existing != null) return existing;
-        for (Entry<T> entry : new ArrayList<>(entries.values())) destroyEntry(entry);
-        return acquire(key, alive);
+    // 独占申请优先复用参数相同的空闲屏。并发申请即使参数相同也必须使用不同的键。
+    public synchronized Lease<T> acquireExclusive(String profile, Predicate<T> alive) {
+        Entry<T> idle = null;
+        boolean removed = false;
+        for (Entry<T> entry : new ArrayList<>(entries.values())) {
+            if (alive != null && !alive.test(entry.value)) {
+                destroyEntry(entry);
+                removed = true;
+            } else if (entry.refs == 0 && (idle == null || entry.key.startsWith(profile + "#"))) {
+                idle = entry;
+            }
+        }
+        if (removed) notifyChanged();
+        if (idle != null) return acquire(idle.key, alive);
+        int index = 0;
+        while (entries.containsKey(profile + "#" + index)) index++;
+        return acquire(profile + "#" + index, alive);
     }
 
     // 仍被租用的屏（refs>0）：窗口化预览与自检优先复用这一块，不再单独建屏

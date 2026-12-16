@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Toast;
 
 import java.util.ArrayDeque;
+import java.util.concurrent.ConcurrentHashMap;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -24,10 +25,10 @@ import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
-// 单屏只有一个控制者。主线程维护接管状态，窗口事件仅发起复查，特权操作在工作线程串行执行。
+// 每个根任务独立维护接管状态。窗口事件只发起复查，工作线程按任务与屏号核对。
 public final class MainScreenWatch {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static volatile MainScreenWatch active;
+    private static final ConcurrentHashMap<TaskRunnable, MainScreenWatch> ACTIVE = new ConcurrentHashMap<>();
     private final TaskRunnable task;
     private final String pkg;
     private final int taskId;
@@ -56,29 +57,31 @@ public final class MainScreenWatch {
     public static void attach(TaskRunnable task, String name, int id, int screen) {
         MAIN.post(() -> {
             if (!task.ownsDisplayTask(name, id, screen)) return;
-            if (active != null) active.close();
+            MainScreenWatch previous = ACTIVE.get(task);
+            if (previous != null) previous.close();
             if (id <= 0) {
                 task.addLog("未确认目标任务编号，跳过自动接管");
                 return;
             }
-            active = new MainScreenWatch(task, name, id, screen);
-            active.schedule(300);
+            MainScreenWatch watch = new MainScreenWatch(task, name, id, screen);
+            ACTIVE.put(task, watch);
+            watch.schedule(300);
         });
     }
 
     public static void detach(TaskRunnable task) {
         MAIN.post(() -> {
-            if (active != null && active.task == task) active.close();
+            MainScreenWatch watch = ACTIVE.get(task);
+            if (watch != null) watch.close();
         });
     }
 
     private boolean valid() {
-        return active == this && task.ownsDisplayTask(pkg, taskId, screen);
+        return ACTIVE.get(task) == this && task.ownsDisplayTask(pkg, taskId, screen);
     }
 
     private void close() {
-        if (active != this) return;
-        active = null;
+        if (!ACTIVE.remove(task, this)) return;
         MAIN.removeCallbacks(check);
         MAIN.removeCallbacks(timeout);
         MAIN.removeCallbacks(clearSuccess);
@@ -88,10 +91,10 @@ public final class MainScreenWatch {
 
     // 无障碍与任务栈事件合并；切换不同应用、通知栏弹出等都不直接恢复任务。
     public static void onWindowsChanged() {
-        MainScreenWatch watch = active;
-        if (watch == null) return;
-        if (watch.busy) watch.dirty = true;
-        else watch.schedule(300);
+        for (MainScreenWatch watch : ACTIVE.values()) {
+            if (watch.busy) watch.dirty = true;
+            else watch.schedule(300);
+        }
     }
 
     // 提前到来的事件可以缩短轮询间隔，但不推迟已排队的检查。
@@ -205,6 +208,8 @@ public final class MainScreenWatch {
             manualOverride = false;
         }
         if (pos == Position.ON_SCREEN) {
+            // 搬入前的主屏窗口事件可能迟到。以核对过任务号的实际落点恢复本屏的声音归属。
+            DisplaySession.onAppWindow(screen, pkg);
             if (task.isMainTakeoverPaused() && !failed()) move(result);
             return;
         }
@@ -272,7 +277,7 @@ public final class MainScreenWatch {
         ThreadUtil.execute(() -> {
             try {
                 IDisplayService service = DisplayCapability.displayService();
-                DisplaySession session = DisplaySessionPool.getInstance().currentSession();
+                DisplaySession session = DisplaySessionPool.getInstance().sessionFor(screen);
                 if (service == null || session == null || session.getDisplayId() != screen) {
                     MAIN.post(() -> retry("特权通道或虚拟屏已断开"));
                     return;
@@ -380,8 +385,8 @@ public final class MainScreenWatch {
 
     // 失败与保护状态点击重试，搬移期间禁止绕过确认。用户明确点继续时保留手动暂停。
     public static boolean resume(TaskRunnable task) {
-        MainScreenWatch watch = active;
-        if (watch == null || watch.task != task || !watch.valid()) return false;
+        MainScreenWatch watch = ACTIVE.get(task);
+        if (watch == null || !watch.valid()) return false;
         TakeoverState state = task.getTakeoverState();
         if (state == TakeoverState.MOVING || state == TakeoverState.FRAME) return false;
         if (state == TakeoverState.AWAY || state == TakeoverState.FREEFORM) {

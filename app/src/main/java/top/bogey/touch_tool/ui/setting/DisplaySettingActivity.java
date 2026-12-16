@@ -33,7 +33,7 @@ import top.bogey.touch_tool.ui.setting.widget.SettingInputDialog;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
-// 虚拟屏二级设置：运行位置、建屏参数、flags 预设、屏生命周期、单屏状态、
+// 虚拟屏二级设置：运行位置、建屏参数、flags 预设、屏生命周期、虚拟屏状态、
 // 主屏接管（D1）、挂机保活（E1）、预览（F3）、特权通道与诊断集中在这里。
 public class DisplaySettingActivity extends BaseActivity {
     // 显示状态兜底轮询，处理 ROM 漏发显示事件。
@@ -84,7 +84,7 @@ public class DisplaySettingActivity extends BaseActivity {
         setContentView(binding.getRoot());
         binding.toolBar.setNavigationOnClickListener(v -> finish());
         displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
-        // 单屏状态行只读，去掉通用设置项自带的点击反馈与箭头。
+        // 虚拟屏状态行只读，去掉通用设置项自带的点击反馈与箭头。
         binding.displayPoolStatus.findViewById(R.id.arrow).setVisibility(View.GONE);
         View statusRow = binding.displayPoolStatus.getChildAt(0);
         statusRow.setClickable(false);
@@ -211,7 +211,7 @@ public class DisplaySettingActivity extends BaseActivity {
                     refreshActivityKeep();
                 }));
         binding.displayBatteryWhitelist.setOnClickListener(v -> requestBatteryWhitelist());
-        // A6 悬浮窗：把当前这一块虚拟屏镜像到可触摸的悬浮窗里
+        // 有多个屏时先选镜像目标，不能默认接入任意任务。
         binding.displayWindowMode.setOnClickListener(v -> showWindowedAppPicker());
 
         binding.displayRefreshStatus.setOnClickListener(v -> refreshStatus());
@@ -268,16 +268,20 @@ public class DisplaySettingActivity extends BaseActivity {
         displayCountHandler.postDelayed(displayCountRefresh, DISPLAY_COUNT_COALESCE_MS);
     }
 
-    // 显示单屏会话的实际参数、控制状态和系统屏数量。
+    // 逐屏显示实际参数和控制状态，末尾附系统屏数量。
     private void refreshDisplayCount() {
         if (binding == null || isFinishing() || isDestroyed()) return;
         DisplaySessionPool pool = DisplaySessionPool.getInstance();
-        DisplaySession session = pool.currentSession();
         int real = DisplayBootstrap.countTouchToolDisplays();
-        String text = session == null ? getString(R.string.display_pool_empty)
-                : getString(R.string.display_pool_active, session.getDisplayId(), session.getWidth(),
-                        session.getHeight(), session.getDensityDpi(), getString(pool.isControlled(session)
-                                ? R.string.display_pool_controlled : R.string.display_pool_retained));
+        StringBuilder lines = new StringBuilder();
+        for (DisplaySessionPool.Target target : pool.targets()) {
+            DisplaySession session = target.session();
+            if (lines.length() > 0) lines.append('\n');
+            lines.append(getString(R.string.display_pool_active, session.getDisplayId(), session.getWidth(),
+                    session.getHeight(), session.getDensityDpi(), getString(target.controlled()
+                            ? R.string.display_pool_controlled : R.string.display_pool_retained)));
+        }
+        String text = lines.length() == 0 ? getString(R.string.display_pool_empty) : lines.toString();
         if (real >= 0) text = getString(R.string.display_pool_system_count, text, real);
         if (text.equals(lastDisplayCountText)) return;
         lastDisplayCountText = text;
@@ -418,6 +422,16 @@ public class DisplaySettingActivity extends BaseActivity {
     private void showWindowedAppPicker() {
         if (!DisplayCapability.isAvailable()) {
             Toast.makeText(this, unavailableReason(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        var targets = DisplaySessionPool.getInstance().targets();
+        if (targets.size() > 1) {
+            top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.chooseTarget(this, targets,
+                    top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView::showMirror);
+            return;
+        }
+        if (targets.size() == 1 && targets.get(0).controlled()) {
+            top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView.showMirror(targets.get(0));
             return;
         }
         try {

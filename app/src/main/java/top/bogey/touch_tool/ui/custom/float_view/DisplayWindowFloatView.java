@@ -46,8 +46,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-// 窗口化预览（A6 修正）：不再单独建第二块屏，而是把「当前那一块虚拟屏」的画面镜像到悬浮窗里，
-// 触摸按窗口坐标反算成屏坐标注入同一块屏；窗口与任务共用一块屏，因此不会再出现「小窗模式的第二块虚拟屏」。
+// 可操作窗口仅向自己控制的屏发送触摸。选择已有任务屏时只读镜像。
 // 帧走 DisplaySession 的帧监听 + TextureView 硬件 Canvas 直绘：绘制在收帧线程，主线程不参与，按会话帧率分发。
 public class DisplayWindowFloatView extends FrameLayout implements FloatInterface {
     private static final String TAG = "虚拟屏";
@@ -63,6 +62,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
     });
 
     private final String packageName;
+    private final DisplaySessionPool.Target mirrorTarget;
     private final TextureView textureView;
     private final DisplayPreviewChrome chrome;
     private final int viewportColor;
@@ -122,6 +122,17 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     public static void show(String packageName) {
         if (packageName == null || packageName.isEmpty()) return;
+        show(packageName, null);
+    }
+
+    // 选择已有屏时不启动应用。
+    public static void showMirror(DisplaySessionPool.Target target) {
+        if (current != null && current.session == target.session()) return;
+        show(null, target);
+    }
+
+    // 在主线程切换可操作窗口和只读镜像。
+    private static void show(String packageName, DisplaySessionPool.Target target) {
         new Handler(Looper.getMainLooper()).post(() -> {
             if (current != null) current.dismiss();
             MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -130,7 +141,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
                         R.string.display_window_a11y_missing, Toast.LENGTH_SHORT).show();
                 return;
             }
-            DisplayWindowFloatView view = new DisplayWindowFloatView(service, packageName);
+            DisplayWindowFloatView view = new DisplayWindowFloatView(service, packageName, target);
             current = view;
             view.show();
         });
@@ -141,10 +152,11 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         if (view != null) new Handler(Looper.getMainLooper()).post(view::dismiss);
     }
 
-    private DisplayWindowFloatView(@NonNull Context context, String packageName) {
+    private DisplayWindowFloatView(@NonNull Context context, String packageName, DisplaySessionPool.Target target) {
         super(context);
         this.packageName = packageName;
-        appLabel = applicationLabel(context, packageName);
+        mirrorTarget = target;
+        appLabel = target == null ? applicationLabel(context, packageName) : context.getText(R.string.display_preview_mirror);
         chrome = new DisplayPreviewChrome(this, false, false, this::dismiss, this::resizeWindow);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(appLabel, getContext().getText(R.string.display_preview_waiting), R.drawable.icon_touch_app);
@@ -201,7 +213,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
     public void show() {
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null) return;
-        DisplaySession initial = DisplaySessionPool.getInstance().currentSession();
+        DisplaySession initial = mirrorTarget == null ? DisplaySessionPool.getInstance().currentSession() : mirrorTarget.session();
         int[] size = windowSize(initial);
         boolean shown = FloatWindow.with(service)
                 .setLayout(this)
@@ -289,7 +301,8 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
             try {
                 IDisplayService service = DisplayCapability.displayService();
                 if (!dismissed && service != null) {
-                    lease = pool.acquireControl(DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()),
+                    lease = mirrorTarget != null ? pool.acquireMirror(mirrorTarget, epoch)
+                            : pool.acquireControl(DisplayProfile.fromJson(SettingSaver.TASK_DISPLAY_PROFILE.get()),
                             DisplayFlags.clampPreset(SettingSaver.TASK_DISPLAY_FLAGS_PRESET.get()),
                             DisplayKeepAlivePolicy.destroy(), epoch, true);
                     if (lease != null && !dismissed && lease.controls) {
@@ -353,7 +366,8 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     private void tick() {
         if (dismissed) return;
-        if (epoch != DisplayBootstrap.epoch()) {
+        if (epoch != DisplayBootstrap.epoch() || (mirrorTarget != null
+                && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget))) {
             toast(R.string.display_window_released);
             dismiss();
             return;
@@ -389,6 +403,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
 
     // 收帧线程直绘到 TextureView：硬件 Canvas 零拷贝 blit，主线程不参与；上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
+        if (mirrorTarget != null && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget)) return;
         if (dismissed || session == null || session.getDisplayId() != info.displayId() || frame == null || frame.isRecycled() || !textureReady) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;

@@ -420,7 +420,7 @@ public final class DisplaySession {
         closeQuietly(oldReader);
         ImageReader resizedReader = newReader;
         handler.post(() -> onImageAvailable(resizedReader));
-        if (gpu || (!recovery && !previews.isEmpty())) scheduleFrameCheck();
+        if (gpu || (!recovery && !consumers.isEmpty())) scheduleFrameCheck();
         return true;
     }
 
@@ -506,7 +506,10 @@ public final class DisplaySession {
 
     // 没有消费者时只保留最新的原始帧，静止画面的按需截图也能立即取得当前画面。
     public void addConsumer(Object token) {
-        if (token != null && isUsable() && consumers.add(token)) handler.post(drainFrame);
+        if (token == null || !isUsable() || !consumers.add(token)) return;
+        handler.post(drainFrame);
+        // 并发建屏时部分设备只给其中一块屏出帧，后台任务读图也需要各自的首帧恢复。
+        if (frameInfo == null && !handler.hasCallbacks(checkFirstFrame)) scheduleFrameCheck();
     }
 
     public void removeConsumer(Object token) {
@@ -540,7 +543,6 @@ public final class DisplaySession {
         if (listener == null || !isUsable() || !previews.add(listener)) return;
         audio.preview(true);
         subscribe(listener);
-        scheduleFrameCheck();
     }
 
     // 只检查首帧。静止画面不持续出帧，也无需反复换面。
@@ -554,7 +556,7 @@ public final class DisplaySession {
     // 先主动取一次队列，仍没有可读画面时换用硬件缓冲。兼容路径也失败则退回普通读屏。
     private void recoverFirstFrame() {
         synchronized (geometryLock) {
-            if (!isUsable() || displayId <= 0 || (!gpuReader && previews.isEmpty())) return;
+            if (!isUsable() || displayId <= 0 || (!gpuReader && consumers.isEmpty())) return;
             synchronized (frameLock) {
                 if (frameInfo != null || (recoveryAttempted && !gpuReader)) return;
                 consumePendingFrame(true);

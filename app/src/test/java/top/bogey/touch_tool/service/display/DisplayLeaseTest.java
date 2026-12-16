@@ -40,33 +40,57 @@ public class DisplayLeaseTest {
     }
 
     @Test
-    public void concurrentDifferentRequestsReuseOneScreen() throws Exception {
+    public void concurrentIdenticalRequestsUseDifferentScreens() throws Exception {
         DisplayLease<String> lease = lease(3);
         var threads = Executors.newFixedThreadPool(2);
         try {
             CountDownLatch start = new CountDownLatch(1);
             var first = threads.submit(() -> {
                 start.await();
-                return lease.acquireSingle("720p", null);
+                return lease.acquireExclusive("720p", null);
             });
             var second = threads.submit(() -> {
                 start.await();
-                return lease.acquireSingle("1080p", null);
+                return lease.acquireExclusive("720p", null);
             });
             start.countDown();
-            assertEquals(first.get(3, TimeUnit.SECONDS).value, second.get(3, TimeUnit.SECONDS).value);
-            assertEquals(1, created.get());
-            assertEquals(1, lease.size());
+            var a = first.get(3, TimeUnit.SECONDS);
+            var b = second.get(3, TimeUnit.SECONDS);
+            assertFalse(a.value.equals(b.value));
+            assertEquals(2, created.get());
+            assertEquals(2, lease.size());
+            var c = lease.acquireExclusive("1080p", null);
+            assertNotNull(c);
+            assertNull(lease.acquireExclusive("720p", null));
+            lease.release(c, DisplayLease.POLICY_KEEP_UNTIL_IDLE, 0);
+            lease.release(a, DisplayLease.POLICY_KEEP_UNTIL_IDLE, 0);
+            assertEquals(c.value, lease.acquireExclusive("1080p", null).value);
+            assertEquals(a.value, lease.acquireExclusive("720p", null).value);
+            assertTrue(lease.isLeased(b.key));
         } finally {
             threads.shutdownNow();
         }
     }
 
     @Test
+    public void staleScreenIsReplacedWithoutDisturbingOtherOwners() {
+        var lease = lease(2);
+        var old = lease.acquireExclusive("same", null);
+        var live = lease.acquireExclusive("same", null);
+        var replacement = lease.acquireExclusive("same", value -> value != old.value);
+        assertNotNull(replacement);
+        assertFalse(replacement.reused);
+        assertFalse(lease.release(old, DisplayLease.POLICY_DESTROY, 0));
+        assertTrue(lease.isLeased(replacement.key));
+        assertTrue(lease.isLeased(live.key));
+        assertEquals(1, destroyed.get());
+    }
+
+    @Test
     public void earlyRetentionSurvivesLaterDestroyAndDuplicateReturn() {
         DisplayLease<String> lease = lease(1);
-        var keeping = lease.acquireSingle("screen", null);
-        var closing = lease.acquireSingle("another", null);
+        var keeping = lease.acquireExclusive("screen", null);
+        var closing = lease.acquireAny(null);
         assertFalse(lease.release(keeping, DisplayLease.POLICY_KEEP_MINUTES, 30));
         assertFalse(lease.release(keeping, DisplayLease.POLICY_DESTROY, 0));
         assertTrue(lease.isLeased(keeping.key));

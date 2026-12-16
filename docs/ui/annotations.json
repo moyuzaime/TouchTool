@@ -212,11 +212,20 @@
       ]
     },
     {
+      "source": "display-chooser.png",
+      "out": "display-chooser.png",
+      "crop": [75, 1080, 1290, 1110],
+      "boxes": [
+        {"n": 1, "x": 100, "y": 310, "w": 1090, "h": 465},
+        {"n": 2, "x": 150, "y": 850, "w": 320, "h": 155}
+      ]
+    },
+    {
       "source": "display-pool-status.png",
       "out": "display-pool-status.png",
       "crop": [0, 1260, 1440, 730],
       "boxes": [
-        {"n": 1, "x": 84, "y": 292, "w": 1272, "h": 168}
+        {"n": 1, "x": 65, "y": 280, "w": 1280, "h": 235}
       ]
     },
     {

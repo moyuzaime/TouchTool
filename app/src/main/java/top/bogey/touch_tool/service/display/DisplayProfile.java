@@ -130,7 +130,7 @@ public final class DisplayProfile {
     }
 
     // 屏池键：只由「参数档位 + flags 预设」决定，不掺主屏当前尺寸/旋转、也不掺是否销毁内容。
-    // 主屏尺寸变化由 DisplaySession.syncGeometry() 的 resize 吃掉，屏池据此保证「同一参数只有一块屏」。
+    // 主屏尺寸变化由 DisplaySession.syncGeometry() 的 resize 处理；并发屏的槽位由屏池分配。
     public String poolKey(int flagsPreset) {
         return "mode=" + mode + "|" + width + "x" + height + "@" + densityDpi
                 + "|flags=" + flagsPreset;

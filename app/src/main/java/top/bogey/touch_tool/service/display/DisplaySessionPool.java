@@ -6,19 +6,21 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.utils.AppLog;
 
-// 单屏池：只有一个控制租约，预览和自检可以另持只读租约。
+// 每块屏只允许一个控制租约。UI 通过按屏号排序的快照读取状态，不等待建屏和特权调用。
 public final class DisplaySessionPool {
     private static final String TAG = "虚拟屏";
     private static final long SWEEP_INTERVAL_MS = 30_000;
-    private static final int MAX_SCREENS = 1;
+    private static final int MAX_SCREENS = 3;
     private static volatile DisplaySessionPool instance;
 
     // 一次租借：调用方持有 key/session/policy，归还时原样交回
@@ -44,15 +46,21 @@ public final class DisplaySessionPool {
 
     public static final class BusyException extends IllegalStateException {
         BusyException() {
-            super("虚拟屏已由另一任务或悬浮窗控制");
+            super("虚拟屏已达并发上限（" + MAX_SCREENS + " 块）");
         }
     }
 
     private final DisplayLease<DisplaySession> lease;
     private DisplayProfile requestedProfile;
     private int requestedPreset;
-    private volatile Leased controller;
-    private volatile DisplaySession currentSession;
+    private final ConcurrentSkipListMap<Integer, Target> targets = new ConcurrentSkipListMap<>();
+
+    // 每次控制权变更都产生新对象。选择列表和预览按对象身份核对，防止同屏复用后串到别的任务。
+    public record Target(DisplaySession session, Leased controller, String taskTitle) {
+        public boolean controlled() {
+            return controller != null;
+        }
+    }
     private final ScheduledExecutorService sweeper = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "display-lease-sweeper");
         thread.setDaemon(true);
@@ -84,7 +92,7 @@ public final class DisplaySessionPool {
 
             @Override
             public void destroy(String key, DisplaySession value) {
-                if (currentSession == value) currentSession = null;
+                targets.remove(value.getDisplayId());
                 try {
                     AppLog.d(TAG, "释放虚拟屏 displayId=" + value.getDisplayId() + "，参数 "
                             + value.getProfile().label());
@@ -117,53 +125,67 @@ public final class DisplaySessionPool {
 
     // 自检共用会话，只有新建自己的屏时才执行改尺寸的探针。
     public Leased acquire(DisplayProfile profile, int flagsPreset, DisplayKeepAlivePolicy policy) {
-        return acquire(profile, flagsPreset, policy, DisplayBootstrap.epoch(), true, true);
+        return acquireControl(profile, flagsPreset, policy, DisplayBootstrap.epoch(), true);
     }
 
     // 蓝图托管只使用新建的非销毁屏，不接手任务留下的屏。
-    Leased acquireManaged(int preset) {
+    Leased acquireManaged(int preset, String taskTitle) {
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
-            if (lease.size() != 0 || controller != null) throw new BusyException();
+            if (lease.size() >= MAX_SCREENS || lease.peek("managed") != null) throw new BusyException();
             requestedProfile = DisplayProfile.followMain();
             requestedPreset = DisplayFlags.clampPreset(preset);
             DisplayBootstrap.ensureClean(DisplayCapability.displayService());
             DisplayLease.Lease<DisplaySession> item = lease.acquire("managed", DisplaySessionPool::isAlive);
             if (item == null) return null;
-            currentSession = item.value;
-            controller = new Leased(item, DisplayKeepAlivePolicy.destroy(), true);
-            return controller;
+            return control(item, DisplayKeepAlivePolicy.destroy(), taskTitle);
         }
     }
 
     // 任务需要独占控制，悬浮窗在已有控制者时可以降为只读预览。
     public Leased acquireControl(DisplayProfile profile, int flagsPreset, DisplayKeepAlivePolicy policy,
                                  long epoch, boolean allowMirror) {
-        return acquire(profile, flagsPreset, policy, epoch, true, allowMirror);
+        return acquireControl(profile, flagsPreset, policy, epoch, allowMirror, null);
     }
 
-    private Leased acquire(DisplayProfile profile, int flagsPreset, DisplayKeepAlivePolicy policy,
-                           long epoch, boolean wantsControl, boolean allowMirror) {
+    // 每个根运行独占一块屏；镜像只增加原屏引用，不改变控制者。
+    public Leased acquireControl(DisplayProfile profile, int flagsPreset, DisplayKeepAlivePolicy policy,
+                                 long epoch, boolean allowMirror, String taskTitle) {
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
             if (epoch != DisplayBootstrap.epoch()) return null;
-            if (controller != null && !isAlive(controller.session)) controller = null;
-            if (wantsControl && controller != null && !allowMirror) throw new BusyException();
-            boolean controls = wantsControl && controller == null;
+            if (allowMirror) {
+                var mirror = lease.acquireAny(session -> isAlive(session) && isControlled(session));
+                if (mirror != null) return new Leased(mirror, DisplayKeepAlivePolicy.destroy(), false);
+            }
             requestedProfile = profile == null ? DisplayProfile.followMain() : profile;
             requestedPreset = DisplayFlags.clampPreset(flagsPreset);
             DisplayBootstrap.ensureClean(DisplayCapability.displayService());
-            DisplayLease.Lease<DisplaySession> item = lease.acquireSingle(
+            DisplayLease.Lease<DisplaySession> item = lease.acquireExclusive(
                     requestedProfile.poolKey(requestedPreset), DisplaySessionPool::isAlive);
+            if (item == null && lease.size() >= MAX_SCREENS) throw new BusyException();
             if (item == null) return null;
             if (item.reused) {
                 AppLog.d(TAG, "复用虚拟屏 displayId=" + item.value.getDisplayId()
                         + "（实际参数 " + item.value.getProfile().label() + "，本次请求 "
                         + requestedProfile.label() + "）");
             }
-            Leased leased = new Leased(item, policy == null ? DisplayKeepAlivePolicy.destroy() : policy, controls);
-            if (controls) controller = leased;
-            currentSession = item.value;
-            return leased;
+            return control(item, policy, taskTitle);
         }
+    }
+
+    // 只读窗口只允许绑定用户选中的原会话，选中后屏被释放时不另建屏。
+    public Leased acquireMirror(Target target, long epoch) {
+        synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
+            if (epoch != DisplayBootstrap.epoch() || !isCurrent(target)) return null;
+            var item = lease.acquireAny(session -> session == target.session() && isAlive(session));
+            return item == null ? null : new Leased(item, DisplayKeepAlivePolicy.destroy(), false);
+        }
+    }
+
+    // 发布控制者时仅保存标题，不长期持有任务对象。
+    private Leased control(DisplayLease.Lease<DisplaySession> item, DisplayKeepAlivePolicy policy, String title) {
+        Leased owner = new Leased(item, policy == null ? DisplayKeepAlivePolicy.destroy() : policy, true);
+        targets.put(owner.getDisplayId(), new Target(item.value, owner, title));
+        return owner;
     }
 
     // 会话是否还能用：已释放/被标记失效/特权通道断开都不算
@@ -171,7 +193,7 @@ public final class DisplaySessionPool {
         return session != null && session.isUsable() && DisplayCapability.hasDisplayService();
     }
 
-    // 当前仍在被租用的那块屏：窗口化预览、自检复用同一块，避免再建第二块
+    // 只用于判断进程中是否还有在用的屏。
     public DisplaySession peekLive() {
         return lease.peekLeased(DisplaySessionPool::isAlive);
     }
@@ -180,21 +202,44 @@ public final class DisplaySessionPool {
         return peekLive() != null;
     }
 
-    // 设置页只读状态，不在主线程等待建屏和特权调用。
+    // 可选目标包含留池屏，不把失效会话交给界面。
+    public List<Target> targets() {
+        List<Target> result = new ArrayList<>();
+        for (Target target : targets.values()) {
+            if (target.session().isUsable()) result.add(target);
+        }
+        return result;
+    }
+
+    // 控制权变化后，旧条目立即失效。
+    public boolean isCurrent(Target target) {
+        return target != null && target.session().isUsable()
+                && targets.get(target.session().getDisplayId()) == target;
+    }
+
+    // 主屏接管按运行绑定的屏号查找，不能使用其他任务的画面。
+    public DisplaySession sessionFor(int displayId) {
+        Target target = targets.get(displayId);
+        return isCurrent(target) ? target.session() : null;
+    }
+
+    // 只有一个可用目标时才有无歧义的默认屏。
     public DisplaySession currentSession() {
-        DisplaySession session = currentSession;
-        return session != null && session.isUsable() ? session : null;
+        List<Target> available = targets();
+        return available.size() == 1 ? available.get(0).session() : null;
     }
 
     public boolean isControlled(DisplaySession session) {
-        Leased lease = controller;
-        return lease != null && lease.session == session;
+        Target target = session == null ? null : targets.get(session.getDisplayId());
+        return target != null && target.session() == session && target.controlled();
     }
 
-    // 工具预览只旁观当前控制者，不续租。即使复用同一块屏，也不能继续显示下一任务的画面。
-    public BooleanSupplier watchController(DisplaySession session) {
-        Leased owner = controller;
-        return () -> controller == owner && currentSession() == session;
+    // 同一块屏交给下个控制者后，旧租约的重复归还不得清掉新控制者。
+    private boolean relinquish(Leased leased) {
+        Target target = targets.get(leased.getDisplayId());
+        if (target == null || target.controller() != leased) return false;
+        targets.put(leased.getDisplayId(), new Target(leased.session, null, target.taskTitle()));
+        return true;
     }
 
     // 归还（A3）：按策略销毁或留池；返回是否已销毁
@@ -207,8 +252,7 @@ public final class DisplaySessionPool {
     public void releaseAfterTask(Leased leased) {
         if (leased == null) return;
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
-            if (controller == leased && leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY) {
-                controller = null;
+            if (leased.policy.getMode() == DisplayKeepAlivePolicy.MODE_DESTROY && relinquish(leased)) {
                 if (lease.peek(leased.item.key) == leased.session) lease.destroy(leased.item.key);
             } else {
                 release(leased);
@@ -229,7 +273,7 @@ public final class DisplaySessionPool {
     private boolean release(Leased leased, DisplayKeepAlivePolicy policy) {
         if (leased == null) return false;
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
-            if (controller == leased) controller = null;
+            relinquish(leased);
             if (!leased.session.isUsable() && lease.peek(leased.item.key) == leased.session) {
                 return lease.destroy(leased.item.key);
             }
@@ -239,7 +283,6 @@ public final class DisplaySessionPool {
 
     public void destroyAll() {
         synchronized (DisplayBootstrap.LIFECYCLE_LOCK) {
-            controller = null;
             lease.destroyAll();
         }
     }
