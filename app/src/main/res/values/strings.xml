@@ -700,8 +700,8 @@
     <string name="display_move_to_virtual">移到虚拟屏</string>
     <string name="display_move_failed">当前通道不支持运行中切屏</string>
     <string name="display_failure_badge">%1$s</string>
-    <string name="display_preview_expand">放大预览窗</string>
-    <string name="display_preview_shrink">缩小预览窗</string>
+    <string name="display_preview_expand">恢复虚拟屏预览</string>
+    <string name="display_preview_shrink">收起为悬浮按钮</string>
     <string name="display_preview_drag_resize">拖动右下角调整悬浮窗大小</string>
     <string name="display_preview_click_through">预览点击穿透</string>
     <string name="display_preview_click_through_desc">触摸会落到下方应用，预览窗无法拖动或缩放。可在「工具 → 虚拟屏预览」关闭预览窗</string>

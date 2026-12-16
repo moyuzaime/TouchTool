@@ -1344,6 +1344,11 @@ public class DisplayContractTest {
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
             instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, true);
+            // 工具页可直接展开已收起的单屏预览。
+            instrumentation.runOnMainSync(() -> FloatWindow.getView(tag).findViewById(R.id.displayHeader).performClick());
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(card::performClick);
+            awaitPreviewUi(instrumentation, tag, true);
             instrumentation.runOnMainSync(card::performClick);
             instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
             SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.set(true);
@@ -1446,6 +1451,15 @@ public class DisplayContractTest {
                 String name = names[index];
                 choosePreview(instrumentation, name);
                 awaitPreviewUi(instrumentation, tag, true);
+                if (index == 1) {
+                    savePreviewScreenshot(app, automation, "blue-preview.png");
+                    instrumentation.runOnMainSync(() -> FloatWindow.getView(tag).findViewById(R.id.displayHeader).performClick());
+                    instrumentation.waitForIdleSync();
+                    instrumentation.runOnMainSync(card::performClick);
+                    instrumentation.waitForIdleSync();
+                    choosePreview(instrumentation, name);
+                    awaitPreviewUi(instrumentation, tag, true);
+                }
                 SystemClock.sleep(350);
                 instrumentation.runOnMainSync(() -> {
                     View root = FloatWindow.getView(tag);
@@ -1485,7 +1499,11 @@ public class DisplayContractTest {
             assertProbeColor(pool.currentSession(), Color.BLUE);
             instrumentation.runOnMainSync(card::performClick);
             awaitPreviewUi(instrumentation, tag, true);
-            instrumentation.runOnMainSync(card::performClick);
+            // 原屏释放后，收起的按钮也应随之消失。
+            instrumentation.runOnMainSync(() -> FloatWindow.getView(tag).findViewById(R.id.displayHeader).performClick());
+            finish[1].countDown();
+            SystemClock.sleep(1600);
+            instrumentation.runOnMainSync(() -> assertNull(FloatWindow.getView(tag)));
         } finally {
             for (var latch : finish) latch.countDown();
             DisplayWindowFloatView.dismissWindow();
@@ -1544,9 +1562,9 @@ public class DisplayContractTest {
             awaitPreviewUi(instrumentation, DisplayPreviewFloatView.class.getName(), true);
             savePreviewScreenshot(application, automation, "task-preview.png");
             checkCompactPreview(instrumentation);
-            checkWindowResize(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
             checkGripResize(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
             checkPreviewPinch(instrumentation, automation);
+            checkCollapse(instrumentation, automation, DisplayPreviewFloatView.class.getName(), true);
             DisplayPreviewFloatView.dismissFor(runnable);
             instrumentation.waitForIdleSync();
 
@@ -1571,7 +1589,7 @@ public class DisplayContractTest {
 
             DisplayWindowFloatView.show(packageName);
             awaitPreviewUi(instrumentation, DisplayWindowFloatView.class.getName(), true);
-            checkWindowResize(instrumentation, automation, DisplayWindowFloatView.class.getName(), false);
+            checkCollapse(instrumentation, automation, DisplayWindowFloatView.class.getName(), false);
             if ("com.miui.calculator".equals(packageName)) {
                 int[] initial = previewBounds(instrumentation, R.id.displayViewport);
                 int[] header = previewBounds(instrumentation, R.id.displayHeader);
@@ -1580,7 +1598,9 @@ public class DisplayContractTest {
                 shell(automation, "input swipe " + x + " " + y + " " + (x + 100) + " " + y + " 400");
                 SystemClock.sleep(200);
                 int[] viewport = previewBounds(instrumentation, R.id.displayViewport);
-                assertTrue("拖动标题栏应移动窗口", viewport[0] > initial[0]);
+                assertTrue("拖动标题栏应移动窗口 " + java.util.Arrays.toString(initial) + " → "
+                        + java.util.Arrays.toString(viewport) + " 标题栏 " + java.util.Arrays.toString(header),
+                        viewport[0] > initial[0]);
                 shell(automation, "input swipe " + (viewport[0] + viewport[2] / 2) + " "
                         + (viewport[1] + viewport[3] / 5) + " " + (viewport[0] + viewport[2] / 2)
                         + " " + (viewport[1] + viewport[3] / 3) + " 350");
@@ -1679,6 +1699,7 @@ public class DisplayContractTest {
     private static void checkPreviewPinch(Instrumentation instrumentation, UiAutomation automation) {
         String tag = DisplayPreviewFloatView.class.getName();
         int[] before = previewBounds(instrumentation, tag, R.id.displayViewport);
+        boolean landscape = before[2] > before[3];
         MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
         MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
         for (int i = 0; i < 2; i++) {
@@ -1686,7 +1707,6 @@ public class DisplayContractTest {
             props[i].id = i;
             props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
             coords[i] = new MotionEvent.PointerCoords();
-            coords[i].x = before[0] + before[2] * .5f;
             coords[i].pressure = 1;
         }
         long down = SystemClock.uptimeMillis();
@@ -1699,8 +1719,12 @@ public class DisplayContractTest {
                 default -> MotionEvent.ACTION_MOVE;
             };
             float offset = .15f + .02f * Math.max(0, Math.min(12, i - 1));
-            coords[0].y = before[1] + before[3] * (.5f - offset);
-            coords[1].y = before[1] + before[3] * (.5f + offset);
+            // 沿预览长边张开，横屏时短边不足以跨过系统的双指识别阈值。
+            for (int finger = 0; finger < 2; finger++) {
+                float span = finger == 0 ? -offset : offset;
+                coords[finger].x = before[0] + before[2] * (.5f + (landscape ? span : 0));
+                coords[finger].y = before[1] + before[3] * (.5f + (landscape ? 0 : span));
+            }
             MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
                     i == 0 || i == 15 ? 1 : 2, props, coords, 0, 0, 1, 1, 0, 0,
                     android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
@@ -1722,25 +1746,46 @@ public class DisplayContractTest {
         });
     }
 
-    // 真实点击标题栏两次，检查窗口一大一小且仍在同一块虚拟屏上。
-    private static void checkWindowResize(Instrumentation instrumentation, UiAutomation automation,
-                                          String tag, boolean small) throws Exception {
+    // 真机收起后只有按钮占位。拖动不会展开，点按后回到原屏、原尺寸。
+    private static void checkCollapse(Instrumentation instrumentation, UiAutomation automation,
+                                      String tag, boolean drag) throws Exception {
         DisplaySession session = DisplaySessionPool.getInstance().currentSession();
-        int original = previewBounds(instrumentation, tag, R.id.displayViewport)[2];
-        for (int i = 0; i < 2; i++) {
-            tapPreview(automation, previewBounds(instrumentation, tag, R.id.displayResize), .5, .5);
-            long deadline = SystemClock.uptimeMillis() + 2500;
-            int width;
-            do {
-                SystemClock.sleep(100);
-                width = previewBounds(instrumentation, tag, R.id.displayViewport)[2];
-                if (i == 0 ? width != original : width == original) break;
-            } while (SystemClock.uptimeMillis() < deadline);
-            if (i == 0) assertTrue("窗口尺寸未切换 " + tag, small ? width > original : width < original);
-            else assertEquals(original, width);
-            assertTrue(session == DisplaySessionPool.getInstance().currentSession());
-            if (small) checkCompactPreview(instrumentation);
+        assertNotNull(session);
+        int[] original = previewBounds(instrumentation, tag, R.id.displayViewport);
+        tapPreview(automation, previewBounds(instrumentation, tag, R.id.displayResize), .5, .5);
+        SystemClock.sleep(1150);
+        instrumentation.runOnMainSync(() -> {
+            View root = FloatWindow.getView(tag);
+            View button = root.findViewById(R.id.displayRestore);
+            assertTrue(button.isShown());
+            assertFalse(root.findViewById(R.id.displayViewport).isShown());
+            assertFalse(root.findViewById(R.id.displayHeader).isShown());
+            assertEquals(button.getWidth(), root.getWidth());
+            assertEquals(button.getHeight(), root.getHeight());
+            assertEquals(1, root.getWidth() / (float) root.getHeight(), .01f);
+            assertTrue(root.getWidth() < original[2]);
+        });
+        assertTrue(session.captureFps() <= 10);
+        int[] button = previewBounds(instrumentation, tag, R.id.displayRestore);
+        if (drag) {
+            int x = button[0] + button[2] / 2, y = button[1] + button[3] / 2;
+            shell(automation, "input swipe " + x + " " + y + " " + (x - 280) + " " + (y + 230) + " 450");
+            SystemClock.sleep(250);
+            int[] moved = previewBounds(instrumentation, tag, R.id.displayRestore);
+            assertTrue(moved[0] < button[0] && moved[1] > button[1]);
+            button = moved;
         }
+        android.util.Log.i("PreviewLayout", tag + " 收起 " + java.util.Arrays.toString(button));
+        savePreviewScreenshot(MainApplication.getInstance(), automation,
+                drag ? "preview-button.png" : "window-button.png");
+        tapPreview(automation, button, .5, .5);
+        awaitPreviewUi(instrumentation, tag, true);
+        // 帧已恢复时系统可能还在放大窗口，等窗口位置稳定后再向标题栏发手势。
+        automation.waitForIdle(400, 3000);
+        int[] restored = previewBounds(instrumentation, tag, R.id.displayViewport);
+        assertEquals(original[2], restored[2]);
+        assertEquals(original[3], restored[3]);
+        assertTrue(session == DisplaySessionPool.getInstance().currentSession());
     }
 
     private static int[] previewBounds(Instrumentation instrumentation, int id) {

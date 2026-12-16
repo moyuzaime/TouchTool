@@ -31,7 +31,8 @@ final class DisplayPreviewChrome {
     private final boolean clickThrough;
     private final FrameLayout owner;
     private final Runnable resize;
-    private boolean expanded;
+    private final Runnable visibilityChanged;
+    private volatile boolean collapsed;
     private boolean anchoredLeft;
     private boolean resizePending;
     private int customWidth;
@@ -39,19 +40,20 @@ final class DisplayPreviewChrome {
     private long waitingSince = SystemClock.uptimeMillis();
 
     @SuppressLint("ClickableViewAccessibility")
-    DisplayPreviewChrome(FrameLayout owner, boolean compact, boolean clickThrough, Runnable close, Runnable resize) {
+    DisplayPreviewChrome(FrameLayout owner, boolean compact, boolean clickThrough, Runnable close,
+                         Runnable resize, Runnable visibilityChanged) {
         context = ThemeUtil.wrap(owner.getContext());
         this.owner = owner;
         this.resize = resize;
         this.clickThrough = clickThrough;
         taskPreview = compact;
-        expanded = !compact;
+        this.visibilityChanged = visibilityChanged;
         binding = FloatDisplayChromeBinding.inflate(LayoutInflater.from(context), owner, true);
         inset = dp(compact ? 2 : 8);
         headerHeight = dp(compact ? (clickThrough ? 42 : 48) : 56);
 
         owner.setPadding(inset, 0, inset, inset);
-        owner.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerHigh, compact ? 14 : 28));
+        owner.setBackground(windowBackground());
         owner.setClipToOutline(true);
         owner.setElevation(dp(6));
         binding.displayHeader.getLayoutParams().height = headerHeight;
@@ -60,17 +62,12 @@ final class DisplayPreviewChrome {
             binding.displayResize.setVisibility(View.GONE);
             binding.displayGrip.setVisibility(View.GONE);
         } else {
-            GradientDrawable grip = shape(com.google.android.material.R.attr.colorSurfaceContainerHigh, 16);
-            grip.setAlpha(225);
-            binding.displayGrip.setBackground(grip);
+            // 细线沿取景区圆角内侧绘制，透明热区仍为 32dp。
+            binding.displayGrip.setImageResource(compact
+                    ? R.drawable.display_grip_compact : R.drawable.display_grip);
             binding.displayGrip.setOnTouchListener(this::dragCorner);
-            updateResizeIcon();
-            binding.displayHeader.setOnClickListener(view -> {
-                customWidth = 0;
-                expanded = !expanded;
-                updateResizeIcon();
-                resize.run();
-            });
+            binding.displayHeader.setOnClickListener(view -> setCollapsed(true));
+            binding.displayRestore.setOnClickListener(view -> setCollapsed(false));
         }
         binding.displayViewport.setBackground(shape(com.google.android.material.R.attr.colorSurfaceContainerLow, compact ? 12 : 21));
         binding.displayViewport.setClipToOutline(true);
@@ -88,12 +85,13 @@ final class DisplayPreviewChrome {
         binding.displayClose.setOnClickListener(view -> close.run());
     }
 
-    // 日志窗同款右下角手柄。按下即拦住父窗拖动，手柄手势不传给虚拟屏内的应用。
+    // 按下即拦住父窗拖动，手柄手势不传给虚拟屏内的应用。
     @SuppressLint("ClickableViewAccessibility")
     private boolean dragCorner(View view, MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN -> {
                 view.getParent().requestDisallowInterceptTouchEvent(true);
+                view.setAlpha(1f);
                 startX = event.getRawX();
                 startY = event.getRawY();
                 startWidth = binding.displayViewport.getWidth();
@@ -107,14 +105,17 @@ final class DisplayPreviewChrome {
                         / Math.max(1f, startWidth * startWidth + startHeight * startHeight);
                 resizeTo(startWidth * (1 + factor));
             }
-            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.getParent().requestDisallowInterceptTouchEvent(false);
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                view.setAlpha(0.65f);
+                view.getParent().requestDisallowInterceptTouchEvent(false);
+            }
         }
         return true;
     }
 
     // 只改悬浮窗尺寸，连续移动合并到下一帧。固定左上角，靠近屏幕边缘时由窗口管理器限位。
     void resizeTo(float width) {
-        if (!owner.isAttachedToWindow() || clickThrough) return;
+        if (!owner.isAttachedToWindow() || clickThrough || collapsed) return;
         customWidth = Math.max(1, Math.round(width));
         if (resizePending) return;
         resizePending = true;
@@ -129,14 +130,29 @@ final class DisplayPreviewChrome {
         binding.displayTitle.setText(title);
         binding.displaySubtitle.setText(subtitle);
         binding.displayGlyph.setImageResource(icon);
+        binding.displayRestore.setIconResource(icon);
+        binding.displayRestore.setContentDescription(context.getString(R.string.display_preview_expand)
+                + "，" + title + "，" + subtitle);
     }
 
-    // 小窗优先留出屏号与操作空间。
-    private void updateResizeIcon() {
-        binding.displayGlyph.setVisibility(!taskPreview && expanded ? View.VISIBLE : View.GONE);
-        binding.displayResize.setImageResource(expanded ? R.drawable.icon_zoom_in_map : R.drawable.icon_zoom_out_map);
-        binding.displayResize.setContentDescription(context.getText(expanded
-                ? R.string.display_preview_shrink : R.string.display_preview_expand));
+    boolean isCollapsed() {
+        return collapsed;
+    }
+
+    // 保留同一个悬浮窗及其拖动位置，收起时只让按钮占用触摸区域。
+    void setCollapsed(boolean value) {
+        if (clickThrough || collapsed == value) return;
+        collapsed = value;
+        owner.setElevation(value ? 0 : dp(6));
+        int padding = value ? 0 : inset;
+        owner.setPadding(padding, 0, padding, padding);
+        owner.setBackground(windowBackground());
+        binding.displayHeader.setVisibility(value ? View.GONE : View.VISIBLE);
+        binding.displayViewport.setVisibility(value ? View.GONE : View.VISIBLE);
+        binding.displayRestore.setVisibility(value ? View.VISIBLE : View.GONE);
+        if (!value) setFrameReady(false);
+        visibilityChanged.run();
+        resize.run();
     }
 
     // 穿透模式没有缩放与关闭按钮，副标题则比普通模式长。
@@ -170,8 +186,11 @@ final class DisplayPreviewChrome {
         AppLog.e("虚拟屏", "预览首帧显示超时，纹理就绪=" + textureReady + "，" + session.frameStatus());
     }
 
-    // 标题栏提供两档快捷尺寸，手柄和双指可在屏幕范围内连续调整。
+    // 收起不覆盖自定义尺寸，展开时按最新屏幕方向重新计算。
     int[] windowSize(int logicalWidth, int logicalHeight) {
+        if (collapsed) {
+            return new int[]{binding.displayRestore.getLayoutParams().width, binding.displayRestore.getLayoutParams().height};
+        }
         Rect screen = DisplayUtil.getScreenArea(context);
         boolean landscape = logicalWidth > logicalHeight;
         int maxHeight = Math.max(1, Math.round(screen.height() * 0.88f) - headerHeight - inset);
@@ -182,15 +201,9 @@ final class DisplayPreviewChrome {
             int limit = Math.min(screen.width() - 2 * inset, Math.round(maxHeight * ratio));
             int minimum = taskPreview ? dp(106) : dp(148);
             width = Math.min(limit, Math.max(minimum, customWidth));
-            boolean large = width >= Math.round(Math.min(maxWidth, limit) * 0.8f);
-            if (expanded != large) {
-                expanded = large;
-                updateResizeIcon();
-            }
-            if (!taskPreview) binding.displayGlyph.setVisibility(large && width >= dp(208) ? View.VISIBLE : View.GONE);
-        } else if (!expanded) {
-            int preferred = taskPreview ? dp(landscape ? 204 : 134) : dp(landscape ? 240 : 180);
-            if (taskPreview) preferred = Math.min(preferred, Math.round(dp(landscape ? 110 : 235) * ratio));
+            if (!taskPreview) binding.displayGlyph.setVisibility(width >= dp(208) ? View.VISIBLE : View.GONE);
+        } else if (taskPreview) {
+            int preferred = Math.min(dp(landscape ? 204 : 134), Math.round(dp(landscape ? 110 : 235) * ratio));
             width = Math.min(preferred, Math.round(width * 0.65f));
             maxHeight = Math.round(maxHeight * 0.75f);
         }
@@ -222,6 +235,15 @@ final class DisplayPreviewChrome {
 
     int viewportColor() {
         return DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceContainerLow);
+    }
+
+    // 细描边让按钮落在同色卡片上时也能看清边界。
+    private GradientDrawable windowBackground() {
+        if (!collapsed) return shape(com.google.android.material.R.attr.colorSurfaceContainerHigh, taskPreview ? 14 : 28);
+        GradientDrawable button = shape(com.google.android.material.R.attr.colorSurfaceContainerHighest, 16);
+        button.setStroke(Math.max(1, dp(1) / 2),
+                DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOutlineVariant));
+        return button;
     }
 
     private GradientDrawable shape(int color, int radius) {

@@ -78,7 +78,11 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         new Handler(Looper.getMainLooper()).post(() -> {
             if (runnable.isFinished() || runnable.isStopped() || runnable.getDisplayId() <= 0) return;
             if (current != null) {
-                if (current.runnable == runnable || (automatic && current.stillValid())) return;
+                if (current.runnable == runnable) {
+                    if (!automatic) current.chrome.setCollapsed(false);
+                    return;
+                }
+                if (automatic && current.stillValid()) return;
                 current.dismiss();
             }
             MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -100,7 +104,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         if (targets.isEmpty()) {
             Toast.makeText(context, R.string.display_pool_empty, Toast.LENGTH_SHORT).show();
         } else if (current != null && current.boundSession == targets.get(0).session()) {
-            current.dismiss();
+            if (current.chrome.isCollapsed()) current.chrome.setCollapsed(false);
+            else current.dismiss();
         } else {
             openTarget(context, targets.get(0));
         }
@@ -154,7 +159,10 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
 
     // 只有选中不同的屏才替换现有预览。
     private static void openTarget(Context context, Target target) {
-        if (current != null && current.boundSession == target.session() && current.stillValid()) return;
+        if (current != null && current.boundSession == target.session() && current.stillValid()) {
+            current.chrome.setCollapsed(false);
+            return;
+        }
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service == null || !DisplaySessionPool.getInstance().isCurrent(target)) {
             Toast.makeText(context, R.string.display_preview_changed, Toast.LENGTH_SHORT).show();
@@ -178,7 +186,8 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         manualTarget = target;
         boundSession = target == null ? null : target.session();
         this.clickThrough = SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get();
-        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::updateWindowSize);
+        chrome = new DisplayPreviewChrome(this, true, clickThrough, this::dismiss, this::updateWindowSize,
+                this::onCollapseChanged);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(getContext().getText(R.string.display_preview_compact_title),
                 getContext().getString(clickThrough ? R.string.display_preview_passthrough : R.string.display_preview_screen,
@@ -268,6 +277,21 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
         handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
+    // 按钮状态仍跟踪原任务或选中的屏，只暂停预览自己的帧订阅。
+    private void onCollapseChanged() {
+        if (dismissed) return;
+        hasDrawnFrame = false;
+        if (chrome.isCollapsed()) {
+            if (boundSession != null) boundSession.removeFrameListener(frameListener);
+        } else if (!stillValid()) {
+            dismiss();
+        } else {
+            if (runnable == null) boundSession.addFrameListener(frameListener);
+            else bindPreview();
+            textureView.postOnAnimation(this::refreshFrame);
+        }
+    }
+
     // 留池后旧屏仍然可用，必须解绑原监听才能正确回到后台采集。
     private void bindPreview() {
         DisplaySession session = runnable.addFrameListener(frameListener);
@@ -284,9 +308,6 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
     // 逻辑尺寸已包含旋转。
     private int[] windowSize() {
         Rect screen = DisplayUtil.getScreenArea(getContext(), displayId());
-        if (screen.isEmpty() && lastWindowWidth > 0) {
-            return new int[]{lastWindowWidth, lastWindowHeight};
-        }
         return screen.isEmpty() ? chrome.windowSize(1440, 3200) : chrome.windowSize(screen.width(), screen.height());
     }
 
@@ -317,8 +338,17 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             dismiss();
             return;
         }
-        updateWindowSize();
-        // 虚拟屏静止时合成器不出新帧：首帧主动取一次缓存画面，避免预览一直空着
+        if (!chrome.isCollapsed()) {
+            updateWindowSize();
+            if (runnable != null) bindPreview();
+            refreshFrame();
+        }
+        handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
+    }
+
+    // 展开静止画面时主动读取最新缓存帧。
+    private void refreshFrame() {
+        if (dismissed || chrome.isCollapsed() || !stillValid()) return;
         if (!hasDrawnFrame) chrome.checkWaiting(boundSession, textureReady);
         if (textureReady && !hasDrawnFrame) {
             DisplaySession.FrameSnapshot frame = runnable == null ? boundSession.awaitFrame(0) : runnable.getPreviewFrame();
@@ -327,13 +357,11 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
                 frame.bitmap().recycle();
             }
         }
-        if (runnable != null) bindPreview();
-        handler.postDelayed(this::tick, STATE_CHECK_INTERVAL_MS);
     }
 
     // 收帧线程直绘：等比缩放居中（保持整幅画面可见），上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
-        if (dismissed || frame == null || frame.isRecycled() || !textureReady) return;
+        if (dismissed || chrome.isCollapsed() || frame == null || frame.isRecycled() || !textureReady) return;
         if (manualTarget != null && !DisplaySessionPool.getInstance().isCurrent(manualTarget)) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;
@@ -389,7 +417,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             Canvas finished = canvas;
             canvas = null;
             surface.unlockCanvasAndPost(finished);
-            if (surface != renderSurface) return;
+            if (surface != renderSurface || chrome.isCollapsed()) return;
             if (!hasDrawnFrame) {
                 hasDrawnFrame = true;
                 handler.post(() -> {

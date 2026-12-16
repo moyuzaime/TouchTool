@@ -157,7 +157,8 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         this.packageName = packageName;
         mirrorTarget = target;
         appLabel = target == null ? applicationLabel(context, packageName) : context.getText(R.string.display_preview_mirror);
-        chrome = new DisplayPreviewChrome(this, false, false, this::dismiss, this::resizeWindow);
+        chrome = new DisplayPreviewChrome(this, false, false, this::dismiss, this::resizeWindow,
+                this::onCollapseChanged);
         viewportColor = chrome.viewportColor();
         chrome.setHeader(appLabel, getContext().getText(R.string.display_preview_waiting), R.drawable.icon_touch_app);
         textureView = chrome.binding.displayTexture;
@@ -242,6 +243,19 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         int[] oriented = target == null ? new int[]{1440, 3200}
                 : DisplayRotation.orientedSize(target.getWidth(), target.getHeight(), rotation);
         return chrome.windowSize(Math.max(1, oriented[0]), Math.max(1, oriented[1]));
+    }
+
+    // 按钮不持有预览帧订阅，原有租约和应用仍然保留。
+    private void onCollapseChanged() {
+        hasDrawnFrame = false;
+        renderedFrame = null;
+        DisplaySession active = session;
+        if (dismissed || active == null) return;
+        if (chrome.isCollapsed()) active.removeFrameListener(frameListener);
+        else {
+            active.addFrameListener(frameListener);
+            textureView.postOnAnimation(() -> refreshFrame(active));
+        }
     }
 
     // 切换窗口大小时结束旧坐标系下的手势。
@@ -338,7 +352,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         ownedLease = acquired;
         DisplaySession live = acquired.session;
         session = live;
-        live.addFrameListener(frameListener);
+        if (!chrome.isCollapsed()) live.addFrameListener(frameListener);
         updateWindowSize(live);
         chrome.setHeader(acquired.controls ? appLabel : getContext().getText(R.string.display_preview_mirror),
                 getContext().getString(acquired.controls ? R.string.display_preview_controls
@@ -382,30 +396,35 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
         }
         if (active == null || !active.isUsable()) {
             bindSession();
-        } else {
+        } else if (!chrome.isCollapsed()) {
             updateWindowSize(active);
-            if (!hasDrawnFrame) chrome.checkWaiting(active, textureReady);
-            if (!hasDrawnFrame && textureReady) {
-                OPERATIONS.execute(() -> {
-                    if (session != active || hasDrawnFrame) return;
-                    DisplaySession.FrameSnapshot frame = active.awaitFrame(0);
-                    if (frame != null) {
-                        try {
-                            drawFrame(frame.bitmap(), frame.info());
-                        } finally {
-                            frame.bitmap().recycle();
-                        }
-                    }
-                });
-            }
+            refreshFrame(active);
         }
         handler.postDelayed(checkSession, STATE_CHECK_INTERVAL_MS);
+    }
+
+    // 展开后即使应用静止也要重画一次。
+    private void refreshFrame(DisplaySession active) {
+        if (dismissed || session != active || chrome.isCollapsed() || hasDrawnFrame) return;
+        chrome.checkWaiting(active, textureReady);
+        if (!textureReady) return;
+        OPERATIONS.execute(() -> {
+            if (session != active || chrome.isCollapsed() || hasDrawnFrame) return;
+            DisplaySession.FrameSnapshot frame = active.awaitFrame(0);
+            if (frame != null) {
+                try {
+                    drawFrame(frame.bitmap(), frame.info());
+                } finally {
+                    frame.bitmap().recycle();
+                }
+            }
+        });
     }
 
     // 收帧线程直绘到 TextureView：硬件 Canvas 零拷贝 blit，主线程不参与；上一帧没画完就丢新帧
     private void drawFrame(Bitmap frame, DisplaySession.FrameInfo info) {
         if (mirrorTarget != null && !DisplaySessionPool.getInstance().isCurrent(mirrorTarget)) return;
-        if (dismissed || session == null || session.getDisplayId() != info.displayId() || frame == null || frame.isRecycled() || !textureReady) return;
+        if (dismissed || chrome.isCollapsed() || session == null || session.getDisplayId() != info.displayId() || frame == null || frame.isRecycled() || !textureReady) return;
         Surface surface = renderSurface;
         if (surface == null || !surface.isValid()) return;
         if (!drawing.compareAndSet(false, true)) return;
@@ -451,7 +470,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
             Canvas finished = canvas;
             canvas = null;
             surface.unlockCanvasAndPost(finished);
-            if (surface != renderSurface || session == null || session.getDisplayId() != info.displayId()) return;
+            if (surface != renderSurface || chrome.isCollapsed() || session == null || session.getDisplayId() != info.displayId()) return;
             renderedFrame = new DrawnFrame(info, frame.getWidth(), frame.getHeight());
             if (!hasDrawnFrame) {
                 hasDrawnFrame = true;
