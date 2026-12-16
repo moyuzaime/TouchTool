@@ -16,6 +16,7 @@ import top.bogey.touch_tool.service.display.DisplayFlags;
 import top.bogey.touch_tool.service.display.DisplayKeepAlivePolicy;
 import top.bogey.touch_tool.service.display.DisplayProfile;
 import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.service.display.DisplaySessionPool;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.SuperUser;
@@ -85,6 +86,8 @@ public final class DisplayDiagnosticsExporter {
         builder.append("最近建屏 flags：").append(lastFlags == 0 ? "（本次进程尚未建屏）"
                 : "0x" + Integer.toHexString(lastFlags)).append('\n');
         builder.append("最近建屏参数：").append(DisplaySession.getLastCreatedProfile()).append('\n');
+        DisplaySession current = DisplaySessionPool.getInstance().currentSession();
+        if (current != null) builder.append("当前取帧：").append(current.frameStatus()).append('\n');
         builder.append("屏生命周期：").append(DisplayKeepAlivePolicy.of(
                 SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MODE.get(),
                 SettingSaver.TASK_DISPLAY_KEEP_ALIVE_MINUTES.get()).label()).append('\n');

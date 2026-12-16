@@ -369,6 +369,8 @@ public final class CompatibilityCheck {
             if (leased == null) return CheckResult.fail("建屏失败：屏池已满或特权通道不可用");
             boolean reused = leased.reused;
             DisplaySession session = leased.session;
+            // 后面会单独测试 DPI 调整，建屏报告保留滑动实测时的原始密度。
+            int initialDpi = session.getDensityDpi();
             String flags = session.getActualFlags() == 0 ? "未知"
                     : String.format("0x%08X", session.getActualFlags());
             addDisplayPolicies(report, session.getActualFlags(),
@@ -393,7 +395,7 @@ public final class CompatibilityCheck {
             return CheckResult.pass((reused ? "复用现有虚拟屏" : "建屏成功")
                     + " displayId=" + session.getDisplayId()
                     + "，参数 " + profile.label() + "，" + session.getWidth() + "×" + session.getHeight()
-                    + "@" + session.getDensityDpi() + "，flags=" + flags
+                    + "@" + initialDpi + "，flags=" + flags
                     + "，DPI-only resize=" + (reused ? "跳过（复用中）" : dpiOnly ? "成功" : "失败")
                     + "，按屏命令=" + (commandOk ? "可用" : "不可用")
                     + "，系统内本应用虚拟屏=" + DisplayBootstrap.countTouchToolDisplays() + " 块");

@@ -15,6 +15,7 @@ import android.view.WindowManager;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.service.display.DisplayGesture;
@@ -52,7 +53,9 @@ public final class DisplayTouchProbe {
         Handler main = new Handler(Looper.getMainLooper());
         // 布局完成时输入窗口可能尚未注册，等待测试色实际出现在副屏帧中。
         CountDownLatch visible = new CountDownLatch(1);
+        AtomicBoolean receivedFrame = new AtomicBoolean();
         DisplaySession.FrameListener listener = (frame, info) -> {
+            receivedFrame.set(true);
             int color = frame.getPixel(frame.getWidth() / 2, frame.getHeight() / 2);
             if (Color.green(color) > 200 && Color.red(color) < 50 && Color.blue(color) < 50) {
                 visible.countDown();
@@ -63,7 +66,10 @@ public final class DisplayTouchProbe {
         try {
             if (!probe.ready.await(2, TimeUnit.SECONDS)) return CheckResult.skip("测试窗口未就绪");
             if (probe.error != null) return CheckResult.skip(probe.error);
-            if (!visible.await(2, TimeUnit.SECONDS)) return CheckResult.skip("未取得测试窗口画面，未发送手势");
+            if (!visible.await(4, TimeUnit.SECONDS)) {
+                String reason = receivedFrame.get() ? "已收到画面，但未识别到测试窗口" : "未收到可读画面";
+                return CheckResult.skip(reason + "，未发送手势。" + session.frameStatus());
+            }
             // 给系统输入分发器留出同步新窗口的时间。
             Thread.sleep(100);
             Rect area = probe.bounds;

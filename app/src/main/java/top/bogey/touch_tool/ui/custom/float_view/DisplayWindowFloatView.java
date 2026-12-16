@@ -161,11 +161,15 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
             @Override
             public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surfaceTexture, int width, int height) {
                 surfaceTexture.setDefaultBufferSize(Math.max(1, width), Math.max(1, height));
+                hasDrawnFrame = false;
             }
 
             @Override
             public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surfaceTexture) {
                 textureReady = false;
+                hasDrawnFrame = false;
+                renderedFrame = null;
+                chrome.setFrameReady(false);
                 Surface old = renderSurface;
                 renderSurface = null;
                 if (old != null) {
@@ -372,6 +376,7 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
             bindSession();
         } else {
             updateWindowSize(active);
+            if (!hasDrawnFrame) chrome.checkWaiting(active, textureReady);
             if (!hasDrawnFrame && textureReady) {
                 OPERATIONS.execute(() -> {
                     if (session != active || hasDrawnFrame) return;
@@ -433,6 +438,11 @@ public class DisplayWindowFloatView extends FrameLayout implements FloatInterfac
                 canvas.drawBitmap(frame, null, dstRect, null);
                 canvas.restore();
             }
+            // 只有成功提交到当前窗口的画面才能解除等待并允许按画面坐标操作。
+            Canvas finished = canvas;
+            canvas = null;
+            surface.unlockCanvasAndPost(finished);
+            if (surface != renderSurface || session == null || session.getDisplayId() != info.displayId()) return;
             renderedFrame = new DrawnFrame(info, frame.getWidth(), frame.getHeight());
             if (!hasDrawnFrame) {
                 hasDrawnFrame = true;

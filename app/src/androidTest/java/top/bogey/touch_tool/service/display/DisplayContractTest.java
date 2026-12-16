@@ -14,10 +14,12 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.ImageReader;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.Display;
 import android.view.MotionEvent;
+import android.view.Surface;
 import android.view.View;
 import android.view.inspector.WindowInspector;
 import android.widget.CompoundButton;
@@ -409,6 +411,127 @@ public class DisplayContractTest {
             recorder.stop();
             session.removeConsumer(consumer);
             pool.release(lease);
+        }
+    }
+
+    // 让系统先把画面写到旁路 Surface，模拟建屏成功但预览拿不到首帧。
+    private static IDisplayService redirectDisplay(IDisplayService service, ImageReader sink,
+                                                   AtomicReference<Surface> hold) {
+        return (IDisplayService) java.lang.reflect.Proxy.newProxyInstance(
+                IDisplayService.class.getClassLoader(), new Class<?>[]{IDisplayService.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("createDisplayEx")) args[0] = sink.getSurface();
+                    if (hold != null && method.getName().equals("resizeDisplay")) {
+                        hold.set((Surface) args[1]);
+                        args[1] = sink.getSurface();
+                    }
+                    return method.invoke(service, args);
+                });
+    }
+
+    // 按故障报告的分辨率建屏，核对恢复后的窗口帧和任务截图像素。
+    @Test
+    public void previewRecoversMissingFirstFrameWithoutRecreatingDisplay() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        IDisplayService service = DisplayCapability.displayService();
+        try (ImageReader sink = ImageReader.newInstance(
+                1200, 2608, android.graphics.PixelFormat.RGBA_8888, 3)) {
+            IDisplayService redirected = redirectDisplay(service, sink, null);
+            DisplaySession session = DisplaySession.create(redirected, 1200, 2608, 320);
+            int displayId = session.getDisplayId();
+            CountDownLatch red = new CountDownLatch(1);
+            CountDownLatch blue = new CountDownLatch(1);
+            DisplaySession.FrameListener listener = (frame, info) -> {
+                if (info.displayId() != displayId) return;
+                int center = frame.getPixel(600, 1304);
+                if (center == Color.RED) red.countDown();
+                if (center == Color.BLUE) blue.countDown();
+            };
+            try {
+                String pkg = InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+                String command = "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName();
+                assertTrue(service.runCommandOnDisplay(displayId, command).getResult());
+                assertNull(session.awaitFrame(0));
+                session.addFrameListener(listener);
+                boolean received = red.await(5, TimeUnit.SECONDS);
+                android.util.Log.i("DisplayContractTest", session.frameStatus());
+                assertTrue(session.frameStatus(), received);
+                assertEquals(displayId, session.getDisplayId());
+                DisplaySession.FrameSnapshot snapshot = session.awaitTaskFrame(1000);
+                assertNotNull(snapshot);
+                try {
+                    assertEquals(Color.RED, snapshot.bitmap().getPixel(600, 1304));
+                } finally {
+                    snapshot.bitmap().recycle();
+                }
+                assertTrue(service.runCommandOnDisplay(displayId, command + " --ez blue true").getResult());
+                assertTrue("恢复后仍应持续更新画面", blue.await(3, TimeUnit.SECONDS));
+            } finally {
+                session.removeFrameListener(listener);
+                session.release();
+            }
+        }
+    }
+
+    // 持续阻断两条取帧路径，超时后再接回最后一块 Surface，原预览窗应自行恢复。
+    @Test
+    public void lateFrameClearsPreviewTimeout() throws Exception {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        shell(automation, "am start -W -n " + app.getPackageName() + "/" + MainActivity.class.getName());
+        awaitAccessibility(app);
+        instrumentation.runOnMainSync(() -> app.startActivity(
+                new Intent(app, DisplaySettingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        IDisplayService service = DisplayCapability.displayService();
+        AtomicReference<Surface> held = new AtomicReference<>();
+        try (ImageReader sink = ImageReader.newInstance(720, 1440, android.graphics.PixelFormat.RGBA_8888, 3)) {
+            DisplaySession session = DisplaySession.create(redirectDisplay(service, sink, held), 720, 1440, 320);
+            TaskRunnable runnable = new TaskRunnable(new Task(), new ManualStartAction()) {
+                @Override public int getDisplayId() { return session.getDisplayId(); }
+                @Override public DisplaySession addFrameListener(DisplaySession.FrameListener listener) {
+                    session.addFrameListener(listener);
+                    return session;
+                }
+                @Override public DisplaySession.FrameSnapshot getPreviewFrame() { return session.awaitFrame(0); }
+            };
+            String tag = DisplayPreviewFloatView.class.getName();
+            try {
+                DisplayPreviewFloatView.show(runnable);
+                long deadline = SystemClock.uptimeMillis() + 8500;
+                CountDownLatch hint = new CountDownLatch(1);
+                do {
+                    instrumentation.runOnMainSync(() -> {
+                        View root = FloatWindow.getView(tag);
+                        if (root != null && root.findViewById(R.id.displayWaiting).isShown()
+                                && !root.findViewById(R.id.displayWaitingProgress).isShown()) hint.countDown();
+                    });
+                } while (!hint.await(100, TimeUnit.MILLISECONDS) && SystemClock.uptimeMillis() < deadline);
+                assertEquals("超时后不应继续转圈", 0, hint.getCount());
+                instrumentation.runOnMainSync(() -> {
+                    View root = FloatWindow.getView(tag);
+                    assertNotNull(root);
+                    assertTrue(root.findViewById(R.id.displayWaiting).isShown());
+                    assertFalse(root.findViewById(R.id.displayWaitingProgress).isShown());
+                    assertEquals(app.getString(R.string.display_preview_no_frame),
+                            root.<android.widget.TextView>findViewById(R.id.displayWaitingText).getText().toString());
+                });
+                if (InstrumentationRegistry.getArguments().containsKey("captureFrameTimeout")) {
+                    savePreviewScreenshot(app, automation, "preview-timeout.png");
+                }
+                assertNotNull(held.get());
+                assertTrue(service.resizeDisplay(session.getDisplayId(), held.get(), 720, 1440, 320));
+                String pkg = instrumentation.getContext().getPackageName();
+                assertTrue(service.runCommandOnDisplay(session.getDisplayId(),
+                        "am start -W -n " + pkg + "/" + DisplayTestActivity.class.getName()).getResult());
+                awaitPreviewUi(instrumentation, tag, !SettingSaver.TASK_DISPLAY_PREVIEW_CLICK_THROUGH.get());
+                assertTrue(session.hasReadableFrame());
+            } finally {
+                DisplayPreviewFloatView.dismissFor(runnable);
+                instrumentation.waitForIdleSync();
+                session.release();
+            }
         }
     }
 

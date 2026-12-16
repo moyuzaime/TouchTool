@@ -705,6 +705,8 @@
     <string name="display_preview_compact_title">实时预览</string>
     <string name="display_preview_close">关闭预览</string>
     <string name="display_preview_waiting">等待画面</string>
+    <string name="display_preview_no_frame">暂未收到画面\n请在虚拟屏设置中\n导出诊断日志</string>
+    <string name="display_preview_draw_failed">收到画面但显示失败\n请在虚拟屏设置中\n导出诊断日志</string>
     <string name="display_preview_screen">屏 #%1$d</string>
     <string name="display_preview_passthrough">点击穿透 · 屏 #%1$d</string>
     <string name="display_preview_mirror">虚拟屏镜像</string>

@@ -3,12 +3,16 @@ package top.bogey.touch_tool.ui.custom.float_view;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.FloatDisplayChromeBinding;
+import top.bogey.touch_tool.service.display.DisplaySession;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.ThemeUtil;
 
@@ -18,6 +22,7 @@ final class DisplayPreviewChrome {
     private final Context context;
     private final int inset;
     private final int headerHeight;
+    private long waitingSince = SystemClock.uptimeMillis();
 
     @SuppressLint("ClickableViewAccessibility")
     DisplayPreviewChrome(FrameLayout owner, boolean compact, boolean clickThrough, Runnable close) {
@@ -68,6 +73,22 @@ final class DisplayPreviewChrome {
     // 等首帧时显示状态，并避免遮挡后续画面。
     void setFrameReady(boolean ready) {
         binding.displayWaiting.setVisibility(ready ? View.GONE : View.VISIBLE);
+        if (!ready) {
+            waitingSince = SystemClock.uptimeMillis();
+            binding.displayWaitingProgress.setVisibility(View.VISIBLE);
+            binding.displayWaitingText.setText(R.string.display_preview_waiting);
+        }
+    }
+
+    // 超时后保留订阅，迟到的首帧仍能自动收起提示。
+    void checkWaiting(DisplaySession session, boolean textureReady) {
+        if (session == null || binding.displayWaiting.getVisibility() != View.VISIBLE
+                || binding.displayWaitingProgress.getVisibility() != View.VISIBLE
+                || SystemClock.uptimeMillis() - waitingSince < 5000) return;
+        binding.displayWaitingProgress.setVisibility(View.GONE);
+        binding.displayWaitingText.setText(session.hasReadableFrame()
+                ? R.string.display_preview_draw_failed : R.string.display_preview_no_frame);
+        AppLog.e("虚拟屏", "预览首帧显示超时，纹理就绪=" + textureReady + "，" + session.frameStatus());
     }
 
     int[] windowSize(int contentWidth, int contentHeight) {

@@ -3,11 +3,14 @@ package top.bogey.touch_tool.service.display;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.PixelFormat;
+import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
@@ -38,6 +41,8 @@ import top.bogey.touch_tool.utils.AppLog;
 public final class DisplaySession {
     private static final String TAG = "虚拟屏";
     public static final int PREVIEW_MAX_FPS = 30;
+    private static final int FIRST_FRAME_WAIT_MS = 800;
+    private static final int GPU_READBACK_FPS = 10;
     private final DisplayAudio audio = new DisplayAudio();
     private final DisplayFrameRate rate = new DisplayFrameRate(SystemClock.uptimeMillis());
     private final Set<FrameListener> previews = ConcurrentHashMap.newKeySet();
@@ -84,6 +89,11 @@ public final class DisplaySession {
     private final DisplayKeepAlivePolicy keepAlivePolicy;
     // 屏尺寸/密度会随主屏旋转、分屏调整变化，resize 时整体替换
     private volatile ImageReader reader;
+    private volatile boolean gpuReader;
+    private boolean recoveryAttempted;
+    private volatile String readError;
+    private volatile String previousReadStatus;
+    private volatile int acquiredFrames;
     private volatile int width;
     private volatile int height;
     private volatile int densityDpi;
@@ -107,7 +117,7 @@ public final class DisplaySession {
     private byte[] frameBytes;
     private Image pendingImage;
     private FrameInfo pendingInfo;
-    private FrameInfo frameInfo;
+    private volatile FrameInfo frameInfo;
     private int imageVersion;
     private volatile int displayRotation;
 
@@ -362,47 +372,56 @@ public final class DisplaySession {
                 }
                 return ok;
             }
-            ImageReader newReader = null;
-            try {
+            return replaceReader(newWidth, newHeight, dpi, false, false);
+        }
+    }
+
+    // 必须持有 geometryLock。特权侧确认换面后才交接 reader，失败继续使用原屏。
+    private boolean replaceReader(int newWidth, int newHeight, int dpi, boolean gpu, boolean recovery) {
+        ImageReader newReader = null;
+        try {
+            if (gpu && Build.VERSION.SDK_INT >= 30) {
+                newReader = ImageReader.newInstance(newWidth, newHeight, ImageFormat.PRIVATE, 3,
+                        HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
+            } else {
                 newReader = ImageReader.newInstance(newWidth, newHeight, PixelFormat.RGBA_8888, 3);
-                newReader.setOnImageAvailableListener(this::onImageAvailable, handler);
-                if (!service.resizeDisplay(id, newReader.getSurface(), newWidth, newHeight, dpi)) {
-                    closeQuietly(newReader);
-                    AppLog.e(TAG, "虚拟屏 resize 失败，保持原尺寸 " + width + "x" + height);
-                    return false;
-                }
-                ImageReader oldReader;
-                int oldWidth = width;
-                int oldHeight = height;
-                width = newWidth;
-                height = newHeight;
-                densityDpi = dpi;
-                synchronized (frameLock) {
-                    oldReader = reader;
-                    clearPendingFrame();
-                    reader = newReader;
-                    if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
-                    fullFrame = null;
-                    frameBytes = null;
-                    frameInfo = null;
-                }
-                if (oldReader != null) {
-                    try {
-                        oldReader.setOnImageAvailableListener(null, null);
-                        oldReader.close();
-                    } catch (Throwable ignored) {
-                    }
-                }
-                ImageReader resizedReader = newReader;
-                handler.post(() -> onImageAvailable(resizedReader));
-                AppLog.d(TAG, "虚拟屏尺寸 " + oldWidth + "x" + oldHeight + " -> " + newWidth + "x" + newHeight);
-                return true;
-            } catch (Throwable e) {
+            }
+            newReader.setOnImageAvailableListener(this::onImageAvailable, handler);
+            if (!service.resizeDisplay(displayId, newReader.getSurface(), newWidth, newHeight, dpi)) {
                 closeQuietly(newReader);
-                AppLog.e(TAG, "调整虚拟屏尺寸失败", e);
+                AppLog.e(TAG, "虚拟屏 resize 失败，保持原尺寸 " + width + "x" + height);
                 return false;
             }
+        } catch (RuntimeException | LinkageError e) {
+            closeQuietly(newReader);
+            AppLog.e(TAG, "虚拟屏绑定取帧通道失败", e);
+            return false;
         }
+        ImageReader oldReader;
+        if (!recovery) AppLog.d(TAG, "虚拟屏尺寸 " + width + "x" + height + " -> " + newWidth + "x" + newHeight);
+        synchronized (frameLock) {
+            oldReader = reader;
+            clearPendingFrame();
+            width = newWidth;
+            height = newHeight;
+            densityDpi = dpi;
+            if (!recovery) previousReadStatus = null;
+            gpuReader = gpu;
+            recoveryAttempted = recovery;
+            acquiredFrames = 0;
+            readError = null;
+            lastAcquireAt = 0;
+            reader = newReader;
+            if (fullFrame != null && !fullFrame.isRecycled()) fullFrame.recycle();
+            fullFrame = null;
+            frameBytes = null;
+            frameInfo = null;
+        }
+        closeQuietly(oldReader);
+        ImageReader resizedReader = newReader;
+        handler.post(() -> onImageAvailable(resizedReader));
+        if (gpu || (!recovery && !previews.isEmpty())) scheduleFrameCheck();
+        return true;
     }
 
     // 屏方向锁定（A5）：先下发 user-rotation 命令，再按锁定方向调整 surface 尺寸；低版本返回 false 由调用方降级
@@ -521,6 +540,55 @@ public final class DisplaySession {
         if (listener == null || !isUsable() || !previews.add(listener)) return;
         audio.preview(true);
         subscribe(listener);
+        scheduleFrameCheck();
+    }
+
+    // 只检查首帧。静止画面不持续出帧，也无需反复换面。
+    private void scheduleFrameCheck() {
+        handler.removeCallbacks(checkFirstFrame);
+        handler.postDelayed(checkFirstFrame, FIRST_FRAME_WAIT_MS);
+    }
+
+    private final Runnable checkFirstFrame = this::recoverFirstFrame;
+
+    // 先主动取一次队列，仍没有可读画面时换用硬件缓冲。兼容路径也失败则退回普通读屏。
+    private void recoverFirstFrame() {
+        synchronized (geometryLock) {
+            if (!isUsable() || displayId <= 0 || (!gpuReader && previews.isEmpty())) return;
+            synchronized (frameLock) {
+                if (frameInfo != null || (recoveryAttempted && !gpuReader)) return;
+                consumePendingFrame(true);
+                if (frameInfo != null) return;
+                recoveryAttempted = true;
+            }
+            if (!isUsable()) return;
+            boolean tryGpu = !gpuReader && Build.VERSION.SDK_INT >= 30;
+            String status = currentReadStatus();
+            AppLog.e(TAG, "屏 #" + displayId + " 首帧超时，尝试" + (tryGpu ? "硬件缓冲" : "重新绑定 RGBA") + "，" + status);
+            previousReadStatus = previousReadStatus == null ? status : previousReadStatus + " → " + status;
+            if (!replaceReader(width, height, densityDpi, tryGpu, true) && tryGpu && isUsable()) {
+                previousReadStatus += " → 硬件缓冲绑定失败";
+                replaceReader(width, height, densityDpi, false, true);
+            }
+        }
+    }
+
+    // 预览等待提示只读帧状态，不在主线程等待取帧锁。
+    public boolean hasReadableFrame() {
+        return frameInfo != null;
+    }
+
+    // 保留切换前的失败阶段，便于自检和导出诊断区分无帧与解码失败。
+    public String frameStatus() {
+        String previous = previousReadStatus;
+        return "屏 #" + displayId + " " + (previous == null ? "" : previous + " → ") + currentReadStatus();
+    }
+
+    // 只记录通道、帧数和错误，不包含画面内容。
+    private String currentReadStatus() {
+        String error = readError;
+        return (gpuReader ? "硬件缓冲" : "RGBA") + "，收到 " + acquiredFrames + " 帧，"
+                + (hasReadableFrame() ? "已有可读帧" : "无可读帧") + (error == null ? "" : "，" + error);
     }
 
     // 后台录制不会改变应用声音。
@@ -545,7 +613,8 @@ public final class DisplaySession {
 
     // 预览优先，只有录制订阅时保持录制的采样频率。
     int captureFps() {
-        return rate.fps(SystemClock.uptimeMillis(), !previews.isEmpty(), !frameListeners.isEmpty(), probeActive);
+        int fps = rate.fps(SystemClock.uptimeMillis(), !previews.isEmpty(), !frameListeners.isEmpty(), probeActive);
+        return gpuReader ? Math.min(fps, GPU_READBACK_FPS) : fps;
     }
 
     private final Runnable drainFrame = () -> consumePendingFrame(false);
@@ -570,6 +639,7 @@ public final class DisplaySession {
             try {
                 Image image = reader.acquireLatestImage();
                 if (image != null) {
+                    acquiredFrames++;
                     clearPendingFrame();
                     pendingImage = image;
                     pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
@@ -578,19 +648,31 @@ public final class DisplaySession {
                 }
                 if (pendingImage == null || !requested && consumers.isEmpty() && !probeActive) return;
                 try {
-                    if (!copyPendingFrame()) return;
+                    if (!copyPendingFrame()) {
+                        if (readError == null) recordReadError("帧数据不可读，格式 " + pendingImage.getFormat());
+                        return;
+                    }
+                    if (frameInfo == null && recoveryAttempted) AppLog.d(TAG, "已恢复取帧 " + displayId
+                            + (gpuReader ? " 硬件缓冲" : " RGBA"));
+                    readError = null;
                     frameInfo = pendingInfo;
                     frameLock.notifyAll();
                     if (probeActive) analyzeProbeFrame();
                 } finally {
                     clearPendingFrame();
                 }
-            } catch (RuntimeException e) {
-                if (isUsable()) AppLog.e(TAG, "采集虚拟屏帧失败", e);
+            } catch (RuntimeException | LinkageError e) {
+                if (isUsable()) recordReadError(e.getClass().getSimpleName() + " " + e.getMessage());
                 return;
             }
         }
         requestPreviewDispatch();
+    }
+
+    // 同一段连续失败只记一次，避免每帧写日志挤掉建屏信息。
+    private void recordReadError(String error) {
+        if (readError == null) AppLog.e(TAG, "采集虚拟屏帧失败 " + displayId + "，" + error);
+        readError = error;
     }
 
     private void clearPendingFrame() {
@@ -603,14 +685,21 @@ public final class DisplaySession {
 
     // RGBA 行宽可能含填充；按实际宽度压紧，与主屏截图共用行拷贝实现。
     private boolean copyPendingFrame() {
-        Image.Plane plane = pendingImage.getPlanes()[0];
+        if (gpuReader && Build.VERSION.SDK_INT >= 30) return copyHardwareFrame();
+        Image.Plane[] planes = pendingImage.getPlanes();
+        if (planes.length == 0) return false;
+        Image.Plane plane = planes[0];
         ByteBuffer buffer = plane.getBuffer();
         int imageWidth = pendingImage.getWidth();
         int imageHeight = pendingImage.getHeight();
         int rowBytes = imageWidth * 4;
         int rowStride = plane.getRowStride();
         int bytes = rowBytes * imageHeight;
-        if (plane.getPixelStride() != 4 || rowStride < rowBytes) return false;
+        if (plane.getPixelStride() != 4 || rowStride < rowBytes
+                || buffer.limit() < (long) (imageHeight - 1) * rowStride + rowBytes) {
+            recordReadError("像素步长 " + plane.getPixelStride() + "，行跨度 " + rowStride + "，长度 " + buffer.limit());
+            return false;
+        }
         buffer.rewind();
         if (rowStride != rowBytes) {
             if (frameBytes == null || frameBytes.length < bytes) frameBytes = new byte[bytes];
@@ -626,6 +715,25 @@ public final class DisplaySession {
         }
         fullFrame.copyPixelsFromBuffer(buffer);
         return true;
+    }
+
+    // PRIVATE 帧没有 CPU 像素平面，在归还 Image 前将硬件位图读回独立的软件位图。
+    @androidx.annotation.RequiresApi(30)
+    private boolean copyHardwareFrame() {
+        try (HardwareBuffer buffer = pendingImage.getHardwareBuffer()) {
+            if (buffer == null) return false;
+            Bitmap hardware = Bitmap.wrapHardwareBuffer(buffer, null);
+            if (hardware == null) return false;
+            try {
+                Bitmap copy = hardware.copy(Bitmap.Config.ARGB_8888, false);
+                if (copy == null) return false;
+                if (fullFrame != null) fullFrame.recycle();
+                fullFrame = copy;
+                return true;
+            } finally {
+                hardware.recycle();
+            }
+        }
     }
 
     // 输出线程只取最近的一帧，慢预览不会把收帧线程或队列拖住。

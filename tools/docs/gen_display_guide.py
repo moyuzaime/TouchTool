@@ -336,9 +336,13 @@ def parse_lease(rel):
 def parse_preview(rel):
     text = read(rel)
     require("addFrameListener" in text, f"{rel} 里找不到帧监听注册")
-    match = re.search(r"PREVIEW_MAX_FPS\s*=\s*(\d+)\s*;", read(SESSION_REL))
-    require(match is not None, f"{SESSION_REL} 里找不到 PREVIEW_MAX_FPS")
-    return int(match.group(1))
+    session = read(SESSION_REL)
+    values = {}
+    for name in ("PREVIEW_MAX_FPS", "GPU_READBACK_FPS", "FIRST_FRAME_WAIT_MS"):
+        match = re.search(r"\b" + name + r"\s*=\s*(\d+)\s*;", session)
+        require(match is not None, f"{SESSION_REL} 里找不到 {name}")
+        values[name] = int(match.group(1))
+    return values
 
 
 def parse_rates(rel):
@@ -472,7 +476,9 @@ def build_facts(sources):
         "small_window_delay_default": str(small_window_delay),
         "small_window_delay_min": str(small_window_range[0]),
         "small_window_delay_max": str(small_window_range[1]),
-        "preview_max_fps": str(preview),
+        "preview_max_fps": str(preview["PREVIEW_MAX_FPS"]),
+        "gpu_readback_fps": str(preview["GPU_READBACK_FPS"]),
+        "first_frame_wait_ms": str(preview["FIRST_FRAME_WAIT_MS"]),
         "idle_fps": str(sources["rates"]["IDLE"]),
         "normal_fps": str(sources["rates"]["NORMAL"]),
         "active_fps": str(sources["rates"]["ACTIVE"]),

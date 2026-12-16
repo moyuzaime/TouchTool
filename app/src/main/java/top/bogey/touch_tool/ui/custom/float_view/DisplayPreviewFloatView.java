@@ -219,6 +219,7 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
             }
         }
         // 虚拟屏静止时合成器不出新帧：首帧主动取一次缓存画面，避免预览一直空着
+        if (!hasDrawnFrame) chrome.checkWaiting(boundSession, textureReady);
         if (textureReady && !hasDrawnFrame) {
             DisplaySession.FrameSnapshot frame = runnable.getPreviewFrame();
             if (frame != null) {
@@ -283,6 +284,11 @@ public class DisplayPreviewFloatView extends FrameLayout implements FloatInterfa
                 canvas.drawBitmap(frame, null, dstRect, null);
                 canvas.restore();
             }
+            // 提交失败仍保留等待态，下次检查会重绘缓存帧。
+            Canvas finished = canvas;
+            canvas = null;
+            surface.unlockCanvasAndPost(finished);
+            if (surface != renderSurface) return;
             if (!hasDrawnFrame) {
                 hasDrawnFrame = true;
                 handler.post(() -> {

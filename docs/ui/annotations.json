@@ -433,6 +433,14 @@
       ]
     },
     {
+      "source": "preview-timeout.png",
+      "out": "preview-timeout.png",
+      "crop": [950, 135, 484, 1060],
+      "boxes": [
+        {"n": 5, "x": 42, "y": 510, "w": 387, "h": 225}
+      ]
+    },
+    {
       "source": "windowed-app.png",
       "out": "windowed-app.png",
       "crop": [220, 340, 1120, 2510],
