@@ -811,6 +811,11 @@
 
 ### 实时预览
 
+[<img src="ui/images/preview-menu.png" alt="蓝图更多菜单中的虚拟屏预览开关" width="300">](ui/images/preview-menu.png) [<img src="ui/images/preview-menu-off.png" alt="总开关关闭时的菜单提示" width="300">](ui/images/preview-menu-off.png)
+
+1. 在「设置 → 任务设置 → 虚拟屏」打开「虚拟屏实时预览」总开关。顶层任务蓝图的「更多 → 虚拟屏预览」默认开启，点整行或开关就能单独关闭当前任务的自动预览。子任务共用顶层任务的选择。菜单显示不全时可向上滑动。
+2. 总开关关闭时，所有任务都不会自动弹出预览窗。菜单会提示总开关已关，仍可提前设置当前任务。两个开关都开启后，任务下次进入虚拟屏时自动显示画面。运行中也可点手动执行悬浮窗里的屏号查看画面。
+
 [<img src="ui/images/task-preview.png" alt="实时预览" width="286">](ui/images/task-preview.png)
 
 1. 标题栏显示「实时预览」和屏号。拖动标题栏移动窗口。

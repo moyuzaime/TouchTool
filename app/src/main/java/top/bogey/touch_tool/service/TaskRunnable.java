@@ -514,7 +514,7 @@ public class TaskRunnable implements Runnable {
         startActivityKeepAlive();
         startRecorderIfNeeded();
         try {
-            if (SettingSaver.TASK_DISPLAY_PREVIEW.get()) {
+            if (task.isDisplayPreviewEnabled() && SettingSaver.TASK_DISPLAY_PREVIEW.get()) {
                 top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView.show(this);
             }
         } catch (Throwable ignored) {

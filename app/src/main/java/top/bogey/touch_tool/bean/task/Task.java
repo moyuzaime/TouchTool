@@ -40,6 +40,8 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 public class Task extends Identity implements IActionManager, ITaskManager, IVariableManager, ITagManager {
     public final static int FLAG_DEBUG = 1;
+    // 只记录主动关闭的任务，旧任务继续跟随预览总开关。
+    private static final int FLAG_DISABLE_DISPLAY_PREVIEW = 1 << 1;
 
     // 任务运行屏幕：0 跟随全局设置，1 主屏，2 虚拟屏；旧存档缺字段按 0 处理
     public final static int DISPLAY_MODE_GLOBAL = 0;
@@ -516,6 +518,17 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         if (displayMode == DISPLAY_MODE_VIRTUAL) return true;
         if (displayMode == DISPLAY_MODE_MAIN) return false;
         return SettingSaver.TASK_DISPLAY_MODE.get() == 1;
+    }
+
+    // 菜单显示本任务的选择，总开关在进入虚拟屏时另行判断。
+    public boolean isDisplayPreviewEnabled() {
+        return !hasFlag(FLAG_DISABLE_DISPLAY_PREVIEW);
+    }
+
+    // 只更新预览位，保留日志等其他任务标记。
+    public void setDisplayPreviewEnabled(boolean enabled) {
+        if (enabled) flag &= ~FLAG_DISABLE_DISPLAY_PREVIEW;
+        else flag |= FLAG_DISABLE_DISPLAY_PREVIEW;
     }
 
     // 建屏参数（A1）：空串表示跟随全局默认

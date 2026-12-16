@@ -548,7 +548,7 @@
     <string name="task_setting_gesture_pacing">手势节奏</string>
     <string name="task_setting_gesture_pacing_desc">自然：落指前随机停顿、按住时长与轨迹轻微随机化，更像真人；瞬时：不加随机化，适合回放/测试</string>
     <string name="task_setting_display_preview">虚拟屏实时预览</string>
-    <string name="task_setting_display_preview_desc">任务在虚拟屏运行时用悬浮窗显示实时画面，最高 30 帧/秒</string>
+    <string name="task_setting_display_preview_desc">自动预览总开关。开启后，可在蓝图「更多」中为单个任务关闭预览。画面最高 30 帧/秒</string>
     <string name="display_setting_entry">虚拟屏</string>
     <string name="display_setting_entry_desc">运行位置、特权通道、实时预览与建屏信息</string>
     <string name="display_setting_title">虚拟屏设置</string>
@@ -610,6 +610,8 @@
     <string name="display_unavailable_no_super_user">虚拟屏需要 Root 或 Shizuku 特权通道</string>
     <string name="display_secondary_not_declared">系统未声明支持副屏，部分应用可能无法在虚拟屏运行</string>
     <string name="task_menu_display_mode">运行屏幕</string>
+    <string name="task_menu_display_preview">虚拟屏预览</string>
+    <string name="task_menu_display_preview_off">设置中总开关已关</string>
     <string name="task_display_mode_follow_global">跟随全局（当前：%1$s）</string>
     <string name="task_display_mode_follow_global_short">跟随全局</string>
     <string name="task_display_mode_main">主屏</string>

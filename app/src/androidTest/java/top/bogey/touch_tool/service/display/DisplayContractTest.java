@@ -19,6 +19,8 @@ import android.os.SystemClock;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.inspector.WindowInspector;
+import android.widget.CompoundButton;
 import android.provider.Settings;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -62,11 +64,16 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.A11yServiceController;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.SuperUser;
+import top.bogey.touch_tool.ui.MainActivity;
+import top.bogey.touch_tool.ui.blueprint.BlueprintView;
+import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
+import top.bogey.touch_tool.ui.blueprint.code.TaskCode;
 import top.bogey.touch_tool.ui.custom.float_view.DisplayPreviewFloatView;
 import top.bogey.touch_tool.ui.custom.float_view.DisplayWindowFloatView;
 import top.bogey.touch_tool.ui.setting.DisplaySettingActivity;
@@ -998,6 +1005,128 @@ public class DisplayContractTest {
         } finally {
             runnable.releaseDisplay();
             DisplayBootstrap.releaseAll(DisplayCapability.displayService());
+        }
+    }
+
+    // 旧任务默认允许预览，任务副本、任务代码和日志开关互不干扰。
+    @Test
+    public void previewChoiceSurvivesTaskCopyAndCode() throws Exception {
+        Task task = new Task();
+        task.addFlag(Task.FLAG_DEBUG);
+        assertTrue(task.isDisplayPreviewEnabled());
+        Task other = task.newCopy();
+        task.setDisplayPreviewEnabled(false);
+        assertTrue(other.isDisplayPreviewEnabled());
+        assertFalse(task.copy().isDisplayPreviewEnabled());
+        String code = TaskCode.dump(task);
+        task.setDisplayPreviewEnabled(true);
+        TaskCode.apply(task, code);
+        assertFalse(task.isDisplayPreviewEnabled());
+        assertTrue(task.hasFlag(Task.FLAG_DEBUG));
+        task.setDisplayPreviewEnabled(true);
+        assertEquals(Task.FLAG_DEBUG, task.getFlag());
+    }
+
+    // 在临时蓝图上分别点整行和开关，重开菜单检查回显与总开关提示。
+    @Test
+    public void previewMenuKeepsLocalChoice() throws Exception {
+        Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 29);
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        MainApplication app = MainApplication.getInstance();
+        shell(automation, "am start -W -n " + app.getPackageName() + "/" + MainActivity.class.getName());
+        boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        Task task = new Task();
+        task.setTitle("预览示例");
+        task.setDisplayMode(Task.DISPLAY_MODE_VIRTUAL);
+        task.addAction(new ManualStartAction());
+        task.save();
+        try {
+            instrumentation.runOnMainSync(() -> MainActivity.openBlueprint(task.getId()));
+            CountDownLatch loaded = new CountDownLatch(1);
+            long deadline = SystemClock.uptimeMillis() + 8000;
+            do {
+                instrumentation.runOnMainSync(() -> {
+                    CardLayoutView layout = app.getActivity().findViewById(R.id.cardLayout);
+                    if (layout != null && layout.isLoaded() && task.equals(layout.getTask())
+                            && MainActivity.getCurrentFragment() instanceof BlueprintView blueprint
+                            && blueprint.isResumed()) loaded.countDown();
+                });
+            } while (!loaded.await(50, TimeUnit.MILLISECONDS) && SystemClock.uptimeMillis() < deadline);
+            assertEquals("蓝图未加载", 0, loaded.getCount());
+            for (boolean global : new boolean[]{false, true}) {
+                SettingSaver.TASK_DISPLAY_PREVIEW.set(global);
+                instrumentation.runOnMainSync(() -> MainActivity.getCurrentFragment().requireView()
+                        .findViewById(R.id.moreButton).performClick());
+                AtomicReference<View> row = new AtomicReference<>();
+                deadline = SystemClock.uptimeMillis() + 3000;
+                do {
+                    instrumentation.runOnMainSync(() -> {
+                        for (View window : WindowInspector.getGlobalWindowViews()) {
+                            View found = window.findViewById(R.id.rowTaskDisplayPreview);
+                            if (found != null && found.isShown()) row.set(found);
+                        }
+                    });
+                    if (row.get() != null) break;
+                    SystemClock.sleep(40);
+                } while (SystemClock.uptimeMillis() < deadline);
+                assertNotNull(row.get());
+                instrumentation.runOnMainSync(() -> {
+                    assertEquals(!global, row.get().findViewById(R.id.displayPreviewHint).isShown());
+                    CompoundButton button = row.get().findViewById(R.id.displayPreviewSwitch);
+                    assertEquals(!global, button.isChecked());
+                    if (global) button.performClick();
+                    else row.get().performClick();
+                    assertEquals(global, task.isDisplayPreviewEnabled());
+                    assertEquals(global, SettingSaver.TASK_DISPLAY_PREVIEW.get());
+                });
+                if (InstrumentationRegistry.getArguments().containsKey("capturePreviewMenu")) {
+                    savePreviewScreenshot(app, automation, global ? "preview-menu.png" : "preview-menu-off.png");
+                }
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                instrumentation.waitForIdleSync();
+            }
+        } finally {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
+            instrumentation.runOnMainSync(() -> {
+                if (MainActivity.getCurrentFragment() instanceof BlueprintView) MainActivity.navController().popBackStack();
+            });
+            instrumentation.waitForIdleSync();
+            TaskSaver.getInstance().removeTask(task.getId());
+        }
+    }
+
+    // 用两份任务轮流建屏，只有总开关和当前任务都开启时才应自动弹窗。
+    @Test
+    public void autoPreviewRequiresBothSwitches() {
+        Assume.assumeTrue(DisplayCapability.isAvailable());
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        awaitAccessibility(MainApplication.getInstance());
+        Task enabled = new Task();
+        enabled.setDisplayMode(Task.DISPLAY_MODE_VIRTUAL);
+        enabled.setDisplayKeepAlive(DisplayKeepAlivePolicy.MODE_DESTROY, 0);
+        Task disabled = enabled.newCopy();
+        disabled.setDisplayPreviewEnabled(false);
+        boolean previous = SettingSaver.TASK_DISPLAY_PREVIEW.get();
+        try {
+            for (boolean global : new boolean[]{false, true}) {
+                SettingSaver.TASK_DISPLAY_PREVIEW.set(global);
+                for (Task task : new Task[]{disabled, enabled}) {
+                    TaskRunnable runnable = new TaskRunnable(task, new ManualStartAction());
+                    try {
+                        assertTrue(runnable.requireDisplay() > Display.DEFAULT_DISPLAY);
+                        instrumentation.waitForIdleSync();
+                        instrumentation.runOnMainSync(() -> assertEquals(global && task == enabled,
+                                FloatWindow.getView(DisplayPreviewFloatView.class.getName()) != null));
+                    } finally {
+                        runnable.releaseDisplay();
+                        instrumentation.waitForIdleSync();
+                    }
+                }
+            }
+        } finally {
+            SettingSaver.TASK_DISPLAY_PREVIEW.set(previous);
         }
     }
 

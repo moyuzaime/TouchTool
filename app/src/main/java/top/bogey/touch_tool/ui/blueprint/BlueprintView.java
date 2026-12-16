@@ -384,6 +384,16 @@ public class BlueprintView extends Fragment {
             showTaskDisplayKeepAliveDialog(currTask);
         });
 
+        // 子任务共用根任务的屏幕。总开关关闭时仍可预设本任务的选择。
+        menu.rowTaskDisplayPreview.setVisibility(currTask.getParent() == null ? View.VISIBLE : View.GONE);
+        menu.displayPreviewHint.setVisibility(SettingSaver.TASK_DISPLAY_PREVIEW.get() ? View.GONE : View.VISIBLE);
+        menu.displayPreviewSwitch.setChecked(currTask.isDisplayPreviewEnabled());
+        menu.rowTaskDisplayPreview.setOnClickListener(v -> menu.displayPreviewSwitch.toggle());
+        menu.displayPreviewSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            currTask.setDisplayPreviewEnabled(isChecked);
+            currTask.save();
+        });
+
         // 记录日志细节：只有顶层任务能改，卡片里打开的子任务不显示这一行
         menu.rowTaskDetailLog.setVisibility(currTask.getParent() == null ? View.VISIBLE : View.GONE);
         menu.detailLogSwitch.setChecked(currTask.hasFlag(Task.FLAG_DEBUG));
@@ -410,6 +420,10 @@ public class BlueprintView extends Fragment {
         int[] location = new int[2];
         binding.moreButton.getLocationOnScreen(location);
         int y = location[1] + binding.moreButton.getHeight();
+        // 横屏或小窗下限制菜单高度，让底部开关可以滚动到可见区域。
+        int available = popup.getMaxAvailableHeight(binding.moreButton);
+        menu.getRoot().measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        if (available > 0 && menu.getRoot().getMeasuredHeight() > available) popup.setHeight(available);
         popup.showAtLocation(binding.moreButton, Gravity.TOP | Gravity.END, (int) DisplayUtil.dp2px(requireContext(), 8), y);
     }
 

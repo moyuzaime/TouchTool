@@ -399,6 +399,22 @@
       ]
     },
     {
+      "source": "preview-menu.png",
+      "out": "preview-menu.png",
+      "crop": [680, 1210, 760, 1010],
+      "boxes": [
+        {"n": 1, "x": 58, "y": 575, "w": 650, "h": 162}
+      ]
+    },
+    {
+      "source": "preview-menu-off.png",
+      "out": "preview-menu-off.png",
+      "crop": [680, 1210, 760, 1010],
+      "boxes": [
+        {"n": 2, "x": 58, "y": 575, "w": 650, "h": 162}
+      ]
+    },
+    {
       "source": "task-preview.png",
       "out": "task-preview.png",
       "crop": [970, 135, 464, 1070],
