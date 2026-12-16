@@ -6,8 +6,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.MotionEvent;
 
-import androidx.core.graphics.ColorUtils;
-
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -23,7 +21,7 @@ public class SteeringWheelView extends android.view.View {
     private final Path path = new Path();
     private final int containerColor;
     private final int primaryColor;
-    private final int outlineColor;
+    private final int onPrimaryColor;
     private boolean jumpEnabled = false;
     private Listener listener;
 
@@ -31,7 +29,7 @@ public class SteeringWheelView extends android.view.View {
         super(context);
         containerColor = DisplayUtil.getAttrColor(context, R.attr.canvasControlContainer);
         primaryColor = DisplayUtil.getAttrColor(context, R.attr.canvasControlPrimary);
-        outlineColor = ColorUtils.blendARGB(containerColor, primaryColor, 0.35f);
+        onPrimaryColor = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
         setClickable(true);
         updateContentDescription(false);
     }
@@ -77,14 +75,14 @@ public class SteeringWheelView extends android.view.View {
             paint.setColor(primaryColor);
             canvas.drawCircle(cx, cy, centerRadius, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setColor(-1);
+            paint.setColor(onPrimaryColor);
             paint.setStrokeWidth(Math.max(2f, radius * 0.05f));
             canvas.drawCircle(cx, cy, centerRadius * 0.58f, paint);
             paint.setStyle(Paint.Style.FILL);
             canvas.drawCircle(cx, cy, centerRadius * 0.16f, paint);
             return;
         }
-        paint.setColor(-1);
+        paint.setColor(containerColor);
         canvas.drawCircle(cx, cy, centerRadius, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(primaryColor);

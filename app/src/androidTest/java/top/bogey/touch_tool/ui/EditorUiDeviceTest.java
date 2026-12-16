@@ -20,6 +20,8 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.button.MaterialButton;
+import com.google.gson.JsonObject;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -47,6 +49,8 @@ import top.bogey.touch_tool.ui.blueprint.code.TaskCodeActionPicker;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_edit_text.SelectEditTextDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_script.ScriptEditDialog;
 import top.bogey.touch_tool.ui.display.ScreenActivity;
+import top.bogey.touch_tool.bean.save.model.OcrModel;
+import top.bogey.touch_tool.ui.tool.model_manager.ModelManagerAdapter;
 import top.bogey.touch_tool.ui.shortcut.TaskerPluginEditActivity;
 import top.bogey.touch_tool.ui.shortcut.TaskPickerDialog;
 
@@ -265,6 +269,33 @@ public class EditorUiDeviceTest {
                     if (picker.get().isAttachedToWindow()) picker.get().dismiss();
                 });
             }
+        }
+    }
+
+    // 在未入库的模型行上只点一次删除，确认按钮超时恢复常态。
+    @Test public void modelDeleteResetsWithoutConfirmation() throws Exception {
+        try (var scenario = openPage()) {
+            var button = new AtomicReference<MaterialButton>();
+            scenario.onActivity(a -> {
+                var host = new android.widget.FrameLayout(a);
+                a.setContentView(host);
+                var row = new ModelManagerAdapter().onCreateViewHolder(host, 0);
+                var model = new JsonObject();
+                model.addProperty("type", "OCR");
+                model.addProperty("name", "中文文字识别");
+                model.addProperty("description", "识别图片中的中文和数字");
+                row.refresh(new OcrModel(model));
+                host.addView(row.itemView, new android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+                button.set(row.itemView.findViewById(R.id.delete));
+            });
+            scenario.onActivity(a -> {
+                button.get().performClick();
+                assertTrue(button.get().isChecked());
+            });
+            capture("model-delete-confirm");
+            SystemClock.sleep(2100);
+            scenario.onActivity(a -> assertFalse(button.get().isChecked()));
         }
     }
 

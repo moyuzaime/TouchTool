@@ -43,20 +43,32 @@
             android:contentDescription="@string/vision_preview_less"
             app:icon="@drawable/icon_remove" />
 
-        <androidx.appcompat.widget.AppCompatEditText
-            android:id="@+id/thresholdInput"
-            android:layout_width="50dp"
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/thresholdBox"
+            style="?attr/textInputOutlinedStyle"
+            android:layout_width="60dp"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:imeOptions="actionDone|flagNoExtractUi"
-            android:inputType="number"
-            android:maxLength="3"
-            android:paddingHorizontal="2dp"
-            android:selectAllOnFocus="true"
-            android:maxLines="1"
-            android:scrollHorizontally="false"
-            android:textColor="?attr/colorOnSurface"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            app:hintEnabled="false"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/thresholdInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="?attr/minTouchTargetSize"
+                android:gravity="center"
+                android:imeOptions="actionDone|flagNoExtractUi"
+                android:inputType="number"
+                android:maxLength="3"
+                android:maxLines="1"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="?attr/defaultPadding"
+                android:scrollHorizontally="false"
+                android:selectAllOnFocus="true"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                android:textColor="?attr/colorOnSurface" />
+
+        </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textview.MaterialTextView
             android:layout_width="wrap_content"
@@ -74,6 +86,7 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/thresholdError"
+        android:accessibilityLiveRegion="polite"
         style="@style/VisionPreviewLabel"
         android:text="@string/vision_preview_threshold_error"
         android:textColor="?attr/colorError"

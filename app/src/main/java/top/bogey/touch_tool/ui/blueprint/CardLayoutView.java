@@ -1149,6 +1149,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         new MaterialAlertDialogBuilder(getContext())
                 .setTitle(R.string.blueprint_focus_link_title)
+                .setNegativeButton(R.string.cancel, null)
                 .setAdapter(new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, labels), (dialog, which) -> {
                     Map.Entry<String, String> entry = entries.get(which);
                     PinView opposite = findPinView(entry.getValue(), entry.getKey());

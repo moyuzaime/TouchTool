@@ -17,14 +17,13 @@ import java.util.List;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownBinding;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownItemBinding;
-import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetMultiSelectDropdownAdapter;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 // 普通多选和「多选下拉」共用的针脚浮层，勾选立即回写。
 public final class MultiSelectPopup {
-    private static final int MIN_WIDTH_DP = 164;
+    private static final int MIN_WIDTH_DP = 200;
     private static final int MAX_WIDTH_DP = 224;
     private static final int POPUP_MAX_ROWS = 5;
 
@@ -61,9 +60,6 @@ public final class MultiSelectPopup {
     private void show() {
         binding = PopupPinMultiSelectDropdownBinding.inflate(LayoutInflater.from(context));
         measureOptions();
-        BlueprintCardColors colors = BlueprintCardColors.resolve(context);
-        binding.getRoot().setCardBackgroundColor(colors.surface());
-        binding.getRoot().setStrokeColor(colors.stroke());
         binding.selectionBox.setLayoutManager(new LinearLayoutManager(context));
         adapter = new PinWidgetMultiSelectDropdownAdapter(pinBase, this::onSelectionChanged);
         binding.selectionBox.setAdapter(adapter);
@@ -155,7 +151,15 @@ public final class MultiSelectPopup {
         View root = binding.getRoot();
         root.measure(View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        // 横屏和分屏时让列表在锚点可用空间内滚动，保留搜索栏。
+        int available = popup.getMaxAvailableHeight(anchor, (int) DisplayUtil.dp2px(context, 4));
         int height = root.getMeasuredHeight();
+        if (available > 0 && height > available && binding.selectionBox.getVisibility() == View.VISIBLE) {
+            var params = binding.selectionBox.getLayoutParams();
+            params.height = Math.max(1, params.height - (height - available));
+            binding.selectionBox.setLayoutParams(params);
+            height = available;
+        }
         if (popup.isShowing()) {
             popup.update(popupWidth, height);
         } else {

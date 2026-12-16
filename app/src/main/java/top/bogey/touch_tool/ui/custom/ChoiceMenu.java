@@ -33,6 +33,11 @@ public final class ChoiceMenu {
 
     // 宽度随选项增长，限制在可见窗口内。高度由弹窗按锚点上下空间测量。
     public static void show(View anchor, List<String> labels, int selected, IntConsumer choose) {
+        show(anchor, labels, selected, choose, false);
+    }
+
+    // 输入配置悬浮窗需要在首帧布局后按锚点下方剩余空间再次限制高度。
+    public static void show(View anchor, List<String> labels, int selected, IntConsumer choose, boolean fitBelowAnchor) {
         if (labels.isEmpty() || !anchor.isAttachedToWindow()) return;
         Context context = anchor.getContext();
         ListPopupWindow popup = new ListPopupWindow(context);
@@ -62,6 +67,9 @@ public final class ChoiceMenu {
             choose.accept(position);
         });
         popup.show();
+        if (fitBelowAnchor) anchor.post(() -> {
+            if (popup.isShowing() && anchor.isAttachedToWindow()) DisplayUtil.setListPopupWindowAutoHeight(popup);
+        });
         ListView list = popup.getListView();
         if (list == null) return;
         list.setDivider(null);

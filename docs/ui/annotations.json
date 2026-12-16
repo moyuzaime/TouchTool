@@ -12,15 +12,15 @@
       "source": "pin-select.png",
       "out": "pin-select.png",
       "boxes": [
-        {"n": 1, "x": 23, "y": 24, "w": 296, "h": 122}
+        {"n": 1, "x": 21, "y": 21, "w": 430, "h": 126}
       ]
     },
     {
       "source": "pin-select-multiple.png",
       "out": "pin-select-multiple.png",
       "boxes": [
-        {"n": 2, "x": 23, "y": 23, "w": 381, "h": 123},
-        {"n": 3, "x": 23, "y": 157, "w": 530, "h": 126}
+        {"n": 2, "x": 21, "y": 21, "w": 370, "h": 125},
+        {"n": 3, "x": 21, "y": 157, "w": 483, "h": 126}
       ]
     },
     {
@@ -120,10 +120,10 @@
       "source": "vision-settings.png",
       "out": "vision-settings.png",
       "boxes": [
-        {"n": 1, "x": 32, "y": 30, "w": 512, "h": 161},
-        {"n": 2, "x": 32, "y": 196, "w": 512, "h": 366},
-        {"n": 3, "x": 32, "y": 567, "w": 512, "h": 105},
-        {"n": 4, "x": 32, "y": 677, "w": 512, "h": 83}
+        {"n": 1, "x": 31, "y": 96, "w": 513, "h": 112},
+        {"n": 2, "x": 31, "y": 215, "w": 513, "h": 358},
+        {"n": 3, "x": 31, "y": 579, "w": 513, "h": 99},
+        {"n": 4, "x": 31, "y": 689, "w": 513, "h": 87}
       ]
     },
     {
@@ -364,8 +364,8 @@
       "source": "pin-multiselect.png",
       "out": "pin-multiselect.png",
       "boxes": [
-        {"n": 1, "x": 23, "y": 157, "w": 530, "h": 252},
-        {"n": 2, "x": 421, "y": 23, "w": 138, "h": 123}
+        {"n": 1, "x": 21, "y": 157, "w": 483, "h": 258},
+        {"n": 2, "x": 396, "y": 21, "w": 107, "h": 125}
       ]
     },
     {
@@ -867,6 +867,46 @@
       "boxes": [
         {"n": 1, "x": 22, "y": 148, "w": 1032, "h": 340},
         {"n": 2, "x": 22, "y": 883, "w": 1035, "h": 178}
+      ]
+    },
+    {
+      "source": "pin-steering-dark.png",
+      "out": "pin-steering-dark.png",
+      "crop": [0, 509, 563, 379],
+      "boxes": [
+        {"n": 1, "x": 36, "y": 86, "w": 195, "h": 193}
+      ]
+    },
+    {
+      "source": "pin-select-dark.png",
+      "out": "pin-select-dark.png",
+      "boxes": [
+        {"n": 1, "x": 22, "y": 22, "w": 427, "h": 126}
+      ]
+    },
+    {
+      "source": "pin-branches.png",
+      "out": "pin-branches.png",
+      "crop": [32, 177, 960, 784],
+      "boxes": [
+        {"n": 1, "x": 73, "y": 231, "w": 812, "h": 295},
+        {"n": 2, "x": 692, "y": 578, "w": 153, "h": 115}
+      ]
+    },
+    {
+      "source": "pin-steering.png",
+      "out": "pin-steering.png",
+      "crop": [0, 1350, 563, 379],
+      "boxes": [
+        {"n": 1, "x": 36, "y": 83, "w": 195, "h": 195}
+      ]
+    },
+    {
+      "source": "model-delete-confirm.png",
+      "out": "model-delete-confirm.png",
+      "crop": [0, 824, 1080, 330],
+      "boxes": [
+        {"n": 1, "x": 962, "y": 69, "w": 99, "h": 99}
       ]
     }
   ]

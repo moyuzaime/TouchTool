@@ -304,6 +304,8 @@ public class DisplayUtil {
         Size screenSize = DisplayUtil.getScreenSize(context);
         int maxHeight = screenSize.getHeight() - location[1] - anchorView.getHeight();
         int minHeight = (int) DisplayUtil.dp2px(context, 32);
+        // 锚点贴近屏幕底边时沿用系统向上展开的高度。
+        if (maxHeight < minHeight) return;
         height = Math.clamp(height, minHeight, maxHeight);
         popup.setHeight(height);
         popup.show();

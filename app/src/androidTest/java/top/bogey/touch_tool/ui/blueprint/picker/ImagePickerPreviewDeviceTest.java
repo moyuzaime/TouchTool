@@ -142,6 +142,17 @@ public class ImagePickerPreviewDeviceTest {
                     saveView(preview, "vision-compare");
                     preview.findViewById(R.id.parametersButton).performClick();
                     EditText input = preview.findViewById(R.id.thresholdInput);
+                    assertTrue(input instanceof com.google.android.material.textfield.TextInputEditText);
+                    input.setText("");
+                    preview.findViewById(R.id.applyButton).performClick();
+                    assertEquals(View.VISIBLE, preview.findViewById(R.id.thresholdError).getVisibility());
+                    input.setText("100");
+                    assertEquals(View.GONE, preview.findViewById(R.id.thresholdError).getVisibility());
+                    preview.findViewById(R.id.increaseButton).performClick();
+                    assertEquals("100", input.getText().toString());
+                    input.setText("0");
+                    preview.findViewById(R.id.decreaseButton).performClick();
+                    assertEquals("0", input.getText().toString());
                     input.setText("101");
                     preview.findViewById(R.id.applyButton).performClick();
                     assertEquals(View.VISIBLE, preview.findViewById(R.id.thresholdError).getVisibility());

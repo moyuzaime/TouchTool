@@ -1,14 +1,18 @@
 package top.bogey.touch_tool.ui.blueprint;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 
@@ -134,6 +138,47 @@ public class BlueprintThemeDeviceTest {
         selection.deleteButton.setChecked(true);
         assertEquals(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnError),
                 iconColor(selection.deleteButton));
+    }
+
+    // 在实际昼夜主题下取方向盘中心像素，确认两种模式可辨识且点击仍可来回切换。
+    @Test public void wheelAndDeleteConfirmationsFollowTheme() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            for (int mode : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
+                Context context = themedContext(mode);
+                var wheel = new SteeringWheelView(context);
+                wheel.layout(0, 0, 200, 200);
+                Bitmap pixels = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(pixels);
+                int primary = DisplayUtil.getAttrColor(context, R.attr.canvasControlPrimary);
+                int onPrimary = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
+                assertReadable(onPrimary, primary);
+                for (boolean jump : new boolean[]{false, true}) {
+                    assertEquals(jump, wheel.isJumpEnabled());
+                    wheel.draw(canvas);
+                    assertEquals(jump ? onPrimary : primary, pixels.getPixel(100, 100));
+                    assertEquals(jump ? primary : DisplayUtil.getAttrColor(context, R.attr.canvasControlContainer),
+                            pixels.getPixel(110, 100));
+                    MotionEvent tap = MotionEvent.obtain(0, 1, MotionEvent.ACTION_UP, 100, 100, 0);
+                    wheel.onTouchEvent(tap);
+                    tap.recycle();
+                }
+                pixels.recycle();
+                assertFalse(wheel.isJumpEnabled());
+                for (int layout : new int[]{R.layout.dialog_select_action_task_item,
+                        R.layout.dialog_select_action_variable_item, R.layout.view_tool_model_manager_item}) {
+                    View row = LayoutInflater.from(context).inflate(layout, null);
+                    MaterialButton button = row.findViewById(layout == R.layout.view_tool_model_manager_item
+                            ? R.id.delete : R.id.deleteButton);
+                    button.setChecked(true);
+                    int background = button.getBackgroundTintList().getColorForState(button.getDrawableState(), 0);
+                    assertEquals(DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorError), background);
+                    assertEquals(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnError), iconColor(button));
+                    assertReadable(iconColor(button), background);
+                    button.setChecked(false);
+                    assertEquals(primary, iconColor(button));
+                }
+            }
+        });
     }
 
     // 读取按钮当前状态实际使用的图标色。
