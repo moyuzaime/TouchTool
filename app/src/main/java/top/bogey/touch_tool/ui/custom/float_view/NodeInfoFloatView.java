@@ -93,6 +93,7 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 params.height = height;
                 binding.getRoot().setLayoutParams(params);
                 binding.expandButton.setIconResource(R.drawable.icon_zoom_in_map);
+                binding.expandButton.setContentDescription(getContext().getString(R.string.control_collapse_window));
             } else {
                 binding.contentBox.setVisibility(GONE);
                 DisplayUtil.setViewMargin(binding.expandButton, 0, 0, 0, 0);
@@ -104,6 +105,7 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 binding.getRoot().setLayoutParams(params);
                 // 收起时显示本功能的图标，方便在桌面上认出是哪个窗口
                 binding.expandButton.setIconResource(R.drawable.icon_widgets);
+                binding.expandButton.setContentDescription(getContext().getString(R.string.control_expand_window));
 
             }
             FloatWindow.updateLayoutParam(NodeInfoFloatView.class.getName());

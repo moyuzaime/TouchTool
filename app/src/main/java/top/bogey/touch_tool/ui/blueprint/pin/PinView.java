@@ -376,8 +376,10 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
         if (copyValue == null || !pin.isSameClass(copyValue)) {
             button.setIconResource(R.drawable.icon_copy);
+            button.setContentDescription(getContext().getString(R.string.control_pin_copy));
         } else {
             button.setIconResource(R.drawable.icon_content_paste);
+            button.setContentDescription(getContext().getString(R.string.control_pin_paste));
         }
     }
 

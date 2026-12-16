@@ -185,6 +185,7 @@ public class NodePickerTreeAdapter extends TreeAdapter {
             binding.imageView.setImageResource(node.isExpanded() ? R.drawable.icon_keyboard_arrow_up : R.drawable.icon_keyboard_arrow_down);
 
             binding.visibleButton.setIconResource(nodeInfo.visible ? R.drawable.icon_visibility : R.drawable.icon_visibility_off);
+            binding.visibleButton.setContentDescription(binding.visibleButton.getContext().getString(nodeInfo.visible ? R.string.control_node_hide : R.string.control_node_show));
             binding.visibleButton.setAlpha(nodeInfo.visible ? 0.3f : 1);
         }
 

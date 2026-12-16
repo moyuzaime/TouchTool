@@ -259,6 +259,9 @@
                                         android:padding="?attr/defaultOffset">
 
                                         <com.google.android.material.button.MaterialButton
+                                            android:importantForAccessibility="no"
+                                            android:focusable="false"
+                                            android:clickable="false"
                                             style="?attr/iconButton"
                                             android:layout_height="?attr/smallIconButtonSize"
                                             app:icon="@drawable/icon_keyboard_arrow_up" />
@@ -339,6 +342,9 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dragButton"
+                                    android:importantForAccessibility="no"
+                                    android:focusable="false"
+                                    android:clickable="false"
                                     style="?attr/iconButton"
                                     android:textScaleX="0"
                                     app:icon="@drawable/icon_keyboard_arrow_left"

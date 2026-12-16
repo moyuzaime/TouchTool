@@ -36,6 +36,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/backButton"
+                android:contentDescription="@string/control_back"
                 style="?attr/defaultIconButtonFilled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -43,6 +44,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/saveButton"
+                android:contentDescription="@string/save"
                 style="?attr/defaultIconButtonFilled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -50,6 +52,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/detailButton"
+                android:contentDescription="@string/control_node_details"
                 style="?attr/defaultIconButtonFilled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -65,26 +68,31 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/upButton"
+                android:contentDescription="@string/control_parent"
                 style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_up" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/downButton"
+                android:contentDescription="@string/control_child"
                 style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_down" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/leftButton"
+                android:contentDescription="@string/control_sibling_left"
                 style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_left" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/rightButton"
+                android:contentDescription="@string/control_sibling_right"
                 style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_right" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/infoButton"
+                android:contentDescription="@string/control_node_info"
                 style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_visibility" />
 
@@ -140,6 +148,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/exportButton"
+                    android:contentDescription="@string/control_export_node"
                     style="?attr/defaultIconButtonOutlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -147,6 +156,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/importButton"
+                    android:contentDescription="@string/control_import_node"
                     style="?attr/defaultIconButtonOutlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

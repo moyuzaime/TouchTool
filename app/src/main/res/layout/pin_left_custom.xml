@@ -47,7 +47,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1" />
 
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/visibleButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_visibility" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/visibleButton" android:contentDescription="@string/control_pin_hide" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_visibility" />
 
     <com.google.android.material.button.MaterialButtonGroup
         android:id="@+id/varBox"
@@ -72,6 +72,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/typeSpinner"
+            android:contentDescription="@string/control_pin_type"
             style="?attr/iconButtonFilled"
             android:paddingHorizontal="0dp"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
@@ -92,8 +93,8 @@
 
     </com.google.android.material.button.MaterialButtonGroup>
 
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_remove" app:bpOutlined="true" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:id="@+id/removeButton" android:contentDescription="@string/control_pin_remove" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_remove" app:bpOutlined="true" />
 
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_drag_pan" />
+    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton android:importantForAccessibility="no" android:focusable="false" android:clickable="false" android:layout_width="?attr/iconButtonSize" android:layout_height="?attr/iconButtonSize" android:background="@android:color/transparent" android:foreground="?attr/selectableItemBackgroundBorderless" android:padding="?attr/iconButtonPadding" android:src="@drawable/icon_drag_pan" />
 
 </LinearLayout>

@@ -20,6 +20,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/expandButton"
+                android:contentDescription="@string/control_log_branch"
                 style="?attr/iconButton"
                 app:icon="@drawable/icon_keyboard_arrow_down" />
 
@@ -56,6 +57,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/gotoButton"
+                android:contentDescription="@string/control_log_goto"
                 style="?attr/iconButton"
                 app:icon="@drawable/icon_keyboard_arrow_right" />
 

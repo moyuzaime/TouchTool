@@ -166,11 +166,13 @@ public class PinWidgetString extends PinWidget<PinString> {
                 String url = "tt://do_action?" + InstantActivity.TASK_ID + "=" + card.getTask().getId() + "&" + InstantActivity.ACTION_ID + "=" + card.getAction().getId();
                 binding.editText.setText(url);
                 binding.pickButton.setIconResource(R.drawable.icon_content_copy);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pick_url));
                 binding.pickButton.setOnClickListener(v -> AppUtil.copyToClipboard(getContext(), url));
             }
             case SHORTCUT -> {
                 binding.editBox.setVisibility(GONE);
                 binding.pickButton.setIconResource(R.drawable.icon_share);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_share));
                 binding.pickButton.setOnClickListener(v -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         ShortcutManager manager = (ShortcutManager) getContext().getSystemService(Context.SHORTCUT_SERVICE);
@@ -201,6 +203,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                 String value = pinBase.getValue();
                 binding.editText.setText(getRingtoneName(value));
                 binding.pickButton.setIconResource(R.drawable.icon_notifications);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_notification));
                 binding.pickButton.setOnClickListener(v -> {
                     MainActivity activity = MainApplication.getInstance().getActivity();
                     activity.launcherRingtone(value, (code, intent) -> {
@@ -250,6 +253,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                 PinNodePathString nodePath = (PinNodePathString) pinBase;
                 binding.editText.setText(nodePath.getSimpleValue());
                 binding.pickButton.setIconResource(R.drawable.icon_widgets);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_path));
                 binding.pickButton.setOnClickListener(v -> new NodePickerPreview(getContext(), result -> {
                     nodePath.setValue(result);
                     pinView.getPin().notifyValueUpdated(card.getTask());
@@ -270,6 +274,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                     }
                 });
                 binding.pickButton.setIconResource(R.drawable.icon_text_fields);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_text));
                 binding.pickButton.setOnClickListener(v -> new NodePickerPreview(getContext(), result -> {
                     nodePath.setValue(result);
                     String regex = AppUtil.formatRegex(nodePath.getValue());
@@ -282,6 +287,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                 Task task = TaskSaver.getInstance().upFindTask(card.getTask(), pinBase.getValue());
                 if (task != null) binding.editText.setText(task.getTitle());
                 binding.pickButton.setIconResource(R.drawable.icon_assignment);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_task));
                 ResultCallback<Action> callback = action -> {
                     ExecuteTaskAction executeTaskAction = (ExecuteTaskAction) action;
                     Task executeTask = executeTaskAction.getTask(card.getTask());
@@ -305,6 +311,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                 Variable variable = getVariable(card.getTask(), pinBase.getValue());
                 if (variable != null) binding.editText.setText(variable.getTitle());
                 binding.pickButton.setIconResource(R.drawable.icon_upload);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_variable));
                 binding.pickButton.setOnClickListener(v -> new SelectActionByVariableDialog(getContext(), card.getTask(), action -> {
                     if (action instanceof GetOrSetVariableAction getAction) {
                         pinBase.setValue(getAction.getVarId());
@@ -328,6 +335,7 @@ public class PinWidgetString extends PinWidget<PinString> {
                     }
                 });
                 binding.pickButton.setIconResource(R.drawable.icon_folder);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_folder));
                 binding.pickButton.setOnClickListener(v -> {
                     MainActivity activity = MainApplication.getInstance().getActivity();
                     activity.launcherOpenDocument((code, intent) -> {
@@ -385,6 +393,7 @@ public class PinWidgetString extends PinWidget<PinString> {
 
         binding.pickButton.setVisibility(VISIBLE);
         binding.pickButton.setIconResource(R.drawable.icon_edit);
+        binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_edit));
         binding.pickButton.setOnClickListener(v -> {
             pinView.beginValueEdit();
             new ScriptEditDialog(getContext(), pinBase.getValue(), text -> binding.editText.setText(text))

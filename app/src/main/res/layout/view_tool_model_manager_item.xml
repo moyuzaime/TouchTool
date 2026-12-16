@@ -30,6 +30,9 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/delete"
+                android:layout_width="?attr/minTouchTargetSize"
+                android:layout_height="?attr/minTouchTargetSize"
+                android:contentDescription="@string/control_model_delete"
                 style="?attr/iconButton"
                 app:backgroundTint="@color/fill_button_background_error_check"
                 android:checkable="true"

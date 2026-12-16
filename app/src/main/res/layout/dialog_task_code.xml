@@ -18,6 +18,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/codeClose"
+            android:contentDescription="@string/close"
             style="@style/Theme.TouchTool.EditorClose" />
 
         <com.google.android.material.textview.MaterialTextView

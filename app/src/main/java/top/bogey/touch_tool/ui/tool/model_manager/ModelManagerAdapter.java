@@ -55,6 +55,17 @@ public class ModelManagerAdapter extends RecyclerView.Adapter<ModelManagerAdapte
         private final ViewToolModelManagerItemBinding binding;
         private final Handler handler;
         private boolean delete;
+        private final Runnable resetDelete = this::resetDelete;
+
+        // 当前模型改变或确认超时后恢复按钮状态。
+        private void resetDelete() {
+            if (!delete) return;
+            handler.removeCallbacks(resetDelete);
+            delete = false;
+            binding.delete.setChecked(false);
+            binding.delete.setContentDescription(context.getString(R.string.control_model_delete));
+        }
+
         private LiteRTModel model;
 
         public ViewHolder(ViewToolModelManagerItemBinding binding) {
@@ -72,10 +83,8 @@ public class ModelManagerAdapter extends RecyclerView.Adapter<ModelManagerAdapte
                 } else {
                     delete = true;
                     binding.delete.setChecked(true);
-                    handler.postDelayed(() -> {
-                        delete = false;
-                        binding.delete.setChecked(false);
-                    }, 2000);
+                    binding.delete.setContentDescription(context.getString(R.string.control_confirm_delete));
+                    handler.postDelayed(resetDelete, 2000);
                 }
             });
 
@@ -109,6 +118,7 @@ public class ModelManagerAdapter extends RecyclerView.Adapter<ModelManagerAdapte
         }
 
         public void refresh(LiteRTModel modelInfo) {
+            if (model != modelInfo) resetDelete();
             this.model = modelInfo;
 
             binding.name.setText(modelInfo.getName());

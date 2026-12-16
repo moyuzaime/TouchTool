@@ -165,6 +165,7 @@ public class PinWidgetNumber extends PinWidget<PinNumber<?>> {
                 binding.editText.setText(AppUtil.formatDate(getContext(), date.getValue(), true));
                 binding.editText.setEnabled(false);
                 binding.pickButton.setIconResource(R.drawable.icon_calendar_month);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pick_date));
                 binding.pickButton.setVisibility(VISIBLE);
                 binding.spinner.setVisibility(VISIBLE);
                 binding.spinner.setText(R.string.pin_date_today);
@@ -206,6 +207,7 @@ public class PinWidgetNumber extends PinWidget<PinNumber<?>> {
                 binding.editText.setText(AppUtil.formatTime(getContext(), time.getValue(), true));
                 binding.editText.setEnabled(false);
                 binding.pickButton.setIconResource(R.drawable.icon_schedule);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pick_time));
                 binding.pickButton.setVisibility(VISIBLE);
                 binding.pickButton.setOnClickListener(v -> {
                     Calendar calendar = Calendar.getInstance();
@@ -236,6 +238,7 @@ public class PinWidgetNumber extends PinWidget<PinNumber<?>> {
                 binding.editText.setText(AppUtil.formatDuration(getContext(), periodic.getValue()));
                 binding.editText.setEnabled(false);
                 binding.pickButton.setIconResource(R.drawable.icon_timer);
+                binding.pickButton.setContentDescription(getContext().getString(R.string.control_pick_duration));
                 binding.pickButton.setVisibility(VISIBLE);
                 binding.pickButton.setOnClickListener(v -> {
                     MaterialTimePicker picker = new MaterialTimePicker.Builder()

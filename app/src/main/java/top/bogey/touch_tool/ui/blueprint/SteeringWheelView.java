@@ -4,7 +4,10 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.os.Bundle;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -22,6 +25,14 @@ public class SteeringWheelView extends android.view.View {
     private final int containerColor;
     private final int primaryColor;
     private final int onPrimaryColor;
+    // 顺序与 CardLayoutView 的方向参数一致。
+    private static final int[] ACTIONS = {R.id.steer_left, R.id.steer_up, R.id.steer_right, R.id.steer_down};
+    private static final int[] PAN = {R.string.control_steer_left, R.string.control_steer_up,
+            R.string.control_steer_right, R.string.control_steer_down};
+    private static final int[] JUMP = {R.string.control_jump_left, R.string.control_jump_up,
+            R.string.control_jump_right, R.string.control_jump_down};
+    private static final int CENTER = 4;
+    private int pressedPart = -1;
     private boolean jumpEnabled = false;
     private Listener listener;
 
@@ -31,6 +42,7 @@ public class SteeringWheelView extends android.view.View {
         primaryColor = DisplayUtil.getAttrColor(context, R.attr.canvasControlPrimary);
         onPrimaryColor = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
         setClickable(true);
+        setFocusable(true);
         updateContentDescription(false);
     }
 
@@ -54,6 +66,23 @@ public class SteeringWheelView extends android.view.View {
         float cx = getWidth() / 2f;
         float cy = getHeight() / 2f;
         float radius = Math.min(getWidth(), getHeight()) / 2f;
+
+        // 按下高亮当前区域，抬手或取消后恢复；不改变箭头、中心的命中分界。
+        if (isPressed() && pressedPart >= 0) {
+            float distance = radius * 0.59f;
+            float x = cx + (pressedPart == 0 ? -distance : pressedPart == 2 ? distance : 0);
+            float y = cy + (pressedPart == 1 ? -distance : pressedPart == 3 ? distance : 0);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(primaryColor);
+            paint.setAlpha(38);
+            canvas.drawCircle(x, y, radius * (pressedPart == CENTER ? 0.39f : 0.3f), paint);
+        }
+        if (isFocused()) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(primaryColor);
+            paint.setStrokeWidth(DisplayUtil.dp2px(getContext(), 2));
+            canvas.drawCircle(cx, cy, Math.max(0, radius - paint.getStrokeWidth()), paint);
+        }
 
         // 四向箭头：必须显式设回描边，否则会沿用中心圆盘的填充样式变成实心三角
         paint.setStyle(Paint.Style.STROKE);
@@ -104,35 +133,79 @@ public class SteeringWheelView extends android.view.View {
         canvas.restore();
     }
 
+    // 点按、键盘确认和读屏双击共用中心开关。
+    @Override
+    public boolean performClick() {
+        if (!isEnabled()) return false;
+        jumpEnabled = !jumpEnabled;
+        updateContentDescription(true);
+        invalidate();
+        super.performClick();
+        if (listener != null) listener.onCenterToggled(jumpEnabled);
+        return true;
+    }
+
+    // 方向操作单独提供给辅助服务，不占用键盘方向键的焦点导航。
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName(android.widget.ToggleButton.class.getName());
+        info.setCheckable(true);
+        info.setChecked(jumpEnabled);
+        if (!isEnabled()) return;
+        for (int i = 0; i < ACTIONS.length; i++) {
+            info.addAction(new AccessibilityAction(ACTIONS[i], getContext().getString((jumpEnabled ? JUMP : PAN)[i])));
+        }
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, Bundle arguments) {
+        if (!isEnabled()) return false;
+        for (int i = 0; i < ACTIONS.length; i++) {
+            if (action == ACTIONS[i]) {
+                if (listener == null) return false;
+                listener.onDirection(i);
+                return true;
+            }
+        }
+        return super.performAccessibilityAction(action, arguments);
+    }
+
+    // 保持原来的四个扇区和中心半径，拖出窗口后不触发操作。
+    private int hitPart(MotionEvent event) {
+        if (event.getX() < 0 || event.getX() >= getWidth() || event.getY() < 0 || event.getY() >= getHeight()) return -1;
+        float x = event.getX() - getWidth() / 2f;
+        float y = event.getY() - getHeight() / 2f;
+        float limit = Math.min(getWidth(), getHeight()) * 0.2f;
+        if (x * x + y * y <= limit * limit) return CENTER;
+        double angle = Math.atan2(y, x);
+        if (angle >= -Math.PI / 4 && angle < Math.PI / 4) return 2;
+        if (angle >= Math.PI / 4 && angle < 3 * Math.PI / 4) return 3;
+        if (angle >= -3 * Math.PI / 4 && angle < -Math.PI / 4) return 1;
+        return 0;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        float cx = getWidth() / 2f;
-        float cy = getHeight() / 2f;
-        float x = event.getX() - cx;
-        float y = event.getY() - cy;
-        float centerLimit = Math.min(getWidth(), getHeight()) / 2f * 0.4f;
-
-        if (x * x + y * y <= centerLimit * centerLimit) {
-            jumpEnabled = !jumpEnabled;
-            updateContentDescription(true);
-            invalidate();
-            if (listener != null) listener.onCenterToggled(jumpEnabled);
-            return true;
+        if (!isEnabled()) return false;
+        int part = hitPart(event);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                if (pressedPart != part) {
+                    pressedPart = part;
+                    setPressed(part >= 0);
+                    invalidate();
+                }
+            }
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                pressedPart = -1;
+                setPressed(false);
+                invalidate();
+                if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || part < 0) return true;
+                if (part == CENTER) return performClick();
+                if (listener != null) listener.onDirection(part);
+            }
         }
-
-        double angle = Math.atan2(y, x);
-        int direction;
-        if (angle >= -0.7853981633974483d && angle < 0.7853981633974483d) {
-            direction = 2;      // 右
-        } else if (angle >= 0.7853981633974483d && angle < 2.356194490192345d) {
-            direction = 3;      // 下
-        } else if (angle >= -2.356194490192345d && angle < -0.7853981633974483d) {
-            direction = 1;      // 上
-        } else {
-            direction = 0;      // 左
-        }
-        if (listener != null) listener.onDirection(direction);
         return true;
     }
 }

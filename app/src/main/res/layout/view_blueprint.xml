@@ -48,6 +48,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/backButton"
+                    android:contentDescription="@string/control_bar_back"
                     style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_arrow_back" />
 
@@ -125,6 +126,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/searchButton"
+                    android:contentDescription="@string/control_bar_search"
                     style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
                     app:icon="@drawable/icon_search" />
 
@@ -136,6 +138,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/saveButton"
+                    android:contentDescription="@string/control_bar_save"
                     style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_save" />
 
@@ -147,6 +150,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/moreButton"
+                    android:contentDescription="@string/control_bar_more"
                     style="@style/Theme.TouchTool.BlueprintBarButton"
                     app:icon="@drawable/icon_more_horiz" />
 
@@ -245,6 +249,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/editButton"
+                android:contentDescription="@string/control_bar_edit"
                 style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -252,6 +257,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/addButton"
+                android:contentDescription="@string/control_bar_add"
                 style="?attr/defaultIconButtonFilled"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -261,6 +267,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sortButton"
+                android:contentDescription="@string/control_bar_sort"
                 style="@style/Theme.TouchTool.BlueprintBarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -268,6 +275,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/pasteButton"
+                android:contentDescription="@string/control_bar_paste"
                 style="@style/Theme.TouchTool.BlueprintBarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

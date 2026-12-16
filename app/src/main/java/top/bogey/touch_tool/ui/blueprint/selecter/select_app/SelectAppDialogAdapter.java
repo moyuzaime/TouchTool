@@ -191,9 +191,11 @@ public class SelectAppDialogAdapter extends RecyclerView.Adapter<SelectAppDialog
             if (app == null || app.getActivityClasses() == null || app.getActivityClasses().isEmpty()) {
                 binding.activityButton.setText(null);
                 binding.activityButton.setIconResource(R.drawable.icon_more_horiz);
+                binding.activityButton.setContentDescription(binding.activityButton.getContext().getString(R.string.control_activities));
             } else {
                 binding.activityButton.setText(String.valueOf(app.getActivityClasses().size()));
                 binding.activityButton.setIcon(null);
+                binding.activityButton.setContentDescription(binding.activityButton.getContext().getString(R.string.control_app_count, app.getActivityClasses().size()));
             }
         }
 

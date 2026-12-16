@@ -191,9 +191,11 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
                 ((CardLayoutView) getParent()).removeCard(this);
             } else {
                 button.setChecked(true);
+                button.setContentDescription(getContext().getString(R.string.control_confirm_delete));
                 needDelete = true;
                 postDelayed(() -> {
                     button.setChecked(false);
+                    button.setContentDescription(getContext().getString(R.string.control_remove_card));
                     needDelete = false;
                 }, 1500);
             }
@@ -211,32 +213,40 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     protected void initLock(BlueprintIconButton button) {
         button.setIconResource(action.isLocked() ? R.drawable.icon_lock : R.drawable.icon_lock_open);
         button.setChecked(action.isLocked());
+        button.setContentDescription(getContext().getString(action.isLocked() ? R.string.control_unlock_card : R.string.control_lock_card));
 
         button.setOnClickListener(v -> {
             boolean before = action.isLocked();
             action.setLocked(!before);
             button.setIconResource(action.isLocked() ? R.drawable.icon_lock : R.drawable.icon_lock_open);
             button.setChecked(action.isLocked());
+            button.setContentDescription(getContext().getString(action.isLocked() ? R.string.control_unlock_card : R.string.control_lock_card));
             CardLayoutView layout = cardLayoutView();
             if (layout != null) layout.recordActionLock(List.of(action), List.of(before));
         });
     }
 
-    protected void initExpand(BlueprintIconButton button) {
-        setExpandType(action.getExpandType());
+    // 展开有三档，图标与读屏提示始终取同一档。
+    private void updateExpandButton(BlueprintIconButton button) {
         button.setIconResource(switch (action.getExpandType()) {
             case NONE -> R.drawable.icon_visibility_off;
             case HALF -> R.drawable.icon_symptoms;
             case FULL -> R.drawable.icon_visibility;
         });
+        button.setContentDescription(getContext().getString(switch (action.getExpandType()) {
+            case NONE -> R.string.control_card_none;
+            case HALF -> R.string.control_card_half;
+            case FULL -> R.string.control_card_full;
+        }));
+    }
+
+    protected void initExpand(BlueprintIconButton button) {
+        setExpandType(action.getExpandType());
+        updateExpandButton(button);
         button.setOnClickListener(v -> {
             Action.ExpandType before = action.getExpandType();
             expand();
-            button.setIconResource(switch (action.getExpandType()) {
-                case NONE -> R.drawable.icon_visibility_off;
-                case HALF -> R.drawable.icon_symptoms;
-                case FULL -> R.drawable.icon_visibility;
-            });
+            updateExpandButton(button);
             CardLayoutView layout = cardLayoutView();
             if (layout != null) layout.recordActionExpand(action, before);
         });

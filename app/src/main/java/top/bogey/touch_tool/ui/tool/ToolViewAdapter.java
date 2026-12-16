@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
 
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.ViewToolItemBinding;
 import top.bogey.touch_tool.utils.AppUtil;
 
@@ -58,6 +59,7 @@ public class ToolViewAdapter extends RecyclerView.Adapter<ToolViewAdapter.ViewHo
             this.item = item;
             binding.icon.setImageResource(item.icon());
             binding.title.setText(item.name());
+            binding.link.setContentDescription(context.getString(R.string.control_tool_link_named, binding.title.getText()));
             binding.link.setVisibility(item.localAction() == null ? View.VISIBLE : View.GONE);
         }
     }

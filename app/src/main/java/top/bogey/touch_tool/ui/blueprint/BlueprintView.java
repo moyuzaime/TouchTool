@@ -137,7 +137,8 @@ public class BlueprintView extends Fragment {
     private ViewBlueprintOverflowBinding overflowBinding;
     private ViewBlueprintSelectionToolbarBinding selectionToolbar;
     private ViewBlueprintSearchBinding searchBinding;
-    private boolean needDelete = false;
+    // 删除确认只对本次选区有效，重新选择时一并撤销定时回调。
+    private Runnable cancelPendingDelete;
     private static boolean showEditTools = false;
 
     // 撤销/重做：按编辑会话保存，切任务/退出/任务代码应用后清空
@@ -203,6 +204,7 @@ public class BlueprintView extends Fragment {
         boolean empty = copyGroups.isEmpty();
         binding.pasteButton.setVisibility(empty ? View.GONE : View.VISIBLE);
         binding.pasteButton.setText("");
+        binding.pasteButton.setContentDescription(getString(R.string.control_paste_count, copyGroups.size()));
         if (empty) {
             if (binding.pasteButton.getIcon() instanceof BadgeIconDrawable badgeIcon) badgeIcon.setCount(0);
             return;
@@ -320,6 +322,7 @@ public class BlueprintView extends Fragment {
     private void showSelectionToolbar(boolean show) {
         if (show) ensureSelectionToolbar();
         if (selectionToolbar == null) return;
+        if (cancelPendingDelete != null) cancelPendingDelete.run();
         if (show) {
             AnimUtil.swapSequential(binding.baseToolBar, 16f, selectionToolbar.getRoot(), 16f);
             boolean locked = binding.cardLayout.getSelectedActions().stream().anyMatch(Action::isLocked);
@@ -830,18 +833,22 @@ public class BlueprintView extends Fragment {
             return true;
         });
         toolbar.deleteButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
-            if (needDelete) {
+            if (cancelPendingDelete != null) {
+                cancelPendingDelete.run();
                 // 多选删除合成一条撤销命令
                 binding.cardLayout.removeCards(new HashSet<>(binding.cardLayout.selectedCards));
                 binding.cardLayout.selectedCards.clear();
                 toolbar.getRoot().setVisibility(View.GONE);
             } else {
                 toolbar.deleteButton.setChecked(true);
-                needDelete = true;
-                toolbar.deleteButton.postDelayed(() -> {
+                toolbar.deleteButton.setContentDescription(toolbar.deleteButton.getContext().getString(R.string.control_confirm_delete));
+                cancelPendingDelete = () -> {
+                    toolbar.deleteButton.removeCallbacks(cancelPendingDelete);
                     toolbar.deleteButton.setChecked(false);
-                    needDelete = false;
-                }, 1500);
+                    toolbar.deleteButton.setContentDescription(toolbar.deleteButton.getContext().getString(R.string.control_bar_delete));
+                    cancelPendingDelete = null;
+                };
+                toolbar.deleteButton.postDelayed(cancelPendingDelete, 1500);
             }
         }));
 
@@ -932,8 +939,8 @@ public class BlueprintView extends Fragment {
         copyPanel = null;
         copyPanelList = null;
         overflowBinding = null;
+        if (cancelPendingDelete != null) cancelPendingDelete.run();
         selectionToolbar = null;
-        needDelete = false;
         steeringWheel = null;
         zoomBar = null;
     }

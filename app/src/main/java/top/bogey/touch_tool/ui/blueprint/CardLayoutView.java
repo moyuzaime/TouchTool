@@ -760,6 +760,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         for (java.util.Map.Entry<android.view.View, com.google.android.material.badge.BadgeDrawable> entry : savedGroupBadges.entrySet()) {
             android.view.View anchor = entry.getKey();
             if (!(anchor instanceof com.google.android.material.button.MaterialButton button)) continue;
+            button.setContentDescription(getResources().getString(R.string.control_saved_count, savedCardGroups.size()));
             if (!(button.getIcon() instanceof BadgeIconDrawable)) {
                 android.graphics.drawable.Drawable icon = button.getIcon();
                 if (icon == null) continue;

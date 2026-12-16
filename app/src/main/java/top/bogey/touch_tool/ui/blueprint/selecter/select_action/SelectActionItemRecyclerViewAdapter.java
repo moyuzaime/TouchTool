@@ -200,6 +200,19 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
         private DialogSelectActionVariableItemBinding variableBinding;
         private final Context context;
         private boolean needDelete = false;
+        private Object boundItem;
+        private final Runnable resetDelete = this::resetDelete;
+
+        // 确认状态只属于本行数据，复用到另一项时同时恢复图标和读屏说明。
+        private void resetDelete() {
+            if (!needDelete) return;
+            needDelete = false;
+            var button = taskBinding != null ? taskBinding.deleteButton : variableBinding.deleteButton;
+            button.removeCallbacks(resetDelete);
+            button.setChecked(false);
+            button.setContentDescription(context.getString(taskBinding != null
+                    ? R.string.control_delete_task : R.string.control_delete_variable));
+        }
 
         public ViewHolder(@NonNull DialogSelectActionNormalItemBinding binding) {
             super(binding.getRoot());
@@ -282,10 +295,8 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
                 } else {
                     binding.deleteButton.setChecked(true);
                     needDelete = true;
-                    binding.deleteButton.postDelayed(() -> {
-                        binding.deleteButton.setChecked(false);
-                        needDelete = false;
-                    }, 1500);
+                    binding.deleteButton.setContentDescription(context.getString(R.string.control_confirm_delete));
+                    binding.deleteButton.postDelayed(resetDelete, 1500);
                 }
             });
 
@@ -336,6 +347,7 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
                     int index = getBindingAdapterPosition();
                     if (index == RecyclerView.NO_POSITION || data.get(index) != var) return;
                     binding.typeSpinner.setText(array[position]);
+                    binding.typeSpinner.setContentDescription(binding.typeSpinner.getContext().getString(R.string.control_type_value, array[position]));
                     if (var.setType(Variable.VariableType.values()[position])) {
                         var.save();
                         notifyItemChanged(index);
@@ -412,10 +424,8 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
                 } else {
                     binding.deleteButton.setChecked(true);
                     needDelete = true;
-                    binding.deleteButton.postDelayed(() -> {
-                        binding.deleteButton.setChecked(false);
-                        needDelete = false;
-                    }, 1500);
+                    binding.deleteButton.setContentDescription(context.getString(R.string.control_confirm_delete));
+                    binding.deleteButton.postDelayed(resetDelete, 1500);
                 }
             });
 
@@ -433,6 +443,8 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
         }
 
         public void refresh(Object object) {
+            if (boundItem != object) resetDelete();
+            boundItem = object;
             String desc = getObjectDesc(object);
 
             if (normalBinding != null) {
@@ -518,6 +530,7 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
 
                 int[] array = new int[]{R.drawable.icon_variables, R.drawable.icon_data_array, R.drawable.icon_map};
                 variableBinding.typeSpinner.setIconResource(array[var.getType().ordinal()]);
+                variableBinding.typeSpinner.setContentDescription(variableBinding.typeSpinner.getContext().getString(R.string.control_type_value, context.getResources().getStringArray(R.array.pin_simple_type)[var.getType().ordinal()]));
 
                 if (var.getType() == Variable.VariableType.MAP) {
                     variableBinding.valueSlot.setVisibility(View.VISIBLE);

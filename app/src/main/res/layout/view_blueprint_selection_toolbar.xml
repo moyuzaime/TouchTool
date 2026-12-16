@@ -26,6 +26,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/exchangeButton"
+            android:contentDescription="@string/task_exchange_to_custom"
             style="@style/Theme.TouchTool.BlueprintBarButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -33,6 +34,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/lockButton"
+            android:contentDescription="@string/control_bar_lock"
             style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -40,6 +42,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
+            android:contentDescription="@string/control_bar_copy"
             style="@style/Theme.TouchTool.BlueprintBarButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -47,6 +50,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/deleteButton"
+            android:contentDescription="@string/control_bar_delete"
             style="?attr/defaultIconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

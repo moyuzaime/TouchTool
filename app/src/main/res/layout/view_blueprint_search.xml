@@ -21,6 +21,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/preButton"
+                android:contentDescription="@string/control_previous"
                 style="@style/Theme.TouchTool.IconButton.Compact"
                 android:layout_height="match_parent"
                 app:icon="@drawable/icon_keyboard_arrow_left" />
@@ -49,6 +50,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/nextButton"
+                android:contentDescription="@string/control_next"
                 style="@style/Theme.TouchTool.IconButton.Compact"
                 android:layout_height="match_parent"
                 app:icon="@drawable/icon_keyboard_arrow_right" />
@@ -81,11 +83,13 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/pinyinCheck"
+                    android:contentDescription="@string/control_pinyin"
                     style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                     app:icon="@drawable/icon_pinyin" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/posCheck"
+                    android:contentDescription="@string/control_position"
                     style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                     app:icon="@drawable/icon_123" />
 
@@ -129,11 +133,13 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/caseCheck"
+                    android:contentDescription="@string/control_match_case"
                     style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                     app:icon="@drawable/icon_match_case" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/regCheck"
+                    android:contentDescription="@string/control_regex"
                     style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                     app:icon="@drawable/icon_regular_expression" />
 

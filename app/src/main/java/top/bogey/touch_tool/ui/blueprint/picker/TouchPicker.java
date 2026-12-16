@@ -307,9 +307,13 @@ public class TouchPicker extends FullScreenPicker<PinTouchPath> {
     private void setAnchor(EAnchor anchor) {
         this.anchor = anchor;
         binding.topLeftButton.setIconResource(anchor == EAnchor.TOP_LEFT ? R.drawable.icon_radio_button_checked : R.drawable.icon_radio_button_unchecked);
+        binding.topLeftButton.setSelected(anchor == EAnchor.TOP_LEFT);
         binding.topRightButton.setIconResource(anchor == EAnchor.TOP_RIGHT ? R.drawable.icon_radio_button_checked : R.drawable.icon_radio_button_unchecked);
+        binding.topRightButton.setSelected(anchor == EAnchor.TOP_RIGHT);
         binding.bottomLeftButton.setIconResource(anchor == EAnchor.BOTTOM_LEFT ? R.drawable.icon_radio_button_checked : R.drawable.icon_radio_button_unchecked);
+        binding.bottomLeftButton.setSelected(anchor == EAnchor.BOTTOM_LEFT);
         binding.bottomRightButton.setIconResource(anchor == EAnchor.BOTTOM_RIGHT ? R.drawable.icon_radio_button_checked : R.drawable.icon_radio_button_unchecked);
+        binding.bottomRightButton.setSelected(anchor == EAnchor.BOTTOM_RIGHT);
     }
 
     private Map<Integer, Path> getPathMap() {

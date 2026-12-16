@@ -22,6 +22,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
+            android:contentDescription="@string/control_log_copy"
             style="?attr/iconButton"
             app:icon="@drawable/icon_content_copy" />
 

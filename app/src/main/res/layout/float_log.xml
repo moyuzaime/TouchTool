@@ -9,6 +9,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/expandButton"
+        android:contentDescription="@string/control_collapse_window"
         style="@style/Theme.TouchTool.IconButton.Compact"
         android:layout_height="?attr/iconButtonSize"
         android:layout_marginStart="?attr/defaultPadding"
@@ -42,6 +43,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/exportButton"
+                    android:contentDescription="@string/control_log_export"
                     style="@style/Theme.TouchTool.IconButton.Compact"
                     android:layout_height="?attr/iconButtonSize"
                     android:layout_marginStart="@dimen/compact_control_size"
@@ -67,12 +69,14 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clearButton"
+                        android:contentDescription="@string/control_log_clear"
                         style="@style/Theme.TouchTool.IconButton.Compact"
                         android:layout_height="?attr/iconButtonSize"
                         app:icon="@drawable/icon_delete" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/closeButton"
+                        android:contentDescription="@string/close"
                         style="@style/Theme.TouchTool.IconButton.Compact"
                         android:layout_height="?attr/iconButtonSize"
                         app:icon="@drawable/icon_close" />
@@ -138,11 +142,13 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/preButton"
+                        android:contentDescription="@string/control_previous"
                         style="@style/Theme.TouchTool.IconButton.Compact"
                         app:icon="@drawable/icon_keyboard_arrow_up" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/nextButton"
+                        android:contentDescription="@string/control_next"
                         style="@style/Theme.TouchTool.IconButton.Compact"
                         app:icon="@drawable/icon_keyboard_arrow_down" />
 
@@ -164,12 +170,14 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/pinyinCheck"
+                        android:contentDescription="@string/control_pinyin"
                         style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                         android:layout_width="28dp"
                         app:icon="@drawable/icon_pinyin" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/posCheck"
+                        android:contentDescription="@string/control_position"
                         style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                         android:layout_width="28dp"
                         app:icon="@drawable/icon_123" />
@@ -187,12 +195,14 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/caseCheck"
+                        android:contentDescription="@string/control_match_case"
                         style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                         android:layout_width="28dp"
                         app:icon="@drawable/icon_match_case" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/regCheck"
+                        android:contentDescription="@string/control_regex"
                         style="@style/Theme.TouchTool.IconButton.Compact.Filter"
                         android:layout_width="28dp"
                         app:icon="@drawable/icon_regular_expression" />

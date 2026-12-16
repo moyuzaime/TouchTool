@@ -37,6 +37,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/editButton"
+                    android:contentDescription="@string/control_edit_task"
                     style="?attr/iconButton"
                     app:icon="@drawable/icon_edit" />
 

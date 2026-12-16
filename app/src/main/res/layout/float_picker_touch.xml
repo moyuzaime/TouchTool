@@ -18,24 +18,28 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/topLeftButton"
+            android:contentDescription="@string/control_top_left"
             style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
             android:layout_gravity="top|left"
             app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/topRightButton"
+            android:contentDescription="@string/control_top_right"
             style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
             android:layout_gravity="top|right"
             app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/bottomLeftButton"
+            android:contentDescription="@string/control_bottom_left"
             style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
             android:layout_gravity="bottom|left"
             app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/bottomRightButton"
+            android:contentDescription="@string/control_bottom_right"
             style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
             android:layout_gravity="bottom|right"
             app:icon="@drawable/icon_radio_button_checked" />
@@ -54,6 +58,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/backButton"
+            android:contentDescription="@string/control_back"
             style="?attr/defaultIconButtonFilled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -61,6 +66,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
+            android:contentDescription="@string/save"
             style="?attr/defaultIconButtonFilled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

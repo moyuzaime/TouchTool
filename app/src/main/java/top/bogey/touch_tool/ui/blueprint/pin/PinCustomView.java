@@ -90,6 +90,7 @@ public abstract class PinCustomView extends PinView {
                 String[] array = getContext().getResources().getStringArray(R.array.pin_simple_type);
                 ChoiceMenu.show(typeView, java.util.Arrays.asList(array), variable.getType().ordinal(), position -> {
                     typeView.setIconResource(ICON_ARRAY[position]);
+                    typeView.setContentDescription(getContext().getString(R.string.control_type_value, array[position]));
                     variable.setType(Variable.VariableType.values()[position]);
                     pin.setValue(card.getTask(), variable.getValue().copy());
                     refreshPin();
@@ -110,6 +111,7 @@ public abstract class PinCustomView extends PinView {
         visibleButton.setOnClickListener(v -> {
             pin.setHide(!pin.isHide());
             visibleButton.setIconResource(pin.isHide() ? R.drawable.icon_visibility_off : R.drawable.icon_visibility);
+            visibleButton.setContentDescription(getContext().getString(pin.isHide() ? R.string.control_pin_show : R.string.control_pin_hide));
         });
     }
 
@@ -133,6 +135,7 @@ public abstract class PinCustomView extends PinView {
         MaterialButton typeView = getTypeView();
         if (typeView != null) {
             typeView.setIconResource(ICON_ARRAY[variable.getType().ordinal()]);
+            typeView.setContentDescription(getContext().getString(R.string.control_type_value, getResources().getStringArray(R.array.pin_simple_type)[variable.getType().ordinal()]));
         }
 
         MaterialButton valueTypeView = getValueTypeView();
@@ -144,6 +147,7 @@ public abstract class PinCustomView extends PinView {
 
         BlueprintIconButton visibleButton = getVisibleButton();
         visibleButton.setIconResource(pin.isHide() ? R.drawable.icon_visibility_off : R.drawable.icon_visibility);
+        visibleButton.setContentDescription(getContext().getString(pin.isHide() ? R.string.control_pin_show : R.string.control_pin_hide));
 
         super.refreshPin();
     }

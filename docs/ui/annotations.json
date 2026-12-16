@@ -1038,6 +1038,33 @@
         {"n": 3, "x": 70, "y": 843, "w": 335, "h": 82},
         {"n": 4, "x": 803, "y": 843, "w": 88, "h": 82}
       ]
+    },
+    {
+      "source": "controls-tools-land.png",
+      "out": "controls-tools-land.png",
+      "crop": [0, 80, 1920, 730],
+      "boxes": [
+        {"n": 1, "x": 42, "y": 170, "w": 280, "h": 128},
+        {"n": 2, "x": 332, "y": 175, "w": 115, "h": 118}
+      ]
+    },
+    {
+      "source": "controls-blueprint.png",
+      "out": "controls-blueprint.png",
+      "crop": [208, 195, 782, 450],
+      "boxes": [
+        {"n": 1, "x": 90, "y": 100, "w": 75, "h": 78},
+        {"n": 2, "x": 487, "y": 100, "w": 222, "h": 78}
+      ]
+    },
+    {
+      "source": "controls-confirm-land.png",
+      "out": "controls-confirm-land.png",
+      "crop": [98, 182, 920, 812],
+      "boxes": [
+        {"n": 1, "x": 740, "y": 110, "w": 82, "h": 82},
+        {"n": 2, "x": 94, "y": 560, "w": 68, "h": 62}
+      ]
     }
   ]
 }

@@ -458,6 +458,7 @@ public class LogFloatViewAdapter extends TreeAdapter {
                 int size = node.getChildren().size();
                 actionBinding.expandButton.setVisibility(size > 0 ? View.VISIBLE : View.INVISIBLE);
                 actionBinding.expandButton.setIconResource(node.isExpanded() ? R.drawable.icon_keyboard_arrow_down : R.drawable.icon_keyboard_arrow_right);
+                actionBinding.expandButton.setContentDescription(actionBinding.expandButton.getContext().getString(node.isExpanded() ? R.string.control_log_fold : R.string.control_log_branch));
                 boolean executing = ((LogNode) node).running;
                 actionBinding.title.setTextColor(DisplayUtil.getAttrColor(context, executing
                         ? androidx.appcompat.R.attr.colorPrimary : com.google.android.material.R.attr.colorOnSurface));

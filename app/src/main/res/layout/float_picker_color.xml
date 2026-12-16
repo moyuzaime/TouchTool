@@ -39,6 +39,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/currentColor"
+                android:clickable="false"
+                android:focusable="false"
                 style="?attr/materialIconButtonFilledStyle"
                 android:layout_width="12dp"
                 android:layout_height="12dp"
@@ -50,6 +52,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/lastColor"
+                android:clickable="false"
+                android:focusable="false"
                 style="?attr/materialIconButtonFilledStyle"
                 android:layout_width="12dp"
                 android:layout_height="12dp"
@@ -84,6 +88,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/backButton"
+            android:contentDescription="@string/control_back"
             style="?attr/defaultIconButtonFilled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -91,6 +96,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
+            android:contentDescription="@string/save"
             style="?attr/defaultIconButtonFilled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

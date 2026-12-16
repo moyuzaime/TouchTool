@@ -22,6 +22,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/tagButton"
+                android:contentDescription="@string/control_tags"
                 style="?attr/materialIconButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -81,6 +82,7 @@
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/addButton"
+        android:contentDescription="@string/control_task_new"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
@@ -248,6 +250,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/cleanButton"
+                    android:contentDescription="@string/task_search_clean"
                     style="?attr/defaultIconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

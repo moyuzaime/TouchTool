@@ -76,6 +76,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         binding = FloatLogBinding.inflate(LayoutInflater.from(context), this, true);
         updateWindowLimits();
         adapter = new LogFloatViewAdapter();
+        if (task == null) binding.title.setContentDescription(context.getString(R.string.control_log_task));
 
         binding.title.setOnClickListener(v -> {
             List<Task> validTasks = new ArrayList<>();
@@ -89,6 +90,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
             }
             ChoiceMenu.show(v, names, selected, position -> {
                 this.task = validTasks.get(position);
+                binding.title.setContentDescription(null);
                 binding.title.setText(this.task.getTitle());
                 showTaskLogs();
             });
@@ -124,6 +126,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
                 params.height = height;
                 binding.getRoot().setLayoutParams(params);
                 binding.expandButton.setIconResource(R.drawable.icon_zoom_in_map);
+                binding.expandButton.setContentDescription(getContext().getString(R.string.control_collapse_window));
             } else {
                 binding.contentBox.setVisibility(GONE);
                 DisplayUtil.setViewMargin(binding.expandButton, 0, 0, 0, 0);
@@ -135,6 +138,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
                 binding.getRoot().setLayoutParams(params);
                 // 收起后只剩一个按钮，用「任务日志」的功能图标，别让人认不出这是什么窗口
                 binding.expandButton.setIconResource(R.drawable.icon_note_stack);
+                binding.expandButton.setContentDescription(getContext().getString(R.string.control_expand_window));
 
             }
             FloatWindow.updateLayoutParam(tag);

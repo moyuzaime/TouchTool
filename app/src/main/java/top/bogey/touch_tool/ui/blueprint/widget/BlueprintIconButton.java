@@ -6,6 +6,7 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.AttributeSet;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
@@ -81,6 +82,16 @@ public class BlueprintIconButton extends AppCompatImageButton {
         invalidate();
     }
 
+    // 锁定是持续状态；删除按钮的临时确认色不代表开关。
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        if (getId() == R.id.lockButton) {
+            info.setCheckable(true);
+            info.setChecked(checked);
+        }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         int width = getWidth(), height = getHeight();
@@ -95,7 +106,18 @@ public class BlueprintIconButton extends AppCompatImageButton {
                         canvas.drawCircle(cx, cy, radius, fillPaint);
                     }
                 }
-                if (outlined) {
+                // 有前景涟漪时由系统反馈，无前景的按钮补一层按压色。
+                if (isEnabled() && isPressed() && getForeground() == null) {
+                    fillPaint.setColor(DisplayUtil.getAttrColor(getContext(), androidx.appcompat.R.attr.colorPrimary));
+                    fillPaint.setAlpha(38);
+                    canvas.drawCircle(cx, cy, radius, fillPaint);
+                }
+                if (isFocused()) {
+                    strokePaint.setColor(DisplayUtil.getAttrColor(getContext(), androidx.appcompat.R.attr.colorPrimary));
+                    strokePaint.setStrokeWidth(DisplayUtil.dp2px(getContext(), 2));
+                    canvas.drawCircle(cx, cy, radius, strokePaint);
+                    strokePaint.setStrokeWidth(DisplayUtil.dp2px(getContext(), 1));
+                } else if (outlined) {
                     strokePaint.setColor(DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOutline));
                     canvas.drawCircle(cx, cy, radius, strokePaint);
                 }
