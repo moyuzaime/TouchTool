@@ -52,7 +52,6 @@
             <androidx.appcompat.widget.AppCompatImageView
                 android:layout_width="96dp"
                 android:layout_height="96dp"
-                android:alpha="0.4"
                 android:importantForAccessibility="no"
                 android:src="@drawable/icon_extension"
                 app:tint="?attr/colorOnSurfaceVariant" />
@@ -69,7 +68,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="?attr/defaultOffset"
-                android:alpha="0.6"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:gravity="center"
                 android:text="@string/installed_plugin_empty_desc"
                 android:textAppearance="@style/TextAppearance.Material3.BodySmall" />

@@ -31,6 +31,7 @@
         <com.google.android.material.button.MaterialButtonGroup
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center"
             android:spacing="?attr/defaultOffset">
 
             <com.google.android.material.button.MaterialButton
@@ -64,62 +65,27 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/upButton"
-                style="?attr/iconButtonFilled"
-                android:layout_width="?attr/smallIconButtonSize"
-                android:layout_height="?attr/smallIconButtonSize"
-                android:insetLeft="1dp"
-                android:insetTop="1dp"
-                android:insetRight="1dp"
-                android:insetBottom="1dp"
-                android:padding="1dp"
+                style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_up" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/downButton"
-                style="?attr/iconButtonFilled"
-                android:layout_width="?attr/smallIconButtonSize"
-                android:layout_height="?attr/smallIconButtonSize"
-                android:insetLeft="1dp"
-                android:insetTop="1dp"
-                android:insetRight="1dp"
-                android:insetBottom="1dp"
-                android:padding="1dp"
+                style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_down" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/leftButton"
-                style="?attr/iconButtonFilled"
-                android:layout_width="?attr/smallIconButtonSize"
-                android:layout_height="?attr/smallIconButtonSize"
-                android:insetLeft="1dp"
-                android:insetTop="1dp"
-                android:insetRight="1dp"
-                android:insetBottom="1dp"
-                android:padding="1dp"
+                style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_left" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/rightButton"
-                style="?attr/iconButtonFilled"
-                android:layout_width="?attr/smallIconButtonSize"
-                android:layout_height="?attr/smallIconButtonSize"
-                android:insetLeft="1dp"
-                android:insetTop="1dp"
-                android:insetRight="1dp"
-                android:insetBottom="1dp"
-                android:padding="1dp"
+                style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_keyboard_arrow_right" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/infoButton"
-                style="?attr/iconButtonFilled"
-                android:layout_width="?attr/smallIconButtonSize"
-                android:layout_height="?attr/smallIconButtonSize"
-                android:insetLeft="1dp"
-                android:insetTop="1dp"
-                android:insetRight="1dp"
-                android:insetBottom="1dp"
-                android:padding="1dp"
+                style="@style/Theme.TouchTool.IconButton.CompactDirection"
                 app:icon="@drawable/icon_visibility" />
 
         </com.google.android.material.button.MaterialButtonGroup>

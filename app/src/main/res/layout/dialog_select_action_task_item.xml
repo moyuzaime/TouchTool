@@ -52,7 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="?attr/defaultPadding"
             android:layout_marginVertical="?attr/defaultOffset"
-            android:alpha="0.75"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
             android:visibility="gone" />
 

@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.tool.log;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.RectF;
 import android.text.Editable;
 import android.util.Size;
@@ -43,7 +44,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
     private final String tag = LogFloatView.class.getName();
 
     private final int minWidth, minHeight;
-    private final int maxWidth, maxHeight;
+    private int maxWidth, maxHeight;
 
     private volatile Task task;
     private final AtomicBoolean refreshPending = new AtomicBoolean();
@@ -70,12 +71,10 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         this.task = task;
 
         minWidth = (int) DisplayUtil.dp2px(context, 168);
-        minHeight = (int) DisplayUtil.dp2px(context, 128);
-        Size size = DisplayUtil.getScreenSize(context);
-        maxWidth = size.getWidth();
-        maxHeight = (int) (size.getHeight() * 0.8f);
-
+        // 顶部操作、两行搜索工具和列表边距之外，至少露出一条普通日志。
+        minHeight = (int) DisplayUtil.dp2px(context, 168);
         binding = FloatLogBinding.inflate(LayoutInflater.from(context), this, true);
+        updateWindowLimits();
         adapter = new LogFloatViewAdapter();
 
         binding.title.setOnClickListener(v -> {
@@ -174,6 +173,28 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         });
     }
 
+    // 初次打开和旋转都按当前屏幕限制展开尺寸，收起时只更新待恢复的宽高。
+    private void updateWindowLimits() {
+        Size size = DisplayUtil.getScreenSize(getContext());
+        maxWidth = size.getWidth();
+        maxHeight = (int) (size.getHeight() * 0.8f);
+        if (expanded) {
+            ViewGroup.LayoutParams params = binding.getRoot().getLayoutParams();
+            params.width = Math.min(params.width, maxWidth);
+            params.height = Math.min(params.height, maxHeight);
+            binding.getRoot().setLayoutParams(params);
+        } else {
+            width = Math.min(width, maxWidth);
+            height = Math.min(height, maxHeight);
+        }
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateWindowLimits();
+    }
+
     private void searchLog(boolean isNext) {
         String s = "";
         Editable text = binding.searchEdit.getText();
@@ -247,8 +268,8 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
                 if (params.height <= 0) params.height = originHeight;
                 params.width += (int) dx;
                 params.height += (int) dy;
-                params.width = Math.clamp(params.width, minWidth, maxWidth);
-                params.height = Math.clamp(params.height, minHeight, maxHeight);
+                params.width = Math.clamp(params.width, Math.min(minWidth, maxWidth), maxWidth);
+                params.height = Math.clamp(params.height, Math.min(minHeight, maxHeight), maxHeight);
                 binding.getRoot().setLayoutParams(params);
                 FloatWindow.updateLayoutParam(tag);
                 lastX = x;

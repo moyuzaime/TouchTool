@@ -155,9 +155,7 @@ public class BlueprintView extends Fragment {
     private void setResultCount(CharSequence text) {
         boolean visible = text != null && text.length() > 0;
         searchBinding.resultCount.setText(text);
-        searchBinding.resultCountBox.setCardBackgroundColor(visible
-                ? DisplayUtil.getAttrColor(requireContext(), com.google.android.material.R.attr.colorTertiaryContainer) : 0);
-        searchBinding.resultCountBox.setCardElevation(visible ? DisplayUtil.dp2px(requireContext(), 10) : 0f);
+        searchBinding.resultCountBox.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     // 辅助工具：四边跳转按钮 + 缩放条（Step 8：首次打开时才真正创建，避免壳首帧开销）
@@ -1142,6 +1140,9 @@ public class BlueprintView extends Fragment {
     private void ensureSearchControls() {
         if (searchBinding != null) return;
         searchBinding = ViewBlueprintSearchBinding.inflate(getLayoutInflater(), binding.searchColumn, true);
+        // 第二行独占顶栏宽度，避免窄屏或较长的计数挤掉右侧筛选按钮。
+        searchBinding.getRoot().removeView(searchBinding.searchOptionBox);
+        binding.topBar.addView(searchBinding.searchOptionBox);
         setResultCount("");
 
         List<Action> searchActions = new ArrayList<>();
@@ -1150,75 +1151,75 @@ public class BlueprintView extends Fragment {
             @Override
             public void afterTextChanged(Editable s) {
                 searchActions.clear();
-                searchBinding.resultCount.setText("");
+                setResultCount("");
             }
         });
 
         searchBinding.nextButton.setOnClickListener(v -> {
             if (searchActions.isEmpty()) {
                 searchActions.addAll(searchActions());
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
+                setResultCount(getString(R.string.search_card_count, 0, 0));
                 if (searchActions.isEmpty()) return;
 
                 index.set(0);
                 Task currTask = curTask();
                 tryFocusAction(currTask, searchActions.get(index.get()));
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+                setResultCount(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             } else {
                 index.getAndIncrement();
                 if (index.get() >= searchActions.size()) {
                     index.set(0);
                 }
                 tryFocusAction(curTask(), searchActions.get(index.get()));
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+                setResultCount(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             }
         });
 
         searchBinding.preButton.setOnClickListener(v -> {
             if (searchActions.isEmpty()) {
                 searchActions.addAll(searchActions());
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, 0, 0));
+                setResultCount(getString(R.string.search_card_count, 0, 0));
                 if (searchActions.isEmpty()) return;
 
                 index.set(searchActions.size() - 1);
                 Task currTask = curTask();
                 tryFocusAction(currTask, searchActions.get(index.get()));
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+                setResultCount(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             } else {
                 index.getAndDecrement();
                 if (index.get() < 0) {
                     index.set(searchActions.size() - 1);
                 }
                 tryFocusAction(curTask(), searchActions.get(index.get()));
-                searchBinding.resultCount.setText(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
+                setResultCount(getString(R.string.search_card_count, index.get() + 1, searchActions.size()));
             }
         });
 
         searchBinding.pinyinCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
             SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.set(isChecked);
             searchActions.clear();
-            searchBinding.resultCount.setText("");
+            setResultCount("");
         });
         searchBinding.pinyinCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_PINYIN.get());
 
         searchBinding.posCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
             SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.set(isChecked);
             searchActions.clear();
-            searchBinding.resultCount.setText("");
+            setResultCount("");
         });
         searchBinding.posCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_POSITION.get());
 
         searchBinding.caseCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
             SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.set(isChecked);
             searchActions.clear();
-            searchBinding.resultCount.setText("");
+            setResultCount("");
         });
         searchBinding.caseCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_CASE.get());
 
         searchBinding.regCheck.addOnCheckedChangeListener((buttonView, isChecked) -> {
             SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.set(isChecked);
             searchActions.clear();
-            searchBinding.resultCount.setText("");
+            setResultCount("");
         });
         searchBinding.regCheck.setChecked(SettingSaver.BLUEPRINT_SEARCH_WITH_REGEX.get());
     }

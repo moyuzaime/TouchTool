@@ -31,8 +31,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
-            style="?attr/iconButton"
-            android:layout_height="?attr/smallIconButtonSize"
+            style="@style/Theme.TouchTool.IconButton.Compact"
+            android:contentDescription="@string/copy"
+            android:layout_width="?attr/iconButtonSize"
+            android:layout_height="?attr/iconButtonSize"
             app:icon="@drawable/icon_content_copy" />
 
     </LinearLayout>

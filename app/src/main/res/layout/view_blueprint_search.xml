@@ -21,8 +21,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/preButton"
-                style="@style/Theme.TouchTool.BlueprintBarButton"
-                android:layout_width="32dp"
+                style="@style/Theme.TouchTool.IconButton.Compact"
+                android:layout_height="match_parent"
                 app:icon="@drawable/icon_keyboard_arrow_left" />
 
             <com.google.android.material.textfield.TextInputLayout
@@ -49,8 +49,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/nextButton"
-                style="@style/Theme.TouchTool.BlueprintBarButton"
-                android:layout_width="32dp"
+                style="@style/Theme.TouchTool.IconButton.Compact"
+                android:layout_height="match_parent"
                 app:icon="@drawable/icon_keyboard_arrow_right" />
 
         </LinearLayout>
@@ -81,37 +81,13 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/pinyinCheck"
-                    style="?attr/materialIconButtonStyle"
-                    android:layout_width="?attr/halfIconButtonSize"
-                    android:layout_height="?attr/halfIconButtonSize"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
-                    android:checked="false"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:icon="@drawable/icon_pinyin"
-                    app:iconSize="14dp"
-                    app:iconTint="@color/button_container_check" />
+                    style="@style/Theme.TouchTool.IconButton.Compact.Filter"
+                    app:icon="@drawable/icon_pinyin" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/posCheck"
-                    style="?attr/materialIconButtonStyle"
-                    android:layout_width="?attr/halfIconButtonSize"
-                    android:layout_height="?attr/halfIconButtonSize"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
-                    android:checked="false"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    app:icon="@drawable/icon_123"
-                    app:iconSize="?attr/halfIconButtonSize"
-                    app:iconTint="@color/button_container_check" />
+                    style="@style/Theme.TouchTool.IconButton.Compact.Filter"
+                    app:icon="@drawable/icon_123" />
 
             </com.google.android.material.button.MaterialButtonGroup>
 
@@ -130,9 +106,11 @@
                 android:id="@+id/resultCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="?attr/defaultOffset"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="4dp"
+                android:gravity="center"
                 android:textColor="?attr/colorOnTertiaryContainer"
-                android:textAppearance="?attr/textAppearanceLabelSmall" />
+                android:textAppearance="?attr/textAppearanceLabelMedium" />
 
         </com.google.android.material.card.MaterialCardView>
 
@@ -151,37 +129,13 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/caseCheck"
-                    style="?attr/materialIconButtonStyle"
-                    android:layout_width="?attr/halfIconButtonSize"
-                    android:layout_height="?attr/halfIconButtonSize"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
-                    android:checked="false"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:icon="@drawable/icon_match_case"
-                    app:iconSize="14dp"
-                    app:iconTint="@color/button_container_check" />
+                    style="@style/Theme.TouchTool.IconButton.Compact.Filter"
+                    app:icon="@drawable/icon_match_case" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/regCheck"
-                    style="?attr/materialIconButtonStyle"
-                    android:layout_width="?attr/halfIconButtonSize"
-                    android:layout_height="?attr/halfIconButtonSize"
-                    android:backgroundTint="@color/fill_button_background_check"
-                    android:checkable="true"
-                    android:checked="false"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    app:icon="@drawable/icon_regular_expression"
-                    app:iconSize="?attr/halfIconButtonSize"
-                    app:iconTint="@color/button_container_check" />
+                    style="@style/Theme.TouchTool.IconButton.Compact.Filter"
+                    app:icon="@drawable/icon_regular_expression" />
 
             </com.google.android.material.button.MaterialButtonGroup>
 

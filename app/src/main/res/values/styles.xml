@@ -158,4 +158,35 @@
         <item name="chipIconTint">@color/filter_chip_content</item>
         <item name="checkedIconTint">@color/filter_chip_content</item>
     </style>
+
+    <!-- 窗口内的小按钮保留完整点击区域，图标独立控制大小。 -->
+    <dimen name="compact_control_size">32dp</dimen>
+    <style name="Theme.TouchTool.IconButton.Compact" parent="Theme.TouchTool.IconButton.Standard">
+        <item name="android:layout_width">@dimen/compact_control_size</item>
+        <item name="android:layout_height">@dimen/compact_control_size</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="iconSize">20dp</item>
+        <item name="iconTint">@color/blueprint_bar_icon</item>
+    </style>
+
+    <style name="Theme.TouchTool.IconButton.Compact.Filter">
+        <item name="android:checkable">true</item>
+        <item name="backgroundTint">@color/fill_button_background_check</item>
+        <item name="iconTint">@color/button_container_check</item>
+    </style>
+
+    <style name="Theme.TouchTool.IconButton.Compact.Anchor">
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Theme.TouchTool.IconButton.CompactDirection" parent="Theme.TouchTool.IconButton.Filled">
+        <item name="android:layout_width">?attr/iconButtonSize</item>
+        <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="iconSize">22dp</item>
+    </style>
 </resources>

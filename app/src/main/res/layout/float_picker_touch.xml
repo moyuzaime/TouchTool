@@ -18,39 +18,27 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/topLeftButton"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="?attr/smallIconButtonSize"
-            android:layout_height="?attr/smallIconButtonSize"
-            android:textScaleX="0"
-            app:icon="@drawable/icon_radio_button_checked"
-            app:iconGravity="textStart" />
+            style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
+            android:layout_gravity="top|left"
+            app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/topRightButton"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="?attr/smallIconButtonSize"
-            android:layout_height="?attr/smallIconButtonSize"
-            android:textScaleX="0"
-            app:icon="@drawable/icon_radio_button_checked"
-            app:iconGravity="textStart" />
+            style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
+            android:layout_gravity="top|right"
+            app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/bottomLeftButton"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="?attr/smallIconButtonSize"
-            android:layout_height="?attr/smallIconButtonSize"
-            android:textScaleX="0"
-            app:icon="@drawable/icon_radio_button_checked"
-            app:iconGravity="textStart" />
+            style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
+            android:layout_gravity="bottom|left"
+            app:icon="@drawable/icon_radio_button_checked" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/bottomRightButton"
-            style="?attr/materialIconButtonStyle"
-            android:layout_width="?attr/smallIconButtonSize"
-            android:layout_height="?attr/smallIconButtonSize"
-            android:textScaleX="0"
-            app:icon="@drawable/icon_radio_button_checked"
-            app:iconGravity="textStart" />
+            style="@style/Theme.TouchTool.IconButton.Compact.Anchor"
+            android:layout_gravity="bottom|right"
+            app:icon="@drawable/icon_radio_button_checked" />
 
     </FrameLayout>
 
