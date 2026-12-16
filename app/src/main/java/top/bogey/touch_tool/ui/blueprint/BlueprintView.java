@@ -63,6 +63,7 @@ import top.bogey.touch_tool.service.TaskExecutionRegistry.TaskExecution;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.DialogTaskCaptureBinding;
+import top.bogey.touch_tool.databinding.ItemBlueprintGroupBinding;
 import top.bogey.touch_tool.databinding.PopupBlueprintMenuBinding;
 import top.bogey.touch_tool.databinding.ViewBlueprintBinding;
 import top.bogey.touch_tool.databinding.ViewBlueprintOverflowBinding;
@@ -930,6 +931,8 @@ public class BlueprintView extends Fragment {
             binding = null;
         }
         searchBinding = null;
+        copyPanel = null;
+        copyPanelList = null;
         overflowBinding = null;
         selectionToolbar = null;
         needDelete = false;
@@ -1312,89 +1315,29 @@ public class BlueprintView extends Fragment {
     }
 
     private void buildCopyPanel() {
-        com.google.android.material.card.MaterialCardView card = new com.google.android.material.card.MaterialCardView(requireContext());
-        card.setCardBackgroundColor(DisplayUtil.getAttrColor(requireContext(), com.google.android.material.R.attr.colorSurface));
-        card.setRadius(DisplayUtil.dp2px(requireContext(), 12));
-        card.setCardElevation(DisplayUtil.dp2px(requireContext(), 8));
-        card.setVisibility(View.GONE);
-        android.widget.LinearLayout list = new android.widget.LinearLayout(requireContext());
-        list.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int padding = (int) DisplayUtil.dp2px(requireContext(), 8);
-        list.setPadding(padding, padding, padding, padding);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(requireContext());
-        scroll.setLayoutParams(new android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                (int) DisplayUtil.dp2px(requireContext(), 208)));
-        scroll.addView(list);
-        card.addView(scroll);
-
-        androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams params =
-                new androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                        (int) DisplayUtil.dp2px(requireContext(), 152));
-        params.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
-        params.bottomMargin = (int) DisplayUtil.dp2px(requireContext(), 112);
-        binding.getRoot().addView(card, params);
-
-        copyPanel = card;
-        copyPanelList = list;
+        var panel = top.bogey.touch_tool.databinding.PanelBlueprintCopyBinding.inflate(
+                getLayoutInflater(), binding.getRoot(), true);
+        copyPanel = panel.getRoot();
+        copyPanelList = panel.copyList;
     }
 
-    // 把面板里的图标按钮压到工具栏同尺寸
-    // 面板里的图标按钮：描边样式、32dp
-    private void compactIconButton(com.google.android.material.button.MaterialButton button) {
-        int size = (int) DisplayUtil.dp2px(requireContext(), 32);
-        int primary = DisplayUtil.getAttrColor(requireContext(), androidx.appcompat.R.attr.colorPrimary);
-        button.setMinWidth(size);
-        button.setMinimumWidth(size);
-        button.setMinHeight(size);
-        button.setMinimumHeight(size);
-        button.setPadding(0, 0, 0, 0);
-        button.setInsetTop(0);
-        button.setInsetBottom(0);
-        button.setIconPadding(0);
-        button.setIconSize((int) DisplayUtil.dp2px(requireContext(), 16));
-        button.setCornerRadius(size / 2);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
-        button.setStrokeColor(android.content.res.ColorStateList.valueOf(primary));
-        button.setStrokeWidth((int) DisplayUtil.dp2px(requireContext(), 1));
-        button.setIconTint(android.content.res.ColorStateList.valueOf(primary));
-    }
+    // 复制组和暂存组共用行尺寸，名称占剩余空间，长名称不挤出操作按钮。
     private void refreshCopyPanel() {
         if (copyPanelList == null) return;
         copyPanelList.removeAllViews();
-        int rowHeightPx = (int) DisplayUtil.dp2px(requireContext(), 36);
-        int paddingPx = (int) DisplayUtil.dp2px(requireContext(), 8);
-        int targetHeight = Math.min((int) DisplayUtil.dp2px(requireContext(), 152),
-                copyGroups.size() * rowHeightPx + paddingPx);
-        android.view.ViewGroup.LayoutParams panelParams = copyPanel.getLayoutParams();
-        if (panelParams != null) {
-            panelParams.height = targetHeight;
-            copyPanel.setLayoutParams(panelParams);
-        }
+        int height = getResources().getDimensionPixelSize(R.dimen.blueprint_group_row);
+        int padding = getResources().getDimensionPixelSize(R.dimen.blueprint_group_padding);
+        var params = copyPanel.getLayoutParams();
+        params.height = Math.min(4, copyGroups.size()) * height + padding * 2;
+        copyPanel.setLayoutParams(params);
         for (int i = copyGroups.size() - 1; i >= 0; i--) {
             final int index = i;
             CopyGroup group = copyGroups.get(i);
-            android.widget.LinearLayout row = new android.widget.LinearLayout(requireContext());
-            row.setLayoutParams(new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (int) DisplayUtil.dp2px(requireContext(), 36)));
-            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            int rowPadding = (int) DisplayUtil.dp2px(requireContext(), 6);
-            row.setPadding(rowPadding, rowPadding, rowPadding, rowPadding);
-
-            android.widget.TextView text = new android.widget.TextView(requireContext());
+            var row = ItemBlueprintGroupBinding.inflate(getLayoutInflater(), copyPanelList, true);
             String name = group.name;
             if (name == null || name.isEmpty()) name = getString(R.string.blueprint_copy_group_item, index + 1, group.actions.size());
-            text.setText(name);
-            text.setTextSize(12);
-            text.setTextColor(DisplayUtil.getAttrColor(requireContext(), androidx.appcompat.R.attr.colorPrimary));
-            text.setMaxLines(1);
-            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            android.widget.LinearLayout.LayoutParams textParams = new android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-            textParams.rightMargin = (int) DisplayUtil.dp2px(requireContext(), 8);
-            row.addView(text, textParams);
-            text.setOnLongClickListener(v -> {
+            row.label.setText(name);
+            row.label.setOnLongClickListener(v -> {
                 top.bogey.touch_tool.utils.AppUtil.showEditDialog(requireContext(),
                         R.string.blueprint_copy_group_name, group.name == null ? "" : group.name, newName -> {
                             group.name = newName == null ? "" : newName;
@@ -1403,25 +1346,18 @@ public class BlueprintView extends Fragment {
                 return true;
             });
 
-            int buttonSize = (int) DisplayUtil.dp2px(requireContext(), 32);
-            android.view.View paste = binding.cardLayout.makeSavedGroupActionButton(buttonSize,
-                    R.drawable.icon_content_paste, R.string.blueprint_copy_group_title, v -> {
-                        CopyGroup target = copyGroups.get(index);
-                        binding.cardLayout.pasteActionsAtViewCenter(target.actions);
-                        refreshCopyPanel();
-                    });
-            row.addView(paste);
-
-            android.view.View delete = binding.cardLayout.makeSavedGroupActionButton(buttonSize,
-                    R.drawable.icon_delete, R.string.remove_task, v -> {
-                        copyGroups.remove(index);
-                        updateCopyPasteState();
-                        if (copyGroups.isEmpty()) copyPanel.setVisibility(View.GONE);
-                        else refreshCopyPanel();
-                    });
-            row.addView(delete);
-
-            copyPanelList.addView(row);
+            row.move.setVisibility(View.GONE);
+            row.paste.setVisibility(View.VISIBLE);
+            row.paste.setOnClickListener(v -> {
+                binding.cardLayout.pasteActionsAtViewCenter(group.actions);
+                refreshCopyPanel();
+            });
+            row.delete.setOnClickListener(v -> {
+                copyGroups.remove(index);
+                updateCopyPasteState();
+                if (copyGroups.isEmpty()) copyPanel.setVisibility(View.GONE);
+                else refreshCopyPanel();
+            });
         }
     }
 

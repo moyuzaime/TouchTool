@@ -161,7 +161,7 @@
                                 style="@style/VisionPreviewLabel"
                                 android:text="@string/vision_preview_target" />
 
-                            <ImageView
+                            <androidx.appcompat.widget.AppCompatImageView
                                 android:id="@+id/targetImage"
                                 android:layout_width="match_parent"
                                 android:layout_height="76dp"
@@ -193,15 +193,19 @@
                                 android:layout_height="76dp"
                                 android:layout_marginTop="4dp">
 
-                                <ImageView
+                                <androidx.appcompat.widget.AppCompatImageView
                                     android:id="@+id/matchedImage"
                                     android:layout_width="match_parent"
                                     android:layout_height="match_parent"
                                     android:paddingHorizontal="6dp"
                                     android:scaleType="fitCenter" />
 
-                                <ProgressBar
+                                <com.google.android.material.progressindicator.CircularProgressIndicator
                                     android:id="@+id/progress"
+                                    android:indeterminate="true"
+                                    app:indicatorInset="0dp"
+                                    app:indicatorSize="24dp"
+                                    app:trackThickness="3dp"
                                     android:layout_width="24dp"
                                     android:layout_height="24dp"
                                     android:layout_gravity="center"

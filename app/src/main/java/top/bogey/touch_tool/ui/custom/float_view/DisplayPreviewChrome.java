@@ -76,7 +76,7 @@ final class DisplayPreviewChrome {
             binding.displayGlyph.setVisibility(View.GONE);
             binding.displayHeader.setPaddingRelative(dp(8), 0, clickThrough ? dp(4) : 0, 0);
             if (clickThrough) {
-                binding.displaySubtitle.setTextSize(10);
+                binding.displaySubtitle.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelSmall);
                 binding.displaySubtitle.setLetterSpacing(0);
             }
             binding.displayTitle.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);

@@ -20,7 +20,7 @@
         android:paddingStart="8dp"
         android:paddingEnd="4dp">
 
-        <ImageView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/displayGlyph"
             android:layout_width="36dp"
             android:layout_height="36dp"
@@ -56,14 +56,14 @@
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
-        <ImageView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/displayResize"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/display_preview_shrink"
             android:padding="2dp"
             android:src="@drawable/icon_zoom_in_map"
-            android:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorPrimary" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/displayClose"
@@ -118,7 +118,7 @@
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
-        <ImageView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/displayGrip"
             android:layout_width="32dp"
             android:layout_height="32dp"

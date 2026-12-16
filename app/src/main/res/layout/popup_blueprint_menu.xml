@@ -21,12 +21,12 @@
                 android:id="@+id/rowBlueprintFit"
                 style="@style/Theme.TouchTool.PopupMenuRow">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_zoom_in_map" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:text="@string/blueprint_fit_all" />
             </LinearLayout>
@@ -35,12 +35,12 @@
                 android:id="@+id/rowTaskLog"
                 style="@style/Theme.TouchTool.PopupMenuRow">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_note_stack" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:text="@string/task_running_log" />
             </LinearLayout>
@@ -49,12 +49,12 @@
                 android:id="@+id/rowTaskCapture"
                 style="@style/Theme.TouchTool.PopupMenuRow">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_image" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:text="@string/task_capture" />
             </LinearLayout>
@@ -63,12 +63,12 @@
                 android:id="@+id/rowTaskCode"
                 style="@style/Theme.TouchTool.PopupMenuRow">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_function" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:text="@string/task_code" />
             </LinearLayout>
@@ -77,12 +77,12 @@
                 android:id="@+id/rowTaskCardCode"
                 style="@style/Theme.TouchTool.PopupMenuRow">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_gesture" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:text="@string/task_code_card_code" />
             </LinearLayout>
@@ -92,12 +92,12 @@
                 style="@style/Theme.TouchTool.PopupMenuRow"
                 android:layout_width="match_parent">
 
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     style="@style/Theme.TouchTool.PopupMenuIcon"
                     android:importantForAccessibility="no"
                     android:src="@drawable/icon_mobile" />
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/taskDisplayModeText"
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:layout_width="0dp"
@@ -120,7 +120,7 @@
                 style="@style/Theme.TouchTool.PopupMenuRow"
                 android:layout_width="match_parent">
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -143,7 +143,7 @@
                 android:layout_width="match_parent"
                 android:visibility="gone">
 
-                <TextView
+                <com.google.android.material.textview.MaterialTextView
                     style="@style/Theme.TouchTool.PopupMenuText"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"

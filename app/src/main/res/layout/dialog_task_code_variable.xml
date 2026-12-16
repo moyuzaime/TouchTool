@@ -29,12 +29,12 @@
         android:orientation="horizontal"
         android:paddingVertical="4dp">
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/task_code_variable_kind"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/kindButton"
@@ -51,13 +51,13 @@
         android:orientation="horizontal"
         android:paddingVertical="4dp">
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/valueTypeLabel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/task_code_variable_value_type"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/valueTypeButton"
@@ -74,12 +74,12 @@
         android:orientation="horizontal"
         android:paddingVertical="4dp">
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/task_code_variable_key_type"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium.Emphasized" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/keyTypeButton"
@@ -88,12 +88,12 @@
             android:layout_height="wrap_content" />
     </LinearLayout>
 
-    <TextView
+    <com.google.android.material.textview.MaterialTextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingTop="8dp"
         android:text="@string/task_code_variable_type_reset"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="12sp" />
+        android:textAppearance="?attr/textAppearanceBodySmall" />
 
 </LinearLayout>

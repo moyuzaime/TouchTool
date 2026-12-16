@@ -46,7 +46,10 @@ public class TaskCodeActionPicker {
         Collator collator = Collator.getInstance(Locale.CHINA);
         all.sort((left, right) -> collator.compare(displayTitle(ActionInfo.getActionInfo(left), left), displayTitle(ActionInfo.getActionInfo(right), right)));
 
+        int inset = (int) DisplayUtil.dp2px(context, 12);
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
+                .setBackgroundInsetTop(inset)
+                .setBackgroundInsetBottom(inset)
                 .setTitle(R.string.task_code_action_pick)
                 .setView(binding.getRoot())
                 .setNegativeButton(R.string.cancel, null)
@@ -81,8 +84,14 @@ public class TaskCodeActionPicker {
         dialog.setOnShowListener(d -> {
             Window window = dialog.getWindow();
             if (window != null) {
-                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                        (int) (DisplayUtil.getScreenSize(context).getHeight() * 0.7f));
+                // 自定义面板默认包裹内容，给列表明确的高度，短屏由对话框保留标题和取消按钮。
+                var root = binding.getRoot();
+                var params = root.getLayoutParams();
+                params.height = Math.min((int) DisplayUtil.dp2px(context, 520),
+                        (int) (DisplayUtil.getScreenSize(context).getHeight() * 0.64f));
+                root.setLayoutParams(params);
+                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             }
             // 别一上来就弹键盘，先让列表拿到焦点
             binding.actionSearch.clearFocus();

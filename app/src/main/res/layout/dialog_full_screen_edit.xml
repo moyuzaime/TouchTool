@@ -53,14 +53,15 @@
                     android:paddingVertical="?attr/defaultPadding"
                     android:text="@string/math_expression_functions_title"
                     android:textColor="?attr/colorPrimary"
-                    android:textSize="14sp"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleSmall.Emphasized"
                     android:visibility="gone" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/helpIntro"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:visibility="gone" />
 
                 <LinearLayout

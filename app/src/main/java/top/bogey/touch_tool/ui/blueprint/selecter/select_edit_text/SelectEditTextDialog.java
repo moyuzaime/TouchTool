@@ -12,7 +12,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
@@ -23,6 +22,8 @@ import com.google.android.material.textfield.TextInputEditText;
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.databinding.DialogFullScreenEditBinding;
+import top.bogey.touch_tool.databinding.WidgetSettingNormalBinding;
+import top.bogey.touch_tool.ui.setting.widget.SettingRowCorner;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.callback.StringResultCallback;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
@@ -79,9 +80,12 @@ public class SelectEditTextDialog extends BottomSheetDialog {
 
         BottomSheetBehavior<FrameLayout> behavior = getBehavior();
         behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        // 横屏下仅在主窗口可用时扩展面板，独立页面沿用底部面板默认宽度。
         if (!portrait) {
-            View decorView = MainApplication.getInstance().getActivity().getWindow().getDecorView();
-            behavior.setMaxWidth(decorView.getWidth());
+            var host = MainApplication.getInstance().getActivity();
+            if (host != null && !host.isDestroyed()) {
+                behavior.setMaxWidth(host.getWindow().getDecorView().getWidth());
+            }
         }
 
         Window window = getWindow();
@@ -128,16 +132,18 @@ public class SelectEditTextDialog extends BottomSheetDialog {
         binding.helpIntro.setVisibility(View.VISIBLE);
         binding.helpIntro.setText(R.string.math_expression_operators);
 
-        int padding = (int) DisplayUtil.dp2px(getContext(), 5);
+        // 每个函数保留名称与说明，整行点击只插入函数名。
         for (String function : functions) {
             String[] parts = function.split("\\|", 2);
-            TextView item = new TextView(getContext());
-            item.setText(parts[0] + "\u3000" + (parts.length > 1 ? parts[1] : ""));
-            item.setTextSize(14);
-            item.setPadding(0, padding, 0, padding);
-            item.setOnClickListener(v -> insertFunction(parts[0]));
-            binding.helpList.addView(item);
+            var row = WidgetSettingNormalBinding.inflate(LayoutInflater.from(getContext()), binding.helpList, true);
+            row.icon.setVisibility(View.GONE);
+            row.title.setText(parts[0]);
+            row.description.setText(parts.length > 1 ? parts[1] : "");
+            row.description.setVisibility(row.description.length() == 0 ? View.GONE : View.VISIBLE);
+            row.arrow.setImageResource(R.drawable.icon_add);
+            row.getRoot().setOnClickListener(v -> insertFunction(parts[0]));
         }
+        SettingRowCorner.applyGroup(binding.helpList);
     }
 
     // 在光标处插入函数名并补上括号，光标停在括号内

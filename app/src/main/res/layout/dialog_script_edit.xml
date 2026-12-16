@@ -14,18 +14,13 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingVertical="6dp">
+        android:paddingVertical="4dp">
 
-        <ImageButton
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/scriptClose"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/close"
-            android:src="@drawable/icon_close"
-            android:tint="?attr/colorOnSurface" />
+            style="@style/Theme.TouchTool.EditorClose" />
 
-        <TextView
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/scriptTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -34,7 +29,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/script_edit_title"
-            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge.Emphasized"
             android:textColor="?attr/colorOnSurface" />
 
         <com.google.android.material.button.MaterialButton
@@ -44,24 +39,23 @@
             android:text="@string/save" />
     </LinearLayout>
 
-    <TextView
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/scriptHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingBottom="6dp"
         android:text="@string/script_edit_hint"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="12sp" />
+        android:textAppearance="?attr/textAppearanceBodySmall" />
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="0dp">
+        style="?attr/materialCardViewFilledStyle"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
 
-        <EditText
+        <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/scriptEdit"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -75,8 +69,8 @@
             android:padding="12dp"
             android:saveEnabled="false"
             android:scrollbars="vertical"
-            android:textSize="12sp"
-            android:typeface="monospace" />
+            android:textAppearance="@style/TextAppearance.TouchTool.Code"
+            android:fontFamily="monospace" />
 
     </com.google.android.material.card.MaterialCardView>
 
@@ -103,14 +97,14 @@
             android:text="@string/script_edit_test" />
     </LinearLayout>
 
-    <TextView
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/scriptTestHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingTop="4dp"
         android:text="@string/script_edit_test_hint"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="11sp" />
+        android:textAppearance="?attr/textAppearanceBodySmall" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/scriptResultCard"
@@ -118,12 +112,12 @@
         android:layout_height="96dp"
         android:layout_marginTop="8dp"
         android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="0dp">
+        style="?attr/materialCardViewFilledStyle"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
 
-        <EditText
+        <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/scriptResult"
+            android:accessibilityLiveRegion="polite"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="@null"
@@ -133,8 +127,8 @@
             android:padding="8dp"
             android:scrollbars="vertical"
             android:textIsSelectable="true"
-            android:textSize="12sp"
-            android:typeface="monospace" />
+            android:textAppearance="@style/TextAppearance.TouchTool.Code"
+            android:fontFamily="monospace" />
 
     </com.google.android.material.card.MaterialCardView>
 

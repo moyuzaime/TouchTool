@@ -10,12 +10,9 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="?attr/defaultPadding"
         android:layout_marginTop="?attr/defaultOffset"
-        app:cardBackgroundColor="?attr/colorSurfaceVariant"
-        app:cardCornerRadius="16dp"
-        app:strokeColor="?attr/colorOutlineVariant"
-        app:strokeWidth="1dp">
+        style="?attr/materialCardViewFilledStyle">
 
-        <ImageView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/captureImage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -27,7 +24,7 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <TextView
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/captureTips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -35,6 +32,6 @@
         android:layout_marginTop="?attr/defaultOffset"
         android:layout_marginBottom="?attr/defaultPadding"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-        android:textColor="?attr/colorOutline" />
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
 </LinearLayout>

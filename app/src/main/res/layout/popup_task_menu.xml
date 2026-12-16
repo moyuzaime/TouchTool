@@ -18,12 +18,12 @@
             android:id="@+id/rowImport"
             style="@style/Theme.TouchTool.PopupMenuRow">
 
-            <ImageView
+            <androidx.appcompat.widget.AppCompatImageView
                 style="@style/Theme.TouchTool.PopupMenuIcon"
                 android:importantForAccessibility="no"
                 android:src="@drawable/icon_download" />
 
-            <TextView
+            <com.google.android.material.textview.MaterialTextView
                 style="@style/Theme.TouchTool.PopupMenuText"
                 android:text="@string/task_import" />
         </LinearLayout>
@@ -32,12 +32,12 @@
             android:id="@+id/rowShortcut"
             style="@style/Theme.TouchTool.PopupMenuRow">
 
-            <ImageView
+            <androidx.appcompat.widget.AppCompatImageView
                 style="@style/Theme.TouchTool.PopupMenuIcon"
                 android:importantForAccessibility="no"
                 android:src="@drawable/icon_touch_app" />
 
-            <TextView
+            <com.google.android.material.textview.MaterialTextView
                 style="@style/Theme.TouchTool.PopupMenuText"
                 android:text="@string/make_shortcut" />
         </LinearLayout>

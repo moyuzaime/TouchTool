@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -16,7 +15,6 @@ import android.graphics.LightingColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.Point;
 import android.graphics.PointF;
 import android.graphics.RectF;
@@ -24,10 +22,9 @@ import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Trace;
-import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.VelocityTracker;
@@ -38,9 +35,7 @@ import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.OverScroller;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -63,6 +58,7 @@ import java.util.UUID;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.databinding.ItemBlueprintGroupBinding;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.normal.ShowTextAction;
 import top.bogey.touch_tool.bean.action.parent.SyncAction;
@@ -957,45 +953,26 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         setSavedGroupPanelOpen(open);
         if (!open) return;
 
-        int rowHeight = (int) DisplayUtil.dp2px(getContext(), 36);
-        int padding = (int) DisplayUtil.dp2px(getContext(), 8);
+        int rowHeight = getResources().getDimensionPixelSize(R.dimen.blueprint_group_row);
+        int padding = getResources().getDimensionPixelSize(R.dimen.blueprint_group_padding);
         ViewGroup.LayoutParams params = savedGroupPanel.getLayoutParams();
         if (params != null) {
-            params.height = Math.min(rowHeight * 4 + padding, savedCardGroups.size() * rowHeight + padding);
+            params.height = rowHeight * Math.min(4, savedCardGroups.size()) + 2 * padding;
             savedGroupPanel.requestLayout();
         }
 
         savedGroupListBox.removeAllViews();
-        int buttonSize = (int) DisplayUtil.dp2px(getContext(), 32);
         for (int i = 0; i < savedCardGroups.size(); i++) {
             final int index = i;
-            LinearLayout row = new LinearLayout(getContext());
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight));
-
+            var row = ItemBlueprintGroupBinding.inflate(LayoutInflater.from(getContext()), savedGroupListBox, true);
             SavedCardGroup group = savedCardGroups.get(i);
-            TextView indexView = new TextView(getContext());
             String name = group.getName();
             if (name.isEmpty()) name = getContext().getString(R.string.blueprint_saved_group_default, i + 1);
-            indexView.setText(name + " · " + group.getIds().size());
-            indexView.setMaxLines(1);
-            indexView.setEllipsize(TextUtils.TruncateAt.END);
-            indexView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            indexView.setTextSize(12);
-            indexView.setTextColor(DisplayUtil.getAttrColor(getContext(), androidx.appcompat.R.attr.colorPrimary));
-            indexView.setPadding((int) DisplayUtil.dp2px(getContext(), 6), 0, (int) DisplayUtil.dp2px(getContext(), 6), 0);
-            indexView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            // 当前组用圆角底色标出，避免整块方块贴边的生硬感
-            GradientDrawable rowBackground = new GradientDrawable();
-            rowBackground.setCornerRadius(DisplayUtil.dp2px(getContext(), 8));
-            rowBackground.setColor(i == highlightedGroup
-                    ? DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorTertiaryContainer)
-                    : Color.TRANSPARENT);
-            indexView.setBackground(rowBackground);
-            indexView.setOnClickListener(v -> focusSavedGroup(index));
+            row.label.setText(name + " · " + group.getIds().size());
+            row.label.setSelected(i == highlightedGroup);
+            row.label.setOnClickListener(v -> focusSavedGroup(index));
             // 长按编号给这一组改名
-            indexView.setOnLongClickListener(v -> {
+            row.label.setOnLongClickListener(v -> {
                 AppUtil.showEditDialog(getContext(), R.string.blueprint_saved_group_name, group.getName(), newName -> {
                     group.setName(newName == null ? "" : newName);
                     saveSavedGroups();
@@ -1003,13 +980,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 });
                 return true;
             });
-            row.addView(indexView);
-
-            row.addView(makeSavedGroupActionButton(buttonSize, R.drawable.icon_delete, R.string.remove_task,
-                    v -> removeSavedGroup(index)));
-            row.addView(makeSavedGroupActionButton(buttonSize, R.drawable.icon_my_location, R.string.blueprint_move_selected_here,
-                    v -> moveSavedGroupToViewCenter(index)));
-            savedGroupListBox.addView(row);
+            row.delete.setOnClickListener(v -> removeSavedGroup(index));
+            row.move.setOnClickListener(v -> moveSavedGroupToViewCenter(index));
         }
     }
 
@@ -1029,19 +1001,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             savedGroupPanel.animate().alpha(0f).translationY(shift).setDuration(140)
                     .withEndAction(() -> savedGroupPanel.setVisibility(View.GONE)).start();
         }
-    }
-
-    public View makeSavedGroupActionButton(int size, int iconRes, int descRes, OnClickListener listener) {
-        MaterialButton button = new MaterialButton(getContext(), null, com.google.android.material.R.attr.materialIconButtonStyle);
-        button.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        button.setIconResource(iconRes);
-        button.setIconTint(ColorStateList.valueOf(DisplayUtil.getAttrColor(getContext(), androidx.appcompat.R.attr.colorPrimary)));
-        button.setInsetTop(0);
-        button.setInsetBottom(0);
-        button.setPadding(0, 0, 0, 0);
-        button.setContentDescription(getContext().getString(descRes));
-        button.setOnClickListener(listener);
-        return button;
     }
 
     // 卡片被删除时，把它的 id 从所有暂存组里剔除，空了就整组移除

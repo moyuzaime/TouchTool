@@ -65,7 +65,7 @@
 
         </LinearLayout>
 
-        <ImageView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/arrow"
             android:layout_width="?attr/smallIconButtonSize"
             android:layout_height="?attr/smallIconButtonSize"

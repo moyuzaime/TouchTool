@@ -97,17 +97,17 @@
 | 图标按钮   | `Theme.TouchTool.IconButton*` 继承 `Widget.Material3Expressive.Button.IconButton*`，尺寸 `?attr/iconButtonSize`（36dp），内边距 `?attr/iconButtonPadding` |
 | 动态取色   | Android 12+ 且用户开启时按自选色生成调色板；未开启或选纯黑时使用 `theme_*` 固定中性色板；夜间由 `values-night` 覆盖 |
 | 独立窗口   | 新打开的悬浮窗、Toast、虚拟屏预览经 `ThemeUtil.wrap` 应用设置页的昼夜模式和动态取色 |
-| 桌面小组件 | RemoteViews 只引用 `widget_task_*` 具体颜色资源，不依赖主题属性                                            |
+| 桌面小组件 | RemoteViews 保留系统 TextView，使用 `LabelLarge.Emphasized` 字阶和 `widget_task_*` 颜色资源                                            |
 
 [<img src="ui/images/theme-expressive-task-code.png" alt="任务代码编辑器的顶栏、工具 Chip 与编辑区" width="720">](ui/images/theme-expressive-task-code.png)
 
 1. 顶栏：关闭图标、`TitleLarge.Emphasized` 标题与 Expressive 填充按钮「保存」；
 2. 工具 Chip：Material 1.14 的 Chip 没有 Expressive 变体，统一使用 `Theme.TouchTool.Chip.Tool`（`colorSurfaceContainerHigh` 底、`colorOutlineVariant` 描边、`LabelLarge` 文字）；
-3. 编辑区：`colorSurface` 底、16dp 圆角，长文本在框内滚动。
+3. 任务代码和脚本编辑器共用 `Theme.TouchTool.EditorClose` 关闭按钮和 `TextAppearance.TouchTool.Code` 等宽正文。编辑区使用 `colorSurfaceContainerHigh` 底色和 16dp 圆角，长文本在框内滚动。
 
 [<img src="ui/images/ui-actions-dark.png" alt="任务代码插入动作的图标" width="312">](ui/images/ui-actions-dark.png) [<img src="ui/images/ui-plugin-dark.png" alt="暗色主题的插件刷新按钮" width="310">](ui/images/ui-plugin-dark.png)
 
-任务代码里点「插入动作」可按图标和说明选择动作。已安装插件页右上角可刷新列表。两个入口的图标和详细日志的动作标记随主题取色，应用自身的图标保留原色。
+在任务代码里点「插入动作」，在 ① 搜索框输入名称、拼音或说明关键字，点 ② 结果行插入模板。列表可滚动，取消会保留原文。已安装插件页右上角可刷新列表。两个入口的图标和详细日志的动作标记随主题取色，应用自身的图标保留原色。
 
 [<img src="ui/images/theme-expressive-tool.png" alt="工具页的 Expressive 工具卡" width="396">](ui/images/theme-expressive-tool.png)
 
@@ -137,6 +137,12 @@
 - 卡片进入屏幕后，原位补齐触发器说明、开关及错误提示。详情就绪后可重命名或操作开关；
 - 读取分组摘要时显示环形进度。该分组为空时显示图标、「该分类还没有任务」、说明与「导入任务」；搜索无结果时只保留搜索空态文案，不显示新建/导入提示；
 - 新增任务按钮固定在右下角，使用实心主色（纯黑主题为黑底白字），避免与列表滚动冲突。
+
+### Tasker 插件选择任务
+
+[<img src="ui/images/tasker-selection.png" alt="Tasker 插件配置页的关闭按钮和手动任务列表" width="360">](ui/images/tasker-selection.png)
+
+在 Tasker 或 Locale 中配置「点击助手任务」时，点 ① 关闭或按系统返回键取消。点 ② 列表中的任务，将任务 ID 和标题返回给调用方。未命名时显示任务 ID。列表只提供手动任务，没有可选任务时显示提示。选择本身不会运行任务。
 
 ### 任务多选与批量操作
 
@@ -219,6 +225,14 @@
 - 执行链自检只沿**执行针脚**做有向图 DFS：只有真正成环时才提示「检测到执行链成环，可能重复执行」，普通数据连线或存档顺序不会触发；
 - 搜索打开时隐藏标题、跳回、撤销、重做和辅助工具，第二行也会收起。关闭搜索后按当前屏幕宽度恢复布局。
 - 所有图标按钮的 contentDescription 必须与动作一致，供 TalkBack 使用。
+
+#### 暂存组与复制组
+
+[<img src="ui/images/blueprint-group-panel.png" alt="蓝图中暂存组的名称、删除和移至中心按钮" width="340">](ui/images/blueprint-group-panel.png)
+
+点 ① 组名定位并高亮组内卡片，长按可改名。点 ② 删除暂存组，卡片和连线保留。点 ③ 将组内卡片移到当前视野中心。
+
+复制组也可长按改名，每行提供独立的粘贴和删除按钮。两种列表最多显示四行，向上滑动查看更多。长组名在末尾省略，操作按钮始终可见。
 
 <a name="pins"></a>
 
@@ -401,6 +415,16 @@
 3. 模板比例可多选，再点一次取消。全部留空时，高级组合按原尺寸，多尺度识别按 0.8、1.0、1.2 倍搜索。
 4. 点「应用并识别」使用这组参数重测，点「取消」保留上次应用的参数。切换方式时暂时隐藏的值会保留。智能识别可选偏好，标准识别只需设置阈值，快速、边缘、金字塔识别各自显示对应选项。
 
+#### 区域拾取与微调
+
+[<img src="ui/images/area-picker-zones.png" alt="区域拾取的操作按钮、位置和大小微调区" width="300">](ui/images/area-picker-zones.png)
+
+1. 在屏幕上拖出选框。① 从左到右依次为取消、确认、清空选区或全选。已有选框时点最右侧按钮清空，再点一次选中全屏。
+2. 在上半屏 ② 位置微调区拖动，缓慢移动整个选框。
+3. 在下半屏 ③ 大小微调区拖动，微调选框右下角。确认后返回所选区域的屏幕坐标。
+
+区域提示和工具按钮跟随主题。取色悬浮窗的色样仍显示实际采样值，找图预览的进度与操作按钮使用主题色。
+
 <a name="color-picker-preview"></a>
 
 ### 5.2 选择颜色
@@ -508,13 +532,23 @@
 - 没有虚拟屏或只有一块待复用的屏时，选中应用后窗口申请控制权，成功后启动所选应用。
 - 只有一块正在使用的屏时直接查看该屏。多块屏时先选屏，再打开只读镜像。标题里的「屏 #N」对应实际屏号。
 
+#### 公式输入与常用函数
+
+[<img src="ui/images/formula-functions.png" alt="公式输入框与包含函数名、说明和加号的常用函数行" width="340">](ui/images/formula-functions.png)
+
+在 ① 输入框定位光标，点 ② 函数行插入函数名和括号。图中在 `2+` 后点了 `abs`，光标停在括号内，可以直接输入参数。函数说明只用来帮助选择。横屏下可用主窗口宽度展开输入面板，主窗口不可用时采用底部面板的默认宽度。
+
 <a name="script"></a>
 
 ### 6.5 脚本编辑器
 
 [查看「脚本」的针脚与示例](卡片使用说明.md#card-SCRIPT)
 
+任务代码和脚本编辑器的关闭与保存操作都在顶栏。脚本试运行结果在独立面板内滚动。
+
 [<img src="ui/images/dialog-script-edit.png" alt="脚本编辑器" width="320">](ui/images/dialog-script-edit.png)
+
+[<img src="ui/images/dialog-script-edit-land.png" alt="深色横屏下脚本编辑器和试运行结果" width="600">](ui/images/dialog-script-edit-land.png)
 
 图例：
 

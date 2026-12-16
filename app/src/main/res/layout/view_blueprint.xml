@@ -103,7 +103,12 @@
                     android:padding="0dp"
                     android:text="@string/blueprint_jump_back_short"
                     android:textColor="?attr/colorOnPrimary"
-                    android:textSize="10sp"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:maxLines="1"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="11sp"
+                    app:autoSizeStepGranularity="1sp"
                     android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
@@ -301,13 +306,12 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/savedGroupPanel"
             style="?attr/materialCardViewFilledStyle"
-            android:layout_width="176dp"
-            android:layout_height="152dp"
+            android:layout_width="@dimen/blueprint_group_width"
+            android:layout_height="wrap_content"
             android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardElevation="8dp"
-            app:contentPadding="4dp"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+            app:cardBackgroundColor="?attr/canvasControlContainer"
+            app:cardElevation="6dp"
+            app:contentPadding="@dimen/blueprint_group_padding">
 
             <ScrollView
                 android:layout_width="match_parent"
@@ -318,8 +322,7 @@
                     android:id="@+id/savedGroupListBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingVertical="4dp" />
+                    android:orientation="vertical" />
 
             </ScrollView>
 

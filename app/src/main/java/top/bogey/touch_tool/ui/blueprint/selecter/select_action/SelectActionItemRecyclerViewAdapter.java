@@ -13,7 +13,6 @@ import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.divider.MaterialDivider;
 import com.google.android.material.textview.MaterialTextView;
 
 import java.util.ArrayList;
@@ -154,32 +153,30 @@ public class SelectActionItemRecyclerViewAdapter extends RecyclerView.Adapter<Se
     public static LinearLayout getTipsLinearLayout(Context context, List<Usage> usages, @StringRes int tipString) {
         LinearLayout linearLayout = new LinearLayout(context);
 
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
         MaterialTextView tips = new MaterialTextView(context);
+        tips.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
         tips.setText(context.getString(tipString, usages.size()));
         linearLayout.addView(tips);
-        MaterialDivider divider = new MaterialDivider(context);
-        DisplayUtil.setViewWidth(divider, ViewGroup.LayoutParams.MATCH_PARENT);
-        DisplayUtil.setViewHeight(divider, (int) DisplayUtil.dp2px(context, 1));
-        linearLayout.addView(divider);
 
-        linearLayout.setOrientation(LinearLayout.VERTICAL);
-        usages.forEach(usage -> {
-            MaterialTextView title = new MaterialTextView(context);
-            title.setTextSize(12);
-            title.setText(usage.task().getTitle());
-            linearLayout.addView(title);
-
-            MaterialTextView path = new MaterialTextView(context);
-            path.setTextSize(8);
-            path.setText(getUsageTitlePath(usage));
-            path.setSingleLine(false);
-            linearLayout.addView(path);
-
-            MaterialDivider div = new MaterialDivider(context);
-            DisplayUtil.setViewWidth(div, ViewGroup.LayoutParams.MATCH_PARENT);
-            DisplayUtil.setViewHeight(div, (int) DisplayUtil.dp2px(context, 1));
-            linearLayout.addView(div);
-        });
+        // 仅滚动引用明细，长路径换行时也可查看全部引用。
+        var scroll = new android.widget.ScrollView(context);
+        var list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        linearLayout.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (Usage usage : usages) {
+            var row = top.bogey.touch_tool.databinding.WidgetSettingNormalBinding.inflate(
+                    LayoutInflater.from(context), list, true);
+            row.icon.setVisibility(View.GONE);
+            row.arrow.setVisibility(View.GONE);
+            row.getRoot().setClickable(false);
+            row.getRoot().setFocusable(false);
+            row.title.setText(usage.task().getTitle());
+            row.description.setText(getUsageTitlePath(usage));
+        }
+        top.bogey.touch_tool.ui.setting.widget.SettingRowCorner.applyGroup(list);
         return linearLayout;
     }
 

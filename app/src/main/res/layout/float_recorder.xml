@@ -80,7 +80,7 @@
                     android:gravity="center"
                     android:lines="1"
                     android:textColor="?attr/colorOnError"
-                    android:textSize="11sp"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelSmall.Emphasized"
                     android:translationX="-2dp" />
 
             </FrameLayout>

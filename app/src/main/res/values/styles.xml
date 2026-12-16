@@ -109,4 +109,21 @@
         <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
     </style>
 
+    <!-- 两个全屏编辑器共用等宽正文、结果和关闭按钮。 -->
+    <style name="Theme.TouchTool.EditorClose" parent="Theme.TouchTool.IconButton.Standard">
+        <item name="android:layout_width">?attr/minTouchTargetSize</item>
+        <item name="android:layout_height">?attr/minTouchTargetSize</item>
+        <item name="android:contentDescription">@string/close</item>
+        <item name="icon">@drawable/icon_close</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="TextAppearance.TouchTool.Code" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">monospace</item>
+        <item name="fontFamily">monospace</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <dimen name="blueprint_group_row">48dp</dimen>
+    <dimen name="blueprint_group_width">224dp</dimen>
+    <dimen name="blueprint_group_padding">4dp</dimen>
 </resources>
