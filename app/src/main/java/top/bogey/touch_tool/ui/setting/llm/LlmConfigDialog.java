@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.bean.save.llm.LlmConfigSaver;
 import top.bogey.touch_tool.bean.save.llm.LlmProfile;
 import top.bogey.touch_tool.bean.save.llm.LlmProvider;
@@ -53,7 +54,6 @@ public class LlmConfigDialog {
     private AlertDialog dialog;
     private LlmProfile current;
     private ArrayAdapter<String> profileAdapter;
-    private ArrayAdapter<String> modelAdapter;
     private boolean loading = true;
     private boolean dirty = false;
     private boolean dismissed = false;
@@ -133,8 +133,7 @@ public class LlmConfigDialog {
     }
 
     private void setupProfileDropdown() {
-        profileAdapter = new ArrayAdapter<>(context, android.R.layout.simple_dropdown_item_1line, new ArrayList<>());
-        binding.profileEdit.setAdapter(profileAdapter);
+        profileAdapter = ChoiceMenu.attach(binding.profileEdit, new ArrayList<>());
         binding.profileEdit.setThreshold(0);
         binding.profileEdit.setOnItemClickListener((parent, view, position, id) -> onProfilePicked(position));
         binding.profileEdit.setOnClickListener(v -> binding.profileEdit.showDropDown());
@@ -234,8 +233,7 @@ public class LlmConfigDialog {
         if (currentModel != null && !currentModel.isEmpty() && !models.contains(currentModel)) {
             models.add(currentModel);
         }
-        modelAdapter = new ArrayAdapter<>(context, android.R.layout.simple_dropdown_item_1line, models);
-        binding.modelEdit.setAdapter(modelAdapter);
+        ChoiceMenu.attach(binding.modelEdit, models);
         binding.modelEdit.setThreshold(0);
         if (currentModel != null) binding.modelEdit.setText(currentModel, false);
     }

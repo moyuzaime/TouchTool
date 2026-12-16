@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -17,6 +16,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
 import top.bogey.touch_tool.databinding.DialogNodeFilterListBinding;
 import top.bogey.touch_tool.databinding.DialogNodeFilterListItemBinding;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 // 条件列表编辑对话框：每行「类型下拉 + 参数输入 + 删除」，底部添加行
@@ -56,8 +56,7 @@ public class NodeFilterListDialog extends LinearLayout {
         DialogNodeFilterListItemBinding rowBinding = DialogNodeFilterListItemBinding.inflate(LayoutInflater.from(getContext()), binding.rowsBox, false);
         binding.rowsBox.addView(rowBinding.getRoot());
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), android.R.layout.simple_dropdown_item_1line, typeTitles);
-        rowBinding.typeEdit.setAdapter(adapter);
+        ChoiceMenu.attach(rowBinding.typeEdit, java.util.Arrays.asList(typeTitles));
         rowBinding.typeEdit.setThreshold(0);
         rowBinding.typeEdit.setOnClickListener(v -> rowBinding.typeEdit.showDropDown());
         rowBinding.typeEdit.setOnItemClickListener((parent, view, position, id) -> updateRowParam(rowBinding, position));

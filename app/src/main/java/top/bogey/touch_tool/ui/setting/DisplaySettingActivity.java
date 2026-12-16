@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.ui.blueprint.selecter.select_app.SelectAppDialog;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.databinding.ActivityDisplaySettingBinding;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
@@ -432,80 +433,9 @@ public class DisplaySettingActivity extends BaseActivity {
     // 屏幕管理与实验悬浮窗共用原有的应用搜索和系统应用过滤。
     public static void pickApp(android.content.Context context, java.util.function.Consumer<String> callback) {
         try {
-            java.util.List<android.content.pm.PackageInfo> apps = new java.util.ArrayList<>();
-            android.widget.LinearLayout root = new android.widget.LinearLayout(context);
-            root.setOrientation(android.widget.LinearLayout.VERTICAL);
-            int padding = (int) top.bogey.touch_tool.utils.DisplayUtil.dp2px(context, 20);
-            root.setPadding(padding, 0, padding, 0);
-
-            android.widget.EditText search = new android.widget.EditText(context);
-            search.setHint(R.string.display_window_search_hint);
-            search.setSingleLine(true);
-            root.addView(search);
-
-            com.google.android.material.materialswitch.MaterialSwitch systemSwitch =
-                    new com.google.android.material.materialswitch.MaterialSwitch(context);
-            systemSwitch.setText(R.string.display_window_include_system);
-            root.addView(systemSwitch);
-            // 默认包含系统应用：vivo/部分 ROM 的目标应用就是系统应用，只列第三方会选不到
-            systemSwitch.setChecked(true);
-
-            android.widget.ListView list = new android.widget.ListView(context);
-            android.widget.LinearLayout.LayoutParams listParams = new android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-            root.addView(list, listParams);
-            top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter adapter =
-                    new top.bogey.touch_tool.ui.setting.widget.WindowAppPickerAdapter(context, apps);
-            list.setAdapter(adapter);
-            int height = (int) (context.getResources().getDisplayMetrics().heightPixels * 0.62f);
-            root.setLayoutParams(new android.view.ViewGroup.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, height));
-
-            androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-                    .setTitle("选择应用")
-                    .setView(root)
-                    .setNegativeButton(R.string.cancel, null)
-                    .create();
-
-            Runnable refresh = () -> {
-                java.util.List<android.content.pm.PackageInfo> found =
-                        top.bogey.touch_tool.service.TaskInfoSummary.getInstance()
-                                .findApps(search.getText().toString(), systemSwitch.isChecked());
-                // 过滤掉只有资源/服务、没有 Activity 的包（覆盖层、驱动包等），避免选了必然启动失败
-                found.removeIf(info -> info.applicationInfo == null
-                        || info.activities == null || info.activities.length == 0);
-                found.sort(java.util.Comparator.comparing(info -> appLabel(context, info),
-                        String.CASE_INSENSITIVE_ORDER));
-                apps.clear();
-                apps.addAll(found);
-                adapter.notifyDataSetChanged();
-            };
-            search.addTextChangedListener(new top.bogey.touch_tool.utils.listener.TextChangedListener() {
-                @Override
-                public void afterTextChanged(android.text.Editable s) {
-                    refresh.run();
-                }
-            });
-            systemSwitch.setOnCheckedChangeListener((button, checked) -> refresh.run());
-            list.setOnItemClickListener((parent, view, position, id) -> {
-                if (position < 0 || position >= apps.size()) return;
-                String packageName = apps.get(position).packageName;
-                dialog.dismiss();
-                callback.accept(packageName);
-            });
-            refresh.run();
-            dialog.show();
+            SelectAppDialog.pickForDisplay(context, callback);
         } catch (Throwable e) {
             Toast.makeText(context, R.string.display_capability_unavailable_generic, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private static String appLabel(android.content.Context context, android.content.pm.PackageInfo info) {
-        try {
-            return context.getPackageManager().getApplicationLabel(
-                    context.getPackageManager().getApplicationInfo(info.packageName, 0)).toString();
-        } catch (Throwable e) {
-            return info.packageName;
         }
     }
 

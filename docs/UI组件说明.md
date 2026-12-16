@@ -105,6 +105,10 @@
 2. 工具 Chip：Material 1.14 的 Chip 没有 Expressive 变体，统一使用 `Theme.TouchTool.Chip.Tool`（`colorSurfaceContainerHigh` 底、`colorOutlineVariant` 描边、`LabelLarge` 文字）；
 3. 编辑区：`colorSurface` 底、16dp 圆角，长文本在框内滚动。
 
+[<img src="ui/images/ui-actions-dark.png" alt="任务代码插入动作的图标" width="312">](ui/images/ui-actions-dark.png) [<img src="ui/images/ui-plugin-dark.png" alt="暗色主题的插件刷新按钮" width="310">](ui/images/ui-plugin-dark.png)
+
+任务代码里点「插入动作」可按图标和说明选择动作。已安装插件页右上角可刷新列表。两个入口的图标和详细日志的动作标记随主题取色，应用自身的图标保留原色。
+
 [<img src="ui/images/theme-expressive-tool.png" alt="工具页的 Expressive 工具卡" width="396">](ui/images/theme-expressive-tool.png)
 
 1. 工具卡：72dp 高、16dp 圆角、`colorSurfaceContainerHighest` 底，标题使用 `TitleSmall.Emphasized`；
@@ -329,6 +333,12 @@
 
 ## 5. 单选与多选下拉浮层
 
+[<img src="ui/images/ui-log-menu.png" alt="日志按任务切换" width="314">](ui/images/ui-log-menu.png) [<img src="ui/images/ui-node-menu.png" alt="条件类型的当前选项和滚动列表" width="305">](ui/images/ui-node-menu.png)
+
+- 在任务日志悬浮窗点顶部任务名，菜单列出已启用的任务，底色标出当前项。点选后收起并切换日志。点菜单外或按返回键可放弃选择。
+- 创建列表和字典、自定义针脚、变量类型、节点拾取、OCR 模型、找图模式和测试次数使用同样的圆角菜单。长列表可上下滑动。
+- 节点条件、云端 LLM 的档案和模型在输入框下方展开选项。模型仍然支持输入自定义名称。
+
 单选和多选的入口、浮层底色和描边跟随蓝图卡片配色。在「识别图片」卡片上，点「识别方式」可以选择一种方式，选「高级组合」后再点「模板比例」可勾选多个倍率。
 
 [<img src="ui/images/pin-select.png" alt="识别方式单选菜单" width="171">](ui/images/pin-select.png)
@@ -479,20 +489,22 @@
 
 <a name="app-picker"></a>
 
-### 6.4 应用选择（悬浮窗）
+### 6.4 应用选择（蓝图与虚拟屏）
 
 [<img src="ui/images/window-app-picker.png" alt="窗口化应用选择" width="396">](ui/images/window-app-picker.png)
 
-图例：
+1. 搜索框支持应用名和包名。点清除按钮恢复网格，键盘上的搜索键可收起键盘。
+2. 查看结果数量，切换「显示系统应用」。蓝图默认关闭，虚拟屏默认开启。切换系统应用及搜索不会清除已选项。
+3. 长按应用卡片查看完整名称和包名。虚拟屏按应用名排序，过滤没有 Activity 的包，点选后立即返回。蓝图的单选、多选、指定活动、分享目标和快捷方式按当前针脚的要求显示。
 
-1. 标题 + 搜索框：按应用名/包名搜索；
-2. 「显示系统应用」开关：默认开启；
-3. 应用列表：图标 + 应用名 + 包名。
+[<img src="ui/images/ui-app-land.png" alt="横屏的应用网格、搜索框与系统应用开关" width="640">](ui/images/ui-app-land.png)
 
-要点：
+[<img src="ui/images/ui-app-info.png" alt="长按查看完整包名" width="360">](ui/images/ui-app-info.png)
 
-- 过滤无 Activity 的覆盖层/驱动包；
-- 列表按应用名排序，同名应用用包名区分；
+长按后点「关闭」回到当前搜索结果，原选择保持不变。
+
+**虚拟屏悬浮窗**
+
 - 没有虚拟屏或只有一块待复用的屏时，选中应用后窗口申请控制权，成功后启动所选应用。
 - 只有一块正在使用的屏时直接查看该屏。多块屏时先选屏，再打开只读镜像。标题里的「屏 #N」对应实际屏号。
 

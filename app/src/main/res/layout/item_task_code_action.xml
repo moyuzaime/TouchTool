@@ -11,6 +11,7 @@
         android:id="@+id/actionIcon"
         android:layout_width="28dp"
         android:layout_height="28dp"
+        android:tint="?attr/colorOnSurfaceVariant"
         android:importantForAccessibility="no" />
 
     <LinearLayout

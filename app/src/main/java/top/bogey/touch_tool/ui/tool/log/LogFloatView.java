@@ -8,12 +8,10 @@ import android.util.Size;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.widget.ListPopupWindow;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +28,7 @@ import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.FloatLogBinding;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
@@ -80,28 +79,20 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
         adapter = new LogFloatViewAdapter();
 
         binding.title.setOnClickListener(v -> {
-            ListPopupWindow popup = new ListPopupWindow(context);
-            ArrayAdapter<String> arrayAdapter = new ArrayAdapter<>(context, R.layout.widget_textview_item);
-            List<Task> tasks = TaskSaver.getInstance().getTasks();
             List<Task> validTasks = new ArrayList<>();
-            tasks.forEach(t -> {
-                if (t.isEnable()) {
-                    validTasks.add(t);
-                    arrayAdapter.add(t.getTitle());
-                }
-            });
-            popup.setAdapter(arrayAdapter);
-            popup.setAnchorView(binding.title);
-            popup.setOnItemClickListener((parent, view, position, id) -> {
+            List<String> names = new ArrayList<>();
+            int selected = -1;
+            for (Task entry : TaskSaver.getInstance().getTasks()) {
+                if (!entry.isEnable()) continue;
+                if (this.task != null && entry.getId().equals(this.task.getId())) selected = validTasks.size();
+                validTasks.add(entry);
+                names.add(entry.getTitle());
+            }
+            ChoiceMenu.show(v, names, selected, position -> {
                 this.task = validTasks.get(position);
                 binding.title.setText(this.task.getTitle());
                 showTaskLogs();
-                popup.dismiss();
             });
-            popup.setModal(true);
-            popup.show();
-
-            post(() -> DisplayUtil.setListPopupWindowAutoHeight(popup));
         });
 
         binding.closeButton.setOnClickListener(v -> dismiss());

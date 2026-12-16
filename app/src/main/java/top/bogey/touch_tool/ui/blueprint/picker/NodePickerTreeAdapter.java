@@ -174,11 +174,10 @@ public class NodePickerTreeAdapter extends TreeAdapter {
             }
             binding.getRoot().setCardBackgroundColor(color);
 
-            if (nodeInfo.usable && nodeInfo.visible) {
-                color = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant);
-            } else {
-                color = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnSurface);
-            }
+            int foreground = node == selectedNode ? com.google.android.material.R.attr.colorOnTertiaryContainer
+                    : nodeInfo.usable && nodeInfo.visible ? androidx.appcompat.R.attr.colorPrimary
+                    : com.google.android.material.R.attr.colorOnSurfaceVariant;
+            color = DisplayUtil.getAttrColor(context, foreground);
             binding.titleText.setTextColor(color);
 
             binding.imageView.setImageTintList(ColorStateList.valueOf(color));

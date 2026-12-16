@@ -15,8 +15,6 @@ import android.os.Looper;
 import android.text.Editable;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
-import android.widget.ArrayAdapter;
-import android.widget.ListPopupWindow;
 
 import androidx.annotation.NonNull;
 
@@ -40,6 +38,7 @@ import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
 import top.bogey.touch_tool.ui.custom.float_view.NodeInfoFloatView;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -181,41 +180,25 @@ public class NodePicker extends FullScreenPicker<NodeInfo> implements NodePicker
         });
 
         String[] strings = context.getResources().getStringArray(R.array.picker_node_type);
-        binding.typeButton.setOnClickListener(v -> {
-            ArrayAdapter<String> arrayAdapter = new ArrayAdapter<>(context, R.layout.widget_textview_item, strings);
-            ListPopupWindow popup = new ListPopupWindow(context);
-            popup.setAdapter(arrayAdapter);
-            popup.setAnchorView(binding.typeButton);
-            popup.setModal(true);
-            popup.setOnItemClickListener((parent, view, position, id) -> {
-                SettingSaver.NODE_PICKER_PICK_TYPE.set(position);
-                binding.typeButton.setText(strings[position]);
-                // 切模式后按当前搜索词与过滤器重建树
-                adapter.searchNodes(binding.searchEdit.getText().toString(), filter);
-                invalidate();
-                popup.dismiss();
-            });
-            popup.show();
-        });
+        binding.typeButton.setOnClickListener(v ->
+                ChoiceMenu.show(v, java.util.Arrays.asList(strings), SettingSaver.NODE_PICKER_PICK_TYPE.get(), position -> {
+                    SettingSaver.NODE_PICKER_PICK_TYPE.set(position);
+                    binding.typeButton.setText(strings[position]);
+                    // 切模式后按当前搜索词与过滤器重建树
+                    adapter.searchNodes(binding.searchEdit.getText().toString(), filter);
+                    invalidate();
+                }));
         binding.typeButton.setText(strings[SettingSaver.NODE_PICKER_PICK_TYPE.get()]);
 
         String[] filterStrings = context.getResources().getStringArray(R.array.picker_node_filter);
-        binding.filterButton.setOnClickListener(v -> {
-            ArrayAdapter<String> arrayAdapter = new ArrayAdapter<>(context, R.layout.widget_textview_item, filterStrings);
-            ListPopupWindow popup = new ListPopupWindow(context);
-            popup.setAdapter(arrayAdapter);
-            popup.setAnchorView(binding.filterButton);
-            popup.setModal(true);
-            popup.setOnItemClickListener((parent, view, position, id) -> {
-                // 状态过滤器与 pick 模式正交：选中后同步刷新命中过滤与树展示
-                filter = NodeFilter.values()[position];
-                binding.filterButton.setText(filterStrings[position]);
-                adapter.searchNodes(binding.searchEdit.getText().toString(), filter);
-                invalidate();
-                popup.dismiss();
-            });
-            popup.show();
-        });
+        binding.filterButton.setOnClickListener(v ->
+                ChoiceMenu.show(v, java.util.Arrays.asList(filterStrings), filter.ordinal(), position -> {
+                    // 状态过滤器与 pick 模式正交：选中后同步刷新命中过滤与树展示
+                    filter = NodeFilter.values()[position];
+                    binding.filterButton.setText(filterStrings[position]);
+                    adapter.searchNodes(binding.searchEdit.getText().toString(), filter);
+                    invalidate();
+                }));
         binding.filterButton.setText(filterStrings[0]);
 
         binding.exportButton.setOnClickListener(v -> {

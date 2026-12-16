@@ -5,6 +5,7 @@
     <item
         android:id="@+id/refresh"
         android:icon="@drawable/icon_refresh"
+        app:iconTint="?attr/colorControlNormal"
         android:title="@string/installed_plugin_refresh"
         app:showAsAction="always" />
 

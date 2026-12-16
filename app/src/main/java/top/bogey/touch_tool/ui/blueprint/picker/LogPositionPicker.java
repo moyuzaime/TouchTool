@@ -53,7 +53,7 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
         toastBinding.title.setText(getPreviewText());
         // 给预览框一圈描边，避免和截图里的真实界面混在一起
         toastBinding.getRoot().setStrokeWidth((int) DisplayUtil.dp2px(context, 2));
-        toastBinding.getRoot().setStrokeColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant));
+        toastBinding.getRoot().setStrokeColor(DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         binding.toastLayer.addView(toastBinding.getRoot(), params);
         initDrag();
@@ -64,7 +64,7 @@ public class LogPositionPicker extends FullScreenPicker<Point> {
 
         markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         markerPaint.setStyle(Paint.Style.STROKE);
-        markerPaint.setColor(DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorPrimaryVariant));
+        markerPaint.setColor(DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary));
         markerPaint.setStrokeWidth(DisplayUtil.dp2px(context, 2));
 
         binding.backButton.setOnClickListener(v -> dismiss());

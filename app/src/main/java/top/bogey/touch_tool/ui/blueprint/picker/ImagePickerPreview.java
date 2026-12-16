@@ -7,18 +7,14 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.widget.ListPopupWindow;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.function.IntConsumer;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -29,6 +25,7 @@ import top.bogey.touch_tool.databinding.FloatPickerImagePreviewBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.vision.VisionEngine;
@@ -95,7 +92,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         Collections.addAll(modes, getResources().getStringArray(R.array.vision_modes));
         if (mode == ImageMatchPins.Mode.LEGACY) modes.add(getResources().getString(R.string.vision_legacy));
         binding.spinner.setText(modes.get(mode.ordinal()));
-        binding.spinner.setOnClickListener(v -> showChoices(v, modes, position -> {
+        binding.spinner.setOnClickListener(v -> ChoiceMenu.show(v, modes, mode.ordinal(), position -> {
             mode = ImageMatchPins.Mode.values()[position];
             preview.select(mode);
             binding.spinner.setText(modes.get(position));
@@ -130,7 +127,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                 showResult(ImagePreviewResult.failure(R.string.cancel));
                 return;
             }
-            showChoices(v, java.util.Arrays.asList(getResources().getStringArray(R.array.vision_runs)),
+            ChoiceMenu.show(v, java.util.Arrays.asList(getResources().getStringArray(R.array.vision_runs)), -1,
                     index -> runTest(false, new int[]{0, 10, 100, 1000}[index]));
         });
         binding.matchButton.setOnClickListener(v -> runTest());
@@ -144,20 +141,6 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.targetImage.setImageBitmap(image);
     }
 
-    // 切换方式时先收起菜单再截屏。
-    private void showChoices(View anchor, List<String> values, IntConsumer onSelected) {
-        ListPopupWindow popup = new ListPopupWindow(getContext());
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(), R.layout.widget_textview_item, values);
-        popup.setAdapter(adapter);
-        popup.setAnchorView(anchor);
-        popup.setModal(true);
-        popup.setWidth(Math.max(anchor.getWidth(), DisplayUtil.measureArrayAdapterContentWidth(getContext(), adapter)));
-        popup.setOnItemClickListener((parent, view, position, id) -> {
-            popup.dismiss();
-            onSelected.accept(position);
-        });
-        popup.show();
-    }
 
     // 在同一悬浮窗内切换编辑页，不叠加窗口高度。
     private void openSettings() {

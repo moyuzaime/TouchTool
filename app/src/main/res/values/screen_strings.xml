@@ -18,4 +18,6 @@
     <string name="screen_app_move">移动到其他屏幕</string>
     <string name="screen_app_info">查看应用信息</string>
     <item name="screenPreviewChoice" type="id" />
+    <string name="app_picker_count">%1$d 个应用</string>
+    <string name="app_picker_empty">没有匹配的应用</string>
 </resources>
