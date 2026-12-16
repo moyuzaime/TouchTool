@@ -706,6 +706,11 @@ static bool searchFrame(JNIEnv *env, jobject bitmap, jobject temp, jdoubleArray 
     else env->GetDoubleArrayRegion(factors, 0, (jsize) scales.size(), scales.data());
 
     int side = min(tmpl.cols, tmpl.rows);
+    // 满分多目标不能只复核粗搜选中的局部候选，原尺寸均衡档也走完整的像素复核。
+    if (pattern && opt.smart == 1 && opt.limit > 1 && opt.threshold == 1 && opt.algorithm == 0 &&
+        mask.empty() && scales.size() == 1 && scales[0] == 1) {
+        opt.smart = 3;
+    }
     if (opt.smart) {
         bool detailed = mask.empty() && side >= 32 && !is_flat_template(tmpl);
         opt.sample = 1;

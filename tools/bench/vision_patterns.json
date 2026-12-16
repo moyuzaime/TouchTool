@@ -1,0 +1,2002 @@
+[
+ {
+  "target": "155 1734 187 1766",
+  "boxes": [
+   "155 1734 187 1766"
+  ],
+  "region": "155 1730 187 1770",
+  "id": "gradient/app.subster"
+ },
+ {
+  "target": "95 70 127 102",
+  "boxes": [
+   "95 70 127 102"
+  ],
+  "region": "95 66 127 106",
+  "id": "gradient/com.agateau.burgerparty"
+ },
+ {
+  "target": "7 2630 39 2662",
+  "boxes": [
+   "7 2630 39 2662"
+  ],
+  "region": "7 2626 39 2666",
+  "id": "gradient/com.arxlibertatis"
+ },
+ {
+  "target": "166 273 198 305",
+  "boxes": [
+   "166 273 198 305"
+  ],
+  "region": "162 273 202 305",
+  "id": "gradient/com.game.asteroids_revenge"
+ },
+ {
+  "target": "2630 167 2662 199",
+  "boxes": [
+   "2630 167 2662 199"
+  ],
+  "region": "2626 167 2666 199",
+  "id": "gradient/com.kingalex.kingpong"
+ },
+ {
+  "target": "678 1204 710 1236",
+  "boxes": [
+   "678 1204 710 1236"
+  ],
+  "region": "674 1204 714 1236",
+  "id": "gradient/com.mshdabiola.ludo.foss"
+ },
+ {
+  "target": "50 934 82 966",
+  "boxes": [
+   "50 934 82 966"
+  ],
+  "region": "50 930 82 970",
+  "id": "gradient/com.sidhant.nonogram"
+ },
+ {
+  "target": "6 717 38 749",
+  "boxes": [
+   "6 717 38 749"
+  ],
+  "region": "2 717 42 749",
+  "id": "gradient/cos.premy.mines"
+ },
+ {
+  "target": "54 262 86 294",
+  "boxes": [
+   "54 262 86 294"
+  ],
+  "region": "54 258 86 298",
+  "id": "gradient/eu.mokrzycki.learndigits"
+ },
+ {
+  "target": "575 134 607 166",
+  "boxes": [
+   "575 134 607 166"
+  ],
+  "region": "575 130 607 170",
+  "id": "gradient/eu.veldsoft.politrics"
+ },
+ {
+  "target": "78 134 110 166",
+  "boxes": [
+   "78 134 110 166"
+  ],
+  "region": "78 130 110 170",
+  "id": "gradient/eu.veldsoft.tri.peaks"
+ },
+ {
+  "target": "247 198 279 230",
+  "boxes": [
+   "247 198 279 230"
+  ],
+  "region": "247 194 279 234",
+  "id": "gradient/io.github.mimoguz.tripeaksneue"
+ },
+ {
+  "target": "1030 1071 1062 1103",
+  "boxes": [
+   "1030 1071 1062 1103"
+  ],
+  "region": "1026 1071 1066 1103",
+  "id": "gradient/io.github.munzzyy.puzzlepress"
+ },
+ {
+  "target": "1030 1758 1062 1790",
+  "boxes": [
+   "1030 1758 1062 1790"
+  ],
+  "region": "1026 1758 1066 1790",
+  "id": "gradient/io.hoppe.whohere"
+ },
+ {
+  "target": "7 262 39 294",
+  "boxes": [
+   "7 262 39 294"
+  ],
+  "region": "7 258 39 298",
+  "id": "gradient/name.boyle.chris.sgtpuzzles"
+ },
+ {
+  "target": "6 113 38 145",
+  "boxes": [
+   "6 113 38 145"
+  ],
+  "region": "2 113 42 145",
+  "id": "gradient/net.vantulder.tessel"
+ },
+ {
+  "target": "2630 357 2662 389",
+  "boxes": [
+   "2630 357 2662 389"
+  ],
+  "region": "2626 357 2666 389",
+  "id": "gradient/net.warsmash.phone"
+ },
+ {
+  "target": "787 2310 819 2342",
+  "boxes": [
+   "787 2310 819 2342"
+  ],
+  "region": "787 2306 819 2346",
+  "id": "gradient/nodomain.neonbranch.treasurehunt"
+ },
+ {
+  "target": "6 805 38 837",
+  "boxes": [
+   "6 805 38 837"
+  ],
+  "region": "2 805 42 837",
+  "id": "gradient/org.asafonov.accelerace"
+ },
+ {
+  "target": "6 537 38 569",
+  "boxes": [
+   "6 537 38 569"
+  ],
+  "region": "2 537 42 569",
+  "id": "gradient/org.benoitharrault.sudoku"
+ },
+ {
+  "target": "136 102 168 134",
+  "boxes": [
+   "136 102 168 134"
+  ],
+  "region": "136 98 168 138",
+  "id": "gradient/org.lufebe16.freecell"
+ },
+ {
+  "target": "102 1491 134 1523",
+  "boxes": [
+   "102 1491 134 1523"
+  ],
+  "region": "98 1491 138 1523",
+  "id": "gradient/org.moire.opensudoku"
+ },
+ {
+  "target": "93 198 125 230",
+  "boxes": [
+   "93 198 125 230"
+  ],
+  "region": "93 194 125 234",
+  "id": "gradient/org.pipoypipagames.cowsrevenge"
+ },
+ {
+  "target": "87 294 119 326",
+  "boxes": [
+   "87 294 119 326"
+  ],
+  "region": "87 290 119 330",
+  "id": "gradient/org.secuso.privacyfriendly2048"
+ },
+ {
+  "target": "93 614 125 646",
+  "boxes": [
+   "93 614 125 646"
+  ],
+  "region": "93 610 125 650",
+  "id": "gradient/org.secuso.privacyfriendlydame"
+ },
+ {
+  "target": "38 763 70 795",
+  "boxes": [
+   "38 763 70 795"
+  ],
+  "region": "34 763 74 795",
+  "id": "gradient/org.secuso.privacyfriendlysudoku"
+ },
+ {
+  "target": "1030 325 1062 357",
+  "boxes": [
+   "1030 325 1062 357"
+  ],
+  "region": "1026 325 1066 357",
+  "id": "gradient/org.walks.gamecopilot"
+ },
+ {
+  "target": "67 486 99 518",
+  "boxes": [
+   "67 486 99 518"
+  ],
+  "region": "67 482 99 522",
+  "id": "gradient/pl.sanszo.pcis"
+ },
+ {
+  "target": "582 537 614 569",
+  "boxes": [
+   "582 537 614 569"
+  ],
+  "region": "578 537 618 569",
+  "id": "gradient/red.pictionary_generator"
+ },
+ {
+  "target": "127 2118 159 2150",
+  "boxes": [
+   "127 2118 159 2150"
+  ],
+  "region": "127 2114 159 2154",
+  "id": "gradient/xyz.deepdaikon.xeonjia"
+ },
+ {
+  "target": "7 134 39 166",
+  "boxes": [
+   "7 134 39 166"
+  ],
+  "region": "7 130 39 170",
+  "id": "gradient/io.github.dcmcand.gymlog"
+ },
+ {
+  "target": "6 267 38 299",
+  "boxes": [
+   "6 267 38 299"
+  ],
+  "region": "2 267 42 299",
+  "id": "gradient/org.osservatorionessuno.bugbane.beta"
+ },
+ {
+  "target": "247 2054 279 2086",
+  "boxes": [
+   "247 2054 279 2086"
+  ],
+  "region": "247 2050 279 2090",
+  "id": "gradient/com.clintmoyer.callscope"
+ },
+ {
+  "target": "50 1350 82 1382",
+  "boxes": [
+   "50 1350 82 1382"
+  ],
+  "region": "50 1346 82 1386",
+  "id": "gradient/com.debojit.wallapp"
+ },
+ {
+  "target": "487 326 519 358",
+  "boxes": [
+   "487 326 519 358"
+  ],
+  "region": "487 322 519 362",
+  "id": "gradient/org.eu.exodus_privacy.exodusprivacy"
+ },
+ {
+  "target": "1062 802 1094 834",
+  "boxes": [
+   "1062 802 1094 834"
+  ],
+  "region": "1058 802 1098 834",
+  "id": "gradient/app.simple.felicity"
+ },
+ {
+  "target": "454 855 486 887",
+  "boxes": [
+   "454 855 486 887"
+  ],
+  "region": "450 855 490 887",
+  "id": "gradient/com.gh4a"
+ },
+ {
+  "target": "678 601 710 633",
+  "boxes": [
+   "678 601 710 633"
+  ],
+  "region": "674 601 714 633",
+  "id": "gradient/net.schueller.instarepost"
+ },
+ {
+  "target": "7 70 39 102",
+  "boxes": [
+   "7 70 39 102"
+  ],
+  "region": "7 66 39 106",
+  "id": "gradient/org.billthefarmer.siggen"
+ },
+ {
+  "target": "7 262 39 294",
+  "boxes": [
+   "7 262 39 294"
+  ],
+  "region": "7 258 39 298",
+  "id": "gradient/org.gdroid.gdroid"
+ },
+ {
+  "target": "163 134 195 166",
+  "boxes": [
+   "163 134 195 166"
+  ],
+  "region": "163 130 195 170",
+  "id": "gradient/com.anysoftkeyboard.languagepack.numpad"
+ },
+ {
+  "target": "67 1158 99 1190",
+  "boxes": [
+   "67 1158 99 1190"
+  ],
+  "region": "67 1154 99 1194",
+  "id": "gradient/net.gitsaibot.af"
+ },
+ {
+  "target": "487 294 519 326",
+  "boxes": [
+   "487 294 519 326"
+  ],
+  "region": "487 290 519 330",
+  "id": "gradient/org.dystopia.email"
+ },
+ {
+  "target": "7 1254 39 1286",
+  "boxes": [
+   "7 1254 39 1286"
+  ],
+  "region": "7 1250 39 1290",
+  "id": "gradient/com.github.bmx666.appcachecleaner"
+ },
+ {
+  "target": "127 454 159 486",
+  "boxes": [
+   "127 454 159 486"
+  ],
+  "region": "127 450 159 490",
+  "id": "gradient/com.dtgibson.snowraven"
+ },
+ {
+  "target": "70 271 102 303",
+  "boxes": [
+   "70 271 102 303"
+  ],
+  "region": "66 271 106 303",
+  "id": "gradient/pl.ascendit.onetimealarm"
+ },
+ {
+  "target": "50 262 82 294",
+  "boxes": [
+   "50 262 82 294"
+  ],
+  "region": "50 258 82 298",
+  "id": "gradient/org.secuso.privacyfriendlynotes"
+ },
+ {
+  "target": "6 427 38 459",
+  "boxes": [
+   "6 427 38 459"
+  ],
+  "region": "2 427 42 459",
+  "id": "gradient/com.github.handewo.neon"
+ },
+ {
+  "target": "38 961 70 993",
+  "boxes": [
+   "38 961 70 993"
+  ],
+  "region": "34 961 74 993",
+  "id": "gradient/org.openbanners.overlay"
+ },
+ {
+  "target": "6 1483 38 1515",
+  "boxes": [
+   "6 1483 38 1515"
+  ],
+  "region": "2 1483 42 1515",
+  "id": "gradient/com.cosmos.candle"
+ },
+ {
+  "target": "74 358 106 390",
+  "boxes": [
+   "74 358 106 390"
+  ],
+  "region": "74 354 106 394",
+  "id": "gradient/app.hkTransport"
+ },
+ {
+  "target": "307 550 339 582",
+  "boxes": [
+   "307 550 339 582"
+  ],
+  "region": "307 546 339 586",
+  "id": "gradient/dev.otherworld.shoppinglist"
+ },
+ {
+  "target": "1062 835 1094 867",
+  "boxes": [
+   "1062 835 1094 867"
+  ],
+  "region": "1058 835 1098 867",
+  "id": "gradient/com.samyak.repostore"
+ },
+ {
+  "target": "127 102 159 134",
+  "boxes": [
+   "127 102 159 134"
+  ],
+  "region": "127 98 159 138",
+  "id": "gradient/com.jovial.jrpn"
+ },
+ {
+  "target": "265 262 297 294",
+  "boxes": [
+   "265 262 297 294"
+  ],
+  "region": "265 258 297 298",
+  "id": "gradient/de.doen1el.calibreWebCompanion"
+ },
+ {
+  "target": "38 832 70 864",
+  "boxes": [
+   "38 832 70 864"
+  ],
+  "region": "34 832 74 864",
+  "id": "gradient/com.brokenpip3.gymbro"
+ },
+ {
+  "target": "187 1446 219 1478",
+  "boxes": [
+   "187 1446 219 1478"
+  ],
+  "region": "187 1442 219 1482",
+  "id": "gradient/org.libre.agosto.p2play"
+ },
+ {
+  "target": "134 673 166 705",
+  "boxes": [
+   "134 673 166 705"
+  ],
+  "region": "130 673 170 705",
+  "id": "gradient/com.alexisgordr.icdetector"
+ },
+ {
+  "target": "7 1158 39 1190",
+  "boxes": [
+   "7 1158 39 1190"
+  ],
+  "region": "7 1154 39 1194",
+  "id": "gradient/com.languageapp.laetle"
+ },
+ {
+  "target": "1478 1351 1510 1383",
+  "boxes": [
+   "1478 1351 1510 1383"
+  ],
+  "region": "1474 1351 1514 1383",
+  "id": "gradient/org.handmadeideas.floccus"
+ },
+ {
+  "target": "83 191 103 211",
+  "boxes": [
+   "83 191 103 211"
+  ],
+  "region": "80 188 259 214",
+  "other": "236 191 256 211",
+  "id": "variant/cc.skysparkle.matewave"
+ },
+ {
+  "target": "114 625 134 645",
+  "boxes": [
+   "114 625 134 645"
+  ],
+  "region": "111 622 210 648",
+  "other": "187 625 207 645",
+  "id": "variant/com.aeropayout.game"
+ },
+ {
+  "target": "86 1116 106 1136",
+  "boxes": [
+   "86 1116 106 1136"
+  ],
+  "region": "83 1113 136 1139",
+  "other": "113 1116 133 1136",
+  "id": "variant/com.biotstoiq.hayago"
+ },
+ {
+  "target": "135 171 155 191",
+  "boxes": [
+   "135 171 155 191"
+  ],
+  "region": "132 168 225 194",
+  "other": "202 171 222 191",
+  "id": "variant/com.bytehamster.flowitgame"
+ },
+ {
+  "target": "97 752 117 772",
+  "boxes": [
+   "97 752 117 772"
+  ],
+  "region": "94 749 120 826",
+  "other": "97 803 117 823",
+  "id": "variant/com.dozingcatsoftware.bouncy"
+ },
+ {
+  "target": "407 1160 427 1180",
+  "boxes": [
+   "407 1160 427 1180"
+  ],
+  "region": "404 1157 548 1183",
+  "other": "525 1160 545 1180",
+  "id": "variant/com.example.spokennumbers"
+ },
+ {
+  "target": "51 986 71 1006",
+  "boxes": [
+   "51 986 71 1006"
+  ],
+  "region": "48 983 74 1057",
+  "other": "51 1034 71 1054",
+  "id": "variant/com.github.iamrezamousavi.mafia"
+ },
+ {
+  "target": "289 687 309 707",
+  "boxes": [
+   "289 687 309 707"
+  ],
+  "region": "286 684 358 710",
+  "other": "335 687 355 707",
+  "id": "variant/com.gitlab.ardash.appleflinger.android"
+ },
+ {
+  "target": "63 205 83 225",
+  "boxes": [
+   "63 205 83 225"
+  ],
+  "region": "60 202 165 228",
+  "other": "142 205 162 225",
+  "id": "variant/com.impostormx.org"
+ },
+ {
+  "target": "86 367 106 387",
+  "boxes": [
+   "86 367 106 387"
+  ],
+  "region": "83 364 109 415",
+  "other": "86 392 106 412",
+  "id": "variant/com.inspiredandroid.braincup"
+ },
+ {
+  "target": "305 613 325 633",
+  "boxes": [
+   "305 613 325 633"
+  ],
+  "region": "302 610 328 795",
+  "other": "305 772 325 792",
+  "id": "variant/com.itsfrz.tictactoe"
+ },
+ {
+  "target": "589 337 609 357",
+  "boxes": [
+   "589 337 609 357"
+  ],
+  "region": "586 334 837 360",
+  "other": "814 337 834 357",
+  "id": "variant/com.jsearra.scramblednet"
+ },
+ {
+  "target": "37 140 57 160",
+  "boxes": [
+   "37 140 57 160"
+  ],
+  "region": "34 137 107 163",
+  "other": "84 140 104 160",
+  "id": "variant/com.maze_squirrel"
+ },
+ {
+  "target": "18 225 38 245",
+  "boxes": [
+   "18 225 38 245"
+  ],
+  "region": "15 222 108 248",
+  "other": "85 225 105 245",
+  "id": "variant/com.mostafa.brickblast"
+ },
+ {
+  "target": "193 170 213 190",
+  "boxes": [
+   "193 170 213 190"
+  ],
+  "region": "190 167 280 193",
+  "other": "257 170 277 190",
+  "id": "variant/com.qwde.ccm"
+ },
+ {
+  "target": "189 2285 209 2305",
+  "boxes": [
+   "189 2285 209 2305"
+  ],
+  "region": "186 2282 212 2350",
+  "other": "189 2327 209 2347",
+  "id": "variant/com.samthegliderpilot.godroid"
+ },
+ {
+  "target": "25 175 45 195",
+  "boxes": [
+   "25 175 45 195"
+  ],
+  "region": "22 172 278 198",
+  "other": "255 175 275 195",
+  "id": "variant/com.sanskritbasics"
+ },
+ {
+  "target": "121 299 141 319",
+  "boxes": [
+   "121 299 141 319"
+  ],
+  "region": "118 296 243 322",
+  "other": "220 299 240 319",
+  "id": "variant/com.sidhant.bubbleshooter"
+ },
+ {
+  "target": "59 634 79 654",
+  "boxes": [
+   "59 634 79 654"
+  ],
+  "region": "56 631 82 725",
+  "other": "59 702 79 722",
+  "id": "variant/com.sidhant.match3"
+ },
+ {
+  "target": "383 612 403 632",
+  "boxes": [
+   "383 612 403 632"
+  ],
+  "region": "380 609 406 708",
+  "other": "383 685 403 705",
+  "id": "variant/com.sidhant.mistycube"
+ },
+ {
+  "target": "151 341 171 361",
+  "boxes": [
+   "151 341 171 361"
+  ],
+  "region": "148 338 268 364",
+  "other": "245 341 265 361",
+  "id": "variant/com.sidhant.triplematch"
+ },
+ {
+  "target": "92 419 112 439",
+  "boxes": [
+   "92 419 112 439"
+  ],
+  "region": "89 416 296 442",
+  "other": "273 419 293 439",
+  "id": "variant/com.supershopaholic"
+ },
+ {
+  "target": "447 1169 467 1189",
+  "boxes": [
+   "447 1169 467 1189"
+  ],
+  "region": "444 1166 632 1192",
+  "other": "609 1169 629 1189",
+  "id": "variant/com.treig.peace_break"
+ },
+ {
+  "target": "5 1382 25 1402",
+  "boxes": [
+   "5 1382 25 1402"
+  ],
+  "region": "2 1379 28 1453",
+  "other": "5 1430 25 1450",
+  "id": "variant/de.chadenas.cpudefense"
+ },
+ {
+  "target": "419 1478 439 1498",
+  "boxes": [
+   "419 1478 439 1498"
+  ],
+  "region": "416 1475 442 1691",
+  "other": "419 1668 439 1688",
+  "id": "variant/de.happybuers.rechenzettel"
+ },
+ {
+  "target": "123 229 143 249",
+  "boxes": [
+   "123 229 143 249"
+  ],
+  "region": "120 226 233 252",
+  "other": "210 229 230 249",
+  "id": "variant/de.mlex.same"
+ },
+ {
+  "target": "764 460 784 480",
+  "boxes": [
+   "764 460 784 480"
+  ],
+  "region": "761 457 787 606",
+  "other": "764 583 784 603",
+  "id": "variant/de.moroway.oc"
+ },
+ {
+  "target": "36 624 56 644",
+  "boxes": [
+   "36 624 56 644"
+  ],
+  "region": "33 621 59 692",
+  "other": "36 669 56 689",
+  "id": "variant/de.saschahlusiak.freebloks"
+ },
+ {
+  "target": "233 470 253 490",
+  "boxes": [
+   "233 470 253 490"
+  ],
+  "region": "230 467 383 493",
+  "other": "360 470 380 490",
+  "id": "variant/de.schliweb.moveapiece"
+ },
+ {
+  "target": "201 5 221 25",
+  "boxes": [
+   "201 5 221 25"
+  ],
+  "region": "198 2 273 28",
+  "other": "250 5 270 25",
+  "id": "variant/de.sesu8642.feudaltactics"
+ },
+ {
+  "target": "86 74 106 94",
+  "boxes": [
+   "86 74 106 94"
+  ],
+  "region": "83 71 109 192",
+  "other": "86 169 106 189",
+  "id": "variant/de.sudoq"
+ },
+ {
+  "target": "59 86 79 106",
+  "boxes": [
+   "59 86 79 106"
+  ],
+  "region": "56 83 221 109",
+  "other": "198 86 218 106",
+  "id": "variant/dev.alexjyong.babbypaint"
+ },
+ {
+  "target": "126 2225 146 2245",
+  "boxes": [
+   "126 2225 146 2245"
+  ],
+  "region": "123 2222 189 2248",
+  "other": "166 2225 186 2245",
+  "id": "variant/dev.corruptedark.openchaoschess"
+ },
+ {
+  "target": "164 655 184 675",
+  "boxes": [
+   "164 655 184 675"
+  ],
+  "region": "161 652 259 678",
+  "other": "236 655 256 675",
+  "id": "variant/dev.lorsupra.tabi"
+ },
+ {
+  "target": "243 5 263 25",
+  "boxes": [
+   "243 5 263 25"
+  ],
+  "region": "240 2 293 28",
+  "other": "270 5 290 25",
+  "id": "variant/dev.serwin.AnarchRE"
+ },
+ {
+  "target": "271 733 291 753",
+  "boxes": [
+   "271 733 291 753"
+  ],
+  "region": "268 730 423 756",
+  "other": "400 733 420 753",
+  "id": "variant/dk.cocode.chess"
+ },
+ {
+  "target": "85 1020 105 1040",
+  "boxes": [
+   "85 1020 105 1040"
+  ],
+  "region": "82 1017 108 1074",
+  "other": "85 1051 105 1071",
+  "id": "variant/edge.roll"
+ },
+ {
+  "target": "5 100 25 120",
+  "boxes": [
+   "5 100 25 120"
+  ],
+  "region": "2 97 28 155",
+  "other": "5 132 25 152",
+  "id": "variant/eth.matteljay.mastermindy"
+ },
+ {
+  "target": "504 501 524 521",
+  "boxes": [
+   "504 501 524 521"
+  ],
+  "region": "501 498 749 524",
+  "other": "726 501 746 521",
+  "id": "variant/eu.quelltext.counting"
+ },
+ {
+  "target": "29 170 49 190",
+  "boxes": [
+   "29 170 49 190"
+  ],
+  "region": "26 167 292 193",
+  "other": "269 170 289 190",
+  "id": "variant/eu.veldsoft.ithaka.board.game"
+ },
+ {
+  "target": "235 1105 255 1125",
+  "boxes": [
+   "235 1105 255 1125"
+  ],
+  "region": "232 1102 331 1128",
+  "other": "308 1105 328 1125",
+  "id": "variant/eu.veldsoft.scribe4"
+ },
+ {
+  "target": "318 346 338 366",
+  "boxes": [
+   "318 346 338 366"
+  ],
+  "region": "315 343 425 369",
+  "other": "402 346 422 366",
+  "id": "variant/eu.veldsoft.tuty.fruty.slot"
+ },
+ {
+  "target": "708 106 728 126",
+  "boxes": [
+   "708 106 728 126"
+  ],
+  "region": "705 103 785 129",
+  "other": "762 106 782 126",
+  "id": "variant/eve.game.tracker"
+ },
+ {
+  "target": "508 1391 528 1411",
+  "boxes": [
+   "508 1391 528 1411"
+  ],
+  "region": "505 1388 575 1414",
+  "other": "552 1391 572 1411",
+  "id": "variant/infrared.tilematch"
+ },
+ {
+  "target": "605 437 625 457",
+  "boxes": [
+   "605 437 625 457"
+  ],
+  "region": "602 434 628 604",
+  "other": "605 581 625 601",
+  "id": "variant/io.anuke.mindustry"
+ },
+ {
+  "target": "138 695 158 715",
+  "boxes": [
+   "138 695 158 715"
+  ],
+  "region": "135 692 204 718",
+  "other": "181 695 201 715",
+  "id": "variant/io.github.all3f0r1.oubliettes"
+ },
+ {
+  "target": "145 586 165 606",
+  "boxes": [
+   "145 586 165 606"
+  ],
+  "region": "142 583 390 609",
+  "other": "367 586 387 606",
+  "id": "variant/io.github.d_rk.openpatience"
+ },
+ {
+  "target": "1240 511 1260 531",
+  "boxes": [
+   "1240 511 1260 531"
+  ],
+  "region": "1237 508 1287 534",
+  "other": "1264 511 1284 531",
+  "id": "variant/io.github.divverent.aaaaxy"
+ },
+ {
+  "target": "507 1045 527 1065",
+  "boxes": [
+   "507 1045 527 1065"
+  ],
+  "region": "504 1042 598 1068",
+  "other": "575 1045 595 1065",
+  "id": "variant/io.github.ds17f.andropolis"
+ },
+ {
+  "target": "189 2170 209 2190",
+  "boxes": [
+   "189 2170 209 2190"
+  ],
+  "region": "186 2167 212 2298",
+  "other": "189 2275 209 2295",
+  "id": "variant/io.github.jdanders.dropcount"
+ },
+ {
+  "target": "59 399 79 419",
+  "boxes": [
+   "59 399 79 419"
+  ],
+  "region": "56 396 82 482",
+  "other": "59 459 79 479",
+  "id": "variant/io.github.jens_3.socialdeductiongame"
+ },
+ {
+  "target": "419 237 439 257",
+  "boxes": [
+   "419 237 439 257"
+  ],
+  "region": "416 234 442 428",
+  "other": "419 405 439 425",
+  "id": "variant/io.github.johnathan.minesweeper"
+ },
+ {
+  "target": "971 340 991 360",
+  "boxes": [
+   "971 340 991 360"
+  ],
+  "region": "968 337 994 594",
+  "other": "971 571 991 591",
+  "id": "variant/io.github.mwageringel.everest"
+ },
+ {
+  "target": "273 635 293 655",
+  "boxes": [
+   "273 635 293 655"
+  ],
+  "region": "270 632 399 658",
+  "other": "376 635 396 655",
+  "id": "variant/io.github.patrickric.connectfourstudio"
+ },
+ {
+  "target": "193 1682 213 1702",
+  "boxes": [
+   "193 1682 213 1702"
+  ],
+  "region": "190 1679 216 1808",
+  "other": "193 1785 213 1805",
+  "id": "variant/io.github.zk_haunt.twistcubee"
+ },
+ {
+  "target": "370 1250 390 1270",
+  "boxes": [
+   "370 1250 390 1270"
+  ],
+  "region": "367 1247 506 1273",
+  "other": "483 1250 503 1270",
+  "id": "variant/net.gcompris.full"
+ },
+ {
+  "target": "971 1238 991 1258",
+  "boxes": [
+   "971 1238 991 1258"
+  ],
+  "region": "968 1235 994 1476",
+  "other": "971 1453 991 1473",
+  "id": "variant/net.tigr.navyfleetbattle"
+ },
+ {
+  "target": "597 365 617 385",
+  "boxes": [
+   "597 365 617 385"
+  ],
+  "region": "594 362 666 388",
+  "other": "643 365 663 385",
+  "id": "variant/net.ygingras.minutemaze"
+ },
+ {
+  "target": "438 2227 458 2247",
+  "boxes": [
+   "438 2227 458 2247"
+  ],
+  "region": "435 2224 695 2250",
+  "other": "672 2227 692 2247",
+  "id": "variant/nodomain.collectthecookies"
+ },
+ {
+  "target": "1064 327 1084 347",
+  "boxes": [
+   "1064 327 1084 347"
+  ],
+  "region": "1061 324 1177 350",
+  "other": "1154 327 1174 347",
+  "id": "variant/nodomain.playmaker"
+ },
+ {
+  "target": "265 5 285 25",
+  "boxes": [
+   "265 5 285 25"
+  ],
+  "region": "262 2 387 28",
+  "other": "364 5 384 25",
+  "id": "variant/org.afrikalan.tuxmath"
+ },
+ {
+  "target": "456 104 476 124",
+  "boxes": [
+   "456 104 476 124"
+  ],
+  "region": "453 101 479 255",
+  "other": "456 232 476 252",
+  "id": "variant/org.asafonov.blockbuster"
+ },
+ {
+  "target": "532 209 552 229",
+  "boxes": [
+   "532 209 552 229"
+  ],
+  "region": "529 206 555 323",
+  "other": "532 300 552 320",
+  "id": "variant/org.billthefarmer.gridle"
+ },
+ {
+  "target": "918 12 938 32",
+  "boxes": [
+   "918 12 938 32"
+  ],
+  "region": "915 9 941 116",
+  "other": "918 93 938 113",
+  "id": "variant/org.codeberg.rozworld.finalrozgamenew"
+ },
+ {
+  "target": "221 518 241 538",
+  "boxes": [
+   "221 518 241 538"
+  ],
+  "region": "218 515 244 591",
+  "other": "221 568 241 588",
+  "id": "variant/org.kirkezz.rttt"
+ },
+ {
+  "target": "281 1357 301 1377",
+  "boxes": [
+   "281 1357 301 1377"
+  ],
+  "region": "278 1354 304 1548",
+  "other": "281 1525 301 1545",
+  "id": "variant/org.lettucepie.flickybee"
+ },
+ {
+  "target": "434 335 454 355",
+  "boxes": [
+   "434 335 454 355"
+  ],
+  "region": "431 332 481 358",
+  "other": "458 335 478 355",
+  "id": "variant/org.lufebe16.pysolfc"
+ },
+ {
+  "target": "903 5 923 25",
+  "boxes": [
+   "903 5 923 25"
+  ],
+  "region": "900 2 953 28",
+  "other": "930 5 950 25",
+  "id": "variant/org.opensurge2d.surgeengine"
+ },
+ {
+  "target": "391 941 411 961",
+  "boxes": [
+   "391 941 411 961"
+  ],
+  "region": "388 938 592 964",
+  "other": "569 941 589 961",
+  "id": "variant/org.piepmeyer.gauguin"
+ },
+ {
+  "target": "346 80 366 100",
+  "boxes": [
+   "346 80 366 100"
+  ],
+  "region": "343 77 369 147",
+  "other": "346 124 366 144",
+  "id": "variant/org.pipoypipagames.towerjumper"
+ },
+ {
+  "target": "555 850 575 870",
+  "boxes": [
+   "555 850 575 870"
+  ],
+  "region": "552 847 805 873",
+  "other": "782 850 802 870",
+  "id": "variant/org.playhex.twa"
+ },
+ {
+  "target": "86 552 106 572",
+  "boxes": [
+   "86 552 106 572"
+  ],
+  "region": "83 549 109 718",
+  "other": "86 695 106 715",
+  "id": "variant/org.secuso.privacyfriendlyludo"
+ },
+ {
+  "target": "394 325 414 345",
+  "boxes": [
+   "394 325 414 345"
+  ],
+  "region": "391 322 539 348",
+  "other": "516 325 536 345",
+  "id": "variant/org.secuso.privacyfriendlymemory"
+ },
+ {
+  "target": "146 86 166 106",
+  "boxes": [
+   "146 86 166 106"
+  ],
+  "region": "143 83 309 109",
+  "other": "286 86 306 106",
+  "id": "variant/org.secuso.privacyfriendlyminesweeper"
+ },
+ {
+  "target": "86 1212 106 1232",
+  "boxes": [
+   "86 1212 106 1232"
+  ],
+  "region": "83 1209 133 1235",
+  "other": "110 1212 130 1232",
+  "id": "variant/org.seishingakuen.shougibu"
+ },
+ {
+  "target": "511 213 531 233",
+  "boxes": [
+   "511 213 531 233"
+  ],
+  "region": "508 210 534 264",
+  "other": "511 241 531 261",
+  "id": "variant/org.toolforge.como"
+ },
+ {
+  "target": "172 73 192 93",
+  "boxes": [
+   "172 73 192 93"
+  ],
+  "region": "169 70 307 96",
+  "other": "284 73 304 93",
+  "id": "variant/org.xolatgames.dima.defense"
+ },
+ {
+  "target": "97 1364 117 1384",
+  "boxes": [
+   "97 1364 117 1384"
+  ],
+  "region": "94 1361 120 1544",
+  "other": "97 1521 117 1541",
+  "id": "variant/page.codeberg.lanticy.guandan"
+ },
+ {
+  "target": "918 723 938 743",
+  "boxes": [
+   "918 723 938 743"
+  ],
+  "region": "915 720 941 914",
+  "other": "918 891 938 911",
+  "id": "variant/party.leidinger.couchcookies"
+ },
+ {
+  "target": "197 39 217 59",
+  "boxes": [
+   "197 39 217 59"
+  ],
+  "region": "194 36 305 62",
+  "other": "282 39 302 59",
+  "id": "variant/ro.hume.cosmin.retrostack"
+ },
+ {
+  "target": "367 235 387 255",
+  "boxes": [
+   "367 235 387 255",
+   "393 235 413 255"
+  ],
+  "region": "364 232 416 258",
+  "other": "393 235 413 255",
+  "id": "repeat/com.crawlmb"
+ },
+ {
+  "target": "189 129 209 149",
+  "boxes": [
+   "189 129 209 149",
+   "419 129 439 149"
+  ],
+  "region": "186 126 442 152",
+  "other": "419 129 439 149",
+  "id": "repeat/com.ekinao.desktopmascot"
+ },
+ {
+  "target": "261 275 281 295",
+  "boxes": [
+   "261 275 281 295",
+   "489 275 509 295"
+  ],
+  "region": "258 272 512 298",
+  "other": "489 275 509 295",
+  "id": "repeat/com.hazelhope.dubster.hamtest"
+ },
+ {
+  "target": "194 1413 214 1433",
+  "boxes": [
+   "194 1413 214 1433",
+   "265 1413 285 1433"
+  ],
+  "region": "191 1410 288 1436",
+  "other": "265 1413 285 1433",
+  "id": "repeat/com.picross.nonocross"
+ },
+ {
+  "target": "698 925 718 945",
+  "boxes": [
+   "698 925 718 945",
+   "776 925 796 945"
+  ],
+  "region": "695 922 799 948",
+  "other": "776 925 796 945",
+  "id": "repeat/com.serwylo.retrowars"
+ },
+ {
+  "target": "278 177 298 197",
+  "boxes": [
+   "278 177 298 197",
+   "333 177 353 197"
+  ],
+  "region": "275 174 356 200",
+  "other": "333 177 353 197",
+  "id": "repeat/com.sidhant.dailycrossword"
+ },
+ {
+  "target": "32 587 52 607",
+  "boxes": [
+   "32 587 52 607",
+   "32 677 52 697"
+  ],
+  "region": "29 584 55 700",
+  "other": "32 677 52 697",
+  "id": "repeat/com.sidhant.huesort"
+ },
+ {
+  "target": "32 671 52 691",
+  "boxes": [
+   "32 671 52 691",
+   "32 761 52 781"
+  ],
+  "region": "29 668 55 784",
+  "other": "32 761 52 781",
+  "id": "repeat/com.sidhant.queens"
+ },
+ {
+  "target": "32 673 52 693",
+  "boxes": [
+   "32 673 52 693",
+   "32 758 52 778"
+  ],
+  "region": "29 670 55 781",
+  "other": "32 758 52 778",
+  "id": "repeat/com.sidhant.watersort"
+ },
+ {
+  "target": "545 1015 565 1035",
+  "boxes": [
+   "545 1015 565 1035",
+   "710 1015 730 1035"
+  ],
+  "region": "542 1012 733 1038",
+  "other": "710 1015 730 1035",
+  "id": "repeat/com.vayunmathur.games.unblockjam"
+ },
+ {
+  "target": "143 690 163 710",
+  "boxes": [
+   "143 690 163 710",
+   "143 886 163 906"
+  ],
+  "region": "140 687 166 909",
+  "other": "143 886 163 906",
+  "id": "repeat/com.vayunmathur.games.wordmaker"
+ },
+ {
+  "target": "23 842 43 862",
+  "boxes": [
+   "23 842 43 862",
+   "229 842 249 862"
+  ],
+  "region": "20 839 252 865",
+  "other": "229 842 249 862",
+  "id": "repeat/com.wordgame.nian"
+ },
+ {
+  "target": "1202 2301 1222 2321",
+  "boxes": [
+   "1202 2301 1222 2321",
+   "1202 2504 1222 2524"
+  ],
+  "region": "1199 2298 1225 2527",
+  "other": "1202 2504 1222 2524",
+  "id": "repeat/com.wordtracer.app"
+ },
+ {
+  "target": "106 586 126 606",
+  "boxes": [
+   "106 586 126 606",
+   "310 586 330 606"
+  ],
+  "region": "103 583 333 609",
+  "other": "310 586 330 606",
+  "id": "repeat/de.chagemann.regexcrossword"
+ },
+ {
+  "target": "276 505 296 525",
+  "boxes": [
+   "276 505 296 525",
+   "412 505 432 525"
+  ],
+  "region": "273 502 435 528",
+  "other": "412 505 432 525",
+  "id": "repeat/de.com.quaap.primary"
+ },
+ {
+  "target": "34 308 54 328",
+  "boxes": [
+   "34 308 54 328",
+   "224 308 244 328"
+  ],
+  "region": "31 305 247 331",
+  "other": "224 308 244 328",
+  "id": "repeat/de.justquitstudios.fluttermcsweepy"
+ },
+ {
+  "target": "1108 2053 1128 2073",
+  "boxes": [
+   "1108 2053 1128 2073",
+   "1160 2053 1180 2073"
+  ],
+  "region": "1105 2050 1183 2076",
+  "other": "1160 2053 1180 2073",
+  "id": "repeat/de.mwvb.blockpuzzle"
+ },
+ {
+  "target": "175 629 195 649",
+  "boxes": [
+   "175 629 195 649",
+   "296 629 316 649"
+  ],
+  "region": "172 626 319 652",
+  "other": "296 629 316 649",
+  "id": "repeat/de.schwarz.boardgamepal"
+ },
+ {
+  "target": "871 677 891 697",
+  "boxes": [
+   "871 677 891 697",
+   "897 677 917 697"
+  ],
+  "region": "868 674 920 700",
+  "other": "897 677 917 697",
+  "id": "repeat/de.tadris.flang"
+ },
+ {
+  "target": "494 773 514 793",
+  "boxes": [
+   "494 773 514 793",
+   "618 773 638 793"
+  ],
+  "region": "491 770 641 796",
+  "other": "618 773 638 793",
+  "id": "repeat/dev.develsinthedetails.eatpoopyoucat"
+ },
+ {
+  "target": "296 225 316 245",
+  "boxes": [
+   "296 225 316 245",
+   "428 225 448 245"
+  ],
+  "region": "293 222 451 248",
+  "other": "428 225 448 245",
+  "id": "repeat/eu.veldsoft.free.klondike"
+ },
+ {
+  "target": "766 740 786 760",
+  "boxes": [
+   "766 740 786 760",
+   "983 740 1003 760"
+  ],
+  "region": "763 737 1006 763",
+  "other": "983 740 1003 760",
+  "id": "repeat/eu.webdragon.storygame"
+ },
+ {
+  "target": "295 410 315 430",
+  "boxes": [
+   "295 410 315 430",
+   "427 410 447 430"
+  ],
+  "region": "292 407 450 433",
+  "other": "427 410 447 430",
+  "id": "repeat/hr.kravarscan.enchantedfortress"
+ },
+ {
+  "target": "596 51 616 71",
+  "boxes": [
+   "596 51 616 71",
+   "659 51 679 71"
+  ],
+  "region": "593 48 682 74",
+  "other": "659 51 679 71",
+  "id": "repeat/io.github.bommbomm34.latindefense"
+ },
+ {
+  "target": "555 842 575 862",
+  "boxes": [
+   "555 842 575 862",
+   "642 842 662 862"
+  ],
+  "region": "552 839 665 865",
+  "other": "642 842 662 862",
+  "id": "repeat/io.github.choganhq.chogan"
+ },
+ {
+  "target": "100 117 120 137",
+  "boxes": [
+   "100 117 120 137",
+   "155 117 175 137"
+  ],
+  "region": "97 114 178 140",
+  "other": "155 117 175 137",
+  "id": "repeat/io.github.hathibelagal.eidetic"
+ },
+ {
+  "target": "97 1509 117 1529",
+  "boxes": [
+   "97 1509 117 1529",
+   "97 1699 117 1719"
+  ],
+  "region": "94 1506 120 1722",
+  "other": "97 1699 117 1719",
+  "id": "repeat/io.github.hathibelagal.mykanji"
+ },
+ {
+  "target": "78 893 98 913",
+  "boxes": [
+   "78 893 98 913",
+   "139 893 159 913"
+  ],
+  "region": "75 890 162 916",
+  "other": "139 893 159 913",
+  "id": "repeat/io.github.tablechips"
+ },
+ {
+  "target": "787 1329 807 1349",
+  "boxes": [
+   "787 1329 807 1349",
+   "787 1525 807 1545"
+  ],
+  "region": "784 1326 810 1548",
+  "other": "787 1525 807 1545",
+  "id": "repeat/one.scarecrow.games.OPMT"
+ },
+ {
+  "target": "79 775 99 795",
+  "boxes": [
+   "79 775 99 795",
+   "193 775 213 795"
+  ],
+  "region": "76 772 216 798",
+  "other": "193 775 213 795",
+  "id": "repeat/org.billthefarmer.crossword"
+ },
+ {
+  "target": "555 337 575 357",
+  "boxes": [
+   "555 337 575 357",
+   "698 337 718 357"
+  ],
+  "region": "552 334 721 360",
+  "other": "698 337 718 357",
+  "id": "repeat/org.kristbaum.dacit"
+ },
+ {
+  "target": "226 565 246 585",
+  "boxes": [
+   "226 565 246 585",
+   "297 565 317 585"
+  ],
+  "region": "223 562 320 588",
+  "other": "297 565 317 585",
+  "id": "repeat/org.scotthamilton.trollslate"
+ },
+ {
+  "target": "439 1565 459 1585",
+  "boxes": [
+   "439 1565 459 1585",
+   "647 1565 667 1585"
+  ],
+  "region": "436 1562 670 1588",
+  "other": "647 1565 667 1585",
+  "id": "repeat/org.secuso.privacyfriendlybattleship"
+ },
+ {
+  "target": "1107 373 1127 393",
+  "boxes": [
+   "1107 373 1127 393",
+   "1165 373 1185 393"
+  ],
+  "region": "1104 370 1188 396",
+  "other": "1165 373 1185 393",
+  "id": "repeat/page.codeberg.terratactician_expandoria"
+ },
+ {
+  "target": "481 145 501 165",
+  "boxes": [
+   "481 145 501 165",
+   "537 145 557 165"
+  ],
+  "region": "478 142 560 168",
+  "other": "537 145 557 165",
+  "id": "repeat/pl.suve.colorful.android"
+ },
+ {
+  "target": "142 5 162 25",
+  "boxes": [
+   "142 5 162 25",
+   "202 5 222 25"
+  ],
+  "region": "139 2 225 28",
+  "other": "202 5 222 25",
+  "id": "repeat/ru.wohlsoft.thextech.fdroid"
+ },
+ {
+  "target": "1246 189 1266 209",
+  "boxes": [
+   "1246 189 1266 209",
+   "1306 189 1326 209"
+  ],
+  "region": "1243 186 1329 212",
+  "other": "1306 189 1326 209",
+  "id": "repeat/uk.co.busydoingnothing.anagrams"
+ },
+ {
+  "target": "257 171 277 191",
+  "boxes": [
+   "257 171 277 191",
+   "359 171 379 191"
+  ],
+  "region": "254 168 382 194",
+  "other": "359 171 379 191",
+  "id": "repeat/org.sufficientlysecure.keychain"
+ },
+ {
+  "target": "115 525 135 545",
+  "boxes": [
+   "115 525 135 545",
+   "140 525 160 545"
+  ],
+  "region": "112 522 163 548",
+  "other": "140 525 160 545",
+  "id": "repeat/com.chiller3.rsaf"
+ },
+ {
+  "target": "198 229 218 249",
+  "boxes": [
+   "198 229 218 249",
+   "405 229 425 249"
+  ],
+  "region": "195 226 428 252",
+  "other": "405 229 425 249",
+  "id": "repeat/com.andebugulin.nfcguard"
+ },
+ {
+  "target": "189 929 209 949",
+  "boxes": [
+   "189 929 209 949",
+   "220 929 240 949"
+  ],
+  "region": "186 926 243 952",
+  "other": "220 929 240 949",
+  "id": "repeat/de.kromke.andreas.opus1musicplayer"
+ },
+ {
+  "target": "311 918 331 938",
+  "boxes": [
+   "311 918 331 938",
+   "430 918 450 938"
+  ],
+  "region": "308 915 453 941",
+  "other": "430 918 450 938",
+  "id": "repeat/com.gpgapp"
+ },
+ {
+  "target": "671 586 691 606",
+  "boxes": [
+   "671 586 691 606",
+   "763 586 783 606"
+  ],
+  "region": "668 583 786 609",
+  "other": "763 586 783 606",
+  "id": "repeat/org.nhcham.hamfisted"
+ },
+ {
+  "target": "217 950 237 970",
+  "boxes": [
+   "217 950 237 970",
+   "250 950 270 970"
+  ],
+  "region": "214 947 273 973",
+  "other": "250 950 270 970",
+  "id": "repeat/com.evanh.qlc_controller"
+ },
+ {
+  "target": "231 1015 251 1035",
+  "boxes": [
+   "231 1015 251 1035",
+   "309 1015 329 1035"
+  ],
+  "region": "228 1012 332 1038",
+  "other": "309 1015 329 1035",
+  "id": "repeat/com.github.gotify"
+ },
+ {
+  "target": "372 525 392 545",
+  "boxes": [
+   "372 525 392 545",
+   "600 525 620 545"
+  ],
+  "region": "369 522 623 548",
+  "other": "600 525 620 545",
+  "id": "repeat/com.javimetallab.papercript"
+ },
+ {
+  "target": "129 733 149 753",
+  "boxes": [
+   "129 733 149 753",
+   "210 733 230 753"
+  ],
+  "region": "126 730 233 756",
+  "other": "210 733 230 753",
+  "id": "repeat/dev.imranr.obtainium.fdroid"
+ },
+ {
+  "target": "160 1149 180 1169",
+  "boxes": [
+   "160 1149 180 1169",
+   "311 1149 331 1169"
+  ],
+  "region": "157 1146 334 1172",
+  "other": "311 1149 331 1169",
+  "id": "repeat/com.hicorenational.wikipedia"
+ },
+ {
+  "target": "691 545 711 565",
+  "boxes": [
+   "691 545 711 565",
+   "812 545 832 565"
+  ],
+  "region": "688 542 835 568",
+  "other": "812 545 832 565",
+  "id": "repeat/com.capyreader.app"
+ },
+ {
+  "target": "51 1134 71 1154",
+  "boxes": [
+   "51 1134 71 1154",
+   "51 1312 71 1332"
+  ],
+  "region": "48 1131 74 1335",
+  "other": "51 1312 71 1332",
+  "id": "repeat/studio.coldstream.artificial_koi"
+ },
+ {
+  "target": "44 5 64 25",
+  "boxes": [
+   "44 5 64 25",
+   "144 5 164 25"
+  ],
+  "region": "41 2 167 28",
+  "other": "144 5 164 25",
+  "id": "repeat/de.ntdote.medicalcalendarlog"
+ },
+ {
+  "target": "198 935 218 955",
+  "boxes": [
+   "198 935 218 955",
+   "330 935 350 955"
+  ],
+  "region": "195 932 353 958",
+  "other": "330 935 350 955",
+  "id": "repeat/in.codelif.jportal.android"
+ },
+ {
+  "target": "558 109 578 129",
+  "boxes": [
+   "558 109 578 129",
+   "643 109 663 129"
+  ],
+  "region": "555 106 666 132",
+  "other": "643 109 663 129",
+  "id": "repeat/com.nnoidea.fitnez2"
+ },
+ {
+  "target": "69 500 89 520",
+  "boxes": [
+   "69 500 89 520",
+   "95 500 115 520"
+  ],
+  "region": "66 497 118 523",
+  "other": "95 500 115 520",
+  "id": "repeat/com.jerameeldelosreyes.sushi"
+ },
+ {
+  "target": "274 525 294 545",
+  "boxes": [
+   "274 525 294 545",
+   "355 525 375 545"
+  ],
+  "region": "271 522 378 548",
+  "other": "355 525 375 545",
+  "id": "repeat/net.pgaskin.remotedesktop.realvnc"
+ },
+ {
+  "target": "96 629 116 649",
+  "boxes": [
+   "96 629 116 649",
+   "312 629 332 649"
+  ],
+  "region": "93 626 335 652",
+  "other": "312 629 332 649",
+  "id": "repeat/v4lpt.vpt.f012.ryp"
+ },
+ {
+  "target": "36 374 56 394",
+  "boxes": [
+   "36 374 56 394",
+   "248 374 268 394"
+  ],
+  "region": "33 371 271 397",
+  "other": "248 374 268 394",
+  "id": "repeat/fr.hnit.babyname"
+ },
+ {
+  "target": "79 381 99 401",
+  "boxes": [
+   "79 381 99 401",
+   "209 381 229 401"
+  ],
+  "region": "76 378 232 404",
+  "other": "209 381 229 401",
+  "id": "repeat/gift.dhamma.noapp.droid"
+ },
+ {
+  "target": "81 1015 101 1035",
+  "boxes": [
+   "81 1015 101 1035",
+   "137 1015 157 1035"
+  ],
+  "region": "78 1012 160 1038",
+  "other": "137 1015 157 1035",
+  "id": "repeat/cc.zachy.pulse"
+ },
+ {
+  "target": "481 213 501 233",
+  "boxes": [
+   "481 213 501 233",
+   "522 213 542 233"
+  ],
+  "region": "478 210 545 236",
+  "other": "522 213 542 233",
+  "id": "repeat/com.procrastilearn.app"
+ },
+ {
+  "target": "201 775 221 795",
+  "boxes": [
+   "201 775 221 795",
+   "241 775 261 795"
+  ],
+  "region": "198 772 264 798",
+  "other": "241 775 261 795",
+  "id": "repeat/net.taler.wallet.fdroid"
+ },
+ {
+  "target": "189 1234 209 1254",
+  "boxes": [
+   "189 1234 209 1254",
+   "189 1381 209 1401"
+  ],
+  "region": "186 1231 212 1404",
+  "other": "189 1381 209 1401",
+  "id": "repeat/studio.okcode.open_alert_viewer"
+ },
+ {
+  "target": "243 63 263 83",
+  "boxes": [
+   "243 63 263 83",
+   "304 63 324 83"
+  ],
+  "region": "240 60 327 86",
+  "other": "304 63 324 83",
+  "id": "repeat/com.ciphernotes.twa"
+ },
+ {
+  "target": "145 837 165 857",
+  "boxes": [
+   "145 837 165 857",
+   "192 837 212 857"
+  ],
+  "region": "142 834 215 860",
+  "other": "192 837 212 857",
+  "id": "repeat/app.clauncher"
+ },
+ {
+  "target": "444 420 464 440",
+  "boxes": [
+   "444 420 464 440",
+   "493 420 513 440"
+  ],
+  "region": "441 417 516 443",
+  "other": "493 420 513 440",
+  "id": "repeat/com.hardbacknutter.sshd"
+ },
+ {
+  "target": "95 1250 115 1270",
+  "boxes": [
+   "95 1250 115 1270",
+   "311 1250 331 1270"
+  ],
+  "region": "92 1247 334 1273",
+  "other": "311 1250 331 1270",
+  "id": "repeat/io.github.yawnoc.strokeinput"
+ },
+ {
+  "target": "457 109 477 129",
+  "boxes": [
+   "457 109 477 129",
+   "681 109 701 129"
+  ],
+  "region": "454 106 704 132",
+  "other": "681 109 701 129",
+  "id": "repeat/de.binauralbeats.app.foss"
+ },
+ {
+  "target": "188 213 208 233",
+  "boxes": [
+   "188 213 208 233",
+   "273 213 293 233"
+  ],
+  "region": "185 210 296 236",
+  "other": "273 213 293 233",
+  "id": "repeat/luci.sixsixsix.powerampache2.fdroid"
+ },
+ {
+  "target": "200 254 220 274",
+  "boxes": [
+   "200 254 220 274",
+   "304 254 324 274"
+  ],
+  "region": "197 251 327 277",
+  "other": "304 254 324 274",
+  "id": "repeat/m.co.rh.id.a_flash_deck"
+ },
+ {
+  "target": "526 525 546 545",
+  "boxes": [
+   "526 525 546 545",
+   "668 525 688 545"
+  ],
+  "region": "523 522 691 548",
+  "other": "668 525 688 545",
+  "id": "repeat/com.leanbitlab.leantype"
+ },
+ {
+  "target": "270 455 290 475",
+  "boxes": [
+   "270 455 290 475",
+   "270 674 290 694"
+  ],
+  "region": "267 452 293 697",
+  "other": "270 674 290 694",
+  "id": "repeat/com.megamaced.crate"
+ },
+ {
+  "target": "67 255 87 275",
+  "boxes": [
+   "67 255 87 275",
+   "67 375 87 395"
+  ],
+  "region": "64 252 90 398",
+  "other": "67 375 87 395",
+  "id": "repeat/com.rama.teyin"
+ },
+ {
+  "target": "558 973 578 993",
+  "boxes": [
+   "558 973 578 993",
+   "711 973 731 993"
+  ],
+  "region": "555 970 734 996",
+  "other": "711 973 731 993",
+  "id": "repeat/dev.maartje.hetsaldo"
+ },
+ {
+  "target": "400 610 420 630",
+  "boxes": [
+   "400 610 420 630",
+   "471 610 491 630"
+  ],
+  "region": "397 607 494 633",
+  "other": "471 610 491 630",
+  "id": "repeat/com.etesync.syncadapter"
+ },
+ {
+  "target": "66 348 86 368",
+  "boxes": [
+   "66 348 86 368",
+   "225 348 245 368"
+  ],
+  "region": "63 345 248 371",
+  "other": "225 348 245 368",
+  "id": "repeat/com.kanedias.holywarsoo"
+ },
+ {
+  "target": "136 785 156 805",
+  "boxes": [
+   "136 785 156 805",
+   "169 785 189 805"
+  ],
+  "region": "133 782 192 808",
+  "other": "169 785 189 805",
+  "id": "repeat/com.ispindle.plotter"
+ },
+ {
+  "target": "397 337 417 357",
+  "boxes": [
+   "397 337 417 357",
+   "426 337 446 357"
+  ],
+  "region": "394 334 449 360",
+  "other": "426 337 446 357",
+  "id": "repeat/org.decsync.sparss.floss"
+ },
+ {
+  "target": "300 199 320 219",
+  "boxes": [
+   "300 199 320 219",
+   "344 199 364 219"
+  ],
+  "region": "297 196 367 222",
+  "other": "344 199 364 219",
+  "id": "repeat/com.deedeedev.ytreader"
+ },
+ {
+  "target": "224 425 244 445",
+  "boxes": [
+   "224 425 244 445",
+   "253 425 273 445"
+  ],
+  "region": "221 422 276 448",
+  "other": "253 425 273 445",
+  "id": "repeat/org.fossify.documents"
+ },
+ {
+  "target": "113 140 133 160",
+  "boxes": [
+   "113 140 133 160",
+   "113 174 133 194"
+  ],
+  "region": "110 137 136 197",
+  "other": "113 174 133 194",
+  "id": "repeat/net.multun.gamecounter.fdroid"
+ }
+]

@@ -1,0 +1,2342 @@
+[
+ {
+  "name": "/com.dimowner.audiorecorder/en-US/icon_JzliRmh_TwnKed3RdHrM5bTEoTZLqSEm-1UrNfCBCpE=.png",
+  "sha256": "27396246687f4f09ca79ddd1747acce5b4c4a1364ba92126fb552b35f0810a91",
+  "size": 11646,
+  "app": "com.dimowner.audiorecorder",
+  "key": "alphaIcon",
+  "box": [
+   52,
+   52,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.danemadsen.maid/en-US/icon_OzRqCHzETOVq0fd2G5R9WPmATV82I7ovt5941WqCumA=.png",
+  "sha256": "3b346a087cc44ce56ad1f7761b947d58f9804d5f3623ba2fb79f78d56a82ba60",
+  "size": 16690,
+  "app": "com.danemadsen.maid",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.docspell.docspellshare/en-US/icon_N0j7X2BQ4TKUPXnumtzPPNqLYTmC1ZdX51QjLqT6ugI=.png",
+  "sha256": "3748fb5f6050e132943d79ee9adccf3cda8b613982d59757e754232ea4faba02",
+  "size": 27279,
+  "app": "org.docspell.docspellshare",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/tmendes.com.analyticalbalancedroid.3.png",
+  "sha256": "3793f19975eb5083f17f3a9b08facb2b8b8c7f9eb105e4daeecc9b225b4c25d2",
+  "size": 1967,
+  "app": "tmendes.com.analyticalbalancedroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.gasperpintar.smokingtracker/en-US/icon_6HPAvi522A_gUww-K3HooBiVkUsDJcVhv9dkjDs4NUU=.png",
+  "sha256": "e873c0be2e76d80fe0530c3e2b71e8a01895914b0325c561bfd7648c3b383545",
+  "size": 2632,
+  "app": "com.gasperpintar.smokingtracker",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.nextcloud.client/en-US/icon_uMFXKXpFQnnVroYp_Oxtrb4w_rVoRJ4Zi85v0NPY1ZY=.png",
+  "sha256": "b8c157297a454279d5ae8629fcec6dadbe30feb568449e198bce6fd0d3d8d596",
+  "size": 17045,
+  "app": "com.nextcloud.client",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   51,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.mrl.pixiv/en-US/icon_u1ux51SfkhsM8jx73WtafzXEQgleIpkFniW0B20L9i0=.png",
+  "sha256": "bb5bb1e7549f921b0cf23c7bdd6b5a7f35c442095e2299059e25b4076d0bf62d",
+  "size": 8651,
+  "app": "com.mrl.pixiv",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/dev.casraf.pantry/en-US/icon_9ocRMprNlRQ9litxrxk0dkGaNs0gQYnojP0iUk7vm08=.png",
+  "sha256": "f68711329acd95143d962b71af193476419a36cd204189e88cfd22524eef9b4f",
+  "size": 12171,
+  "app": "dev.casraf.pantry",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/tech.lolli.toolbox/en-US/icon_GkScDXYXWJcnW4SvOx41AFcM6GjMN-auhpmn94gblrU=.png",
+  "sha256": "1a449c0d76175897275b84af3b1e3500570ce868cc37e6ae8699a7f7881b96b5",
+  "size": 17295,
+  "app": "tech.lolli.toolbox",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.dt.opnsense_manager.243.png",
+  "sha256": "a5744d1938fb760899e82a00079b5a48aea6701e4c17a7099ded4bbc3710761b",
+  "size": 2506,
+  "app": "com.dt.opnsense_manager",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/org.covolunablu.marswallpaper.3.png",
+  "sha256": "0619c0c51c6ab780f0d944d9330cecc21a07afb210b19aaea958d0cec6550d4b",
+  "size": 2070,
+  "app": "org.covolunablu.marswallpaper",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/io.github.thezupzup.linthra/en-US/icon_CaJlK4vwTcLxVrK1nN2G9ZZD0CreZqMhKQsoQTEvL6Y=.png",
+  "sha256": "09a2652b8bf04dc2f156b2b59cdd86f59643d02ade66a321290b2841312f2fa6",
+  "size": 10026,
+  "app": "io.github.thezupzup.linthra",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/io.github.lufte.lona.10002.png",
+  "sha256": "d1b8410404536381bfcf5857ea363eb75910d12990199c4f953ebe7b4b8e7d32",
+  "size": 3271,
+  "app": "io.github.lufte.lona",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/om.sstvencoder/en-US/icon_m7mAQYICTPwz_jXlOeTYy27Yw3e2tUugPuOwrq4N7YY=.png",
+  "sha256": "9bb9804182024cfc33fe35e539e4d8cb6ed8c377b6b54ba03ee3b0aeae0ded86",
+  "size": 16640,
+  "app": "om.sstvencoder",
+  "key": "alphaIcon",
+  "box": [
+   36,
+   0,
+   108,
+   108
+  ]
+ },
+ {
+  "name": "/com.gaurav.avnc/en-US/icon_9LmTe36jzAZM_2etRyBAbVFt0w8Zkm0qveSF86AqRxk=.png",
+  "sha256": "f4b9937b7ea3cc064cff67ad4720406d516dd30f19926d2abde485f3a02a4719",
+  "size": 7730,
+  "app": "com.gaurav.avnc",
+  "key": "alphaIcon",
+  "box": [
+   12,
+   12,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.ominous.batterynotification/en-US/icon_LPuQg1fuedsPxpnCHb7OD6Rr-yz8kaRYFacKUeAwjiM=.png",
+  "sha256": "2cfb908357ee79db0fc699c21dbece0fa46bfb2cfc91a45815a70a51e0308e23",
+  "size": 12694,
+  "app": "com.ominous.batterynotification",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.ei.bmicalc.1.png",
+  "sha256": "7437d3bbd8c3f24a8506b8b885359afca8cf6902d76b452cd011f2940f494e03",
+  "size": 1352,
+  "app": "com.ei.bmicalc",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.github.shadowsocks.plugin.v2ray.1030400.png",
+  "sha256": "ac900711e328f99098d409da0d1553e1606caf5cbc64de470aad055741cf3cd3",
+  "size": 2679,
+  "app": "com.github.shadowsocks.plugin.v2ray",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.bernaferrari.sdkmonitor.18.png",
+  "sha256": "2d1319faf928acefe476f8c5e1271e09a8dab18daaa84c46cd8044623be088f8",
+  "size": 2321,
+  "app": "com.bernaferrari.sdkmonitor",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.omaawr.tuisku/en-US/icon_Zy0F8XYpmUjSR19zEFZ1UKHA4XglUNk4MK4-niaIff8=.png",
+  "sha256": "672d05f176299948d2475f7310567550a1c0e1782550d93830ae3e9e26887dff",
+  "size": 9657,
+  "app": "com.omaawr.tuisku",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   51,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/opencontacts.open.com.opencontacts/en-US/icon_MC8pCjbrAtdlMS9zWmsWZmqT6T2mXhj2FpWcUQvU7rg=.png",
+  "sha256": "302f290a36eb02d765312f735a6b16666a93e93da65e18f616959c510bd4eeb8",
+  "size": 25496,
+  "app": "opencontacts.open.com.opencontacts",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.emmanuelmess.itsdicey/en-US/icon_0zNXzDr2lxwCImvDp5DMomDi9J3TOXpKB3rwFmWhPOk=.png",
+  "sha256": "d33357cc3af6971c02226bc3a790cca260e2f49dd3397a4a077af01665a13ce9",
+  "size": 36147,
+  "app": "com.emmanuelmess.itsdicey",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.vaishnavmandlik.librestatus.24.png",
+  "sha256": "e84e8eee064bac2955c3d64ab60e807b3d2969a042d2b43ce1a7ebe6b972fc10",
+  "size": 2679,
+  "app": "com.vaishnavmandlik.librestatus",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/wtf.chihuahua.huallet/en-US/icon_-zseczh5Xd7grXgEGj-SQxwDyvSn6G-I3wOcBsAyoJ8=.png",
+  "sha256": "fb3b1e7338795ddee0ad78041a3f92431c03caf4a7e86f88df039c06c032a09f",
+  "size": 35453,
+  "app": "wtf.chihuahua.huallet",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   76,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/at.bitfire.davdroid/en-US/icon_NexNou7vmaD45rbdc8kjLj0Rv7FW128Mde9OQpHFXPE=.png",
+  "sha256": "35ec4da2eeef99a0f8e6b6dd73c9232e3d11bfb156d76f0c75ef4e4291c55cf1",
+  "size": 21851,
+  "app": "at.bitfire.davdroid",
+  "key": "alphaIcon",
+  "box": [
+   153,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/io.github.leonidius20.recorder.lite/en-US/icon_GPhAE7QOIY4nKgmaOOnn4ma9a7PLb1ucFMQj9rA_x_c=.png",
+  "sha256": "18f84013b40e218e272a099a38e9e7e266bd6bb3cb6f5b9c14c423f6b03fc7f7",
+  "size": 31586,
+  "app": "io.github.leonidius20.recorder.lite",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/uk.ac.swansea.eduroamcat.59.png",
+  "sha256": "6d4a24d84a68016d040b134518a0eb141b56e6ccfa63701f8385578152756c6a",
+  "size": 1625,
+  "app": "uk.ac.swansea.eduroamcat",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/net.redsolver.noteless.146.png",
+  "sha256": "9ef13b08af9e78774cef074728d198984cebd859c64441fd98cba36475dcb15c",
+  "size": 1306,
+  "app": "net.redsolver.noteless",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.app.missednotificationsreminder.2010605222.png",
+  "sha256": "eeb926e6420d0c0ed0f5f0a13df2c75a5b1a5aa2f71fb8bf0cb856dde1b9659b",
+  "size": 2296,
+  "app": "com.app.missednotificationsreminder",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/de.tadris.fitness/en-US/icon_EsXo47Mqybe5xI8NynkI0fm00NypYBw4LBF506A6NkI=.png",
+  "sha256": "12c5e8e3b32ac9b7b9c48f0dca7908d1f9b4d0dca9601c382c1179d3a03a3642",
+  "size": 35702,
+  "app": "de.tadris.fitness",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.esiliati.repo.picostreaming.app.1.png",
+  "sha256": "c0925fb32c8148e220dbae051ec01196ceb588b012189ea052930382b1cc95ca",
+  "size": 2740,
+  "app": "org.esiliati.repo.picostreaming.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.notecryptpro.22.png",
+  "sha256": "38a03314fad51fd4ee786fb868b8f557d3d2df941f1a177ec108c0bb93f68d20",
+  "size": 3709,
+  "app": "com.notecryptpro",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/live.pageless.mobile/en-US/icon_TZG9-LjrfsJqMAgf-O_By5LPm8baEa1q0qQ-qbxyVHE=.png",
+  "sha256": "4d91bdf8b8eb7ec26a30081ff8efc1cb92cf9bc6da11ad6ad2a43ea9bc725471",
+  "size": 17288,
+  "app": "live.pageless.mobile",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/eu.quelltext.coloring.8.png",
+  "sha256": "2d178f456960a63f0e91dd4080bf2ccaac7891a9dd052b971410bb8e8cd0636e",
+  "size": 4750,
+  "app": "eu.quelltext.coloring",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/be.ppareit.swiftp_free.30902.png",
+  "sha256": "365a4730f1a04d9e575852d0dca3b9daab539d6e76e982c8c3576d2ca65b99e0",
+  "size": 1719,
+  "app": "be.ppareit.swiftp_free",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/de.uwrplan.app.108003.png",
+  "sha256": "7ca06cbde99c22fd735ab8711b15e20452bc763aa167b4fe9443990b2dcd56ab",
+  "size": 2661,
+  "app": "de.uwrplan.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/se.leap.bitmaskclient/en-US/icon_1OYHC_WnEcvGcLidAuyj4TC1wNSZnYw8nJGr1Puadoo=.png",
+  "sha256": "d4e6070bf5a711cbc670b89d02eca3e130b5c0d4999d8c3c9c91abd4fb9a768a",
+  "size": 43422,
+  "app": "se.leap.bitmaskclient",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.cliffracertech.soundaura/en-US/icon_E9RRMQu8a70nYVTTIqy2OamhM0q0aLgZLJJgZyx7xbE=.png",
+  "sha256": "13d451310bbc6bbd276154d322acb639a9a1334ab468b8192c9260672c7bc5b1",
+  "size": 31292,
+  "app": "com.cliffracertech.soundaura",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/de.k3b.android.locationMapViewer.10.png",
+  "sha256": "2a8fa62e043b0303072d0097ad9080652f32dce626cbf7bbe408e9867798f954",
+  "size": 4639,
+  "app": "de.k3b.android.locationMapViewer",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.tharunbirla.fetchit/en-US/icon_81JeV43uxNKcq6lndX3s0aT3xS_Fo2SoiNIKAJq8Dgo=.png",
+  "sha256": "f3525e578deec4d29caba967757decd1a4f7c52fc5a364a888d20a009abc0e0a",
+  "size": 19535,
+  "app": "com.tharunbirla.fetchit",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.anysoftkeyboard.languagepack.danish/en-US/icon_6oMawYeM9fCVdzb_tyEgcsN0tYlyHX-MWAXq7MAAUkA=.png",
+  "sha256": "ea831ac1878cf5f0957736ffb7212072c374b589721d7f8c5805eaecc0005240",
+  "size": 17561,
+  "app": "com.anysoftkeyboard.languagepack.danish",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.freedombox.freedombox/en-US/icon_ALZgoCX0PwiB5oMxSFWeFNaxNACsJzNE0SLDEczmSt4=.png",
+  "sha256": "00b660a025f43f0881e6833148559e14d6b13400ac273344d122c311cce64ade",
+  "size": 25457,
+  "app": "org.freedombox.freedombox",
+  "key": "alphaIcon",
+  "box": [
+   153,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.anysoftkeyboard.languagepack.osspolish/en-US/icon_h5lPTkbKSFykEXoEU9FSAOawAgpeOlhFtiw8DkyRU78=.png",
+  "sha256": "87994f4e46ca485ca4117a0453d15200e6b0020a5e3a5845b62c3c0e4c9153bf",
+  "size": 17218,
+  "app": "com.anysoftkeyboard.languagepack.osspolish",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.example.iperf3client/en-US/icon_cGM-0PHi9Pf6E7KkiUFvhvaTk3Z736PD0KmtW5nG-Kk=.png",
+  "sha256": "70633ed0f1e2f4f7fa13b2a489416f86f69393767bdfa3c3d0a9ad5b99c6f8a9",
+  "size": 3599,
+  "app": "com.example.iperf3client",
+  "key": "alphaIcon",
+  "box": [
+   32,
+   41,
+   121,
+   121
+  ]
+ },
+ {
+  "name": "/com.ferrarid.converterpro/en-US/icon_uEY19YPU2bitb3rf66SjA7qD7wzw_gsvgZZtW15O1Lg=.png",
+  "sha256": "b84635f583d4d9b8ad6f7adfeba4a303ba83ef0cf0fe0b2f81966d5b5e4ed4b8",
+  "size": 5450,
+  "app": "com.ferrarid.converterpro",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/app.nightdrop.4193.png",
+  "sha256": "53f44a8b56fbeab41c9fa90d492f8109997cf8785ae2bb750243cf370bc1ac45",
+  "size": 3636,
+  "app": "app.nightdrop",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.anysoftkeyboard.theme.ics/en-US/icon_46-ssTAY-MtdEMhL2odIDLn7D_ZnwKEw54wc3vQweJA=.png",
+  "sha256": "e3afacb13018f8cb5d10c84bda87480cb9fb0ff667c0a130e78c1cdef4307890",
+  "size": 21422,
+  "app": "com.anysoftkeyboard.theme.ics",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/free.rm.skytube.oss/en-US/icon_fZ92yWndxPBvzDSjF1Hl0K6ENE1f30wHilIZMJ_a1BI=.png",
+  "sha256": "7d9f76c969ddc4f06fcc34a31751e5d0ae84344d5fdf4c078a5219309fdad412",
+  "size": 5487,
+  "app": "free.rm.skytube.oss",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.kunzisoft.keyboard.switcher/en-US/icon_jn1nAmhJJSMieMzlDXyKHJBuP_nY7L_nPRMnzY1GLPo=.png",
+  "sha256": "8e7d6702684925232278cce50d7c8a1c906e3ff9d8ecbfe73d1327cd8d462cfa",
+  "size": 25837,
+  "app": "com.kunzisoft.keyboard.switcher",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.github.catfriend1.syncthinglite/en-US/icon_tk1s0PworYGfGT13eW6VWsINUiZz6Y8O-UxBTGAnQwI=.png",
+  "sha256": "b64d6cd0fc28ad819f193d77796e955ac20d522673e98f0ef94c414c60274302",
+  "size": 33009,
+  "app": "com.github.catfriend1.syncthinglite",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.primftpd/en-US/icon_1OgKmaQ-xwDUi_MyHyhcwmXKVRJOhbCjTkSaU3a2S-k=.png",
+  "sha256": "d4e80a99a43ec700d48bf3321f285cc265ca55124e85b0a34e449a5376b64be9",
+  "size": 3545,
+  "app": "org.primftpd",
+  "key": "alphaIcon",
+  "box": [
+   18,
+   18,
+   54,
+   54
+  ]
+ },
+ {
+  "name": "/icons/se.norenh.rkfread.4.png",
+  "sha256": "63dca3a3785702b7ddb65bce3d01c3462a18620a029e037b1a6c6d2e2c355639",
+  "size": 4509,
+  "app": "se.norenh.rkfread",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.bnyro.translate/en-US/icon_mA91OnK9FkxitUEdPKRcNBTZcy8LHK0UL9MBzmt_02s=.png",
+  "sha256": "980f753a72bd164c62b5411d3ca45c3414d9732f0b1cad142fd301ce6b7fd36b",
+  "size": 29716,
+  "app": "com.bnyro.translate",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.bosun.app.50.png",
+  "sha256": "e1e24492cff7b9c0b334c02796c70bcdf35a8cab85c3f9f040f97434beca7ace",
+  "size": 1531,
+  "app": "com.bosun.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/net.alexbarry.calc_android/en-US/icon_vP0BvHeqchBW8T9TgUQ-gnh4O7uBdGwpRoxEMLCU2uE=.png",
+  "sha256": "bcfd01bc77aa721056f13f5381443e8278783bbb81746c29468c4430b094dae1",
+  "size": 19325,
+  "app": "net.alexbarry.calc_android",
+  "key": "alphaIcon",
+  "box": [
+   112,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/timur.prose/en-US/icon_ilbzGDgwSeMw4vEBhS9kR_OUpFv-DuaWwCqCJFKUkuo=.png",
+  "sha256": "8a56f318383049e330e2f101852f6447f394a45bfe0ee696c02a8224529492ea",
+  "size": 11505,
+  "app": "timur.prose",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.sufficientlysecure.ical/en-US/icon_r-phlVA-IBRDw3fzZgyEjPh3dWTsmiUFMyl4piufmek=.png",
+  "sha256": "afea6195503e201443c377f3660c848cf8777564ec9a2505332978a62b9f99e9",
+  "size": 6423,
+  "app": "org.sufficientlysecure.ical",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   12,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.rohit2810.spotit/en-US/icon_GZNbpCuIW3XK2UQnIl3wm-e2ErifI4VBoyMMurnZBU4=.png",
+  "sha256": "19935ba42b885b75cad94427225df09be7b612b89f238541a3230cbab9d9054e",
+  "size": 35320,
+  "app": "com.rohit2810.spotit",
+  "key": "alphaIcon",
+  "box": [
+   204,
+   163,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.adilhanney.saber/en-US/icon_UUwDbjN3ATfP5KaLCDsrxueCTUCp96iXB401Y-Qalog=.png",
+  "sha256": "514c036e33770137cfe4a68b083b2bc6e7824d40a9f7a897078d3563e41a9688",
+  "size": 34539,
+  "app": "com.adilhanney.saber",
+  "key": "alphaIcon",
+  "box": [
+   716,
+   716,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/eu.veldsoft.vitosha.blackjack.2.png",
+  "sha256": "ebdf278db1030f49b112202cf4109fbf8c8f47f9ccfc3f00d9534cf261f76337",
+  "size": 2085,
+  "app": "eu.veldsoft.vitosha.blackjack",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/rak.pixellwp.13.png",
+  "sha256": "31dd4c5af84704d7bc6bae88f6e8591ff3a809f7d3989189a54f5507126caee6",
+  "size": 5650,
+  "app": "rak.pixellwp",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/de.szalkowski.activitylauncher.20502.png",
+  "sha256": "4db6b3fea341031c53458d5f507e30366a9210cbf50c3e36f558f9254b29db4a",
+  "size": 1248,
+  "app": "de.szalkowski.activitylauncher",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.odnovolov.forgetmenot/en-US/icon_guEyudgAuGfC-nIYBECNoOPT16msLg8RfV3bkcbKrGU=.png",
+  "sha256": "82e132b9d800b867c2fa721804408da0e3d3d7a9ac2e0f117d5ddb91c6caac65",
+  "size": 40984,
+  "app": "com.odnovolov.forgetmenot",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.droidupnp.18.png",
+  "sha256": "19b32a3172b86719303954b2c929e29ae9a013e8525e70beb9c572d4de265549",
+  "size": 1418,
+  "app": "org.droidupnp",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/systems.sieber.remotespotlight/en-US/icon_NohYUrWesCpf_iqnS06dJLOEj0HSnF1ht7af4xyQY3E=.png",
+  "sha256": "36885852b59eb02a5ffe2aa74b4e9d24b3848f41d29c5d61b7b69fe31c906371",
+  "size": 19335,
+  "app": "systems.sieber.remotespotlight",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.tananaev.passportreader.23.png",
+  "sha256": "e3374e0157c2df6aaf108ee915a329f71f878ea18fafb376edbfb73cc86d8f03",
+  "size": 1384,
+  "app": "com.tananaev.passportreader",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.jvillalba.apod.md.11.png",
+  "sha256": "0c23fb06208645b5a7c06b0bd0c7267ec4219c7a36b22d6ea63cde989e32a965",
+  "size": 2803,
+  "app": "com.jvillalba.apod.md",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/dev.linwood.butterfly/en-US/icon_t5OMQ_t8oJtGM4xIKbdB6oxLF8lBJ-Rc-eVVtA1KWZU=.png",
+  "sha256": "b7938c43fb7ca09b46338c4829b741ea8c4b17c94127e45cf9e555b40d4a5995",
+  "size": 13825,
+  "app": "dev.linwood.butterfly",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.schabi.nxbookmarks/en-US/icon_Iaz_MHkpacJKSeJn-qXdKNm1TCo693M96MDf6__K-Wk=.png",
+  "sha256": "21acff30792969c24a49e267faa5dd28d9b54c2a3af7733de8c0dfebffcaf969",
+  "size": 42087,
+  "app": "org.schabi.nxbookmarks",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/io.gresse.hugo.anecdote.23.png",
+  "sha256": "a47f379564a7277573e4b1c639a01f2f0f05079c0b8bfda5a1a8fc6b6b74bb28",
+  "size": 1254,
+  "app": "io.gresse.hugo.anecdote",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.stealthcotper.networktools/en-US/icon_cNwNojW6akn8Hoq3sYI5jP9V-OgKXYekjo2oJRhMHJk=.png",
+  "sha256": "70dc0da235ba6a49fc1e8ab7b182398cff55f8e80a5d87a48e8da825184c1c99",
+  "size": 13177,
+  "app": "com.stealthcotper.networktools",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.eanema.graph89/en-US/icon_zj6uWViMPFM0oEnggsEYE-pbjh5SDMHY_uG-S4HrnBY=.png",
+  "sha256": "ce3eae59588c3c5334a049e082c11813ea5b8e1e520cc1d8fee1be4b81eb9c16",
+  "size": 8886,
+  "app": "com.eanema.graph89",
+  "key": "alphaIcon",
+  "box": [
+   24,
+   14,
+   72,
+   72
+  ]
+ },
+ {
+  "name": "/com.leestarb.fourthtools/en-US/icon_5WNG6vEqzR6XX4lo1_ntuHpAjUz-t3qTDSWf4fcQZgk=.png",
+  "sha256": "e56346eaf12acd1e975f8968d7f9edb87a408d4cfeb77a930d259fe1f7106609",
+  "size": 23616,
+  "app": "com.leestarb.fourthtools",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/corewala.gemini.buran/en-US/icon_koY24uIl_1C5ANbbbUZ8z6khoNeyg2IMnyr7u24NF6g=.png",
+  "sha256": "928636e2e225ff50b900d6db6d467ccfa921a0d7b283620c9f2afbbb6e0d17a8",
+  "size": 22805,
+  "app": "corewala.gemini.buran",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.segin.ttleditor.19.png",
+  "sha256": "b9e805304fd7cb41472d3402d9d44a126a17f24bd5cdc0db74f1c46af5b967e6",
+  "size": 2829,
+  "app": "org.segin.ttleditor",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/me.gloeckl.fallasleep/en-US/icon_hZpd-nfO8BdW8dcNOmiZqFGB63dGtISRaYJWFPm8_0M=.png",
+  "sha256": "859a5dfa77cef01756f1d70d3a6899a85181eb7746b4849169825614f9bcff43",
+  "size": 14333,
+  "app": "me.gloeckl.fallasleep",
+  "key": "alphaIcon",
+  "box": [
+   38,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/eu.mrogalski.saidit/en-US/icon_-auREOOCNBqEwsI_raj6zsyfEc4H26hE9vLHWtE7u-g=.png",
+  "sha256": "f9ab9110e382341a84c2c23fada8facecc9f11ce07dba844f6f2c75ad13bbbe8",
+  "size": 9333,
+  "app": "eu.mrogalski.saidit",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.glosdalen.app/en-US/icon_VafkR_Ax1K9-BFh5rQXAvM2Ryz71yeUa76lVRdDfb5E=.png",
+  "sha256": "55a7e447f031d4af7e045879ad05c0bccd91cb3ef5c9e51aefa95545d0df6f91",
+  "size": 37768,
+  "app": "com.glosdalen.app",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   38,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.gitlab.giwiniswut.rwremount.4.png",
+  "sha256": "20e7e7de7987e16d64e61ccad27b19b01b3ba12391544c25426f02696e0f4429",
+  "size": 1936,
+  "app": "com.gitlab.giwiniswut.rwremount",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/lu.knaff.alain.saf_sftp/en-US/icon_8ggsjMwERJZtS-04xrkjZj_O94nvC2s0svlLiBAhFHI=.png",
+  "sha256": "f2082c8ccc0444966d4bed38c6b923663fcef789ef0b6b34b2f94b8810211472",
+  "size": 36101,
+  "app": "lu.knaff.alain.saf_sftp",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.secuso.privacyfriendlypasswordgenerator/en-US/icon_JlKkSB1sa7J7SmAI44lSMEecSlIB0X2TFlyZdDSZkzg=.png",
+  "sha256": "2652a4481d6c6bb27b4a6008e3895230479c4a5201d17d93165c997434999338",
+  "size": 13860,
+  "app": "org.secuso.privacyfriendlypasswordgenerator",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   38,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.oF2pks.applicationsinfo/en-US/icon_qwhsbeDJJaC-v_PGZ9XTmscBl1514RcO0ismxCtr5Es=.png",
+  "sha256": "ab086c6de0c925a0bebff3c667d5d39ac701975e75e1170ed22b26c42b6be44b",
+  "size": 6374,
+  "app": "com.oF2pks.applicationsinfo",
+  "key": "alphaIcon",
+  "box": [
+   36,
+   0,
+   108,
+   108
+  ]
+ },
+ {
+  "name": "/com.dn0ne.lotus/en-US/icon_vZVDblir3-YHdrSREVJnGvhdz6RfijaguZPKnsc7flg=.png",
+  "sha256": "bd95436e58abdfe60776b4911152671af85dcfa45f8a36a0b993ca9ec73b7e58",
+  "size": 22718,
+  "app": "com.dn0ne.lotus",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/evil.spin/en-US/icon_VqLmYaHtwTtN4ampVG8NaIgJrSpyojrvpefap2d7N8g=.png",
+  "sha256": "56a2e661a1edc13b4de1a9a9546f0d688809ad2a72a23aefa5e7daa7677b37c8",
+  "size": 32598,
+  "app": "evil.spin",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.anysoftkeyboard.languagepack.russian2/en-US/icon_dOTGsmHyeLFr1EJitF1_qz-fItcnuTSRnvQf_mLgD8E=.png",
+  "sha256": "74e4c6b261f278b16bd44262b45d7fab3f9f22d727b934919ef41ffe62e00fc1",
+  "size": 17265,
+  "app": "com.anysoftkeyboard.languagepack.russian2",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.coinerella.peercoin/en-US/icon_fgHhfpfNUd8otHzsqNT9IEdWG8CKpkIB26vD2Zm9zNM=.png",
+  "sha256": "7e01e17e97cd51df28b47ceca8d4fd2047561bc08aa64201dbabc3d999bdccd3",
+  "size": 11723,
+  "app": "com.coinerella.peercoin",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.jkuester.unlauncher/en-US/icon_QMufXlxQz-elOWr5RfXIji16xFppzbBc1eaG30b3RFE=.png",
+  "sha256": "40cb9f5e5c50cfe7a5396af945f5c88e2d7ac45a69cdb05cd5e686df46f74451",
+  "size": 30697,
+  "app": "com.jkuester.unlauncher",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   76,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.deluge.trireme/en-US/icon_yzBQJwZmoIeX4IaTbfmJLrdiPiPZ9USCD70kZgCZvxE=.png",
+  "sha256": "cb3050270666a08797e086936df9892eb7623e23d9f544820fbd24660099bf11",
+  "size": 14270,
+  "app": "org.deluge.trireme",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.pdb82.flashlighttiramisu/en-US/icon_dR-4e3z325W_iBeqB4IbYcaOj7JH0DMWf-3bwVYX3do=.png",
+  "sha256": "751fb87b7cf7db95bf8817aa07821b61c68e8fb247d033167feddbc15617ddda",
+  "size": 11448,
+  "app": "com.pdb82.flashlighttiramisu",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.owntracks.android/en-US/icon_F6aZox7GzPIJW2kz8SJIFWk4c6-9qog5gD_JcN9NH3U=.png",
+  "sha256": "17a699a31ec6ccf2095b6933f1224815693873afbdaa8839803fc970df4d1f75",
+  "size": 39985,
+  "app": "org.owntracks.android",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/nodomain.freeyourgadget.internethelper/en-US/icon_BmbZ4o37-EU4Tue4Jbmd4AavIZRQU15-7jkzwAHqkLo=.png",
+  "sha256": "0666d9e28dfbf845384ee7b825b99de006af219450535e7eee3933c001ea90ba",
+  "size": 9330,
+  "app": "nodomain.freeyourgadget.internethelper",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.hassaneltantawy.qadaa/en-US/icon_EpFSuVTBMuvCPN0NkkbBku4DzWBwrsk22hcelaz7fF4=.png",
+  "sha256": "129152b954c132ebc23cdd0d9246c192ee03cd6070aec936da171e95acfb7c5e",
+  "size": 5331,
+  "app": "com.hassaneltantawy.qadaa",
+  "key": "alphaIcon",
+  "box": [
+   32,
+   32,
+   96,
+   96
+  ]
+ },
+ {
+  "name": "/icons/de.quaddyservices.dynamicnightlight.2110.png",
+  "sha256": "0c5fe453b7fe4a8033cac29c365c700cb1bee1247cc391df9643fc2f88edd301",
+  "size": 1141,
+  "app": "de.quaddyservices.dynamicnightlight",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.artifex.mupdf.viewer.app.270.png",
+  "sha256": "03b447c9dd10985dede88b7ba130fd0f51c5566081c27bea6401116f291aa59d",
+  "size": 1864,
+  "app": "com.artifex.mupdf.viewer.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.jaimegonzalezfabregas.shoppinglist/en-US/icon_Nvj4KYca9CM8Efk8ONNDiqWQtnMelzdmerLgjOsEEYA=.png",
+  "sha256": "36f8f829871af4233c11f93c38d3438aa590b6731e9737667ab2e08ceb041180",
+  "size": 29998,
+  "app": "com.jaimegonzalezfabregas.shoppinglist",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.vecturagames.android.app.passwordmaster/en-US/icon_ZbkmyQ-oIV5S_nP8bi649FfBKmMAKUlU3zgbs4gt_co=.png",
+  "sha256": "65b926c90fa8215e52fe73fc6e2eb8f457c12a6300294954df381bb3882dfdca",
+  "size": 4604,
+  "app": "com.vecturagames.android.app.passwordmaster",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.codeberg.pako.tubester/en-US/icon_Heg6NcSEM0mcSx1viUfQHSEddVnCmPKC-cLEBk4_bRI=.png",
+  "sha256": "1de83a35c48433499c4b1d6f8947d01d211d7559c298f282f9c2c4064e3f6d12",
+  "size": 10873,
+  "app": "org.codeberg.pako.tubester",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/io.github.tjg1.nori.15.png",
+  "sha256": "b4812505ab3d950e67686d81e635db45ba8cb76c966fcb4f458b6c3c86c25577",
+  "size": 1039,
+  "app": "io.github.tjg1.nori",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/fr.bellev.stdatmosphere.2.png",
+  "sha256": "cbcf46bff7aa345747d20a55da6994e1983120d2cbfa532b89882ccd3f0efa43",
+  "size": 3248,
+  "app": "fr.bellev.stdatmosphere",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.germainz.identiconizer/en-US/icon_31hnhjmeTGoKGkADFh4mISR4MQIyb-icCa8Z6f7WxM0=.png",
+  "sha256": "df586786399e4c6a0a1a4003161e262124783102326fe89c09af19e9fed6c4cd",
+  "size": 8479,
+  "app": "com.germainz.identiconizer",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.mozilla.fennec_fdroid/en-US/icon_RCxqbONQXgoTeWvoYAQjC0nmDVTlBoCXvzZ1Rx27gRM=.png",
+  "sha256": "442c6a6ce3505e0a13796be86004230b49e60d54e5068097bf3675471dbb8113",
+  "size": 41859,
+  "app": "org.mozilla.fennec_fdroid",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/pl.kuben.progressapp.8.png",
+  "sha256": "cce7ee918e77cfbe8e03ba6ff9d5c7643022d12c4880e65cdd9db79bde42980b",
+  "size": 3472,
+  "app": "pl.kuben.progressapp",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/io.github.doubi88.slideshowwallpaper/en-US/icon_XlOpZ7rLQut03WpRDY2l5ObjAOhmQ6iVd_yaOIPiDiE=.png",
+  "sha256": "5e53a967bacb42eb74dd6a510d8da5e4e6e300e86643a89577fc9a3883e20e21",
+  "size": 22374,
+  "app": "io.github.doubi88.slideshowwallpaper",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.galaxyrio.gracelauncher/en-US/icon_8AgAJeGAEZg5SVLmTcPuYsxWYUyOyn7ej5RzkRy7dbg=.png",
+  "sha256": "f0080025e1801198394952e64dc3ee62cc56614c8eca7ede8f9473911cbb75b8",
+  "size": 20379,
+  "app": "com.galaxyrio.gracelauncher",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/cloud.phylum.drive/en-US/icon_qZXPk-FS1I4n9ddmJP6P7c5Lwc7nqUlpuc_B-56xJk4=.png",
+  "sha256": "a995cf93e152d48e27f5d76624fe8fedce4bc1cee7a94969b9cfc1fb9eb1264e",
+  "size": 36121,
+  "app": "cloud.phylum.drive",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/de.kitshn.android/en-US/icon_sVclQDTZpXVQvvTGghGeqE2mmQyNHUzyFLDgBzlcJ_I=.png",
+  "sha256": "b157254034d9a57550bef4c682119ea84da6990c8d1d4cf214b0e007395c27f2",
+  "size": 12373,
+  "app": "de.kitshn.android",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.dowardev.onespend/en-US/icon_gmRX7u0OrxMB2LRWJkiC_ykxA95tvhyGXraYDHwfz5E=.png",
+  "sha256": "826457eeed0eaf1301d8b456264882ff293103de6dbe1c865eb6980c7c1fcf91",
+  "size": 21754,
+  "app": "com.dowardev.onespend",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.kitsumed.shizucallrecorder/en-US/icon_LsCkHRsBHBzl6DhsdqjKhvXL2VmJxkE-4vqL8R6UGoE=.png",
+  "sha256": "2ec0a41d1b011c1ce5e8386c76a8ca86f5cbd95989c6413ee2fa8bf11e941a81",
+  "size": 9958,
+  "app": "com.kitsumed.shizucallrecorder",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   38,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/dev.vulcanlauncher/en-US/icon_6t4yy6cVpuGNO0uHdF9Ok3mHZhT8xOCaVrMZLjQ4PeM=.png",
+  "sha256": "eade32cba715a6e18d3b4b87745f4e9379876614fcc4e09a56b3192e34383de3",
+  "size": 17994,
+  "app": "dev.vulcanlauncher",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/marto.rtl_tcp_andro.34.png",
+  "sha256": "9ecd1ee02aeb00b71b1e63c112b3eb94f456b807662d10125a245da956122131",
+  "size": 3351,
+  "app": "marto.rtl_tcp_andro",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/org.proninyaroslav.libretrack/en-US/icon_oCatWSzZPEG4f7GNf6q5KUxjxzonvi8ZUZjyNrktb2U=.png",
+  "sha256": "a026ad592cd93c41b87fb18d7faab9294c63c73a27be2f195198f236b92d6f65",
+  "size": 42241,
+  "app": "org.proninyaroslav.libretrack",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.example.forgottenumbrella.cardboardmuseum/en-US/icon_HIOhvpYVm6e6Wj5zAro2VjcRA2nlDdvEmUCWMurjOVo=.png",
+  "sha256": "1c83a1be96159ba7ba5a3e7302ba365637110369e50ddbc499409632eae3395a",
+  "size": 18003,
+  "app": "com.example.forgottenumbrella.cardboardmuseum",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   64,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.donnnno.arcticons/en-US/icon_JihEdjaYKIdDjLJ8bn2d_NecBrI7KmFuhrhCdF1gEgw=.png",
+  "sha256": "2628447636982887438cb27c6e7d9dfcd79c06b23b2a616e86b842745d60120c",
+  "size": 18739,
+  "app": "com.donnnno.arcticons",
+  "key": "alphaIcon",
+  "box": [
+   38,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.sunsetware.phocid/en-US/icon_Kc6MIYA3id_sPmib5qsQzDgFDkAJlJp9Y2isd2K6mLg=.png",
+  "sha256": "29ce8c21803789dfec3e689be6ab10cc38050e4009949a7d6368ac7762ba98b8",
+  "size": 28189,
+  "app": "org.sunsetware.phocid",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   51,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/org.quicksc0p3r.discordtimestamp/en-US/icon_HEyc8i2EQEt4bcoPyWCj07hTIVzMO_kPEZKm5tCvUxI=.png",
+  "sha256": "1c4c9cf22d84404b786dca0fc960a3d3b853215ccc3bf90f1192a6e6d0af5312",
+  "size": 15119,
+  "app": "org.quicksc0p3r.discordtimestamp",
+  "key": "alphaIcon",
+  "box": [
+   307,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.github.dfa.diaspora_android/en-US/icon_xKVxMGev_7BsTjwsrCChsnEIDMObMjML1cQvnYyriKA=.png",
+  "sha256": "c4a5713067afffb06c4e3c2cac20a1b271080cc39b32330bd5c42f9d8cab88a0",
+  "size": 19031,
+  "app": "com.github.dfa.diaspora_android",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/io.itch.pirate_solitaire/en-US/icon_tMXHygKlQd81wj4i1EmkdEZNk6TQT3xS_TeM6PgXUqM=.png",
+  "sha256": "b4c5c7ca02a541df35c23e22d449a474464d93a4d04f7c52fd378ce8f81752a3",
+  "size": 2404,
+  "app": "io.itch.pirate_solitaire",
+  "key": "alphaIcon",
+  "box": [
+   0,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.anysoftkeyboard.languagepack.piedmontese/en-US/icon_Ma_BPrXyI0uVWc53-75fD_5Em9nSYTkFCwCyRbbmFeU=.png",
+  "sha256": "31afc13eb5f2234b9559ce77fbbe5f0ffe449bd9d26139050b00b245b6e615e5",
+  "size": 17920,
+  "app": "com.anysoftkeyboard.languagepack.piedmontese",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.github.livingwithhippos.unchained/en-US/icon_acg5lfDFFxJFsqaL7jPVvz71qzoWSJ6kbJCMPNhZ650=.png",
+  "sha256": "69c83995f0c5171245b2a68bee33d5bf3ef5ab3a16489ea46c908c3cd859eb9d",
+  "size": 26024,
+  "app": "com.github.livingwithhippos.unchained",
+  "key": "alphaIcon",
+  "box": [
+   230,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.aisleron/en-US/icon_41AbDt7wQNV6vAWE8Alq1J_o1DKT98hYJFTeyL13DwM=.png",
+  "sha256": "e3501b0edef040d57abc0584f0096ad49fe8d43293f7c8582454dec8bd770f03",
+  "size": 13939,
+  "app": "com.aisleron",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.dumberkit.calculator/en-US/icon_dqAMMC07q-idMJm-ta8Mm42DKCz5JDtx7Fe5uzx5fJE=.png",
+  "sha256": "76a00c302d3babe89d3099beb5af0c9b8d83282cf9243b71ec57b9bb3c797c91",
+  "size": 14530,
+  "app": "com.dumberkit.calculator",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/com.roguetemple.hyperroid.13116.png",
+  "sha256": "100ee66b67bc4870a9cb6347dff1407a25622d05ade2ca00a3c46af57e12a965",
+  "size": 4719,
+  "app": "com.roguetemple.hyperroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.quaap.primary.33.png",
+  "sha256": "19a02797ae64dd4e42e0fba47ed37f25043956879a74f30c933253721a548015",
+  "size": 2233,
+  "app": "com.quaap.primary",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/godau.fynn.usagedirect/en-US/icon_Ssw-bOnYaaX7aiKeWWWbJpwUpN-gdJaf8gWieKARFEY=.png",
+  "sha256": "4acc3e6ce9d869a5fb6a229e59659b269c14a4dfa074969ff205a278a0111446",
+  "size": 21301,
+  "app": "godau.fynn.usagedirect",
+  "key": "alphaIcon",
+  "box": [
+   38,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.transdroid.lite.249.png",
+  "sha256": "ce8a659dfdfe88bf383b92d36791de3a46e6db41e3ce5eb1c292f622d1740a81",
+  "size": 4099,
+  "app": "org.transdroid.lite",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.atelieryl.wonderdroid.51.png",
+  "sha256": "8d699b296720f5f83e3b3b89a5fca4a193e811dc6e57b639a7254697f7ef28ae",
+  "size": 2261,
+  "app": "com.atelieryl.wonderdroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/com.symeonchen.wakeupscreen/en-US/icon_2ZQ8MjJ73Ryvp1NyJMBtH_NFj7YJkFVfkPOPZe8RO9k=.png",
+  "sha256": "d9943c32327bdd1cafa7537224c06d1ff3458fb60990555f90f38f65ef113bd9",
+  "size": 38468,
+  "app": "com.symeonchen.wakeupscreen",
+  "key": "alphaIcon",
+  "box": [
+   153,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.developerfromjokela.motioneyeclient/en-US/icon_iNA4STKni8Zsznb1K7vrB4itY3nxTvLClGg8kyQDH_U=.png",
+  "sha256": "88d0384932a78bc66cce76f52bbbeb0788ad6379f14ef2c294683c9324031ff5",
+  "size": 28424,
+  "app": "com.developerfromjokela.motioneyeclient",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   230,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.secuso.torchlight2/en-US/icon_Yoenz5hJYq0ov-xZFfTj9BkvfsXz8El1RSwd7IfzZGw=.png",
+  "sha256": "6287a7cf984962ad28bfec5915f4e3f4192f7ec5f3f04975452c1dec87f3646c",
+  "size": 16380,
+  "app": "com.secuso.torchlight2",
+  "key": "alphaIcon",
+  "box": [
+   52,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/dev.bikram.obtainx/en-US/icon_MaFRLDnIuLNLuKsUgWWKuNuxaf9ok-1ZAn37iUpUDzw=.png",
+  "sha256": "31a1512c39c8b8b34bb8ab1481658ab8dbb169ff6893ed59027dfb894a540f3c",
+  "size": 26537,
+  "app": "dev.bikram.obtainx",
+  "key": "alphaIcon",
+  "box": [
+   38,
+   25,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/com.menny.android.anysoftkeyboard/en-US/icon_b0e1nApQqv5tCfE6LcKIvFrAhuzbJ4kYkYsD2jho9J0=.png",
+  "sha256": "6f47b59c0a50aafe6d09f13a2dc288bc5ac086ecdb278918918b03da3868f49d",
+  "size": 17907,
+  "app": "com.menny.android.anysoftkeyboard",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.github.henryquan.animeone.120.png",
+  "sha256": "5371449d4a102565fcd8cd42f94133ea11135c00ed87022bf7cbb3a4c1504141",
+  "size": 1362,
+  "app": "org.github.henryquan.animeone",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/site.remlit.snowdrop.10.png",
+  "sha256": "c613eb65f653bad4ea4c18849b050486ed2a785358334f91c4f1f77843e4ceee",
+  "size": 2030,
+  "app": "site.remlit.snowdrop",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/au.id.micolous.farebot.3920.png",
+  "sha256": "9adbac433bbb4ab978d2d7f51ea4dd0b855bbb8f74d44193a908d567a99ee1bf",
+  "size": 4323,
+  "app": "au.id.micolous.farebot",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/eu.neilalexander.yggdrasil/en-US/icon_vc0gd3Hl16KqXoUT0GTVKWB-h8seRo8T3-oHbKje1Y8=.png",
+  "sha256": "bdcd207771e5d7a2aa5e8513d064d529607e87cb1e468f13dfea076ca8ded58f",
+  "size": 5567,
+  "app": "eu.neilalexander.yggdrasil",
+  "key": "alphaIcon",
+  "box": [
+   12,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/eu.schmidt.systems.opensyncedlists/en-US/icon_fWzULOv_rpaldA0bw2YrlKWiZVKVa7DjFCh306Ydyzk=.png",
+  "sha256": "7d6cd42cebffae96a5740d1bc3662b94a5a26552956bb0e3142877d3a61dcb39",
+  "size": 19926,
+  "app": "eu.schmidt.systems.opensyncedlists",
+  "key": "alphaIcon",
+  "box": [
+   153,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/fr.ryder.benoit.jmdictdroid/en-US/icon_1NPHZxKxMWOUdqhObCX9U7eCXPT-qQHbVmmxsfPj8C8=.png",
+  "sha256": "d4d3c76712b131639476a84e6c25fd53b7825cf4fea901db5669b1b1f3e3f02f",
+  "size": 6236,
+  "app": "fr.ryder.benoit.jmdictdroid",
+  "key": "alphaIcon",
+  "box": [
+   36,
+   0,
+   108,
+   108
+  ]
+ },
+ {
+  "name": "/ir.remote.edifier.rc10d1/en-US/icon_qHcZkKB-g1hhNi6avIFxFhac195o4qpvBj5fJ0k1upI=.png",
+  "sha256": "a8771990a07e835861362e9abc817116169cd7de68e2aa6f063e5f274935ba92",
+  "size": 13685,
+  "app": "ir.remote.edifier.rc10d1",
+  "key": "alphaIcon",
+  "box": [
+   12,
+   12,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/de.dennysubke.oniondrop.standalone/en-US/icon_VG6zaSv1c_88gIOEvYZdyaiKVzU-rtnAayOwfBHHGlQ=.png",
+  "sha256": "546eb3692bf573ff3c808384bd865dc9a88a57353eaed9c06b23b07c11c71a54",
+  "size": 41840,
+  "app": "de.dennysubke.oniondrop.standalone",
+  "key": "alphaIcon",
+  "box": [
+   384,
+   384,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/net.retiolus.osm2gmaps/en-US/icon_86TwH7u_9Vu443Z7hA2oSXfQ0YWU5u5XpdYZDr2pO44=.png",
+  "sha256": "f3a4f01fbbbff55bb8e3767b840da84977d0d18594e6ee57a5d6190ebda93b8e",
+  "size": 14319,
+  "app": "net.retiolus.osm2gmaps",
+  "key": "alphaIcon",
+  "box": [
+   392,
+   392,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/ac.robinson.mediaphone/en-US/icon_K9MU6WWBA7ETcyn5wrEloCOuXDcHytUciBSzwXwd9IA=.png",
+  "sha256": "2bd314e9658103b1137329f9c2b125a023ae5c3707cad51c8814b3c17c1df480",
+  "size": 17785,
+  "app": "ac.robinson.mediaphone",
+  "key": "alphaIcon",
+  "box": [
+   76,
+   307,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/io.gitlab.the_phoenix_project0.whisper_noise.53.png",
+  "sha256": "a02016dae978d9fd75a383b87c7f0c765a06be26f103e75c1f7fa9806762b08e",
+  "size": 4553,
+  "app": "io.gitlab.the_phoenix_project0.whisper_noise",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.quaap.phonefonefun.13.png",
+  "sha256": "a81cedbc4e38327274e1b4124fbbb5fb4c7f5f057565c7be3a59a720534b7634",
+  "size": 1328,
+  "app": "com.quaap.phonefonefun",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.numguesser.tonio_rpchp.numberguesser.14.png",
+  "sha256": "b394d75bd4346a34e23c4bf8c7e745db6cbb59d5f123783d1a7798f119bd4d54",
+  "size": 2007,
+  "app": "com.numguesser.tonio_rpchp.numberguesser",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.nbossard.packlist.19.png",
+  "sha256": "a823cb648d8cfcd7cf16a3e2e7f7dbedf44fdc395b1fd904df0b0f8640d83a4e",
+  "size": 1270,
+  "app": "com.nbossard.packlist",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/fr.witchdoctors.c4ffein.oosfirmwareextractor.6.png",
+  "sha256": "1c25f733506e1257ab764ef8e4877357693052d78af9f81490bacd0a19eca7de",
+  "size": 1101,
+  "app": "fr.witchdoctors.c4ffein.oosfirmwareextractor",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/org.anothermonitor.10.png",
+  "sha256": "7f5846cc6cb9517656a88479703d98e6a4c3368ac7c2108fd89b822cfd4711fe",
+  "size": 1987,
+  "app": "org.anothermonitor",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/net.xtlive.EDL.Dashboard/en-US/icon_oLLUczy6_gG7hydl8XZexG9zBnPjjMSVZrY0AQe4YEw=.png",
+  "sha256": "a0b2d4733cbafe01bb872765f1765ec46f730673e38cc49566b6340107b8604c",
+  "size": 10249,
+  "app": "net.xtlive.EDL.Dashboard",
+  "key": "alphaIcon",
+  "box": [
+   64,
+   0,
+   128,
+   128
+  ]
+ },
+ {
+  "name": "/icons/org.michaelevans.nightmodeenabler.1.png",
+  "sha256": "6016164efe36437fb54c4249b0e0aaf931e99f7b17b3a44a09f15e524143df2d",
+  "size": 1420,
+  "app": "org.michaelevans.nightmodeenabler",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.futurice.android.reservator.21.png",
+  "sha256": "6b9ed106462d655afbe518fdbe64016e587e89fcfef9d7c008d2895ba5d1329f",
+  "size": 1164,
+  "app": "com.futurice.android.reservator",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.kasette.app.12.png",
+  "sha256": "8d31d4e7397f4bf56bdd8009bded72bb98f35666b96ea7f8df2e4d5dbc7ce6a0",
+  "size": 1803,
+  "app": "com.kasette.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.tomatodev.timerdroid.1412312.png",
+  "sha256": "d9aaad703ee5a5b46ff3dce87d40f18027b1289d6717b1c12ee473bc48babdf6",
+  "size": 2190,
+  "app": "com.tomatodev.timerdroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/name.seguri.android.getforegroundactivity.3.png",
+  "sha256": "37f74447bc4bf2a98fef87ed3e0620ca1b90d22dcd730b34bfa88f7afd1b6fec",
+  "size": 1956,
+  "app": "name.seguri.android.getforegroundactivity",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.vedroid.events.1.png",
+  "sha256": "cc300b74bcaf69d49d0188fec85113637709e62a0b18fe3dfeafb743f3699bb6",
+  "size": 3038,
+  "app": "com.vedroid.events",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/de.blinkt.openvpn.225.png",
+  "sha256": "b734b43e40da17eeca7f5c90b9bbfc8311df891205db08cc420403040d5e2085",
+  "size": 1295,
+  "app": "de.blinkt.openvpn",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/friimaind.piholedroid.10005.png",
+  "sha256": "9d3b3eabf56e6429a6c350c90bae8b698556bb0a72f4988a52956c8094bb60bb",
+  "size": 1766,
+  "app": "friimaind.piholedroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.marceljurtz.lifecounter.15.png",
+  "sha256": "61db94928c25c8d7d2d1a2c6cd9a311fd1114b29fa3c55039201a1fb704cd65b",
+  "size": 1691,
+  "app": "com.marceljurtz.lifecounter",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.k2040.escaagnellis.41.png",
+  "sha256": "5608cbf3218e41712f9d34a2b5f517fa445b6a00252926d1d25afb4357d84735",
+  "size": 5065,
+  "app": "com.k2040.escaagnellis",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.jstephan.yarc.5.png",
+  "sha256": "16f10232797e95b93adac0224a2dc51939330f535d608f31ff7dc129c630ed7c",
+  "size": 1065,
+  "app": "com.jstephan.yarc",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.limbo.emu.main.60001.png",
+  "sha256": "cc99757faf8edbe2aab12d725ed12c4e7bdf41a94ae37c54332814850e80f458",
+  "size": 3080,
+  "app": "com.limbo.emu.main",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   39,
+   39
+  ]
+ },
+ {
+  "name": "/icons/info.aario.killcamera.1.png",
+  "sha256": "88a39b6e2b9df9d6747015c70d921a88d0a5e8c46e5879d38f362af455fe1caf",
+  "size": 4401,
+  "app": "info.aario.killcamera",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.jkcarino.ankieditor.9.png",
+  "sha256": "b1712f60e1360d90ea03b0e2aebe16a70223565b954af6648b598f3b25952ff8",
+  "size": 1487,
+  "app": "com.jkcarino.ankieditor",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/org.epstudios.epmobile.95.png",
+  "sha256": "e990d0cc32176e579bbc074b1069ab33c2b92b308ec38e34cea78b0c98a3f85f",
+  "size": 1080,
+  "app": "org.epstudios.epmobile",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.nekospeak.tts.26.png",
+  "sha256": "f4ddf7b8e69c161a3f5330eb003f8f246c02978cd9cb662a78c18b05fa85e446",
+  "size": 2325,
+  "app": "com.nekospeak.tts",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/protect.rentalcalc.6.png",
+  "sha256": "918225eec1577e23aab55c8a2349cd9847f8765aead4275be4dbab892c2cef7f",
+  "size": 887,
+  "app": "protect.rentalcalc",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/org.itishka.pointim.32.png",
+  "sha256": "a89e2c2c8087a832787412ee4de4bc19510d80e8d8226f9def5d13377c1cec3f",
+  "size": 1510,
+  "app": "org.itishka.pointim",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/de.attarsherz.auvae.1.png",
+  "sha256": "8e15c798c54c46f93397b185ad4ca2289fa2576edd54f013ed58eda4300cfa1e",
+  "size": 1360,
+  "app": "de.attarsherz.auvae",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.example.hochi.nextcompanion.9.png",
+  "sha256": "974dede7f2712c1f175ca9b876d31140e4bb073f486199886446ca741c56a98e",
+  "size": 926,
+  "app": "com.example.hochi.nextcompanion",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.maneeshacooray.gitling.70.png",
+  "sha256": "441ae08a90a5174ba33cb5d044cbbc8ff203a2e2614a299376b276b09c77ea11",
+  "size": 828,
+  "app": "com.maneeshacooray.gitling",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.freshollie.monkeyboard.keystoneradio.116.png",
+  "sha256": "6f1aa86eefa4037e20918454e799ab281314fa57087d4ed804b8f0d47993bb9c",
+  "size": 1287,
+  "app": "com.freshollie.monkeyboard.keystoneradio",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.tananaev.logcat.18.png",
+  "sha256": "a838ab5992b8594b2a824dc2c3b8abccbc13bd58b87c224b73493f67ee44802d",
+  "size": 680,
+  "app": "com.tananaev.logcat",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.gitlab.kreikenbaum.suntime.fdroid.9.png",
+  "sha256": "8c78c7de1aabd5f732bc62b17d13ec024e76ff8e4b28ec238033d4328ca297a3",
+  "size": 1311,
+  "app": "com.gitlab.kreikenbaum.suntime.fdroid",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.listen1.app.1.png",
+  "sha256": "a4a9c3103f834ddbc54b076f90dd920615d1ec25649efff46e50a3c0fc4c48b0",
+  "size": 648,
+  "app": "com.listen1.app",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.wrmndfzzy.atomize.1.png",
+  "sha256": "ba6bae27c3cd8cea8861e6e670113d0321698dfb6adf6df76891b0c334846236",
+  "size": 1597,
+  "app": "com.wrmndfzzy.atomize",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.hello.randomname.1.png",
+  "sha256": "970142f1ccde49a76e6def6e1bec2f2678c8f1da9124668f06fb846442d8e617",
+  "size": 640,
+  "app": "com.hello.randomname",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.github.yeriomin.smsscheduler.5.png",
+  "sha256": "8cb662584d462359d3322a437d4f2ef375993e76c73174e573b651826565474b",
+  "size": 589,
+  "app": "com.github.yeriomin.smsscheduler",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.ahad.macat.7.png",
+  "sha256": "e83eae5e4281da476850feb24ff55fb1eb479fa7be6fe0c3b8d9e4cf33ff0362",
+  "size": 918,
+  "app": "com.ahad.macat",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/com.gabm.screenrotationcontrol.13.png",
+  "sha256": "f787fb56123697ec19d9929955fb4ce4582d9813def08ca9a3364fbcd2ba55f0",
+  "size": 673,
+  "app": "com.gabm.screenrotationcontrol",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/org.microg.nlp.backend.apple.20043.png",
+  "sha256": "20346fa67d857860281ad992cc3a137885e1eca63a76eccf31f2f8332b1a1ea6",
+  "size": 1683,
+  "app": "org.microg.nlp.backend.apple",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ },
+ {
+  "name": "/icons/eu.dorfbrunnen.momkin.3.png",
+  "sha256": "c64354fd1ec70c32556e223eed6ca09efca017f8e55e910958071c257290be28",
+  "size": 824,
+  "app": "eu.dorfbrunnen.momkin",
+  "key": "smallIcon",
+  "box": [
+   2,
+   2,
+   44,
+   44
+  ]
+ }
+]

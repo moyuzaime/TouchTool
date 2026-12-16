@@ -1,0 +1,435 @@
+{
+  "samples": 80,
+  "rawSha256": "1d2261a753a39a170cae771de01f9b2095d592df7890ae14c82f0014f099db13",
+  "env": [
+    [
+      "start",
+      1797425370502,
+      "23113RKC6C",
+      37,
+      239,
+      0,
+      988,
+      106458,
+      9269008,
+      "261216_0516",
+      20261216,
+      "0",
+      "0"
+    ],
+    [
+      "end",
+      1797425372473,
+      "23113RKC6C",
+      37,
+      239,
+      0,
+      3603,
+      179643,
+      13755824,
+      "261216_0516",
+      20261216,
+      "0",
+      "0"
+    ]
+  ],
+  "colors": [],
+  "rejectedAt100": [
+    [
+      "repeat/com.ekinao.desktopmascot",
+      "3 3 23 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/com.serwylo.retrowars",
+      "3 3 23 23",
+      0.9999998211860657
+    ],
+    [
+      "repeat/de.com.quaap.primary",
+      "3 3 23 23",
+      0.9999960064888
+    ],
+    [
+      "repeat/de.mwvb.blockpuzzle",
+      "3 3 23 23",
+      0.9999995827674866
+    ],
+    [
+      "repeat/dev.develsinthedetails.eatpoopyoucat",
+      "3 3 23 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/eu.veldsoft.free.klondike",
+      "3 3 23 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/hr.kravarscan.enchantedfortress",
+      "3 3 23 23",
+      0.9999995231628418
+    ],
+    [
+      "repeat/io.github.choganhq.chogan",
+      "3 3 23 23",
+      0.9999998211860657
+    ],
+    [
+      "repeat/io.github.hathibelagal.eidetic",
+      "3 3 23 23",
+      0.9999998211860657
+    ],
+    [
+      "repeat/page.codeberg.terratactician_expandoria",
+      "3 3 23 23",
+      0.9999996423721313
+    ],
+    [
+      "repeat/org.sufficientlysecure.keychain",
+      "3 3 23 23",
+      0.9999991655349731
+    ],
+    [
+      "repeat/com.javimetallab.papercript",
+      "3 3 23 23",
+      0.9999997615814209
+    ],
+    [
+      "repeat/dev.imranr.obtainium.fdroid",
+      "3 3 23 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/com.jerameeldelosreyes.sushi",
+      "3 3 23 23",
+      0.9999998211860657
+    ],
+    [
+      "repeat/v4lpt.vpt.f012.ryp",
+      "3 3 23 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/gift.dhamma.noapp.droid",
+      "133 3 153 23",
+      0.9999998807907104
+    ],
+    [
+      "repeat/com.procrastilearn.app",
+      "3 3 23 23",
+      0.9999991059303284
+    ],
+    [
+      "repeat/app.clauncher",
+      "3 3 23 23",
+      0.9999999403953552
+    ],
+    [
+      "repeat/dev.maartje.hetsaldo",
+      "3 3 23 23",
+      0.9999997615814209
+    ],
+    [
+      "repeat/com.deedeedev.ytreader",
+      "3 3 23 23",
+      0.9999998807907104
+    ]
+  ],
+  "accuracy": [
+    {
+      "group": "all",
+      "mode": "balanced",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "all",
+      "mode": "edge",
+      "n": 80,
+      "tp": 23,
+      "fp": 0,
+      "fn": 137,
+      "exact": 22,
+      "different": 62,
+      "equalBoxes": 18,
+      "precision": 1.0,
+      "recall": 0.14375,
+      "f1": 0.25136612021857924
+    },
+    {
+      "group": "all",
+      "mode": "fast2",
+      "n": 80,
+      "tp": 43,
+      "fp": 0,
+      "fn": 117,
+      "exact": 43,
+      "different": 59,
+      "equalBoxes": 21,
+      "precision": 1.0,
+      "recall": 0.26875,
+      "f1": 0.4236453201970443
+    },
+    {
+      "group": "all",
+      "mode": "fast4",
+      "n": 80,
+      "tp": 43,
+      "fp": 0,
+      "fn": 117,
+      "exact": 43,
+      "different": 59,
+      "equalBoxes": 21,
+      "precision": 1.0,
+      "recall": 0.26875,
+      "f1": 0.4236453201970443
+    },
+    {
+      "group": "all",
+      "mode": "gray",
+      "n": 80,
+      "tp": 97,
+      "fp": 0,
+      "fn": 63,
+      "exact": 97,
+      "different": 37,
+      "equalBoxes": 43,
+      "precision": 1.0,
+      "recall": 0.60625,
+      "f1": 0.754863813229572
+    },
+    {
+      "group": "all",
+      "mode": "pyramid",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "all",
+      "mode": "reference",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "all",
+      "mode": "scales",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "all",
+      "mode": "speed",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "all",
+      "mode": "standard",
+      "n": 80,
+      "tp": 160,
+      "fp": 0,
+      "fn": 0,
+      "exact": 160,
+      "different": 42,
+      "equalBoxes": 38,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "group": "repeat",
+      "mode": "balanced",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "repeat",
+      "mode": "edge",
+      "n": 80,
+      "tp": 23,
+      "fp": 0,
+      "fn": 137,
+      "exact": 22,
+      "different": 62,
+      "equalBoxes": 18,
+      "precision": 1.0,
+      "recall": 0.14375,
+      "f1": 0.25136612021857924
+    },
+    {
+      "group": "repeat",
+      "mode": "fast2",
+      "n": 80,
+      "tp": 43,
+      "fp": 0,
+      "fn": 117,
+      "exact": 43,
+      "different": 59,
+      "equalBoxes": 21,
+      "precision": 1.0,
+      "recall": 0.26875,
+      "f1": 0.4236453201970443
+    },
+    {
+      "group": "repeat",
+      "mode": "fast4",
+      "n": 80,
+      "tp": 43,
+      "fp": 0,
+      "fn": 117,
+      "exact": 43,
+      "different": 59,
+      "equalBoxes": 21,
+      "precision": 1.0,
+      "recall": 0.26875,
+      "f1": 0.4236453201970443
+    },
+    {
+      "group": "repeat",
+      "mode": "gray",
+      "n": 80,
+      "tp": 97,
+      "fp": 0,
+      "fn": 63,
+      "exact": 97,
+      "different": 37,
+      "equalBoxes": 43,
+      "precision": 1.0,
+      "recall": 0.60625,
+      "f1": 0.754863813229572
+    },
+    {
+      "group": "repeat",
+      "mode": "pyramid",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "repeat",
+      "mode": "reference",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "repeat",
+      "mode": "scales",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "repeat",
+      "mode": "speed",
+      "n": 80,
+      "tp": 98,
+      "fp": 0,
+      "fn": 62,
+      "exact": 98,
+      "different": 0,
+      "equalBoxes": 80,
+      "precision": 1.0,
+      "recall": 0.6125,
+      "f1": 0.7596899224806202
+    },
+    {
+      "group": "repeat",
+      "mode": "standard",
+      "n": 80,
+      "tp": 160,
+      "fp": 0,
+      "fn": 0,
+      "exact": 160,
+      "different": 42,
+      "equalBoxes": 38,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  ],
+  "timing": [],
+  "manifestSha256": "5a572e55f88436df2fa26d1ab31b898713e76dfc36df8060e8c0eeece7e397c0",
+  "digest": {
+    "balanced": "de8f68b2c6074e1e6ac07dcc832175bab292597c0a6494768811c35cfe4edef3",
+    "edge": "cbc25a4d99fbbb2ceb3cd5bdb94a6bc8bf3474829c6cc328b72394fc93766dcc",
+    "fast2": "4f7b052513798b08a9457c840419b37974476a792a9fe3286afa13c65e3c4df3",
+    "fast4": "4f7b052513798b08a9457c840419b37974476a792a9fe3286afa13c65e3c4df3",
+    "gray": "ee2dabd089451fe6aefa8636597fe3e6470bc46ee5378a2e113d634093fe0434",
+    "pyramid": "de8f68b2c6074e1e6ac07dcc832175bab292597c0a6494768811c35cfe4edef3",
+    "reference": "de8f68b2c6074e1e6ac07dcc832175bab292597c0a6494768811c35cfe4edef3",
+    "scales": "de8f68b2c6074e1e6ac07dcc832175bab292597c0a6494768811c35cfe4edef3",
+    "speed": "de8f68b2c6074e1e6ac07dcc832175bab292597c0a6494768811c35cfe4edef3",
+    "standard": "2b7c4c51426e09626e92962bc4eb1fc39c7b708cc245b8121214c00a8f636709"
+  }
+}

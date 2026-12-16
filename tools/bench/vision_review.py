@@ -1,6 +1,8 @@
 """P13 复核差例与真机记录；生成统计不自动批准发布。"""
 import hashlib
 import json
+import statistics
+from collections import Counter
 
 from PIL import Image
 
@@ -90,15 +92,59 @@ def audit_endurance():
         fresh = summarize(path.with_suffix(".jsonl").read_bytes(), scene, False)
         if any(fresh[k] != record[k] for k in fresh):
             raise ValueError("长测结果与原始记录不同 " + scene)
+        if not record.get("exitInfoAvailable") or any(x["reason"] in (4, 5, 6) for x in record["newExits"]):
+            raise ValueError("退出信息缺失或发生异常 " + scene)
+        clocks = [row[1] for row in record["clusterKHz"]]
+        if not clocks or not clocks[0] or len({len(x) for x in clocks}) != 1:
+            raise ValueError("频率采集缺失或簇数不一致 " + scene)
+        # 每小时独立计算，避免首尾五分钟恰好处在不同垃圾回收周期。
+        hourly = []
+        for start in range(0, DURATIONS[scene], 3600):
+            rows = [row for row in fresh["checkpoints"][1:] if start*1000 < row[2] <= (start+3600)*1000]
+            hourly.append(dict(minutes=len(rows), pssMedianMiB=statistics.median(x[7] for x in rows)/1024,
+                               javaMinMiB=min(x[8] for x in rows)/1048576,
+                               nativeMinMiB=min(x[9] for x in rows)/1048576))
         results[scene] = dict(complete=True, seconds=fresh["seconds"], frames=fresh["frames"],
+                              hourly=hourly, polls=len(clocks), missingPolls=record["missingPolls"],
+                              clusterMedianKHz=list(map(statistics.median, zip(*clocks))),
                               build=record["build"], endVsStart=fresh["endMedianMs"]/fresh["startMedianMs"])
     return results
 
 
+def audit_matrix():
+    """复核完整矩阵的原始摘要，按实际目标数量和分辨率统计修正，保留阈值差异。"""
+    summary = read_json(DIR / "matrixAll-summary.json")
+    raw = (DIR / "matrixAll.jsonl").read_bytes()
+    if (hashlib.sha256(raw).hexdigest() != summary["rawSha256"] or summary["samples"] != 19200
+            or summary["errors"] or summary["digest"]["cold"] != summary["digest"]["warm"]):
+        raise ValueError("矩阵不完整、冷/热输出不同或摘要不符")
+    groups = {}
+    for line in raw.splitlines():
+        row = json.loads(line)
+        if row[0] == "env":
+            continue
+        _, res, _, _, threshold, _, _ = row[1].split("/")
+        group = groups.setdefault(res, Counter())
+        if row[0] == "truth":
+            group["samples"] += 1
+            group["targets"] += len(row[2])
+            group[("empty", "single", "double")[len(row[2])]] += 1
+        elif row[2] == "reference":
+            reference_id, reference = row[1], row[3]
+        elif row[2] == "cold" and row[1] != reference_id:
+            raise ValueError("矩阵参考记录错位 " + row[1])
+        elif row[2] == "cold" and row[3] != reference:
+            if threshold != "100" or len(row[3]) <= len(reference):
+                raise ValueError("新增非满分补回差异 " + row[1])
+            group["changed"] += 1
+            group["restored"] += len(row[3])-len(reference)
+    return groups
+
+
 if __name__ == "__main__":
     summary = dict(positionErrors=inspect_positions(), comparison=compare_performance(),
-                   added={s: additional_errors(s) for s in ("generated", "corpus", "holdout")},
-                   endurance=audit_endurance())
+                   added={s: additional_errors(s) for s in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100")},
+                   endurance=audit_endurance(), matrix=audit_matrix())
     (DIR / "review.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print("原始定位偏差", len(summary["positionErrors"]))
     print("长测未完成", [name for name, info in summary["endurance"].items() if not info["complete"]])

@@ -381,7 +381,7 @@
 [<img src="ui/images/vision-smart.png" alt="智能识别的两个偏好选项" width="340">](ui/images/vision-smart.png)
 
 1. 选「智能识别」，打开「识别参数」，输入相似度阈值。
-2. 默认「精度优先」在原图搜索。「均衡」先筛候选再复核，可能偏移或漏检。以前保存的「速度优先」按精度优先处理。
+2. 默认「精度优先」在原图搜索。「均衡」通常先筛候选再复核，可能偏移或漏检。TouchVision 在原尺寸彩色无掩码的多目标查找中，阈值为 100 时按精度优先处理。以前保存的「速度优先」按精度优先处理。
 3. 「应用并识别」只改变这次预览。要让任务使用同一档位，完全展开卡片并设置「识别偏好」。
 
 [<img src="ui/images/vision-settings.png" alt="找图测试的高级组合参数" width="396">](ui/images/vision-settings.png)

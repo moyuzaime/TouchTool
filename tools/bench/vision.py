@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("matrixAll", "perfect", "matrix", "holdout", "smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
+SUITES = ("perfectBalanced", "repeat100", "patterns", "icons", "matrixAll", "perfect", "matrix", "holdout", "smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
 
 
 def execute(adb, suite):
@@ -25,8 +25,14 @@ def execute(adb, suite):
     def call(*args):
         return subprocess.check_output([*adb, *args])
 
-    if suite in ("corpus", "featureReal", "holdout"):
-        if suite == "holdout":
+    if suite in ("corpus", "featureReal", "holdout", "icons", "patterns", "repeat100"):
+        if suite in ("patterns", "repeat100"):
+            from vision_holdout import build_patterns
+            build_patterns(suite == "repeat100")
+        elif suite == "icons":
+            from vision_holdout import build_icons
+            build_icons()
+        elif suite == "holdout":
             from vision_holdout import build_holdout
             build_holdout()
         else:
@@ -41,7 +47,8 @@ def execute(adb, suite):
                 raise ValueError("设备端测试集摘要不一致")
         finally:
             call("shell", "rm", tmp)
-    command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", suite]
+    device_suite = "corpus" if suite in ("icons", "patterns") else suite
+    command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", device_suite]
     if suite in ("virtual", "batch", "pipeline"):
         command.extend(["-e", "displayShizuku", "true"])
     command.append(APP + ".test/androidx.test.runner.AndroidJUnitRunner")
@@ -178,6 +185,8 @@ def report(suite):
         elif kind == "truth":
             if name in truth:
                 raise ValueError("重复样本 " + name)
+            if suite == "repeat100" and data[1:] != [100, 100]:
+                raise ValueError("满分阈值或数量上限不符")
             truth[name] = [rect(b) for b in data[0]]
         elif kind in ("prediction", "result"):
             if kind == "result":
@@ -191,9 +200,9 @@ def report(suite):
             signatures.setdefault(name, {})[mode] = hits
     if not env or env[0][0] != "start" or env[-1][0] != "end":
         raise ValueError("测试未完成 " + suite)
-    if suite == "perfect" and set(times) != {
+    if suite in ("perfect", "perfectBalanced") and set(times) != {
             ("multiple-" + score + "-" + outcome, m) for score in ("99", "100")
-            for outcome in ("hit", "miss") for m in ("reference", "standard")}:
+            for outcome in ("hit", "miss") for m in ("reference", "balanced" if suite == "perfectBalanced" else "standard")}:
         raise ValueError("多目标满分对照缺失")
     matrix_errors = []
     if suite in ("matrix", "matrixAll"):
@@ -313,8 +322,17 @@ def report(suite):
         raise ValueError("缺少截图或颜色对照")
     if suite == "generated" and len(truth) != 10000:
         raise ValueError("合成样本缺失")
-    if suite in ("corpus", "holdout"):
-        manifest = (DIR / ("holdout-manifest.json" if suite == "holdout" else "manifest.json")).read_bytes()
+    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100"):
+        manifest = (DIR / ("manifest.json" if suite == "corpus" else suite + "-manifest.json")).read_bytes()
+        if suite == "repeat100" and hashlib.sha256(manifest).hexdigest() != (
+                "5a572e55f88436df2fa26d1ab31b898713e76dfc36df8060e8c0eeece7e397c0"):
+            raise ValueError("重复目标满分清单有变化")
+        if suite == "patterns" and hashlib.sha256(manifest).hexdigest() != (
+                "cd61f575f1445a446b51908e7f7cb03171573a908a23ca0b7f32a41ea0f43220"):
+            raise ValueError("真实干扰图案清单有变化")
+        if suite == "icons" and hashlib.sha256(manifest).hexdigest() != (
+                "4f9d08d47ee166f18877f7fd4ff2fe2ec41945f5f48e128877a1392ceaae7e3a"):
+            raise ValueError("补充图标清单有变化")
         if suite == "holdout" and hashlib.sha256(manifest).hexdigest() != (
                 "90b054d4b27de53be7a18f4f88eebe97a82162a612b0b65c2ce1f8c71ad13077"):
             raise ValueError("独立保留集已变化，禁止直接对照")
@@ -322,11 +340,17 @@ def report(suite):
             raise ValueError("素材与清单不符")
     for name, expected in truth.items():
         ref = signatures[name]["reference"]
-        if suite in ("generated", "corpus", "holdout"):
+        if suite in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100"):
             required = {"reference", "standard", "balanced", "speed", "fast2", "fast4",
                         "gray", "edge", "pyramid", "scales"}
             if not required.issubset(signatures[name]):
                 raise ValueError("缺少识别方式 " + name)
+        if suite == "repeat100":
+            # 两个逐像素相同的目标按行、列依次返回，原始命中必须保留。
+            want = [[" ".join(map(str, box)), 1.0, 1.0] for box in sorted(expected, key=lambda b: (b[1], b[0]))]
+            if (len(want) != 2 or signatures[name]["standard"] != want or signatures[name]["balanced"] != want
+                    or [h for h in want if h in ref] != ref):
+                raise ValueError("满分重复图案结果不符 " + name)
         for mode, hits in signatures[name].items():
             tp, fp, fn, exact = compare(expected, hits)
             diff = hits != ref
@@ -424,7 +448,7 @@ def report(suite):
         summary.update(pruning=pruning, verified=verified)
     if cache:
         summary["cache"] = cache
-    if suite in ("corpus", "holdout"):
+    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100"):
         summary["manifestSha256"] = hashlib.sha256(manifest).hexdigest()
     for mode in sorted({m for _, m in seen}):
         payload = [(name, truth[name], signatures[name][mode]) for name in sorted(signatures) if mode in signatures[name]]
@@ -446,7 +470,7 @@ def report(suite):
     (DIR / f"{suite}-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (DIR / f"{suite}-cases.json").write_text(json.dumps(failures), encoding="utf-8")
     print(suite, "samples", len(truth), "timings", len(timing), "diffs", len(failures))
-    if suite in ("generated", "corpus", "holdout") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
+    if suite in ("generated", "corpus", "holdout", "icons", "patterns") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
         raise ValueError("标准入口与原图参考不一致，详见差例")
     if matrix_errors:
         raise ValueError(f"矩阵中有 {len(matrix_errors)} 项异常，首项 {matrix_errors[0]}")

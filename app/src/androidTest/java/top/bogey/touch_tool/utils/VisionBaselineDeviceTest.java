@@ -1061,11 +1061,13 @@ public class VisionBaselineDeviceTest {
                     }
                 }
                 if (mode == Mode.standard && sample.threshold == 100 && !matches.isEmpty()) {
-                    Bitmap patch = crop(sample.screen, matches.get(0).area);
-                    try {
-                        assertTrue(sample.id, sample.target.sameAs(patch));
-                    } finally {
-                        patch.recycle();
+                    for (var match : matches) {
+                        Bitmap patch = crop(sample.screen, match.area);
+                        try {
+                            assertTrue(sample.id, sample.target.sameAs(patch));
+                        } finally {
+                            patch.recycle();
+                        }
                     }
                 }
                 write("prediction", sample.id, mode, hits(matches), ns);
@@ -1121,6 +1123,7 @@ public class VisionBaselineDeviceTest {
 
     // 外部真机素材只放在调试包缓存。每个来源只解码一次，按清单取搜索区域和模板。
     private void corpus() throws Exception {
+        int threshold = "repeat100".equals(args.getString("visionSuite")) ? 100 : 90;
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(new File(app.getCacheDir(), "vision-input.zip"));
              var reader = new java.io.InputStreamReader(zip.getInputStream(zip.getEntry("manifest.json")),
                      java.nio.charset.StandardCharsets.UTF_8)) {
@@ -1138,7 +1141,7 @@ public class VisionBaselineDeviceTest {
                             rect.offset(-roi.left, -roi.top);
                             truth.add(rect);
                         }
-                        var sample = new Sample(label.id, screen, target, truth, 90, hasMask(target), truth.size() > 1 ? 100 : 1);
+                        var sample = new Sample(label.id, screen, target, truth, threshold, hasMask(target), truth.size() > 1 ? 100 : 1);
                         if ("featureReal".equals(args.getString("visionSuite"))) {
                             try (sample) { featureSample(sample, false); }
                         } else compare(sample);
@@ -1452,6 +1455,7 @@ public class VisionBaselineDeviceTest {
 
     // 阈值 100 涵盖两个像素完全相同的目标和一个改过角落像素的干扰项。
     private void perfect() throws Exception {
+        boolean balanced = "perfectBalanced".equals(args.getString("visionSuite"));
         for (int threshold : new int[]{99,100}) {
             for (boolean empty : new boolean[]{false,true}) {
                 String name = "multiple-" + threshold + (empty ? "-miss" : "-hit");
@@ -1464,7 +1468,8 @@ public class VisionBaselineDeviceTest {
                     }
                     canvas.drawBitmap(s.target,120,80,null);
                     s.screen.setPixel(167,127,Color.BLACK);
-                    var options = VisionEngine.Options.reference(threshold,100,null);
+                    var options = balanced ? Mode.balanced.options(threshold,100)
+                            : VisionEngine.Options.reference(threshold,100,null);
                     var ref = options.withEngine(null,true);
                     String[] first = new String[2];
                     for (int round=0;round<3;round++) {
@@ -1472,7 +1477,7 @@ public class VisionBaselineDeviceTest {
                         for (int index=-20;index<100;index++) {
                             for (int j=0;j<2;j++) {
                                 int k = (index+round+j)&1;
-                                String mode = k==0 ? "reference" : "standard";
+                                String mode = k==0 ? "reference" : (balanced ? "balanced" : "standard");
                                 long begin = System.nanoTime();
                                 var result = VisionEngine.search(s.screen,s.target,k==0 ? ref : options,null);
                                 long ns = System.nanoTime()-begin;
@@ -1597,7 +1602,7 @@ public class VisionBaselineDeviceTest {
             output = writer;
             environment("start");
             switch (suite) {
-                case "perfect" -> perfect();
+                case "perfect", "perfectBalanced" -> perfect();
                 case "matrix", "matrixAll" -> matrix(suite.equals("matrixAll"));
                 case "smoke", "bench" -> performance(false);
                 case "full" -> performance(true);
@@ -1620,7 +1625,7 @@ public class VisionBaselineDeviceTest {
                 case "integral" -> integral();
                 case "generated", "featureGen" -> generated();
                 case "virtual", "main" -> capture(suite.equals("virtual"));
-                case "corpus", "holdout", "featureReal" -> corpus();
+                case "corpus", "holdout", "featureReal", "repeat100" -> corpus();
                 default -> fail("未知测试组 " + suite);
             }
             environment("end");
