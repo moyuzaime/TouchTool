@@ -12,7 +12,7 @@ public final class RustVm {
     private RustVm() {}
 
     public static RustHandle start(RustHandle plan, int actionIndex) {
-        RustCore.require(RustCapabilities.VM);
+        RustCore.require(RustCapabilities.VM | RustCapabilities.TICKET);
         return new RustHandle(RustCore.call(0, () -> RustBridge.start(plan.key(), actionIndex)));
     }
 
@@ -33,8 +33,9 @@ public final class RustVm {
         return result;
     }
 
-    public static void resume(RustHandle run, int nextAction) {
-        RustCore.call(0, () -> RustBridge.resume(run.key(), nextAction));
+    // 请求编号等于出让时的累计业务步。即便连续两次等待出口相同，也不能复用旧回调。
+    public static void resume(RustHandle run, long requestStep, int nextAction) {
+        RustCore.call(0, () -> RustBridge.resumeChecked(run.key(), requestStep, nextAction));
     }
 
     public static void signal(RustHandle run, int signal) {

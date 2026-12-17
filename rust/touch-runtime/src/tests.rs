@@ -70,22 +70,38 @@ fn wait_dispatch_and_cancellation() {
             (Status::Wait, 1, 1, 10)
         );
         assert_eq!(run.advance(1), Err(Error::Busy));
-        assert_eq!(run.resume(1), Err(Error::Invalid));
+        assert_eq!(run.resume(event.steps, 1), Err(Error::Invalid));
         run.signal(Signal::Pause).unwrap();
         assert_eq!(run.advance(10).unwrap().status, Status::Paused);
         if cancel {
             run.signal(Signal::Stop).unwrap();
-            assert_eq!(run.resume(2), Err(Error::Stale));
+            assert_eq!(run.resume(event.steps, 2), Err(Error::Stale));
             assert_eq!(run.signal(Signal::Continue), Err(Error::Stale));
             assert_eq!(run.advance(10).unwrap().status, Status::Stopped);
         } else {
             run.signal(Signal::Continue).unwrap();
-            run.resume(2).unwrap();
-            assert_eq!(run.resume(2), Err(Error::Stale));
+            run.resume(event.steps, 2).unwrap();
+            assert_eq!(run.resume(event.steps, 2), Err(Error::Stale));
             let end = run.advance(2).unwrap();
             assert_eq!((end.status, end.steps), (Status::End, 2));
         }
     }
+}
+
+#[test]
+fn late_callback_cannot_resume_same_target() {
+    let mut s = Snapshot::chain(1);
+    s.pins[6].links = s.pins[4].links.clone();
+    let ty = s.values.ty(s.pins[7].value).unwrap();
+    s.pins[7].value = s.values.push(ty, Value::Range(5, 5));
+    let run = instance(&s);
+    let first = run.advance(8).unwrap();
+    run.resume(first.steps, 1).unwrap();
+    let second = run.advance(8).unwrap();
+    assert_eq!(first.action, second.action);
+    assert_eq!(run.resume(first.steps, 1), Err(Error::Stale));
+    run.resume(second.steps, 1).unwrap();
+    assert_eq!(run.advance(8).unwrap().steps, 3);
 }
 
 #[test]

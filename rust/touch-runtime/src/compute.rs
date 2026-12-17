@@ -96,3 +96,62 @@ impl Frame {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn evaluate(op: Operation, values: &[f64]) -> f64 {
+        let frame = Frame {
+            current: 0,
+            variables: Box::new([]),
+            trace: vec![],
+        };
+        let inputs = values
+            .iter()
+            .map(|v| Operand::Constant(Slot::Double(v.to_bits())))
+            .collect();
+        let Slot::Double(bits) = frame.eval(&Formula { op, inputs }) else {
+            panic!("公式结果必须为 double")
+        };
+        f64::from_bits(bits)
+    }
+
+    #[test]
+    fn division_modulo_signed_zero_and_special_values() {
+        for op in [Operation::Mod, Operation::Div] {
+            for zero in [0.0, -0.0] {
+                assert_eq!(evaluate(op, &[-5.0, zero]).to_bits(), 0);
+                assert_eq!(evaluate(op, &[f64::NAN, zero]).to_bits(), 0);
+            }
+            assert!(evaluate(op, &[f64::NAN, 2.0]).is_nan());
+        }
+        assert_eq!(evaluate(Operation::Mod, &[-5.0, 3.0]), -2.0);
+        assert_eq!(
+            evaluate(Operation::Mod, &[-6.0, 3.0]).to_bits(),
+            (-0.0f64).to_bits()
+        );
+        assert_eq!(
+            evaluate(Operation::Div, &[f64::INFINITY, -1.0]),
+            f64::NEG_INFINITY
+        );
+        assert_eq!(
+            evaluate(Operation::Sub, &[-0.0, 0.0]).to_bits(),
+            (-0.0f64).to_bits()
+        );
+        assert!(evaluate(Operation::Mul, &[0.0, f64::INFINITY]).is_nan());
+    }
+
+    #[test]
+    fn dynamic_order_changes_rounding() {
+        assert_eq!(evaluate(Operation::Add, &[1e30, 1.0, -1e30]), 0.0);
+        assert_eq!(evaluate(Operation::Add, &[1e30, -1e30, 1.0]), 1.0);
+        for n in [10, 50, 100, 1024] {
+            let values: Vec<f64> = (1..=n).map(f64::from).collect();
+            assert_eq!(
+                evaluate(Operation::Add, &values),
+                f64::from(n * (n + 1)) / 2.0
+            );
+        }
+    }
+}

@@ -15,7 +15,7 @@ final class RustBridge {
     static native long retainedBytes(long plan);
     static native long start(long plan, int action);
     static native long advance(long run, int budget, long[] event);
-    static native long resume(long run, int nextAction);
+    static native long resumeChecked(long run, long requestStep, int nextAction);
     static native long signal(long run, int command);
     static native long frames(long[] table, int entry);
     static native long fork(long parent, long ticket, int branch);

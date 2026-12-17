@@ -112,9 +112,9 @@ impl ExecutionContext {
     }
 
     /// 等待期间不重复派发。只有等待状态和合法出口同时成立才消费回调。
-    pub fn resume(&self, next: i32) -> Result<(), Error> {
+    pub fn resume(&self, ticket: u32, next: i32) -> Result<(), Error> {
         let mut state = self.state.try_lock().map_err(|_| Error::Busy)?;
-        if self.signal.load(Ordering::Acquire) == Signal::Stop as u8 {
+        if state.steps != ticket || self.signal.load(Ordering::Acquire) == Signal::Stop as u8 {
             return Err(Error::Stale);
         }
         let Phase::Waiting(expected, alternate) = state.phase else {

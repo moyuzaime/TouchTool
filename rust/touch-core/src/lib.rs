@@ -11,7 +11,7 @@ use touch_runtime::{ExecutionContext, Signal};
 #[cfg(feature = "bench")]
 mod allocations;
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
-const FEATURES: i64 = 0b111111111 | if cfg!(feature = "bench") { 512 } else { 0 };
+const FEATURES: i64 = 0b111111111 | 1024 | if cfg!(feature = "bench") { 512 } else { 0 };
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -196,9 +196,10 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_advance, env, k
     call.write_longs(out,&[event.status as i64,event.action as i64,event.value,event.steps as i64,event.ops as i64])?;
     Ok(0)
 });
-export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_resume, _env, key:jlong, next:jint => {
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_resumeChecked, _env, key:jlong, step:jlong, next:jint => {
     let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
-    run.resume(next).map_err(vm_error)?;
+    let ticket=u32::try_from(step).map_err(|_| Error::Stale)?;
+    run.resume(ticket,next).map_err(vm_error)?;
     Ok(0)
 });
 export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_signal, _env, key:jlong, command:jint => {
