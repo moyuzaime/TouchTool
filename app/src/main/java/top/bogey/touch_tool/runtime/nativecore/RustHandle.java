@@ -20,12 +20,12 @@ public final class RustHandle implements AutoCloseable {
     // 读取初始化种子，供版本和代次自检。
     public long seed() {
         long id = key();
-        return RustCore.call(0, () -> RustBridge.read(id));
+        return RustCore.call("touch-bridge/read", 0, () -> RustBridge.read(id));
     }
 
     @Override public void close() {
         long id = key.getAndSet(0);
         if (id == 0) throw new RustError(RustError.STALE, "重复关闭");
-        RustCore.call(0, () -> RustBridge.close(id));
+        RustCore.call("touch-bridge/close", 0, () -> RustBridge.close(id));
     }
 }

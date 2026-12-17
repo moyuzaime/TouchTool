@@ -10,7 +10,7 @@ public final class RustCompiler {
         byte[] frame = RustBuffer.encode(payload);
         long[] diagnostic = {-1, -1, 0};
         try {
-            long id = RustCore.call(frame.length + 24L, () -> RustBridge.compile(frame, diagnostic));
+            long id = RustCore.call("touch-compiler/compile", frame.length + 24L, () -> RustBridge.compile(frame, diagnostic));
             return new RustHandle(id);
         } catch (RustError error) {
             if (diagnostic[2] == 0) throw error;
@@ -21,6 +21,6 @@ public final class RustCompiler {
 
     // 计划自身和持有的数据，用于 Java 侧缓存淘汰。
     public static long retainedBytes(RustHandle plan) {
-        return RustCore.call(0, () -> RustBridge.retainedBytes(plan.key()));
+        return RustCore.call("touch-compiler/retainedBytes", 0, () -> RustBridge.retainedBytes(plan.key()));
     }
 }
