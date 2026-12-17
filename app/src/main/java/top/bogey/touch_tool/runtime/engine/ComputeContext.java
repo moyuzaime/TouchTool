@@ -1,5 +1,7 @@
 package top.bogey.touch_tool.runtime.engine;
 
+import java.util.ArrayList;
+
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
 import top.bogey.touch_tool.bean.action.number.NumberAction;
@@ -27,6 +29,13 @@ final class ComputeContext {
     private final Task task;
     private final ForLoopAction loop;
     private final NotificationText text = new NotificationText();
+    private final PinInteger current;
+    private Write[] writes;
+
+    // 只缓存当前工作副本的引用，值始终从本步轨迹或变量读取。多连接保留逐次解析及诊断。
+    private record Read(Pin input, Pin output, Action source, Variable variable) {}
+    private record Write(int slot, SetVariableAction action, Variable variable, boolean integer,
+                         Pin input, Pin output, Action source, Read[] reads) {}
 
     long steps;
     long ops;
@@ -36,6 +45,7 @@ final class ComputeContext {
         this.run = run;
         this.task = task;
         this.loop = loop;
+        this.current = loop.getPins().get(6).getValue(PinInteger.class);
     }
 
     // 变量动作业务依赖 varId，协议通过针脚 UID 引用变量，编译前必须核实二者一致。
@@ -68,13 +78,16 @@ final class ComputeContext {
                 (event.status() != RustVm.END && event.status() != RustVm.YIELD && event.status() != RustVm.STOPPED))
             throw new IllegalStateException("计算轨迹无效");
         ops = event.ops();
+        if (writes == null) writes = new Write[task.getActions().size()];
         for (int i = 0; i < trace.length; i += 4) {
             if (host.interrupted()) return;
-            Action action = task.getActions().get(Math.toIntExact(trace[i]));
-            host.current = (int) trace[i];
+            int pc = Math.toIntExact(trace[i]);
+            host.current = pc;
+            Write write = writes[pc];
+            Action action = write == null ? task.getActions().get(pc) : write.action;
             if (action != loop) {
-                PinInteger current = loop.getPins().get(6).getValue(PinInteger.class);
-                current.setValue(Math.toIntExact(trace[i + 3]));
+                int next = Math.toIntExact(trace[i + 3]);
+                if (current.intValue() != next) current.setValue(next);
             }
             run.addExecuteProgress(action);
             steps++;
@@ -82,52 +95,68 @@ final class ComputeContext {
                 loop.resetReturnValue(run, loop.getInPin());
                 continue;
             }
-            SetVariableAction set = (SetVariableAction) action;
-            Variable variable = task.getVariables().get(Math.toIntExact(trace[i + 1]));
-            if (!set.getVarId().equals(variable.getId())) throw new IllegalStateException("变量槽位无效");
-            PinObject value = variable.getValue() instanceof PinInteger
+            int slot = Math.toIntExact(trace[i + 1]);
+            if (write == null) write = bind(pc, slot, (SetVariableAction) action);
+            if (slot != write.slot) throw new IllegalStateException("变量槽位变化");
+            PinObject value = write.integer
                     ? new PinInteger(Math.toIntExact(trace[i + 2]))
                     : new PinDouble(Double.longBitsToDouble(trace[i + 2]));
-            Pin input = set.getPins().get(2);
-            if (input.isLinked()) {
-                Pin output = run.resolveLink(input);
-                if (output != null) {
-                    Action source = task.getAction(output.getOwnerId());
-                    if (source instanceof NumberAction number) reflectInputs(number);
-                    // Java 先发布计算结果和计算进度，再复制给读取方。数值溢出时仅输出保留无穷值。
-                    if (source != loop) output.setValue(value);
-                    run.addCalculateProgress(source);
-                    if (source != loop) {
-                        try {
-                            value = (PinObject) value.copy();
-                        } catch (IllegalArgumentException failure) {
-                            host.current = task.getActions().indexOf(source);
-                            host.failurePin = output.getId();
-                            throw failure;
-                        }
+            if (write.output != null) {
+                if (write.reads != null) reflectInputs(write.reads);
+                // Java 先发布计算结果和计算进度，再复制给读取方。数值溢出时仅输出保留无穷值。
+                if (write.source != loop) write.output.setValue(value);
+                run.addCalculateProgress(write.source);
+                if (write.source != loop) {
+                    try {
+                        value = (PinObject) value.copy();
+                    } catch (IllegalArgumentException failure) {
+                        host.current = task.getActions().indexOf(write.source);
+                        host.failurePin = write.output.getId();
+                        throw failure;
                     }
-                    input.setValue(value);
                 }
+                write.input.setValue(value);
             }
-            variable.setSaveValue(value);
-            VariableChangeBus.notify(variable.getId(), text.format(value));
+            write.variable.setSaveValue(value);
+            VariableChangeBus.notify(write.variable.getId(), text.format(value));
         }
         done = event.status() != RustVm.YIELD;
     }
 
-    // 在写变量之前同步已求值的输入。只复制本步已读取的局部值，不再次执行公式。
-    private void reflectInputs(NumberAction number) {
-        for (Pin input : number.getPins()) {
-            if (input.isOut() || !input.isLinked()) continue;
-            Pin output = run.resolveLink(input);
-            if (output == null) continue;
-            Action source = task.getAction(output.getOwnerId());
-            if (source instanceof GetVariableAction read) {
-                Variable variable = task.getVariable(read.getVarId());
-                output.setValue(variable.getSaveValue().copy());
+    // 首次交付时才解析该动作的输入。常量和未连线的附加针脚不产生求值事件。
+    private Write bind(int pc, int slot, SetVariableAction action) {
+        Variable variable = task.getVariables().get(slot);
+        if (!action.getVarId().equals(variable.getId())) throw new IllegalStateException("变量槽位无效");
+        Pin input = action.getPins().get(2);
+        Pin output = input.isLinked() ? run.resolveLink(input) : null;
+        Action source = output == null ? null : task.getAction(output.getOwnerId());
+        boolean cacheable = input.getLinks().size() <= 1;
+        Read[] reads = null;
+        if (source instanceof NumberAction number) {
+            ArrayList<Read> operands = new ArrayList<>();
+            for (Pin pin : number.getPins()) {
+                if (pin.isOut() || !pin.isLinked()) continue;
+                if (pin.getLinks().size() > 1) cacheable = false;
+                Pin target = run.resolveLink(pin);
+                if (target == null) continue;
+                Action origin = task.getAction(target.getOwnerId());
+                Variable v = origin instanceof GetVariableAction read ? task.getVariable(read.getVarId()) : null;
+                operands.add(new Read(pin, target, origin, v));
             }
-            run.addCalculateProgress(source);
-            input.setValue(output.getValue().copy());
+            reads = operands.toArray(new Read[0]);
+        }
+        Write write = new Write(slot, action, variable, variable.getValue() instanceof PinInteger,
+                input, output, source, reads);
+        if (cacheable) writes[pc] = write;
+        return write;
+    }
+
+    // 在写变量之前同步已求值的输入。只复制本步已读取的局部值，不再次执行公式。
+    private void reflectInputs(Read[] reads) {
+        for (Read read : reads) {
+            if (read.variable != null) read.output.setValue(read.variable.getSaveValue().copy());
+            run.addCalculateProgress(read.source);
+            read.input.setValue(read.output.getValue().copy());
         }
     }
 }
