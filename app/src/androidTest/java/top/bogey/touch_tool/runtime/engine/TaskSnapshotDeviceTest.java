@@ -86,8 +86,10 @@ public class TaskSnapshotDeviceTest {
         a.setPos(123, -456);
         a.setExpandType(Action.ExpandType.NONE);
         assertTrue(before.sameProgram(TaskSnapshot.capture(task)));
-        a.getDelay().setValue(new PinValueArea(3, 4));
+        PinValueArea reversed = new PinValueArea(4, -3);
+        a.getDelay().setValue(reversed);
         TaskSnapshot after = TaskSnapshot.capture(task);
+        assertEquals((-3L << 32) | 4, reversed.packedEndpoints());
         assertTrue(before.sameStructure(after));
         assertFalse(before.sameProgram(after));
         a.getOutPin().getLinks().put("invalid", a.getId());

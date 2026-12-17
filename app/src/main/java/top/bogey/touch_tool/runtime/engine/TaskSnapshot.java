@@ -248,11 +248,7 @@ public final class TaskSnapshot {
                 case I64 -> parameters.wide(((PinNumber<?>) v).longValue());
                 case F32 -> parameters.word(Float.floatToRawIntBits(((PinNumber<?>) v).floatValue()));
                 case F64 -> parameters.wide(Double.doubleToRawLongBits(((PinNumber<?>) v).doubleValue()));
-                case RANGE -> {
-                    PinValueArea range = (PinValueArea) v;
-                    parameters.word(range.getMin());
-                    parameters.word(range.getMax());
-                }
+                case RANGE -> parameters.wide(((PinValueArea) v).packedEndpoints());
                 case TEXT -> parameters.text(((PinString) v).getValue());
                 case JAVA -> {
                     Integer index = external.get(v);
