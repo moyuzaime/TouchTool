@@ -31,6 +31,16 @@ public class PinArea extends PinScaleAble<Rect> {
         value = area;
     }
 
+    // 直接读取存储矩形，避免 getValue 按当前屏幕缩放或把空区域解释成全屏。
+    public PinArea copyStoredArea() {
+        Object raw = super.getValue();
+        if (raw != null && !(raw instanceof Rect)) return null;
+        PinArea copy = raw == null ? new PinArea() : new PinArea(new Rect((Rect) raw));
+        copy.screen = screen;
+        copy.anchor = anchor == null ? EAnchor.TOP_LEFT : anchor;
+        return copy;
+    }
+
     public PinArea(JsonObject jsonObject) {
         super(jsonObject);
         value = GsonUtil.getAsObject(jsonObject, "value", Rect.class, getScreenArea());

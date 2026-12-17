@@ -23,6 +23,8 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.GsonUtil;
 
 public abstract class PinBase implements Copyable {
+    // 内部对照开关，关闭后 copy 和 newCopy 一起恢复原序列化路径。
+    public static volatile boolean FAST_PIN_COPY = true;
     protected final PinType type;
     protected final PinSubType subType;
 
@@ -53,6 +55,10 @@ public abstract class PinBase implements Copyable {
 
     @Override
     public PinBase copy() {
+        if (FAST_PIN_COPY) {
+            PinBase result = FastPinCopy.tryCopy(this);
+            if (result != null) return result;
+        }
         return GsonUtil.copy(this, PinBase.class);
     }
 
