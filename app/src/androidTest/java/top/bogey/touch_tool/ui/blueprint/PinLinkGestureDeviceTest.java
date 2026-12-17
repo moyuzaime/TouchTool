@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -98,6 +99,53 @@ public class PinLinkGestureDeviceTest {
         MotionEvent event = MotionEvent.obtain(down, now, action, x, y, 0);
         layout.dispatchTouchEvent(event);
         event.recycle();
+    }
+
+    private void coverPin(View bar, PinView pin) {
+        RectF box = new RectF();
+        pin.getCard().getPinHitArea(pin, box);
+        box.offset(pin.getCard().getX(), pin.getCard().getY());
+        bar.layout((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
+    }
+
+    // 用底栏遮住有效目标，验证抬手不会穿透，也不会产生撤销记录。
+    @Test
+    public void dropOnBottomToolbarCancelsNewAndExistingLinks() {
+        BlueprintUndoManager undo = new BlueprintUndoManager();
+        main(() -> {
+            View bar = new View(layout.getContext());
+            FrameLayout parent = new FrameLayout(layout.getContext());
+            parent.addView(layout);
+            bar.setId(R.id.baseToolBar);
+            parent.addView(bar);
+            coverPin(bar, timestamp);
+            layout.setUndoManager(undo);
+            touch(MotionEvent.ACTION_DOWN, input);
+            touch(MotionEvent.ACTION_MOVE, timestamp);
+            touch(MotionEvent.ACTION_UP, timestamp);
+            assertFalse(input.getPin().isLinked());
+            assertFalse(undo.undo());
+
+            bar.setVisibility(View.GONE);
+            touch(MotionEvent.ACTION_DOWN, input);
+            touch(MotionEvent.ACTION_MOVE, timestamp);
+            touch(MotionEvent.ACTION_UP, timestamp);
+            assertSame(timestamp.getPin(), input.getPin().getLinkedPin(layout.getTask()));
+            touch(MotionEvent.ACTION_DOWN, timestamp);
+        });
+        SystemClock.sleep(410);
+        main(() -> {
+            View bar = ((FrameLayout) layout.getParent()).findViewById(R.id.baseToolBar);
+            coverPin(bar, hour);
+            bar.setId(R.id.floatingToolBar);
+            bar.setVisibility(View.VISIBLE);
+            touch(MotionEvent.ACTION_MOVE, hour);
+            touch(MotionEvent.ACTION_UP, hour);
+            assertSame(timestamp.getPin(), input.getPin().getLinkedPin(layout.getTask()));
+            assertFalse(hour.getPin().isLinked());
+            assertTrue(undo.undo());
+            assertFalse(input.getPin().isLinked());
+        });
     }
 
     @Test

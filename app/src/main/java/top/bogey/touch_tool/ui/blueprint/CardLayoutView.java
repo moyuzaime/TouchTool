@@ -77,7 +77,6 @@ import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
 import top.bogey.touch_tool.ui.blueprint.card.CardDragMath;
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard;
-import top.bogey.touch_tool.ui.blueprint.pin.PinCachedView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionByPinDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_action.SelectActionDialog;
@@ -169,10 +168,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private RectF selectArea = new RectF();
     private SelectActionDialog actionDialog = null;
-
-    private ViewGroup cacheBox = null;
-    private RectF cacheBoxArea = new RectF();
-    private final List<CachedPin> cachedPins = new ArrayList<>();
 
     private float startX, startY, realStartX, realStartY;
     private float lastX, lastY;
@@ -323,7 +318,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 卡片拖动起点：进入 TOUCH_DRAG_CARD 时记录，抬手指时对比
     private Map<String, Point> dragStartPositions;
-    // 长按挪线只预览，落到有效目标后才改模型。缓存面板拖出的线已经断开，不再清源针脚。
+    // 长按挪线只预览，落到有效目标后才改模型。
     private Pin movingLinkPin;
 
     private boolean loaded = false;
@@ -636,7 +631,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             lastRefreshVp.setEmpty();
             if (isOverview()) {
                 cleanSelectedCards();
-                clearCachePins();
             } else {
                 overview.clear();
             }
@@ -1373,7 +1367,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         dragStartPositions = null;
         clearLinkGesture();
         cleanSelectedCards();
-        clearCachePins();
 
         // 虚拟化判定：大任务只建视口窗口，其余按需物化
         cardIndex = null;
@@ -1507,7 +1500,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         clearCardPool();
         if (cards.isEmpty()) return;
         cleanSelectedCards();
-        clearCachePins();
         suppressLayout(true);
         try {
             for (ActionCard card : cards.values()) removeView(card);
@@ -1654,7 +1646,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 || action == null || cards.get(action.getId()) != card || selectedCards.contains(card)
                 || (lastTouchedPin != null && lastTouchedPin.getCard() == card)
                 || BlueprintRenderer.needsNotice(task, action)) return;
-        for (CachedPin pin : cachedPins) if (pin.getTouchedPin().getCard() == card) return;
         var stamp = renderer.resolve(getContext(), task, action);
         if (stamp == null) return;
         int rank = indexOfChild(card);
@@ -3078,29 +3069,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 longTouchHandler.removeCallbacksAndMessages(null);
 
                 if (editable && !isOverview()) {
-                    CachedPin cachedPin = findCachedPin(x, y);
-                    if (cachedPin != null) {
-                        if (cachedPin.isDragPin()) {
-                            touchState = TouchState.TOUCH_PIN;
-                            touchedPin = cachedPin.getTouchedPin();
-                        } else {
-                            touchState = TouchState.TOUCH_DRAG_LINK;
-                            touchedPin = cachedPin.getTouchedPin();
-                            selectedLinks.putAll(cachedPin.getSelectedLinks());
-                        }
-                        removeCachePin(cachedPin);
-                    } else {
-                        ActionCard card = getActionCard(realX, realY, true);
-                        if (card != null) {
-                            touchState = TouchState.TOUCH_CARD;
-                            touchedCard = card;
+                    ActionCard card = getActionCard(realX, realY, true);
+                    if (card != null) {
+                        touchState = TouchState.TOUCH_CARD;
+                        touchedCard = card;
 
-                            card.bringToFront();
-                            PinView pinView = card.getLinkAblePinView(x - card.getX(), y - card.getY());
-                            if (pinView != null) {
-                                touchState = TouchState.TOUCH_PIN;
-                                touchedPin = pinView;
-                            }
+                        card.bringToFront();
+                        PinView pinView = card.getLinkAblePinView(x - card.getX(), y - card.getY());
+                        if (pinView != null) {
+                            touchState = TouchState.TOUCH_PIN;
+                            touchedPin = pinView;
                         }
                     }
                 }
@@ -3265,20 +3243,21 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                     case TOUCH_DRAG_CARD -> finishCardMove();
 
                     case TOUCH_DRAG_PIN, TOUCH_DRAG_LINK -> {
+                        if (overBottomToolbar(x, y)) {
+                            clearLinkGesture();
+                            break;
+                        }
                         boolean movingLink = touchState == TouchState.TOUCH_DRAG_LINK;
                         Pin sourcePin = touchedPin == null ? null : touchedPin.getPin();
                         List<Pin> involved = new ArrayList<>();
                         if (sourcePin != null) involved.add(sourcePin);
 
-                        ActionCard card = cacheBoxArea.contains(x, y) ? null : getActionCard(realX, realY, false);
+                        ActionCard card = getActionCard(realX, realY, false);
                         if (card != null) involved.addAll(card.getAction().getPins());
 
                         Map<String, Map<String, String>> before = captureLinks(involved);
 
-                        if (cacheBoxArea.contains(x, y)) {
-                            // 拖动到缓存面板上
-                            addCachePin();
-                        } else if (card != null) {
+                        if (card != null) {
                             // 已有卡片只接到高亮的可见插槽，不回退到动作的第一根兼容针脚。
                             PinView target = linkTargetAt(card, x, y);
                             if (target != null) connectTo(target.getPin(), movingLinkPin);
@@ -3430,13 +3409,29 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
     }
 
+    // 两种底栏和画布同级。手势落在可见底栏时取消，避免误接下方被遮挡的针脚。
+    private boolean overBottomToolbar(float x, float y) {
+        if (!(getParent() instanceof ViewGroup parent)) return false;
+        for (int i = parent.getChildCount() - 1; i >= 0; i--) {
+            View bar = parent.getChildAt(i);
+            if (bar.getId() != R.id.baseToolBar && bar.getId() != R.id.floatingToolBar) continue;
+            if (bar.getVisibility() != VISIBLE || bar.getAlpha() == 0f) continue;
+            float dx = x + getX() - bar.getX();
+            float dy = y + getY() - bar.getY();
+            if (dx >= 0 && dx < bar.getWidth() && dy >= 0 && dy < bar.getHeight()) return true;
+        }
+        return false;
+    }
+
     // 拖动针脚时刷新落点针脚：命中可连线的针脚才高亮，换目标时给一次触感
     private void updateDragOnPin(float x, float y) {
         lastX = x;
         lastY = y;
         PinView tmpDragOnPin = dragOnPin;
         ActionCard card;
-        if (layers.isEmpty() || !BlueprintEditorOverlay.CANVAS_INTERACTION) {
+        if (overBottomToolbar(x, y)) {
+            card = null;
+        } else if (layers.isEmpty() || !BlueprintEditorOverlay.CANVAS_INTERACTION) {
             card = getActionCard(x - offsetX, y - offsetY, false);
         } else {
             // 路过卡片主体不需要编辑器，只有兼容槽位才交给原生连线反馈与落点判断。
@@ -4022,56 +4017,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
     }
 
-    public void initCacheBoxArea(View areaView, ViewGroup cacheBox) {
-        this.cacheBox = cacheBox;
-
-        int[] viewLocation = new int[2];
-        int[] layoutLocation = new int[2];
-
-        areaView.getLocationInWindow(viewLocation);
-        getLocationInWindow(layoutLocation);
-
-        int x = viewLocation[0] - layoutLocation[0];
-        int y = viewLocation[1] - layoutLocation[1];
-        cacheBoxArea = new RectF(x, y, x + areaView.getWidth(), y + areaView.getHeight());
-    }
-
-    private CachedPin findCachedPin(float x, float y) {
-        for (CachedPin cachedPin : cachedPins) {
-            View slotDragBox = cachedPin.getPinView().getSlotDragBox();
-            int[] pinLocation = new int[2];
-            slotDragBox.getLocationInWindow(pinLocation);
-            if (new RectF(pinLocation[0], pinLocation[1], pinLocation[0] + slotDragBox.getWidth(), pinLocation[1] + slotDragBox.getHeight()).contains(x, y)) {
-                return cachedPin;
-            }
-        }
-        return null;
-    }
-
-    private void addCachePin() {
-        if (cachedPins.size() >= 4) return;
-        if (movingLinkPin != null) movingLinkPin.clearLinks(task);
-
-        PinCachedView pinView = new PinCachedView(getContext(), touchedPin.getPin());
-        DisplayUtil.setViewHeight(pinView, (int) DisplayUtil.dp2px(getContext(), 102));
-        CachedPin cachedPin = new CachedPin(pinView, touchedPin, selectedLinks);
-        cachedPins.add(cachedPin);
-
-        cacheBox.addView(pinView);
-    }
-
-    private void removeCachePin(CachedPin cachedPin) {
-        cachedPins.remove(cachedPin);
-        cacheBox.removeView(cachedPin.getPinView());
-    }
-
-    private void clearCachePins() {
-        for (CachedPin cachedPin : cachedPins) {
-            cacheBox.removeView(cachedPin.getPinView());
-        }
-        cachedPins.clear();
-    }
-
     public Task getTask() {
         return task;
     }
@@ -4489,34 +4434,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         public void setOffsetY(float offsetY) {
             this.offsetY = offsetY;
-        }
-    }
-
-    private static class CachedPin {
-        private final PinCachedView pinView;
-        private final PinView touchedPin;
-        private final Map<String, String> selectedLinks = new HashMap<>();
-
-        public CachedPin(PinCachedView pinView, PinView touchedPin, Map<String, String> selectedLinks) {
-            this.pinView = pinView;
-            this.touchedPin = touchedPin;
-            if (selectedLinks != null) this.selectedLinks.putAll(selectedLinks);
-        }
-
-        public PinCachedView getPinView() {
-            return pinView;
-        }
-
-        public PinView getTouchedPin() {
-            return touchedPin;
-        }
-
-        public Map<String, String> getSelectedLinks() {
-            return selectedLinks;
-        }
-
-        public boolean isDragPin() {
-            return selectedLinks.isEmpty();
         }
     }
 }
