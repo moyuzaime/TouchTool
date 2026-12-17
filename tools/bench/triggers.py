@@ -1,5 +1,6 @@
 """R15 受控入口。采集仅限隔离真机包，离线 report 核对业务次数、路径和清理。"""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -17,7 +18,10 @@ def report(folder):
             or env.get("flags", [])[:6] != ["-e", "suite", NAME, "-e", "class",
                                              "top.bogey.touch_tool.service.TriggerDeviceTest"]):
         raise ValueError("测试入口或真机标识错误")
-    data = (folder / "triggers.jsonl").read_bytes()
+    plain, compressed = folder / "triggers.jsonl", folder / "triggers.jsonl.gz"
+    if plain.exists() == compressed.exists():
+        raise ValueError("请保留唯一的原始样本")
+    data = gzip.decompress(compressed.read_bytes()) if compressed.exists() else plain.read_bytes()
     if hashlib.sha256(data).hexdigest() != env["sha256"]:
         raise ValueError("采集摘要损坏")
     device, *rows, finish = map(json.loads, data.splitlines())
