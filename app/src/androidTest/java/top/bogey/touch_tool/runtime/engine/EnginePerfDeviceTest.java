@@ -122,7 +122,8 @@ public class EnginePerfDeviceTest {
                 .put("rustLive", rustAfter.liveBytes()).put("rustPeak", rustAfter.peakBytes())
                 .put("rustAllocated", rustAfter.allocatedBytes() - rustBefore.allocatedBytes())
                 .put("rustFreed", rustAfter.freedBytes() - rustBefore.freedBytes())
-                .put("rustAllocs", rustAfter.allocs() - rustBefore.allocs()));
+                .put("rustAllocs", rustAfter.allocs() - rustBefore.allocs())
+                .put("resources", Bench.resources()));
         assertEquals(EngineDiagnostics.lastFallback(), before.nativeRuns() + 1, after.nativeRuns());
         assertEquals(after.activeRuns(), before.activeRuns());
         assertEquals(n, run.getProgress());
