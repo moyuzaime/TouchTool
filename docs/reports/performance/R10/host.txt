@@ -1,0 +1,113 @@
+rustc 1.91.1 (ed61e7d7e 2025-11-07)
+   Compiling touch-compiler v0.1.0 (rust/touch-compiler)
+   Compiling touch-bridge v0.1.0 (rust/touch-bridge)
+   Compiling touch-bench v0.1.0 (rust/touch-bench)
+   Compiling jni-sys v0.3.0
+   Compiling touch-runtime v0.1.0 (rust/touch-runtime)
+   Compiling touch-core v0.1.0 (rust/touch-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.75s
+     Running unittests src\lib.rs (target\debug\deps\touch_bench-fd9b145e4b3eb1d1.exe)
+
+running 2 tests
+test tests::malformed ... ok
+test tests::valid ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\touch_bridge-732dc00abff896de.exe)
+
+running 2 tests
+test tests::envelope ... ok
+test tests::lease_and_close ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\touch_compiler-901dceb902287038.exe)
+
+running 3 tests
+test tests::diagnostics_precede_any_execution ... ok
+test tests::parameters_and_links_are_frozen ... ok
+test tests::releases_compiler_indexes_and_preserves_action_order ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src\lib.rs (target\debug\deps\touch_core-affab3014c51343f.exe)
+
+running 1 test
+test tests::panic_becomes_error_code_and_next_call_still_works ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\touch_data-ea8a6a158887a0ce.exe)
+
+running 4 tests
+test tests::collection_aliases_do_not_escape_runs ... ok
+test tests::copy_bits_and_utf16 ... ok
+test tests::scope_bounds_and_bad_payloads ... ok
+test tests::ten_thousand_actions ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running unittests src\lib.rs (target\debug\deps\touch_runtime-b14895decde783e8.exe)
+
+running 11 tests
+test compute::tests::division_modulo_signed_zero_and_special_values ... ok
+test frames::tests::recursion_guard_and_bounds ... ok
+test compute::tests::dynamic_order_changes_rounding ... ok
+test frames::tests::nested_call_with_alternate_return_and_implicit_leave ... ok
+test frames::tests::nested_loop_break_and_sequence_complete_once ... ok
+test tests::pause_separate_from_state_lock_and_empty_chain ... ok
+test tests::late_callback_cannot_resume_same_target ... ok
+test tests::wait_dispatch_and_cancellation ... ok
+test frames::tests::branches_share_readonly_code_and_expire_on_resume ... ok
+test tests::guard_exactly_past_limit ... ok
+test tests::bounded_stack_and_real_business_steps ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests\program.rs (target\debug\deps\program-eb4f9a8548c83094.exe)
+
+running 3 tests
+test persistent_writes_never_compile ... ok
+test forwards_reverse_and_zero_stride ... ok
+test guard_wraps_and_concurrent_stop ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+   Doc-tests touch_bench
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests touch_bridge
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests touch_compiler
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests touch_data
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests touch_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Checking touch-compiler v0.1.0 (rust/touch-compiler)
+    Checking jni-sys v0.3.0
+    Checking touch-bridge v0.1.0 (rust/touch-bridge)
+    Checking touch-bench v0.1.0 (rust/touch-bench)
+    Checking touch-runtime v0.1.0 (rust/touch-runtime)
+    Checking touch-core v0.1.0 (rust/touch-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.22s

@@ -77,6 +77,9 @@ def summarize(rows):
         name = f"{case}/{n}"
         require(index not in grouped[name], f"{name} 重复样本 {index}")
         item = row.copy()
+        if kind == "engine" and "toStackNs" in row:
+            item["endToEndNs"] = row["toStackNs"] + row["executeNs"] + row["finishNs"]
+            require(item["endToEndNs"] == row["ns"], f"{name} 计时分段边界不一致")
         if "jniNs" in row:
             require(row["ns"] > 0 and row["jniNs"] >= 0, f"{name} 计时缺失")
             # 计入 JNI 内部 Rust 的全部工作，不能视为纯传输耗时。
@@ -125,6 +128,8 @@ def load_baseline(folder):
     grouped = defaultdict(list)
     for row in records:
         if row["case"] in ("T01-probe", "T13"):
+            if "error" not in row:
+                row["endToEndNs"] = row["toStackNs"] + row["executeNs"] + row["finishNs"]
             grouped[f"{row['case']}/{row['n']}"].append(row)
     return {"env": {"runtime": env}, "groups": {k: group_result(v) for k, v in grouped.items()}}
 
@@ -139,25 +144,31 @@ def compare_chains(rows, metadata, baseline):
         env[key] = headers[0][key]
     grouped = defaultdict(list)
     for row in rows:
-        if row.get("case") not in ("T01-probe", "T13"):
+        if row.get("case") not in ("T01-probe", "T13", "compile"):
             continue
         for field in ("tempTenthsC", "thermal"):
             require(row.get("resources", {}).get(field, -1) >= 0, f"缺少 {field}")
         key = f"{row['case']}/{row['n']}"
-        # R0.ns 包含外部测量包装与校验。只保留正式 run.run() 区间及其子区间。
+        # R0.ns 包含外部测量包装与校验。另用三个互斥区间还原构造至 run.run() 返回。
         entry = {field: row[field] for field in ("case", "n", "round", "actual", "ns", "runNs",
                                                  "toStackNs", "executeNs", "finishNs", "resources")}
+        entry["endToEndNs"] = row["toStackNs"] + row["executeNs"] + row["finishNs"]
         entry.update(kind="runtime", expected=row["n"], delta_alloc=row["alloc"], delta_gc=row["gc"])
         grouped[key].append(entry)
     require(grouped, "未选中顺序链")
     candidate = {"env": {"runtime": env}, "groups": {}}
-    metrics = {"runNs", "toStackNs", "executeNs", "finishNs", "delta_alloc", "delta_gc",
+    metrics = {"endToEndNs", "runNs", "toStackNs", "executeNs", "finishNs", "delta_alloc", "delta_gc",
                "thermal", "tempTenthsC", "pssKiB", "javaBytes", "nativeBytes"}
     for key, group in grouped.items():
         current = group_result(group)
         current["metrics"] = {k: v for k, v in current["metrics"].items() if k in metrics}
         candidate["groups"][key] = current
-    reference = {"env": baseline["env"], "groups": {k: baseline["groups"][k] for k in grouped}}
+    # Java 每轮复制任务，没有 Rust 计划。冷编译与命中组都与相同工作量的探针轮对照。
+    reference = {"env": baseline["env"], "groups": {}}
+    for key in grouped:
+        base_key = key.replace("compile/", "T01-probe/")
+        if base_key in baseline["groups"]:
+            reference["groups"][key] = baseline["groups"][base_key]
     return difference(reference, candidate)
 
 
