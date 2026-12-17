@@ -162,3 +162,15 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_copyLongs, env,
     call.write_longs(output, &data)?;
     Ok(data.len() as i64)
 });
+
+// R9 专用原型仅编入隔离测试构建，保留负值数据的完整位模式。
+#[cfg(feature = "bench")]
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_measure, env, op:jint, n:jint, input:jlongArray, out:jlongArray => {
+    let call = Call{env};
+    let data = call.longs(input)?;
+    let start = std::time::Instant::now();
+    let (value, workspace) = touch_bench::run(op,n as usize,&data).ok_or(Error::Invalid)?;
+    let nanos = start.elapsed().as_nanos() as i64;
+    call.write_longs(out,&[value,nanos,workspace as i64,(data.capacity()*8) as i64])?;
+    Ok(0)
+});

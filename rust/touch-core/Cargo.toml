@@ -7,9 +7,12 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+bench = ["dep:touch-bench"]
+
 [dependencies]
 touch-bridge = { path = "../touch-bridge" }
-touch-bench = { path = "../touch-bench" }
+touch-bench = { path = "../touch-bench", optional = true }
 touch-compiler = { path = "../touch-compiler" }
 touch-runtime = { path = "../touch-runtime" }
 touch-data = { path = "../touch-data" }
