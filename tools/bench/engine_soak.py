@@ -85,6 +85,10 @@ def validate(folder, name):
     meta = json.loads((folder / (name + "-env.json")).read_text("utf8"))
     phase, period, duration = meta["phase"], meta["period"], meta["duration"]
     require(("smoke-" if meta["smoke"] else "") + phase == name, "长测与冒烟混合")
+    require(bool(meta["serial"]) and not meta["serial"].startswith("emulator-"), "无真机记录")
+    require(set(meta["apk"]) == {r0.PKG, r0.PKG + ".test"}
+            and all(len(d) == 64 and all(ch in "0123456789abcdef" for ch in d)
+                    for d in meta["apk"].values()), "缺少安装包摘要")
     expected = (10, 5) if meta["smoke"] else (DURATION[phase], 60)
     require((duration, period) == expected, "测试时长错误")
     blob = (folder / (name + ".jsonl.gz")).read_bytes()
@@ -105,7 +109,7 @@ def validate(folder, name):
         now = sample["resources"]
         require(now["rustLive"] >= 0 and now["rustPeak"] >= now["rustLive"], error + " Rust 计量不可用")
         if not i:
-            require(sample["work"] == 0, "缺少启动基线")
+            require(sample["work"] == sample["cycles"] == sample["elapsedMs"] == 0, "缺少启动基线")
             continue
         prev = rows[i - 1]
         before = prev["resources"]
@@ -119,7 +123,7 @@ def validate(folder, name):
             item[key] = now.get(key, -1)
         for key in COUNTERS:
             item[key] = -1 if min(now[key], before[key]) < 0 else now[key] - before[key]
-        for key in ("frames", "branches", "visionNs"):
+        for key in ("frames", "branches", "visionNs", "activeNs"):
             item[key] = sample.get(key, 0) - prev.get(key, 0)
         item["cpuPct"] = item["cpuMs"] / (10 * seconds)
         item["jniPct"] = item["jniNs"] / (1e7 * seconds)
@@ -127,18 +131,36 @@ def validate(folder, name):
         item["frameRate"] = item["frames"] / seconds
         item["variableOps"] = 3 * work * sample.get("n", 0) if phase == "variables" else 0
         item["addTerms"] = work * sample.get("n", 0) * sample.get("terms", 0)
-        require(item["jniCalls"] > 0 and item["nativeRuns"] > 0, error + " 未实际执行 Rust")
-        require(item["errors"] == item["javaRuns"] == item["fallbacks"] == 0, error + " 出错或回退")
+        require(item["jniCalls"] > 0 and item["jniNs"] > 0 and item["nativeRuns"] > 0,
+                error + " 未实际执行 Rust")
+        require(item["errors"] == item["javaRuns"] == item["fallbacks"] == item["activeRuns"] == 0,
+                error + " 出错、回退或遗留实例")
+        require(all(item[k] >= 0 for k in ("rustAllocs", "rustAllocated", "rustFreed", "ops", "jniBytes")),
+                error + " 诊断计数倒退")
         if phase in ("math", "variables", "vision"):
+            require(sample["n"] == 1024 and sample["terms"] == (0 if phase == "variables" else 16),
+                    error + " 循环规模或运算项数不一致")
             require(item["nativeRuns"] == work and item["steps"] == work * (2 * sample["n"] + 1),
                     error + " 业务步数不一致")
-            require(item["activeRuns"] == 0 and item["handles"] == rows[0]["resources"]["handles"],
-                    error + " 资源未归还")
-        if phase in ("vision", "display"):
-            require(item["frames"] > 0, error + " 未产生目标帧")
-        if phase == "parallel":
-            require(item["branches"] >= 2 * work, error + " 分支计数不足")
+            require(item["handles"] == rows[0]["resources"]["handles"], error + " 资源未归还")
+            if phase == "vision":
+                require(item["frames"] > 0 and item["visionNs"] > 0 and sample["bitmapBytes"] > 0,
+                        error + " 未核验识图帧")
+        else:
+            require(cycles >= stamp * .98 and item["activeNs"] > 0, error + " 未达到定时吞吐")
+            if phase == "parallel":
+                expected = sum(2 << (j % 3) for j in range(cycles - work, cycles))
+                require(item["branches"] == expected and item["nativeRuns"] == item["steps"] == work + expected,
+                        error + " 2/4/8 分支执行或步数不匹配")
+            else:
+                require(item["frames"] == item["nativeRuns"] == work and item["steps"] == 1000 * work
+                        and sample["frameVersion"] > prev["frameVersion"]
+                        and sample["displayId"] == prev["displayId"] > 0 and sample["channel"] == "androidPrivate",
+                        error + " 虚拟屏归属、帧数或步数不匹配")
         intervals.append(item)
+
+    require(all(released[k] == rows[-1]["resources"][k] for k in
+                ("nativeRuns", "javaRuns", "fallbacks", "errors", "steps")), "释放过程出现额外执行或错误")
 
     def describe(part):
         return {key: r0.quantiles(item[key] for item in part) for key in
@@ -149,7 +171,7 @@ def validate(folder, name):
     k = min(5, max(1, len(intervals) // 2))
     first, last = describe(intervals[:k]), describe(intervals[-k:])
     totals = {key: sum(row[key] for row in intervals) for key in
-              ("work", "steps", "frames", "branches", "addTerms", "variableOps", "visionNs", "jniCalls",
+              ("work", "steps", "frames", "branches", "addTerms", "variableOps", "visionNs", "activeNs", "jniCalls",
                "jniNs", "jniBytes", "nativeRuns", "planHits", "compiles", "rustAllocated", "rustFreed")}
     summary = dict(device=device, smoke=meta["smoke"], seconds=duration, elapsedMs=rows[-1]["elapsedMs"],
                    totals=totals, windows=k, first=first, last=last, whole=describe(intervals),
@@ -158,7 +180,7 @@ def validate(folder, name):
     return summary, intervals, (meta["serial"], meta["apk"])
 
 
-def report(folder):
+def report(folder, require_all=False):
     """保留原始压缩记录，CSV 的累计项转为区间增量。负读数在分位中排除。"""
     summaries, table, builds = {}, [], []
     for phase in DURATION:
@@ -173,6 +195,8 @@ def report(folder):
             print(name, summary["elapsedMs"], summary["totals"]["work"], "完成")
     require(table, "未发现完整记录")
     require(len(builds) == 1, "不同真机或构建请分目录归档")
+    if require_all:
+        require(set(summaries) == set(DURATION), "完整验收必须包含五套正式长测，且不得混入冒烟")
     with (folder / "soak.csv").open("w", newline="", encoding="utf8") as fp:
         writer = csv.DictWriter(fp, list(table[0]), lineterminator="\n")
         writer.writeheader()
@@ -186,10 +210,13 @@ if __name__ == "__main__":
     parser.add_argument("-s", "--serial")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--phases", nargs="+", choices=list(DURATION))
+    parser.add_argument("--require-all", action="store_true", help="汇总时要求五套正式长测齐备")
     args = parser.parse_args()
     if args.suite == "report":
-        report(args.out)
+        report(args.out, args.require_all)
     else:
+        if args.require_all:
+            parser.error("--require-all 仅适用于 report")
         stages = [args.suite] if args.suite in DURATION else args.phases or list(DURATION)
         for stage in stages:
             collect(args, stage, args.suite == "smoke")

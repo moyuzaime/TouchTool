@@ -1,0 +1,30 @@
+# 真机任务长测
+
+[方案](../docs/核心性能架构升级开发方案.md#r15) · [采集与汇总](../tools/bench/engine_soak.py) · [计数口径](README.md)
+
+由真机调度方执行。使用相同提交的隔离 Release、AndroidTest 和原生基准构建。压测阶段独占设备，运行中不更换安装包。采集器只检查现有应用并启动测试。单套件失败时保留已完成阶段与中断进度，修复后在新目录重跑该项。中断时长不能与后一次相加。
+
+```powershell
+.\gradlew.bat :app:assembleRelease :app:assembleReleaseAndroidTest -PrustCore=true -Pr0Benchmark=true
+python -B tools/bench/engine_soak.py smoke -s <serial> --out build/soak/smoke
+python -B tools/bench/engine_soak.py all -s <serial> --out build/soak/full
+python -B tools/bench/engine_soak.py report --require-all --out build/soak/full
+```
+
+用阶段名替换 `all` 可单独运行，也可以给 `smoke` 或 `all` 添加 `--phases math variables vision` 指定顺序及子集。每个阶段在独立进程运行，应用和测试包的 SHA-256 从已安装的 APK 读取。冒烟各 10 秒，5 秒一次。正式测量总计 7 小时，按每分钟记录，另有启动与释放快照。8 小时挂机另行验收。汇总命令离线核对原始压缩文件与计数，不调用设备。`--require-all` 只接受同一设备和构建的 420 个正式周期。部分复核时去掉此参数。
+
+| 阶段 | 时长 | 每个工作单元 |
+|---|---:|---|
+| `math` | 30 分钟 | 手动入口进入 1024 轮循环。写入下标，再将原值、下标和 14 个动态常数依次相加。核对最终和及 2049 个业务步。 |
+| `variables` | 30 分钟 | 1024 轮循环内每轮写入局部整数 i、读取 i、写入第二个变量。校验两个最终值和真实变量通知队列清空。 |
+| `vision` | 2 小时 | 持续运行同一数学任务，独立线程使用现有 C++ 匹配入口在固定 384 × 216 像素图中查找 32 × 32 模板。核对命中矩形、匹配分数、位图所有权与每周期进展。目标速率上限约 30 帧每秒。 |
+| `parallel` | 2 小时 | 轮换 2、4、8 个实际分支，替身入口提交到隔离线程池，检查分支路径、完成数和释放。 |
+| `display` | 2 小时 | Android 私有虚拟屏与应用读取链路并行处理交替色帧，Rust 执行固定 1000 步顺序任务。 |
+
+## 读数
+
+- 采集器把每组环境、采样、释放结果保存在压缩 JSONL，并记录 SHA-256。每个周期先在应用内核对业务结果和实际执行路径，离线复核时长、周期数、吞吐、回退、错误和最终句柄、计划、实例残留。
+- `soak.csv` 的 `work` 为本周期成功根任务次数，`rate` 和 `stepRate` 以实际经过的秒数换算，`variableOps` 和 `addTerms` 分别为局部读写和加法输入项数。识图线程的 `frames` 是本周期已验证帧数，`visionNs` 是原生匹配累计墙钟。数学、变量及识图的根任务包含启动、计算、通知、主线程队列排空和释放。
+- CPU 取进程计数，多个核同时工作时可超过 100%。`jniPct` 为受管 JNI 调用墙钟之和除以周期实耗，包含 Rust 内核，分支并发时可超过 100%。它不能用于断言纯传输占比。C++ 的独立识图调用不计入 Rust JNI 计数。
+- Java 堆、进程原生堆、PSS、线程数、温度、频率和电池计数均为采样时点值。原生堆包含 Rust 分配。Rust 峰值是自加载以来的请求字节高水位。位图尺寸按 Android `getAllocationByteCount()` 单列，不能据此推算全部 C++ 工作内存。接电时净电流与电量变化不能推算应用耗电。
+- `soak.json` 汇总首末各五个周期的中位数、P95 和最大值，并保留释放快照。真实热衰减、内存趋势和功耗要结合每分钟温度、调频、GC、充电状态及基线判断。结构校验成功只说明样本完整且功能对照通过。
