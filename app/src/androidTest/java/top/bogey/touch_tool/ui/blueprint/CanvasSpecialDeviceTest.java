@@ -210,7 +210,8 @@ public class CanvasSpecialDeviceTest {
         task.addAction(action);
         var view = mount(task);
         try {
-            await(() -> find(view, action) instanceof ActionCard card && card.getWidth() > 0);
+            await(() -> find(view, action) instanceof ActionCard card
+                    && card.getWidth() > 0 && card.isWidgetsEnsured());
             int initial = action.getPins().size();
             for (int i = 0; i < 250; i++) {
                 ui(() -> {
@@ -394,7 +395,7 @@ public class CanvasSpecialDeviceTest {
                 view.setUndoManager(history);
                 var layer = (BlueprintRenderer.Layer) find(view, a);
                 layer.enableAccessibility();
-                var provider = androidx.core.view.ViewCompat.getAccessibilityNodeProvider(layer);
+                var provider = layer.getAccessibilityNodeProvider();
                 assertNotNull(provider);
                 var ids = new ArrayList<Integer>();
                 var helper = (BlueprintAccessibility) androidx.core.view.ViewCompat.getAccessibilityDelegate(layer);
@@ -574,7 +575,8 @@ public class CanvasSpecialDeviceTest {
         task.addAction(action);
         var view = mount(task);
         try {
-            await(() -> find(view, action) instanceof ActionCard card && card.getWidth() > 0);
+            await(() -> find(view, action) instanceof ActionCard card
+                    && card.getWidth() > 0 && card.isWidgetsEnsured());
             var history = new BlueprintUndoManager();
             ui(() -> {
                 ActionCard card = view.getActionCard(action);

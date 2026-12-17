@@ -161,7 +161,7 @@ public class CanvasEditDeviceTest {
                     {dropdown, dropdownAfter},
                     {new PinVariableString(), varAfter},
                     {new PinImage(), image},
-                    {new PinTime(1000), new PinTime(3000)},
+                    {new PinTime(60_000), new PinTime(180_000)},
                     {new PinColor(), new PinColor(new PinColor.ColorInfo(0xff128374, 20, 100))}
             };
             for (PinBase[] pair : values) {
