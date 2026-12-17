@@ -74,9 +74,12 @@ public class TaskSnapshotDeviceTest {
         assertEquals(count, snapshot.pinCount());
         assertEquals(0, snapshot.missingLinks());
         assertTrue(snapshot.size() < 16 * 1024 * 1024);
+        TaskSnapshot.Program frozen = snapshot.program();
         byte[] data = snapshot.payload();
         data[0] = 0;
         assertEquals('T', snapshot.payload()[0]);
+        assertEquals(snapshot.size(), frozen.size());
+        assertTrue(snapshot.program().same(frozen));
         assertThrows(IndexOutOfBoundsException.class, () -> snapshot.pinId(-1));
     }
 
@@ -94,10 +97,12 @@ public class TaskSnapshotDeviceTest {
         assertEquals((-3L << 32) | 4, reversed.packedEndpoints());
         assertTrue(before.sameStructure(after));
         assertFalse(before.sameProgram(after));
+        assertFalse(before.program().same(after.program()));
         a.getOutPin().getLinks().put("invalid", a.getId());
         TaskSnapshot dangling = TaskSnapshot.capture(task);
         assertEquals(1, dangling.missingLinks());
         assertTrue(after.sameProgram(dangling));
+        assertTrue(after.program().same(dangling.program()));
         a.getOutPin().clearLinks(task);
         assertFalse(after.sameStructure(TaskSnapshot.capture(task)));
         Task child = new Task();

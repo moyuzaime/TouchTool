@@ -38,7 +38,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 自定义结束 | `CUSTOM_END` | `CustomEndAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
 | 执行任务 | `EXECUTE_TASK` | `ExecuteTaskAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
 | 停止任务 | `STOP_TASK` | `StopTaskAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 开关任务 | `SWITCH_TASK` | `SwitchTaskAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 开关任务 | `SWITCH_TASK` | `SwitchTaskAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 目标任务不存在，无存档改动 |
 | 任务是否运行中 | `IS_TASK_RUNNING` | `IsTaskRunningAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取所有运行中的任务 | `GET_ALL_RUNNING_TASK` | `GetAllRunningTaskAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取%s | `GET_VARIABLE` | `GetVariableAction` | A/B | 局部数值闭环或帧内 Java 变量 | Compute / Scope | 值、作用域、持久化回退 |
@@ -58,7 +58,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 并行执行 | `PARALLEL_LOGIC` | `ParallelExecuteAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
 | 延时 | `DELAY` | `DelayAction` | B | 固定范围或帧内 Java 延时 | Sequence | 等待、暂停、超限、错误 |
 | 等待屏幕变化 | `WAIT_SCREEN_CHANGE` | `WaitScreenChangeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 输出日志 | `LOG` | `LoggerAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 输出日志 | `LOG` | `LoggerAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 关闭悬浮提示，逐次核对记录 |
 | 贴图到屏幕上 | `STICK` | `StickScreenAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 关闭贴图 | `CLOSE_STICK` | `StickCloseAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 阻塞式选择 | `SELECTION_DIALOG` | `SelectionDialogAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -122,7 +122,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | WebSocket 连接 | `WS_CONNECT` | `WebSocketConnectAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | WebSocket 发送 | `WS_SEND` | `WebSocketSendAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | WebSocket 接收 | `WS_RECEIVE` | `WebSocketReceiveAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| WebSocket 关闭 | `WS_CLOSE` | `WebSocketCloseAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| WebSocket 关闭 | `WS_CLOSE` | `WebSocketCloseAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 关闭不存在的连接，无网络流量 |
 | 数值相加 | `NUMBER_ADD` | `NumberAddAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 数值相减 | `NUMBER_SUB` | `NumberSubAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 数值相乘 | `NUMBER_MUL` | `NumberMulAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
@@ -152,7 +152,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | OCR查找文本 | `FIND_OCR_TEXT` | `FindOcrTextAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | JSON解析 | `PARSE_JSON` | `ParseJsonAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 新建单选 | `STRING_TO_SINGLE_SELECT` | `StringToSingleSelectAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 读取屏幕文本 | `READ_SCREEN_TEXT` | `ReadScreenTextAction` | C | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 读取屏幕文本 | `READ_SCREEN_TEXT` | `ReadScreenTextAction` | C | 仅执行连线，固定针脚 | Adapter / Business | 服务未连接时返回空文本 |
 | 语音识别 | `SPEECH_RECOGNIZE` | `SpeechRecognizeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 条件组合 | `BOOLEAN_AND` | `BooleanAndAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
 | 反转条件 | `BOOLEAN_NOT` | `BooleanNotAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
@@ -173,7 +173,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 导出 UI 树 | `EXPORT_UI_TREE` | `ExportUiTreeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取屏幕界面 | `GET_IMAGE` | `GetImageAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 加载图片 | `LOAD_IMAGE` | `LoadImageAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 裁剪图片 | `CROP_IMAGE` | `CropImageAction` | C | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 裁剪图片 | `CROP_IMAGE` | `CropImageAction` | C | 仅执行连线，固定针脚 | Adapter / Business | 合成图片裁剪、颜色、偏移 |
 | 缩放图片 | `RESIZE_IMAGE` | `ResizeImageAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 保存图片 | `SAVE_IMAGE` | `SaveImageAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 识别图片 | `FIND_IMAGE` | `FindImageAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -206,7 +206,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 位置偏移 | `POINT_OFFSET` | `PointOffsetAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 位置转为手势 | `POINT_TO_TOUCH` | `PointToTouchAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 位置列表转为手势 | `POINTS_TO_TOUCH` | `PointsToTouchAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 执行手势 | `TOUCH` | `TouchAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 执行手势 | `TOUCH` | `TouchAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 屏幕不可用替身，未注入手势 |
 | 点击位置 | `TOUCH_POINT` | `TouchPointAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 手势滑动 | `GESTURE` | `GestureAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 双指手势 | `MULTI_TOUCH_GESTURE` | `MultiTouchGestureAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -248,5 +248,5 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 文件是否存在 | `FILE_EXISTS` | `FileExistsAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 删除文件 | `DELETE_FILE` | `DeleteFileAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 列出目录 | `LIST_DIR` | `ListDirAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 复制文件 | `COPY_FILE` | `CopyFileAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
+| 复制文件 | `COPY_FILE` | `CopyFileAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 私有目录复制和源文件缺失 |
 | 压缩/解压 | `ZIP_ARCHIVE` | `ZipArchiveAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |

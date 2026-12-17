@@ -15,7 +15,7 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 /** 每次任务启动在业务之前确定唯一执行路径。已选定的路径即使抛错也不重新启动。 */
 public final class EngineSession implements AutoCloseable {
-    private PlanCache<byte[], EngineOptions.Plan>.Lease lease;
+    private PlanCache<TaskSnapshot.Program, EngineOptions.Plan>.Lease lease;
     private RustHandle run;
     private TaskFrames frames;
     private DelayDispatch dispatch;
@@ -36,7 +36,7 @@ public final class EngineSession implements AutoCloseable {
         if (mode != null || branch) {
             long begin = System.nanoTime();
             try {
-                session.frames = TaskFrames.prepare(task, runnable, entry);
+                if (branch || mode.complex()) session.frames = TaskFrames.prepare(task, runnable, entry);
                 if (session.frames == null) {
                     if (branch) throw new IllegalStateException("分支请求已失效");
                     session.prepare(task, runnable, entry, mode);
@@ -76,11 +76,13 @@ public final class EngineSession implements AutoCloseable {
         int start;
         if (task.getVariables().isEmpty()) {
             DelayGraph graph = DelayGraph.inspect(task, entry.getId());
+            if (graph.adapters() && !mode.complex()) throw new Rejected("复杂任务开关已关闭");
             if (graph.adapters() && !RustCore.capabilities().supports(RustCapabilities.ADAPTERS))
                 throw new Rejected("原生动作请求能力不可用");
             context = DelayContext.prepare(runnable, task, graph, mode.isolated());
             start = graph.start;
         } else {
+            if (!mode.compute()) throw new Rejected("计算开关已关闭");
             if (!RustCore.capabilities().supports(RustCapabilities.COMPUTE)) throw new Rejected("原生计算不可用");
             ComputeContext.inspect(runnable, task);
             Task copy = task.newExecutionShell();
@@ -93,8 +95,8 @@ public final class EngineSession implements AutoCloseable {
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
         try {
-            lease = mode.plans().acquire(task.getId(), snapshot.payload(), bytes ->
-                    EngineOptions.Plan.compile(bytes, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
+            lease = mode.plans().acquire(task.getId(), snapshot.program(), program ->
+                    EngineOptions.Plan.compile(program, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
         } catch (RustError error) {
             int a = error.actionIndex(), p = error.pinIndex();
             String action = a >= 0 && a < snapshot.actionCount() ? snapshot.actionId(a) : "-";
@@ -153,7 +155,7 @@ public final class EngineSession implements AutoCloseable {
             return true;
         } catch (RuntimeException | LinkageError failure) {
             EngineDiagnostics.ERRORS.incrementAndGet();
-            throw new IllegalStateException("原生任务异常 action=" + context.currentActionId(), failure);
+            throw new IllegalStateException("原生任务异常 action=" + context.currentLocation(), failure);
         } finally {
             EngineDiagnostics.STEPS.addAndGet(compute == null ? dispatch.steps() : compute.steps);
             EngineDiagnostics.OPS.addAndGet(compute == null ? dispatch.ops() : compute.ops);

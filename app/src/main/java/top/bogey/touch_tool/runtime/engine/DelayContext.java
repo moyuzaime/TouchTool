@@ -23,6 +23,7 @@ final class DelayContext implements DelayDispatch.Host {
     private final List<Action> actions;
     private final ManualStartAction entry;
     int current;
+    String failurePin;
 
     DelayContext(TaskRunnable run, Task task, int start) {
         this.run = run;
@@ -73,7 +74,10 @@ final class DelayContext implements DelayDispatch.Host {
     }
 
     int budget() { return run.isDebug() || run.hasListeners() ? 1 : 512; }
-    String currentActionId() { return actions.get(current).getId(); }
+    // 计算输出复制失败时同时标出源卡和输出针脚，不能只报告接收结果的写变量卡。
+    String currentLocation() {
+        return actions.get(current).getId() + (failurePin == null ? "" : " pin=" + failurePin);
+    }
 
     @Override public boolean interrupted() {
         if (Thread.currentThread().isInterrupted() && !run.isInterrupt()) run.stop();

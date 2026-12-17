@@ -93,6 +93,7 @@ public class EngineComputePerfDeviceTest {
                 .put("ns", end - start).put("drainedNs", finish - start).put("alloc", allocated)
                 .put("steps", run.getProgress()).put("actual", n)
                 .put("jniCalls", RustCore.jniCalls() - calls).put("jniNs", RustCore.jniNanos() - ns)
-                .put("bytes", RustCore.transferBytes() - bytes));
+                .put("bytes", RustCore.transferBytes() - bytes)
+                .put("resources", Bench.resources()));
     }
 }
