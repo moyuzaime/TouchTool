@@ -58,7 +58,8 @@ configure<ApplicationExtension> {
         applicationId = "top.bogey.touch_tool"
         minSdk = common.versions.minSdk.get().toInt()
         targetSdk = common.versions.targetSdk.get().toInt()
-        versionCode = versionCodeValue
+        // 隔离压测包需反复交错安装各基线和候选版本，固定编号避免被系统判作降级。
+        versionCode = if (r0Benchmark) 254300000 else versionCodeValue
         versionName = versionNameText
         // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -192,4 +193,69 @@ dependencies {
     // 真机测试依赖（G13）：只进 androidTest 源集，不影响 APK 运行时
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+}
+
+abstract class BuildTouchRust : Exec() {
+    @get:OutputDirectory
+    abstract val jniFolder: DirectoryProperty
+}
+
+// Rust 使用同一 NDK 独立构建。关闭后不需要 Rust 工具链，保留原 Java 和 C++。
+val cargoHome = System.getenv("CARGO_HOME") ?: System.getProperty("user.home") + "/.cargo"
+val cargoName = if (System.getProperty("os.name").startsWith("Windows")) "cargo.exe" else "cargo"
+val localCargo = file("$cargoHome/bin/$cargoName")
+val haveCargo = localCargo.isFile || System.getenv("PATH").orEmpty().split(File.pathSeparator)
+        .any { File(it, cargoName).isFile }
+if (providers.gradleProperty("rustCore").orNull?.toBooleanStrict() ?: haveCargo) {
+    val rust = rootProject.file("rust")
+    val os = System.getProperty("os.name").lowercase()
+    val windows = os.startsWith("windows")
+    val host = when {
+        windows -> "windows-x86_64"
+        os.contains("mac") -> "darwin-x86_64"
+        else -> "linux-x86_64"
+    }
+    val suffix = if (windows) ".exe" else ""
+    val sdk = androidComponents.sdkComponents.sdkDirectory
+    val ndk = common.versions.ndkVersion.get()
+    val api = common.versions.minSdk.get()
+    val target = "aarch64-linux-android"
+    androidComponents.onVariants { androidVariant ->
+        val variant = androidVariant.name
+        val cap = variant.replaceFirstChar { it.uppercase() }
+
+        val artifacts = layout.buildDirectory.dir("rust/target")
+        val symbols = layout.buildDirectory.file("outputs/rust-symbols/$variant/arm64-v8a/libtouch_core.so")
+        val flags = "-Clink-arg=--target=aarch64-linux-android$api -Clink-arg=-Wl,-z,max-page-size=16384 -Clink-arg=-Wl,--build-id=sha1"
+        val buildRust = tasks.register<BuildTouchRust>("build${cap}Rust") {
+            group = "build"
+            inputs.files(fileTree(rust) {
+                include("**/*.rs", "**/Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/*.toml")
+                exclude("target/**")
+            }).withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.property("ndk", ndk)
+            inputs.property("flags", flags)
+
+            outputs.file(symbols)
+            val clang = sdk.get().file("ndk/$ndk/toolchains/llvm/prebuilt/$host/bin/clang$suffix").asFile
+            val dest = jniFolder.file("arm64-v8a/libtouch_core.so")
+            val unstripped = symbols.get().asFile
+            val compiled = artifacts.get().file("$target/$variant/libtouch_core.so").asFile
+            workingDir(rust)
+            executable = if (localCargo.isFile) localCargo.absolutePath else "cargo"
+            args("build", "--locked", "-j2", "-p", "touch-core", "--target", target)
+            if (variant == "release") args("--release")
+            environment("CARGO_TARGET_DIR", artifacts.get().asFile.absolutePath)
+            environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", clang.absolutePath)
+            environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS", flags)
+            doFirst {
+                check(clang.isFile) { "Rust Android 链接器缺失 $clang，请安装指定版本的 NDK。" }
+            }
+            doLast {
+                compiled.copyTo(unstripped, overwrite = true)
+                compiled.copyTo(dest.get().asFile, overwrite = true)
+            }
+        }
+        androidVariant.sources.jniLibs?.addGeneratedSourceDirectory(buildRust, BuildTouchRust::jniFolder)
+    }
 }

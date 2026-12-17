@@ -1,1 +1,164 @@
 #![deny(unsafe_op_in_unsafe_fn)]
+
+use jni_sys::*;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, LazyLock};
+use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
+
+static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
+const FEATURES: i64 = 0b111;
+struct Session(i64);
+
+// 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
+macro_rules! export {
+    ($name:ident, $env:ident $(, $arg:ident : $ty:ty)* => $body:block) => {
+        #[no_mangle]
+        extern "system" fn $name($env: *mut JNIEnv, _: jclass, $($arg:$ty),*) -> jlong {
+            let result = catch_unwind(AssertUnwindSafe(|| -> Result<i64> { $body }));
+            match result {
+                Ok(Ok(value)) => value,
+                Ok(Err(err)) => err as i64,
+                Err(_) => Error::Panic as i64,
+            }
+        }
+    }
+}
+
+// JVM 保证同线程 JNIEnv 与局部引用在本次 native 方法返回前有效。
+// 不持有 Java 指针，不跨调用缓存 JNIEnv，数组读写仅走 Region API。
+struct Call {
+    env: *mut JNIEnv,
+}
+
+impl Call {
+    fn api(&self) -> &JNINativeInterface_ {
+        // SAFETY: Call 只由 JVM 当前 native 调用栈上的 env 创建。
+        unsafe { &**self.env }
+    }
+
+    fn check(&self) -> Result<()> {
+        // SAFETY: JNI 1.2 及以上提供 ExceptionCheck，异常保留给 Java。
+        if unsafe { self.api().ExceptionCheck.unwrap()(self.env) } != 0 {
+            return Err(Error::Invalid);
+        }
+        Ok(())
+    }
+
+    fn length(&self, array: jarray, element: usize) -> Result<usize> {
+        if array.is_null() {
+            return Err(Error::Bounds);
+        }
+        // SAFETY: Java 签名限定为相应的基础类型数组，已排除 null。
+        let length = unsafe { self.api().GetArrayLength.unwrap()(self.env, array) };
+        self.check()?;
+        if length < 0 || length as usize > LIMIT / element {
+            return Err(Error::Bounds);
+        }
+        Ok(length as usize)
+    }
+
+    fn bytes(&self, input: jbyteArray) -> Result<Vec<u8>> {
+        let n = self.length(input, 1)?;
+        let mut copy = vec![0u8; n];
+        if n > 0 {
+            // SAFETY: n 为实际数组长度，Vec 有 n 字节，读取期间无别名写。
+            unsafe {
+                self.api().GetByteArrayRegion.unwrap()(
+                    self.env,
+                    input,
+                    0,
+                    n as i32,
+                    copy.as_mut_ptr().cast(),
+                );
+            }
+            self.check()?;
+        }
+        Ok(copy)
+    }
+
+    fn write_bytes(&self, output: jbyteArray, data: &[u8]) -> Result<()> {
+        if self.length(output, 1)? != data.len() {
+            return Err(Error::Bounds);
+        }
+        if !data.is_empty() {
+            // SAFETY: Java 数组与 Rust 切片长度相同，来源数据在复制完成前存活。
+            unsafe {
+                self.api().SetByteArrayRegion.unwrap()(
+                    self.env,
+                    output,
+                    0,
+                    data.len() as i32,
+                    data.as_ptr().cast(),
+                );
+            }
+            self.check()?;
+        }
+        Ok(())
+    }
+
+    fn longs(&self, input: jlongArray) -> Result<Vec<i64>> {
+        let n = self.length(input, 8)?;
+        let mut data = vec![0i64; n];
+        if n > 0 {
+            // SAFETY: jlong 等价于 i64，n 已按元素数和字节预算校验。
+            unsafe {
+                self.api().GetLongArrayRegion.unwrap()(
+                    self.env,
+                    input,
+                    0,
+                    n as i32,
+                    data.as_mut_ptr(),
+                );
+            }
+            self.check()?;
+        }
+        Ok(data)
+    }
+
+    fn write_longs(&self, output: jlongArray, data: &[i64]) -> Result<()> {
+        if self.length(output, 8)? != data.len() {
+            return Err(Error::Bounds);
+        }
+        if !data.is_empty() {
+            // SAFETY: 目标长度与切片长度一致，复制期间切片不可变。
+            unsafe {
+                self.api().SetLongArrayRegion.unwrap()(
+                    self.env,
+                    output,
+                    0,
+                    data.len() as i32,
+                    data.as_ptr(),
+                );
+            }
+            self.check()?;
+        }
+        Ok(())
+    }
+}
+
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_version, _env => { Ok(VERSION as i64) });
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_features, _env => { Ok(FEATURES) });
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_ping, _env, value:jlong => { Ok(value.rotate_left(11) ^ 0x544352) });
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_create, _env, seed:jlong => {
+    if seed < 0 { return Err(Error::Invalid); }
+    HANDLES.insert(Session(seed))
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_read, _env, key:jlong => {
+    let session: Arc<Session> = HANDLES.acquire(key)?;
+    Ok(session.0)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_close, _env, key:jlong => { HANDLES.close(key)?; Ok(0) });
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_live, _env => { Ok(HANDLES.live()? as i64) });
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_copyFrame, env, input:jbyteArray, output:jbyteArray => {
+    let call = Call{env};
+    let bytes = call.bytes(input)?;
+    let data = payload(&bytes)?;
+    call.write_bytes(output, data)?;
+    Ok(data.len() as i64)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_copyLongs, env, input:jlongArray, output:jlongArray => {
+    let call = Call{env};
+    let data = call.longs(input)?;
+    call.write_longs(output, &data)?;
+    Ok(data.len() as i64)
+});
