@@ -489,6 +489,7 @@ public class CanvasEditDeviceTest {
                 assertFalse(history.undo());
                 return null;
             });
+            var samples = new java.util.ArrayList<java.lang.ref.WeakReference<EditText>>();
             for (int i = 0; i < 500; i++) {
                 int value = i + 1;
                 DelayAction target = (i & 1) == 0 ? second : first;
@@ -504,6 +505,7 @@ public class CanvasEditDeviceTest {
                     PinView row = card.getPinView(target.getDelay().getId());
                     row.beginValueEdit();
                     EditText low = row.findViewById(R.id.lowEdit);
+                    if (value % 25 == 1) samples.add(new java.lang.ref.WeakReference<>(low));
                     low.setText(String.valueOf(value));
                     row.commitValueEdit();
                     assertEquals(value, target.getDelay().getValue(PinValueArea.class).getMin());
@@ -511,6 +513,15 @@ public class CanvasEditDeviceTest {
                     return null;
                 });
             }
+            // 仅检查已经退场的编辑器。等待短动画结束，避免把输入法当前焦点计为泄漏。
+            SystemClock.sleep(500);
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            System.gc();
+            SystemClock.sleep(150);
+            int live = 0;
+            for (var ref : samples) if (ref.get() != null) live++;
+            android.util.Log.i("R6Canvas", "已退场的输入控件存活 " + live + "/" + samples.size());
+            assertTrue("旧输入控件滞留 " + live, live <= 2);
             ui(() -> {
                 for (int i = 0; i < 50; i++) assertTrue(history.undo());
                 assertFalse(history.undo());

@@ -36,6 +36,7 @@ import top.bogey.touch_tool.ui.blueprint.card.DynamicPinsActionAdapter;
 import top.bogey.touch_tool.ui.blueprint.card.DynamicPinsActionCard;
 import top.bogey.touch_tool.ui.blueprint.undo.BlueprintUndoManager;
 import top.bogey.touch_tool.utils.GsonUtil;
+import top.bogey.touch_tool.utils.thread.BranchMonitor;
 
 /** 大图、动态针脚、保存重载与长时间运行。长测仅在隔离包明确指定时启动。 */
 public class CanvasSpecialDeviceTest {
@@ -395,6 +396,12 @@ public class CanvasSpecialDeviceTest {
                 layer.enableAccessibility();
                 var provider = androidx.core.view.ViewCompat.getAccessibilityNodeProvider(layer);
                 assertNotNull(provider);
+                var ids = new ArrayList<Integer>();
+                var helper = (BlueprintAccessibility) androidx.core.view.ViewCompat.getAccessibilityDelegate(layer);
+                assertNotNull(helper);
+                helper.getVisibleVirtualViews(ids);
+                assertEquals(List.of(0, 1, 3, 2, 4, 5), ids.subList(0, 6));
+                for (int i = 0; i < a.getPins().size(); i++) assertEquals(10 + i, (int) ids.get(i + 6));
                 assertEquals(6 + a.getPins().size(), provider.createAccessibilityNodeInfo(-1).getChildCount());
                 assertTrue(provider.createAccessibilityNodeInfo(0).isHeading());
                 assertTrue(provider.createAccessibilityNodeInfo(0).getText().toString().contains(a.getTitle()));
@@ -427,6 +434,73 @@ public class CanvasSpecialDeviceTest {
                 return null;
             });
             await(() -> find(view, far) instanceof ActionCard c && c.isNeedDraw() && view.getSelectedActions().contains(far));
+        } finally {
+            unmount(view);
+        }
+    }
+
+    private static Bitmap badgeArea(View card) {
+        int edge = Math.round(28 * card.getResources().getDisplayMetrics().density);
+        Bitmap area = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(area);
+        canvas.translate(edge - card.getWidth(), 0);
+        card.draw(canvas);
+        return area;
+    }
+
+    // 执行副本以原 id 触发角标。实际硬件绘制回调和区域像素同时校验，收尾后角标必须消失。
+    @Test public void runningBadgeAndLocalRefresh() throws Exception {
+        Task task = Bench.chain(1000, false);
+        DelayAction a = (DelayAction) task.getActions().get(1);
+        DelayAction other = (DelayAction) task.getActions().get(2);
+        other.setPos(0, 30);
+        a.setExpandType(Action.ExpandType.FULL);
+        other.setExpandType(Action.ExpandType.FULL);
+        var view = mount(task);
+        try {
+            await(() -> find(view, a) instanceof BlueprintRenderer.Layer layer && layer.painted
+                    && find(view, other) instanceof BlueprintRenderer.Layer b && b.painted);
+            var layer = ui(() -> (BlueprintRenderer.Layer) find(view, a));
+            var neighbor = ui(() -> (BlueprintRenderer.Layer) find(view, other));
+            var original = ui(() -> layer.stamp);
+            var adjacent = ui(() -> neighbor.stamp);
+            Bitmap idle = ui(() -> {
+                Bitmap before = badgeArea(layer);
+                layer.painted = false;
+                return before;
+            });
+            BranchMonitor.addRunning(a.getId());
+            try {
+                await(() -> layer.painted);
+                ui(() -> {
+                    Bitmap active = badgeArea(layer);
+                    assertFalse(idle.sameAs(active));
+                    active.recycle();
+                    layer.painted = false;
+                    return null;
+                });
+            } finally {
+                BranchMonitor.removeRunning(a.getId());
+            }
+            await(() -> layer.painted);
+            ui(() -> {
+                Bitmap restored = badgeArea(layer);
+                assertTrue(idle.sameAs(restored));
+                restored.recycle();
+                idle.recycle();
+                a.getDelay().setValue(task, new PinValueArea(222, 333));
+                return null;
+            });
+            await(() -> layer.stamp != original);
+            ui(() -> {
+                assertSame(layer, find(view, a));
+                assertSame(adjacent, neighbor.stamp);
+                view.focusCardWhenReady(a.getId());
+                assertEquals(List.of(a), view.getSelectedActions());
+                assertSame(a, view.getActionCard(a).getAction());
+                assertEquals(222, a.getDelay().getValue(PinValueArea.class).getMin());
+                return null;
+            });
         } finally {
             unmount(view);
         }

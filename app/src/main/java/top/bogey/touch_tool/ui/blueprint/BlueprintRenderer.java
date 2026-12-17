@@ -148,9 +148,13 @@ final class BlueprintRenderer {
     record Stamp(Picture commands, List<Icon> icons, CardGeometry geometry, List<PinGeometry> slots, List<ExecutionSlot> execution,
                  TextPaint position, float rightInset, int width, int height) {}
 
+    static boolean enabled() {
+        return CANVAS_RENDERER && CardLayoutEngine.GEOMETRY_ENGINE && Build.VERSION.SDK_INT >= 28;
+    }
+
     static boolean handles(Action action) {
-        if (!CANVAS_RENDERER || !CardLayoutEngine.GEOMETRY_ENGINE || Build.VERSION.SDK_INT < 28
-                || action == null || action.getPos() == null || !CardLayoutEngine.supports(action.getType())) return false;
+        if (!enabled() || action == null || action.getPos() == null || !CardLayoutEngine.supports(action.getType()))
+            return false;
         switch (action.getType()) {
             case BATTERY_START, SCREEN_START, GET_CURRENT_TIME -> {
                 if (!CANVAS_SPECIAL_CARD.contains(action.getType())) return false;
@@ -366,8 +370,8 @@ final class BlueprintRenderer {
         // 未启用辅助功能时保持普通节点成本，悬停进入后补充虚拟子节点。
         void enableAccessibility() {
             if (accessibility != null) return;
-            setContentDescription(null);
             accessibility = new BlueprintAccessibility(this);
+            setContentDescription(null);
             ViewCompat.setAccessibilityDelegate(this, accessibility);
         }
 

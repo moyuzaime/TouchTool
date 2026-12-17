@@ -620,7 +620,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void setCameraScale(float value) {
         boolean wasOverview = isOverview();
         scale = value;
-        if (scale < BlueprintWindow.WIDGET_SCALE) widgetQueue.clear();
+        if (scale < compactThreshold()) widgetQueue.clear();
         if (wasOverview != isOverview()) {
             lastRefreshVp.setEmpty();
             if (isOverview()) {
@@ -2536,8 +2536,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     // 捏合跨过编辑阈值时，已显示的值保持原样，已隐藏的等松手后再恢复。
+    // 编辑倍率下自绘和原生使用相同信息量。预取仍从 35% 开始，屏外不抢建编辑器。
+    private float compactThreshold() {
+        return BlueprintRenderer.enabled() ? BlueprintCamera.MIN_SCALE : BlueprintWindow.WIDGET_SCALE;
+    }
+
     private boolean keepCompact(ActionCard card) {
-        return scale < BlueprintWindow.WIDGET_SCALE || (touchState == TouchState.TOUCH_SCALE && card.isCompact());
+        return scale < compactThreshold() || (touchState == TouchState.TOUCH_SCALE && card.isCompact());
     }
 
     private boolean isPanCardWorkPaused() {

@@ -24,6 +24,8 @@ final class BlueprintAccessibility extends ExploreByTouchHelper {
     private static final int TITLE = 0;
     private static final int BUTTON_BASE = 1;
     private static final int PIN_BASE = 10;
+    // 虚拟 id 保持稳定。朗读顺序对齐标题右侧编辑按钮和下一排从左到右的控件。
+    private static final int[] TOOLBAR_ORDER = {0, 2, 1, 3, 4};
     private static final int[] BUTTONS = {R.id.editButton, R.id.lockButton, R.id.expandButton,
             R.id.copyButton, R.id.removeButton};
     private final BlueprintRenderer.Layer layer;
@@ -47,7 +49,7 @@ final class BlueprintAccessibility extends ExploreByTouchHelper {
 
     @Override protected void getVisibleVirtualViews(List<Integer> ids) {
         ids.add(TITLE);
-        for (int i = 0; i < BUTTONS.length; i++) ids.add(BUTTON_BASE + i);
+        for (int index : TOOLBAR_ORDER) ids.add(BUTTON_BASE + index);
         for (int i = 0; i < layer.stamp.slots().size(); i++) {
             if (layer.stamp.slots().get(i) != null) ids.add(PIN_BASE + i);
         }
@@ -56,7 +58,7 @@ final class BlueprintAccessibility extends ExploreByTouchHelper {
     private String buttonText(int index) {
         Action action = layer.action;
         return layer.getContext().getString(switch (index) {
-            case 0 -> R.string.action_add_des;
+            case 0 -> R.string.control_edit_card;
             case 1 -> action.isLocked() ? R.string.control_unlock_card : R.string.control_lock_card;
             case 2 -> switch (action.getExpandType()) {
                 case NONE -> R.string.control_card_none;
