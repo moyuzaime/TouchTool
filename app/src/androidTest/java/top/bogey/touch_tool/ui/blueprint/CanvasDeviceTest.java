@@ -26,7 +26,9 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
@@ -101,7 +103,7 @@ public class CanvasDeviceTest {
         }
         float area = width * (float) height, mean = sum / area, fraction = outliers / area;
         String detail = name + " scale=" + scale + " mean=" + mean + " fraction=" + fraction;
-        Log.i("R5Canvas", detail);
+        Log.i(name.startsWith("return ") ? "R7Zoom" : "R5Canvas", detail);
         if (mean > 4 || fraction > .02f) failed++;
         if (name.startsWith("DELAY night=false") || name.startsWith("STRING_EQUAL night=true")) {
             String suffix = name.replace(" ", "_") + "_" + scale + ".png";
@@ -116,6 +118,7 @@ public class CanvasDeviceTest {
         Task task = new Task();
         Action action = ActionInfo.getActionInfo(type).newInstance();
         action.setPos(35, -2);
+        if (action instanceof DelayAction delay) delay.getDelay().setValue(new PinValueArea(500, 500));
         action.setDescription(type == ActionType.DELAY ? "应用启动后\n等待页面稳定" : "检查输入\n匹配后继续");
         action.setExpandType(expand);
         task.addAction(action);
@@ -128,35 +131,71 @@ public class CanvasDeviceTest {
         measure(layer);
         ActionCard.clearMeasureCache();
         NormalActionCard original = new NormalActionCard(c, task, action);
-        original.updateCardPos(0, 0);
-        measure(original);
-        // 两条路径都必须保留整段多行备注，不能以相同的裁切结果通过截图对照。
-        android.widget.TextView description = original.findViewById(R.id.des);
-        assertTrue(name + " 备注行数", description.getLineCount() >= 2);
-        int required = description.getLayout().getHeight() + description.getCompoundPaddingTop()
-                + description.getCompoundPaddingBottom();
-        assertTrue(name + " 原生备注高度不足", description.getHeight() >= required);
-        assertTrue(name + " 自绘备注高度不足", stamp.geometry().spec.description().box().height() >= required);
-        assertEquals(name + " width", original.getWidth(), layer.getWidth());
-        assertEquals(name + " height", original.getHeight(), layer.getHeight());
-        assertTrue(name, views(layer) * 5 <= views(original));
-        for (Pin p : action.getPins()) {
-            var row = original.getPinView(p.getId());
-            LinkEndpoint endpoint = layer.slot(p.getId());
-            if (row == null || row.getVisibility() != View.VISIBLE) {
-                assertNull(name, endpoint);
-                continue;
+        var overlay = ((ViewGroup) top.bogey.touch_tool.MainApplication.getInstance().getActivity()
+                .getWindow().getDecorView()).getOverlay();
+        overlay.add(original);
+        try {
+            original.updateCardPos(0, 0);
+            measure(original);
+            original.getViewTreeObserver().dispatchOnPreDraw();
+            // 两条路径都必须保留整段多行备注，不能以相同的裁切结果通过截图对照。
+            android.widget.TextView description = original.findViewById(R.id.des);
+            assertTrue(name + " 备注行数", description.getLineCount() >= 2);
+            int required = description.getLayout().getHeight() + description.getCompoundPaddingTop()
+                    + description.getCompoundPaddingBottom();
+            assertTrue(name + " 原生备注高度不足", description.getHeight() >= required);
+            assertTrue(name + " 自绘备注高度不足", stamp.geometry().spec.description().box().height() >= required);
+            assertEquals(name + " width", original.getWidth(), layer.getWidth());
+            assertEquals(name + " height", original.getHeight(), layer.getHeight());
+            assertTrue(name, views(layer) * 5 <= views(original));
+            for (Pin p : action.getPins()) {
+                var row = original.getPinView(p.getId());
+                LinkEndpoint endpoint = layer.slot(p.getId());
+                if (row == null || row.getVisibility() != View.VISIBLE) {
+                    assertNull(name, endpoint);
+                    continue;
+                }
+                assertNotNull(name, endpoint);
+                View slot = row.getSlotBox();
+                PointF real = DisplayUtil.getLocationRelativeToView(slot, original);
+                PointF rendered = endpoint.getSlotPosInContent(0, new PointF());
+                real.x += p.isVertical() ? slot.getWidth() / 2f : p.isOut() ? slot.getWidth() : 0f;
+                real.y += !p.isVertical() ? slot.getHeight() / 2f : p.isOut() ? slot.getHeight() : 0f;
+                assertEquals(name, real.x, rendered.x, .5f);
+                assertEquals(name, real.y, rendered.y, .5f);
             }
-            assertNotNull(name, endpoint);
-            View slot = row.getSlotBox();
-            PointF real = DisplayUtil.getLocationRelativeToView(slot, original);
-            PointF rendered = endpoint.getSlotPosInContent(0, new PointF());
-            real.x += p.isVertical() ? slot.getWidth() / 2f : p.isOut() ? slot.getWidth() : 0f;
-            real.y += !p.isVertical() ? slot.getHeight() / 2f : p.isOut() ? slot.getHeight() : 0f;
-            assertEquals(name, real.x, rendered.x, .5f);
-            assertEquals(name, real.y, rendered.y, .5f);
+            for (float scale : new float[]{.2f, .4f, .75f, 1f}) compare(name, original, layer, scale);
+            // 两端图标先按相同倍率顺序栅格化，再检查从 100% 缩回 20% 时的缓存结果。
+            compare("return " + name, original, layer, .2f);
+            if (action instanceof DelayAction delay && expand == Action.ExpandType.FULL) {
+                // 数值等宽且锁定状态相同，改值后仅数值区域应发生变化。避免两个未入窗控件同时空白。
+                var row = original.getPinView(delay.getDelay().getId());
+                android.widget.EditText low = row.findViewById(R.id.lowEdit);
+                assertEquals("500", low.getText().toString());
+                var area = stamp.slots().get(action.getPins().indexOf(delay.getDelay())).spec().value();
+                var next = new DelayAction();
+                next.setPos(35, -2);
+                next.setExpandType(expand);
+                next.setDescription(action.getDescription());
+                next.getDelay().setValue(new PinValueArea(888, 888));
+                Task peer = new Task();
+                peer.addAction(next);
+                var other = new BlueprintRenderer.Layer(c, next, renderer.resolve(c, peer, next));
+                other.position(1f, 12f, 0, 0);
+                measure(other);
+                Bitmap left = capture(layer, 1), right = capture(other, 1);
+                int changed = 0;
+                for (int y = (int) area.top(); y < area.bottom(); y++) {
+                    for (int x = (int) area.left(); x < area.right(); x++)
+                        if (left.getPixel(x, y) != right.getPixel(x, y)) changed++;
+                }
+                left.recycle();
+                right.recycle();
+                assertTrue("数值内容未绘制 " + changed, changed > 40);
+            }
+        } finally {
+            overlay.remove(original);
         }
-        for (float scale : new float[]{.2f, .4f, .75f, 1f}) compare(name, original, layer, scale);
     }
 
     static <T> T ui(Callable<T> body) throws Exception {
@@ -254,6 +293,7 @@ public class CanvasDeviceTest {
     }
 
     @Test public void compareRenderedCards() throws Exception {
+        Bench.foreground(false);
         failed = 0;
         for (boolean night : new boolean[]{false, true}) {
             Context c = context(night);

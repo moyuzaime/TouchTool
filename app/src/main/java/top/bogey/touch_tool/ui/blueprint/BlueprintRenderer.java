@@ -108,6 +108,15 @@ final class BlueprintRenderer {
         }
     }
 
+    // 单行居中的标题和输入框会在预绘制时计算水平滚动位置。模板不会经历窗口帧，需逐项完成。
+    private static void prepareText(View child) {
+        if (child.getVisibility() != View.VISIBLE) return;
+        if (child instanceof android.widget.TextView label) label.onPreDraw();
+        if (child instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) prepareText(group.getChildAt(i));
+        }
+    }
+
     private static Picture captureView(View view) {
         Picture picture = new Picture();
         Canvas target = picture.beginRecording(view.getWidth(), view.getHeight());
@@ -287,6 +296,7 @@ final class BlueprintRenderer {
         int height = frame.getMeasuredHeight();
         if (width <= 0 || height <= 0 || width > 4096 || height > 8192) return null;
         frame.layout(0, 0, width, height);
+        prepareText(frame);
         CardGeometry geometry = CardLayoutEngine.layout(frame, b, action, rows);
         if (geometry == null) return null;
         List<PinGeometry> pins = new ArrayList<>();
