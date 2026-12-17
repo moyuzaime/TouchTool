@@ -33,6 +33,7 @@ import top.bogey.touch_tool.bean.save.log.LogSave;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.runtime.engine.EngineOptions;
 import top.bogey.touch_tool.ui.tool.log.LogFloatView;
 
 /** T11 单独进程。固定夹具交错比较开关，计时结束后逐条读回验证。 */
@@ -47,7 +48,18 @@ public final class DetailLogBenchTest {
         try {
             worker.submit(() -> {
                 int rounds = Integer.parseInt(Bench.args.getString("rounds", "30"));
-                int order = Integer.parseInt(Bench.args.getString("only", "0"));
+                String mode = Bench.args.getString("only", "0");
+                boolean rust = mode.startsWith("rust");
+                if (rust || mode.startsWith("fast")) {
+                    EngineOptions.configure(rust);
+                    try {
+                        compare(activity, rounds, Integer.parseInt(mode.substring(4)));
+                    } finally {
+                        EngineOptions.configure(false);
+                    }
+                    return null;
+                }
+                int order = Integer.parseInt(mode);
                 for (int n : new int[]{50, 1000}) {
                     Task task = Bench.chain(n, false);
                     for (int i = -2; i < rounds; i++) {
@@ -63,9 +75,28 @@ public final class DetailLogBenchTest {
             }).get();
         } finally {
             DetailTrace.active = null;
+            logs.configureFastDetail(false, false);
             worker.shutdownNow();
             assertTrue(worker.awaitTermination(10, TimeUnit.SECONDS));
         }
+    }
+
+    // 轮换原关闭、原开启、优化开启、优化关闭，第二个进程采用反向顺序。
+    private void compare(Activity activity, int rounds, int order) throws Exception {
+        for (int n : new int[]{50, 1000}) {
+            Task task = Bench.chain(n, false);
+            for (int i = -2; i < rounds; i++) {
+                for (int j = 0; j < 4; j++) {
+                    int variant = Math.floorMod(i + (order == 0 ? j : 3 - j), 4);
+                    boolean fast = variant >= 2;
+                    logs.configureFastDetail(fast, fast);
+                    chain(task, n, i, variant == 1 || variant == 2, false, false);
+                }
+            }
+            logs.configureFastDetail(true, true);
+            window(activity, task, n);
+        }
+        fixtures();
     }
 
     // 挂载真实日志视图，经过正常监听、定时刷新与 RecyclerView 布局，不开系统悬浮权限。
@@ -97,6 +128,7 @@ public final class DetailLogBenchTest {
         logs.clearLog(task.getId());
         DetailTrace trace = probe ? new DetailTrace() : null;
         DetailTrace.active = trace;
+        long[] before = save.detailStats();
         long gc = Bench.art("gc-count");
         long bytes = Bench.art("bytes-allocated");
         long begin = System.nanoTime();
@@ -108,6 +140,7 @@ public final class DetailLogBenchTest {
         long collections = Bench.art("gc-count") - gc;
         DetailTrace.active = null;
         assertTrue(bytes >= 0 && gc >= 0 && allocated >= 0 && collections >= 0);
+        assertEquals(Bench.args.getString("only", "").startsWith("rust") ? "RUST_VM" : "JAVA", run.getExecutionPath());
         assertTrue(run.isFinished());
         assertFalse(run.isStopped());
         assertEquals(n, run.getProgress());
@@ -119,6 +152,16 @@ public final class DetailLogBenchTest {
                 .put("pid", android.os.Process.myPid()).put("logs", save.getLogCount())
                 .put("returnNs", elapsed).put("readableNs", elapsed).put("committedNs", elapsed)
                 .put("alloc", allocated).put("gc", collections);
+        long[] stats = save.detailStats();
+        assertEquals(0, stats[0]);
+        assertEquals(0, stats[1]);
+        assertEquals(0, stats[6]);
+        assertEquals(0, stats[7]);
+        boolean fast = LogSaver.FAST_DETAIL_LOG;
+        if (fast && enabled) assertTrue(stats[8] - before[8] >= n);
+        row.put("engine", run.getExecutionPath()).put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
+                .put("drainNs", stats[5] - before[5]).put("writeErrors", stats[6]).put("lost", stats[7])
+                .put("unchanged", stats[8] - before[8]);
         if (probe) metrics(row, trace);
         Bench.emit(row);
         logs.clearLog(task.getId());
@@ -155,7 +198,7 @@ public final class DetailLogBenchTest {
 
     // 快照包含缩略图，锁计时只含 append 与 finish 获取监视器的等待。
     private static void metrics(JSONObject row, DetailTrace t) throws Exception {
-        assertTrue(t.records.get() > 0);
+        if (!LogSaver.FAST_DETAIL_LOG) assertTrue(t.records.get() > 0);
         row.put("snapshotNs", t.snapshot.get()).put("thumbNs", t.thumbnail.get())
                 .put("serializeNs", t.serialize.get()).put("lockNs", t.lock.get())
                 .put("writeNs", t.write.get()).put("notifyNs", t.notifyUi.get())

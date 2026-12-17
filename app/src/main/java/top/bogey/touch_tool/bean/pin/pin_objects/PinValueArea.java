@@ -26,6 +26,11 @@ public class PinValueArea extends PinObject {
         max = GsonUtil.getAsInt(jsonObject, "max", 0);
     }
 
+    // 日志在原始时点取值，不能调用会排序回写的 getMin/getMax。
+    public int rawMin() { return min; }
+
+    public int rawMax() { return max; }
+
     private void sort() {
         if (min > max) {
             int temp = min;

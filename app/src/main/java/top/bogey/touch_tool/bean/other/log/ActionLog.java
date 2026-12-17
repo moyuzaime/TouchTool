@@ -39,6 +39,31 @@ public class ActionLog extends Log {
         taskId = task.getId();
         actionId = action.getId();
 
+        collect(action, trace);
+
+        StringBuilder builder = new StringBuilder();
+        if (index == -1 && action instanceof LoggerAction loggerAction) {
+            builder.append(loggerAction.getLogPin().getValue().toString());
+        } else {
+            builder.append("[").append(index).append("] ");
+            builder.append(action.getFullDescription());
+        }
+        log = builder.toString();
+        if (trace != null) trace.add(trace.snapshot, start);
+    }
+
+    // 结束快照只要求动态值，定位、执行时序与说明沿用开始记录。
+    public void finishValues(Task task, Action action) {
+        if (!taskId.equals(task.getId()) || !actionId.equals(action.getId())) return;
+        DetailTrace trace = DetailTrace.active;
+        long start = trace == null ? 0 : System.nanoTime();
+        values.clear();
+        collect(action, trace);
+        if (trace != null) trace.add(trace.snapshot, start);
+    }
+
+    // 只读取当前针脚，不触发上游求值。
+    private void collect(Action action, DetailTrace trace) {
         for (Pin pin : action.getPins()) {
             PinBase value = pin.getValue();
             if (value instanceof PinObject pinObject) {
@@ -53,16 +78,6 @@ public class ActionLog extends Log {
                 } else values.put(pin.getId(), pinObject);
             }
         }
-
-        StringBuilder builder = new StringBuilder();
-        if (index == -1 && action instanceof LoggerAction loggerAction) {
-            builder.append(loggerAction.getLogPin().getValue().toString());
-        } else {
-            builder.append("[").append(index).append("] ");
-            builder.append(action.getFullDescription());
-        }
-        log = builder.toString();
-        if (trace != null) trace.add(trace.snapshot, start);
     }
 
     // 分支沿用所属卡片的定位信息，针脚快照只在卡片本身显示。

@@ -1496,7 +1496,39 @@ public class TaskRunnable implements Runnable {
 
     public void addDebugLog(Action action, int stackOption) {
         if (action instanceof InnerStartAction) return;
-        if (debug) addLog(new LogInfo(new ActionLog(progress + 1, getTask(), action, stackOption != 0)), stackOption);
+        if (!debug) return;
+        if (!fastDetail()) {
+            addLog(new LogInfo(new ActionLog(progress + 1, getTask(), action, stackOption != 0)), stackOption);
+            return;
+        }
+        if (stackOption == -1) {
+            finishAction(action);
+        } else {
+            ActionLog snapshot = new ActionLog(progress + 1, getTask(), action, stackOption != 0);
+            addLog(new LogInfo(snapshot, true), stackOption);
+        }
+    }
+
+    private boolean rustLogSource;
+
+    // 运行入口确认引擎之后标明来源，分支继承所属根任务的开关。
+    public void setRustLogSource(boolean rust) {
+        rustLogSource = rust;
+    }
+
+    private boolean fastDetail() {
+        return getRoot().rustLogSource ? LogSaver.FAST_RUST_DETAIL_LOG : LogSaver.FAST_DETAIL_LOG;
+    }
+
+    // 结束事件只更新入栈时的值，无需再分配一次节点和 UUID。
+    private synchronized void finishAction(Action action) {
+        if (logStack.isEmpty()) return;
+        LogInfo info = logStack.pop();
+        try {
+            if (info.getLogObject() instanceof ActionLog log) log.finishValues(getTask(), action);
+        } finally {
+            LogSaver.getInstance().finish(getRoot().task.getId(), info);
+        }
     }
 
     // 继承本次运行的开关，主流程继续后仍以原卡片为父节点。

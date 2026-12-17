@@ -12,6 +12,10 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 
 public class LogSaver {
+    // 两个引擎分别验收，用户的详细日志设置不受影响。
+    public static volatile boolean FAST_DETAIL_LOG;
+    public static volatile boolean FAST_RUST_DETAIL_LOG;
+
     private static LogSaver instance;
 
     public static LogSaver getInstance() {
@@ -64,6 +68,13 @@ public class LogSaver {
         LogSave save = getLogSave(key);
         save.clearLog();
         notifyChanged(save);
+    }
+
+    // 切换实现前排空已接收记录。运行中节点仍按入栈时的格式完成。
+    public void configureFastDetail(boolean java, boolean rust) {
+        FAST_DETAIL_LOG = java;
+        FAST_RUST_DETAIL_LOG = rust;
+        for (LogSave save : saves.values()) save.drain();
     }
 
     // 只通知数据变化，悬浮窗按批读取当前快照。

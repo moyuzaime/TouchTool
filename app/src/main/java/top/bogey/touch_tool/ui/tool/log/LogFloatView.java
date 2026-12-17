@@ -47,6 +47,8 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
     private int maxWidth, maxHeight;
 
     private volatile Task task;
+    // 为布局与绘制留出时间，仍合并同一批写入通知。
+    private static final long REFRESH_DELAY_MS = 48;
     private final AtomicBoolean refreshPending = new AtomicBoolean();
     private final Runnable refresh = () -> {
         refreshPending.set(false);
@@ -329,7 +331,7 @@ public class LogFloatView extends FrameLayout implements FloatInterface, LogSave
     public void onLogsChanged(LogSave save) {
         Task current = task;
         if (current == null || !save.getKey().equals(current.getId())) return;
-        if (refreshPending.compareAndSet(false, true)) postDelayed(refresh, 80);
+        if (refreshPending.compareAndSet(false, true)) postDelayed(refresh, REFRESH_DELAY_MS);
     }
 
     private void showTaskLogs() {
