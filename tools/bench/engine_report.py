@@ -48,9 +48,9 @@ def summarize(rows):
             require("memory" not in result, "重复原生内存采样")
             result["memory"] = row
             continue
-        require(kind in {"engine", "loop", "startup"}, f"未知数据 {kind}")
+        require(kind in {"engine", "loop", "startup", "equivalent"}, f"未知数据 {kind}")
         n, case, index = row["n"], row["case"], row["round"]
-        require("error" not in row and row["actual"] == n, f"{case} 输出不符")
+        require("error" not in row and (kind == "equivalent" or row["actual"] == n), f"{case} 输出不符")
         if kind == "engine":
             require(row["steps"] == row["sleeps"] == n, f"{case} 步数不符")
             require(row["nativeRuns"] == 1 and row["path"] == "RUST_VM", f"{case} 执行路径不符")
@@ -61,6 +61,23 @@ def summarize(rows):
                 require(row["compiles"] == 1, "冷编译未执行")
             if case == "depth":
                 require(abs(row["firstDepth"] - row["lastDepth"]) <= 2, "顺序栈深异常")
+        elif kind == "equivalent":
+            path = row["path"]
+            require(case in ("T02", "T03") and n in (10000, 100000), "等量对照工作量有误")
+            require(row["result"] == (n if case == "T02" else n * (n - 1) // 2), "累加结果不符")
+            require(path in ("java", "rust", "direct") or (path in ("vm", "reuse") and case == "T02"), "未知测量路径")
+            require(row["nativeRuns"] == int(path == "rust") and row["javaRuns"] == int(path in ("java", "reuse")),
+                    "等量测试业务路径不符")
+            require(row["steps"] == (n + 1 if path == "rust" else 0), "等量测试业务步数不符")
+            require(0 < row["ns"] <= row["drainedNs"], "排空计时不符")
+            native = path in ("rust", "vm")
+            if native:
+                require(0 < row["jniCalls"] <= 8 + 3 * ((n + 512) // 512) and row["bytes"] > 0,
+                        "等量测试 JNI 批次不符")
+            else:
+                require(row["jniCalls"] == row["bytes"] == 0, "等量测试 Java 路径含 JNI")
+            require(0 <= row["compileNs"] <= row["prepareNs"] <= row["ns"], "编译计时不符")
+            case += "/" + path
         elif kind == "startup":
             require(row["engine"] in ("java", "rust"), "缺少启动执行路径")
             native = row["engine"] == "rust"
@@ -204,6 +221,29 @@ def validate_mix(rows, matched=False):
             require(max(medians) - min(medians) <= tolerance, f"{work} 环境不可比 {key}")
 
 
+def validate_equivalent(rows):
+    """检查 T02、T03 同轮旋转、设备、预热和热环境，避免混合不同路径与工作量。"""
+    require(len([r for r in rows if r["kind"] == "env"]) == 1, "需且仅需一份采集环境")
+    series = [r for r in rows if r["kind"] != "env"]
+    expected = []
+    for n in (10000, 100000):
+        for case, paths in (("T02", ("direct", "java", "reuse", "rust", "vm")), ("T03", ("direct", "java", "rust"))):
+            rounds = 15 if case == "T02" else 12
+            for index in range(-1, rounds):
+                for pos in range(len(paths)):
+                    expected.append((case, n, index, paths[(index + pos) % len(paths)]))
+            by_case = [r for r in series if r["n"] == n and r["case"] == case and r["round"] >= 0]
+            for key, tolerance in (("thermal", 0), ("tempTenthsC", 30)):
+                medians = []
+                for path in paths:
+                    values = sorted(r["resources"][key] for r in by_case if r["path"] == path)
+                    require(len(values) == rounds and values[0] >= 0, f"{case}/{n}/{path} 样本缺失")
+                    medians.append(values[(rounds - 1) // 2])
+                require(max(medians) - min(medians) <= tolerance, f"{case}/{n} 环境不可比 {key}")
+    require(all(r["kind"] == "equivalent" for r in series), "不接受其他测量范围")
+    require([(r["case"], r["n"], r["round"], r["path"]) for r in series] == expected, "等量对照轮换不符")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path, nargs="+")
@@ -211,6 +251,7 @@ def main():
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--mix", action="store_true")
     parser.add_argument("--matched", action="store_true")
+    parser.add_argument("--equivalent", action="store_true")
     parser.add_argument("--env", type=Path, help="采集设备 serial、system、size 和 fixture 的 JSON")
     parser.add_argument("--baseline", action="append", type=Path, default=[], help="已有 R0 格式报告目录，可多次指定")
     args = parser.parse_args()
@@ -218,6 +259,8 @@ def main():
     summary = summarize(rows)
     if args.full:
         validate(summary)
+    if args.equivalent:
+        validate_equivalent(rows)
     if args.mix or args.matched:
         validate_mix(rows, args.matched)
     comparisons = {}
