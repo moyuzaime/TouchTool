@@ -1,8 +1,10 @@
 package top.bogey.touch_tool.runtime.engine;
 
+import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.TaskFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
@@ -15,6 +17,7 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 public final class EngineSession implements AutoCloseable {
     private PlanCache<byte[], EngineOptions.Plan>.Lease lease;
     private RustHandle run;
+    private TaskFrames frames;
     private DelayDispatch dispatch;
     private DelayContext context;
     private ComputeContext compute;
@@ -27,12 +30,19 @@ public final class EngineSession implements AutoCloseable {
     public static EngineSession open(Task task, TaskRunnable runnable, StartAction entry) {
         EngineSession session = new EngineSession();
         EngineOptions.Mode mode = EngineOptions.mode();
-        if (mode != null) {
+        // 已提交的分支跟随原根任务，不能因关闭后续启动开关而重放到其它引擎。
+        boolean branch = entry instanceof InnerStartAction inner && inner.getBranch() != null;
+        if (mode != null || branch) {
             long begin = System.nanoTime();
             try {
-                session.prepare(task, runnable, entry, mode);
+                session.frames = TaskFrames.prepare(task, runnable, entry);
+                if (session.frames == null) {
+                    if (branch) throw new IllegalStateException("分支请求已失效");
+                    session.prepare(task, runnable, entry, mode);
+                }
             } catch (RuntimeException | LinkageError failure) {
                 session.release();
+                if (branch) throw failure;
                 EngineDiagnostics.FALLBACK.incrementAndGet();
                 EngineDiagnostics.fallback = failure instanceof Rejected || failure instanceof RustError
                         ? failure.getMessage() : failure.getClass().getSimpleName();
@@ -40,7 +50,7 @@ public final class EngineSession implements AutoCloseable {
                 EngineDiagnostics.PREPARE_NS.addAndGet(System.nanoTime() - begin);
             }
         }
-        if (session.run == null) EngineDiagnostics.JAVA.incrementAndGet();
+        if (session.run == null && session.frames == null) EngineDiagnostics.JAVA.incrementAndGet();
         else EngineDiagnostics.NATIVE.incrementAndGet();
         EngineDiagnostics.ACTIVE.incrementAndGet();
         return session;
@@ -97,6 +107,18 @@ public final class EngineSession implements AutoCloseable {
     public boolean execute(BooleanResultCallback callback) {
         if (entered || closed) throw new IllegalStateException("任务会话已启动或关闭");
         entered = true;
+        if (frames != null) {
+            try {
+                frames.execute(callback);
+                return true;
+            } catch (RuntimeException | LinkageError failure) {
+                EngineDiagnostics.ERRORS.incrementAndGet();
+                throw failure;
+            } finally {
+                EngineDiagnostics.STEPS.addAndGet(frames.steps());
+                EngineDiagnostics.OPS.addAndGet(frames.ops());
+            }
+        }
         if (run == null) return false;
         try {
             context.begin(callback);
@@ -134,8 +156,10 @@ public final class EngineSession implements AutoCloseable {
     // 先关闭运行，再归还只读计划。预检中任一步失败也使用相同的释放顺序。
     private void release() {
         try {
+            if (frames != null) frames.close();
             if (run != null) run.close();
         } finally {
+            frames = null;
             run = null;
             dispatch = null;
             context = null;
