@@ -69,6 +69,14 @@ class EngineReportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_mix(rows)
 
+    def test_startup_measurement_requires_cache_hit_and_valid_allocations(self):
+        row = dict(kind="startup", case="T13-start", n=1000, actual=1000, round=0,
+                   engine="rust", path="RUST_VM", hits=1, startupAlloc=3, alloc=5)
+        self.assertEqual(3, summarize([row])["T13-start/rust/1000"]["startupAlloc"]["p50"])
+        for bad in [dict(hits=0), dict(path="JAVA"), dict(startupAlloc=-1), dict(alloc=1)]:
+            with self.assertRaises(ValueError):
+                summarize([row | bad])
+
     def test_windows_progress_and_truncation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "status.txt"

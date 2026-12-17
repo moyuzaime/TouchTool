@@ -48,7 +48,7 @@ def summarize(rows):
             require("memory" not in result, "重复原生内存采样")
             result["memory"] = row
             continue
-        require(kind in {"engine", "loop"}, f"未知数据 {kind}")
+        require(kind in {"engine", "loop", "startup"}, f"未知数据 {kind}")
         n, case, index = row["n"], row["case"], row["round"]
         require("error" not in row and row["actual"] == n, f"{case} 输出不符")
         if kind == "engine":
@@ -61,6 +61,13 @@ def summarize(rows):
                 require(row["compiles"] == 1, "冷编译未执行")
             if case == "depth":
                 require(abs(row["firstDepth"] - row["lastDepth"]) <= 2, "顺序栈深异常")
+        elif kind == "startup":
+            require(row["engine"] in ("java", "rust"), "缺少启动执行路径")
+            native = row["engine"] == "rust"
+            require(row["path"] == ("RUST_VM" if native else "JAVA"), "启动发生回退")
+            require(row["hits"] == int(native) and 0 <= row["startupAlloc"] <= row["alloc"],
+                    "启动命中或分配计数不符")
+            case += "/" + row["engine"]
         else:
             require(row["engine"] in ("java", "rust"), "缺少循环执行路径")
             expected = "JAVA" if row["engine"] == "java" else "RUST_COMPUTE"
@@ -104,6 +111,9 @@ def validate(summary):
             require(row["warmed"] and row["rounds"] >= minimum, f"{case}/{n} 缺少轮次或预热")
     require(summary["T13/1000"]["warmed"] and summary["T13/1000"]["rounds"] >= 100,
             "T13 至少预热 1 次并启动 100 次")
+    for side in ("java", "rust"):
+        row = summary[f"T13-start/{side}/1000"]
+        require(row["warmed"] and row["rounds"] >= 10, f"{side} 独立启动分配轮次不足")
     require(summary["depth/50000"]["rounds"] >= 1, "五万张链未验证")
     require(summary["memory"]["n"] == 10000 and summary["memory/10000"]["rounds"] >= 5,
             "缺少万卡内存采样")

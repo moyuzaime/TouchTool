@@ -154,6 +154,46 @@ public class EnginePerfDeviceTest {
         }
     }
 
+    // 独立读取到压栈为止的 ART 分配。R0 只有整次任务计数，所以另用同 APK 的 Java 路径交错对照。
+    @Test public void startupAllocation() throws Exception {
+        Task task = Bench.chain(1000, false);
+        for (int round = -1; round < 10; round++) {
+            for (int side = 0; side < 2; side++) {
+                boolean rust = ((round + side) & 1) == 0;
+                EngineOptions.configure(rust);
+                // 切换开关会清空缓存。每个样本在相应引擎上单独预热，压栈读计数的成本独立于时延组。
+                Observed warm = new Observed(task, 1000, false);
+                warm.setDebug(false);
+                warm.run();
+                assertEquals(1000, warm.getProgress());
+                var before = EngineDiagnostics.snapshot();
+                long[] atStack = {-1};
+                long baseline = Bench.art("bytes-allocated");
+                Observed run = new Observed(task, 1000, false) {
+                    @Override public void pushStack(Task copy, Action action) {
+                        atStack[0] = Bench.art("bytes-allocated");
+                        super.pushStack(copy, action);
+                    }
+                };
+                run.setDebug(false);
+                run.run();
+                long end = Bench.art("bytes-allocated");
+                long hits = EngineDiagnostics.snapshot().planHits() - before.planHits();
+                assertTrue(baseline >= 0 && atStack[0] >= baseline && end >= atStack[0]);
+                assertEquals(rust ? 1 : 0, hits);
+                assertEquals(rust ? "RUST_VM" : "JAVA", run.getExecutionPath());
+                assertEquals(1000, run.getProgress());
+                assertEquals(1000, run.calls);
+                assertFalse(run.isStopped());
+                Bench.emit(new JSONObject().put("kind", "startup").put("case", "T13-start")
+                        .put("path", run.getExecutionPath()).put("engine", rust ? "rust" : "java")
+                        .put("n", 1000).put("actual", run.getProgress()).put("round", round)
+                        .put("hits", hits).put("startupAlloc", atStack[0] - baseline)
+                        .put("alloc", end - baseline).put("resources", Bench.resources()));
+            }
+        }
+    }
+
     // 用不同位置的 50,000 张卡核对首末栈深。独立用例避免预热缓存挤占大图空间。
     @Test public void distinctLongChain() throws Exception {
         Task task = Bench.chain(50000, false);
