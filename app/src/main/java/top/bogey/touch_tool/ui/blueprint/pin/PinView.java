@@ -293,6 +293,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     public abstract BlueprintIconButton getCopyAndPasteButton();
 
     public void refreshPin() {
+        if (card instanceof NormalActionCard normal) normal.invalidateGeometry();
         if (slotView != null) slotView.setLinked(pin.isLinked());
 
         refreshTitle();
@@ -439,6 +440,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     // 槽位基准坐标作废：自身/卡片排版、列表换行、让位平移之后都要调
     public void invalidateSlotCache() {
+        if (card instanceof NormalActionCard normal) normal.invalidateGeometry();
         if (card != null && card.getParent() instanceof CardLayoutView layout) layout.onSlotChanged(card.getAction());
         slotBaseValid = false;
         cardAreaValid = false;
@@ -497,6 +499,14 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     // 基准坐标 = 槽位盒子相对卡片的位置 + 槽在盒子里的偏移，未乘缩放
     private void computeSlotBase() {
+        if (card instanceof NormalActionCard normal) {
+            var geometry = normal.pinGeometry(pin);
+            if (geometry != null) {
+                slotBase.set(geometry.slotX(), geometry.slotY());
+                // 几何对象自己管理失效，回退路径仍保留独立的槽位缓存。
+                return;
+            }
+        }
         View view = getSlotBox();
         DisplayUtil.getLocationRelativeToView(view, card, slotBaseTmp);
         slotBase.set(PinSlotGeometry.slotBaseX(slotBaseTmp.x, view.getWidth(), pin.isOut(), pin.isVertical()),
@@ -595,6 +605,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     @Override
     public void onTitleChanged(Pin origin, String title) {
+        if (card instanceof NormalActionCard normal) normal.invalidateGeometry();
         post(this::refreshPin);
     }
 

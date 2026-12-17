@@ -475,6 +475,14 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     // 命中检测因此从「每次沿父链回溯」降到几次矩形运算
     public void getPinHitArea(PinView pinView, RectF out) {
         float scale = getScaleX();
+        if (this instanceof NormalActionCard normal) {
+            var geometry = normal.pinGeometry(pinView.getPin());
+            if (geometry != null) {
+                var hit = geometry.hit();
+                out.set(hit.left() * scale, hit.top() * scale, hit.right() * scale, hit.bottom() * scale);
+                return;
+            }
+        }
         pinView.getAreaInCard(out);
         if (out.isEmpty()) return;
         out.set(out.left * scale, out.top * scale, out.right * scale, out.bottom * scale);
@@ -526,6 +534,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        CardMeasureCache.ensureConfiguration(getContext());
         boolean layoutPending = hasPendingChildLayout();
         // 视口外卡片已量过一次：直接沿用上次尺寸，跳过子 View 测量。
         // 否则每次 addView 触发的全窗口测量都会把全部卡片（含其 TextView）再量一遍，
@@ -566,17 +575,17 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         int measureWidth = getMeasuredWidth();
         int measureHeight = getMeasuredHeight();
         int gridWidth = (int) (Math.ceil(measureWidth / gridSize) * gridSize);
-        setMeasuredDimension(gridWidth, measureHeight);
+        // 宽度对齐后标题与自动字号可能重新换行，必须按最终宽度重新取得自然高度。
+        if (gridWidth != measureWidth) {
+            widthSpec = MeasureSpec.makeMeasureSpec(gridWidth, MeasureSpec.EXACTLY);
+            if (!(this instanceof NormalActionCard)) {
+                heightSpec = MeasureSpec.makeMeasureSpec(measureHeight, MeasureSpec.EXACTLY);
+            }
+            super.onMeasure(widthSpec, heightSpec);
+            measureHeight = getMeasuredHeight();
+        }
         CardMeasureCache.put(signature, gridWidth, measureHeight);
         if (action != null) CardMeasureCache.putForAction(action.getId(), gridWidth, measureHeight);
-
-        // 内容原本就占满整格时不用再测一遍：尺寸已经对上了
-        if (gridWidth == measureWidth) return;
-
-        // 使用新的测量参数重新测量
-        widthSpec = MeasureSpec.makeMeasureSpec(gridWidth, MeasureSpec.EXACTLY);
-        heightSpec = MeasureSpec.makeMeasureSpec(measureHeight, MeasureSpec.EXACTLY);
-        super.onMeasure(widthSpec, heightSpec);
     }
 
     // 内存紧张时由卡片容器统一清空尺寸缓存
@@ -611,10 +620,10 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         // 特殊卡片（动态参数/输入配置/显示文字等）尺寸不只看针脚，仍走完整测量
         if (info == null || info.getCardClass() != NormalActionCard.class) return null;
         StringBuilder builder = new StringBuilder(96);
-        builder.append(scaledDensity).append('|')
+        builder.append(action.getType()).append('|').append(scaledDensity).append('|')
                 .append(action.getExpandType()).append('|')
-                .append(textLength(action.getTitle())).append('|')
-                .append(textLength(action.getDescription())).append('|');
+                .append(textKey(action.getTitle())).append('|')
+                .append(textKey(action.getDescription())).append('|');
         List<Pin> pins = action.getPins();
         for (int i = 0; i < pins.size(); i++) {
             Pin pin = pins.get(i);
@@ -623,30 +632,33 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
                 continue;
             }
             builder.append(pin.getClass().getSimpleName()).append(',')
-                    .append(textLength(pin.getTitle())).append(',')
+                    .append(textKey(pin.getTitle())).append(',')
                     .append(pin.isHide() ? 1 : 0).append(',')
                     .append(pin.isLinked() ? 1 : 0).append(',');
+            builder.append(pin.isVertical() ? 1 : 0).append(pin.isOut() ? 1 : 0)
+                    .append(pin.isDynamic() ? 1 : 0).append(',');
             String hint = valueHint(pin.getValue());
             if (hint == null) return null;
             builder.append(hint).append(';');
+            if (builder.length() > 2048) return null;
         }
-        return builder.toString();
+        return builder.length() <= 2048 ? builder.toString() : null;
     }
 
     // 针脚值对宽度的影响：文本类取显示文本长度，固定控件取常量；不认识的类型返回 null
     private static String valueHint(PinBase value) {
         if (value == null) return "null";
-        if (value instanceof PinString || value instanceof PinNumber
+        if (value.getClass() == PinString.class || value instanceof PinNumber
                 || value instanceof PinValueArea || value instanceof PinExecute) {
-            return value.getClass().getSimpleName() + ':' + textLength(value.toString());
+            return value.getClass().getSimpleName() + ':' + textKey(value.toString());
         }
         if (value instanceof PinBoolean) return "bool";
         return null;
     }
 
-    private static int textLength(String text) {
-        if (text == null) return 0;
-        return Math.min(text.length(), 64);
+    // 同长度的文字宽度可能完全不同，带长度前缀保留内容边界。
+    private static String textKey(String text) {
+        return text == null ? "-1:" : text.length() + ":" + text;
     }
 
     @SuppressLint("WrongCall")
@@ -712,15 +724,21 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     // 每批按当前针脚集合补建，跨帧不持有迭代器，允许中途增删或展开针脚。
     public void loadWidgetBatch(long deadlineNanos) {
-        if (compact || widgetsEnsured) return;
+        loadWidgetBatch(deadlineNanos, 2);
+    }
+
+    // 多张普通卡共享同一帧的控件配额，返回本张卡实际创建的控件数。
+    public int loadWidgetBatch(long deadlineNanos, int limit) {
+        if (compact || widgetsEnsured) return 0;
         int created = 0;
         for (PinView view : pinViews.values()) {
             if (!view.needsWidget()) continue;
-            if (created >= 2 || (created > 0 && System.nanoTime() >= deadlineNanos)) return;
+            if (created >= limit || (created > 0 && System.nanoTime() >= deadlineNanos)) return created;
             view.ensureWidget();
             created++;
         }
         widgetsEnsured = true;
+        return created;
     }
 
     // 导出需要在测量前同步补全控件。
