@@ -27,5 +27,6 @@ final class RustBridge {
     static native long copyFrame(byte[] frame, byte[] output);
     static native long copyLongs(long[] input, long[] output);
     // 仅 -Pr0Benchmark=true 时包含原生实现。
+    static native long allocations(long[] output);
     static native long measure(int op, int n, long[] input, long[] out);
 }

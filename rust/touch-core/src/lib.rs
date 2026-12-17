@@ -5,11 +5,13 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, LazyLock};
 use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 
-static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
 use touch_runtime::frames::Frames;
 use touch_runtime::{ExecutionContext, Signal};
-const FEATURES: i64 = 0b111111111;
+#[cfg(feature = "bench")]
+mod allocations;
+static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
+const FEATURES: i64 = 0b111111111 | if cfg!(feature = "bench") { 512 } else { 0 };
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -265,6 +267,12 @@ fn vm_error(err: touch_runtime::Error) -> Error {
         touch_runtime::Error::Busy | touch_runtime::Error::Invalid => Error::Invalid,
     }
 }
+
+#[cfg(feature = "bench")]
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_allocations, env, out:jlongArray => {
+    Call{env}.write_longs(out,&allocations::snapshot())?;
+    Ok(0)
+});
 
 // R9 专用原型仅编入隔离测试构建，保留负值数据的完整位模式。
 #[cfg(feature = "bench")]
