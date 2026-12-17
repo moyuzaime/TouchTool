@@ -48,3 +48,19 @@ python -B tools/bench/triggers.py report --out build/rust/triggers-01
 | 通知、广播、电量 | 合成事件验证通知类型过滤、两次连续正文、广播动作匹配和重复电量事件只触发一次。没有读取真实通知或向其它应用发送广播。 |
 
 后六次事件使用 Java 兼容路径。每次核对任务 ID、路径、实际动作步数与完成状态。归档 `triggers-env.json`、`triggers.jsonl`、`triggers.log` 和所用构建摘要，使用 `report` 离线校验结果。进程中断会留下 `.partial`，须在新目录完整重跑。另用 `python -B tools/bench/test_triggers.py` 验证汇总器能拒绝错误证据。
+
+## 文件、等待和前后台
+
+专用隔离包运行 `top.bogey.touch_tool.runtime.engine.EngineAcceptanceDeviceTest`。三个测试分进程启动。脚本只面向已安装的 `.r0` 应用和对应测试包。
+
+```powershell
+python -B tools/bench/engine_accept.py run -s <serial> --smoke --out build/rust/accept-smoke
+python -B tools/bench/engine_accept.py run -s <serial> --out build/rust/accept-full --require-all
+python -B tools/bench/engine_accept.py report --out build/rust/accept-full --require-all
+```
+
+用 `--phases persistence waits switches` 选择子集和顺序。完整汇总要求三套正式数据的设备、版本及构建一致。每个阶段需要完整运行，失败或中断后更换目录重新采集该项。
+
+- `persistence` 在专用沙箱中将两项唯一任务导出为 `.tt` 与加密 `.ttp`，经私有 FileProvider 读回、解密、预检和实际导入组件写入，再加载存档确认。复制时核对标题、引用及原任务未被覆盖。两个引擎各运行一次，在首次进度通知后应用任务代码，确认已启动实例保留旧延时，新实例读取新值，非法根 ID 被拒绝。执行结束只删除本轮新增的任务和文件。不测试外部文档提供商与系统分享。
+- `waits` 四轮交错。任务依次执行 35 ms 延时、复制自有 256 KiB 文件及零延时，核验每步 ID 和文件字节，分别记录等待和复制动作进入至下一步的墙钟。PixelCopy 只读自身窗口的黑色遮罩，单独计时，结果随即释放。系统允许直接访问本机 HTTP 且无代理时另测真实 HTTP 请求卡。服务器只绑定 127.0.0.1，收到请求后等 40 ms 再答复。请求卡仍由 Java 处理。若 `network=false`，该项未执行。时间余量包含启动、调度与收尾，不能视作纯内核时间。
+- `switches` 仅让隔离 Activity 退到后台并重新拉起，按实际停止与恢复回调逐次核对。每次回前台跑 1000 步 Rust 计划，采集内存、句柄及耗时，完整执行 100 次。期间不读取其它应用页面。冒烟只执行两轮，不能据此确认 100 次切换稳定性。
