@@ -5,10 +5,14 @@ import java.util.List;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
+import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.ActionAdapters;
+import top.bogey.touch_tool.runtime.adapter.AdapterRequest;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
@@ -35,8 +39,8 @@ final class DelayContext implements DelayDispatch.Host {
         List<Action> actions = source.getActions();
         for (int i = 0; i < actions.size(); i++) {
             Action action = actions.get(i);
-            // 手动入口含应用列表及显示配置，只复制这一张复杂卡片。
-            task.addAction(i == graph.start ? action.copy() : copyDelay((DelayAction) action));
+            // 手动入口与系统动作含复杂配置，仅按卡复制，图片等对象不跨 JNI。
+            task.addAction(action instanceof DelayAction d ? copyDelay(d) : action.copy());
         }
         return new DelayContext(run, task, graph.start);
     }
@@ -74,6 +78,26 @@ final class DelayContext implements DelayDispatch.Host {
     @Override public boolean interrupted() {
         if (Thread.currentThread().isInterrupted() && !run.isInterrupt()) run.stop();
         return run.isCurrentInterrupt();
+    }
+
+    // 业务在原执行线程同步完成，回调只持有本次请求，出口必须属于当前卡片。
+    @Override public boolean request(int index, long step) {
+        current = index;
+        ExecuteAction action = (ExecuteAction) actions.get(index);
+        run.addExecuteProgress(action);
+        run.addDebugLog(action, 1);
+        action.resetReturnValue(run, action.getInPin());
+        // 出口针脚由本任务持有，无需单独回收。
+        try (AdapterRequest<Pin> request = new AdapterRequest<>(run.getRunId(), step, ignored -> { })) {
+            Pin result = ((BusinessAction) action).perform(run);
+            request.complete(run.getRunId(), step, result);
+            Pin out = request.take();
+            boolean other = out != action.getOutPin();
+            if (other && (ActionAdapters.find(action) != ActionAdapters.DISPLAY || out != action.getPins().get(5)))
+                throw new IllegalStateException("业务出口无效 action=" + action.getId());
+            action.beforeExecuteNext(run, out);
+            return other;
+        }
     }
 
     // 固定范围每次仍消费一次随机数；等待、日志和进度沿用 Java 既有时点。

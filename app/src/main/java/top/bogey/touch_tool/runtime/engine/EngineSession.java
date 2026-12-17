@@ -56,6 +56,8 @@ public final class EngineSession implements AutoCloseable {
         if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM))
             throw new Rejected("原生编译或执行能力不可用");
         DelayGraph graph = DelayGraph.inspect(task, entry.getId());
+        if (graph.adapters() && !RustCore.capabilities().supports(RustCapabilities.ADAPTERS))
+            throw new Rejected("原生动作请求能力不可用");
         context = DelayContext.prepare(runnable, task, graph, mode.isolated());
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
@@ -88,13 +90,15 @@ public final class EngineSession implements AutoCloseable {
                 DelayDispatch.Kind kind = switch (event.status()) {
                     case RustVm.YIELD -> DelayDispatch.Kind.YIELD;
                     case RustVm.WAIT -> DelayDispatch.Kind.WAIT;
+                    case RustVm.REQUEST -> DelayDispatch.Kind.REQUEST;
                     case RustVm.END -> DelayDispatch.Kind.END;
                     case RustVm.STOPPED -> DelayDispatch.Kind.LIMIT;
                     default -> throw new IllegalStateException("顺序执行事件无效 status=" + event.status()
                             + " index=" + event.action());
                 };
                 dispatch.accept(kind, event.action(), event.value(), event.steps(), event.ops(), budget);
-                if (kind == DelayDispatch.Kind.WAIT && !dispatch.closed()) RustVm.resume(run, dispatch.next());
+                if ((kind == DelayDispatch.Kind.WAIT || kind == DelayDispatch.Kind.REQUEST) && !dispatch.closed())
+                    RustVm.resume(run, dispatch.next());
             }
             if (context.interrupted()) RustVm.signal(run, RustVm.STOP);
             return true;

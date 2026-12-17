@@ -10,11 +10,12 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 
 // 运行中切屏（D2）：把当前虚拟屏上的应用任务挪回主屏，或把主屏上的目标应用收进虚拟屏。
 // 成功后同步刷新 TaskRunnable.displayId（切回主屏会释放屏、切到虚拟屏会临时租屏）。
-public class MoveAppDisplayAction extends ExecuteAction {
+public class MoveAppDisplayAction extends ExecuteAction implements BusinessAction {
     private final transient Pin targetPin = new Pin(
             new PinSingleSelect(R.array.display_move_target), R.string.move_app_display_action_target);
     // 放在 appPin 之后、elsePin 之前：旧任务没有该针脚时按默认值补，
@@ -37,6 +38,12 @@ public class MoveAppDisplayAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, perform(runnable));
+    }
+
+    // 业务只返回出口，避免原生调度时再次递归执行后继卡片。
+    @Override
+    public Pin perform(TaskRunnable runnable) {
         PinSingleSelect target = getPinValue(runnable, targetPin);
         PinSingleSelect mode = getPinValue(runnable, modePin);
         PinApplication app = getPinValue(runnable, appPin);
@@ -53,6 +60,6 @@ public class MoveAppDisplayAction extends ExecuteAction {
             moved = runnable.moveAppToVirtualDisplay(packageName);
             runnable.addLog(moved ? "已把应用移到虚拟屏" : "移到虚拟屏失败，检查特权通道与目标应用");
         }
-        executeNext(runnable, moved ? outPin : elsePin);
+        return moved ? outPin : elsePin;
     }
 }
