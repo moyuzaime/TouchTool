@@ -2688,6 +2688,12 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
     }
 
+    // 排列只读已挂载节点尺寸，不为读取边界创建原生控件。
+    View mountedView(Action action) {
+        var layer = layers.get(action.getId());
+        return layer == null ? cards.get(action.getId()) : layer;
+    }
+
     public ActionCard getActionCard(Action action) {
         var layer = layers.get(action.getId());
         return layer == null ? cards.get(action.getId()) : editLayer(layer);
