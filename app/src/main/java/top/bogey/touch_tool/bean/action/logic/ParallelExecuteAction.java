@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -59,6 +60,11 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, perform(runnable, InnerStartAction::new));
+    }
+
+    // 复用线程池、等待、超时和日志收尾。分支入口可携带所属控制帧的票据。
+    public Pin perform(TaskRunnable runnable, BiFunction<Pin, String, InnerStartAction> entry) {
         PinNumber<?> count = getPinValue(runnable, countPin);
         PinNumber<?> timeout = getPinValue(runnable, timeoutPin);
 
@@ -90,7 +96,7 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
             String name = MainApplication.getInstance().getString(R.string.log_branch_number, ++branchIndex);
             // 先记运行态再 runTask：分支可能瞬间就跑完，晚记会把「已结束」又加回来
             BranchMonitor.addRunning(getId());
-            TaskRunnable taskRunnable = service == null ? null : service.runTask(currTask, new InnerStartAction(dynamicPin, name), new ITaskListener() {
+            TaskRunnable taskRunnable = service == null ? null : service.runTask(currTask, entry.apply(dynamicPin, name), new ITaskListener() {
                 @Override
                 public void onExecute(TaskRunnable run, Action action, int progress) {
                     if (runnable.isCurrentInterrupt()) run.stop();
@@ -172,7 +178,7 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
                 + "，停止 " + stoppedCount
                 + "，结果 " + outcome
                 + "，提交 " + submitCost + "ms，总用时 " + (SystemClock.uptimeMillis() - startTime) + "ms");
-        executeNext(runnable, completePin);
+        return completePin;
     }
 
     // 停掉还没结束的分支，返回实际停止的数量

@@ -7,8 +7,9 @@ use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
+use touch_runtime::frames::Frames;
 use touch_runtime::{ExecutionContext, Signal};
-const FEATURES: i64 = 0b1111111;
+const FEATURES: i64 = 0b11111111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -217,6 +218,37 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_trace, env, key
     Call{env}.write_longs(out,&trace)?;
     Ok(0)
 });
+
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_frames, env, data:jlongArray, entry:jint => {
+    let table=Call{env}.longs(data)?;
+    HANDLES.insert(Frames::open(&table,entry).map_err(frame_error)?)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_fork, _env, key:jlong, ticket:jlong, branch:jint => {
+    let frames:Arc<Frames>=HANDLES.acquire(key)?;
+    HANDLES.insert(frames.fork(ticket,branch).map_err(frame_error)?)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_cancel, _env, key:jlong => {
+    let frames:Arc<Frames>=HANDLES.acquire(key)?;
+    frames.cancel().map_err(frame_error)?;
+    Ok(0)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_dispatch, env, key:jlong, ticket:jlong, edge:jint, out:jlongArray => {
+    let call=Call{env};
+    if call.length(out,8)?!=6 {return Err(Error::Bounds);}
+    let frames:Arc<Frames>=HANDLES.acquire(key)?;
+    let event=frames.advance(ticket,edge).map_err(frame_error)?;
+    call.write_longs(out,&[event.ticket,event.pc as i64,event.kind as i64,event.caller as i64,event.depth as i64,event.steps as i64])?;
+    Ok(0)
+});
+
+fn frame_error(err: touch_runtime::frames::Error) -> Error {
+    use touch_runtime::frames::Error::*;
+    match err {
+        Stale => Error::Stale,
+        Invalid => Error::Invalid,
+        Recursion => Error::Exhausted,
+    }
+}
 
 fn vm_error(err: touch_runtime::Error) -> Error {
     match err {
