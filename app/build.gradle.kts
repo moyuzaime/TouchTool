@@ -235,6 +235,7 @@ if (providers.gradleProperty("rustCore").orNull?.toBooleanStrict() ?: haveCargo)
             }).withPathSensitivity(PathSensitivity.RELATIVE)
             inputs.property("ndk", ndk)
             inputs.property("flags", flags)
+            inputs.property("bench", r0Benchmark)
 
             outputs.file(symbols)
             val clang = sdk.get().file("ndk/$ndk/toolchains/llvm/prebuilt/$host/bin/clang$suffix").asFile
@@ -244,6 +245,7 @@ if (providers.gradleProperty("rustCore").orNull?.toBooleanStrict() ?: haveCargo)
             workingDir(rust)
             executable = if (localCargo.isFile) localCargo.absolutePath else "cargo"
             args("build", "--locked", "-j2", "-p", "touch-core", "--target", target)
+            if (r0Benchmark) args("--features", "bench")
             if (variant == "release") args("--release")
             environment("CARGO_TARGET_DIR", artifacts.get().asFile.absolutePath)
             environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", clang.absolutePath)

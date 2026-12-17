@@ -50,22 +50,52 @@ public class LogSave implements ITreeNodeDataLoader {
     }
 
     // 父节点已经清空时，新日志从根开始，旧节点收尾不能覆盖复用的序号。
-    synchronized void append(LogInfo log, LogInfo parent, boolean executing) {
+    void append(LogInfo log, LogInfo parent, boolean executing) {
+        DetailTrace trace = DetailTrace.active;
+        long wait = trace == null ? 0 : System.nanoTime();
+        synchronized (this) {
+            if (trace != null) trace.add(trace.lock, wait);
+            appendLocked(log, parent, executing, trace);
+        }
+    }
+
+    // 根编号与快照在同一临界区写入，诊断时单列序列化和存储成本。
+    private void appendLocked(LogInfo log, LogInfo parent, boolean executing, DetailTrace trace) {
         boolean root = parent == null || running.get(parent.getUid()) != parent;
         int index = root ? getLogCount() + 1 : 0;
         if (root) log.setUid(String.valueOf(index));
-        mmkv.encode(log.getUid(), GsonUtil.toJson(log));
-        if (root) mmkv.encode(COUNT, index);
-        else log.attachTo(parent);
+        store(log, index, trace);
+        if (!root) log.attachTo(parent);
         if (executing) running.put(log.getUid(), log);
         time = System.currentTimeMillis();
     }
 
     // 沿用入栈时的编号，只在完成时写一次完整子列表。
-    synchronized boolean finish(LogInfo log) {
-        if (!running.remove(log.getUid(), log)) return false;
-        mmkv.encode(log.getUid(), GsonUtil.toJson(log));
-        return true;
+    boolean finish(LogInfo log) {
+        DetailTrace trace = DetailTrace.active;
+        long wait = trace == null ? 0 : System.nanoTime();
+        synchronized (this) {
+            if (trace != null) trace.add(trace.lock, wait);
+            if (!running.remove(log.getUid(), log)) return false;
+            store(log, 0, trace);
+            return true;
+        }
+    }
+
+    // index 为零时仅写记录，子节点和更新操作均不增加根计数。
+    private void store(LogInfo log, int index, DetailTrace trace) {
+        long start = trace == null ? 0 : System.nanoTime();
+        String json = GsonUtil.toJson(log);
+        if (trace != null) {
+            trace.add(trace.serialize, start);
+            start = System.nanoTime();
+        }
+        mmkv.encode(log.getUid(), json);
+        if (index != 0) mmkv.encode(COUNT, index);
+        if (trace != null) {
+            trace.add(trace.write, start);
+            trace.records.incrementAndGet();
+        }
     }
 
     public synchronized boolean isRunning(String uid) {

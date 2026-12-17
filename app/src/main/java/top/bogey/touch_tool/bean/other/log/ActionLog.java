@@ -15,6 +15,7 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
+import top.bogey.touch_tool.bean.save.log.DetailTrace;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
@@ -30,6 +31,8 @@ public class ActionLog extends Log {
 
     public ActionLog(int index, Task task, Action action, boolean execute) {
         super(LogType.ACTION);
+        DetailTrace trace = DetailTrace.active;
+        long start = trace == null ? 0 : System.nanoTime();
         this.index = index;
         this.execute = execute;
         topTaskId = task.getTopParent().getId();
@@ -41,10 +44,12 @@ public class ActionLog extends Log {
             if (value instanceof PinObject pinObject) {
                 // 图片不再原样进日志，缩小一下
                 if (value instanceof PinImage pinImage) {
+                    long thumb = trace == null ? 0 : System.nanoTime();
                     Bitmap bitmap = DisplayUtil.safeScaleBitmap(pinImage.getImage(), 100, 100);
                     PinImage copy = (PinImage) pinImage.copy();
                     copy.setImage(bitmap);
                     values.put(pin.getId(), copy);
+                    if (trace != null) trace.add(trace.thumbnail, thumb);
                 } else values.put(pin.getId(), pinObject);
             }
         }
@@ -57,6 +62,7 @@ public class ActionLog extends Log {
             builder.append(action.getFullDescription());
         }
         log = builder.toString();
+        if (trace != null) trace.add(trace.snapshot, start);
     }
 
     // 分支沿用所属卡片的定位信息，针脚快照只在卡片本身显示。

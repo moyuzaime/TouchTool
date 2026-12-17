@@ -395,7 +395,7 @@ public class RuntimeBenchTest {
     }
 
     // 自定义输入、返回针脚用真实动作同步 UID，重复调用后检查回到父帧。
-    private static final class Child {
+    static final class Child {
         final Task parent = new Task();
         final ExecuteTaskAction invoke = new ExecuteTaskAction();
         final Pin input;

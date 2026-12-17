@@ -68,7 +68,10 @@ public class LogSaver {
 
     // 只通知数据变化，悬浮窗按批读取当前快照。
     private void notifyChanged(LogSave save) {
+        DetailTrace trace = DetailTrace.active;
+        long start = trace == null ? 0 : System.nanoTime();
         for (LogSaveListener listener : listeners) listener.onLogsChanged(save);
+        if (trace != null) trace.add(trace.notifyUi, start);
     }
 
     public void addListener(LogSaveListener listener) {
