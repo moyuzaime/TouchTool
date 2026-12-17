@@ -20,12 +20,13 @@ import top.bogey.touch_tool.bean.save.model.ModelResult;
 import top.bogey.touch_tool.bean.save.model.ModelSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.tree.TreeQuality;
 
-public class ReadScreenTextAction extends ExecuteAction implements SyncAction {
+public class ReadScreenTextAction extends ExecuteAction implements SyncAction, BusinessAction {
     // C5 文本缓存：按「屏 + 帧时间戳 + 区域」失效，同一帧同一区域不重复跑 OCR
     private static volatile String cachedKey;
     private static volatile String cachedText;
@@ -44,6 +45,12 @@ public class ReadScreenTextAction extends ExecuteAction implements SyncAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, perform(runnable));
+    }
+
+    // 业务只返回出口，避免原生调度时再次递归执行后继卡片。
+    @Override
+    public Pin perform(TaskRunnable runnable) {
         sync(runnable.getTask());
 
         String text = "";
@@ -119,7 +126,7 @@ public class ReadScreenTextAction extends ExecuteAction implements SyncAction {
         }
 
         textPin.getValue(PinString.class).setValue(text);
-        executeNext(runnable, outPin);
+        return outPin;
     }
 
     // 缓存命中：把缓存的 OCR 文本按树质量合并规则再算一次（树文本可能变了，以树为准）

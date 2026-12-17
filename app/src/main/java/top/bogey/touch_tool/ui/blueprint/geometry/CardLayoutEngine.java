@@ -4,6 +4,9 @@ import android.text.Layout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.FrameLayout;
+import java.util.Map;
+import top.bogey.touch_tool.bean.action.Action;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,10 +46,15 @@ public final class CardLayoutEngine {
 
     // 普通卡片只从自己的测量树获取输入。标题等同名 id 通过绑定区分。
     public static CardGeometry layout(NormalActionCard card, CardNormalBinding b) {
+        return layout(card, b, card.getAction(), card.getPinViews());
+    }
+
+    // 界面和自绘模板共用相同的叶子测量与父容器定位。
+    public static CardGeometry layout(FrameLayout card, CardNormalBinding b, Action action, Map<String, PinView> views) {
         MeasuredBoxes boxes = new MeasuredBoxes();
         if (!boxes.calculate(card)) return null;
         float density = card.getResources().getDisplayMetrics().density;
-        List<PinLayoutSpec> pins = pins(card, boxes);
+        List<PinLayoutSpec> pins = pins(card, boxes, action, views);
         if (pins == null) return null;
         View root = b.getRoot();
         int width = root.getMeasuredWidth() + card.getPaddingLeft() + card.getPaddingRight();
@@ -61,13 +69,13 @@ public final class CardLayoutEngine {
 
     // 回退时直接读取真实控件的当前位置，包含排序中的平移，不将瞬时结果存入布局缓存。
     public static List<PinLayoutSpec> viewPins(ActionCard card) {
-        return pins(card, null);
+        return pins(card, null, card.getAction(), card.getPinViews());
     }
 
-    private static List<PinLayoutSpec> pins(ActionCard card, MeasuredBoxes boxes) {
+    private static List<PinLayoutSpec> pins(FrameLayout card, MeasuredBoxes boxes, Action action, Map<String, PinView> views) {
         List<PinLayoutSpec> result = new ArrayList<>();
-        for (Pin pin : card.getAction().getPins()) {
-            PinView row = card.getPinView(pin.getId());
+        for (Pin pin : action.getPins()) {
+            PinView row = views.get(pin.getId());
             if (row == null || row.getVisibility() != View.VISIBLE) continue;
             Box area = box(row, card, boxes);
             if (area.width() <= 0 || area.height() <= 0) continue;
@@ -85,7 +93,7 @@ public final class CardLayoutEngine {
         return Collections.unmodifiableList(result);
     }
 
-    private static Box box(View view, ActionCard card, MeasuredBoxes boxes) {
+    private static Box box(View view, FrameLayout card, MeasuredBoxes boxes) {
         return boxes == null ? relative(view, card, 0, 0) : boxes.get(view);
     }
 

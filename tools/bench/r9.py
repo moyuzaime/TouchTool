@@ -109,12 +109,25 @@ def reduction(a,b):
     return None if not a else round(100*(1-b/a),3)
 
 
-def report(folder):
+def check_meta(flags,soak):
+    """避免不同构建、工作量和采样顺序混入正式验收。"""
+    expected={"X","test"} if soak else {"A","B","X","test"}
+    if (not flags["serial"] or flags["serial"].startswith("emulator-") or set(flags["sha256"])!=expected
+        or flags["suite"]!=("soak" if soak else "short") or flags["order"]!=(["X"] if soak else ORDER)
+        or any(len(h)!=64 or set(h)-set("0123456789abcdef") for h in flags["sha256"].values())):
+        raise ValueError("安装记录不完整或顺序错误")
+
+
+def report(folder,require_soak=False):
     """先校验所有模式、工作量、摘要和设备，再计算同算法差异。"""
     collected={}
     info={}
     init=[]
     flags=json.loads((folder/"short-env.json").read_text())
+    check_meta(flags,False)
+    if require_soak and not (folder/"soak.jsonl.gz").exists():
+        raise ValueError("正式验收缺少 30 分钟混合计算")
+    last_time=0
     for i,order in enumerate(ORDER):
         for mode in order:
             name=f"{i}-{mode}"
@@ -126,12 +139,23 @@ def report(folder):
                 if first.get("case")!="init" or first["invalid"]!=4 or first["live"]!=0:
                     raise ValueError("自检失败 "+name)
                 init.append(first["initNs"])
-            wanted=expected("JC" if mode=="X" else mode,i)
+            modes=("JC" if not i%2 else "CJ") if mode=="X" else mode
+            wanted=expected(modes,i)
+            sequence=[(m,op,n) for op,counts in MATRIX.items() for n in counts for m in modes]
+            if [(r["mode"],r["op"],r["n"]) for r in rows]!=sequence:
+                raise ValueError("样本顺序不符 "+name)
+            if any(r["uptime"]<=last_time for r in rows):
+                raise ValueError("设备时间回退 "+name)
+            last_time=rows[-1]["uptime"]
             for r in rows:
                 k=(r["mode"],r["op"],r["n"],r["round"])
                 if k not in wanted or r["ns"]<=0 or r["nativeAllocBytes"]<0:
                     raise ValueError("异常样本 "+str(k))
-                if r["mode"]=="C" and r["jniNs"]<=0: raise ValueError("JNI 计时缺失")
+                if r["mode"]=="C":
+                    if r["jniNs"]<=0 or r["jniNs"]<r["kernelNs"]:
+                        raise ValueError("JNI 计时缺失")
+                    if r["op"]==13 and min(r["encodeNs"],r["decodeNs"])<=0:
+                        raise ValueError("传输计时缺失")
                 if (r["mode"]!="C" or r["op"]!=13) and r["kernelNs"]<=0:
                     raise ValueError("计算计时缺失")
                 wanted.remove(k)
@@ -158,7 +182,11 @@ def report(folder):
                 entry[m+"_pssKiB"]=stats["pssKiB"]["max"]
             total=reduction(entry["J_ns"],entry["C_ns"])
             kernel=None if op==13 else reduction(entry["J_kernelNs"],entry["C_kernelNs"])
-            entry.update(totalPct=total,kernelPct=kernel,
+            warm=[collected["C",op,n,i] for i in range(1,4)]
+            jni=r0.quantiles(100*r["jniNs"]/r["ns"] for r in warm)["p50"]
+            transit=None if op==15 else r0.quantiles(100*(r["jniNs"]-r["kernelNs"])/r["ns"] for r in warm)["p50"]
+            entry.update(totalPct=total,kernelPct=kernel,C_jniPct=round(jni,3),
+                         C_jniOutsideKernelPct=None if transit is None else round(transit,3),
                          fasterRounds=sum(collected["C",op,n,i]["ns"]<collected["J",op,n,i]["ns"] for i in range(1,4)))
             table.append(entry)
             print(key,total,kernel,entry["fasterRounds"])
@@ -166,9 +194,19 @@ def report(folder):
         writer=csv.DictWriter(fp,fieldnames=list(table[0]),lineterminator="\n")
         writer.writeheader()
         writer.writerows(table)
-    result=dict(env=info,rows=len(collected),initNs=init,measurements=raw)
+    resources={}
+    for mode in MODES:
+        sample=[v for k,v in collected.items() if k[0]==mode]
+        totals={key:sum(row[key] for row in sample) for key in
+                ("delta_alloc","delta_gc","delta_gcMs","delta_cpuMs","nativeAllocBytes")}
+        for key in ("pssKiB","nativeBytes","javaBytes","tempTenthsC","thermal"):
+            totals[key]=r0.quantiles(row["resources"][key] for row in sample)
+        totals["frequencyKHz"]=r0.quantiles(row["frequencyKHz"] for row in sample)
+        resources[mode]=totals
+    result=dict(env=info,rows=len(collected),initNs=init,measurements=raw,resources=resources)
     if (folder/"soak.jsonl.gz").is_file():
         meta=json.loads((folder/"soak-env.json").read_text())
+        check_meta(meta,True)
         if meta["serial"]!=flags["serial"] or any(meta["sha256"][k]!=flags["sha256"][k] for k in ("test","X")):
             raise ValueError("长测使用了不同设备或安装包")
         env,batches=data(folder,"soak")
@@ -176,16 +214,22 @@ def report(folder):
         if env!=info["X"] or first["live"] or first["invalid"]!=4 or len(batches)!=30:
             raise ValueError("缺少混合计算样本")
         for i,r in enumerate(batches,1):
-            if (r["seconds"]!=60*i or r["elapsedMs"]<i*60_000 or r["result"]!=collected["C",14,M,0]["result"]
-                or r["pairs"]<=0 or r["live"]):
+            if (r["case"]!="soak" or r["seconds"]!=60*i or r["elapsedMs"]<i*60_000
+                or r["result"]!=collected["C",14,M,0]["result"] or r["pairs"]<=0 or r["live"]
+                or not 0<r["cKernel"]<=r["cNs"] or not 0<r["jKernel"]<=r["jNs"]
+                or r["resources"]["elapsedMs"]<=r["before"]["elapsedMs"]
+                or (i>1 and r["before"]["elapsedMs"]<batches[i-2]["resources"]["elapsedMs"])):
                 raise ValueError("长测结果或资源错误 "+str(i))
         soak={"pairs":sum(r["pairs"] for r in batches),"elapsedMs":batches[-1]["elapsedMs"]}
         for label,subset in (("first5",batches[:5]),("last5",batches[-5:]),("all",batches)):
             desc={}
             for field in ("jNs","cNs","jKernel","cKernel"):
                 desc[field]=r0.quantiles(r[field]/r["pairs"] for r in subset)
-            for field in ("pssKiB","nativeBytes","javaBytes","tempTenthsC","thermal"):
+            for field in ("pssKiB","nativeBytes","javaBytes","tempTenthsC","thermal","threads"):
                 desc[field]=r0.quantiles(r["resources"][field] for r in subset)
+            desc["frequencyKHz"]=r0.quantiles(r["frequencyKHz"] for r in subset)
+            for field in ("alloc","gc","gcMs","cpuMs"):
+                desc[field]=sum(r["resources"][field]-r["before"][field] for r in subset)
             soak[label]=desc
         result["soak"]=soak
         print("30 min",soak["pairs"],"pairs")
@@ -201,8 +245,9 @@ if __name__ == "__main__":
     parser.add_argument("--b",type=Path,default=TEMP/"tt-r2-41183d31/app/build/outputs/apk/release/app-release.apk")
     parser.add_argument("--app",type=Path,default=R9/"app.apk")
     parser.add_argument("--test",type=Path,default=R9/"test.apk")
+    parser.add_argument("--require-soak",action="store_true",help="强制检查 30 分钟连续混合计算")
     options=parser.parse_args()
     if options.suite=="report":
-        report(options.out)
+        report(options.out,options.require_soak)
     else:
         collect(options)

@@ -91,6 +91,19 @@ public final class RustContract {
             RustCore.RUST_CORE = true;
         }
         check(RustCore.activeHandles() == before);
+        RustCore.Allocations initial = RustCore.allocations();
+        if (RustCore.capabilities().supports(RustCapabilities.ALLOCATIONS)) {
+            check(RustCore.copy(new long[8192]).length == 8192);
+            RustCore.Allocations after = RustCore.allocations();
+            check(after.allocatedBytes() - initial.allocatedBytes() >= 65536);
+            check(after.freedBytes() - initial.freedBytes() >= 65536);
+            check(after.peakBytes() >= initial.liveBytes() + 65536);
+            check(after.liveBytes() == initial.liveBytes());
+            check(after.liveBytes() == after.allocatedBytes() - after.freedBytes());
+            check(after.allocs() > initial.allocs());
+        } else {
+            check(initial.liveBytes() == -1 && initial.peakBytes() == -1);
+        }
     }
 
     // 校验每次调用的返回位，防止消除循环。

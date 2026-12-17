@@ -1,0 +1,29 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R0.1",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "f8753eb2f86c3e00b7f9e209d452228e8bff8a56",
+  "flags": [
+    "-e",
+    "suite",
+    "runtime",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.perf.RuntimeBenchTest",
+    "-e",
+    "rounds",
+    "10",
+    "-e",
+    "seconds",
+    "28800",
+    "-e",
+    "only",
+    "T01"
+  ],
+  "started": "2026-12-17T12:52:01+0800",
+  "finished": "2026-12-17T12:54:01+0800",
+  "sha256": "d8d3f89cafdef872f017f900b63af292e59d0ba9c59af6651152f952d49cc7d2"
+}

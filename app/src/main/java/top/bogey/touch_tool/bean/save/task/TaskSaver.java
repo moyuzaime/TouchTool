@@ -562,6 +562,7 @@ public class TaskSaver {
             TaskSummarySaver.getInstance().remove(id);
             saves.remove(id, taskSave);
         }
+        top.bogey.touch_tool.runtime.engine.EngineOptions.invalidate(id);
         if (task != null) {
             task.setEnable(false);
             listeners.stream().filter(Objects::nonNull).forEach(v -> v.onRemove(task));

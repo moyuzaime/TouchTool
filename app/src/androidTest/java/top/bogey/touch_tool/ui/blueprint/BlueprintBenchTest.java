@@ -294,12 +294,14 @@ public class BlueprintBenchTest {
                 for (int i = 0; i < getChildCount(); i++) {
                     if (getChildAt(i) instanceof ActionCard c && visible(c))
                         assertTrue("重复挂载", cards.add(c.getAction().getId()));
+                    if (getChildAt(i) instanceof BlueprintRenderer.Layer layer && visible(layer))
+                        assertTrue("重复绘制", cards.add(layer.action.getId()));
                 }
                 seen = cards.size();
                 if (seen > 0 && first == 0) first = stamp;
                 if (cards.equals(expected)) {
                     for (Object item : (List<?>) read(read(this, "linkScene"), "items")) {
-                        PinView a = (PinView) read(item, "start"), b = (PinView) read(item, "end");
+                        LinkEndpoint a = (LinkEndpoint) read(item, "start"), b = (LinkEndpoint) read(item, "end");
                         String from = a.getPin().getOwnerId(), to = b.getPin().getOwnerId();
                         if (!cards.contains(from) || !cards.contains(to)) continue;
                         if (a.isShown() && b.isShown() && (boolean) read(item, "valid"))
@@ -319,16 +321,30 @@ public class BlueprintBenchTest {
         }
 
         // 首张卡的左上标题区避开密集图叠放的后续卡和针脚。
+        private boolean visible(BlueprintRenderer.Layer v) {
+            return v.painted && v.isShown() && v.getAlpha() > 0 && v.getWidth() > 0 && v.getHeight() > 0
+                    && v.getX() < getWidth() && v.getY() < getHeight()
+                    && v.getX() + v.getWidth() * v.getScaleX() > 0
+                    && v.getY() + v.getHeight() * v.getScaleY() > 0;
+        }
+
         private void down(Action target) {
-            ActionCard card = getActionCard(target);
-            assertTrue(visible(card));
+            BlueprintRenderer.Layer layer = null;
+            for (int i = 0; i < getChildCount(); i++) {
+                if (getChildAt(i) instanceof BlueprintRenderer.Layer v && v.action == target) layer = v;
+            }
+            ActionCard card = layer == null ? getActionCard(target) : null;
+            View drawn = layer == null ? card : layer;
+            assertTrue(layer == null ? visible(card) : visible(layer));
             float grid = getScaleGridSize();
-            for (float dy = 0.5f; dy < 7 && dy * grid < card.getHeight() * getScale(); dy += 0.5f) {
+            for (float dy = 0.5f; dy < 7 && dy * grid < drawn.getHeight() * getScale(); dy += 0.5f) {
                 for (float dx = 0.5f; dx < 3; dx += 0.5f) {
-                    if (!card.isEmptyPosition(dx * grid, dy * grid)
+                    if (layer != null) {
+                        if (!layer.stamp.geometry().isEmpty(dx * grid / getScale(), dy * grid / getScale())) continue;
+                    } else if (!card.isEmptyPosition(dx * grid, dy * grid)
                             || card.getLinkAblePinView(dx * grid, dy * grid) != null) continue;
-                    x = card.getX() + dx * grid;
-                    y = card.getY() + dy * grid;
+                    x = drawn.getX() + dx * grid;
+                    y = drawn.getY() + dy * grid;
                     down = SystemClock.uptimeMillis();
                     touch(MotionEvent.ACTION_DOWN, x);
                     return;

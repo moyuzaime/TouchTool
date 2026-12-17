@@ -1,0 +1,3112 @@
+{
+  "R0": {
+    "T01-probe/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 30,
+      "candidateTotal": 30,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T13/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 100,
+      "baselineTotal": 100,
+      "candidatePassed": 100,
+      "candidateTotal": 100,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -145559552,
+          "reduction": 0.9288776203669821
+        },
+        "p95": {
+          "absolute": -145559552,
+          "reduction": 0.928780513303016
+        },
+        "p99": {
+          "absolute": -145559552,
+          "reduction": 0.928683426540532
+        },
+        "max": {
+          "absolute": -145575352,
+          "reduction": 0.9286871550006532
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -2,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -3,
+          "reduction": 1.0
+        },
+        "p99": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "max": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -203724272,
+          "reduction": 0.8689344940647776
+        },
+        "p95": {
+          "absolute": -209819480,
+          "reduction": 0.8562211075414377
+        },
+        "p99": {
+          "absolute": -208542552,
+          "reduction": 0.8414376002147927
+        },
+        "max": {
+          "absolute": -215467968,
+          "reduction": 0.8444324106585455
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -27853386,
+          "reduction": 0.9576135115389575
+        },
+        "p95": {
+          "absolute": -36129480,
+          "reduction": 0.9576549780009199
+        },
+        "p99": {
+          "absolute": -36466927,
+          "reduction": 0.9489632308084768
+        },
+        "max": {
+          "absolute": -36653854,
+          "reduction": 0.9487163625468251
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -199739,
+          "reduction": 0.47124481543172886
+        },
+        "p95": {
+          "absolute": -217396,
+          "reduction": 0.3694138717970939
+        },
+        "p99": {
+          "absolute": -289375,
+          "reduction": 0.4163980614376903
+        },
+        "max": {
+          "absolute": -89896,
+          "reduction": 0.12877736282595087
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 3027136,
+          "reduction": -0.0298403789871343
+        },
+        "p95": {
+          "absolute": 5074200,
+          "reduction": -0.037745086429121714
+        },
+        "p99": {
+          "absolute": 377584,
+          "reduction": -0.00265775859355366
+        },
+        "max": {
+          "absolute": -408232,
+          "reduction": 0.0028539137751045027
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 27626656,
+          "reduction": -1.2077543454691708
+        },
+        "p95": {
+          "absolute": 27626064,
+          "reduction": -1.2075249092413338
+        },
+        "p99": {
+          "absolute": 27631168,
+          "reduction": -1.2077226643989423
+        },
+        "max": {
+          "absolute": 27728880,
+          "reduction": -1.2119842062419752
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 31205,
+          "reduction": -0.13395520946465136
+        },
+        "p95": {
+          "absolute": 36441,
+          "reduction": -0.1375220297151138
+        },
+        "p99": {
+          "absolute": 26253,
+          "reduction": -0.09498362850268638
+        },
+        "max": {
+          "absolute": 26773,
+          "reduction": -0.09659519351149307
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -203741771,
+          "reduction": 0.869073229839501
+        },
+        "p95": {
+          "absolute": -209832605,
+          "reduction": 0.8563279928847835
+        },
+        "p99": {
+          "absolute": -208550416,
+          "reduction": 0.8415474984520883
+        },
+        "max": {
+          "absolute": -215481562,
+          "reduction": 0.8445679145950331
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 22
+        },
+        "p95": {
+          "absolute": 22
+        },
+        "p99": {
+          "absolute": 22
+        },
+        "max": {
+          "absolute": 22
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -172420937,
+          "reduction": 0.8553436849927512
+        },
+        "p95": {
+          "absolute": -181366615,
+          "reduction": 0.8445474788522985
+        },
+        "p99": {
+          "absolute": -180209375,
+          "reduction": 0.828553216193038
+        },
+        "max": {
+          "absolute": -179950468,
+          "reduction": 0.8269883515994954
+        }
+      }
+    },
+    "compile/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    }
+  },
+  "R2": {
+    "T01-probe/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 30,
+      "candidateTotal": 30,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T13/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 100,
+      "baselineTotal": 100,
+      "candidatePassed": 100,
+      "candidateTotal": 100,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    }
+  },
+  "R3": {
+    "T01-probe/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 30,
+      "candidateTotal": 30,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T01-probe/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "T13/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 100,
+      "baselineTotal": 100,
+      "candidatePassed": 100,
+      "candidateTotal": 100,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    },
+    "compile/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "incompatible",
+      "mismatch": [
+        "tempTenthsC"
+      ]
+    }
+  },
+  "ref-A": {
+    "T01-probe/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 30,
+      "candidateTotal": 30,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -145575936,
+          "reduction": 0.9288850556688097
+        },
+        "p95": {
+          "absolute": -145641472,
+          "reduction": 0.9288177211221984
+        },
+        "p99": {
+          "absolute": -145248256,
+          "reduction": 0.9262132372146477
+        },
+        "max": {
+          "absolute": -145248256,
+          "reduction": 0.9262132372146477
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -2,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -3,
+          "reduction": 0.75
+        },
+        "p99": {
+          "absolute": -3,
+          "reduction": 0.75
+        },
+        "max": {
+          "absolute": -3,
+          "reduction": 0.75
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -189303282,
+          "reduction": 0.8610900003170012
+        },
+        "p95": {
+          "absolute": -224925052,
+          "reduction": 0.867322691133738
+        },
+        "p99": {
+          "absolute": -226239374,
+          "reduction": 0.8665263322162987
+        },
+        "max": {
+          "absolute": -226239374,
+          "reduction": 0.8665263322162987
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -27396563,
+          "reduction": 0.9564482175590803
+        },
+        "p95": {
+          "absolute": -35540157,
+          "reduction": 0.9589694302726801
+        },
+        "p99": {
+          "absolute": -36776511,
+          "reduction": 0.9592881782051794
+        },
+        "max": {
+          "absolute": -36776511,
+          "reduction": 0.9592881782051794
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -47656,
+          "reduction": 0.17160470710242412
+        },
+        "p95": {
+          "absolute": -226823,
+          "reduction": 0.40949727932176216
+        },
+        "p99": {
+          "absolute": -484427,
+          "reduction": 0.5703683993015614
+        },
+        "max": {
+          "absolute": -484427,
+          "reduction": 0.5703683993015614
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -3027784,
+          "reduction": 0.03320117999358562
+        },
+        "p95": {
+          "absolute": -17369144,
+          "reduction": 0.11337747261234467
+        },
+        "p99": {
+          "absolute": -14671184,
+          "reduction": 0.09543359208862516
+        },
+        "max": {
+          "absolute": -14671184,
+          "reduction": 0.09543359208862516
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 27281872,
+          "reduction": -1.1750011370198503
+        },
+        "p95": {
+          "absolute": 27385632,
+          "reduction": -1.1792099385317902
+        },
+        "p99": {
+          "absolute": 28156096,
+          "reduction": -1.2069880580778931
+        },
+        "max": {
+          "absolute": 28156096,
+          "reduction": -1.2069880580778931
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 18833,
+          "reduction": -0.0823945294897428
+        },
+        "p95": {
+          "absolute": 5073,
+          "reduction": -0.0173921688956847
+        },
+        "p99": {
+          "absolute": 8163,
+          "reduction": -0.027917905011405883
+        },
+        "max": {
+          "absolute": 8163,
+          "reduction": -0.027917905011405883
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -189309844,
+          "reduction": 0.8612616601565328
+        },
+        "p95": {
+          "absolute": -224952916,
+          "reduction": 0.8675575035556766
+        },
+        "p99": {
+          "absolute": -226238749,
+          "reduction": 0.8666861102600458
+        },
+        "max": {
+          "absolute": -226238749,
+          "reduction": 0.8666861102600458
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -162753230,
+          "reduction": 0.8484141449970268
+        },
+        "p95": {
+          "absolute": -188885311,
+          "reduction": 0.8515713511247711
+        },
+        "p99": {
+          "absolute": -194086355,
+          "reduction": 0.8543500729446601
+        },
+        "max": {
+          "absolute": -194086355,
+          "reduction": 0.8543500729446601
+        }
+      }
+    },
+    "T01-probe/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -1480266416,
+          "reduction": 0.931062940915447
+        },
+        "p95": {
+          "absolute": -1480290304,
+          "reduction": 0.9310447876547344
+        },
+        "p99": {
+          "absolute": -1480290304,
+          "reduction": 0.9310447876547344
+        },
+        "max": {
+          "absolute": -1480290304,
+          "reduction": 0.9310447876547344
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -16,
+          "reduction": 0.9411764705882353
+        },
+        "p95": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        },
+        "p99": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        },
+        "max": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -1804967706,
+          "reduction": 0.8621537601572372
+        },
+        "p95": {
+          "absolute": -2152529531,
+          "reduction": 0.8706941676768246
+        },
+        "p99": {
+          "absolute": -2152529531,
+          "reduction": 0.8706941676768246
+        },
+        "max": {
+          "absolute": -2152529531,
+          "reduction": 0.8706941676768246
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -238332136,
+          "reduction": 0.9622746924940554
+        },
+        "p95": {
+          "absolute": -315731927,
+          "reduction": 0.941415930593062
+        },
+        "p99": {
+          "absolute": -315731927,
+          "reduction": 0.941415930593062
+        },
+        "max": {
+          "absolute": -315731927,
+          "reduction": 0.941415930593062
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -351146,
+          "reduction": 0.45541747401568267
+        },
+        "p95": {
+          "absolute": -3480104,
+          "reduction": 0.8062406723290253
+        },
+        "p99": {
+          "absolute": -3480104,
+          "reduction": 0.8062406723290253
+        },
+        "max": {
+          "absolute": -3480104,
+          "reduction": 0.8062406723290253
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -50815488,
+          "reduction": 0.2784977490648616
+        },
+        "p95": {
+          "absolute": -18351416,
+          "reduction": 0.08693629549700378
+        },
+        "p99": {
+          "absolute": -18351416,
+          "reduction": 0.08693629549700378
+        },
+        "max": {
+          "absolute": -18351416,
+          "reduction": 0.08693629549700378
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 293136,
+          "reduction": -0.012616786710125177
+        },
+        "p95": {
+          "absolute": 297984,
+          "reduction": -0.012825315674651271
+        },
+        "p99": {
+          "absolute": 297984,
+          "reduction": -0.012825315674651271
+        },
+        "max": {
+          "absolute": 297984,
+          "reduction": -0.012825315674651271
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": -23769,
+          "reduction": 0.07427162623270464
+        },
+        "p95": {
+          "absolute": -10513,
+          "reduction": 0.03020247986118293
+        },
+        "p99": {
+          "absolute": -10513,
+          "reduction": 0.03020247986118293
+        },
+        "max": {
+          "absolute": -10513,
+          "reduction": 0.03020247986118293
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -1804958800,
+          "reduction": 0.8621642414112839
+        },
+        "p95": {
+          "absolute": -2152500469,
+          "reduction": 0.8707018562591776
+        },
+        "p99": {
+          "absolute": -2152500469,
+          "reduction": 0.8707018562591776
+        },
+        "max": {
+          "absolute": -2152500469,
+          "reduction": 0.8707018562591776
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -1561093488,
+          "reduction": 0.8487094517323858
+        },
+        "p95": {
+          "absolute": -1830794739,
+          "reduction": 0.8570908832019132
+        },
+        "p99": {
+          "absolute": -1830794739,
+          "reduction": 0.8570908832019132
+        },
+        "max": {
+          "absolute": -1830794739,
+          "reduction": 0.8570908832019132
+        }
+      }
+    },
+    "T01-probe/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -440754176,
+          "reduction": 0.9306062440543111
+        },
+        "p95": {
+          "absolute": -440740560,
+          "reduction": 0.9305076788046116
+        },
+        "p99": {
+          "absolute": -440740560,
+          "reduction": 0.9305076788046116
+        },
+        "max": {
+          "absolute": -440740560,
+          "reduction": 0.9305076788046116
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -5,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        },
+        "p99": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        },
+        "max": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -542791303,
+          "reduction": 0.8401441259694272
+        },
+        "p95": {
+          "absolute": -633820834,
+          "reduction": 0.8438604164895285
+        },
+        "p99": {
+          "absolute": -633820834,
+          "reduction": 0.8438604164895285
+        },
+        "max": {
+          "absolute": -633820834,
+          "reduction": 0.8438604164895285
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -71799687,
+          "reduction": 0.9559450408024552
+        },
+        "p95": {
+          "absolute": -95075990,
+          "reduction": 0.9203031305138966
+        },
+        "p99": {
+          "absolute": -95075990,
+          "reduction": 0.9203031305138966
+        },
+        "max": {
+          "absolute": -95075990,
+          "reduction": 0.9203031305138966
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -228021,
+          "reduction": 0.44838184456741037
+        },
+        "p95": {
+          "absolute": -2376719,
+          "reduction": 0.8344854948430985
+        },
+        "p99": {
+          "absolute": -2376719,
+          "reduction": 0.8344854948430985
+        },
+        "max": {
+          "absolute": -2376719,
+          "reduction": 0.8344854948430985
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -12777400,
+          "reduction": 0.12032739024850722
+        },
+        "p95": {
+          "absolute": -25154112,
+          "reduction": 0.15608180203748082
+        },
+        "p99": {
+          "absolute": -25154112,
+          "reduction": 0.15608180203748082
+        },
+        "max": {
+          "absolute": -25154112,
+          "reduction": 0.15608180203748082
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 6971136,
+          "reduction": -0.3001020783482318
+        },
+        "p95": {
+          "absolute": 6973632,
+          "reduction": -0.30016177050900894
+        },
+        "p99": {
+          "absolute": 6973632,
+          "reduction": -0.30016177050900894
+        },
+        "max": {
+          "absolute": 6973632,
+          "reduction": -0.30016177050900894
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 4536,
+          "reduction": -0.018639665998224794
+        },
+        "p95": {
+          "absolute": -12296,
+          "reduction": 0.0413210920382294
+        },
+        "p99": {
+          "absolute": -12296,
+          "reduction": 0.0413210920382294
+        },
+        "max": {
+          "absolute": -12296,
+          "reduction": 0.0413210920382294
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -542782344,
+          "reduction": 0.8401843774935852
+        },
+        "p95": {
+          "absolute": -633794428,
+          "reduction": 0.843891268189204
+        },
+        "p99": {
+          "absolute": -633794428,
+          "reduction": 0.843891268189204
+        },
+        "max": {
+          "absolute": -633794428,
+          "reduction": 0.843891268189204
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -470736303,
+          "reduction": 0.8252129137561762
+        },
+        "p95": {
+          "absolute": -532992760,
+          "reduction": 0.8264232428799205
+        },
+        "p99": {
+          "absolute": -532992760,
+          "reduction": 0.8264232428799205
+        },
+        "max": {
+          "absolute": -532992760,
+          "reduction": 0.8264232428799205
+        }
+      }
+    },
+    "T13/1000": {
+      "state": "added"
+    },
+    "compile/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -145002496,
+          "reduction": 0.925226072866029
+        },
+        "p95": {
+          "absolute": -144281600,
+          "reduction": 0.9201452379708479
+        },
+        "p99": {
+          "absolute": -144297984,
+          "reduction": 0.9201535809434258
+        },
+        "max": {
+          "absolute": -144297984,
+          "reduction": 0.9201535809434258
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -2,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -3,
+          "reduction": 0.75
+        },
+        "p99": {
+          "absolute": -3,
+          "reduction": 0.75
+        },
+        "max": {
+          "absolute": -3,
+          "reduction": 0.75
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -194546094,
+          "reduction": 0.8849381499055644
+        },
+        "p95": {
+          "absolute": -225342813,
+          "reduction": 0.8689335992631301
+        },
+        "p99": {
+          "absolute": -227097917,
+          "reduction": 0.8698146639672519
+        },
+        "max": {
+          "absolute": -227097917,
+          "reduction": 0.8698146639672519
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -27714063,
+          "reduction": 0.9675325389418393
+        },
+        "p95": {
+          "absolute": -35668855,
+          "reduction": 0.9624420499276027
+        },
+        "p99": {
+          "absolute": -36945365,
+          "reduction": 0.9636926103179119
+        },
+        "max": {
+          "absolute": -36945365,
+          "reduction": 0.9636926103179119
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -123073,
+          "reduction": 0.4431741253402855
+        },
+        "p95": {
+          "absolute": -328802,
+          "reduction": 0.5936061353370428
+        },
+        "p99": {
+          "absolute": -624219,
+          "reduction": 0.7349606686737554
+        },
+        "max": {
+          "absolute": -624219,
+          "reduction": 0.7349606686737554
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 6100624,
+          "reduction": -0.0668964217715624
+        },
+        "p95": {
+          "absolute": -20366448,
+          "reduction": 0.13294244093610724
+        },
+        "p99": {
+          "absolute": -20900824,
+          "reduction": 0.13595635580142318
+        },
+        "max": {
+          "absolute": -20900824,
+          "reduction": 0.13595635580142318
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 7802000,
+          "reduction": -0.3360238209104152
+        },
+        "p95": {
+          "absolute": 20829296,
+          "reduction": -0.8968977913608298
+        },
+        "p99": {
+          "absolute": 20725440,
+          "reduction": -0.8884526668189329
+        },
+        "max": {
+          "absolute": 20725440,
+          "reduction": -0.8884526668189329
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 20161,
+          "reduction": -0.08820454038351322
+        },
+        "p95": {
+          "absolute": -6867,
+          "reduction": 0.02354268160982985
+        },
+        "p99": {
+          "absolute": -7577,
+          "reduction": 0.02591375306522386
+        },
+        "max": {
+          "absolute": -7577,
+          "reduction": 0.02591375306522386
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -194545105,
+          "reduction": 0.8850793839734346
+        },
+        "p95": {
+          "absolute": -225382761,
+          "reduction": 0.8692152515935633
+        },
+        "p99": {
+          "absolute": -227127084,
+          "reduction": 0.8700891860335856
+        },
+        "max": {
+          "absolute": -227127084,
+          "reduction": 0.8700891860335856
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -167610938,
+          "reduction": 0.8737368263316168
+        },
+        "p95": {
+          "absolute": -189106093,
+          "reduction": 0.852566725646213
+        },
+        "p99": {
+          "absolute": -194472396,
+          "reduction": 0.8560493895015074
+        },
+        "max": {
+          "absolute": -194472396,
+          "reduction": 0.8560493895015074
+        }
+      }
+    },
+    "compile/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -1474671280,
+          "reduction": 0.9275436934862856
+        },
+        "p95": {
+          "absolute": -1474698152,
+          "reduction": 0.9275275424513416
+        },
+        "p99": {
+          "absolute": -1474698152,
+          "reduction": 0.9275275424513416
+        },
+        "max": {
+          "absolute": -1474698152,
+          "reduction": 0.9275275424513416
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -16,
+          "reduction": 0.9411764705882353
+        },
+        "p95": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        },
+        "p99": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        },
+        "max": {
+          "absolute": -17,
+          "reduction": 0.8947368421052632
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -1768274894,
+          "reduction": 0.8446272162022495
+        },
+        "p95": {
+          "absolute": -2112494479,
+          "reduction": 0.8545000640526832
+        },
+        "p99": {
+          "absolute": -2112494479,
+          "reduction": 0.8545000640526832
+        },
+        "max": {
+          "absolute": -2112494479,
+          "reduction": 0.8545000640526832
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -239238385,
+          "reduction": 0.9659337058878599
+        },
+        "p95": {
+          "absolute": -316565624,
+          "reduction": 0.9439017597727243
+        },
+        "p99": {
+          "absolute": -316565624,
+          "reduction": 0.9439017597727243
+        },
+        "max": {
+          "absolute": -316565624,
+          "reduction": 0.9439017597727243
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -361563,
+          "reduction": 0.4689277626899702
+        },
+        "p95": {
+          "absolute": -3841875,
+          "reduction": 0.8900526774498906
+        },
+        "p99": {
+          "absolute": -3841875,
+          "reduction": 0.8900526774498906
+        },
+        "max": {
+          "absolute": -3841875,
+          "reduction": 0.8900526774498906
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -80633256,
+          "reduction": 0.44191606102003284
+        },
+        "p95": {
+          "absolute": -51073744,
+          "reduction": 0.24195201615626413
+        },
+        "p99": {
+          "absolute": -51073744,
+          "reduction": 0.24195201615626413
+        },
+        "max": {
+          "absolute": -51073744,
+          "reduction": 0.24195201615626413
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 293216,
+          "reduction": -0.01262022996832891
+        },
+        "p95": {
+          "absolute": 294080,
+          "reduction": -0.012657286410013442
+        },
+        "p99": {
+          "absolute": 294080,
+          "reduction": -0.012657286410013442
+        },
+        "max": {
+          "absolute": 294080,
+          "reduction": -0.012657286410013442
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": -47577,
+          "reduction": 0.1486651168022798
+        },
+        "p95": {
+          "absolute": -18909,
+          "reduction": 0.054323094425483505
+        },
+        "p99": {
+          "absolute": -18909,
+          "reduction": 0.054323094425483505
+        },
+        "max": {
+          "absolute": -18909,
+          "reduction": 0.054323094425483505
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -1768281041,
+          "reduction": 0.8446445881843511
+        },
+        "p95": {
+          "absolute": -2112471094,
+          "reduction": 0.854509687374965
+        },
+        "p99": {
+          "absolute": -2112471094,
+          "reduction": 0.854509687374965
+        },
+        "max": {
+          "absolute": -2112471094,
+          "reduction": 0.854509687374965
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -1526247447,
+          "reduction": 0.8297649333038044
+        },
+        "p95": {
+          "absolute": -1785789166,
+          "reduction": 0.8360214178545048
+        },
+        "p99": {
+          "absolute": -1785789166,
+          "reduction": 0.8360214178545048
+        },
+        "max": {
+          "absolute": -1785789166,
+          "reduction": 0.8360214178545048
+        }
+      }
+    },
+    "compile/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -439054336,
+          "reduction": 0.9270172100665918
+        },
+        "p95": {
+          "absolute": -439057104,
+          "reduction": 0.9269535045871771
+        },
+        "p99": {
+          "absolute": -439057104,
+          "reduction": 0.9269535045871771
+        },
+        "max": {
+          "absolute": -439057104,
+          "reduction": 0.9269535045871771
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -5,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        },
+        "p99": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        },
+        "max": {
+          "absolute": -5,
+          "reduction": 0.8333333333333334
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -531140521,
+          "reduction": 0.8221107934415287
+        },
+        "p95": {
+          "absolute": -627218282,
+          "reduction": 0.8350698687799312
+        },
+        "p99": {
+          "absolute": -627218282,
+          "reduction": 0.8350698687799312
+        },
+        "max": {
+          "absolute": -627218282,
+          "reduction": 0.8350698687799312
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -71392239,
+          "reduction": 0.9505202553854257
+        },
+        "p95": {
+          "absolute": -99160106,
+          "reduction": 0.9598359793454669
+        },
+        "p99": {
+          "absolute": -99160106,
+          "reduction": 0.9598359793454669
+        },
+        "max": {
+          "absolute": -99160106,
+          "reduction": 0.9598359793454669
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -203230,
+          "reduction": 0.39963267537391206
+        },
+        "p95": {
+          "absolute": -2465000,
+          "reduction": 0.8654816765415844
+        },
+        "p99": {
+          "absolute": -2465000,
+          "reduction": 0.8654816765415844
+        },
+        "max": {
+          "absolute": -2465000,
+          "reduction": 0.8654816765415844
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -25025016,
+          "reduction": 0.23566569616722785
+        },
+        "p95": {
+          "absolute": -30623400,
+          "reduction": 0.19001885085486578
+        },
+        "p99": {
+          "absolute": -30623400,
+          "reduction": 0.19001885085486578
+        },
+        "max": {
+          "absolute": -30623400,
+          "reduction": 0.19001885085486578
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 6971696,
+          "reduction": -0.30012618592035134
+        },
+        "p95": {
+          "absolute": 27315568,
+          "reduction": -1.175727261395386
+        },
+        "p99": {
+          "absolute": 27315568,
+          "reduction": -1.175727261395386
+        },
+        "max": {
+          "absolute": 27315568,
+          "reduction": -1.175727261395386
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": -13656,
+          "reduction": 0.05611624313751274
+        },
+        "p95": {
+          "absolute": -18964,
+          "reduction": 0.06372911429838829
+        },
+        "p99": {
+          "absolute": -18964,
+          "reduction": 0.06372911429838829
+        },
+        "max": {
+          "absolute": -18964,
+          "reduction": 0.06372911429838829
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -531151666,
+          "reduction": 0.8221810027278461
+        },
+        "p95": {
+          "absolute": -627195157,
+          "reduction": 0.8351044014587912
+        },
+        "p99": {
+          "absolute": -627195157,
+          "reduction": 0.8351044014587912
+        },
+        "max": {
+          "absolute": -627195157,
+          "reduction": 0.8351044014587912
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -459941563,
+          "reduction": 0.8062894553530958
+        },
+        "p95": {
+          "absolute": -524737187,
+          "reduction": 0.8136226986277023
+        },
+        "p99": {
+          "absolute": -524737187,
+          "reduction": 0.8136226986277023
+        },
+        "max": {
+          "absolute": -524737187,
+          "reduction": 0.8136226986277023
+        }
+      }
+    }
+  },
+  "ref-B": {
+    "T01-probe/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 30,
+      "candidateTotal": 30,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -66392064,
+          "reduction": 0.8562599049128368
+        },
+        "p95": {
+          "absolute": -66424832,
+          "reduction": 0.8561397951641854
+        },
+        "p99": {
+          "absolute": -66031616,
+          "reduction": 0.8508920088673071
+        },
+        "max": {
+          "absolute": -66031616,
+          "reduction": 0.8508920088673071
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -1,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -1,
+          "reduction": 0.5
+        },
+        "p99": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "max": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -138939219,
+          "reduction": 0.8198097343907739
+        },
+        "p95": {
+          "absolute": -189236355,
+          "reduction": 0.8461502821089599
+        },
+        "p99": {
+          "absolute": -195768281,
+          "reduction": 0.8488906187440137
+        },
+        "max": {
+          "absolute": -195768281,
+          "reduction": 0.8488906187440137
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -3439011,
+          "reduction": 0.7338105042322529
+        },
+        "p95": {
+          "absolute": -5850209,
+          "reduction": 0.7936970226164366
+        },
+        "p99": {
+          "absolute": -6149740,
+          "reduction": 0.7975777512310777
+        },
+        "max": {
+          "absolute": -6149740,
+          "reduction": 0.7975777512310777
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -28125,
+          "reduction": 0.1089368921321419
+        },
+        "p95": {
+          "absolute": -134948,
+          "reduction": 0.29207563994623736
+        },
+        "p99": {
+          "absolute": -259271,
+          "reduction": 0.4153872280976085
+        },
+        "max": {
+          "absolute": -259271,
+          "reduction": 0.4153872280976085
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 2676976,
+          "reduction": -0.03131320891658461
+        },
+        "p95": {
+          "absolute": 2245472,
+          "reduction": -0.01680958019827572
+        },
+        "p99": {
+          "absolute": -259206000,
+          "reduction": 0.6508352644514475
+        },
+        "max": {
+          "absolute": -259206000,
+          "reduction": 0.6508352644514475
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 27294624,
+          "reduction": -1.1761963367841888
+        },
+        "p95": {
+          "absolute": 8226608,
+          "reduction": -0.1941028063879595
+        },
+        "p99": {
+          "absolute": 7276800,
+          "reduction": -0.16460792152096562
+        },
+        "max": {
+          "absolute": 7276800,
+          "reduction": -0.16460792152096562
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 29976,
+          "reduction": -0.13786632816380595
+        },
+        "p95": {
+          "absolute": 16551,
+          "reduction": -0.059067468460591355
+        },
+        "p99": {
+          "absolute": -235639,
+          "reduction": 0.4394651199656841
+        },
+        "max": {
+          "absolute": -235639,
+          "reduction": 0.4394651199656841
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -138933645,
+          "reduction": 0.8200107074900763
+        },
+        "p95": {
+          "absolute": -189211667,
+          "reduction": 0.8463828636611115
+        },
+        "p99": {
+          "absolute": -195763853,
+          "reduction": 0.849065286257794
+        },
+        "max": {
+          "absolute": -195763853,
+          "reduction": 0.849065286257794
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -135262501,
+          "reduction": 0.8230571653988711
+        },
+        "p95": {
+          "absolute": -182771093,
+          "reduction": 0.847363880501869
+        },
+        "p99": {
+          "absolute": -190603386,
+          "reduction": 0.8520822414454005
+        },
+        "max": {
+          "absolute": -190603386,
+          "reduction": 0.8520822414454005
+        }
+      }
+    },
+    "T01-probe/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -690139136,
+          "reduction": 0.8629544837617606
+        },
+        "p95": {
+          "absolute": -690171904,
+          "reduction": 0.86292474329757
+        },
+        "p99": {
+          "absolute": -690171904,
+          "reduction": 0.86292474329757
+        },
+        "max": {
+          "absolute": -690171904,
+          "reduction": 0.86292474329757
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -7,
+          "reduction": 0.875
+        },
+        "p95": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        },
+        "p99": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        },
+        "max": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -1385822186,
+          "reduction": 0.8276475184580016
+        },
+        "p95": {
+          "absolute": -1489807760,
+          "reduction": 0.823335862429829
+        },
+        "p99": {
+          "absolute": -1489807760,
+          "reduction": 0.823335862429829
+        },
+        "max": {
+          "absolute": -1489807760,
+          "reduction": 0.823335862429829
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -18188334,
+          "reduction": 0.6606257399804061
+        },
+        "p95": {
+          "absolute": -10229480,
+          "reduction": 0.34238191306899707
+        },
+        "p99": {
+          "absolute": -10229480,
+          "reduction": 0.34238191306899707
+        },
+        "max": {
+          "absolute": -10229480,
+          "reduction": 0.34238191306899707
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -329844,
+          "reduction": 0.4399445140982207
+        },
+        "p95": {
+          "absolute": -1719427,
+          "reduction": 0.6727599117451769
+        },
+        "p99": {
+          "absolute": -1719427,
+          "reduction": 0.6727599117451769
+        },
+        "max": {
+          "absolute": -1719427,
+          "reduction": 0.6727599117451769
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -43625040,
+          "reduction": 0.2488985372618655
+        },
+        "p95": {
+          "absolute": -37465936,
+          "reduction": 0.16275038172079948
+        },
+        "p99": {
+          "absolute": -37465936,
+          "reduction": 0.16275038172079948
+        },
+        "max": {
+          "absolute": -37465936,
+          "reduction": 0.16275038172079948
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 309392,
+          "reduction": -0.013325780426808133
+        },
+        "p95": {
+          "absolute": 314240,
+          "reduction": -0.013534448064656621
+        },
+        "p99": {
+          "absolute": 314240,
+          "reduction": -0.013534448064656621
+        },
+        "max": {
+          "absolute": 314240,
+          "reduction": -0.013534448064656621
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": -16323,
+          "reduction": 0.05221989749889629
+        },
+        "p95": {
+          "absolute": -31271,
+          "reduction": 0.08478155958377842
+        },
+        "p99": {
+          "absolute": -31271,
+          "reduction": 0.08478155958377842
+        },
+        "max": {
+          "absolute": -31271,
+          "reduction": 0.08478155958377842
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -1385824217,
+          "reduction": 0.827661011805168
+        },
+        "p95": {
+          "absolute": -1489800938,
+          "reduction": 0.823347093355
+        },
+        "p99": {
+          "absolute": -1489800938,
+          "reduction": 0.823347093355
+        },
+        "max": {
+          "absolute": -1489800938,
+          "reduction": 0.823347093355
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -1366855311,
+          "reduction": 0.8308468456526515
+        },
+        "p95": {
+          "absolute": -1473444478,
+          "reduction": 0.8283797881327419
+        },
+        "p99": {
+          "absolute": -1473444478,
+          "reduction": 0.8283797881327419
+        },
+        "max": {
+          "absolute": -1473444478,
+          "reduction": 0.8283797881327419
+        }
+      }
+    },
+    "T01-probe/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -203644984,
+          "reduction": 0.8610370596772531
+        },
+        "p95": {
+          "absolute": -203660488,
+          "reduction": 0.8608672739777803
+        },
+        "p99": {
+          "absolute": -203660488,
+          "reduction": 0.8608672739777803
+        },
+        "max": {
+          "absolute": -203660488,
+          "reduction": 0.8608672739777803
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -3,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "p99": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "max": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -386298542,
+          "reduction": 0.7890463167850925
+        },
+        "p95": {
+          "absolute": -441007865,
+          "reduction": 0.7899349102018188
+        },
+        "p99": {
+          "absolute": -441007865,
+          "reduction": 0.7899349102018188
+        },
+        "max": {
+          "absolute": -441007865,
+          "reduction": 0.7899349102018188
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -5753542,
+          "reduction": 0.634877242881835
+        },
+        "p95": {
+          "absolute": -7988593,
+          "reduction": 0.49245331857644703
+        },
+        "p99": {
+          "absolute": -7988593,
+          "reduction": 0.49245331857644703
+        },
+        "max": {
+          "absolute": -7988593,
+          "reduction": 0.49245331857644703
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -103698,
+          "reduction": 0.2698929516759973
+        },
+        "p95": {
+          "absolute": -170938,
+          "reduction": 0.266115975240681
+        },
+        "p99": {
+          "absolute": -170938,
+          "reduction": 0.266115975240681
+        },
+        "max": {
+          "absolute": -170938,
+          "reduction": 0.266115975240681
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 15268192,
+          "reduction": -0.1953877602292166
+        },
+        "p95": {
+          "absolute": 2809512,
+          "reduction": -0.021093037986315764
+        },
+        "p99": {
+          "absolute": 2809512,
+          "reduction": -0.021093037986315764
+        },
+        "max": {
+          "absolute": 2809512,
+          "reduction": -0.021093037986315764
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 6988096,
+          "reduction": -0.30105199598005467
+        },
+        "p95": {
+          "absolute": 6992080,
+          "reduction": -0.30119497913025256
+        },
+        "p99": {
+          "absolute": 6992080,
+          "reduction": -0.30119497913025256
+        },
+        "max": {
+          "absolute": 6992080,
+          "reduction": -0.30119497913025256
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 32142,
+          "reduction": -0.14898074587709623
+        },
+        "p95": {
+          "absolute": 14546,
+          "reduction": -0.053728807298784764
+        },
+        "p99": {
+          "absolute": 14546,
+          "reduction": -0.053728807298784764
+        },
+        "max": {
+          "absolute": 14546,
+          "reduction": -0.053728807298784764
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -386292344,
+          "reduction": 0.7890962814921841
+        },
+        "p95": {
+          "absolute": -440982084,
+          "reduction": 0.7899709779921141
+        },
+        "p99": {
+          "absolute": -440982084,
+          "reduction": 0.7899709779921141
+        },
+        "max": {
+          "absolute": -440982084,
+          "reduction": 0.7899709779921141
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -374519375,
+          "reduction": 0.7897498626138286
+        },
+        "p95": {
+          "absolute": -437267917,
+          "reduction": 0.7961698325904161
+        },
+        "p99": {
+          "absolute": -437267917,
+          "reduction": 0.7961698325904161
+        },
+        "max": {
+          "absolute": -437267917,
+          "reduction": 0.7961698325904161
+        }
+      }
+    },
+    "T13/1000": {
+      "state": "added"
+    },
+    "compile/1000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 30,
+      "baselineTotal": 30,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -65818624,
+          "reduction": 0.848864236661384
+        },
+        "p95": {
+          "absolute": -65064960,
+          "reduction": 0.8386126069052898
+        },
+        "p99": {
+          "absolute": -65081344,
+          "reduction": 0.8386466800380027
+        },
+        "max": {
+          "absolute": -65081344,
+          "reduction": 0.8386466800380027
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -1,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -1,
+          "reduction": 0.5
+        },
+        "p99": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "max": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -144182031,
+          "reduction": 0.8507449040578839
+        },
+        "p95": {
+          "absolute": -189654116,
+          "reduction": 0.8480182560931562
+        },
+        "p99": {
+          "absolute": -196626824,
+          "reduction": 0.8526134337718903
+        },
+        "max": {
+          "absolute": -196626824,
+          "reduction": 0.8526134337718903
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -3756511,
+          "reduction": 0.8015581314116195
+        },
+        "p95": {
+          "absolute": -5978907,
+          "reduction": 0.8111574619642771
+        },
+        "p99": {
+          "absolute": -6318594,
+          "reduction": 0.8194769199124158
+        },
+        "max": {
+          "absolute": -6318594,
+          "reduction": 0.8194769199124158
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -103542,
+          "reduction": 0.40105044213853286
+        },
+        "p95": {
+          "absolute": -236927,
+          "reduction": 0.5127945960335994
+        },
+        "p99": {
+          "absolute": -399063,
+          "reduction": 0.6393529295845503
+        },
+        "max": {
+          "absolute": -399063,
+          "reduction": 0.6393529295845503
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 11805384,
+          "reduction": -0.1380903136720334
+        },
+        "p95": {
+          "absolute": -751832,
+          "reduction": 0.005628206586245578
+        },
+        "p99": {
+          "absolute": -265435640,
+          "reduction": 0.6664771454142234
+        },
+        "max": {
+          "absolute": -265435640,
+          "reduction": 0.6664771454142234
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 7814752,
+          "reduction": -0.33675798850634153
+        },
+        "p95": {
+          "absolute": 1670272,
+          "reduction": -0.03940925380560613
+        },
+        "p99": {
+          "absolute": -153856,
+          "reduction": 0.0034803644972418763
+        },
+        "max": {
+          "absolute": -153856,
+          "reduction": 0.0034803644972418763
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 31304,
+          "reduction": -0.1439740971723973
+        },
+        "p95": {
+          "absolute": 4611,
+          "reduction": -0.016455809139736977
+        },
+        "p99": {
+          "absolute": -251379,
+          "reduction": 0.4688201120860881
+        },
+        "max": {
+          "absolute": -251379,
+          "reduction": 0.4688201120860881
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -144168906,
+          "reduction": 0.850910134885832
+        },
+        "p95": {
+          "absolute": -189641512,
+          "reduction": 0.8483056491203739
+        },
+        "p99": {
+          "absolute": -196652188,
+          "reduction": 0.8529181651192854
+        },
+        "max": {
+          "absolute": -196652188,
+          "reduction": 0.8529181651192854
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -140120209,
+          "reduction": 0.8526157743796072
+        },
+        "p95": {
+          "absolute": -182991875,
+          "reduction": 0.8483874706615282
+        },
+        "p99": {
+          "absolute": -190989427,
+          "reduction": 0.853808017085975
+        },
+        "max": {
+          "absolute": -190989427,
+          "reduction": 0.853808017085975
+        }
+      }
+    },
+    "compile/10000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -684544000,
+          "reduction": 0.8559582891589713
+        },
+        "p95": {
+          "absolute": -684579752,
+          "reduction": 0.8559328528698179
+        },
+        "p99": {
+          "absolute": -684579752,
+          "reduction": 0.8559328528698179
+        },
+        "max": {
+          "absolute": -684579752,
+          "reduction": 0.8559328528698179
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -7,
+          "reduction": 0.875
+        },
+        "p95": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        },
+        "p99": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        },
+        "max": {
+          "absolute": -7,
+          "reduction": 0.7777777777777778
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -1349129374,
+          "reduction": 0.8057336574274595
+        },
+        "p95": {
+          "absolute": -1449772708,
+          "reduction": 0.801210662822973
+        },
+        "p99": {
+          "absolute": -1449772708,
+          "reduction": 0.801210662822973
+        },
+        "max": {
+          "absolute": -1449772708,
+          "reduction": 0.801210662822973
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -19094583,
+          "reduction": 0.6935419716831834
+        },
+        "p95": {
+          "absolute": -11063177,
+          "reduction": 0.37028585088205146
+        },
+        "p99": {
+          "absolute": -11063177,
+          "reduction": 0.37028585088205146
+        },
+        "max": {
+          "absolute": -11063177,
+          "reduction": 0.37028585088205146
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -340261,
+          "reduction": 0.453838664070211
+        },
+        "p95": {
+          "absolute": -2081198,
+          "reduction": 0.8143099897839448
+        },
+        "p99": {
+          "absolute": -2081198,
+          "reduction": 0.8143099897839448
+        },
+        "max": {
+          "absolute": -2081198,
+          "reduction": 0.8143099897839448
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": -73442808,
+          "reduction": 0.4190209907796998
+        },
+        "p95": {
+          "absolute": -70188264,
+          "reduction": 0.3048947384717747
+        },
+        "p99": {
+          "absolute": -70188264,
+          "reduction": 0.3048947384717747
+        },
+        "max": {
+          "absolute": -70188264,
+          "reduction": 0.3048947384717747
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 309472,
+          "reduction": -0.013329226095843352
+        },
+        "p95": {
+          "absolute": 310336,
+          "reduction": -0.013366301153873718
+        },
+        "p99": {
+          "absolute": 310336,
+          "reduction": -0.013366301153873718
+        },
+        "max": {
+          "absolute": 310336,
+          "reduction": -0.013366301153873718
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": -40131,
+          "reduction": 0.1283855116417452
+        },
+        "p95": {
+          "absolute": -39667,
+          "reduction": 0.107544693933988
+        },
+        "p99": {
+          "absolute": -39667,
+          "reduction": 0.107544693933988
+        },
+        "max": {
+          "absolute": -39667,
+          "reduction": 0.107544693933988
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -1349146458,
+          "reduction": 0.8057558157836974
+        },
+        "p95": {
+          "absolute": -1449771563,
+          "reduction": 0.8012246280548289
+        },
+        "p99": {
+          "absolute": -1449771563,
+          "reduction": 0.8012246280548289
+        },
+        "max": {
+          "absolute": -1449771563,
+          "reduction": 0.8012246280548289
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -1332009270,
+          "reduction": 0.8096655816115061
+        },
+        "p95": {
+          "absolute": -1428438905,
+          "reduction": 0.8030773708491687
+        },
+        "p99": {
+          "absolute": -1428438905,
+          "reduction": 0.8030773708491687
+        },
+        "max": {
+          "absolute": -1428438905,
+          "reduction": 0.8030773708491687
+        }
+      }
+    },
+    "compile/3000": {
+      "newFailures": [],
+      "historical": [],
+      "resolved": [],
+      "baselinePassed": 10,
+      "baselineTotal": 10,
+      "candidatePassed": 10,
+      "candidateTotal": 10,
+      "state": "comparable",
+      "delta_alloc": {
+        "p50": {
+          "absolute": -201945144,
+          "reduction": 0.8538499185713284
+        },
+        "p95": {
+          "absolute": -201977032,
+          "reduction": 0.8537513518280625
+        },
+        "p99": {
+          "absolute": -201977032,
+          "reduction": 0.8537513518280625
+        },
+        "max": {
+          "absolute": -201977032,
+          "reduction": 0.8537513518280625
+        }
+      },
+      "delta_gc": {
+        "p50": {
+          "absolute": -3,
+          "reduction": 1.0
+        },
+        "p95": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "p99": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        },
+        "max": {
+          "absolute": -2,
+          "reduction": 0.6666666666666666
+        }
+      },
+      "endToEndNs": {
+        "p50": {
+          "absolute": -374647760,
+          "reduction": 0.765248643158962
+        },
+        "p95": {
+          "absolute": -434405313,
+          "reduction": 0.7781083947694403
+        },
+        "p99": {
+          "absolute": -434405313,
+          "reduction": 0.7781083947694403
+        },
+        "max": {
+          "absolute": -434405313,
+          "reduction": 0.7781083947694403
+        }
+      },
+      "executeNs": {
+        "p50": {
+          "absolute": -5346094,
+          "reduction": 0.5899172055938969
+        },
+        "p95": {
+          "absolute": -12072709,
+          "reduction": 0.7442168616247867
+        },
+        "p99": {
+          "absolute": -12072709,
+          "reduction": 0.7442168616247867
+        },
+        "max": {
+          "absolute": -12072709,
+          "reduction": 0.7442168616247867
+        }
+      },
+      "finishNs": {
+        "p50": {
+          "absolute": -78907,
+          "reduction": 0.20536985417170936
+        },
+        "p95": {
+          "absolute": -259219,
+          "reduction": 0.4035516794739267
+        },
+        "p99": {
+          "absolute": -259219,
+          "reduction": 0.4035516794739267
+        },
+        "max": {
+          "absolute": -259219,
+          "reduction": 0.4035516794739267
+        }
+      },
+      "javaBytes": {
+        "p50": {
+          "absolute": 3020576,
+          "reduction": -0.03865445098163071
+        },
+        "p95": {
+          "absolute": -2659776,
+          "reduction": 0.019968861568518303
+        },
+        "p99": {
+          "absolute": -2659776,
+          "reduction": 0.019968861568518303
+        },
+        "max": {
+          "absolute": -2659776,
+          "reduction": 0.019968861568518303
+        }
+      },
+      "nativeBytes": {
+        "p50": {
+          "absolute": 6988656,
+          "reduction": -0.3010761211663356
+        },
+        "p95": {
+          "absolute": 27334016,
+          "reduction": -1.1774562617512945
+        },
+        "p99": {
+          "absolute": 27334016,
+          "reduction": -1.1774562617512945
+        },
+        "max": {
+          "absolute": 27334016,
+          "reduction": -1.1774562617512945
+        }
+      },
+      "pssKiB": {
+        "p50": {
+          "absolute": 13950,
+          "reduction": -0.06465936796047203
+        },
+        "p95": {
+          "absolute": 7878,
+          "reduction": -0.02909910242677206
+        },
+        "p99": {
+          "absolute": 7878,
+          "reduction": -0.02909910242677206
+        },
+        "max": {
+          "absolute": 7878,
+          "reduction": -0.02909910242677206
+        }
+      },
+      "runNs": {
+        "p50": {
+          "absolute": -374661666,
+          "reduction": 0.7653377863949244
+        },
+        "p95": {
+          "absolute": -434382813,
+          "reduction": 0.7781491086802874
+        },
+        "p99": {
+          "absolute": -434382813,
+          "reduction": 0.7781491086802874
+        },
+        "max": {
+          "absolute": -434382813,
+          "reduction": 0.7781491086802874
+        }
+      },
+      "tempTenthsC": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "thermal": {
+        "p50": {
+          "absolute": 0
+        },
+        "p95": {
+          "absolute": 0
+        },
+        "p99": {
+          "absolute": 0
+        },
+        "max": {
+          "absolute": 0
+        }
+      },
+      "toStackNs": {
+        "p50": {
+          "absolute": -363724635,
+          "reduction": 0.7669869696875227
+        },
+        "p95": {
+          "absolute": -429012344,
+          "reduction": 0.7811382285833287
+        },
+        "p99": {
+          "absolute": -429012344,
+          "reduction": 0.7811382285833287
+        },
+        "max": {
+          "absolute": -429012344,
+          "reduction": 0.7811382285833287
+        }
+      }
+    }
+  }
+}

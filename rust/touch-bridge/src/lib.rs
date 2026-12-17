@@ -17,6 +17,8 @@ pub enum Error {
     Panic = -5,
     Type = -6,
     Invalid = -7,
+    Unsupported = -9,
+    Busy = -10,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

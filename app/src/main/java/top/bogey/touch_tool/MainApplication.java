@@ -43,6 +43,7 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             CardLayoutView.trimAll();
             top.bogey.touch_tool.vision.VisionEngine.trim();
+            top.bogey.touch_tool.runtime.engine.EngineOptions.trim();
         }
     }
 

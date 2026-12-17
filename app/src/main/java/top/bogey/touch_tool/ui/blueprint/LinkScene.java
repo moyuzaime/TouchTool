@@ -23,7 +23,7 @@ import java.util.Set;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
-import top.bogey.touch_tool.ui.blueprint.pin.PinView;
+import java.util.Collections;
 
 /**
  * 连线场景：把「已物化卡片之间的连线」摊平成 {@link Item} 列表，只在成员变化时重建。
@@ -35,8 +35,8 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 final class LinkScene {
     /** 一条连线：端点视图 + 内容坐标下的路径缓存 */
     private static final class Item {
-        private final PinView start;
-        private final PinView end;
+        private final LinkEndpoint start;
+        private final LinkEndpoint end;
         private final Path path = new Path();
         private final RectF bounds = new RectF();
         private final PointF startPoint = new PointF();
@@ -48,7 +48,7 @@ final class LinkScene {
         private int startColor, endColor;
         private Shader shader;
 
-        private Item(PinView start, PinView end) {
+        private Item(LinkEndpoint start, LinkEndpoint end) {
             this.start = start;
             this.end = end;
         }
@@ -107,6 +107,19 @@ final class LinkScene {
     private final SparseArray<Path> normalBuckets = new SparseArray<>();
     private final SparseArray<Path> selectedBuckets = new SparseArray<>();
     private boolean dirty = true;
+    private Map<String, BlueprintRenderer.Layer> layers = Collections.emptyMap();
+
+    void bindLayers(Map<String, BlueprintRenderer.Layer> layers) {
+        this.layers = layers;
+    }
+
+    // 同一动作只使用当前层，原生编辑器优先。
+    private LinkEndpoint endpoint(Map<String, ActionCard> cards, String id, String pinId) {
+        ActionCard card = cards.get(id);
+        if (card != null) return card.getPinView(pinId);
+        BlueprintRenderer.Layer layer = layers.get(id);
+        return layer == null ? null : layer.slot(pinId);
+    }
     private LinkBoundsIndex<Item> boundsIndex;
     private final Set<String> membership = new LinkedHashSet<>();
     private final Set<Item> moved = new LinkedHashSet<>();
@@ -123,7 +136,7 @@ final class LinkScene {
         if (incident.containsKey(id)) changedSlots.add(id);
     }
 
-    private void addItem(PinView start, PinView end) {
+    private void addItem(LinkEndpoint start, LinkEndpoint end) {
         Item item = new Item(start, end);
         items.add(item);
         incident.computeIfAbsent(start.getPin().getOwnerId(), k -> new LinkedHashSet<>()).add(item);
@@ -153,6 +166,7 @@ final class LinkScene {
         for (String id : membership) {
             ActionCard card = cards.get(id);
             if (card != null) appendCard(card, cards);
+            else if (layers.containsKey(id)) appendAction(layers.get(id).action, cards, false);
         }
         membership.clear();
     }
@@ -226,39 +240,26 @@ final class LinkScene {
         membership.clear();
         releaseIndex();
         for (ActionCard card : cards.values()) {
-            if (card == null) continue;
-            Action action = card.getAction();
-            if (action == null) continue;
-            List<Pin> pins = action.getPins();
-            for (int i = 0; i < pins.size(); i++) {
-                Pin pin = pins.get(i);
-                if (!pin.isOut() || !pin.isLinked()) continue;
-                PinView startView = card.getPinView(pin.getId());
-                if (startView == null) continue;
-                Map<String, String> links = pin.getLinks();
-                for (Map.Entry<String, String> entry : links.entrySet()) {
-                    ActionCard targetCard = cards.get(entry.getValue());
-                    if (targetCard == null) continue;
-                    PinView endView = targetCard.getPinView(entry.getKey());
-                    if (endView == null) continue;
-                    addItem(startView, endView);
-                }
-            }
+            if (card != null && card.getAction() != null) appendAction(card.getAction(), cards, true);
         }
+        for (BlueprintRenderer.Layer layer : layers.values()) appendAction(layer.action, cards, true);
         dirty = false;
     }
 
-    // 单张卡入树时只补它与现有卡之间的线，已缓存的路径、渐变和端点可以继续用。
+    // 单卡装入后只增补相邻路径。
     void appendCard(ActionCard card, Map<String, ActionCard> cards) {
-        if (dirty) return;
-        for (Pin pin : card.getAction().getPins()) {
-            if (!pin.isLinked()) continue;
-            PinView local = card.getPinView(pin.getId());
+        if (!dirty) appendAction(card.getAction(), cards, false);
+    }
+
+    private void appendAction(Action action, Map<String, ActionCard> cards, boolean full) {
+        for (Pin pin : action.getPins()) {
+            if (!pin.isLinked() || (full && !pin.isOut())) continue;
+            LinkEndpoint local = endpoint(cards, action.getId(), pin.getId());
             if (local == null) continue;
             for (Map.Entry<String, String> link : pin.getLinks().entrySet()) {
-                ActionCard other = cards.get(link.getValue());
-                if (other == null || (!pin.isOut() && (other == card || membership.contains(link.getValue())))) continue;
-                PinView remote = other.getPinView(link.getKey());
+                String id = link.getValue();
+                if (!pin.isOut() && (action.getId().equals(id) || membership.contains(id))) continue;
+                LinkEndpoint remote = endpoint(cards, id, link.getKey());
                 if (remote == null) continue;
                 if (pin.isOut()) addItem(local, remote);
                 else if (remote.getPin().getLinks().containsKey(pin.getId())) addItem(remote, local);

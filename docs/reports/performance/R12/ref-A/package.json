@@ -1,0 +1,19 @@
+{
+  "revision": "653ac81a",
+  "apk": {
+    "sha256": "e44eb9994e50dfa5eaadb171d6b5da5dfe099775de0cc12d12e999f806802f21",
+    "libs": {
+      "libLiteRt.so": 5629696,
+      "libbarhopper_v3.so": 4946720,
+      "libc++_shared.so": 1423696,
+      "libimage_processing_util_jni.so": 32544,
+      "liblitert_jni.so": 529296,
+      "libmmkv.so": 1147888,
+      "libnative.so": 7277632,
+      "libsurface_util_jni.so": 4896
+    },
+    "size": 34887145
+  },
+  "testSha256": "09c342cc96b12ffea506852ab0484c78de7a30c26c25ca1b4befca038495536c",
+  "versionCode": 254300000
+}
