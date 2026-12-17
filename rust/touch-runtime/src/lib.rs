@@ -50,6 +50,7 @@ enum Phase {
 }
 
 mod compute;
+pub mod frames;
 
 struct Cursor {
     compute: Option<compute::Frame>,

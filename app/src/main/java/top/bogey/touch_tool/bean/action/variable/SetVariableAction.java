@@ -51,6 +51,12 @@ public class SetVariableAction extends ExecuteAction implements SyncAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        assign(runnable);
+        executeNext(runnable, outPin);
+    }
+
+    // 写入与通知属于同一次业务调用，不包含下一动作的调度。
+    public void assign(TaskRunnable runnable) {
         Task task = runnable.getTask();
         Variable var = task.upFindVariable(varId);
         if (var == null) var = VariableSaver.getInstance().getVar(varId);
@@ -73,7 +79,6 @@ public class SetVariableAction extends ExecuteAction implements SyncAction {
                 }
             }
         }
-        executeNext(runnable, outPin);
     }
 
     public String getVarId() {
