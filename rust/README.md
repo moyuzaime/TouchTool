@@ -49,3 +49,17 @@ adb -s <serial> shell am instrument -w -r -e expectRust true -e class top.bogey.
 ```
 
 `RustContract` 可通过桌面 JDK 的 javac 与本机 cargo build -p touch-core 构建的动态库运行同一组 JNI 边界断言。桌面耗时不能替代真机数据。
+
+## 原生异常与符号核对
+
+运行层错误保留失败模块与操作、数字错误码、任务与最后已领取的动作。可用时附入口针脚与当前请求票据。任务标题、参数、日志正文、图像与外部资源不写入诊断。可恢复的 Rust panic 在 JNI 出口转成 -5。进程级崩溃须保留对应安装包和未剥离库，后续构建会覆盖同一路径。
+
+```powershell
+$llvm = "$env:ANDROID_HOME/ndk/30.0.15729638/toolchains/llvm/prebuilt/windows-x86_64/bin"
+$symbols = "app/build/outputs/rust-symbols/release/arm64-v8a/libtouch_core.so"
+python -B tools/bench/rust_symbols.py --tools $llvm --symbols $symbols --apk app/build/outputs/apk/release/app-release.apk
+```
+
+以上命令比较 APK 和符号文件中的 Build ID，核对现有 JNI 导出地址是否能映射至 Rust 源码。输出 export-check 只表示符号演练。真实崩溃另加 `--trace <tombstone文本>`，按目标库的相对 PC 查询。脚本要求每行有与本次 ELF 匹配的 Build ID，不确定来源时拒绝生成位置。输出只包含目标模块的位置、构建号和符号链。涉及具体任务时还需核对相同进程和时段的运行日志。
+
+`top.bogey.touch_tool.runtime.nativecore.RustLifecycleDeviceTest` 使用同一任务两种延时常量的快照，验证旧计划逐出、已关实例请求过期、8 线程同时恢复等候、并行分支仅领取一次、协议拒绝与最终句柄数。在带库的隔离构建中单独运行，检查 rustRaces 行，跳过不计作通过。
