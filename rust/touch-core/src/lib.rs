@@ -7,7 +7,8 @@ use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
-const FEATURES: i64 = 0b1111;
+use touch_runtime::{ExecutionContext, Signal};
+const FEATURES: i64 = 0b11111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -179,6 +180,39 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_retainedBytes, 
     let plan: Arc<TaskPlan> = HANDLES.acquire(key)?;
     Ok(plan.retained_bytes() as i64)
 });
+
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_start, _env, key:jlong, entry:jint => {
+    let run=ExecutionContext::start(HANDLES.acquire(key)?, entry).map_err(vm_error)?;
+    HANDLES.insert(run)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_advance, env, key:jlong, budget:jint, out:jlongArray => {
+    let call=Call{env};
+    if call.length(out,8)? != 5 {return Err(Error::Bounds);}
+    let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
+    let event=run.advance(budget).map_err(vm_error)?;
+    call.write_longs(out,&[event.status as i64,event.action as i64,event.value,event.steps as i64,event.ops as i64])?;
+    Ok(0)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_resume, _env, key:jlong, next:jint => {
+    let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
+    run.resume(next).map_err(vm_error)?;
+    Ok(0)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_signal, _env, key:jlong, command:jint => {
+    let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
+    let signal=match command {
+        0=>Signal::Continue, 1=>Signal::Pause, 2=>Signal::Stop, _=>return Err(Error::Invalid)
+    };
+    run.signal(signal).map_err(vm_error)?;
+    Ok(0)
+});
+
+fn vm_error(err: touch_runtime::Error) -> Error {
+    match err {
+        touch_runtime::Error::Stale => Error::Stale,
+        touch_runtime::Error::Busy | touch_runtime::Error::Invalid => Error::Invalid,
+    }
+}
 
 // R9 专用原型仅编入隔离测试构建，保留负值数据的完整位模式。
 #[cfg(feature = "bench")]
