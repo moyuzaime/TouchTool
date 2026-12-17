@@ -8,10 +8,10 @@
 .\gradlew.bat :app:assembleRelease :app:assembleReleaseAndroidTest -PrustCore=true -Pr0Benchmark=true
 python -B tools/bench/engine_soak.py smoke -s <serial> --out build/soak/smoke
 python -B tools/bench/engine_soak.py all -s <serial> --out build/soak/full
-python -B tools/bench/engine_soak.py report --out build/soak/full
+python -B tools/bench/engine_soak.py report --require-all --out build/soak/full
 ```
 
-用阶段名替换 `all` 可单独运行，也可以给 `smoke` 或 `all` 添加 `--phases math variables vision` 指定顺序及子集。每个阶段在独立进程运行，应用和测试包的 SHA-256 从已安装的 APK 读取。冒烟各 10 秒，5 秒一次。正式测量总计 7 小时，按每分钟记录，另有启动与释放快照。8 小时挂机另行验收。汇总命令离线核对原始压缩文件与计数，不调用设备。
+用阶段名替换 `all` 可单独运行，也可以给 `smoke` 或 `all` 添加 `--phases math variables vision` 指定顺序及子集。每个阶段在独立进程运行，应用和测试包的 SHA-256 从已安装的 APK 读取。冒烟各 10 秒，5 秒一次。正式测量总计 7 小时，按每分钟记录，另有启动与释放快照。8 小时挂机另行验收。汇总命令离线核对原始压缩文件与计数，不调用设备。`--require-all` 只接受同一设备和构建的 420 个正式周期。部分复核时去掉此参数。
 
 | 阶段 | 时长 | 每个工作单元 |
 |---|---:|---|
