@@ -1,19 +1,16 @@
 package top.bogey.touch_tool.ui.blueprint;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatDelegate;
@@ -101,12 +98,30 @@ public class BlueprintThemeDeviceTest {
         return surface;
     }
 
+    // 按顺序核对可见操作，跳过 MaterialButtonGroup 自带的隐藏菜单。
+    private static void assertButtonOrder(MaterialButton... expected) {
+        ViewGroup row = (ViewGroup) expected[0].getParent();
+        int index = 0;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (row.getChildAt(i) instanceof MaterialButton button && button.getVisibility() == View.VISIBLE) {
+                assertTrue("意外的顶栏操作 " + button.getContentDescription(), index < expected.length);
+                assertEquals(expected[index++], button);
+            }
+        }
+        assertEquals(expected.length, index);
+    }
+
     // 检查常驻工具栏、首次选卡才加载的工具栏和窄屏第二行。
     private static void checkToolbars(Context context, int primary) {
         LayoutInflater inflater = LayoutInflater.from(context);
         var view = ViewBlueprintBinding.inflate(inflater);
         var selection = ViewBlueprintSelectionToolbarBinding.bind(view.selectionToolbarStub.inflate());
         var overflow = ViewBlueprintOverflowBinding.bind(view.overflowStub.inflate());
+        // 顶栏有六个常驻操作和一个临时跳回按钮，第二行只承载撤销与重做。
+        assertEquals(View.GONE, view.jumpBackButton.getVisibility());
+        assertButtonOrder(view.undoButton, view.redoButton, view.searchButton,
+                view.runButton, view.saveButton, view.moreButton);
+        assertButtonOrder(overflow.overflowUndoButton, overflow.overflowRedoButton);
         var search = ViewBlueprintSearchBinding.inflate(inflater, view.searchColumn, true);
         int surface = BlueprintCardColors.resolve(context).surface();
         int onPrimary = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
@@ -117,18 +132,18 @@ public class BlueprintThemeDeviceTest {
         assertReadable(primary, surface);
         assertEquals(primary, view.title.getCurrentTextColor());
         for (var button : new MaterialButton[]{view.backButton, view.undoButton, view.redoButton, view.searchButton,
-                view.runButton, view.saveButton, view.auxButton, view.moreButton, view.editButton, view.sortButton,
+                view.runButton, view.saveButton, view.moreButton, view.editButton, view.sortButton,
                 view.pasteButton, view.savedGroupBarButton, selection.savedGroupButton, selection.exchangeButton,
                 selection.lockButton, selection.copyButton, selection.deleteButton, overflow.overflowUndoButton,
-                overflow.overflowRedoButton, overflow.overflowAuxButton, search.preButton, search.nextButton}) {
+                overflow.overflowRedoButton, search.preButton, search.nextButton}) {
             assertEquals(context.getResources().getResourceEntryName(button.getId()), primary, iconColor(button));
         }
         view.redoButton.setEnabled(false);
         assertEquals(ColorUtils.setAlphaComponent(primary, Math.round(255 * 0.38f)), iconColor(view.redoButton));
         assertEquals(primary, view.addButton.getBackgroundTintList().getDefaultColor());
         assertEquals(onPrimary, iconColor(view.addButton));
-        for (var toggle : new MaterialButton[]{view.searchButton, view.auxButton, view.editButton,
-                selection.lockButton, overflow.overflowAuxButton}) {
+        for (var toggle : new MaterialButton[]{view.searchButton, view.editButton,
+                selection.lockButton}) {
             toggle.setChecked(true);
             assertEquals(onPrimary, iconColor(toggle));
             assertEquals(primary, toggle.getBackgroundTintList().getColorForState(toggle.getDrawableState(), 0));
@@ -140,30 +155,12 @@ public class BlueprintThemeDeviceTest {
                 iconColor(selection.deleteButton));
     }
 
-    // 在实际昼夜主题下取方向盘中心像素，确认两种模式可辨识且点击仍可来回切换。
-    @Test public void wheelAndDeleteConfirmationsFollowTheme() {
+    // 确认删除按钮在昼夜主题下都能区分普通和警示状态。
+    @Test public void deleteConfirmationsFollowTheme() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             for (int mode : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
                 Context context = themedContext(mode);
-                var wheel = new SteeringWheelView(context);
-                wheel.layout(0, 0, 200, 200);
-                Bitmap pixels = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(pixels);
-                int primary = DisplayUtil.getAttrColor(context, R.attr.canvasControlPrimary);
-                int onPrimary = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorOnPrimary);
-                assertReadable(onPrimary, primary);
-                for (boolean jump : new boolean[]{false, true}) {
-                    assertEquals(jump, wheel.isJumpEnabled());
-                    wheel.draw(canvas);
-                    assertEquals(jump ? onPrimary : primary, pixels.getPixel(100, 100));
-                    assertEquals(jump ? primary : DisplayUtil.getAttrColor(context, R.attr.canvasControlContainer),
-                            pixels.getPixel(110, 100));
-                    MotionEvent tap = MotionEvent.obtain(0, 1, MotionEvent.ACTION_UP, 100, 100, 0);
-                    wheel.onTouchEvent(tap);
-                    tap.recycle();
-                }
-                pixels.recycle();
-                assertFalse(wheel.isJumpEnabled());
+                int primary = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
                 for (int layout : new int[]{R.layout.dialog_select_action_task_item,
                         R.layout.dialog_select_action_variable_item, R.layout.view_tool_model_manager_item}) {
                     View row = LayoutInflater.from(context).inflate(layout, null);

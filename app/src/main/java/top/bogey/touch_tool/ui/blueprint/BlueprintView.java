@@ -19,7 +19,6 @@ import android.util.Size;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.PopupWindow;
@@ -88,8 +87,6 @@ import top.bogey.touch_tool.utils.ThreadUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 public class BlueprintView extends Fragment {
-    private ZoomBarView zoomBar;
-    private SteeringWheelView steeringWheel;
     private long lastRunClick;
     private boolean showingStop;
     private ColorStateList runIconTint;
@@ -139,18 +136,11 @@ public class BlueprintView extends Fragment {
     private ViewBlueprintSearchBinding searchBinding;
     // 删除确认只对本次选区有效，重新选择时一并撤销定时回调。
     private Runnable cancelPendingDelete;
-    private static boolean showEditTools = false;
 
     // 撤销/重做：按编辑会话保存，切任务/退出/任务代码应用后清空
     private BlueprintUndoManager undoManager;
     private Task lastTask;
     private boolean searching = false;
-    // 顶栏自适应档位：单行全量、单行紧凑、两行、折叠
-    private static final int TOP_MODE_FULL = 0;
-    private static final int TOP_MODE_COMPACT = 1;
-    private static final int TOP_MODE_TWO_ROW = 2;
-    private static final int TOP_MODE_FOLD = 3;
-    private int topBarMode = TOP_MODE_FULL;
 
     // 搜索结果数量角标：为空时隐藏底色与阴影
     private void setResultCount(CharSequence text) {
@@ -159,46 +149,6 @@ public class BlueprintView extends Fragment {
         searchBinding.resultCountBox.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
-    // 辅助工具：四边跳转按钮 + 缩放条（Step 8：首次打开时才真正创建，避免壳首帧开销）
-    private void initEditTools() {
-        binding.cardLayout.setOnScaleChangedListener(scaleValue -> {
-            if (zoomBar != null) zoomBar.setPercent((scaleValue - 0.2f) / 1.8f);
-        });
-        applyControlLayout();
-        applyEditToolsVisible(binding.searchButton.isChecked());
-    }
-
-    // 首次显示辅助工具时才 new ZoomBarView/SteeringWheelView
-    private void ensureEditTools() {
-        if (zoomBar != null && steeringWheel != null) return;
-        if (zoomBar == null) {
-            // 缩放条：0~1 对应 0.2~2.0 倍
-            zoomBar = new ZoomBarView(requireContext());
-            binding.zoomBarHost.addView(zoomBar, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            zoomBar.setListener(percent -> binding.cardLayout.setScaleValue(0.2f + percent * 1.8f));
-        }
-        if (steeringWheel == null) {
-            // 方向盘：一键到边界 / 平移画布
-            steeringWheel = new SteeringWheelView(requireContext());
-            binding.steeringWheelHost.addView(steeringWheel, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            steeringWheel.setListener(new SteeringWheelView.Listener() {
-                @Override
-                public void onCenterToggled(boolean jumpEnabled) {
-                    // 模式切换提示由控件通过无障碍描述播报
-                }
-
-                @Override
-                public void onDirection(int direction) {
-                    if (steeringWheel.isJumpEnabled()) binding.cardLayout.jumpToEdge(direction, true);
-                    else binding.cardLayout.panToEdge(direction);
-                }
-            });
-        }
-    }
-
-    // 控制栏位置：方向盘与缩放条按横竖屏摆放（与 mod 一致）
     // 复制缓冲状态：粘贴按钮用与暂存一致的图标角标显示数量
     private void updateCopyPasteState() {
         boolean empty = copyGroups.isEmpty();
@@ -221,43 +171,6 @@ public class BlueprintView extends Fragment {
         BadgeIconDrawable badgeIcon = new BadgeIconDrawable(binding.pasteButton.getContext(), icon);
         badgeIcon.setCount(copyGroups.size());
         binding.pasteButton.setIcon(badgeIcon);
-    }
-    private void applyControlLayout() {
-        int dp = (int) DisplayUtil.dp2px(requireContext(), 1);
-        boolean portrait = DisplayUtil.isPortrait(requireContext());
-
-        android.view.ViewGroup.LayoutParams zoomParams = binding.zoomSliderBox.getLayoutParams();
-        if (zoomParams instanceof android.view.ViewGroup.MarginLayoutParams zoom) {
-            zoom.width = dp * 40;
-            zoom.height = dp * (portrait ? 203 : 120);
-            zoom.leftMargin = dp * 21;
-            zoom.bottomMargin = dp * (portrait ? 209 : 80);
-            if (zoom instanceof androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams lp) {
-                lp.gravity = android.view.Gravity.START | android.view.Gravity.BOTTOM;
-            }
-            binding.zoomSliderBox.setLayoutParams(zoom);
-        }
-
-        android.view.ViewGroup.LayoutParams wheelParams = binding.steeringWheelBox.getLayoutParams();
-        if (wheelParams instanceof android.view.ViewGroup.MarginLayoutParams wheel) {
-            wheel.width = dp * 80;
-            wheel.height = dp * 80;
-            wheel.leftMargin = dp * (portrait ? 11 : 73);
-            wheel.bottomMargin = dp * (portrait ? 108 : 88);
-            if (wheel instanceof androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams lp) {
-                lp.gravity = android.view.Gravity.START | android.view.Gravity.BOTTOM;
-            }
-            binding.steeringWheelBox.setLayoutParams(wheel);
-        }
-    }
-    private void applyEditToolsVisible(boolean searching) {
-        int visible = (showEditTools && !searching) ? View.VISIBLE : View.GONE;
-        binding.zoomSliderBox.setVisibility(visible);
-        binding.steeringWheelBox.setVisibility(visible);
-        if (showEditTools) {
-            ensureEditTools();                          // 首次显示时才真正创建
-            zoomBar.setPercent((binding.cardLayout.getScaleValue() - 0.2f) / 1.8f);
-        }
     }
 
     public static boolean tryPushStack(Task task) {
@@ -333,7 +246,7 @@ public class BlueprintView extends Fragment {
         }
     }
 
-    // 任务菜单：卡片弹窗，与设置页右上角菜单同款；「辅助工具」为本项目自有项
+    // 任务菜单：卡片弹窗，与设置页右上角菜单同款
     private void showTaskMenu() {
         Task currTask = curTask();
         if (currTask == null) return;
@@ -381,13 +294,6 @@ public class BlueprintView extends Fragment {
             currTask.toggleFlag(Task.FLAG_DEBUG);
             currTask.save();
         });
-
-        // 辅助工具只在第三档折叠时回到更多菜单；其余档位由顶栏/溢出栏承载
-        boolean auxFolded = topBarMode == TOP_MODE_FOLD;
-        menu.rowEditTools.setVisibility(auxFolded ? View.VISIBLE : View.GONE);
-        menu.editToolsSwitch.setChecked(showEditTools);
-        menu.rowEditTools.setOnClickListener(v -> menu.editToolsSwitch.toggle());
-        menu.editToolsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
 
         PopupWindow popup = new PopupWindow(menu.getRoot(),
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
@@ -503,50 +409,34 @@ public class BlueprintView extends Fragment {
         applyTopBarMode();
     }
 
-    // 顶栏四档：宽屏单行全量 -> 紧凑单行 -> 两行 -> 折叠辅助工具
+    // 宽屏和紧凑屏使用单行，窄屏把撤销、重做放到第二行。
     private void applyTopBarMode() {
         if (binding == null) return;
         int widthDp = getResources().getConfiguration().screenWidthDp;
-        if (widthDp >= 400) {
-            topBarMode = TOP_MODE_FULL;
-        } else if (widthDp >= 360) {
-            topBarMode = TOP_MODE_COMPACT;
-        } else if (widthDp >= 320) {
-            topBarMode = TOP_MODE_TWO_ROW;
-        } else {
-            topBarMode = TOP_MODE_FOLD;
-        }
-
-        boolean twoRows = topBarMode >= TOP_MODE_TWO_ROW;
-        boolean auxFolded = topBarMode == TOP_MODE_FOLD;
+        boolean twoRows = widthDp < 360;
         boolean mainHistoryVisible = !searching && !twoRows;
         binding.undoButton.setVisibility(mainHistoryVisible ? View.VISIBLE : View.GONE);
         binding.redoButton.setVisibility(mainHistoryVisible ? View.VISIBLE : View.GONE);
-        binding.auxButton.setVisibility(mainHistoryVisible && !auxFolded ? View.VISIBLE : View.GONE);
 
         boolean overflowVisible = !searching && twoRows;
         if (overflowVisible) ensureOverflowToolbar();
         if (overflowBinding != null) {
             overflowBinding.getRoot().setVisibility(overflowVisible ? View.VISIBLE : View.GONE);
-            overflowBinding.overflowAuxButton.setVisibility(auxFolded ? View.GONE : View.VISIBLE);
-            overflowBinding.overflowAuxButton.setChecked(showEditTools);
         }
-        binding.auxButton.setChecked(showEditTools);
 
-        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
+        int buttonWidthDp = widthDp >= 400 ? 36 : 32;
         setTopBarButtonWidth((int) DisplayUtil.dp2px(requireContext(), buttonWidthDp));
 
         updateTitleMaxWidth();
         updateUndoButtons();
-        applyEditToolsVisible(searching);
     }
 
     // 跳回按钮只在连线聚焦时出现，出现后再算一次标题上限，避免顶栏被挤出屏幕
     private void updateTitleMaxWidth() {
         if (binding == null) return;
         int widthDp = getResources().getConfiguration().screenWidthDp;
-        int buttonWidthDp = topBarMode == TOP_MODE_FULL ? 36 : 32;
-        int mainButtons = topBarMode >= TOP_MODE_TWO_ROW ? 4 : 7; // 两行/折叠时首行只放搜索/运行/保存/更多
+        int buttonWidthDp = widthDp >= 400 ? 36 : 32;
+        int mainButtons = binding.undoButton.getVisibility() == View.VISIBLE ? 6 : 4;
         if (binding.jumpBackButton.getVisibility() == View.VISIBLE) mainButtons++;
         int saveWidthDp = mainButtons * buttonWidthDp + Math.max(0, mainButtons - 1) * 2;
         int fixedWidthDp = 16 + 36 + 8 + 16 + saveWidthDp;
@@ -560,17 +450,14 @@ public class BlueprintView extends Fragment {
     private void ensureOverflowToolbar() {
         if (overflowBinding != null) return;
         overflowBinding = ViewBlueprintOverflowBinding.bind(binding.overflowStub.inflate());
-        overflowBinding.overflowAuxButton.setChecked(showEditTools);
-        overflowBinding.overflowAuxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
         bindHistoryButtons(overflowBinding.overflowUndoButton, overflowBinding.overflowRedoButton);
     }
 
     private void setTopBarButtonWidth(int px) {
         setTopBarButtonWidths(px, binding.jumpBackButton, binding.undoButton, binding.redoButton,
-                binding.searchButton, binding.runButton, binding.saveButton, binding.auxButton, binding.moreButton);
+                binding.searchButton, binding.runButton, binding.saveButton, binding.moreButton);
         if (overflowBinding != null) {
-            setTopBarButtonWidths(px, overflowBinding.overflowUndoButton, overflowBinding.overflowRedoButton,
-                    overflowBinding.overflowAuxButton);
+            setTopBarButtonWidths(px, overflowBinding.overflowUndoButton, overflowBinding.overflowRedoButton);
         }
     }
 
@@ -658,20 +545,16 @@ public class BlueprintView extends Fragment {
                 AnimUtil.show(searchBinding.searchBox, -8f);
                 AnimUtil.show(searchBinding.searchOptionBox, -8f);
             } else if (searchBinding != null) {
-                AnimUtil.hide(searchBinding.searchBox, -8f);
-                AnimUtil.hide(searchBinding.searchOptionBox, -8f);
+                hideSearchRow(searchBinding.searchBox);
+                hideSearchRow(searchBinding.searchOptionBox);
             }
-            // 搜索时把标题、撤销/重做、辅助工具与跳回按钮的宽度让给输入框
+            // 搜索时把标题、撤销/重做与跳回按钮的宽度让给输入框
             searching = isChecked;
             binding.title.setVisibility(isChecked ? View.GONE : View.VISIBLE);
             binding.cardLayout.setSearchActive(isChecked);
             applyTopBarMode();
             if (searchBinding != null) searchBinding.searchEdit.setText("");
         });
-
-        // 辅助工具开关：顶栏/溢出栏/更多菜单三处同步，实际状态仍是 showEditTools
-        binding.auxButton.setChecked(showEditTools);
-        binding.auxButton.addOnCheckedChangeListener((buttonView, isChecked) -> applyAuxTools(isChecked));
 
         binding.jumpBackButton.addOnLayoutChangeListener((v, left, top, right, bottom,
                                                           oldLeft, oldTop, oldRight, oldBottom) -> updateTitleMaxWidth());
@@ -714,7 +597,6 @@ public class BlueprintView extends Fragment {
 
         refreshUI();
 
-        initEditTools();
         binding.cardLayout.setJumpBackButton(binding.jumpBackButton);
         binding.jumpBackButton.setOnClickListener(v -> binding.cardLayout.jumpBack());
         // 点画布收起复制面板（与暂存面板一致）
@@ -919,8 +801,6 @@ public class BlueprintView extends Fragment {
         overflowBinding = null;
         if (cancelPendingDelete != null) cancelPendingDelete.run();
         selectionToolbar = null;
-        steeringWheel = null;
-        zoomBar = null;
     }
 
     // 空栈安全取当前任务（异步加载期间栈可能还没压入）
@@ -1072,19 +952,6 @@ public class BlueprintView extends Fragment {
         };
     }
 
-    private void applyAuxTools(boolean enabled) {
-        if (showEditTools != enabled) {
-            showEditTools = enabled;
-            applyControlLayout();
-        }
-        if (binding == null) return;
-        if (binding.auxButton.isChecked() != enabled) binding.auxButton.setChecked(enabled);
-        if (overflowBinding != null && overflowBinding.overflowAuxButton.isChecked() != enabled) {
-            overflowBinding.overflowAuxButton.setChecked(enabled);
-        }
-        applyEditToolsVisible(binding.searchButton.isChecked());
-    }
-
     private void bindHistoryButtons(MaterialButton undo, MaterialButton redo) {
         undo.setOnClickListener(v -> {
             String label = undoManager == null ? "" : undoManager.getUndoLabel();
@@ -1119,6 +986,16 @@ public class BlueprintView extends Fragment {
     private void showHistoryToast(int resId, String label) {
         if (label == null || label.isEmpty()) return;
         Toast.makeText(requireContext(), getString(resId, label), Toast.LENGTH_SHORT).show();
+    }
+
+    // 同帧收起时，先隐藏还未起播的行，让排队中的入场动画跳过它。
+    private void hideSearchRow(View row) {
+        if (row.getAlpha() == 0f) {
+            row.animate().cancel();
+            row.setVisibility(View.GONE);
+        } else {
+            AnimUtil.hide(row, -8f);
+        }
     }
 
     // 搜索首次打开时创建控件，避免在蓝图首屏初始化隐藏的输入框和选项。

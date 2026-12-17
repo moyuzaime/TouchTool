@@ -136,30 +136,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp" />
             </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/rowEditTools"
-                style="@style/Theme.TouchTool.PopupMenuRow"
-                android:layout_width="match_parent"
-                android:visibility="gone">
-
-                <com.google.android.material.textview.MaterialTextView
-                    style="@style/Theme.TouchTool.PopupMenuText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:maxWidth="10000dp"
-                    android:text="@string/blueprint_edit_tools" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/editToolsSwitch"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp" />
-            </LinearLayout>
-
         </LinearLayout>
     </ScrollView>
 

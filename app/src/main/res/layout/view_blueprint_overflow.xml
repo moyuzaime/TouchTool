@@ -31,12 +31,6 @@
                 android:contentDescription="@string/blueprint_redo"
                 app:icon="@drawable/icon_redo" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/overflowAuxButton"
-                style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
-                android:contentDescription="@string/blueprint_edit_tools"
-                app:icon="@drawable/icon_zoom_in_map" />
-
         </com.google.android.material.button.MaterialButtonGroup>
 
     </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>

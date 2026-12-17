@@ -115,11 +115,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     private static final long LONG_TOUCH_TIME = 300L;
 
-    public interface OnScaleChangedListener {
-        void onScaleChanged(float scale);
-    }
-
-    private OnScaleChangedListener scaleChangedListener;
     private boolean scaleAllowedForStream;
 
     // 卡片组暂存：每组是一批动作 id，只存内存不落盘
@@ -598,18 +593,18 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return scale;
     }
 
-    // 以视图中心为锚点缩放，供缩放条调用
+    // 以视图中心为锚点缩放
     public void setScaleValue(float value) {
         float newScale = BlueprintCamera.clampScale(value);
         if (newScale == scale) return;
-        // 缩放条是相机的另一个写者：先把在途的平移/动画收尾，否则平移量会被叠加两次
+        // 先把在途的平移/动画收尾，否则平移量会被叠加两次
         stopOffsetAnimation();
         commitCameraTransient();
         offsetX = BlueprintCamera.anchoredOffset(offsetX, getWidth() / 2f, scale, newScale);
         offsetY = BlueprintCamera.anchoredOffset(offsetY, getHeight() / 2f, scale, newScale);
         setCameraScale(newScale);
         scheduleZoomWindow();
-        // 与手势缩放一致：缩放条改完当帧就落到卡片上，否则连线和卡片会差一帧
+        // 缩放后当帧更新卡片位置，否则连线和卡片会差一帧
         updateCardsPos();
         invalidate();
     }
@@ -635,7 +630,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
                 overview.clear();
             }
         }
-        if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
     }
 
     // 将有效卡片居中放进工具栏之间的画布。非常大的任务可以缩到手势默认下限以下。
@@ -666,66 +660,16 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         invalidate();
     }
 
-    public void setOnScaleChangedListener(OnScaleChangedListener listener) {
-        scaleChangedListener = listener;
-        if (listener != null) listener.onScaleChanged(scale);
-    }
-
-    // 跳到指定方向上最远的卡片：0 左、1 上、2 右、3 下
-    // 按屏幕比例平移画布
+    // 按屏幕像素平移画布。
     public void panBy(float dx, float dy) {
         animateOffsetTo(offsetX + dx, offsetY + dy);
     }
-    // 平移到某个方向的边界（不改变选中）
-    public void panToEdge(int direction) {
-        float halfWidth = getWidth() / 2f;
-        float halfHeight = getHeight() / 2f;
-        float dx = direction == 0 ? halfWidth : direction == 2 ? -halfWidth : 0;
-        float dy = direction == 1 ? halfHeight : direction == 3 ? -halfHeight : 0;
-        panBy(dx, dy);
-    }
-    public void jumpToEdge(int direction) {
-        jumpToEdge(direction, false);
-    }
-
-    // forceSelect=true 时无论当前有无选中，都把目标卡片设为唯一选中（方向盘切换卡片用）
-    public void jumpToEdge(int direction, boolean forceSelect) {
-        Action edge = null;
-        int edgeValue = 0;
-        for (Action action : allActions) {
-            Point pos = action.getPos();
-            if (pos == null) continue;
-            int value = (direction == 0 || direction == 2) ? pos.x : pos.y;
-            if (edge == null || ((direction == 0 || direction == 1) ? value < edgeValue : value > edgeValue)) {
-                edge = action;
-                edgeValue = value;
-            }
-        }
-        if (edge == null) return;
-        ActionCard target = ensureFocusCard(edge.getId());
-        if (target == null) return;
-
-        Point pos = target.getAction().getPos();
-        float grid = getScaleGridSize();
-        if (direction == 0 || direction == 2) {
-            animateOffsetTo(-pos.x * grid + (getWidth() - target.getWidth() * scale) / 2f, offsetY);
-        } else {
-            animateOffsetTo(offsetX, -pos.y * grid + (getHeight() - target.getHeight() * scale) / 3f);
-        }
-
-        if (forceSelect || selectedCards.isEmpty()) {
-            cleanSelectedCards();
-            addSelectedCard(target);
-        }
-        target.bringToFront();
-    }
-
     private void animateOffsetTo(float toX, float toY) {
         animateOffsetTo(toX, toY, null);
     }
 
     private void animateOffsetTo(float toX, float toY, Runnable endAction) {
-        // 连续点击方向盘会叠加多个动画：先停掉上一个，避免偏移互相打架、收尾重复执行
+        // 连续定位时先停掉上一个动画，避免偏移互相打架、收尾重复执行
         stopOffsetAnimation();
         // 上一段手势若还没收尾，先落到卡片上，动画的基线才不会串味
         commitCameraTransient();
@@ -1356,7 +1300,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         offsetY = layoutInfo.getOffsetY();
         scale = layoutInfo.getScale();
         overviewFloor = Math.min(overviewFloor, scale);
-        if (scaleChangedListener != null) scaleChangedListener.onScaleChanged(scale);
         // 切任务时相机重新起算：临时态与连线场景都属于上一个任务
         cameraTransient = false;
         cancelPanWindow();
@@ -2505,7 +2448,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     // ===== 相机事务 =====
-    // 相机的三件套（offset/scale）只允许经这一对方法进出临时态；平移动画、手势拖动、缩放条
+    // 相机的三件套（offset/scale）只允许经这一对方法进出临时态；平移动画、手势拖动和缩放
     // 都先 begin/commit 再改，这样「谁在临时态」「何时把偏移落到卡片」只有一个答案。
 
     // 进入临时态：只累加 offset，不动子 View，由 dispatchDraw 整体 translate
@@ -2555,7 +2498,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return touchState == TouchState.TOUCH_SCALE || (virtualize && (cameraTransient || panSettling));
     }
 
-    // 手势和缩放条共用延后刷新，只为最后一个视口加载完整卡片。
+    // 连续缩放时延后刷新，只为最后一个视口加载完整卡片。
     private void scheduleZoomWindow() {
         if (!virtualize) return;
         removeCallbacks(settlePan);
@@ -2636,7 +2579,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         panVelocity = null;
     }
 
-    // 相机只允许一个写者：新手势/缩放/缩放条开始时先停掉在途平移动画（收尾交给调用方决定）
+    // 相机只允许一个写者：新手势或缩放开始时先停掉在途平移动画（收尾交给调用方决定）
     private void stopOffsetAnimation() {
         removeCallbacks(flingTick);
         panScroller.forceFinished(true);

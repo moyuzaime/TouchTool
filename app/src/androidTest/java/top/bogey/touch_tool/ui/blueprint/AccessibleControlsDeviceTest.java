@@ -6,14 +6,10 @@ import android.app.UiAutomation;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -31,7 +27,6 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import top.bogey.touch_tool.MainApplication;
@@ -58,55 +53,6 @@ public class AccessibleControlsDeviceTest {
     // 通过真实无障碍节点检查名称，避免只验证布局值。
     private static void label(View button, int text) {
         assertEquals(button.getContext().getString(text), button.createAccessibilityNodeInfo().getContentDescription());
-    }
-
-    private static void touch(View view, int action, int x, int y) {
-        MotionEvent e = MotionEvent.obtain(0, 1, action, x, y, 0);
-        try {
-            view.dispatchTouchEvent(e);
-        } finally {
-            e.recycle();
-        }
-    }
-
-    // 按下和移动只显示反馈，取消无副作用，读屏与点按保持方向编号。
-    @Test public void wheelFeedbackAndAccessibilityActions() {
-        try (var page = ActivityScenario.launch(ScreenActivity.class)) {
-            page.onActivity(a -> {
-                var wheel = new SteeringWheelView(a);
-                wheel.layout(0, 0, 200, 200);
-                var direction = new AtomicInteger(-1);
-                wheel.setListener(new SteeringWheelView.Listener() {
-                    @Override public void onCenterToggled(boolean jump) {}
-                    @Override public void onDirection(int d) { direction.set(d); }
-                });
-                int[] ids = {R.id.steer_left, R.id.steer_up, R.id.steer_right, R.id.steer_down};
-                for (int i = 0; i < ids.length; i++) {
-                    int id = ids[i];
-                    assertTrue(wheel.createAccessibilityNodeInfo().getActionList().stream().anyMatch(item -> item.getId() == id));
-                    assertTrue(wheel.performAccessibilityAction(id, null));
-                    assertEquals(i, direction.get());
-                }
-                var pixels = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(pixels);
-                touch(wheel, MotionEvent.ACTION_DOWN, 160, 100);
-                wheel.draw(canvas);
-                assertTrue(wheel.isPressed());
-                assertNotEquals(0, pixels.getPixel(160, 120));
-                touch(wheel, MotionEvent.ACTION_CANCEL, 160, 100);
-                assertFalse(wheel.isPressed());
-                assertEquals(3, direction.get());
-                touch(wheel, MotionEvent.ACTION_DOWN, 50, 100);
-                touch(wheel, MotionEvent.ACTION_UP, 160, 100);
-                assertEquals(2, direction.get());
-                assertTrue(wheel.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
-                assertTrue(wheel.createAccessibilityNodeInfo().isChecked());
-                touch(wheel, MotionEvent.ACTION_DOWN, 100, 100);
-                touch(wheel, MotionEvent.ACTION_UP, 100, 100);
-                assertFalse(wheel.isJumpEnabled());
-                pixels.recycle();
-            });
-        }
     }
 
     // 复用已经进入确认状态的行，不允许将确认转给另一项。
@@ -242,15 +188,25 @@ public class AccessibleControlsDeviceTest {
                 return layout != null && layout.isLoaded() && task.equals(layout.getTask());
             });
             ins.waitForIdleSync();
+            // 按屏幕宽度检查撤销和重做所在行，并验证搜索关闭后恢复。
             ins.runOnMainSync(() -> {
-                MaterialButton aux = a.findViewById(R.id.auxButton);
-                if (!aux.isChecked()) aux.performClick();
+                boolean narrow = a.getResources().getConfiguration().screenWidthDp < 360;
+                View undo = a.findViewById(narrow ? R.id.overflowUndoButton : R.id.undoButton);
+                View redo = a.findViewById(narrow ? R.id.overflowRedoButton : R.id.redoButton);
+                MaterialButton search = a.findViewById(R.id.searchButton);
+                assertTrue(undo.isShown() && redo.isShown());
+                search.performClick();
+                assertFalse(undo.isShown() || redo.isShown());
+                search.performClick();
+                assertTrue(undo.isShown() && redo.isShown());
             });
+            ins.waitForIdleSync();
+            assertFalse(a.findViewById(R.id.searchBox).isShown());
+            assertFalse(a.findViewById(R.id.searchOptionBox).isShown());
             capture("controls-blueprint");
             View canvas = a.findViewById(R.id.cardLayout);
             BlueprintIconButton lock = canvas.findViewById(R.id.lockButton);
             BlueprintIconButton remove = canvas.findViewById(R.id.removeButton);
-            SteeringWheelView wheel = (SteeringWheelView) ((ViewGroup) a.findViewById(R.id.steeringWheelHost)).getChildAt(0);
             ins.runOnMainSync(() -> {
                 label(lock, R.string.control_lock_card);
                 lock.performClick();
@@ -260,12 +216,8 @@ public class AccessibleControlsDeviceTest {
                 label(lock, R.string.control_lock_card);
                 remove.performClick();
                 label(remove, R.string.control_confirm_delete);
-                wheel.performClick();
-                touch(wheel, MotionEvent.ACTION_DOWN, wheel.getWidth() / 2, wheel.getHeight() / 5);
-                assertTrue(wheel.isPressed());
             });
             capture("controls-confirm");
-            ins.runOnMainSync(() -> touch(wheel, MotionEvent.ACTION_CANCEL, 0, 0));
             SystemClock.sleep(1600);
             ins.runOnMainSync(() -> {
                 label(remove, R.string.control_remove_card);

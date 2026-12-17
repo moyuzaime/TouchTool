@@ -143,12 +143,6 @@
                     app:icon="@drawable/icon_save" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/auxButton"
-                    style="@style/Theme.TouchTool.BlueprintBarButton.Toggle"
-                    android:contentDescription="@string/blueprint_edit_tools"
-                    app:icon="@drawable/icon_zoom_in_map" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/moreButton"
                     android:contentDescription="@string/control_bar_more"
                     style="@style/Theme.TouchTool.BlueprintBarButton"
@@ -168,43 +162,6 @@
             android:layout_gravity="end"
             android:layout_marginTop="8dp" />
     </LinearLayout>
-
-
-    <FrameLayout
-        android:id="@+id/steeringWheelBox"
-        android:layout_width="80dp"
-        android:layout_height="80dp"
-        android:layout_gravity="start|bottom"
-        android:layout_marginBottom="108dp"
-        android:layout_marginStart="11dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:id="@+id/steeringWheelHost"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-    </FrameLayout>
-
-    <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
-        android:id="@+id/zoomSliderBox"
-        style="@style/Theme.TouchTool.FloatingControlBar"
-        android:layout_width="?attr/iconButtonSize"
-        android:layout_height="200dp"
-        android:layout_gravity="start|bottom"
-        android:layout_marginBottom="?attr/minTouchTargetSize"
-        android:layout_marginStart="?attr/defaultPadding"
-        android:visibility="gone"
-        app:contentPadding="0dp"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-        <FrameLayout
-            android:id="@+id/zoomBarHost"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:padding="?attr/defaultOffset" />
-
-    </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
     <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
         android:id="@+id/baseToolBar"
