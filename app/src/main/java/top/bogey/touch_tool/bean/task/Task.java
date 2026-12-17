@@ -77,8 +77,12 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     private transient Pin nextPin;
 
     public Task() {
+        this(System.currentTimeMillis());
+    }
+
+    private Task(long createTime) {
         super();
-        createTime = System.currentTimeMillis();
+        this.createTime = createTime;
 
         actionManager = new ActionManager();
 
@@ -437,6 +441,24 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     public void save() {
         if (parent != null) parent.save();
         else TaskSaver.getInstance().saveTask(this);
+    }
+
+    // 已校验的根任务运行上下文自行装配动作和变量，仅复制任务元数据及独立标签。
+    public Task newExecutionShell() {
+        Task result = new Task(createTime);
+        result.setId(getId());
+        result.setUid(getUid());
+        result.setTitle(getTitle());
+        result.setDescription(getDescription());
+        result.setTags(getTags());
+        result.flag = flag;
+        result.screenId = screenId;
+        result.screenName = screenName;
+        result.displayMode = displayMode;
+        result.displayProfile = displayProfile;
+        result.displayKeepAliveMode = displayKeepAliveMode;
+        result.displayKeepAliveMinutes = displayKeepAliveMinutes;
+        return result;
     }
 
     @Override

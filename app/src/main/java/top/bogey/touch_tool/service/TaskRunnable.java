@@ -78,6 +78,7 @@ public class TaskRunnable implements Runnable {
 
     private final Task task;
     private final StartAction startAction;
+    private StartAction executionStart;
     private boolean debug;
 
 
@@ -310,6 +311,12 @@ public class TaskRunnable implements Runnable {
         // 任务生命周期事件（G4）：只带基本类型参数，不把 TaskRunnable 引用挂到总线上
         // finishOnce 可能在任意线程执行，EventBus 线程安全
         EventBus.emit(EventBus.EVENT_TASK_FINISHED, task.getId(), runId, interrupt);
+    }
+
+    // 已适配根任务冻结本次入口，运行中编辑存档不能改变该实例的停止条件。
+    public void pushCompiledStack(Task task, StartAction entry) {
+        pushStack(task, entry);
+        executionStart = entry;
     }
 
     public void pushStack(Task task, Action action) {
@@ -1418,6 +1425,11 @@ public class TaskRunnable implements Runnable {
         listeners.remove(listener);
     }
 
+    // 监听器可以在运行中挂载，下一批按单步调度。
+    public boolean hasListeners() {
+        return !listeners.isEmpty();
+    }
+
     public void addExecuteProgress(Action action) {
         progress++;
         // 重复执行只递增已有计数，超过步数上限才生成排序诊断。
@@ -1432,7 +1444,7 @@ public class TaskRunnable implements Runnable {
             for (ITaskListener listener : listeners) listener.onExecute(this, action, progress);
         }
 
-        StartAction startAction = getStartAction();
+        StartAction startAction = executionStart == null ? getStartAction() : executionStart;
         if (startAction == null || startAction.stop(this)) stop();
         else checkStatus();
     }
@@ -1581,7 +1593,8 @@ public class TaskRunnable implements Runnable {
         if (time <= 0) return;
         long remainTime = time;
         long sleepTime = Math.min(remainTime, 100);
-        while (sleepTime > 0) {
+        // 直接运行时可能没有可取消的 Future，停止信号仍须在一个等待分片内生效。
+        while (!interrupt && sleepTime > 0) {
             try {
                 Thread.sleep(sleepTime);
                 remainTime = remainTime - 100;
