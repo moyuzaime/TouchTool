@@ -14,6 +14,7 @@ import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.adapter.ActionAdapters;
 import top.bogey.touch_tool.runtime.nativecore.RustCompiler;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
+import top.bogey.touch_tool.runtime.nativecore.RustError;
 import top.bogey.touch_tool.runtime.nativecore.RustVm;
 import top.bogey.touch_tool.service.TaskRunnable;
 
@@ -51,6 +52,25 @@ public class EngineAdapterDeviceTest {
             }
         }
         assertEquals(handles, RustCore.activeHandles());
+    }
+
+    // 循环连续两次停在同个等待点。旧步号即使动作和下一出口相同，也不能恢复第二次等待。
+    @Test public void staleWaitOnSameAction() throws Exception {
+        Task task = Bench.chain(1, false);
+        DelayAction delay = (DelayAction) task.getActions().get(1);
+        delay.getDelay().setValue(new PinValueArea(5, 5));
+        delay.getOutPin().getLinks().put(delay.getInPin().getId(), delay.getId());
+        try (var plan = RustCompiler.compile(TaskSnapshot.capture(task).payload());
+             var run = RustVm.start(plan, 0)) {
+            var first = RustVm.advance(run, 8);
+            assertEquals(RustVm.WAIT, first.status());
+            RustVm.resume(run, first.steps(), 1);
+            var second = RustVm.advance(run, 8);
+            assertEquals(first.steps() + 1, second.steps());
+            assertThrows(RustError.class, () -> RustVm.resume(run, first.steps(), 1));
+            RustVm.resume(run, second.steps(), 1);
+            assertEquals(second.steps() + 1, RustVm.advance(run, 8).steps());
+        }
     }
 
     // 使用调用替身，验证主出口、失败出口和异常路径，禁止真的移动应用。
