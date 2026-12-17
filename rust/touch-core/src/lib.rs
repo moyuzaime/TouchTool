@@ -265,7 +265,8 @@ fn frame_error(err: touch_runtime::frames::Error) -> Error {
 fn vm_error(err: touch_runtime::Error) -> Error {
     match err {
         touch_runtime::Error::Stale => Error::Stale,
-        touch_runtime::Error::Busy | touch_runtime::Error::Invalid => Error::Invalid,
+        touch_runtime::Error::Busy => Error::Busy,
+        touch_runtime::Error::Invalid => Error::Invalid,
     }
 }
 
@@ -274,6 +275,28 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_allocations, en
     Call{env}.write_longs(out,&allocations::snapshot())?;
     Ok(0)
 });
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 仅单元测试构建包含此符号。执行与 JNI 入口相同的捕获逻辑，不需要虚构 JNIEnv。
+    export!(touch_test_panic, _env, fail:jint => {
+        if fail != 0 { panic!("test boundary") }
+        Ok(123)
+    });
+
+    #[test]
+    fn panic_becomes_error_code_and_next_call_still_works() {
+        use std::ptr::null_mut;
+        assert_eq!(
+            touch_test_panic(null_mut(), null_mut(), 1),
+            Error::Panic as i64
+        );
+        assert_eq!(touch_test_panic(null_mut(), null_mut(), 0), 123);
+        assert_ne!(vm_error(touch_runtime::Error::Busy), Error::Invalid);
+    }
+}
 
 // R9 专用原型仅编入隔离测试构建，保留负值数据的完整位模式。
 #[cfg(feature = "bench")]

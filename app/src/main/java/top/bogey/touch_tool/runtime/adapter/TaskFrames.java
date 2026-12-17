@@ -125,16 +125,26 @@ public final class TaskFrames implements AutoCloseable {
         }
         int edge = 0;
         long ticket = 0;
+        int pc = -1;
         try {
             while (!run.isCurrentInterrupt()) {
                 RustFrames.Event event = RustFrames.control(handle, ticket, edge, from, to, step);
                 ticket = event.ticket();
+                pc = event.pc() < 0 ? event.caller() : event.pc();
                 steps = event.steps();
                 ops++;
                 if (event.depth() != callers.size() + 1) throw new IllegalStateException("任务帧层级不符");
                 if (event.kind() == RustFrames.DONE) return;
                 edge = event.kind() == RustFrames.LEAVE ? leave(event, null, null) : perform(event);
             }
+        } catch (RustError | LinkageError error) {
+            // 只记录最后一次已领取的入口，不打印任务正文、针脚内容或用户参数。
+            FramePlan.Entry node = pc < 0 ? null : graph.at(pc);
+            String position = node == null ? "task=" + root.getId() + " action=" + start.getId()
+                    : "task=" + node.task() + " action=" + node.action() + " pin=" + node.input();
+            throw new IllegalStateException("module=touch-runtime/frames " + position
+                    + " ticket=" + ticket + " steps=" + steps
+                    + (error instanceof RustError rust ? " code=" + rust.code() : ""), error);
         } finally {
             while (!callers.isEmpty()) {
                 callers.pop();

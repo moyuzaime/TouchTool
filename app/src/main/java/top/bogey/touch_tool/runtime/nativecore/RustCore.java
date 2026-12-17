@@ -45,11 +45,11 @@ public final class RustCore {
     }
 
     // 关闭新调用不影响已取得句柄的收尾。诊断关闭时不读时钟、不更新全局计数。
-    static long call(long bytes, LongSupplier function) {
+    static long call(String operation, long bytes, LongSupplier function) {
         boolean trace = DIAGNOSTICS;
         long start = trace ? System.nanoTime() : 0;
         try {
-            return RustError.check(function.getAsLong(), "JNI");
+            return RustError.check(function.getAsLong(), operation);
         } finally {
             if (trace) {
                 TIME.addAndGet(System.nanoTime() - start);
@@ -81,7 +81,7 @@ public final class RustCore {
 
     public static RustHandle open(long seed) {
         require(RustCapabilities.HANDLES);
-        return new RustHandle(call(0, () -> RustBridge.create(seed)));
+        return new RustHandle(call("touch-bridge/create", 0, () -> RustBridge.create(seed)));
     }
 
     public static long[] copy(long[] values) {
@@ -89,14 +89,14 @@ public final class RustCore {
         require(RustCapabilities.ARRAYS);
         if (values.length > RustBuffer.LIMIT / 8) throw new RustError(RustError.BOUNDS, "批量长度");
         long[] result = new long[values.length];
-        call(16L * values.length, () -> RustBridge.copyLongs(values, result));
+        call("touch-bridge/copyLongs", 16L * values.length, () -> RustBridge.copyLongs(values, result));
         return result;
     }
 
     public static byte[] decode(byte[] frame) {
         require(RustCapabilities.SNAPSHOTS);
         byte[] data = new byte[RustBuffer.size(frame)];
-        call((long) frame.length + data.length, () -> RustBridge.copyFrame(frame, data));
+        call("touch-bridge/copyFrame", (long) frame.length + data.length, () -> RustBridge.copyFrame(frame, data));
         return data;
     }
 
