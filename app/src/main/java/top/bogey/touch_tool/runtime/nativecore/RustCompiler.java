@@ -15,7 +15,7 @@ public final class RustCompiler {
         } catch (RustError error) {
             if (diagnostic[2] == 0) throw error;
             throw new RustError(error.code(), "计划编译 action=" + diagnostic[0]
-                    + " pin=" + diagnostic[1] + " reason=" + diagnostic[2]);
+                    + " pin=" + diagnostic[1] + " reason=" + diagnostic[2], (int) diagnostic[0], (int) diagnostic[1]);
         }
     }
 
