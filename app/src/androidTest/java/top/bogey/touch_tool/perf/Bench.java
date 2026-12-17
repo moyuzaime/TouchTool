@@ -111,6 +111,7 @@ public final class Bench {
 
     // 保存运行环境，避免把不同设备和构建的样本混合比较。
     public static void environment() throws Exception {
+        top.bogey.touch_tool.ui.blueprint.ReleaseComparison.configure();
         emit(new JSONObject().put("kind", "env").put("model", Build.MODEL)
                 .put("api", Build.VERSION.SDK_INT).put("abi", Build.SUPPORTED_ABIS[0])
                 .put("refreshHz", MainApplication.getInstance().getActivity().getWindowManager()
@@ -123,6 +124,11 @@ public final class Bench {
 
     // 用独立状态码传送一行 JSON，不依赖 root、run-as 或公共存储。
     public static void emit(JSONObject row) {
+        try {
+            top.bogey.touch_tool.ui.blueprint.ReleaseComparison.label(row);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
         Bundle out = new Bundle();
         out.putString("r0", row.toString());
         InstrumentationRegistry.getInstrumentation().sendStatus(2, out);

@@ -41,6 +41,8 @@ def run(options):
     case = "top.bogey.touch_tool." + SUITES[name]
     flags = ["-e", "suite", name, "-e", "class", case, "-e", "rounds", str(options.rounds),
              "-e", "seconds", str(options.seconds)]
+    if getattr(options, "group", None):
+        flags += ["-e", "group", options.group]
     if options.only:
         flags += ["-e", "only", options.only]
     env = dict(serial=options.serial, fixture="R0.1", model=call("shell", "getprop", "ro.product.model"),

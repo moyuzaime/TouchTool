@@ -80,6 +80,7 @@ public class RuntimeBenchTest {
         JSONObject row = new JSONObject().put("kind", "runtime").put("case", name)
                 .put("n", n).put("round", i).put("expected", expected);
         try {
+            var engine = top.bogey.touch_tool.ui.blueprint.ReleaseComparison.begin();
             JSONObject before = Bench.resources();
             long t = System.nanoTime();
             long value = work.execute(row);
@@ -92,6 +93,7 @@ public class RuntimeBenchTest {
                     row.put("delta_" + k, after.getLong(k) - before.getLong(k));
             }
             row.put("resources", after);
+            if (engine != null) engine.finish(row);
         } catch (AssertionError | Exception | StackOverflowError e) {
             row.put("error", e.toString());
             if (e.getStackTrace().length > 0) row.put("at", e.getStackTrace()[0].toString());
@@ -187,6 +189,10 @@ public class RuntimeBenchTest {
             long end = System.nanoTime();
             row.put("startupNs", ready - t).put("runNs", end - ready)
                     .put("actions", run.getProgress()).put("stopped", run.isStopped());
+            if (Bench.args.containsKey("group")) {
+                row.put("chainEngine", String.valueOf(run.getExecutionPath()))
+                        .put("chainFallback", String.valueOf(run.getExecutionFallback()));
+            }
             if (run instanceof Observed observed) observed.write(row, ready, end);
             row.put("termination", run.isStopped() ? "stopped" : run.getProgress() != n ? "incomplete" : "finished");
             assertTrue(run.isFinished());
