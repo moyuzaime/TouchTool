@@ -49,8 +49,8 @@ public final class CardFactory {
                 ActionCard.setNextLazyWidgets(before);
                 Trace.endSection();
             }
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("无法实例化节点卡片：" + action.getClass().getName(), e);
         }
     }
 }
