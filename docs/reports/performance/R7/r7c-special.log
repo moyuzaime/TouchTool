@@ -1,0 +1,173 @@
+top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest:..
+Error in dynamicEdit500(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest):
+java.util.concurrent.ExecutionException: java.lang.AssertionError
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.dynamicEdit500(CanvasSpecialDeviceTest.java:216)
+	... 31 trimmed
+Caused by: java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at org.junit.Assert.assertNotNull(Assert.java:723)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.add(CanvasSpecialDeviceTest.java:77)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$dynamicEdit500$1(CanvasSpecialDeviceTest.java:218)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda36.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+..
+Error in longPressAndSettle(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest):
+java.util.concurrent.ExecutionException: java.lang.AssertionError
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.longPressAndSettle(CanvasSpecialDeviceTest.java:579)
+	... 31 trimmed
+Caused by: java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at org.junit.Assert.assertNotNull(Assert.java:723)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.add(CanvasSpecialDeviceTest.java:77)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$longPressAndSettle$1(CanvasSpecialDeviceTest.java:581)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda40.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+
+Error in accessibilityAndFocus(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest):
+java.util.concurrent.ExecutionException: java.lang.NullPointerException: Attempt to invoke virtual method 'int androidx.core.view.accessibility.AccessibilityNodeInfoCompat.getChildCount()' on a null object reference
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.accessibilityAndFocus(CanvasSpecialDeviceTest.java:392)
+	... 31 trimmed
+Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'int androidx.core.view.accessibility.AccessibilityNodeInfoCompat.getChildCount()' on a null object reference
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$accessibilityAndFocus$1(CanvasSpecialDeviceTest.java:405)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda6.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+..
+top.bogey.touch_tool.ui.blueprint.ArrangementRegressionDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.BlueprintArrangeDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.SpatialDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.CanvasUiDeviceTest:.
+top.bogey.touch_tool.ui.blueprint.BlueprintZoomDeviceTest:............
+
+Time: 37.315
+There were 3 failures:
+1) dynamicEdit500(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest)
+java.util.concurrent.ExecutionException: java.lang.AssertionError
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.dynamicEdit500(CanvasSpecialDeviceTest.java:216)
+	... 31 trimmed
+Caused by: java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at org.junit.Assert.assertNotNull(Assert.java:723)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.add(CanvasSpecialDeviceTest.java:77)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$dynamicEdit500$1(CanvasSpecialDeviceTest.java:218)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda36.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+2) longPressAndSettle(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest)
+java.util.concurrent.ExecutionException: java.lang.AssertionError
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.longPressAndSettle(CanvasSpecialDeviceTest.java:579)
+	... 31 trimmed
+Caused by: java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertNotNull(Assert.java:713)
+	at org.junit.Assert.assertNotNull(Assert.java:723)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.add(CanvasSpecialDeviceTest.java:77)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$longPressAndSettle$1(CanvasSpecialDeviceTest.java:581)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda40.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+3) accessibilityAndFocus(top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest)
+java.util.concurrent.ExecutionException: java.lang.NullPointerException: Attempt to invoke virtual method 'int androidx.core.view.accessibility.AccessibilityNodeInfoCompat.getChildCount()' on a null object reference
+	at java.util.concurrent.FutureTask.report(FutureTask.java:124)
+	at java.util.concurrent.FutureTask.get(FutureTask.java:193)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.ui(CanvasDeviceTest.java:165)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.accessibilityAndFocus(CanvasSpecialDeviceTest.java:392)
+	... 31 trimmed
+Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'int androidx.core.view.accessibility.AccessibilityNodeInfoCompat.getChildCount()' on a null object reference
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest.lambda$accessibilityAndFocus$1(CanvasSpecialDeviceTest.java:405)
+	at top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest$$ExternalSyntheticLambda6.call(D8$$SyntheticClass:0)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:520)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:328)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2725)
+	at android.os.Handler.handleCallback(Handler.java:1129)
+	at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+	at android.os.Handler.dispatchMessage(Handler.java:129)
+	at android.os.Looper.loopOnce(Looper.java:324)
+	at android.os.Looper.loop(Looper.java:435)
+	at android.app.ActivityThread.main(ActivityThread.java:10855)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+
+FAILURES!!!
+Tests run: 29,  Failures: 3

@@ -1,0 +1,10 @@
+top.bogey.touch_tool.ui.blueprint.CanvasSpecialDeviceTest:.........
+top.bogey.touch_tool.ui.blueprint.ArrangementRegressionDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.BlueprintArrangeDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.SpatialDeviceTest:..
+top.bogey.touch_tool.ui.blueprint.CanvasUiDeviceTest:.
+top.bogey.touch_tool.ui.blueprint.BlueprintZoomDeviceTest:............
+
+Time: 41.59
+
+OK (29 tests)
