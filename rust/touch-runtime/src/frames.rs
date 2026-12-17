@@ -12,6 +12,7 @@ pub enum Error {
 type Result<T> = std::result::Result<T, Error>;
 const END: i32 = -1;
 const DEPTH: usize = 64;
+mod control;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 #[repr(i32)]
@@ -23,6 +24,12 @@ pub enum Kind {
     Parallel,
     Leave,
     Done,
+    Sequence,
+    Loop,
+    Break,
+    Repeat,
+    Complete,
+    Conditional,
 }
 
 struct Node {
@@ -51,6 +58,10 @@ impl Program {
                 2 => Kind::Enter,
                 3 => Kind::Return,
                 4 => Kind::Parallel,
+                7 => Kind::Sequence,
+                8 => Kind::Loop,
+                9 => Kind::Break,
+                12 => Kind::Conditional,
                 _ => return Err(Error::Invalid),
             };
             let count = take(data, &mut i)?;
@@ -59,7 +70,8 @@ impl Program {
                 || rows.len() >= 500_000
                 || (count == 0) != (kind == Kind::Return)
                 || (kind == Kind::Call && count < 2)
-                || (kind == Kind::Enter && count != 1)
+                || (matches!(kind, Kind::Enter | Kind::Break) && count != 1)
+                || (matches!(kind, Kind::Loop | Kind::Conditional) && count != 2)
                 || count as usize > data.len() - i
             {
                 return Err(Error::Invalid);
@@ -76,10 +88,18 @@ impl Program {
         for row in &rows {
             for (index, &target) in row.outputs.iter().enumerate() {
                 let enter = row.kind == Kind::Call && index == 0;
+                if target == END
+                    && (row.kind == Kind::Break || row.kind == Kind::Loop && index == 0)
+                {
+                    return Err(Error::Invalid);
+                }
                 if target == END && !enter {
                     continue;
                 }
                 let next = rows.get(target as usize).ok_or(Error::Invalid)?;
+                if row.kind == Kind::Break && next.kind != Kind::Loop {
+                    return Err(Error::Invalid);
+                }
                 if enter != (next.kind == Kind::Enter) || enter != (row.task != next.task) {
                     return Err(Error::Invalid);
                 }
@@ -97,16 +117,21 @@ pub struct Event {
     pub caller: i32,
     pub depth: usize,
     pub steps: u32,
+    pub value: i32,
 }
 
 // 任务、调用点和出口映射来自只读计划，Java 在相同深度保留参数、运行副本和日志。
 struct CallFrame {
+    base: usize,
     task: i32,
     caller: i32,
 }
 
 struct State {
     frames: Vec<CallFrame>,
+    controls: Vec<control::Control>,
+    pending: Option<Kind>,
+    value: i32,
     pc: i32,
     ticket: i64,
     closed: bool,
@@ -137,7 +162,14 @@ impl Frames {
         Self {
             plan,
             state: Mutex::new(State {
-                frames: vec![CallFrame { task, caller: END }],
+                frames: vec![CallFrame {
+                    task,
+                    caller: END,
+                    base: 0,
+                }],
+                controls: vec![],
+                pending: None,
+                value: 0,
                 pc: entry,
                 ticket: 0,
                 closed: false,
@@ -171,19 +203,26 @@ impl Frames {
 
     /// 票据只在本次运行和本次请求内有效。错误或取消后不允许重放已产生副作用的动作。
     pub fn advance(&self, ticket: i64, edge: i32) -> Result<Event> {
+        self.control(ticket, edge, [0; 3])
+    }
+
+    pub fn control(&self, ticket: i64, edge: i32, range: [i32; 3]) -> Result<Event> {
         let mut s = self.state.lock().map_err(|_| Error::Invalid)?;
         if s.closed || ticket != s.ticket {
             return Err(Error::Stale);
         }
         s.closed = true;
         if ticket != 0 {
-            self.resume(&mut s, edge)?;
+            self.resume(&mut s, edge, range)?;
+            s.proceed(&self.plan)?;
         } else if edge != 0 {
             return Err(Error::Invalid);
         }
         let frame = s.frames.last().ok_or(Error::Invalid)?;
         let caller = frame.caller;
-        let kind = if s.pc == END {
+        let kind = if let Some(action) = s.pending {
+            action
+        } else if s.pc == END {
             if caller == END {
                 Kind::Done
             } else {
@@ -207,14 +246,28 @@ impl Frames {
             caller,
             depth: s.frames.len(),
             steps: s.steps,
+            value: s.value,
         })
     }
 
-    fn resume(&self, s: &mut State, edge: i32) -> Result<()> {
+    fn resume(&self, s: &mut State, edge: i32, range: [i32; 3]) -> Result<()> {
         if s.steps > super::MAX_STEPS {
             return Err(Error::Stale);
         }
         let pc = s.pc;
+        s.value = 0;
+        if let Some(pending) = s.pending.take() {
+            if edge != 0 {
+                return Err(Error::Invalid);
+            }
+            let outputs = &self.plan.0[pc as usize].outputs;
+            s.pc = if pending == Kind::Repeat {
+                outputs[0]
+            } else {
+                *outputs.last().ok_or(Error::Invalid)?
+            };
+            return Ok(());
+        }
         let kind = if pc == END {
             Kind::Leave
         } else {
@@ -225,20 +278,37 @@ impl Frames {
                 return Err(Error::Invalid);
             }
             let parent = s.frames.pop().ok_or(Error::Invalid)?;
+            s.controls.truncate(parent.base);
             let call = &self.plan.0[parent.caller as usize];
             s.pc = *call.outputs.get(edge as usize).ok_or(Error::Invalid)?;
         } else {
             let row = &self.plan.0[pc as usize];
-            if matches!(kind, Kind::Parallel | Kind::Call) && edge != 0 {
+            if matches!(
+                kind,
+                Kind::Parallel | Kind::Call | Kind::Loop | Kind::Sequence | Kind::Break
+            ) && edge != 0
+            {
                 return Err(Error::Invalid);
             }
+            if s.begin(&self.plan, kind, range)? {
+                return Ok(());
+            }
+            let edge = if kind == Kind::Conditional && (0..=1).contains(&edge) {
+                1 - edge
+            } else {
+                edge
+            };
             s.pc = *row.outputs.get(edge as usize).ok_or(Error::Invalid)?;
             if kind == Kind::Call {
                 let task = self.plan.0[s.pc as usize].task;
                 if s.frames.len() >= DEPTH || s.frames.iter().any(|f| f.task == task) {
                     return Err(Error::Recursion);
                 }
-                s.frames.push(CallFrame { task, caller: pc });
+                s.frames.push(CallFrame {
+                    task,
+                    caller: pc,
+                    base: s.controls.len(),
+                });
             }
         }
         Ok(())
@@ -302,6 +372,49 @@ mod tests {
         }
         assert_eq!(frames.advance(ticket, 0).unwrap().kind, Kind::Done);
         assert!(matches!(frames.fork(ticket, 1), Err(Error::Stale)));
+    }
+
+    #[test]
+    fn nested_loop_break_and_sequence_complete_once() {
+        let data = [
+            0, 7, 4, 1, -1, 6, 7, // 顺序 → 正向外层、空分支、分支 6、完成 7
+            0, 8, 2, 2, 5, // 外层 body → 2，完成 5
+            0, 8, 2, 3, -1, // 倒序内层 body → 3
+            0, 12, 2, 4, -1, // 条件为真时中断内层循环
+            0, 9, 1, 2, 0, 0, 1, -1, 0, 0, 1, -1, 0, 0, 1, -1,
+        ];
+        let frames = Frames::open(&data, 0).unwrap();
+        let mut sequence = vec![];
+        let mut event = frames.advance(0, 0).unwrap();
+        let mut inner = 0;
+        let mut steps = 0;
+        while event.kind != Kind::Done {
+            let mut range = [0; 3];
+            let mut edge = 0;
+            match event.kind {
+                Kind::Loop => range = if event.pc == 1 { [1, 2, 0] } else { [5, 1, -2] },
+                Kind::Conditional => edge = i32::from(inner == 3),
+                Kind::Repeat => {
+                    if event.pc == 2 {
+                        inner = event.value;
+                    }
+                    sequence.push(event.value);
+                }
+                Kind::Complete => sequence.push(100 + event.pc),
+                Kind::Action => sequence.push(200 + event.pc),
+                _ => {}
+            }
+            if !matches!(event.kind, Kind::Repeat | Kind::Complete) {
+                steps += 1;
+            }
+            assert_eq!(event.steps, steps);
+            assert!(event.ticket < 40);
+            event = frames.control(event.ticket, edge, range).unwrap();
+        }
+        assert_eq!(
+            sequence,
+            [1, 5, 3, 102, 2, 5, 3, 102, 101, 205, 206, 100, 207]
+        );
     }
 
     #[test]

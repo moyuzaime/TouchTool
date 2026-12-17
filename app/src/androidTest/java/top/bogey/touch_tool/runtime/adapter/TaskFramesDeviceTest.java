@@ -13,6 +13,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
+import top.bogey.touch_tool.bean.action.logic.IfConditionAction;
+import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
+import top.bogey.touch_tool.bean.action.bool.BooleanAndAction;
+import top.bogey.touch_tool.bean.action.number.NumberAddAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
 import top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
@@ -141,6 +148,97 @@ public class TaskFramesDeviceTest {
                         .getValue(PinInteger.class).intValue());
                 assertEquals(1, ((PinInteger) parent.getSaveValue()).intValue());
                 assertEquals(n, ((PinInteger) run.getTask().upFindVariable(parent.getId()).getSaveValue()).intValue());
+            }
+        }
+    }
+
+    @Test public void sequenceLoopsAndBreak() {
+        Task task = new Task();
+        ManualStartAction start = new ManualStartAction();
+        SequenceExecuteAction sequence = new SequenceExecuteAction();
+        ForLoopAction outer = new ForLoopAction(), inner = new ForLoopAction();
+        IfConditionAction test = new IfConditionAction();
+        DelayAction inside = delay(0), after = delay(0), sibling = delay(0), tail = delay(0);
+        for (Action action : new Action[]{start, sequence, outer, inner, test, inside, after, sibling, tail})
+            task.addAction(action);
+        sequence.addPin(2, new Pin(new PinExecute(), 0, true, true));
+        start.getExecutePin().mutualAddLink(task, sequence.getPins().get(0));
+        sequence.getDynamicPins().get(0).mutualAddLink(task, outer.getInPin());
+        sequence.getDynamicPins().get(1).mutualAddLink(task, sibling.getInPin());
+        sequence.getPins().get(4).mutualAddLink(task, tail.getInPin());
+        outer.getOutPin().mutualAddLink(task, inner.getInPin());
+        outer.getPins().get(4).setValue(new PinInteger(3));
+        outer.getPins().get(5).setValue(new PinInteger(0));
+        outer.getPins().get(7).mutualAddLink(task, after.getInPin());
+        inner.getPins().get(3).setValue(new PinInteger(5));
+        inner.getPins().get(4).setValue(new PinInteger(1));
+        inner.getPins().get(5).setValue(new PinInteger(-2));
+        inner.getOutPin().mutualAddLink(task, test.getInPin());
+        test.getOutPin().mutualAddLink(task, inner.getPins().get(2));
+        inner.getPins().get(7).mutualAddLink(task, inside.getInPin());
+        for (boolean shouldBreak : new boolean[]{true, false}) {
+            test.getPins().get(2).setValue(new PinBoolean(shouldBreak));
+            for (boolean nativeMode : new boolean[]{false, true}) {
+                EngineOptions.configure(nativeMode);
+                var before = EngineDiagnostics.snapshot();
+                TaskRunnable run = execute(task, start);
+                assertEquals(EngineDiagnostics.lastFallback(), before.nativeRuns() + (nativeMode ? 1 : 0),
+                        EngineDiagnostics.snapshot().nativeRuns());
+                assertEquals(shouldBreak ? 17 : 20, run.getProgress());
+                assertEquals(shouldBreak ? 5 : 1, run.getTask().getAction(inner.getId()).getPins().get(6)
+                        .getValue(PinInteger.class).intValue());
+                assertEquals(3, run.getTask().getAction(outer.getId()).getPins().get(6)
+                        .getValue(PinInteger.class).intValue());
+            }
+        }
+    }
+
+    @Test public void orderedDynamicInputsAndShortCircuit() {
+        for (int n : new int[]{10, 50, 100}) {
+            Task task = new Task();
+            Variable sum = new Variable(new PinDouble());
+            task.addVariable(sum);
+            ManualStartAction start = new ManualStartAction();
+            task.addAction(start);
+            Pin source = start.getExecutePin();
+            for (int i = 0; i < n - 1; i++) {
+                IfConditionAction branch = new IfConditionAction();
+                task.addAction(branch);
+                branch.getPins().get(2).setValue(new PinBoolean(true));
+                source.mutualAddLink(task, branch.getInPin());
+                source = branch.getOutPin();
+            }
+            IfConditionAction condition = new IfConditionAction();
+            BooleanAndAction gate = new BooleanAndAction(), second = new BooleanAndAction();
+            SetVariableAction write = new SetVariableAction(sum);
+            NumberAddAction add = new NumberAddAction();
+            for (Action action : new Action[]{condition, gate, second, write, add}) task.addAction(action);
+            source.mutualAddLink(task, condition.getInPin());
+            gate.getPins().get(5).mutualAddLink(task, condition.getPins().get(2));
+            second.getPins().get(5).mutualAddLink(task, gate.getPins().get(1));
+            condition.getPins().get(3).mutualAddLink(task, write.getInPin());
+            for (int i = 2; i < n; i++)
+                add.addPin(add.getPins().size() - 1, new Pin(new PinDouble(), 0, false, true));
+            List<Pin> inputs = add.getDynamicPins();
+            for (int i = 0; i < n; i++) inputs.get(i).setValue(new PinDouble(i + 1));
+            add.getPins().get(2).mutualAddLink(task, write.getPins().get(2));
+            for (boolean shortCircuit : new boolean[]{true, false}) {
+                gate.getPins().get(4).setValue(new PinBoolean(shortCircuit));
+                TaskRunnable run = new TaskRunnable(task, start);
+                run.setDebug(false);
+                int[] calls = {0};
+                run.addListener(new ITaskListener() {
+                    @Override public void onCalculate(TaskRunnable r, Action action) {
+                        if (action.getId().equals(second.getId())) calls[0]++;
+                    }
+                });
+                long before = EngineDiagnostics.snapshot().nativeRuns();
+                task.execute(run, start, ok -> assertTrue(ok));
+                assertEquals(EngineDiagnostics.lastFallback(), before + 1, EngineDiagnostics.snapshot().nativeRuns());
+                assertEquals(n + 1, run.getProgress());
+                assertEquals(shortCircuit ? 0 : 1, calls[0]);
+                assertEquals(n * (n + 1) / 2.0, ((PinDouble) run.getTask().upFindVariable(sum.getId())
+                        .getSaveValue()).doubleValue(), 0);
             }
         }
     }

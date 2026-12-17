@@ -9,7 +9,7 @@ static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
 use touch_runtime::frames::Frames;
 use touch_runtime::{ExecutionContext, Signal};
-const FEATURES: i64 = 0b11111111;
+const FEATURES: i64 = 0b111111111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -238,6 +238,15 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_dispatch, env, 
     let frames:Arc<Frames>=HANDLES.acquire(key)?;
     let event=frames.advance(ticket,edge).map_err(frame_error)?;
     call.write_longs(out,&[event.ticket,event.pc as i64,event.kind as i64,event.caller as i64,event.depth as i64,event.steps as i64])?;
+    Ok(0)
+});
+
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_control, env, key:jlong, ticket:jlong, edge:jint, from:jint, to:jint, step:jint, out:jlongArray => {
+    let call=Call{env};
+    if call.length(out,8)?!=7 {return Err(Error::Bounds);}
+    let frames:Arc<Frames>=HANDLES.acquire(key)?;
+    let event=frames.control(ticket,edge,[from,to,step]).map_err(frame_error)?;
+    call.write_longs(out,&[event.ticket,event.pc as i64,event.kind as i64,event.caller as i64,event.depth as i64,event.steps as i64,event.value as i64])?;
     Ok(0)
 });
 

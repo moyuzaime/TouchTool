@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.Set;
 
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
+import top.bogey.touch_tool.bean.action.logic.IfConditionAction;
+import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
@@ -92,6 +95,26 @@ final class FramePlan {
                 } else if (i > 0 && action instanceof CustomEndAction end && !end.isRealTimeMode()) {
                     for (Pin pin : end.getDynamicPins()) if (pin.isVertical() && !pin.isOut())
                         rows.add(new Row(task, i, action, pin, RustFrames.RETURN, Collections.emptyList()));
+                } else if (action instanceof SequenceExecuteAction sequence) {
+                    List<Pin> pins = sequence.getPins();
+                    List<Pin> outputs = sequence.getDynamicPins();
+                    outputs.add(pins.get(pins.size() - 1));
+                    rows.add(new Row(task, i, action, pins.get(0), RustFrames.SEQUENCE, outputs));
+                } else if (action instanceof ForLoopAction loop) {
+                    List<Pin> pins = loop.getPins();
+                    if (pins.size() != 8 || !loop.getOutPin().isLinked()) throw rejected(action);
+                    List<Pin> outputs = new ArrayList<>();
+                    outputs.add(loop.getOutPin());
+                    outputs.add(pins.get(7));
+                    rows.add(new Row(task, i, action, loop.getInPin(), RustFrames.LOOP, outputs));
+                    rows.add(new Row(task, i, action, pins.get(2), RustFrames.BREAK, Collections.singletonList(loop.getInPin())));
+                } else if (action instanceof IfConditionAction condition) {
+                    List<Pin> pins = condition.getPins();
+                    if (pins.size() != 4) throw rejected(action);
+                    List<Pin> outputs = new ArrayList<>();
+                    outputs.add(condition.getOutPin());
+                    outputs.add(pins.get(3));
+                    rows.add(new Row(task, i, action, condition.getInPin(), RustFrames.CONDITION, outputs));
                 } else if (action instanceof ParallelExecuteAction parallel) {
                     List<Pin> pins = parallel.getPins();
                     List<Pin> outputs = new ArrayList<>();
@@ -105,7 +128,14 @@ final class FramePlan {
                     List<Pin> outputs = new ArrayList<>();
                     for (Pin pin : action.getPins()) if (pin.isOut() && pin.isVertical()) outputs.add(pin);
                     rows.add(new Row(task, i, action, execute.getInPin(), RustFrames.ACTION, outputs));
-                } else if (!(action instanceof GetVariableAction)) throw rejected(action);
+                } else if (!(action instanceof GetVariableAction)) {
+                    // 按需求值仍由 Java 负责，随机与时间不能在编译时预读。
+                    switch (action.getType()) {
+                        case BOOLEAN_AND, BOOLEAN_NOT, NUMBER_GREATER, NUMBER_RANDOM, GET_CURRENT_TIME,
+                             NUMBER_ADD, NUMBER_SUB, NUMBER_MUL, NUMBER_DIV, NUMBER_MOD, NUMBER_TO_INT -> { }
+                        default -> throw rejected(action);
+                    }
+                }
             }
         }
 
@@ -123,6 +153,10 @@ final class FramePlan {
             table[pos++] = row.outputs.size();
             List<String> uids = new ArrayList<>();
             for (Pin output : row.outputs) {
+                if (row.kind == RustFrames.BREAK) {
+                    table[pos++] = indices.get(output);
+                    continue;
+                }
                 if (!output.isOut() || !output.isVertical() || uids.contains(output.getUid())) throw rejected(row.action);
                 boolean enter = row.kind == RustFrames.CALL && uids.isEmpty();
                 uids.add(output.getUid());
