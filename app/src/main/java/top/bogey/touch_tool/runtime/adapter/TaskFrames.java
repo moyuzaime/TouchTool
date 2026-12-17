@@ -4,6 +4,9 @@ import java.util.ArrayDeque;
 import java.util.Map;
 
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
+import top.bogey.touch_tool.bean.action.logic.IfConditionAction;
+import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
@@ -15,6 +18,9 @@ import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
@@ -49,6 +55,7 @@ public final class TaskFrames implements AutoCloseable {
     private RustHandle handle;
     private boolean entered;
     private long steps, ops;
+    private int from, to, step;
 
     private TaskFrames(FramePlan graph, Task root, TaskRunnable run, StartAction start) {
         this.graph = graph;
@@ -71,17 +78,28 @@ public final class TaskFrames implements AutoCloseable {
             return frames;
         }
         if (!(entry instanceof ManualStartAction) || run.getRoot() != run || task.getParent() != null
-                || run.getProgress() != 0 || !RustCore.capabilities().supports(RustCapabilities.FRAMES)) return null;
+                || run.getProgress() != 0 || !RustCore.capabilities().supports(RustCapabilities.FRAMES | RustCapabilities.CONTROL)) return null;
+        int loops = 0;
         boolean needsFrames = false;
         for (Action action : task.getActions()) {
-            if (action instanceof ExecuteTaskAction || action instanceof ParallelExecuteAction) {
+            if (action instanceof ExecuteTaskAction || action instanceof ParallelExecuteAction
+                    || action instanceof SequenceExecuteAction || action instanceof IfConditionAction
+                    || action instanceof ForLoopAction loop && (++loops > 1 || loop.getPins().get(2).isLinked()
+                    || loop.getPins().get(7).isLinked())) {
                 needsFrames = true;
                 break;
             }
         }
         if (!needsFrames) return null;
         FramePlan.checkTree(task);
-        Task copy = task.copy();
+        Task copy;
+        if (task.getTasks().isEmpty()) {
+            copy = task.newExecutionShell();
+            task.getVariables().forEach(v -> copy.addVariable(v.copy()));
+            task.getActions().forEach(action -> copy.addAction(action.copy()));
+        } else {
+            copy = task.copy();
+        }
         ManualStartAction start = (ManualStartAction) copy.getAction(entry.getId());
         FramePlan graph = new FramePlan();
         TaskFrames frames = new TaskFrames(graph, copy, run, start);
@@ -109,7 +127,7 @@ public final class TaskFrames implements AutoCloseable {
         long ticket = 0;
         try {
             while (!run.isCurrentInterrupt()) {
-                RustFrames.Event event = RustFrames.dispatch(handle, ticket, edge);
+                RustFrames.Event event = RustFrames.control(handle, ticket, edge, from, to, step);
                 ticket = event.ticket();
                 steps = event.steps();
                 ops++;
@@ -137,9 +155,40 @@ public final class TaskFrames implements AutoCloseable {
             child.beforeExecuteNext(run, child.enter(run, pin));
             return 0;
         }
+        // 继续和完成事件不增加业务步。循环的最后一次值留在输出针脚上。
+        if (event.kind() == RustFrames.REPEAT) {
+            action.getPins().get(6).getValue(PinInteger.class).setValue(event.current());
+            return 0;
+        }
+        if (event.kind() == RustFrames.COMPLETE) {
+            action.beforeExecuteNext(run, action.getPins().get(action.getPins().size() - 1));
+            return 0;
+        }
         run.addExecuteProgress(action);
         run.addDebugLog(action, 1);
         action.resetReturnValue(run, pin);
+        switch (event.kind()) {
+            case RustFrames.SEQUENCE -> { return 0; }
+            case RustFrames.BREAK -> {
+                run.addDebugLog(action, -1);
+                return 0;
+            }
+            case RustFrames.LOOP -> {
+                PinNumber<?> first = action.getPinValue(run, action.getPins().get(3));
+                PinNumber<?> last = action.getPinValue(run, action.getPins().get(4));
+                PinNumber<?> stride = action.getPinValue(run, action.getPins().get(5));
+                from = first.intValue();
+                to = last.intValue();
+                step = stride.intValue();
+                return 0;
+            }
+            case RustFrames.CONDITION -> {
+                PinBoolean condition = action.getPinValue(run, action.getPins().get(2));
+                boolean yes = condition.getValue();
+                action.beforeExecuteNext(run, action.getPins().get(yes ? 1 : 3));
+                return yes ? 1 : 0;
+            }
+        }
         if (event.kind() == RustFrames.CALL) {
             ExecuteTaskAction call = (ExecuteTaskAction) action;
             Task template = task.getTask(call.getTaskId());
