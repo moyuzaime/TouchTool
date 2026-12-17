@@ -49,6 +49,7 @@ public class MoveCardsCommand implements UndoCommand {
             action.setPos(point.x, point.y);
             ActionCard card = layout.getActionCard(action);
             if (card != null) layout.updateCardPos(card);
+            else layout.updateSpatialBounds(action);
         }
         layout.invalidate();
     }

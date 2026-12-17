@@ -167,11 +167,13 @@ public class BlueprintBenchTest {
         row.put("mounted", ui(() -> layout.getChildCount())).put("views", ui(() -> views(layout)));
         Action target = task.getActions().get(1);
         if (!swap) {
-            ui(() -> {
+            long handlerNs = ui(() -> {
+                long down = System.nanoTime();
                 layout.click(target);
-                return null;
+                return System.nanoTime() - down;
             });
-            row.put("clickNs", System.nanoTime() - start);
+            // 保留 R0 从读取文件开始的累计值，另记 UI 线程处理点击的独立耗时。
+            row.put("clickNs", System.nanoTime() - start).put("clickHandlerNs", handlerNs);
             Point pos = new Point(target.getPos());
             frames("drag", target, row);
             assertNotEquals(pos, ui(() -> target.getPos()));

@@ -1,0 +1,4414 @@
+{
+  "runs": [
+    {
+      "env": {
+        "serial": "dae279cb",
+        "fixture": "R0.1",
+        "model": "23113RKC6C",
+        "system": "17",
+        "size": "Physical size: 1440x3200",
+        "density": 560,
+        "revision": "41183d31a4a981d827e09a1b22205c20d299ef5e",
+        "flags": [
+          "-e",
+          "suite",
+          "spatial",
+          "-e",
+          "class",
+          "top.bogey.touch_tool.ui.blueprint.SpatialBenchTest",
+          "-e",
+          "rounds",
+          "30",
+          "-e",
+          "seconds",
+          "28800"
+        ],
+        "started": "2026-12-17T11:33:55+0800",
+        "finished": "2026-12-17T11:34:03+0800",
+        "sha256": "d880cf636ba343107f940c7f022e5284869fb4a4e78368b19e65f9e6b3e63abf",
+        "kind": "env",
+        "api": 37,
+        "abi": "arm64-v8a",
+        "refreshHz": 120.00000762939453,
+        "version": "261217_1129",
+        "apkBytes": 34887145,
+        "heapLimit": 536870912
+      },
+      "memory": [
+        {
+          "elapsedMs": 824123792,
+          "cpuMs": 1031,
+          "threads": 39,
+          "javaBytes": 16669656,
+          "nativeBytes": 23117232,
+          "pssKiB": 151867,
+          "gc": 3,
+          "gcMs": 148,
+          "blockingGcMs": 0,
+          "alloc": 36377328,
+          "thermal": 0,
+          "currentUA": 0,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 32,
+          "retained": 6099456,
+          "buildNs": 14999114,
+          "candidates": 617,
+          "queries": 128,
+          "cells": 49998,
+          "refs": 61758,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824124298,
+          "cpuMs": 1169,
+          "threads": 39,
+          "javaBytes": 12106360,
+          "nativeBytes": 23117536,
+          "pssKiB": 147693,
+          "gc": 5,
+          "gcMs": 227,
+          "blockingGcMs": 0,
+          "alloc": 39778464,
+          "thermal": 0,
+          "currentUA": 0,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 128,
+          "retained": 1585496,
+          "buildNs": 17366563,
+          "candidates": 1949,
+          "queries": 128,
+          "cells": 4400,
+          "refs": 28927,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824124794,
+          "cpuMs": 1353,
+          "threads": 39,
+          "javaBytes": 14006736,
+          "nativeBytes": 23126656,
+          "pssKiB": 155843,
+          "gc": 7,
+          "gcMs": 309,
+          "blockingGcMs": 0,
+          "alloc": 45210056,
+          "thermal": 0,
+          "currentUA": 0,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 64,
+          "retained": 3485872,
+          "buildNs": 10962812,
+          "candidates": 967,
+          "queries": 128,
+          "cells": 17222,
+          "refs": 38954,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824125578,
+          "cpuMs": 1750,
+          "threads": 39,
+          "javaBytes": 12140584,
+          "nativeBytes": 23127552,
+          "pssKiB": 154019,
+          "gc": 9,
+          "gcMs": 379,
+          "blockingGcMs": 0,
+          "alloc": 49600968,
+          "thermal": 0,
+          "currentUA": 6000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 32,
+          "retained": 1284264,
+          "buildNs": 8138437,
+          "candidates": 756497,
+          "queries": 128,
+          "cells": 473,
+          "refs": 37682,
+          "wide": 0
+        },
+        {
+          "elapsedMs": 824126057,
+          "cpuMs": 1863,
+          "threads": 39,
+          "javaBytes": 12014600,
+          "nativeBytes": 23127552,
+          "pssKiB": 153916,
+          "gc": 11,
+          "gcMs": 452,
+          "blockingGcMs": 0,
+          "alloc": 52181968,
+          "thermal": 0,
+          "currentUA": 5000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 128,
+          "retained": 1133984,
+          "buildNs": 3248229,
+          "candidates": 857649,
+          "queries": 128,
+          "cells": 48,
+          "refs": 24540,
+          "wide": 0
+        },
+        {
+          "elapsedMs": 824126545,
+          "cpuMs": 1988,
+          "threads": 39,
+          "javaBytes": 12060104,
+          "nativeBytes": 23127680,
+          "pssKiB": 148270,
+          "gc": 13,
+          "gcMs": 525,
+          "blockingGcMs": 0,
+          "alloc": 55016400,
+          "thermal": 0,
+          "currentUA": 0,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 64,
+          "retained": 1202024,
+          "buildNs": 6825417,
+          "candidates": 658582,
+          "queries": 128,
+          "cells": 144,
+          "refs": 28680,
+          "wide": 0
+        }
+      ],
+      "measurements": [
+        {
+          "case": "sparse",
+          "pairs": 30,
+          "queries": 128,
+          "hits": 353,
+          "scan_ns_p50": 4509270,
+          "scan_ns_p95": 4709740,
+          "scan_ns_p99": 4719010,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 0,
+          "scan_bytes_p99": 16384,
+          "scan_candidates_p50": 1280000,
+          "scan_candidates_p95": 1280000,
+          "scan_candidates_p99": 1280000,
+          "scan_scanned_p50": 128,
+          "scan_scanned_p95": 128,
+          "scan_scanned_p99": 128,
+          "scan_gc": 0,
+          "index_ns_p50": 275313,
+          "index_ns_p95": 556510,
+          "index_ns_p99": 561667,
+          "index_bytes_p50": 16384,
+          "index_bytes_p95": 16384,
+          "index_bytes_p99": 16384,
+          "index_candidates_p50": 967,
+          "index_candidates_p95": 967,
+          "index_candidates_p99": 967,
+          "index_scanned_p50": 0,
+          "index_scanned_p95": 0,
+          "index_scanned_p99": 0,
+          "index_gc": 0,
+          "reduction_p50": 0.9389451064141202,
+          "reduction_p95": 0.8818384878995443
+        },
+        {
+          "case": "dense",
+          "pairs": 30,
+          "queries": 128,
+          "hits": 165079,
+          "scan_ns_p50": 5475521,
+          "scan_ns_p95": 5517760,
+          "scan_ns_p99": 5522031,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 0,
+          "scan_bytes_p99": 0,
+          "scan_candidates_p50": 1280000,
+          "scan_candidates_p95": 1280000,
+          "scan_candidates_p99": 1280000,
+          "scan_scanned_p50": 128,
+          "scan_scanned_p95": 128,
+          "scan_scanned_p99": 128,
+          "scan_gc": 0,
+          "index_ns_p50": 4834740,
+          "index_ns_p95": 4860625,
+          "index_ns_p99": 4862083,
+          "index_bytes_p50": 32768,
+          "index_bytes_p95": 32768,
+          "index_bytes_p99": 32768,
+          "index_candidates_p50": 658582,
+          "index_candidates_p95": 658582,
+          "index_candidates_p99": 658582,
+          "index_scanned_p50": 57,
+          "index_scanned_p95": 57,
+          "index_scanned_p99": 57,
+          "index_gc": 0,
+          "reduction_p50": 0.11702648935142423,
+          "reduction_p95": 0.11909452386475672
+        },
+        {
+          "case": "whole",
+          "pairs": 30,
+          "queries": 16,
+          "hits": 160000,
+          "scan_ns_p50": 1290208,
+          "scan_ns_p95": 1342031,
+          "scan_ns_p99": 1346406,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 0,
+          "scan_bytes_p99": 0,
+          "scan_candidates_p50": 160000,
+          "scan_candidates_p95": 160000,
+          "scan_candidates_p99": 160000,
+          "scan_scanned_p50": 16,
+          "scan_scanned_p95": 16,
+          "scan_scanned_p99": 16,
+          "scan_gc": 0,
+          "index_ns_p50": 1293958,
+          "index_ns_p95": 1353020,
+          "index_ns_p99": 1392187,
+          "index_bytes_p50": 0,
+          "index_bytes_p95": 0,
+          "index_bytes_p99": 0,
+          "index_candidates_p50": 160000,
+          "index_candidates_p95": 160000,
+          "index_candidates_p99": 160000,
+          "index_scanned_p50": 16,
+          "index_scanned_p95": 16,
+          "index_scanned_p99": 16,
+          "index_gc": 0,
+          "reduction_p50": -0.002906508097919147,
+          "reduction_p95": -0.008188335440835637
+        }
+      ]
+    },
+    {
+      "env": {
+        "serial": "dae279cb",
+        "fixture": "R0.1",
+        "model": "23113RKC6C",
+        "system": "17",
+        "size": "Physical size: 1440x3200",
+        "density": 560,
+        "revision": "41183d31a4a981d827e09a1b22205c20d299ef5e",
+        "flags": [
+          "-e",
+          "suite",
+          "spatial",
+          "-e",
+          "class",
+          "top.bogey.touch_tool.ui.blueprint.SpatialBenchTest",
+          "-e",
+          "rounds",
+          "30",
+          "-e",
+          "seconds",
+          "28800"
+        ],
+        "started": "2026-12-17T11:34:04+0800",
+        "finished": "2026-12-17T11:34:13+0800",
+        "sha256": "ba3c4d85716f7bbd2ef9f051397a6c8570c8f2fddec006d14e507f71a3ff44f4",
+        "kind": "env",
+        "api": 37,
+        "abi": "arm64-v8a",
+        "refreshHz": 120.00000762939453,
+        "version": "261217_1129",
+        "apkBytes": 34887145,
+        "heapLimit": 536870912
+      },
+      "memory": [
+        {
+          "elapsedMs": 824133089,
+          "cpuMs": 911,
+          "threads": 39,
+          "javaBytes": 14197104,
+          "nativeBytes": 23108880,
+          "pssKiB": 151463,
+          "gc": 3,
+          "gcMs": 176,
+          "blockingGcMs": 0,
+          "alloc": 31645552,
+          "thermal": 0,
+          "currentUA": 5000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 32,
+          "retained": 6099456,
+          "buildNs": 15249531,
+          "candidates": 617,
+          "queries": 128,
+          "cells": 49998,
+          "refs": 61758,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824133599,
+          "cpuMs": 1051,
+          "threads": 39,
+          "javaBytes": 9650096,
+          "nativeBytes": 23109056,
+          "pssKiB": 147284,
+          "gc": 5,
+          "gcMs": 271,
+          "blockingGcMs": 0,
+          "alloc": 35046688,
+          "thermal": 0,
+          "currentUA": 11000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 128,
+          "retained": 1585496,
+          "buildNs": 9285156,
+          "candidates": 1949,
+          "queries": 128,
+          "cells": 4400,
+          "refs": 28927,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824134119,
+          "cpuMs": 1207,
+          "threads": 39,
+          "javaBytes": 10893400,
+          "nativeBytes": 23109808,
+          "pssKiB": 148825,
+          "gc": 7,
+          "gcMs": 370,
+          "blockingGcMs": 0,
+          "alloc": 39821208,
+          "thermal": 0,
+          "currentUA": 7000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": false,
+          "cell": 64,
+          "retained": 2828800,
+          "buildNs": 12756354,
+          "candidates": 967,
+          "queries": 128,
+          "cells": 17222,
+          "refs": 38954,
+          "wide": 100
+        },
+        {
+          "elapsedMs": 824134954,
+          "cpuMs": 1651,
+          "threads": 39,
+          "javaBytes": 9333592,
+          "nativeBytes": 23110768,
+          "pssKiB": 147375,
+          "gc": 9,
+          "gcMs": 462,
+          "blockingGcMs": 0,
+          "alloc": 44220032,
+          "thermal": 0,
+          "currentUA": 6000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 32,
+          "retained": 1266336,
+          "buildNs": 11382188,
+          "candidates": 756497,
+          "queries": 128,
+          "cells": 473,
+          "refs": 37682,
+          "wide": 0
+        },
+        {
+          "elapsedMs": 824135458,
+          "cpuMs": 1788,
+          "threads": 39,
+          "javaBytes": 9220688,
+          "nativeBytes": 23110800,
+          "pssKiB": 147263,
+          "gc": 11,
+          "gcMs": 551,
+          "blockingGcMs": 0,
+          "alloc": 46796376,
+          "thermal": 0,
+          "currentUA": 9000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 128,
+          "retained": 1138592,
+          "buildNs": 5194792,
+          "candidates": 857649,
+          "queries": 128,
+          "cells": 48,
+          "refs": 24540,
+          "wide": 0
+        },
+        {
+          "elapsedMs": 824135967,
+          "cpuMs": 1932,
+          "threads": 39,
+          "javaBytes": 9267736,
+          "nativeBytes": 23110928,
+          "pssKiB": 147325,
+          "gc": 13,
+          "gcMs": 647,
+          "blockingGcMs": 0,
+          "alloc": 49630808,
+          "thermal": 0,
+          "currentUA": 8000,
+          "chargeUAh": 4712,
+          "tempTenthsC": 310,
+          "plugged": 1,
+          "voltageMv": 4337,
+          "kind": "spatial",
+          "case": "memory",
+          "savedTaskCount": 0,
+          "dense": true,
+          "cell": 64,
+          "retained": 1202024,
+          "buildNs": 5021563,
+          "candidates": 658582,
+          "queries": 128,
+          "cells": 144,
+          "refs": 28680,
+          "wide": 0
+        }
+      ],
+      "measurements": [
+        {
+          "case": "sparse",
+          "pairs": 30,
+          "queries": 128,
+          "hits": 353,
+          "scan_ns_p50": 4515000,
+          "scan_ns_p95": 5318020,
+          "scan_ns_p99": 5329740,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 16384,
+          "scan_bytes_p99": 16480,
+          "scan_candidates_p50": 1280000,
+          "scan_candidates_p95": 1280000,
+          "scan_candidates_p99": 1280000,
+          "scan_scanned_p50": 128,
+          "scan_scanned_p95": 128,
+          "scan_scanned_p99": 128,
+          "scan_gc": 0,
+          "index_ns_p50": 296042,
+          "index_ns_p95": 732135,
+          "index_ns_p99": 858490,
+          "index_bytes_p50": 16384,
+          "index_bytes_p95": 16384,
+          "index_bytes_p99": 16384,
+          "index_candidates_p50": 967,
+          "index_candidates_p95": 967,
+          "index_candidates_p99": 967,
+          "index_scanned_p50": 0,
+          "index_scanned_p95": 0,
+          "index_scanned_p99": 0,
+          "index_gc": 0,
+          "reduction_p50": 0.9344314507198228,
+          "reduction_p95": 0.8623294007920241
+        },
+        {
+          "case": "dense",
+          "pairs": 30,
+          "queries": 128,
+          "hits": 165079,
+          "scan_ns_p50": 5456406,
+          "scan_ns_p95": 5493386,
+          "scan_ns_p99": 5506927,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 0,
+          "scan_bytes_p99": 0,
+          "scan_candidates_p50": 1280000,
+          "scan_candidates_p95": 1280000,
+          "scan_candidates_p99": 1280000,
+          "scan_scanned_p50": 128,
+          "scan_scanned_p95": 128,
+          "scan_scanned_p99": 128,
+          "scan_gc": 0,
+          "index_ns_p50": 4830261,
+          "index_ns_p95": 4862917,
+          "index_ns_p99": 4886458,
+          "index_bytes_p50": 32768,
+          "index_bytes_p95": 32768,
+          "index_bytes_p99": 32768,
+          "index_candidates_p50": 658582,
+          "index_candidates_p95": 658582,
+          "index_candidates_p99": 658582,
+          "index_scanned_p50": 57,
+          "index_scanned_p95": 57,
+          "index_scanned_p99": 57,
+          "index_gc": 0,
+          "reduction_p50": 0.11475410737397473,
+          "reduction_p95": 0.114768741901625
+        },
+        {
+          "case": "whole",
+          "pairs": 30,
+          "queries": 16,
+          "hits": 160000,
+          "scan_ns_p50": 1442240,
+          "scan_ns_p95": 1502084,
+          "scan_ns_p99": 1518906,
+          "scan_bytes_p50": 0,
+          "scan_bytes_p95": 0,
+          "scan_bytes_p99": 0,
+          "scan_candidates_p50": 160000,
+          "scan_candidates_p95": 160000,
+          "scan_candidates_p99": 160000,
+          "scan_scanned_p50": 16,
+          "scan_scanned_p95": 16,
+          "scan_scanned_p99": 16,
+          "scan_gc": 0,
+          "index_ns_p50": 1444740,
+          "index_ns_p95": 1500886,
+          "index_ns_p99": 1502084,
+          "index_bytes_p50": 0,
+          "index_bytes_p95": 0,
+          "index_bytes_p99": 0,
+          "index_candidates_p50": 160000,
+          "index_candidates_p95": 160000,
+          "index_candidates_p99": 160000,
+          "index_scanned_p50": 16,
+          "index_scanned_p95": 16,
+          "index_scanned_p99": 16,
+          "index_gc": 0,
+          "reduction_p50": -0.0017334146882626023,
+          "reduction_p95": 0.000797558591929648
+        }
+      ]
+    }
+  ],
+  "blueprint": {
+    "T09/100": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 954583,
+          "p50": 589427,
+          "p95": 954583,
+          "p99": 954583
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 132654792,
+          "p50": 110929271,
+          "p95": 132654792,
+          "p99": 132654792
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16662760,
+          "p50": 8328315,
+          "p95": 8352437,
+          "p99": 16660636
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 251424115,
+          "p50": 234391302,
+          "p95": 251424115,
+          "p99": 251424115
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 8680616,
+          "p50": 8628576,
+          "p95": 8680616,
+          "p99": 8680616
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28290432,
+          "p50": 28248064,
+          "p95": 28290432,
+          "p99": 28290432
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 158625,
+          "p50": 158465,
+          "p95": 158625,
+          "p99": 158625
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 110004531,
+          "p50": 95408438,
+          "p95": 110004531,
+          "p99": 110004531
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 54370521,
+          "p50": 45976667,
+          "p95": 54370521,
+          "p99": 54370521
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 252059636,
+          "p50": 234810417,
+          "p95": 252059636,
+          "p99": 252059636
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 16396864,
+          "p50": 15658592,
+          "p95": 16396864,
+          "p99": 16396864
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 57043872,
+          "p50": 37882896,
+          "p95": 57043872,
+          "p99": 57043872
+        },
+        "ns": {
+          "count": 10,
+          "max": 252060990,
+          "p50": 234811459,
+          "p95": 252060990,
+          "p99": 252060990
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8339740,
+          "p50": 8328175,
+          "p95": 8337313,
+          "p99": 8339540
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 27938282,
+          "p50": 19124114,
+          "p95": 27938282,
+          "p99": 27938282
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 185493,
+          "p50": 174677,
+          "p95": 185493,
+          "p99": 185493
+        },
+        "readNs": {
+          "count": 10,
+          "max": 1427083,
+          "p50": 998333,
+          "p95": 1427083,
+          "p99": 1427083
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 50175469,
+          "p50": 42376719,
+          "p95": 50175469,
+          "p99": 50175469
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 7360,
+          "p50": 0,
+          "p95": 7360,
+          "p99": 7360
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1108416,
+          "p50": 5104,
+          "p95": 1108416,
+          "p99": 1108416
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1585,
+          "p50": 94,
+          "p95": 1585,
+          "p99": 1585
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 496042,
+          "p50": 420365,
+          "p95": 496042,
+          "p99": 496042
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 252057031,
+          "p50": 234808230,
+          "p95": 252057031,
+          "p99": 252057031
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8409154,
+          "p50": 8328297,
+          "p95": 8335986,
+          "p99": 8345048
+        }
+      }
+    },
+    "T09/1000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 877656,
+          "p50": 573854,
+          "p95": 877656,
+          "p99": 877656
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 198598437,
+          "p50": 184913854,
+          "p95": 198598437,
+          "p99": 198598437
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16655209,
+          "p50": 8327883,
+          "p95": 8353509,
+          "p99": 16649674
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 309962500,
+          "p50": 301072969,
+          "p95": 309962500,
+          "p99": 309962500
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 9571960,
+          "p50": 9554472,
+          "p95": 9571960,
+          "p99": 9571960
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28338976,
+          "p50": 27224576,
+          "p95": 28338976,
+          "p99": 28338976
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 160078,
+          "p50": 159178,
+          "p95": 160078,
+          "p99": 160078
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 171386927,
+          "p50": 161178125,
+          "p95": 171386927,
+          "p99": 171386927
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 126996354,
+          "p50": 115451823,
+          "p95": 126996354,
+          "p99": 126996354
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 310665052,
+          "p50": 302127240,
+          "p95": 310665052,
+          "p99": 310665052
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 28066056,
+          "p50": 27932688,
+          "p95": 28066056,
+          "p99": 28066056
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 37939088,
+          "p50": 37914096,
+          "p95": 37939088,
+          "p99": 37939088
+        },
+        "ns": {
+          "count": 10,
+          "max": 310666510,
+          "p50": 302128386,
+          "p95": 310666510,
+          "p99": 310666510
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8340445,
+          "p50": 8325386,
+          "p95": 8335293,
+          "p99": 8338215
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 82925625,
+          "p50": 73451980,
+          "p95": 82925625,
+          "p99": 82925625
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 187826,
+          "p50": 187765,
+          "p95": 187826,
+          "p99": 187826
+        },
+        "readNs": {
+          "count": 10,
+          "max": 7754375,
+          "p50": 5858646,
+          "p95": 7754375,
+          "p99": 7754375
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 119209218,
+          "p50": 109185469,
+          "p95": 119209218,
+          "p99": 119209218
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 6184,
+          "p50": 0,
+          "p95": 6184,
+          "p99": 6184
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1119168,
+          "p50": 3456,
+          "p95": 1119168,
+          "p99": 1119168
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1116,
+          "p50": 28,
+          "p95": 1116,
+          "p99": 1116
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 2273333,
+          "p50": 1850625,
+          "p95": 2273333,
+          "p99": 2273333
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 310662239,
+          "p50": 302122657,
+          "p95": 310662239,
+          "p99": 310662239
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8370220,
+          "p50": 8324694,
+          "p95": 8341537,
+          "p99": 8344627
+        }
+      }
+    },
+    "T09/3000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 737657,
+          "p50": 584844,
+          "p95": 737657,
+          "p99": 737657
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 362213333,
+          "p50": 338326979,
+          "p95": 362213333,
+          "p99": 362213333
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16654237,
+          "p50": 8326396,
+          "p95": 8342117,
+          "p99": 16651037
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 476734531,
+          "p50": 450349323,
+          "p95": 476734531,
+          "p99": 476734531
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 11601400,
+          "p50": 11576920,
+          "p95": 11601400,
+          "p99": 11601400
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28239856,
+          "p50": 28097744,
+          "p95": 28239856,
+          "p99": 28239856
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 162588,
+          "p50": 162081,
+          "p95": 162588,
+          "p99": 162588
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 331234166,
+          "p50": 311157812,
+          "p95": 331234166,
+          "p99": 331234166
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 272631719,
+          "p50": 258318698,
+          "p95": 272631719,
+          "p99": 272631719
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 477449166,
+          "p50": 451179583,
+          "p95": 477449166,
+          "p99": 477449166
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 45767376,
+          "p50": 22346064,
+          "p95": 45767376,
+          "p99": 45767376
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 36222560,
+          "p50": 36201824,
+          "p95": 36222560,
+          "p99": 36222560
+        },
+        "ns": {
+          "count": 10,
+          "max": 477450573,
+          "p50": 451181041,
+          "p95": 477450573,
+          "p99": 477450573
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8342274,
+          "p50": 8327582,
+          "p95": 8334491,
+          "p99": 8341345
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 222798854,
+          "p50": 201275729,
+          "p95": 222798854,
+          "p99": 222798854
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 204874,
+          "p50": 181632,
+          "p95": 204874,
+          "p99": 204874
+        },
+        "readNs": {
+          "count": 10,
+          "max": 19031458,
+          "p50": 16311979,
+          "p95": 19031458,
+          "p99": 19031458
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 256427344,
+          "p50": 245173541,
+          "p95": 256427344,
+          "p99": 256427344
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 38256,
+          "p50": 0,
+          "p95": 38256,
+          "p99": 38256
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1094608,
+          "p50": 6096,
+          "p95": 1094608,
+          "p99": 1094608
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1072,
+          "p50": 0,
+          "p95": 1072,
+          "p99": 1072
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 4713542,
+          "p50": 2466823,
+          "p95": 4713542,
+          "p99": 4713542
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 477446302,
+          "p50": 451175937,
+          "p95": 477446302,
+          "p99": 477446302
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8340822,
+          "p50": 8326940,
+          "p95": 8329611,
+          "p99": 8339193
+        }
+      }
+    },
+    "T09/10000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 1025365,
+          "p50": 647656,
+          "p95": 1025365,
+          "p99": 1025365
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 858062239,
+          "p50": 786521094,
+          "p95": 858062239,
+          "p99": 858062239
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16657604,
+          "p50": 8327784,
+          "p95": 16655710,
+          "p99": 16656538
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 965947656,
+          "p50": 908367604,
+          "p95": 965947656,
+          "p99": 965947656
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 18789816,
+          "p50": 18678368,
+          "p95": 18789816,
+          "p99": 18789816
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28158976,
+          "p50": 27205984,
+          "p95": 28158976,
+          "p99": 28158976
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 170062,
+          "p50": 169324,
+          "p95": 170062,
+          "p99": 170062
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 823382239,
+          "p50": 738176771,
+          "p95": 823382239,
+          "p99": 823382239
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 773533698,
+          "p50": 690004374,
+          "p95": 773533698,
+          "p99": 773533698
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 966747656,
+          "p50": 908819115,
+          "p95": 966747656,
+          "p99": 966747656
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 127799736,
+          "p50": 125279600,
+          "p95": 127799736,
+          "p99": 127799736
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 36257984,
+          "p50": 35832544,
+          "p95": 36257984,
+          "p99": 36257984
+        },
+        "ns": {
+          "count": 10,
+          "max": 966749323,
+          "p50": 908820052,
+          "p95": 966749323,
+          "p99": 966749323
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8341638,
+          "p50": 8328944,
+          "p95": 8338290,
+          "p99": 8340131
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 651888385,
+          "p50": 574044167,
+          "p95": 651888385,
+          "p99": 651888385
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 286424,
+          "p50": 284250,
+          "p95": 286424,
+          "p99": 286424
+        },
+        "readNs": {
+          "count": 10,
+          "max": 40114896,
+          "p50": 37340000,
+          "p95": 40114896,
+          "p99": 40114896
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 741509479,
+          "p50": 646673124,
+          "p95": 741509479,
+          "p99": 741509479
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 83368,
+          "p50": 0,
+          "p95": 83368,
+          "p99": 83368
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1848720,
+          "p50": 0,
+          "p95": 1848720,
+          "p99": 1848720
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1712,
+          "p50": 0,
+          "p95": 1712,
+          "p99": 1712
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 10056355,
+          "p50": 7390104,
+          "p95": 10056355,
+          "p99": 10056355
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 966742500,
+          "p50": 908816458,
+          "p95": 966742500,
+          "p99": 966742500
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8342620,
+          "p50": 8327205,
+          "p95": 8335389,
+          "p99": 8342504
+        }
+      }
+    },
+    "T10/1000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 868697,
+          "p50": 698281,
+          "p95": 868697,
+          "p99": 868697
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3215715259,
+          "p50": 3113318384,
+          "p95": 3215715259,
+          "p99": 3215715259
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 33333600,
+          "p50": 16658530,
+          "p95": 33302303,
+          "p99": 33320286
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 3479050363,
+          "p50": 3398932186,
+          "p95": 3479050363,
+          "p99": 3479050363
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22537288,
+          "p50": 22521144,
+          "p95": 22537288,
+          "p99": 22537288
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45682640,
+          "p50": 40649632,
+          "p95": 45682640,
+          "p99": 45682640
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 275243,
+          "p50": 268663,
+          "p95": 275243,
+          "p99": 275243
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3139665624,
+          "p50": 3030537707,
+          "p95": 3139665624,
+          "p99": 3139665624
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 113017291,
+          "p50": 100998333,
+          "p95": 113017291,
+          "p99": 113017291
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 3486997030,
+          "p50": 3406186509,
+          "p95": 3486997030,
+          "p99": 3486997030
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 79482536,
+          "p50": 79418336,
+          "p95": 79482536,
+          "p99": 79482536
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 147279824,
+          "p50": 147035984,
+          "p95": 147279824,
+          "p99": 147279824
+        },
+        "ns": {
+          "count": 10,
+          "max": 3486997915,
+          "p50": 3406187499,
+          "p95": 3486997915,
+          "p99": 3486997915
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 24985918,
+          "p50": 16649440,
+          "p95": 16679187,
+          "p99": 24976482
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 61709896,
+          "p50": 54713646,
+          "p95": 61709896,
+          "p99": 61709896
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 437939,
+          "p50": 434771,
+          "p95": 437939,
+          "p99": 437939
+        },
+        "readNs": {
+          "count": 10,
+          "max": 8809427,
+          "p50": 6358177,
+          "p95": 8809427,
+          "p99": 8809427
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 108209635,
+          "p50": 95727292,
+          "p95": 108209635,
+          "p99": 108209635
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 884728,
+          "p50": 0,
+          "p95": 884728,
+          "p99": 884728
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 6723360,
+          "p50": 2768,
+          "p95": 6723360,
+          "p99": 6723360
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 6552,
+          "p50": 1042,
+          "p95": 6552,
+          "p99": 6552
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 1311615,
+          "p50": 924115,
+          "p95": 1311615,
+          "p99": 1311615
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 3486990519,
+          "p50": 3406179999,
+          "p95": 3486990519,
+          "p99": 3486990519
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 24957776,
+          "p50": 16629768,
+          "p95": 16668239,
+          "p99": 16689214
+        }
+      }
+    },
+    "T10/5000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 890052,
+          "p50": 669479,
+          "p95": 890052,
+          "p99": 890052
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3476809426,
+          "p50": 3428970103,
+          "p95": 3476809426,
+          "p99": 3476809426
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 33356208,
+          "p50": 16661766,
+          "p95": 33304858,
+          "p99": 33319614
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 3777967186,
+          "p50": 3720691665,
+          "p95": 3777967186,
+          "p99": 3777967186
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22515728,
+          "p50": 22497872,
+          "p95": 22515728,
+          "p99": 22515728
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45514048,
+          "p50": 40478848,
+          "p95": 45514048,
+          "p99": 45514048
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 275859,
+          "p50": 269687,
+          "p95": 275859,
+          "p99": 275859
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3410035207,
+          "p50": 3351976874,
+          "p95": 3410035207,
+          "p99": 3410035207
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 399306927,
+          "p50": 385701666,
+          "p95": 399306927,
+          "p99": 399306927
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 3788731925,
+          "p50": 3731347446,
+          "p95": 3788731925,
+          "p99": 3788731925
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 52671032,
+          "p50": 52604568,
+          "p95": 52671032,
+          "p99": 52671032
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 135028560,
+          "p50": 134492976,
+          "p95": 135028560,
+          "p99": 135028560
+        },
+        "ns": {
+          "count": 10,
+          "max": 3788732863,
+          "p50": 3731348280,
+          "p95": 3788732863,
+          "p99": 3788732863
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 24991479,
+          "p50": 16652114,
+          "p95": 16674671,
+          "p99": 24982842
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 325414167,
+          "p50": 316939531,
+          "p95": 325414167,
+          "p99": 325414167
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 407336,
+          "p50": 402878,
+          "p95": 407336,
+          "p99": 407336
+        },
+        "readNs": {
+          "count": 10,
+          "max": 23887292,
+          "p50": 18852552,
+          "p95": 23887292,
+          "p99": 23887292
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 389181458,
+          "p50": 376659739,
+          "p95": 389181458,
+          "p99": 389181458
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 5066784,
+          "p50": 0,
+          "p95": 5066784,
+          "p99": 5066784
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 6048,
+          "p50": 32,
+          "p95": 6048,
+          "p99": 6048
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 3335937,
+          "p50": 2079427,
+          "p95": 3335937,
+          "p99": 3335937
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 3788724842,
+          "p50": 3731341717,
+          "p95": 3788724842,
+          "p99": 3788724842
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 16692486,
+          "p50": 16642457,
+          "p95": 16671312,
+          "p99": 16689102
+        }
+      }
+    },
+    "T10/10000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 847136,
+          "p50": 770937,
+          "p95": 847136,
+          "p99": 847136
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3768251978,
+          "p50": 3684253592,
+          "p95": 3768251978,
+          "p99": 3768251978
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 33328946,
+          "p50": 16668848,
+          "p95": 33301914,
+          "p99": 33325776
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 4072360936,
+          "p50": 3988480103,
+          "p95": 4072360936,
+          "p99": 4072360936
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22516952,
+          "p50": 22417224,
+          "p95": 22516952,
+          "p99": 22516952
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45076096,
+          "p50": 40039744,
+          "p95": 45076096,
+          "p99": 45076096
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 275413,
+          "p50": 269113,
+          "p95": 275413,
+          "p99": 275413
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3693432186,
+          "p50": 3598578540,
+          "p95": 3693432186,
+          "p99": 3693432186
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 722466822,
+          "p50": 597073177,
+          "p95": 722466822,
+          "p99": 722466822
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 4083146665,
+          "p50": 3998484946,
+          "p95": 4083146665,
+          "p99": 4083146665
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 143186752,
+          "p50": 142586680,
+          "p95": 143186752,
+          "p99": 143186752
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 134547280,
+          "p50": 133975312,
+          "p95": 134547280,
+          "p99": 134547280
+        },
+        "ns": {
+          "count": 10,
+          "max": 4083147498,
+          "p50": 3998486405,
+          "p95": 4083147498,
+          "p99": 4083147498
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 25001571,
+          "p50": 16653642,
+          "p95": 24972077,
+          "p99": 24997436
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 592368385,
+          "p50": 497902135,
+          "p95": 592368385,
+          "p99": 592368385
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 493673,
+          "p50": 490649,
+          "p95": 493673,
+          "p99": 493673
+        },
+        "readNs": {
+          "count": 10,
+          "max": 38793489,
+          "p50": 32776927,
+          "p95": 38793489,
+          "p99": 38793489
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 674138645,
+          "p50": 579228958,
+          "p95": 674138645,
+          "p99": 674138645
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 86744,
+          "p50": 0,
+          "p95": 86744,
+          "p99": 86744
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 5815056,
+          "p50": 54992,
+          "p95": 5815056,
+          "p99": 5815056
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 6864,
+          "p50": 40,
+          "p95": 6864,
+          "p99": 6864
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 9067032,
+          "p50": 4811302,
+          "p95": 9067032,
+          "p99": 9067032
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 4083139738,
+          "p50": 3998475832,
+          "p95": 4083139738,
+          "p99": 4083139738
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 25009061,
+          "p50": 16632562,
+          "p95": 16677446,
+          "p99": 24996525
+        }
+      }
+    },
+    "T14/100": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 100,
+      "passed": 100,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "exit_javaBytes": {
+          "count": 1,
+          "max": 18754688,
+          "p50": 18754688,
+          "p95": 18754688,
+          "p99": 18754688
+        },
+        "exit_nativeBytes": {
+          "count": 1,
+          "max": 27146176,
+          "p50": 27146176,
+          "p95": 27146176,
+          "p99": 27146176
+        },
+        "exit_pssKiB": {
+          "count": 1,
+          "max": 191768,
+          "p50": 191768,
+          "p95": 191768,
+          "p99": 191768
+        },
+        "exit_tempTenthsC": {
+          "count": 1,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 1,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 100,
+          "max": 303279114,
+          "p50": 134869114,
+          "p95": 290501146,
+          "p99": 294545625
+        },
+        "firstDrawNs": {
+          "count": 100,
+          "max": 252175677,
+          "p50": 90496302,
+          "p95": 240765157,
+          "p99": 250623489
+        },
+        "javaBytes": {
+          "count": 100,
+          "max": 91504896,
+          "p50": 54466888,
+          "p95": 67821552,
+          "p99": 68002232
+        },
+        "mounted": {
+          "count": 100,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 100,
+          "max": 50621936,
+          "p50": 42389264,
+          "p95": 48073568,
+          "p99": 50055136
+        },
+        "ns": {
+          "count": 100,
+          "max": 339238541,
+          "p50": 168679584,
+          "p95": 319161667,
+          "p99": 334909219
+        },
+        "parseNs": {
+          "count": 100,
+          "max": 201664531,
+          "p50": 57448489,
+          "p95": 192777760,
+          "p99": 201595729
+        },
+        "pssKiB": {
+          "count": 100,
+          "max": 346181,
+          "p50": 257417,
+          "p95": 297781,
+          "p99": 324665
+        },
+        "readNs": {
+          "count": 100,
+          "max": 13318490,
+          "p50": 4496042,
+          "p95": 10963386,
+          "p99": 11970521
+        },
+        "readyNs": {
+          "count": 100,
+          "max": 243580469,
+          "p50": 85976198,
+          "p95": 232426198,
+          "p99": 242413437
+        },
+        "retained_javaBytes": {
+          "count": 1,
+          "max": 68728,
+          "p50": 68728,
+          "p95": 68728,
+          "p99": 68728
+        },
+        "retained_nativeBytes": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "retained_pssKiB": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "sceneNs": {
+          "count": 100,
+          "max": 7181459,
+          "p50": 2881822,
+          "p95": 6432032,
+          "p99": 7142291
+        },
+        "searchNs": {
+          "count": 100,
+          "max": 339235364,
+          "p50": 168675886,
+          "p95": 319160365,
+          "p99": 334884479
+        },
+        "tempTenthsC": {
+          "count": 100,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 100,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 100,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 100,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        }
+      }
+    }
+  },
+  "r0Peaks": {
+    "T09/100": {
+      "pssKiB": 208406,
+      "javaBytes": 43707544,
+      "nativeBytes": 55729376
+    },
+    "T09/1000": {
+      "pssKiB": 219422,
+      "javaBytes": 63903576,
+      "nativeBytes": 35898784
+    },
+    "T09/3000": {
+      "pssKiB": 282627,
+      "javaBytes": 127298000,
+      "nativeBytes": 36003184
+    },
+    "T09/10000": {
+      "pssKiB": 353340,
+      "javaBytes": 198337368,
+      "nativeBytes": 35928640
+    },
+    "T10/1000": {
+      "pssKiB": 451658,
+      "javaBytes": 107107912,
+      "nativeBytes": 150077824
+    },
+    "T10/5000": {
+      "pssKiB": 504549,
+      "javaBytes": 161588616,
+      "nativeBytes": 135648336
+    },
+    "T10/10000": {
+      "pssKiB": 558333,
+      "javaBytes": 211982656,
+      "nativeBytes": 135573552
+    },
+    "T14/100": {
+      "pssKiB": 349073,
+      "javaBytes": 142204192,
+      "nativeBytes": 50305248,
+      "retainedPssKiB": -69050
+    }
+  },
+  "peaks": {
+    "T09/100": {
+      "pssKiB": 193551,
+      "javaBytes": 26846984,
+      "nativeBytes": 57043872
+    },
+    "T09/1000": {
+      "pssKiB": 187826,
+      "javaBytes": 28066056,
+      "nativeBytes": 37939088
+    },
+    "T09/3000": {
+      "pssKiB": 269944,
+      "javaBytes": 112968360,
+      "nativeBytes": 36256304
+    },
+    "T09/10000": {
+      "pssKiB": 309051,
+      "javaBytes": 151034728,
+      "nativeBytes": 36272288
+    },
+    "T10/1000": {
+      "pssKiB": 437939,
+      "javaBytes": 79482536,
+      "nativeBytes": 147279824
+    },
+    "T10/5000": {
+      "pssKiB": 451333,
+      "javaBytes": 103014624,
+      "nativeBytes": 135396608
+    },
+    "T10/10000": {
+      "pssKiB": 495233,
+      "javaBytes": 143186752,
+      "nativeBytes": 134547280
+    },
+    "T14/100": {
+      "pssKiB": 346181,
+      "javaBytes": 91504896,
+      "nativeBytes": 50621936,
+      "retainedPssKiB": -65197
+    }
+  },
+  "scan": {
+    "T09/100": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 1159791,
+          "p50": 526354,
+          "p95": 1159791,
+          "p99": 1159791
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 145908750,
+          "p50": 127369010,
+          "p95": 145908750,
+          "p99": 145908750
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16674170,
+          "p50": 8330414,
+          "p95": 8346816,
+          "p99": 16617138
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 260362031,
+          "p50": 242400625,
+          "p95": 260362031,
+          "p99": 260362031
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 8679224,
+          "p50": 8627112,
+          "p95": 8679224,
+          "p99": 8679224
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28287936,
+          "p50": 28257440,
+          "p95": 28287936,
+          "p99": 28287936
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 159796,
+          "p50": 159169,
+          "p95": 159796,
+          "p99": 159796
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 114155208,
+          "p50": 96808750,
+          "p95": 114155208,
+          "p99": 114155208
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 64872760,
+          "p50": 44700313,
+          "p95": 64872760,
+          "p99": 64872760
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 261161197,
+          "p50": 243118177,
+          "p95": 261161197,
+          "p99": 261161197
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 16363208,
+          "p50": 15642128,
+          "p95": 16363208,
+          "p99": 16363208
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 56875584,
+          "p50": 37874688,
+          "p95": 56875584,
+          "p99": 56875584
+        },
+        "ns": {
+          "count": 10,
+          "max": 261162812,
+          "p50": 243119218,
+          "p95": 261162812,
+          "p99": 261162812
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8346868,
+          "p50": 8330968,
+          "p95": 8344238,
+          "p99": 8346715
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 25847864,
+          "p50": 18348177,
+          "p95": 25847864,
+          "p99": 25847864
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 186150,
+          "p50": 175519,
+          "p95": 186150,
+          "p99": 186150
+        },
+        "readNs": {
+          "count": 10,
+          "max": 1362500,
+          "p50": 690729,
+          "p95": 1362500,
+          "p99": 1362500
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 60092291,
+          "p50": 40786666,
+          "p95": 60092291,
+          "p99": 60092291
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 7944,
+          "p50": 0,
+          "p95": 7944,
+          "p99": 7944
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1107792,
+          "p50": 0,
+          "p95": 1107792,
+          "p99": 1107792
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 2060,
+          "p50": 81,
+          "p95": 2060,
+          "p99": 2060
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 511250,
+          "p50": 485573,
+          "p95": 511250,
+          "p99": 511250
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 261158541,
+          "p50": 243115729,
+          "p95": 261158541,
+          "p99": 261158541
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8339668,
+          "p50": 8309809,
+          "p95": 8333004,
+          "p99": 8338413
+        }
+      }
+    },
+    "T09/1000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 715104,
+          "p50": 496980,
+          "p95": 715104,
+          "p99": 715104
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 203921563,
+          "p50": 188858646,
+          "p95": 203921563,
+          "p99": 203921563
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16668242,
+          "p50": 8318993,
+          "p95": 8337240,
+          "p99": 16663884
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 326442864,
+          "p50": 301421875,
+          "p95": 326442864,
+          "p99": 326442864
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 9570536,
+          "p50": 9554480,
+          "p95": 9570536,
+          "p99": 9570536
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28336000,
+          "p50": 28300592,
+          "p95": 28336000,
+          "p99": 28336000
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 160606,
+          "p50": 160320,
+          "p95": 160606,
+          "p99": 160606
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 165246614,
+          "p50": 161365677,
+          "p95": 165246614,
+          "p99": 165246614
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 117963177,
+          "p50": 110138646,
+          "p95": 117963177,
+          "p99": 117963177
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 327068646,
+          "p50": 302235000,
+          "p95": 327068646,
+          "p99": 327068646
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 27809728,
+          "p50": 27691536,
+          "p95": 27809728,
+          "p99": 27809728
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 37940816,
+          "p50": 37898384,
+          "p95": 37940816,
+          "p99": 37940816
+        },
+        "ns": {
+          "count": 10,
+          "max": 327070156,
+          "p50": 302236406,
+          "p95": 327070156,
+          "p99": 327070156
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8341006,
+          "p50": 8327999,
+          "p95": 8339084,
+          "p99": 8340914
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 80570729,
+          "p50": 71046197,
+          "p95": 80570729,
+          "p99": 80570729
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 188097,
+          "p50": 187959,
+          "p95": 188097,
+          "p99": 188097
+        },
+        "readNs": {
+          "count": 10,
+          "max": 7759739,
+          "p50": 5606302,
+          "p95": 7759739,
+          "p99": 7759739
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 110819635,
+          "p50": 103106979,
+          "p95": 110819635,
+          "p99": 110819635
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 976,
+          "p50": 0,
+          "p95": 976,
+          "p99": 976
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1101456,
+          "p50": 6944,
+          "p95": 1101456,
+          "p99": 1101456
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 948,
+          "p50": 0,
+          "p95": 948,
+          "p99": 948
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 1836667,
+          "p50": 1528281,
+          "p95": 1836667,
+          "p99": 1836667
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 327064896,
+          "p50": 302230833,
+          "p95": 327064896,
+          "p99": 327064896
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8345228,
+          "p50": 8332038,
+          "p95": 8344427,
+          "p99": 8344915
+        }
+      }
+    },
+    "T09/3000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 779479,
+          "p50": 610886,
+          "p95": 779479,
+          "p99": 779479
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 347028646,
+          "p50": 327525885,
+          "p95": 347028646,
+          "p99": 347028646
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16651165,
+          "p50": 8327429,
+          "p95": 8343651,
+          "p99": 8369818
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 467251719,
+          "p50": 443471719,
+          "p95": 467251719,
+          "p99": 467251719
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 11578576,
+          "p50": 11560248,
+          "p95": 11578576,
+          "p99": 11578576
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28202448,
+          "p50": 28044016,
+          "p95": 28202448,
+          "p99": 28202448
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 163024,
+          "p50": 162660,
+          "p95": 163024,
+          "p99": 163024
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 326907032,
+          "p50": 305154115,
+          "p95": 326907032,
+          "p99": 326907032
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 276145886,
+          "p50": 246027761,
+          "p95": 276145886,
+          "p99": 276145886
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 467907031,
+          "p50": 444260469,
+          "p95": 467907031,
+          "p99": 467907031
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 45400392,
+          "p50": 21627288,
+          "p95": 45400392,
+          "p99": 45400392
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 36179072,
+          "p50": 36090512,
+          "p95": 36179072,
+          "p99": 36179072
+        },
+        "ns": {
+          "count": 10,
+          "max": 467908646,
+          "p50": 444261875,
+          "p95": 467908646,
+          "p99": 467908646
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8347215,
+          "p50": 8321627,
+          "p95": 8344970,
+          "p99": 8347208
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 234427136,
+          "p50": 202312292,
+          "p95": 234427136,
+          "p99": 234427136
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 205156,
+          "p50": 181452,
+          "p95": 205156,
+          "p99": 205156
+        },
+        "readNs": {
+          "count": 10,
+          "max": 18461198,
+          "p50": 14038125,
+          "p95": 18461198,
+          "p99": 18461198
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 267551302,
+          "p50": 237205417,
+          "p95": 267551302,
+          "p99": 267551302
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 7064,
+          "p50": 0,
+          "p95": 7064,
+          "p99": 7064
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1059552,
+          "p50": 0,
+          "p95": 1059552,
+          "p99": 1059552
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1048,
+          "p50": 65,
+          "p95": 1048,
+          "p99": 1048
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 4472552,
+          "p50": 2752239,
+          "p95": 4472552,
+          "p99": 4472552
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 467901771,
+          "p50": 444257813,
+          "p95": 467901771,
+          "p99": 467901771
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 38,
+          "p50": 38,
+          "p95": 38,
+          "p99": 38
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8347407,
+          "p50": 8322108,
+          "p95": 8345934,
+          "p99": 8347185
+        }
+      }
+    },
+    "T09/10000": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 788125,
+          "p50": 723750,
+          "p95": 788125,
+          "p99": 788125
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 871889739,
+          "p50": 623739791,
+          "p95": 871889739,
+          "p99": 871889739
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 16662179,
+          "p50": 8317609,
+          "p95": 16610917,
+          "p99": 16653507
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 983586041,
+          "p50": 741765156,
+          "p95": 983586041,
+          "p99": 983586041
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 18765096,
+          "p50": 18602304,
+          "p95": 18765096,
+          "p99": 18765096
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 28217808,
+          "p50": 26971632,
+          "p95": 28217808,
+          "p99": 28217808
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 170165,
+          "p50": 169189,
+          "p95": 170165,
+          "p99": 170165
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 834122396,
+          "p50": 597820208,
+          "p95": 834122396,
+          "p99": 834122396
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 744552656,
+          "p50": 517864375,
+          "p95": 744552656,
+          "p99": 744552656
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 984506354,
+          "p50": 742416719,
+          "p95": 984506354,
+          "p99": 984506354
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 124316656,
+          "p50": 123014672,
+          "p95": 124316656,
+          "p99": 124316656
+        },
+        "mounted": {
+          "count": 10,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 36196000,
+          "p50": 35608608,
+          "p95": 36196000,
+          "p99": 36196000
+        },
+        "ns": {
+          "count": 10,
+          "max": 984509270,
+          "p50": 742419062,
+          "p95": 984509270,
+          "p99": 984509270
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 8343016,
+          "p50": 8330716,
+          "p95": 8334534,
+          "p99": 8338716
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 630274062,
+          "p50": 440984063,
+          "p95": 630274062,
+          "p99": 630274062
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 283505,
+          "p50": 282831,
+          "p95": 283505,
+          "p99": 283505
+        },
+        "readNs": {
+          "count": 10,
+          "max": 41405521,
+          "p50": 36274844,
+          "p95": 41405521,
+          "p99": 41405521
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 711574844,
+          "p50": 496808906,
+          "p95": 711574844,
+          "p99": 711574844
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 86664,
+          "p50": 0,
+          "p95": 86664,
+          "p99": 86664
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 1607744,
+          "p50": 0,
+          "p95": 1607744,
+          "p99": 1607744
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 1357,
+          "p50": 0,
+          "p95": 1357,
+          "p99": 1357
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 15507552,
+          "p50": 6068021,
+          "p95": 15507552,
+          "p99": 15507552
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 984496041,
+          "p50": 742411667,
+          "p95": 984496041,
+          "p99": 984496041
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 39,
+          "p50": 39,
+          "p95": 39,
+          "p99": 39
+        },
+        "views": {
+          "count": 10,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 8345454,
+          "p50": 8329310,
+          "p95": 8341577,
+          "p99": 8345269
+        }
+      }
+    },
+    "T10/1000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 1228697,
+          "p50": 760781,
+          "p95": 1228697,
+          "p99": 1228697
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3174768957,
+          "p50": 3118473853,
+          "p95": 3174768957,
+          "p99": 3174768957
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 33342902,
+          "p50": 16664492,
+          "p95": 33327648,
+          "p99": 33334046
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 3498195832,
+          "p50": 3390849634,
+          "p95": 3498195832,
+          "p99": 3498195832
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22521712,
+          "p50": 22520848,
+          "p95": 22521712,
+          "p99": 22521712
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45725056,
+          "p50": 40692848,
+          "p95": 45725056,
+          "p99": 45725056
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 273267,
+          "p50": 266746,
+          "p95": 273267,
+          "p99": 273267
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3105253071,
+          "p50": 3042847343,
+          "p95": 3105253071,
+          "p99": 3105253071
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 106628958,
+          "p50": 99852969,
+          "p95": 106628958,
+          "p99": 106628958
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 3512874009,
+          "p50": 3411748697,
+          "p95": 3512874009,
+          "p99": 3512874009
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 79579488,
+          "p50": 79547048,
+          "p95": 79579488,
+          "p99": 79579488
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 147163216,
+          "p50": 147004272,
+          "p95": 147163216,
+          "p99": 147163216
+        },
+        "ns": {
+          "count": 10,
+          "max": 3512874530,
+          "p50": 3411750051,
+          "p95": 3512874530,
+          "p99": 3512874530
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 25011699,
+          "p50": 16649093,
+          "p95": 24928613,
+          "p99": 24999181
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 57622761,
+          "p50": 53170573,
+          "p95": 57622761,
+          "p99": 57622761
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 435754,
+          "p50": 432719,
+          "p95": 435754,
+          "p99": 435754
+        },
+        "readNs": {
+          "count": 10,
+          "max": 8225313,
+          "p50": 5194427,
+          "p95": 8225313,
+          "p99": 8225313
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 101875469,
+          "p50": 94983073,
+          "p95": 101875469,
+          "p99": 101875469
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 829704,
+          "p50": 0,
+          "p95": 829704,
+          "p99": 829704
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 11139904,
+          "p50": 2800,
+          "p95": 11139904,
+          "p99": 11139904
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 10385,
+          "p50": 288,
+          "p95": 10385,
+          "p99": 10385
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 962135,
+          "p50": 825209,
+          "p95": 962135,
+          "p99": 962135
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 3512870155,
+          "p50": 3411738280,
+          "p95": 3512870155,
+          "p99": 3512870155
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 16708130,
+          "p50": 16649176,
+          "p95": 16678671,
+          "p99": 16692460
+        }
+      }
+    },
+    "T10/5000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 950989,
+          "p50": 705937,
+          "p95": 950989,
+          "p99": 950989
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3517470467,
+          "p50": 3452109061,
+          "p95": 3517470467,
+          "p99": 3517470467
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 33344578,
+          "p50": 16669277,
+          "p95": 33303302,
+          "p99": 33330359
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 3833501926,
+          "p50": 3733461405,
+          "p95": 3833501926,
+          "p99": 3833501926
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22496944,
+          "p50": 22489240,
+          "p95": 22496944,
+          "p99": 22496944
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45551040,
+          "p50": 40524048,
+          "p95": 45551040,
+          "p99": 45551040
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 272525,
+          "p50": 266457,
+          "p95": 272525,
+          "p99": 272525
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3434349113,
+          "p50": 3364002967,
+          "p95": 3434349113,
+          "p99": 3434349113
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 392519531,
+          "p50": 384503072,
+          "p95": 392519531,
+          "p99": 392519531
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 3846518384,
+          "p50": 3747965415,
+          "p95": 3846518384,
+          "p99": 3846518384
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 52627688,
+          "p50": 52552128,
+          "p95": 52627688,
+          "p99": 52627688
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 135095376,
+          "p50": 134568992,
+          "p95": 135095376,
+          "p99": 135095376
+        },
+        "ns": {
+          "count": 10,
+          "max": 3846519946,
+          "p50": 3747965832,
+          "p95": 3846519946,
+          "p99": 3846519946
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 24998172,
+          "p50": 16658653,
+          "p95": 24984717,
+          "p99": 24993460
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 323087552,
+          "p50": 318113802,
+          "p95": 323087552,
+          "p99": 323087552
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 407573,
+          "p50": 399865,
+          "p95": 407573,
+          "p99": 407573
+        },
+        "readNs": {
+          "count": 10,
+          "max": 24442448,
+          "p50": 21032188,
+          "p95": 24442448,
+          "p99": 24442448
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 380557344,
+          "p50": 375385989,
+          "p95": 380557344,
+          "p99": 380557344
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 5102704,
+          "p50": 0,
+          "p95": 5102704,
+          "p99": 5102704
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 6329,
+          "p50": 0,
+          "p95": 6329,
+          "p99": 6329
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 2987447,
+          "p50": 2839584,
+          "p95": 2987447,
+          "p99": 2987447
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 3846510832,
+          "p50": 3747960832,
+          "p95": 3846510832,
+          "p99": 3846510832
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 24947210,
+          "p50": 16631694,
+          "p95": 16677624,
+          "p99": 16705029
+        }
+      }
+    },
+    "T10/10000": {
+      "suite": "blueprint",
+      "expected": 64,
+      "total": 10,
+      "passed": 10,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "clickHandlerNs": {
+          "count": 10,
+          "max": 902865,
+          "p50": 712656,
+          "p95": 902865,
+          "p99": 902865
+        },
+        "clickNs": {
+          "count": 10,
+          "max": 3824608801,
+          "p50": 3700570572,
+          "p95": 3824608801,
+          "p99": 3824608801
+        },
+        "dragFramesNs": {
+          "count": 120,
+          "max": 41672284,
+          "p50": 16667543,
+          "p95": 33311558,
+          "p99": 33338189
+        },
+        "dragNs": {
+          "count": 10,
+          "max": 4152335624,
+          "p50": 3998289478,
+          "p95": 4152335624,
+          "p99": 4152335624
+        },
+        "exit_javaBytes": {
+          "count": 10,
+          "max": 22506000,
+          "p50": 22431544,
+          "p95": 22506000,
+          "p99": 22506000
+        },
+        "exit_nativeBytes": {
+          "count": 10,
+          "max": 45192016,
+          "p50": 40154752,
+          "p95": 45192016,
+          "p99": 45192016
+        },
+        "exit_pssKiB": {
+          "count": 10,
+          "max": 272972,
+          "p50": 266442,
+          "p95": 272972,
+          "p99": 272972
+        },
+        "exit_tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 10,
+          "max": 3754470103,
+          "p50": 3635431874,
+          "p95": 3754470103,
+          "p99": 3754470103
+        },
+        "firstDrawNs": {
+          "count": 10,
+          "max": 712230000,
+          "p50": 586480781,
+          "p95": 712230000,
+          "p99": 712230000
+        },
+        "interactiveNs": {
+          "count": 10,
+          "max": 4161072186,
+          "p50": 4007139999,
+          "p95": 4161072186,
+          "p99": 4161072186
+        },
+        "javaBytes": {
+          "count": 10,
+          "max": 142828296,
+          "p50": 142328144,
+          "p95": 142828296,
+          "p99": 142828296
+        },
+        "mounted": {
+          "count": 10,
+          "max": 64,
+          "p50": 64,
+          "p95": 64,
+          "p99": 64
+        },
+        "nativeBytes": {
+          "count": 10,
+          "max": 134497824,
+          "p50": 134177392,
+          "p95": 134497824,
+          "p99": 134497824
+        },
+        "ns": {
+          "count": 10,
+          "max": 4161072499,
+          "p50": 4007141457,
+          "p95": 4161072499,
+          "p99": 4161072499
+        },
+        "panFramesNs": {
+          "count": 120,
+          "max": 24998019,
+          "p50": 16616439,
+          "p95": 16697288,
+          "p99": 24996828
+        },
+        "parseNs": {
+          "count": 10,
+          "max": 613908646,
+          "p50": 495100990,
+          "p95": 613908646,
+          "p99": 613908646
+        },
+        "pssKiB": {
+          "count": 10,
+          "max": 496938,
+          "p50": 488316,
+          "p95": 496938,
+          "p99": 496938
+        },
+        "readNs": {
+          "count": 10,
+          "max": 39428073,
+          "p50": 35281771,
+          "p95": 39428073,
+          "p99": 39428073
+        },
+        "readyNs": {
+          "count": 10,
+          "max": 696915364,
+          "p50": 567303073,
+          "p95": 696915364,
+          "p99": 696915364
+        },
+        "retained_javaBytes": {
+          "count": 10,
+          "max": 76944,
+          "p50": 0,
+          "p95": 76944,
+          "p99": 76944
+        },
+        "retained_nativeBytes": {
+          "count": 10,
+          "max": 5084256,
+          "p50": 0,
+          "p95": 5084256,
+          "p99": 5084256
+        },
+        "retained_pssKiB": {
+          "count": 10,
+          "max": 6212,
+          "p50": 0,
+          "p95": 6212,
+          "p99": 6212
+        },
+        "sceneNs": {
+          "count": 10,
+          "max": 5732396,
+          "p50": 4539323,
+          "p95": 5732396,
+          "p99": 5732396
+        },
+        "searchNs": {
+          "count": 10,
+          "max": 4161069738,
+          "p50": 4007136822,
+          "p95": 4161069738,
+          "p99": 4161069738
+        },
+        "tempTenthsC": {
+          "count": 10,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 10,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 10,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 10,
+          "max": 3393,
+          "p50": 3393,
+          "p95": 3393,
+          "p99": 3393
+        },
+        "zoomFramesNs": {
+          "count": 120,
+          "max": 24925204,
+          "p50": 16610941,
+          "p95": 16663689,
+          "p99": 16701769
+        }
+      }
+    },
+    "T14/100": {
+      "suite": "blueprint",
+      "expected": 4,
+      "total": 100,
+      "passed": 100,
+      "warmups": 1,
+      "warmupErrors": [],
+      "complete": true,
+      "failures": [],
+      "metrics": {
+        "exit_javaBytes": {
+          "count": 1,
+          "max": 18769264,
+          "p50": 18769264,
+          "p95": 18769264,
+          "p99": 18769264
+        },
+        "exit_nativeBytes": {
+          "count": 1,
+          "max": 26547536,
+          "p50": 26547536,
+          "p95": 26547536,
+          "p99": 26547536
+        },
+        "exit_pssKiB": {
+          "count": 1,
+          "max": 189987,
+          "p50": 189987,
+          "p95": 189987,
+          "p99": 189987
+        },
+        "exit_tempTenthsC": {
+          "count": 1,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "exit_thermal": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "exit_threads": {
+          "count": 1,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "fillNs": {
+          "count": 100,
+          "max": 291344010,
+          "p50": 135344062,
+          "p95": 285559219,
+          "p99": 290221718
+        },
+        "firstDrawNs": {
+          "count": 100,
+          "max": 245282187,
+          "p50": 90832240,
+          "p95": 236999740,
+          "p99": 241372083
+        },
+        "javaBytes": {
+          "count": 100,
+          "max": 67430864,
+          "p50": 30921936,
+          "p95": 67160832,
+          "p99": 67401088
+        },
+        "mounted": {
+          "count": 100,
+          "max": 4,
+          "p50": 4,
+          "p95": 4,
+          "p99": 4
+        },
+        "nativeBytes": {
+          "count": 100,
+          "max": 50826688,
+          "p50": 42146192,
+          "p95": 48667008,
+          "p99": 49752672
+        },
+        "ns": {
+          "count": 100,
+          "max": 321172708,
+          "p50": 171098906,
+          "p95": 315863281,
+          "p99": 320624167
+        },
+        "parseNs": {
+          "count": 100,
+          "max": 200565104,
+          "p50": 57513281,
+          "p95": 191257395,
+          "p99": 199885625
+        },
+        "pssKiB": {
+          "count": 100,
+          "max": 322114,
+          "p50": 256342,
+          "p95": 295262,
+          "p99": 318910
+        },
+        "readNs": {
+          "count": 100,
+          "max": 12107812,
+          "p50": 6639271,
+          "p95": 10829583,
+          "p99": 12073959
+        },
+        "readyNs": {
+          "count": 100,
+          "max": 235769167,
+          "p50": 85781146,
+          "p95": 228112083,
+          "p99": 232465572
+        },
+        "retained_javaBytes": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "retained_nativeBytes": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "retained_pssKiB": {
+          "count": 1,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "sceneNs": {
+          "count": 100,
+          "max": 7198021,
+          "p50": 3794219,
+          "p95": 6744270,
+          "p99": 7152136
+        },
+        "searchNs": {
+          "count": 100,
+          "max": 321172135,
+          "p50": 171096823,
+          "p95": 315861041,
+          "p99": 320610833
+        },
+        "tempTenthsC": {
+          "count": 100,
+          "max": 310,
+          "p50": 310,
+          "p95": 310,
+          "p99": 310
+        },
+        "thermal": {
+          "count": 100,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        },
+        "threads": {
+          "count": 100,
+          "max": 37,
+          "p50": 37,
+          "p95": 37,
+          "p99": 37
+        },
+        "views": {
+          "count": 100,
+          "max": 240,
+          "p50": 213,
+          "p95": 240,
+          "p99": 240
+        }
+      }
+    }
+  }
+}

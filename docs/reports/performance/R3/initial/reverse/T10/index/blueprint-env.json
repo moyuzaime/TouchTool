@@ -1,0 +1,29 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R0.1",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "41183d31a4a981d827e09a1b22205c20d299ef5e",
+  "flags": [
+    "-e",
+    "suite",
+    "blueprint",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+    "-e",
+    "rounds",
+    "10",
+    "-e",
+    "seconds",
+    "28800",
+    "-e",
+    "only",
+    "T10"
+  ],
+  "started": "2026-12-17T10:56:39+0800",
+  "finished": "2026-12-17T10:59:45+0800",
+  "sha256": "284dd196112990fab7a14234e08fd6bfa19935cad0d8056590db8a89ba76de54"
+}
