@@ -21,7 +21,8 @@ final class MeasuredBoxes {
 
     // 不读取子 View 的布局结果。值控件是叶子，内部样式由对应的 Android 控件负责。
     boolean calculate(ViewGroup card) {
-        place(card, 0, 0);
+        // 卡片自身的 translation 由相机和拖动维护。引擎只累加卡片内部的位移。
+        place(card, -card.getTranslationX(), -card.getTranslationY());
         return supported;
     }
 

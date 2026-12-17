@@ -229,9 +229,14 @@ public class GeometryDeviceTest {
             action.setExpandType(Action.ExpandType.FULL);
             task.addAction(action);
             NormalActionCard card = new NormalActionCard(c, task, action);
+            card.setTranslationX(321.75f);
+            card.setTranslationY(-124.5f);
             measure(card);
             CardGeometry fixed = card.geometry();
             assertNotNull(fixed);
+            for (PinLayoutSpec pin : fixed.spec.pins()) {
+                assertEquals(0, endpoint(card, card.getPinView(pin.id()), fixed.pin(pin.id())), .01f);
+            }
             for (float scale : new float[]{.2f, .4f, .75f, 1f, 1.35f}) {
                 card.setScaleX(scale);
                 card.setScaleY(scale);

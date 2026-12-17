@@ -38,6 +38,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.BlueprintCardColors;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
+import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -578,7 +579,8 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         // 宽度对齐后标题与自动字号可能重新换行，必须按最终宽度重新取得自然高度。
         if (gridWidth != measureWidth) {
             widthSpec = MeasureSpec.makeMeasureSpec(gridWidth, MeasureSpec.EXACTLY);
-            if (!(this instanceof NormalActionCard)) {
+            if (!(this instanceof NormalActionCard) || !CardLayoutEngine.GEOMETRY_ENGINE
+                    || !CardLayoutEngine.supports(action.getType())) {
                 heightSpec = MeasureSpec.makeMeasureSpec(measureHeight, MeasureSpec.EXACTLY);
             }
             super.onMeasure(widthSpec, heightSpec);
