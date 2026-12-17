@@ -19,7 +19,7 @@ public final class EngineOptions {
         private Plan(RustHandle handle, DelayGraph graph) {
             this.handle = handle;
             this.graph = graph;
-            retained = Math.addExact(graph.retainedBytes(), RustCompiler.retainedBytes(handle));
+            retained = Math.addExact(graph == null ? 0 : graph.retainedBytes(), RustCompiler.retainedBytes(handle));
         }
 
         // 仅成功构造的计划转交给缓存。读取重量失败也要归还刚创建的句柄。

@@ -17,6 +17,7 @@ public final class EngineSession implements AutoCloseable {
     private RustHandle run;
     private DelayDispatch dispatch;
     private DelayContext context;
+    private ComputeContext compute;
     private boolean entered;
     private boolean closed;
 
@@ -55,15 +56,28 @@ public final class EngineSession implements AutoCloseable {
                 || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
         if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM))
             throw new Rejected("原生编译或执行能力不可用");
-        DelayGraph graph = DelayGraph.inspect(task, entry.getId());
-        if (graph.adapters() && !RustCore.capabilities().supports(RustCapabilities.ADAPTERS))
-            throw new Rejected("原生动作请求能力不可用");
-        context = DelayContext.prepare(runnable, task, graph, mode.isolated());
+        int start;
+        if (task.getVariables().isEmpty()) {
+            DelayGraph graph = DelayGraph.inspect(task, entry.getId());
+            if (graph.adapters() && !RustCore.capabilities().supports(RustCapabilities.ADAPTERS))
+                throw new Rejected("原生动作请求能力不可用");
+            context = DelayContext.prepare(runnable, task, graph, mode.isolated());
+            start = graph.start;
+        } else {
+            if (!RustCore.capabilities().supports(RustCapabilities.COMPUTE)) throw new Rejected("原生计算不可用");
+            ComputeContext.inspect(runnable, task);
+            Task copy = task.newExecutionShell();
+            task.getVariables().forEach(v -> copy.addVariable(v.copy()));
+            task.getActions().forEach(a -> copy.addAction(a.copy()));
+            start = copy.getActions().indexOf(copy.getAction(entry.getId()));
+            context = new DelayContext(runnable, copy, start);
+            compute = ComputeContext.inspect(runnable, copy);
+        }
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
         try {
             lease = mode.plans().acquire(task.getId(), snapshot.payload(), bytes ->
-                    EngineOptions.Plan.compile(bytes, DelayGraph.inspect(context.task, entry.getId())));
+                    EngineOptions.Plan.compile(bytes, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
         } catch (RustError error) {
             int a = error.actionIndex(), p = error.pinIndex();
             String action = a >= 0 && a < snapshot.actionCount() ? snapshot.actionId(a) : "-";
@@ -72,9 +86,11 @@ public final class EngineSession implements AutoCloseable {
         }
         if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
         EngineOptions.Plan plan = lease.plan();
-        if (plan.graph.start != graph.start) throw new Rejected("入口已改变");
-        dispatch = plan.graph.bind(context);
-        run = RustVm.start(plan.handle, graph.start);
+        if (compute == null) {
+            if (plan.graph.start != start) throw new Rejected("入口已改变");
+            dispatch = plan.graph.bind(context);
+        }
+        run = RustVm.start(plan.handle, start);
     }
 
     // 返回 false 只可能发生在业务启动之前。之后所有异常交给 TaskRunnable 的统一日志和收尾。
@@ -84,9 +100,13 @@ public final class EngineSession implements AutoCloseable {
         if (run == null) return false;
         try {
             context.begin(callback);
-            while (!dispatch.closed() && !context.interrupted()) {
+            while (!(compute != null ? compute.done : dispatch.closed()) && !context.interrupted()) {
                 int budget = context.budget();
                 RustVm.Event event = RustVm.advance(run, budget);
+                if (compute != null) {
+                    compute.commit(context, event, RustVm.trace(run));
+                    continue;
+                }
                 DelayDispatch.Kind kind = switch (event.status()) {
                     case RustVm.YIELD -> DelayDispatch.Kind.YIELD;
                     case RustVm.WAIT -> DelayDispatch.Kind.WAIT;
@@ -106,8 +126,8 @@ public final class EngineSession implements AutoCloseable {
             EngineDiagnostics.ERRORS.incrementAndGet();
             throw new IllegalStateException("原生任务异常 action=" + context.currentActionId(), failure);
         } finally {
-            EngineDiagnostics.STEPS.addAndGet(dispatch.steps());
-            EngineDiagnostics.OPS.addAndGet(dispatch.ops());
+            EngineDiagnostics.STEPS.addAndGet(compute == null ? dispatch.steps() : compute.steps);
+            EngineDiagnostics.OPS.addAndGet(compute == null ? dispatch.ops() : compute.ops);
         }
     }
 
@@ -119,6 +139,7 @@ public final class EngineSession implements AutoCloseable {
             run = null;
             dispatch = null;
             context = null;
+            compute = null;
             if (lease != null) lease.close();
             lease = null;
         }

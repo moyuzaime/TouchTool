@@ -22,9 +22,9 @@ final class DelayContext implements DelayDispatch.Host {
     private final TaskRunnable run;
     private final List<Action> actions;
     private final ManualStartAction entry;
-    private int current;
+    int current;
 
-    private DelayContext(TaskRunnable run, Task task, int start) {
+    DelayContext(TaskRunnable run, Task task, int start) {
         this.run = run;
         this.task = task;
         actions = task.getActions();

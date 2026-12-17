@@ -4,12 +4,16 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
+import top.bogey.touch_tool.bean.other.log.ActionLog;
+import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
@@ -109,6 +113,68 @@ public class EngineSequenceDeviceTest {
         assertEquals(before.javaRuns() + 1, EngineDiagnostics.snapshot().javaRuns());
         assertEquals(3, run.calls);
         assertTrue(EngineDiagnostics.lastFallback().contains(last.getDelay().getId()));
+    }
+
+    // 50 步固定延时，入口及每张动作均按原始 ID 落日志，最后一条为收尾消息。
+    @Test public void detailedLog() throws Exception {
+        Task task = Bench.chain(50, false);
+        TaskRunnable run = new TaskRunnable(task, (ManualStartAction) task.getActions().get(0));
+        run.setDebug(true);
+        long before = EngineDiagnostics.snapshot().nativeRuns();
+        try {
+            run.run();
+            assertEquals(before + 1, EngineDiagnostics.snapshot().nativeRuns());
+            assertEquals(50, run.getProgress());
+            var store = LogSaver.getInstance().getLogSave(task.getId());
+            assertEquals(52, store.getLogCount());
+            assertTrue(store.livePath().isEmpty());
+            int index = 0;
+            for (int i = 1; i <= 52; i++) {
+                var item = store.getLog(String.valueOf(i));
+                assertEquals(String.valueOf(i), item.getUid());
+                if (item.getLogObject() instanceof ActionLog log)
+                    assertEquals(task.getActions().get(index++).getId(), log.getActionId());
+            }
+            assertEquals(51, index);
+        } finally {
+            LogSaver.getInstance().clearLog(task.getId());
+        }
+    }
+
+    @Test public void pauseResumeAndStop() throws Exception {
+        Task task = Bench.chain(3, false);
+        ((DelayAction) task.getActions().get(2)).getDelay().setValue(new PinValueArea(30000, 30000));
+        CountDownLatch first = new CountDownLatch(1), waiting = new CountDownLatch(1);
+        TaskRunnable run = new TaskRunnable(task, (ManualStartAction) task.getActions().get(0)) {
+            @Override public void addExecuteProgress(Action action) {
+                first.countDown();
+                super.addExecuteProgress(action);
+            }
+            @Override public void sleep(long ms) {
+                if (ms > 0) waiting.countDown();
+                super.sleep(ms);
+            }
+        };
+        long before = EngineDiagnostics.snapshot().nativeRuns();
+        run.forcePause();
+        Thread worker = new Thread(run);
+        worker.start();
+        try {
+            assertTrue(first.await(5, TimeUnit.SECONDS));
+            assertFalse(waiting.await(150, TimeUnit.MILLISECONDS));
+            run.forceResume();
+            assertTrue(waiting.await(5, TimeUnit.SECONDS));
+            run.stop();
+            worker.join(3000);
+            assertFalse(worker.isAlive());
+            assertTrue(run.isFinished());
+            assertEquals(2, run.getProgress());
+            assertEquals(before + 1, EngineDiagnostics.snapshot().nativeRuns());
+        } finally {
+            run.stop();
+            worker.interrupt();
+            worker.join(3000);
+        }
     }
 
     @Test public void longChainAndLimit() throws Exception {

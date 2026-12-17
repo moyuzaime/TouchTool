@@ -1,0 +1,93 @@
+package top.bogey.touch_tool.runtime.engine;
+
+import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
+import top.bogey.touch_tool.bean.action.number.*;
+import top.bogey.touch_tool.bean.action.start.ManualStartAction;
+import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
+import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.bean.task.Variable;
+import top.bogey.touch_tool.bean.task.VariableChangeBus;
+import top.bogey.touch_tool.runtime.nativecore.RustVm;
+import top.bogey.touch_tool.service.TaskRunnable;
+
+/** 单层闭合数值循环。仅接受无调试、无监听器的独立任务，复杂分支和持久化由 Java 处理。 */
+final class ComputeContext {
+    private final TaskRunnable run;
+    private final Task task;
+    private final ForLoopAction loop;
+    long steps;
+    long ops;
+    boolean done;
+
+    private ComputeContext(TaskRunnable run, Task task, ForLoopAction loop) {
+        this.run = run;
+        this.task = task;
+        this.loop = loop;
+    }
+
+    // 变量动作业务依赖 varId，协议通过针脚 UID 引用变量，编译前必须核实二者一致。
+    static ComputeContext inspect(TaskRunnable run, Task task) {
+        if (task.getParent() != null || !task.getTasks().isEmpty() || run.isDebug() || run.hasListeners())
+            throw new EngineSession.Rejected("循环需要 Java 上下文");
+        ForLoopAction loop = null;
+        for (Action action : task.getActions()) {
+            Class<?> type = action.getClass();
+            if (type == ForLoopAction.class) loop = (ForLoopAction) action;
+            else if (type == SetVariableAction.class) verify(task, action, ((SetVariableAction) action).getVarId(), 2);
+            else if (type == GetVariableAction.class) verify(task, action, ((GetVariableAction) action).getVarId(), 0);
+            else if (type != ManualStartAction.class && type != NumberAddAction.class &&
+                    type != NumberMulAction.class && type != NumberSubAction.class &&
+                    type != NumberDivAction.class && type != NumberModAction.class)
+                throw new EngineSession.Rejected("不支持的循环动作 action=" + action.getId());
+        }
+        if (loop == null) throw new EngineSession.Rejected("无闭合循环");
+        return new ComputeContext(run, task, loop);
+    }
+
+    private static void verify(Task task, Action action, String id, int slot) {
+        if (task.getVariable(id) == null || action.getPinByUid(id) != action.getPins().get(slot))
+            throw new EngineSession.Rejected("变量引用不匹配 action=" + action.getId());
+    }
+
+    // 每批只取一次轨迹。每一次变量通知都保留，停止后未交付的步骤直接丢弃。
+    void commit(DelayContext host, RustVm.Event event, long[] trace) {
+        if (trace.length % 4 != 0 || event.steps() != steps + trace.length / 4 ||
+                (event.status() != RustVm.END && event.status() != RustVm.YIELD && event.status() != RustVm.STOPPED))
+            throw new IllegalStateException("计算轨迹无效");
+        ops = event.ops();
+        for (int i = 0; i < trace.length; i += 4) {
+            if (host.interrupted()) return;
+            Action action = task.getActions().get(Math.toIntExact(trace[i]));
+            host.current = (int) trace[i];
+            run.addExecuteProgress(action);
+            steps++;
+            if (action == loop) {
+                loop.resetReturnValue(run, loop.getInPin());
+                continue;
+            }
+            SetVariableAction set = (SetVariableAction) action;
+            Variable variable = task.getVariables().get(Math.toIntExact(trace[i + 1]));
+            if (!set.getVarId().equals(variable.getId())) throw new IllegalStateException("变量槽位无效");
+            PinInteger current = loop.getPins().get(6).getValue(PinInteger.class);
+            current.setValue(Math.toIntExact(trace[i + 3]));
+            PinObject value = variable.getValue() instanceof PinInteger
+                    ? new PinInteger(Math.toIntExact(trace[i + 2]))
+                    : new PinDouble(Double.longBitsToDouble(trace[i + 2]));
+            Pin input = set.getPins().get(2);
+            if (input.isLinked()) {
+                input.setValue(value);
+                Pin output = input.getLinkedPin(task);
+                if (output != null && output != loop.getPins().get(6)) output.setValue(value.copy());
+            }
+            variable.setSaveValue(value);
+            VariableChangeBus.notify(variable.getId(), value.toString());
+        }
+        done = event.status() != RustVm.YIELD;
+    }
+}
