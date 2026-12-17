@@ -26,8 +26,17 @@ public class LogInfo implements ILazyTreeNodeData {
     private final List<String> children = new ArrayList<>();
     private transient LogInfo parent;
 
+    private transient boolean fast;
+    private transient String entered;
+
     public LogInfo(Log log) {
-        uid = UUID.randomUUID().toString();
+        this(log, false);
+    }
+
+    // 根记录在 LogSave 内取得顺序编号，只有子节点需要随机标识。
+    public LogInfo(Log log, boolean fast) {
+        this.fast = fast;
+        if (!fast) uid = UUID.randomUUID().toString();
         time = System.currentTimeMillis();
         this.log = log;
     }
@@ -45,7 +54,23 @@ public class LogInfo implements ILazyTreeNodeData {
         }
     }
 
+    public boolean isFast() { return fast; }
+
+    public boolean hasChildren() { return !children.isEmpty(); }
+
+    // 只在动作运行期间记住小型起始快照，用于跳过完全相同的终态写入。
+    public void remember(String payload) {
+        entered = payload != null && payload.length() <= 2048 ? payload : null;
+    }
+
+    public boolean unchanged(String payload) {
+        boolean same = !hasChildren() && payload.equals(entered);
+        entered = null;
+        return same;
+    }
+
     public String getUid() {
+        if (uid == null) uid = UUID.randomUUID().toString();
         return uid;
     }
 
