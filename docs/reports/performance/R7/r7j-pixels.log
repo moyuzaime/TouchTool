@@ -1,0 +1,17 @@
+--------- beginning of main
+12-17 13:28:45.897 16774 16795 I R7Texture: night=false scale=0.2 bytes=139264 mean=1.499692 fraction=0.018551478
+12-17 13:28:46.460 16774 16795 I R7Texture: night=false scale=0.4 bytes=524288 mean=0.5159295 fraction=0.006575981
+12-17 13:28:46.870 16774 16795 I R7Texture: night=false scale=0.75 bytes=1769472 mean=0.1791289 fraction=0.0011886087
+12-17 13:28:47.282 16774 16795 I R7Texture: night=false scale=1.0 bytes=2998272 mean=0.004923524 fraction=2.1803593E-5
+12-17 13:28:47.647 16774 16795 I R7Texture: night=true scale=0.2 bytes=139264 mean=1.3314965 fraction=0.017627327
+12-17 13:28:48.004 16774 16795 I R7Texture: night=true scale=0.4 bytes=524288 mean=0.43293434 fraction=0.0055976654
+12-17 13:28:48.375 16774 16795 I R7Texture: night=true scale=0.75 bytes=1769472 mean=0.15308361 fraction=9.1505924E-4
+12-17 13:28:48.761 16774 16795 I R7Texture: night=true scale=1.0 bytes=2998272 mean=0.0015262516 fraction=0.0
+12-17 13:28:50.030 16774 16795 I R7Texture: overlap night=false scale=0.2 mean=0.20540115 fraction=0.0030805038
+12-17 13:28:50.577 16774 16795 I R7Texture: overlap night=false scale=0.4 mean=0.1290951 fraction=0.0017014181
+12-17 13:28:51.159 16774 16795 I R7Texture: overlap night=false scale=0.75 mean=0.06566639 fraction=8.472771E-4
+12-17 13:28:51.766 16774 16795 I R7Texture: overlap night=false scale=1.0 mean=0.051102173 fraction=7.2224403E-4
+12-17 13:28:52.326 16774 16795 I R7Texture: overlap night=true scale=0.2 mean=0.20481928 fraction=0.0030805038
+12-17 13:28:52.870 16774 16795 I R7Texture: overlap night=true scale=0.4 mean=0.1230891 fraction=0.0016163472
+12-17 13:28:53.412 16774 16795 I R7Texture: overlap night=true scale=0.75 mean=0.0640711 fraction=8.956929E-4
+12-17 13:28:53.969 16774 16795 I R7Texture: overlap night=true scale=1.0 mean=0.049949307 fraction=6.949895E-4

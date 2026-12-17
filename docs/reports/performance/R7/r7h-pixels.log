@@ -1,0 +1,9 @@
+--------- beginning of main
+12-17 13:13:13.339 22760 22781 I R7Texture: night=false scale=0.2 bytes=139264 mean=1.499692 fraction=0.018551478
+12-17 13:13:13.825 22760 22781 I R7Texture: night=false scale=0.4 bytes=524288 mean=0.5159295 fraction=0.006575981
+12-17 13:13:14.189 22760 22781 I R7Texture: night=false scale=0.75 bytes=1769472 mean=0.1791289 fraction=0.0011886087
+12-17 13:13:14.570 22760 22781 I R7Texture: night=false scale=1.0 bytes=2998272 mean=0.004923524 fraction=2.1803593E-5
+12-17 13:13:14.919 22760 22781 I R7Texture: night=true scale=0.2 bytes=139264 mean=1.3314965 fraction=0.017627327
+12-17 13:13:15.277 22760 22781 I R7Texture: night=true scale=0.4 bytes=524288 mean=0.43293434 fraction=0.0055976654
+12-17 13:13:15.676 22760 22781 I R7Texture: night=true scale=0.75 bytes=1769472 mean=0.15308361 fraction=9.1505924E-4
+12-17 13:13:16.099 22760 22781 I R7Texture: night=true scale=1.0 bytes=2998272 mean=0.0015262516 fraction=0.0

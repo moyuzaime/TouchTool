@@ -1,0 +1,275 @@
+{
+  "r7g": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "60ccc6bf97ade4f4fb8cb6023896389f2584f4be",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800"
+      ],
+      "started": "2026-12-17T13:00:59+0800",
+      "finished": "2026-12-17T13:04:19+0800",
+      "sha256": "297281f986237d7a15f1b40a1873d3ea0c9f9d30277ec558192f20ba6aa527c5"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1300",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "a5b99aa0557840c6544c212b06eafbce53018e5a51df4142cfb36ef903c70e8e",
+      "test.apk": "68118d9d4ccf301d5e70a5bbb91b4c54cc44fdbfe8a37feb5af34de287c674c2"
+    }
+  },
+  "r7h": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "d97c06d21a1b77d8b4a363ca6fff359bbdf74124",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800",
+        "-e",
+        "only",
+        "T10"
+      ],
+      "started": "2026-12-17T13:13:22+0800",
+      "finished": "2026-12-17T13:14:24+0800",
+      "sha256": "a5bf6f9062607ac3fb23a3d6370ad6b77a12bcb540c8998ce4d7848602fbc62b"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1312",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "820ae4db77921e5020492d7c4b2fee402905aac21c8723016070d08e5630ec2f",
+      "test.apk": "e8bd64673df5454830a8d99de01f83da8c443130d80ddeb8d491a11bc675ad77"
+    }
+  },
+  "r7i": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "6863bd900eb8e5aaa1d31075c8fe56cae092467c",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800",
+        "-e",
+        "only",
+        "T10"
+      ],
+      "started": "2026-12-17T13:24:07+0800",
+      "finished": "2026-12-17T13:25:07+0800",
+      "sha256": "d7f5eea78c6172a3f099b714cc0c919a96eb8110a14a60d1e7aba5bbaed3f39d"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1321",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "b039cf7bcfcd051851e9c144f6eb9737027b92d168f256bf673421404fda64fd",
+      "test.apk": "5227cffca5c13c1f89949f5788d22977094ae1dc81fbc63bd7f8028e4293012d"
+    }
+  },
+  "r7j": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "9f50cc5d1a8fee408398b85305cadf72c688715d",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800",
+        "-e",
+        "only",
+        "T10"
+      ],
+      "started": "2026-12-17T13:28:57+0800",
+      "finished": "2026-12-17T13:29:57+0800",
+      "sha256": "f95082afaea68b8b53449a4958ecc7dc37d281ee33ff2df3cd41796edc5d733f"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1328",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "329c39e1377f135e1913d872d0065a67408d5e78e0336ec8a608d90e02482226",
+      "test.apk": "b0b9b8bdd76d1fa0656d0d4bb6510c18c058701d4eb149ebf7d4c1dcf24a4763"
+    }
+  },
+  "r7k": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "647e58451bd87d0d60675ca5a5ca7a11a07622b2",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800",
+        "-e",
+        "only",
+        "T10"
+      ],
+      "started": "2026-12-17T13:32:53+0800",
+      "finished": "2026-12-17T13:33:54+0800",
+      "sha256": "419efb208658c68807e71270e6b878cecd049da1bcd3c15bfead4ee0fb1d6c40"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1331",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "f8355cf03b24318b7e5d61cc2c7379e5181c5b8837921fef002a98d99b027aa1",
+      "test.apk": "eba6d7fad92c469e3cf5a9472ec7cd93e441c416da3843d977127eab51381ad6"
+    }
+  },
+  "r7l": {
+    "host": {
+      "serial": "dae279cb",
+      "fixture": "R0.1",
+      "model": "23113RKC6C",
+      "system": "17",
+      "size": "Physical size: 1440x3200",
+      "density": "Physical density: 560",
+      "revision": "647e58451bd87d0d60675ca5a5ca7a11a07622b2",
+      "flags": [
+        "-e",
+        "suite",
+        "blueprint",
+        "-e",
+        "class",
+        "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+        "-e",
+        "rounds",
+        "10",
+        "-e",
+        "seconds",
+        "28800",
+        "-e",
+        "only",
+        "T10"
+      ],
+      "started": "2026-12-17T13:34:26+0800",
+      "finished": "2026-12-17T13:35:27+0800",
+      "sha256": "883d18597bc6c86c49d98de12f649da4bf8e81f5aa552a8576fdf900a002d8e2"
+    },
+    "device": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261217_1333",
+      "apkBytes": 34919929,
+      "heapLimit": 536870912,
+      "density": 560
+    },
+    "apkSha256": {
+      "app.apk": "f62ada24631b4381cb54a877d3e063af227aa34a2d1b6a49db5aa36c6f08745f",
+      "test.apk": "938741ebba3c6eae4c9a6d285aed913e44b4acc9bc29fbb356988b0945676081"
+    }
+  }
+}
