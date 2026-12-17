@@ -176,6 +176,7 @@ public class EngineComputeDeviceTest {
             assertEquals(6, saved(edited.getTask()), 0);
             assertEquals(before.compiles() + 2, EngineDiagnostics.snapshot().compiles());
             EngineOptions.trim();
+            EngineOptions.configure(false);
             paused.forceResume();
             assertTrue(second.await(5, TimeUnit.SECONDS));
             paused.stop();

@@ -36,7 +36,7 @@ public final class EngineSession implements AutoCloseable {
         if (mode != null || branch) {
             long begin = System.nanoTime();
             try {
-                session.frames = TaskFrames.prepare(task, runnable, entry);
+                if (branch || mode.complex()) session.frames = TaskFrames.prepare(task, runnable, entry);
                 if (session.frames == null) {
                     if (branch) throw new IllegalStateException("分支请求已失效");
                     session.prepare(task, runnable, entry, mode);
@@ -76,11 +76,13 @@ public final class EngineSession implements AutoCloseable {
         int start;
         if (task.getVariables().isEmpty()) {
             DelayGraph graph = DelayGraph.inspect(task, entry.getId());
+            if (graph.adapters() && !mode.complex()) throw new Rejected("复杂任务开关已关闭");
             if (graph.adapters() && !RustCore.capabilities().supports(RustCapabilities.ADAPTERS))
                 throw new Rejected("原生动作请求能力不可用");
             context = DelayContext.prepare(runnable, task, graph, mode.isolated());
             start = graph.start;
         } else {
+            if (!mode.compute()) throw new Rejected("计算开关已关闭");
             if (!RustCore.capabilities().supports(RustCapabilities.COMPUTE)) throw new Rejected("原生计算不可用");
             ComputeContext.inspect(runnable, task);
             Task copy = task.newExecutionShell();
