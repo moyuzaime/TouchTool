@@ -1,0 +1,47 @@
+{
+  "revision": "bde4b03f",
+  "task": ":app:testReleaseUnitTest",
+  "classes": [
+    {
+      "name": "top.bogey.touch_tool.runtime.engine.AdapterRequestTest",
+      "tests": 2,
+      "result": "passed",
+      "methods": [
+        "cancellationRaces",
+        "rejectStaleAndDuplicateResults"
+      ]
+    },
+    {
+      "name": "top.bogey.touch_tool.runtime.engine.DelayDispatchTest",
+      "tests": 6,
+      "result": "passed",
+      "methods": [
+        "waitAndIsolation",
+        "neverRetryAfterHostFailure",
+        "stepLimit",
+        "discardOnStop",
+        "completeTailAndLongChain",
+        "rejectMalformedBatchBeforeAnyEffects"
+      ]
+    },
+    {
+      "name": "top.bogey.touch_tool.runtime.engine.EngineOptionsTest",
+      "tests": 2,
+      "result": "passed",
+      "methods": [
+        "independentAndFrozenModes",
+        "requiresAllCoreFeatures"
+      ]
+    },
+    {
+      "name": "top.bogey.touch_tool.runtime.engine.PlanCacheTest",
+      "tests": 3,
+      "result": "passed",
+      "methods": [
+        "trimDuringCompile",
+        "budgetAndFailedCompile",
+        "versionsAndEviction"
+      ]
+    }
+  ]
+}
