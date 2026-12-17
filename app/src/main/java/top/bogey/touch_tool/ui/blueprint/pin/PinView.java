@@ -433,7 +433,7 @@ public abstract class PinView extends FrameLayout implements PinListener, top.bo
 
     // 复用输出对象的版本：绘制的每条连线每帧都要取两端槽位坐标，避免频繁分配
     public PointF getSlotPosInLayout(float scale, PointF out) {
-        // 缓存针脚没有所属卡片，坐标恒为原点
+        // 蓝图渲染器单独测量针脚时没有所属卡片，坐标取原点
         if (card == null) {
             out.set(0, 0);
             return out;

@@ -206,32 +206,6 @@
 
     </top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar>
 
-    <FrameLayout
-        android:id="@+id/cachedPinBar"
-        android:layout_width="wrap_content"
-        android:layout_height="50dp"
-        android:layout_gravity="bottom|center"
-        android:layout_marginBottom="30dp"
-        android:clipChildren="false"
-        android:visibility="gone">
-
-        <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
-            style="@style/Theme.TouchTool.FloatingControlBar"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Large" />
-
-        <LinearLayout
-            android:id="@+id/cachedPinBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:elevation="5dp"
-            android:gravity="bottom"
-            android:orientation="horizontal" />
-
-    </FrameLayout>
-
     <top.bogey.touch_tool.ui.blueprint.widget.BlueprintControlBar
         android:id="@+id/baseToolBar"
         style="@style/Theme.TouchTool.FloatingControlBar"
