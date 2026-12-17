@@ -1,0 +1,50 @@
+{
+  "env": {
+    "serial": "dae279cb",
+    "fixture": "R0.1",
+    "model": "23113RKC6C",
+    "system": "17",
+    "size": "Physical size: 1440x3200",
+    "density": 560,
+    "revision": "1fff764c68f563ceac586cd7e1b26bffdd6f9d8e",
+    "flags": [
+      "-e",
+      "suite",
+      "geometry",
+      "-e",
+      "class",
+      "top.bogey.touch_tool.ui.blueprint.GeometryDeviceTest#registryAndConfigurations",
+      "-e",
+      "rounds",
+      "1",
+      "-e",
+      "seconds",
+      "0"
+    ],
+    "started": "2026-12-17T13:06:27+0800",
+    "finished": "2026-12-17T13:06:35+0800",
+    "sha256": "6a6021b254055397011b29fee88896d5e0f823e9bb37b9636359e964d07128c0",
+    "kind": "env",
+    "api": 37,
+    "abi": "arm64-v8a",
+    "refreshHz": 120.00000762939453,
+    "version": "261217_1300",
+    "apkBytes": 34919929,
+    "heapLimit": 536870912
+  },
+  "registered": 243,
+  "cases": 240,
+  "pins": 1446,
+  "routes": {
+    "geometry": 216,
+    "internal": 1,
+    "view": 26
+  },
+  "maxDp": {
+    "sizeDp": 0,
+    "endpointDp": 0,
+    "labelDp": 0,
+    "buttonDp": 0,
+    "hitDp": 0
+  }
+}

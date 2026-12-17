@@ -1,0 +1,8 @@
+{
+  "source": "653ac81a",
+  "host": "21f5fe21812a1b704a5889406e6fc925c4743b82",
+  "sha256": {
+    "app.apk": "e44eb9994e50dfa5eaadb171d6b5da5dfe099775de0cc12d12e999f806802f21",
+    "test.apk": "09c342cc96b12ffea506852ab0484c78de7a30c26c25ca1b4befca038495536c"
+  }
+}
