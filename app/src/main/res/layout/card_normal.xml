@@ -47,7 +47,8 @@
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/des"
             android:layout_width="match_parent"
-            android:layout_height="?attr/smallIconButtonSize"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/smallIconButtonSize"
             android:background="?attr/colorPrimary"
             android:gravity="center"
             android:paddingHorizontal="?attr/defaultPadding"

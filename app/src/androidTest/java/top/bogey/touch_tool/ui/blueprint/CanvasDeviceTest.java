@@ -116,7 +116,7 @@ public class CanvasDeviceTest {
         Task task = new Task();
         Action action = ActionInfo.getActionInfo(type).newInstance();
         action.setPos(35, -2);
-        action.setDescription("备注 1\n测试速度 0.2");
+        action.setDescription(type == ActionType.DELAY ? "应用启动后\n等待页面稳定" : "检查输入\n匹配后继续");
         action.setExpandType(expand);
         task.addAction(action);
         String name = type + " night=" + night + " " + expand;
@@ -130,6 +130,13 @@ public class CanvasDeviceTest {
         NormalActionCard original = new NormalActionCard(c, task, action);
         original.updateCardPos(0, 0);
         measure(original);
+        // 两条路径都必须保留整段多行备注，不能以相同的裁切结果通过截图对照。
+        android.widget.TextView description = original.findViewById(R.id.des);
+        assertTrue(name + " 备注行数", description.getLineCount() >= 2);
+        int required = description.getLayout().getHeight() + description.getCompoundPaddingTop()
+                + description.getCompoundPaddingBottom();
+        assertTrue(name + " 原生备注高度不足", description.getHeight() >= required);
+        assertTrue(name + " 自绘备注高度不足", stamp.geometry().spec.description().box().height() >= required);
         assertEquals(name + " width", original.getWidth(), layer.getWidth());
         assertEquals(name + " height", original.getHeight(), layer.getHeight());
         assertTrue(name, views(layer) * 5 <= views(original));
