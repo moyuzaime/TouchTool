@@ -41,7 +41,7 @@ public class CanvasDeviceTest {
             ActionType.STRING_REPLACE, ActionType.GET_CURRENT_TIME, ActionType.BATTERY_START, ActionType.SCREEN_START
     };
 
-    private static Context context(boolean dark) {
+    static Context context(boolean dark) {
         Context base = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Configuration cfg = new Configuration(base.getResources().getConfiguration());
         cfg.uiMode = (cfg.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)

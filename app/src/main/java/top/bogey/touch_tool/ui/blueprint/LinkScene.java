@@ -370,6 +370,15 @@ final class LinkScene {
         linkPaint.setStrokeWidth(gridSize / 4f);
     }
 
+    // 仅在导出前的主线程计算，包含离屏端点、跨屏连线和转弯处。
+    void includeBounds(RectF area, float gridSize) {
+        for (Item item : items) {
+            if (item.hidden()) continue;
+            item.ensure(gridSize);
+            area.union(item.bounds);
+        }
+    }
+
     private static boolean isSelected(Item item, Set<ActionCard> selected) {
         if (selected == null || selected.isEmpty()) return false;
         ActionCard startCard = item.start.getCard();

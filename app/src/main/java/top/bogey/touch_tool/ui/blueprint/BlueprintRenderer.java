@@ -15,6 +15,10 @@ import android.os.Build;
 import android.text.TextPaint;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityManager;
+import androidx.core.view.ViewCompat;
+import top.bogey.touch_tool.utils.thread.BranchMonitor;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import com.google.android.material.card.MaterialCardView;
@@ -58,6 +62,12 @@ import top.bogey.touch_tool.utils.DisplayUtil;
 /** 共享普通卡片的矢量绘制命令。只保留文字、图标、几何和 Canvas 指令，编辑器不挂在浏览树里。 */
 final class BlueprintRenderer {
     static volatile boolean CANVAS_RENDERER = true;
+    // 特殊开始卡和时间读取卡可逐项回退，动态针脚等专用编辑器始终由原生卡片承载。
+    static final java.util.Set<top.bogey.touch_tool.bean.action.ActionType> CANVAS_SPECIAL_CARD =
+            java.util.Collections.synchronizedSet(java.util.EnumSet.of(
+                    top.bogey.touch_tool.bean.action.ActionType.BATTERY_START,
+                    top.bogey.touch_tool.bean.action.ActionType.SCREEN_START,
+                    top.bogey.touch_tool.bean.action.ActionType.GET_CURRENT_TIME));
     private static final int MAX_STAMPS = 64;
     private Configuration configuration;
     private Resources.Theme theme;
@@ -136,6 +146,11 @@ final class BlueprintRenderer {
     static boolean handles(Action action) {
         if (!CANVAS_RENDERER || !CardLayoutEngine.GEOMETRY_ENGINE || Build.VERSION.SDK_INT < 28
                 || action == null || action.getPos() == null || !CardLayoutEngine.supports(action.getType())) return false;
+        switch (action.getType()) {
+            case BATTERY_START, SCREEN_START, GET_CURRENT_TIME -> {
+                if (!CANVAS_SPECIAL_CARD.contains(action.getType())) return false;
+            }
+        }
         return switch (action.getType()) {
             case DELAY, NUMBER_SUB, NUMBER_DIV, NUMBER_MOD, NUMBER_ABS, NUMBER_GREATER, NUMBER_TO_INT,
                     BOOLEAN_NOT, STRING_EQUAL, STRING_SUBSTRING, STRING_REPLACE, GET_CURRENT_TIME,
@@ -296,6 +311,9 @@ final class BlueprintRenderer {
         private int lastX, lastY;
         private boolean refreshPending;
         boolean painted;
+        private BlueprintAccessibility accessibility;
+        private Paint badge;
+        private int badgeColor, badgeTextColor;
 
         private record Slot(Layer layer, Pin pin, int index, int color) implements LinkEndpoint {
             @Override public Pin getPin() { return pin; }
@@ -340,8 +358,22 @@ final class BlueprintRenderer {
             setContentDescription(action.getTitle());
         }
 
+        // 未启用辅助功能时保持普通节点成本，悬停进入后补充虚拟子节点。
+        void enableAccessibility() {
+            if (accessibility != null) return;
+            setContentDescription(null);
+            accessibility = new BlueprintAccessibility(this);
+            ViewCompat.setAccessibilityDelegate(this, accessibility);
+        }
+
+        @Override protected boolean dispatchHoverEvent(MotionEvent event) {
+            enableAccessibility();
+            return accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
+        }
+
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            if (getContext().getSystemService(AccessibilityManager.class).isEnabled()) enableAccessibility();
             action.addListener(this);
             for (Pin pin : action.getPins()) pin.addListener(this);
         }
@@ -379,6 +411,8 @@ final class BlueprintRenderer {
         void replace(Stamp stamp) {
             this.stamp = stamp;
             position = null;
+            badge = null;
+            if (accessibility != null) accessibility.invalidateRoot();
             invalidate();
         }
 
@@ -398,6 +432,23 @@ final class BlueprintRenderer {
             }
         }
 
+        private void drawBadge(Canvas canvas, int count) {
+            if (badge == null) {
+                badge = new Paint(Paint.ANTI_ALIAS_FLAG);
+                badge.setTextAlign(Paint.Align.CENTER);
+                badge.setFakeBoldText(true);
+                badgeColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorTertiary);
+                badgeTextColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnTertiary);
+            }
+            float r = DisplayUtil.dp2px(getContext(), 8), center = r + DisplayUtil.dp2px(getContext(), 4);
+            badge.setColor(badgeColor);
+            canvas.drawCircle(getWidth() - center, center, r, badge);
+            badge.setColor(badgeTextColor);
+            badge.setTextSize(DisplayUtil.dp2px(getContext(), count > 9 ? 7 : 9));
+            canvas.drawText(count > 99 ? "99+" : String.valueOf(count), getWidth() - center,
+                    center - (badge.ascent() + badge.descent()) / 2, badge);
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             int w = getWidth();
             canvas.drawPicture(stamp.commands());
@@ -412,6 +463,8 @@ final class BlueprintRenderer {
                 canvas.drawText(position, 0f, 0f, text);
                 canvas.restoreToCount(save);
             }
+            int count = BranchMonitor.getRunning(action.getId());
+            if (count != 0) drawBadge(canvas, count);
             painted = true;
         }
     }

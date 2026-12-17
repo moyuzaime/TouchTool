@@ -91,7 +91,7 @@ final class OffscreenLinks {
 
     // 两端已挂载时由 LinkScene 绘制；视口内的预览卡由平移预览负责。
     void draw(Canvas canvas, Paint ink, RectF viewport, Task task, BlueprintOverview overview,
-              Map<String, ActionCard> mounted, Pin moving) {
+              Pin moving) {
         for (Action source : index.query(viewport)) {
             if (source.getPos() == null) continue;
             for (Pin pin : source.getPins()) {
@@ -99,7 +99,7 @@ final class OffscreenLinks {
                 for (Map.Entry<String, String> link : pin.getLinks().entrySet()) {
                     Action target = actions.get(link.getValue());
                     if (target == null || target.getPos() == null ||
-                            (mounted.containsKey(source.getId()) && mounted.containsKey(target.getId()))) continue;
+                            (attached.contains(source.getId()) && attached.contains(target.getId()))) continue;
                     var from = overview.preview(task, source);
                     if (RectF.intersects(viewport, from.area)) continue;
                     var to = overview.preview(task, target);
