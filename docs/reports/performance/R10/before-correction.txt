@@ -1,0 +1,40 @@
+top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest:...
+top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest:...
+top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest:.
+Error in registeredPins(top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest):
+java.lang.AssertionError: expected:<NORMAL> but was:<SINGLE_APP_WITH_ACTIVITY>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest.registeredPins(TaskSnapshotDeviceTest.java:40)
+...
+top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest:.
+Error in validMinimumTarget(top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest):
+java.lang.AssertionError: expected:<1> but was:<2>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:647)
+	at org.junit.Assert.assertEquals(Assert.java:633)
+	at top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest.validMinimumTarget(TaskSnapshotOrderDeviceTest.java:61)
+
+
+Time: 0.901
+There were 2 failures:
+1) registeredPins(top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest)
+java.lang.AssertionError: expected:<NORMAL> but was:<SINGLE_APP_WITH_ACTIVITY>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest.registeredPins(TaskSnapshotDeviceTest.java:40)
+2) validMinimumTarget(top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest)
+java.lang.AssertionError: expected:<1> but was:<2>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:647)
+	at org.junit.Assert.assertEquals(Assert.java:633)
+	at top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest.validMinimumTarget(TaskSnapshotOrderDeviceTest.java:61)
+
+FAILURES!!!
+Tests run: 13,  Failures: 2

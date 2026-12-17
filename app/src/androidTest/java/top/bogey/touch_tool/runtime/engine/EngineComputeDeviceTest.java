@@ -12,6 +12,7 @@ import top.bogey.touch_tool.bean.action.number.*;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
+import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.task.Task;
@@ -74,6 +75,23 @@ public class EngineComputeDeviceTest {
             Result expected = run(task, false);
             assertEquals(expected, run(task, true));
         }
+    }
+
+    // 额外动态输入紧跟结果针脚，顺序改变会影响大数抵消时的浮点舍入。
+    @Test public void dynamicInputOrder() {
+        NumberAddAction add = new NumberAddAction();
+        Task task = program(1, 1, 1, add);
+        add.addPin(3, new Pin(new PinDouble(1e20), 0, false, true));
+        add.addPin(4, new Pin(new PinDouble(-1e20), 0, false, true));
+        add.addPin(5, new Pin(new PinDouble(2.5), 0, false, true));
+        Result first = run(task, false);
+        assertEquals(first, run(task, true));
+        var order = new java.util.ArrayList<>(add.getPins());
+        java.util.Collections.swap(order, 4, 5);
+        add.reorderPins(order);
+        Result second = run(task, false);
+        assertNotEquals(first.raw(), second.raw());
+        assertEquals(second, run(task, true));
     }
 
     @Test public void arithmeticBoundaries() {
