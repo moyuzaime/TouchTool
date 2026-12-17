@@ -6,7 +6,8 @@ use std::sync::{Arc, LazyLock};
 use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
-const FEATURES: i64 = 0b111;
+use touch_compiler::{Reason, TaskPlan};
+const FEATURES: i64 = 0b1111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -161,6 +162,22 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_copyLongs, env,
     let data = call.longs(input)?;
     call.write_longs(output, &data)?;
     Ok(data.len() as i64)
+});
+
+// 只公布完整的计划。失败在提交句柄前回传动作和针脚下标。
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_compile, env, input:jbyteArray, out:jlongArray => {
+    let call = Call{env};
+    if call.length(out,8)? != 3 { return Err(Error::Bounds); }
+    let bytes = call.bytes(input)?;
+    let plan = TaskPlan::decode(payload(&bytes)?).map_err(|e| {
+        let kind = if e.reason == Reason::Wire { Error::Protocol } else { Error::Unsupported };
+        call.write_longs(out, &[e.action as i64,e.pin as i64,e.reason as i64]).err().unwrap_or(kind)
+    })?;
+    HANDLES.insert(plan)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_retainedBytes, _env, key:jlong => {
+    let plan: Arc<TaskPlan> = HANDLES.acquire(key)?;
+    Ok(plan.retained_bytes() as i64)
 });
 
 // R9 专用原型仅编入隔离测试构建，保留负值数据的完整位模式。
