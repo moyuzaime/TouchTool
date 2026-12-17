@@ -1,0 +1,26 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R15-triggers",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "8eef07e9285132df7c9c62d2bcca6922f86ba048",
+  "flags": [
+    "-e",
+    "suite",
+    "triggers",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.service.TriggerDeviceTest",
+    "-e",
+    "rounds",
+    "1",
+    "-e",
+    "seconds",
+    "0"
+  ],
+  "started": "2026-12-17T13:07:52+0800",
+  "finished": "2026-12-17T13:07:54+0800",
+  "sha256": "e215315b0665c0c481bfd16cfe994cce2c5d7d62c4baab32edadd6961bfdede6"
+}
