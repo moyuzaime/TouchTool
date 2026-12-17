@@ -36,6 +36,7 @@
 | engineperf | class engine.EnginePerfDeviceTest#distinctLongChain | 50,000 张独立延时卡，核对首末 JVM 栈深 |
 | enginemix | class engine.EngineComputePerfDeviceTest#compare | 写变量与闭合累加各 10 轮，交错两侧，含创建和执行，另报主线程排空时间 |
 | enginematched | class engine.EngineComputePerfDeviceTest#matched | 普通 Java、同格式器 Java、Rust 三路轮换。单写、写读回写、混合累加、34 输入累加各 12 轮 |
+| engineequivalent | class top.bogey.touch_tool.perf.EngineEquivalentDeviceTest#compare | 此类用完整包名。对齐 T02 独立加一和 T03 单写单读求和，1 万与 10 万次 |
 
 ## 汇总与解释
 
@@ -45,6 +46,7 @@
 python -B tools/bench/engine_report.py chain.log allocation.log memory.log depth.log --full --out result/chain --env device.json --baseline docs/reports/performance/R0 --baseline docs/reports/performance/R2 --baseline docs/reports/performance/R3/runtime
 python -B tools/bench/engine_report.py mix.log --mix --out result/mix
 python -B tools/bench/engine_report.py matched.log --matched --out result/matched
+python -B tools/bench/engine_report.py equivalent.log --equivalent --out result/equivalent
 python -B tools/bench/engine_matrix.py --check
 ```
 
@@ -52,4 +54,6 @@ python -B tools/bench/engine_matrix.py --check
 - `startupAlloc` 只含构造至压栈。R0 只有整轮 `delta_alloc`，不能据此推算 R0 的独立启动分配。候选本轮整体分配用 `alloc`，按同口径分别列出。
 - `nativeTimeRatio` 是每轮 `jniNs / ns`，包括实际 Rust 执行时间。它是传输费用的保守上界。Rust 内存按请求字节计量，峰值为进程累计峰值。与总 Native 堆有重叠，不相加。
 - `mixed` 含两次赋值、两次取值及一次算术更新，`writes` 是单次变量写入。两组均包含通知开销，工作量与 R0 独立针脚测试不同。对照只解释当前任务，不替代 T02、T03 的原指标。三路轮换中的 reuse 由 Java 实例提供与 Rust 路径相同的通知格式器，仍按每次赋值向主线程发通知。
+- `--equivalent` 的 direct 在候选包里沿用 R0 工作量。T02 的 direct 调用 `Bench.sum`，FOR 图每步执行 GET + 1 和 SET，包括通知。T03 每步执行一次 SET 和独立 GET，逐次检查 0 至 n−1 并求和，避免多出第二次写回。T03 的 GET 在 Java、Rust 两端都通过 Java 卡片读取已交付值。
+- T02 额外提供 vm 范围，从任务快照至取回全部轨迹、释放句柄，未触发 Java 通知、停止和进度，只作耗时分解。完整图各轮从空缓存开始，`ns` 包含创建、编译、运行及检查结果，`drainedNs` 额外包含主线程队列屏障。每轮通知均保留原触发时序。
 - 温度中位数差超过 3 ℃、热等级、设备或输入不一致时，不报跨组收益。保留不完整的原始输出与复测记录，勿将回退或失败混入性能分位。

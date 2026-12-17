@@ -58,3 +58,11 @@
 | neverReplayAfterSideEffects、alternateAndNoReplay | 原生路径开始后抛错只交付一次，未回退重跑。未支持的整任务仍在业务之前回退。 |
 
 按 `python -B tools/bench/engine_report.py` 重算时指定 `--full --env docs/reports/performance/R12/device.json` 和五个 `--baseline` 目录，分别为 R0、R2、R3/runtime、R12/ref-A、R12/ref-B。需将各归档的候选样本解压为 JSONL 或直接使用完整的原始运行日志。
+
+## 千步日志和关闭验证
+
+[候选包](../R13/a857e086/device.json) `a857e086` 的[真机组](../R13/a857e086/group.log.gz)中实际执行 43 项并通过，8 项由独立压测开关跳过。
+
+- `longLogAndDisabled` 同一任务先关闭、再开启、再关闭详细日志。三次均使用 RUST_VM，动作进度 1000，收到 2002 次进出日志回调，完成时活动日志路径为空。
+- 开启时共 1002 条根日志，逐条按编号读取 1001 个动作，任务与动作 ID 均与原图相同，1000 个延时针脚可按原 ID 取回并解码为 0 ms 区间。关闭时两轮 `addLog` 收到的 ActionLog 数与存储条数均为零。
+- 该版本的 `TaskRunnable.addDebugLog` 在构造 ActionLog 前检查 debug。回调和存储计数与代码路径相符，未在生产构造器增加计数开销。详细日志的 T11 性能和界面查看另验。

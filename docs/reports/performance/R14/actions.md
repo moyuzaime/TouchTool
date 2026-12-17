@@ -34,9 +34,9 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 应用安装卸载 | `APPLICATION_INSTALLED_START` | `ApplicationInstalledStartAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | Logcat 日志 | `LOGCAT_START` | `LogcatStartAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | cron 定时 | `CRON_TRIGGER` | `CronTriggerAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 自定义开始 | `CUSTOM_START` | `CustomStartAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
-| 自定义结束 | `CUSTOM_END` | `CustomEndAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
-| 执行任务 | `EXECUTE_TASK` | `ExecuteTaskAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
+| 自定义开始 | `CUSTOM_START` | `CustomStartAction` | B | 子任务或分支帧通过预检 | Frames | 嵌套、传参、返回出口和作用域 |
+| 自定义结束 | `CUSTOM_END` | `CustomEndAction` | B | 子任务或分支帧通过预检 | Frames | 嵌套、传参、返回出口和作用域 |
+| 执行任务 | `EXECUTE_TASK` | `ExecuteTaskAction` | B | 子任务或分支帧通过预检 | Frames | 嵌套、传参、返回出口和作用域 |
 | 停止任务 | `STOP_TASK` | `StopTaskAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 开关任务 | `SWITCH_TASK` | `SwitchTaskAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 目标任务不存在，无存档改动 |
 | 任务是否运行中 | `IS_TASK_RUNNING` | `IsTaskRunningAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -55,7 +55,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 条件循环执行 | `WHILE_LOGIC` | `WhileLoopAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 顺序执行 | `SEQUENCE_LOGIC` | `SequenceExecuteAction` | B | 控制帧，Java 按需取值 | Frames | 顺序与分支、嵌套与短路 |
 | 随机执行 | `RANDOM_LOGIC` | `RandomExecuteAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 并行执行 | `PARALLEL_LOGIC` | `ParallelExecuteAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
+| 并行执行 | `PARALLEL_LOGIC` | `ParallelExecuteAction` | B | 子任务或分支帧通过预检 | Frames | 完成数、超时、拒绝、早停、父级停止 |
 | 延时 | `DELAY` | `DelayAction` | B | 固定范围或帧内 Java 延时 | Sequence | 等待、暂停、超限、错误 |
 | 等待屏幕变化 | `WAIT_SCREEN_CHANGE` | `WaitScreenChangeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 输出日志 | `LOG` | `LoggerAction` | B | 仅执行连线，固定针脚 | Adapter / Business | 关闭悬浮提示，逐次核对记录 |
@@ -107,7 +107,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 连接 WiFi | `CONNECT_WIFI` | `ConnectWifiAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 连接蓝牙设备 | `CONNECT_BLUETOOTH` | `ConnectBluetoothAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取日期 | `GET_CURRENT_DATE` | `GetDateAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 获取时间 | `GET_CURRENT_TIME` | `GetTimeAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 获取时间 | `GET_CURRENT_TIME` | `GetTimeAction` | B | 控制帧内 Java 按需求值 | Leaves | 按需读取时间戳，短路时不读取 |
 | 获取音量 | `GET_VOLUME` | `GetVolumeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 设置音量 | `SET_VOLUME` | `SetVolumeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 等待传感器 | `SENSOR_WATCH` | `SensorWatchAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -129,9 +129,9 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 数值相除 | `NUMBER_DIV` | `NumberDivAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 取余数 | `NUMBER_MOD` | `NumberModAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 取绝对值 | `NUMBER_ABS` | `NumberAbsAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 数值比较 | `NUMBER_GREATER` | `NumberGreaterAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
-| 随机数 | `NUMBER_RANDOM` | `NumberRandomAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
-| 取整 | `NUMBER_TO_INT` | `NumberToIntegerAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 数值比较 | `NUMBER_GREATER` | `NumberGreaterAction` | B | 控制帧内 Java 按需求值 | Leaves | 六种比较与双精度带符号零 |
+| 随机数 | `NUMBER_RANDOM` | `NumberRandomAction` | B | 控制帧内 Java 按需求值 | Leaves | 按需求值次数、取值范围和顺序 |
+| 取整 | `NUMBER_TO_INT` | `NumberToIntegerAction` | B | 控制帧内 Java 按需求值 | Leaves | 四舍五入、上取整、下取整及超界 |
 | 数值范围判断 | `CHECK_NUMBER_IN_VALUE_AREA` | `CheckNumberInValueArea` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 组合为数值范围 | `NUMBER_TO_VALUE_AREA` | `NumberToValueArea` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 数学公式 | `MATH_EXPRESSION` | `MathExpressionAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -154,8 +154,8 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 新建单选 | `STRING_TO_SINGLE_SELECT` | `StringToSingleSelectAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 读取屏幕文本 | `READ_SCREEN_TEXT` | `ReadScreenTextAction` | C | 仅执行连线，固定针脚 | Adapter / Business | 服务未连接时返回空文本 |
 | 语音识别 | `SPEECH_RECOGNIZE` | `SpeechRecognizeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 条件组合 | `BOOLEAN_AND` | `BooleanAndAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
-| 反转条件 | `BOOLEAN_NOT` | `BooleanNotAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 条件组合 | `BOOLEAN_AND` | `BooleanAndAction` | B | 控制帧内 Java 按需求值 | Leaves | 与、或、短路开启及关闭 |
+| 反转条件 | `BOOLEAN_NOT` | `BooleanNotAction` | B | 控制帧内 Java 按需求值 | Leaves | 否定结果及真假分支选择 |
 | 查找控件 | `FIND_NODE` | `FindNodeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 控件是否存在 | `IS_NODE_EXIST` | `IsNodeExistAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取控件信息 | `GET_NODE_INFO` | `GetNodeInfoAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |

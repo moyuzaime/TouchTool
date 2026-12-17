@@ -8,6 +8,15 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
 REPORT = ROOT / "docs/reports/performance/R14/actions.md"
+FORMULAS = {"NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
+FRAME_LEAVES = {
+    "BOOLEAN_AND": "与、或、短路开启及关闭",
+    "BOOLEAN_NOT": "否定结果及真假分支选择",
+    "NUMBER_GREATER": "六种比较与双精度带符号零",
+    "NUMBER_RANDOM": "按需求值次数、取值范围和顺序",
+    "GET_CURRENT_TIME": "按需读取时间戳，短路时不读取",
+    "NUMBER_TO_INT": "四舍五入、上取整、下取整及超界",
+}
 
 
 def text(path):
@@ -27,6 +36,11 @@ def registry():
                                text("runtime/adapter/ActionAdapters.java")))
     if any(classes.get(key) != cls for key, cls in adapters.items()):
         raise ValueError("业务适配类与卡片注册表不一致")
+    frame_plan = text("runtime/adapter/FramePlan.java")
+    branches = re.findall(r"case\s+([A-Z][A-Z_,0-9\s]+)\s*->\s*\{\s*\}", frame_plan)
+    leaves = {name.strip() for branch in branches for name in branch.split(",")}
+    if leaves != (FORMULAS | FRAME_LEAVES.keys()) or not leaves.issubset(classes):
+        raise ValueError("控制帧允许的按需求值动作与矩阵不一致")
     titles = {}
     for path in sorted((ROOT / "app/src/main/res/values").glob("*.xml")):
         for item in ElementTree.parse(path).getroot().findall("string"):
@@ -55,14 +69,15 @@ def classify(key, adapters):
     if key == "DELAY":
         return "B", "固定范围或帧内 Java 延时", "Sequence", "等待、暂停、超限、错误"
     if key in {"CUSTOM_START", "CUSTOM_END", "EXECUTE_TASK", "PARALLEL_LOGIC"}:
-        return "B", "子任务或分支帧通过预检", "Frames", "需另核对参数、取消与资源"
+        checks = "完成数、超时、拒绝、早停、父级停止" if key == "PARALLEL_LOGIC" else "嵌套、传参、返回出口和作用域"
+        return "B", "子任务或分支帧通过预检", "Frames", checks
     if key in {"GET_VARIABLE", "SET_VARIABLE"}:
         return "A/B", "局部数值闭环或帧内 Java 变量", "Compute / Scope", "值、作用域、持久化回退"
     if key in {"IF_LOGIC", "SEQUENCE_LOGIC"}:
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
-    if key in {"BOOLEAN_AND", "BOOLEAN_NOT", "NUMBER_GREATER", "NUMBER_RANDOM", "GET_CURRENT_TIME", "NUMBER_TO_INT"}:
-        return "B", "控制帧内 Java 按需求值", "Frames", "叶子值保留原 Java 业务"
-    if key in {"FOR_LOGIC", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}:
+    if key in FRAME_LEAVES:
+        return "B", "控制帧内 Java 按需求值", "Leaves", FRAME_LEAVES[key]
+    if key == "FOR_LOGIC" or key in FORMULAS:
         return "A/B", "闭合数值循环或帧内 Java 求值", "Compute / Frames", "正倒序、零步长、算术结果"
     return "D", "完整 Java 任务", "注册表", "未迁移，未逐卡真机操作"
 

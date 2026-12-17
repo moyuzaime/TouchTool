@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from engine_report import compare_chains, read_status, summarize, validate, validate_mix
+from engine_report import compare_chains, read_status, summarize, validate, validate_equivalent, validate_mix
 from r0 import group_result
 
 
@@ -96,6 +96,33 @@ class EngineReportTest(unittest.TestCase):
         rows[0]["jniCalls"] = 1
         with self.assertRaises(ValueError):
             summarize(rows)
+
+    def test_equivalent_work_and_drain(self):
+        rows = [{"kind": "env"}]
+        for n in (10000, 100000):
+            for case, paths in (("T02", ("direct", "java", "reuse", "rust", "vm")), ("T03", ("direct", "java", "rust"))):
+                for index in range(-1, 15 if case == "T02" else 12):
+                    for pos in range(len(paths)):
+                        path = paths[(index + pos) % len(paths)]
+                        native = int(path in ("vm", "rust"))
+                        rows.append(dict(kind="equivalent", case=case, round=index, n=n,
+                                         result=n if case == "T02" else n * (n - 1) // 2,
+                                         ns=100, drainedNs=110, path=path, jniCalls=native, bytes=native,
+                                         steps=n + 1 if path == "rust" else 0, nativeRuns=int(path == "rust"),
+                                         javaRuns=int(path in ("java", "reuse")), prepareNs=2, compileNs=1,
+                                         resources=dict(thermal=0, tempTenthsC=270)))
+        validate_equivalent(rows)
+        self.assertEqual(16, len(summarize(rows)))
+        for bad in [dict(steps=0), dict(nativeRuns=0), dict(drainedNs=90), dict(result=-1),
+                    dict(bytes=0), dict(jniCalls=0), dict(compileNs=3)]:
+            index = next(i for i, row in enumerate(rows) if row.get("path") == "rust")
+            with self.assertRaises(ValueError):
+                summarize(rows[:index] + [rows[index] | bad] + rows[index+1:])
+        with self.assertRaises(ValueError):
+            validate_equivalent(rows[:-1])
+        rows[1], rows[2] = rows[2], rows[1]
+        with self.assertRaises(ValueError):
+            validate_equivalent(rows)
 
     def test_windows_progress_and_truncation(self):
         with tempfile.TemporaryDirectory() as directory:
