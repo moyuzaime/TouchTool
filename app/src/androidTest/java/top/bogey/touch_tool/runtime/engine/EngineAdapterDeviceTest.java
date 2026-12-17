@@ -46,7 +46,7 @@ public class EngineAdapterDeviceTest {
                 assertEquals(1, event.action());
                 assertEquals(1, event.steps());
                 assertEquals(entry.getPins().size(), event.value());
-                RustVm.resume(run, -1);
+                RustVm.resume(run, event.steps(), -1);
                 assertEquals(RustVm.END, RustVm.advance(run, 32).status());
             }
         }

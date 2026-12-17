@@ -147,7 +147,7 @@ public final class EngineSession implements AutoCloseable {
                 };
                 dispatch.accept(kind, event.action(), event.value(), event.steps(), event.ops(), budget);
                 if ((kind == DelayDispatch.Kind.WAIT || kind == DelayDispatch.Kind.REQUEST) && !dispatch.closed())
-                    RustVm.resume(run, dispatch.next());
+                    RustVm.resume(run, event.steps(), dispatch.next());
             }
             if (context.interrupted()) RustVm.signal(run, RustVm.STOP);
             return true;
