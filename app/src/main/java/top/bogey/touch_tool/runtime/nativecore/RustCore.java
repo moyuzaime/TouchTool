@@ -59,6 +59,18 @@ public final class RustCore {
         }
     }
 
+    /** 仅统计 Rust 分配器请求的字节数。峰值、分配、释放、次数均从库加载时累计。 */
+    public record Allocations(long liveBytes, long peakBytes, long allocatedBytes, long freedBytes, long allocs) {}
+
+    // 不将采样本身计入业务 JNI 诊断。常规构建不启用分配器挂钩，以负数表示无数据。
+    public static Allocations allocations() {
+        if (!capabilities().supports(RustCapabilities.ALLOCATIONS))
+            return new Allocations(-1, -1, -1, -1, -1);
+        long[] result = new long[5];
+        RustError.check(RustBridge.allocations(result), "读取分配统计");
+        return new Allocations(result[0], result[1], result[2], result[3], result[4]);
+    }
+
     public static long jniCalls() { return CALLS.get(); }
     public static long transferBytes() { return BYTES.get(); }
     public static long jniNanos() { return TIME.get(); }
