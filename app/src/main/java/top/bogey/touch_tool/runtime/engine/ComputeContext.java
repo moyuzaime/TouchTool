@@ -31,6 +31,7 @@ final class ComputeContext {
     private final NotificationText text = new NotificationText();
     private final PinInteger current;
     private Write[] writes;
+    private VariableChangeBus.Publisher[] publishers;
 
     // 只缓存当前工作副本的引用，值始终从本步轨迹或变量读取。多连接保留逐次解析及诊断。
     private record Read(Pin input, Pin output, Action source, Variable variable) {}
@@ -78,7 +79,10 @@ final class ComputeContext {
                 (event.status() != RustVm.END && event.status() != RustVm.YIELD && event.status() != RustVm.STOPPED))
             throw new IllegalStateException("计算轨迹无效");
         ops = event.ops();
-        if (writes == null) writes = new Write[task.getActions().size()];
+        if (writes == null) {
+            writes = new Write[task.getActions().size()];
+            publishers = new VariableChangeBus.Publisher[task.getVariables().size()];
+        }
         for (int i = 0; i < trace.length; i += 4) {
             if (host.interrupted()) return;
             int pc = Math.toIntExact(trace[i]);
@@ -118,7 +122,7 @@ final class ComputeContext {
                 write.input.setValue(value);
             }
             write.variable.setSaveValue(value);
-            VariableChangeBus.notify(write.variable.getId(), text.format(value));
+            publishers[slot].send(text.format(value));
         }
         done = event.status() != RustVm.YIELD;
     }
@@ -127,6 +131,7 @@ final class ComputeContext {
     private Write bind(int pc, int slot, SetVariableAction action) {
         Variable variable = task.getVariables().get(slot);
         if (!action.getVarId().equals(variable.getId())) throw new IllegalStateException("变量槽位无效");
+        if (publishers[slot] == null) publishers[slot] = new VariableChangeBus.Publisher(variable.getId());
         Pin input = action.getPins().get(2);
         Pin output = input.isLinked() ? run.resolveLink(input) : null;
         Action source = output == null ? null : task.getAction(output.getOwnerId());

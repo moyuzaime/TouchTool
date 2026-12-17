@@ -16,4 +16,21 @@ public class VariableChangeBus {
     public static void notify(String varId, String value) {
         handler.post(() -> TaskInfoSummary.getInstance().setVariableChangeInfo(varId, value));
     }
+
+    // 固定变量的一对一投递。消息只持有变量 ID 和文本，不引用任务、动作、上下文或当前服务。
+    public static final class Publisher {
+        private final Handler main;
+
+        public Publisher(String varId) {
+            main = new Handler(Looper.getMainLooper(), message -> {
+                TaskInfoSummary.getInstance().setVariableChangeInfo(varId, (String) message.obj);
+                return true;
+            });
+        }
+
+        // 与 notify 使用相同的主线程同步队列，保留每次赋值及与其他消息的交错顺序。
+        public void send(String value) {
+            main.obtainMessage(0, value).sendToTarget();
+        }
+    }
 }

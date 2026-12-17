@@ -1,9 +1,13 @@
 package top.bogey.touch_tool.runtime.engine;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -24,8 +28,10 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
+import top.bogey.touch_tool.bean.task.VariableChangeBus;
 import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
+import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.TaskRunnable;
 
 import static org.junit.Assert.*;
@@ -33,6 +39,29 @@ import static org.junit.Assert.*;
 public class EngineComputeDeviceTest {
     @Before public void enable() { Bench.require("engine"); }
     @After public void release() { EngineOptions.configure(false); }
+
+    // 原投递与两个独立实例轮换。每条消息后在同一主队列读取值，覆盖关闭引擎后已排队的事件。
+    @Test public void interleavedNotifications() throws Exception {
+        Handler main = new Handler(Looper.getMainLooper());
+        var a = new VariableChangeBus.Publisher("a");
+        var b = new VariableChangeBus.Publisher("b");
+        List<TaskInfoSummary.VariableChangeInfo> observed = new ArrayList<>(), expected = new ArrayList<>();
+        CountDownLatch done = new CountDownLatch(1);
+        EngineOptions.configure(true);
+        for (int i = 0; i < 300; i++) {
+            String value = i == 42 ? null : "数值 " + i;
+            String id = switch (i % 3) { case 0 -> "a"; case 1 -> "b"; default -> "direct"; };
+            expected.add(new TaskInfoSummary.VariableChangeInfo(id, value));
+            if (i % 3 == 0) a.send(value);
+            else if (i % 3 == 1) b.send(value);
+            else VariableChangeBus.notify(id, value);
+            assertTrue(main.post(() -> observed.add(TaskInfoSummary.getInstance().getVariableChangeInfo())));
+        }
+        EngineOptions.configure(false);
+        assertTrue(main.post(done::countDown));
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertEquals(expected, observed);
+    }
 
     // 真实的 FOR → 写 i → 写累加值，变量分别用整数和双精度。通过真实针脚 UID 绑定。
     static Task program(int first, int end, int step, NumberAction arithmetic) {
