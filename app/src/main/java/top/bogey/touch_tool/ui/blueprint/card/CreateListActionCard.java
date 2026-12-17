@@ -215,7 +215,8 @@ public class CreateListActionCard extends ActionCard implements IDynamicPinCard 
     @Override
     public void removePinView(Pin pin) {
         if (isListItem(pin)) {
-            pinViews.remove(pin.getId());
+            var removed = pinViews.remove(pin.getId());
+            if (removed != null) pin.removeListener(removed);
             pinAdapter.removePin(pin);
         } else {
             super.removePinView(pin);

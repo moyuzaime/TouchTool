@@ -24,6 +24,7 @@ import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
+import top.bogey.touch_tool.bean.action.parent.DynamicPinsAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd;
@@ -41,6 +42,10 @@ public class CanvasSpecialDeviceTest {
     private static List<String> order(Action a) {
         List<String> ids = new ArrayList<>();
         for (Pin pin : a.getPins()) if (pin.isDynamic()) ids.add(pin.getId());
+        // 运行时有独立的范围标记，不能只检查序列化数组自身。
+        var execution = new ArrayList<String>();
+        for (Pin pin : ((DynamicPinsAction) a).getDynamicPins()) if (pin.isDynamic()) execution.add(pin.getId());
+        assertEquals(a.getType().name(), ids, execution);
         return ids;
     }
 
@@ -106,8 +111,17 @@ public class CanvasSpecialDeviceTest {
                     ActionCard card = view.addCard(template);
                     Action a = card.getAction();
                     measure(card);
-                    int initial = order(a).size();
+                    var additions = new BlueprintUndoManager();
+                    view.setUndoManager(additions);
+                    var initialIds = order(a);
+                    int initial = initialIds.size();
                     add(card);
+                    var addedIds = order(a);
+                    assertTrue(additions.undo());
+                    assertEquals(type.name(), initialIds, order(a));
+                    assertFalse(additions.undo());
+                    assertTrue(additions.redo());
+                    assertEquals(type.name(), addedIds, order(a));
                     add(card);
                     measure(card);
                     assertTrue(type.name(), order(a).size() >= initial + 2);
@@ -146,6 +160,44 @@ public class CanvasSpecialDeviceTest {
             checked++;
         }
         assertTrue(checked >= 12);
+    }
+
+    // 列表和字典使用独立适配器。一次添加的键、值不能在撤销或重做后只剩半行。
+    @Test public void listAndMapRowsAreAtomic() throws Exception {
+        for (var type : List.of(ActionType.LIST_MAKE, ActionType.MAP_MAKE)) {
+            var task = new Task();
+            var action = ActionInfo.getActionInfo(type).newInstance();
+            action.setPos(0, 0);
+            action.setExpandType(Action.ExpandType.FULL);
+            task.addAction(action);
+            var view = mount(task);
+            try {
+                await(() -> find(view, action) instanceof ActionCard c && c.isWidgetsEnsured());
+                ui(() -> {
+                    var history = new BlueprintUndoManager();
+                    view.setUndoManager(history);
+                    var card = view.getActionCard(action);
+                    var initial = order(action);
+                    add(card);
+                    var added = order(action);
+                    assertEquals(initial.size() + (type == ActionType.LIST_MAKE ? 1 : 2), added.size());
+                    assertTrue(history.undo());
+                    assertEquals(initial, order(action));
+                    assertFalse(history.undo());
+                    assertTrue(history.redo());
+                    assertEquals(added, order(action));
+                    card.removePin(action.getPinById(added.get(added.size() - 1)));
+                    assertEquals(initial, order(action));
+                    assertTrue(history.undo());
+                    assertEquals(added, order(action));
+                    var saved = GsonUtil.gson.fromJson(GsonUtil.gson.toJson(task), Task.class);
+                    assertEquals(added, order(saved.getAction(action.getId())));
+                    return null;
+                });
+            } finally {
+                unmount(view);
+            }
+        }
     }
 
     // 交替增删，检验行容器与动作数据不会随编辑次数持续增长。
