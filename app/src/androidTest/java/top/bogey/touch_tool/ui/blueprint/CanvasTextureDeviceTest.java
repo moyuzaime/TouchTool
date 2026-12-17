@@ -204,6 +204,50 @@ public class CanvasTextureDeviceTest {
         assertEquals(0, failed);
     }
 
+    // 在真实相机平移期间把遮挡者替换成原生编辑器。必须先恢复下层，再绘制下一帧。
+    @Test public void editDuringPan() throws Exception {
+        Task task = Bench.chain(100, false);
+        for (int i = 0; i < task.getActions().size(); i++) {
+            Action item = task.getActions().get(i);
+            if (i == 1 || i == 2) item.setPos((i - 1) * 4, 0);
+            else if (i >= 3 && i < 15) item.setPos(i - 8, i + 5);
+            else item.setPos(500, i * 30);
+        }
+        Action a = task.getActions().get(1), b = task.getActions().get(2);
+        var layout = mount(task);
+        try {
+            await(() -> find(layout, a) instanceof BlueprintRenderer.Layer first
+                    && find(layout, b) instanceof BlueprintRenderer.Layer second
+                    && first.painted && second.painted && first.stamp.texture().bytes() > 0
+                    && (!first.getClipToOutline() || !second.getClipToOutline()));
+            var back = ui(() -> {
+                var first = (BlueprintRenderer.Layer) find(layout, a);
+                var second = (BlueprintRenderer.Layer) find(layout, b);
+                var lower = layout.indexOfChild(first) < layout.indexOfChild(second) ? first : second;
+                assertFalse(lower.getClipToOutline());
+                layout.panBy(42, 16);
+                return lower;
+            });
+            var ready = CardLayoutView.class.getDeclaredField("panCoverageReady");
+            ready.setAccessible(true);
+            await(() -> ready.getBoolean(layout));
+            ui(() -> {
+                Action upper = back.action == a ? b : a;
+                assertSame(upper, layout.getActionCard(upper).getAction());
+                assertFalse(ready.getBoolean(layout));
+                return null;
+            });
+            await(() -> back.getClipToOutline() && back.isAttachedToWindow());
+            ui(() -> {
+                layout.releaseOffscreenCards();
+                assertEquals(0, back.stamp.texture().bytes());
+                return null;
+            });
+        } finally {
+            unmount(layout);
+        }
+    }
+
     @Test public void pixelCopyAfterTrim() throws Exception {
         Activity activity = Bench.foreground(false);
         int failed = 0;

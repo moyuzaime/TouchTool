@@ -243,6 +243,13 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // 相机临时态：手势/动画期间只改 offset、不搬子 View（dispatchDraw 整体 translate），一次临时态一对
     // begin/commit；期间卡片坐标就是提交时的基准，谁也不能再 updateCardsPos，否则平移量会被叠两次
     private boolean cameraTransient = false;
+    private boolean panCoverageReady;
+
+    // 同一次临时平移中所有子层共用一个变换，只有内容、尺寸、倍率或层级变化需要重算遮挡。
+    void invalidateLayerCoverage() {
+        panCoverageReady = false;
+    }
+
     private float cameraBaseOffsetX, cameraBaseOffsetY;     // 临时态起点，画布平移量 = 当前偏移 - 基线
     // 只给单指拖动画布续速。双指缩放、拖卡和连线的速度不能带入惯性。
     private final OverScroller panScroller;
@@ -1560,6 +1567,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     @Override public void bringChildToFront(View child) {
         super.bringChildToFront(child);
+        invalidateLayerCoverage();
         ranksDirty = true;
     }
 
@@ -1681,6 +1689,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     @Override public void onViewAdded(View child) {
         super.onViewAdded(child);
         if (child instanceof BlueprintRenderer.Layer layer) {
+            invalidateLayerCoverage();
             layerIds.add(layer.action.getId());
             if (offscreenLinks != null) offscreenLinks.mount(layer.action, true);
             linkScene.cardChanged(layer.action.getId());
@@ -1696,6 +1705,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     @Override public void onViewRemoved(View child) {
         super.onViewRemoved(child);
         if (child instanceof BlueprintRenderer.Layer layer) {
+            invalidateLayerCoverage();
             layerIds.remove(layer.action.getId());
             if (offscreenLinks != null) offscreenLinks.mount(layer.action, false);
             linkScene.cardChanged(layer.action.getId());
@@ -2512,6 +2522,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (cameraTransient) return;
         removeCallbacks(settlePan);
         cameraTransient = true;
+        invalidateLayerCoverage();
         previewDuringPan = virtualize;
         previewCoverage.setEmpty();
         cameraBaseOffsetX = offsetX;
@@ -3829,7 +3840,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             linkPaint.setColorFilter(null);
         }
 
-        if (!capturing && !layers.isEmpty()) BlueprintRenderer.prepareCoverage(this);
+        if (!capturing && !layers.isEmpty() && (!cameraTransient || !panCoverageReady)) {
+            BlueprintRenderer.prepareCoverage(this);
+            panCoverageReady = cameraTransient;
+        }
         super.dispatchDraw(canvas);
         canvas.restore();
 
@@ -3924,6 +3938,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     // 平移期间关闭可见卡片的硬件阴影，松手恢复；离屏卡本来就是透明且不绘制，直接跳过
     private void setCardsShadowEnabled(boolean enabled) {
+        invalidateLayerCoverage();
         for (var layer : layers.values()) layer.setElevation(enabled ? 8f : 0f);
         for (ActionCard card : cards.values()) {
             if (card == null || !card.isNeedDraw()) continue;

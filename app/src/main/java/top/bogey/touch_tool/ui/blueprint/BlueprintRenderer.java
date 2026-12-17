@@ -479,12 +479,22 @@ final class BlueprintRenderer {
         @Override public void onPinAdded(Pin pin, int index) { refresh(); }
         @Override public void onPinRemoved(Pin pin) { refresh(); }
         @Override public void onPinChanged(Pin pin) { refresh(); }
+        private void invalidateCoverage() {
+            if (getParent() instanceof CardLayoutView host) host.invalidateLayerCoverage();
+        }
+
+        @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            invalidateCoverage();
+        }
+
         @Override protected void onMeasure(int w, int h) {
             setMeasuredDimension(stamp.width(), stamp.height());
         }
 
         // 配置、字体、备注变化后清掉坐标字号缓存。
         void replace(Stamp stamp) {
+            invalidateCoverage();
             if (isAttachedToWindow()) {
                 this.stamp.texture().detach();
                 stamp.texture().attach();
@@ -498,6 +508,8 @@ final class BlueprintRenderer {
 
         void position(float scale, float grid, float x, float y) {
             if (action.getPos() == null) return;
+            if (getScaleX() != scale || lastX != action.getPos().x || lastY != action.getPos().y)
+                invalidateCoverage();
             // 比例与缓存不一致时仅切换一次显示列表，连续变焦交由矢量命令处理。
             if (stamp.texture().matches(scale) != stamp.texture().matches(getScaleX())) invalidate();
             setScaleX(scale);
