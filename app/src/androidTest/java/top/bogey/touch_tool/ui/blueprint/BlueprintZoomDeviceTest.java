@@ -615,6 +615,17 @@ public class BlueprintZoomDeviceTest {
     // 骨架、针脚控件分别加载。缩小时展开、放大后恢复编辑、回到总览再定位。
     @Test
     public void minimumZoomDefersEditorsAndZoomingBackRestoresThem() throws Exception {
+        // 这组断言逐项检查原生预取、空壳和控件数量；自绘浏览不挂载这些控件。
+        boolean before = BlueprintRenderer.CANVAS_RENDERER;
+        try {
+            BlueprintRenderer.CANVAS_RENDERER = false;
+            verifyNativePrefetch();
+        } finally {
+            BlueprintRenderer.CANVAS_RENDERER = before;
+        }
+    }
+
+    private void verifyNativePrefetch() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         DisplayMetrics display = instrumentation.getTargetContext().getResources().getDisplayMetrics();
         float grid = display.density * CardLayoutView.GRID_DP_SIZE;

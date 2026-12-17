@@ -156,7 +156,7 @@ public class PinWidgetString extends PinWidget<PinString> {
         binding.editText.setCustomInsertionActionModeCallback(callback);
 
         // 脚本卡的脚本文本：卡内保留快速编辑，右侧按钮打开等宽编辑器和只读试运行
-        if (card.getAction() instanceof ScriptAction action && pinView.getPin() == action.getScriptPin()) {
+        if (card != null && card.getAction() instanceof ScriptAction action && pinView.getPin() == action.getScriptPin()) {
             initScript();
             return;
         }

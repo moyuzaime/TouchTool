@@ -590,6 +590,12 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
         if (action != null) CardMeasureCache.putForAction(action.getId(), gridWidth, measureHeight);
     }
 
+    // 同一内容坐标系下，空间索引和预览复用自绘模板实测的外框。
+    public static void recordCanvasSize(Context context, String id, int width, int height) {
+        CardMeasureCache.ensureConfiguration(context);
+        CardMeasureCache.putForAction(id, width, height);
+    }
+
     // 内存紧张时由卡片容器统一清空尺寸缓存
     public static void clearMeasureCache() {
         CardMeasureCache.clear();
