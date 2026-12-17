@@ -1,9 +1,16 @@
 package top.bogey.touch_tool.runtime.engine;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
@@ -67,6 +74,51 @@ public class EngineScopeDeviceTest {
             assertEquals(51, ((PinInteger) run.getTask().getVariable(id).getSaveValue()).intValue());
             assertEquals(23, ((PinInteger) parent.getSaveValue()).intValue());
             assertEquals(17, ((PinInteger) saver.getVar(id).getSaveValue()).intValue());
+        } finally {
+            saver.removeVar(id);
+        }
+        assertNull(saver.getVar(id));
+    }
+
+    // 一万轮真实 SET、GET 和镜像写入。全局路径必须在首次动作前回退，内存值不会隐式持久化。
+    @Test public void repeatedLocalAndGlobalReads() throws Exception {
+        VariableSaver saver = VariableSaver.getInstance();
+        Variable global = new Variable(new PinInteger(-1));
+        String id = global.getId();
+        assertNull(saver.getVar(id));
+        int n = 10000;
+        try {
+            saver.saveVar(global);
+            for (boolean external : new boolean[]{false, true}) {
+                Task task = EngineComputePerfDeviceTest.readWrites(n, external ? global : null);
+                ManualStartAction entry = (ManualStartAction) task.getActions().get(0);
+                for (boolean rust : new boolean[]{false, true}) {
+                    EngineOptions.configure(rust);
+                    global.setSaveValue(new PinInteger(-1));
+                    int[] reads = {0};
+                    TaskRunnable run = new TaskRunnable(task, entry) {
+                        @Override public void addCalculateProgress(Action action) {
+                            if (action instanceof GetVariableAction)
+                                assertEquals(++reads[0], action.getPins().get(0).getValue(PinInteger.class).intValue());
+                            super.addCalculateProgress(action);
+                        }
+                    };
+                    run.setDebug(false);
+                    task.execute(run, entry, ok -> assertTrue(ok));
+                    String expected = rust ? (external ? "JAVA_FALLBACK" : "RUST_COMPUTE") : "JAVA";
+                    assertEquals(run.getExecutionFallback(), expected, run.getExecutionPath());
+                    assertEquals(n * 2 + 1, run.getProgress());
+                    assertEquals(n, reads[0]);
+                    CountDownLatch drained = new CountDownLatch(1);
+                    assertTrue(new Handler(Looper.getMainLooper()).post(drained::countDown));
+                    assertTrue(drained.await(10, TimeUnit.SECONDS));
+                    for (Variable variable : run.getTask().getVariables())
+                        assertEquals(n, ((PinInteger) variable.getSaveValue()).intValue());
+                    assertEquals(external ? n : -1, ((PinInteger) saver.getVar(id).getSaveValue()).intValue());
+                    assertEquals(-1, ((PinInteger) saver.getOriginVar(id).getSaveValue()).intValue());
+                    assertEquals(-2, ((PinInteger) task.getVariables().get(external ? 0 : 1).getSaveValue()).intValue());
+                }
+            }
         } finally {
             saver.removeVar(id);
         }
