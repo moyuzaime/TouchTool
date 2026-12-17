@@ -92,8 +92,18 @@ final class ComputeContext {
                 if (output != null) {
                     Action source = task.getAction(output.getOwnerId());
                     if (source instanceof NumberAction number) reflectInputs(number);
-                    if (source != loop) output.setValue(value.copy());
+                    // Java 先发布计算结果和计算进度，再复制给读取方。数值溢出时仅输出保留无穷值。
+                    if (source != loop) output.setValue(value);
                     run.addCalculateProgress(source);
+                    if (source != loop) {
+                        try {
+                            value = (PinObject) value.copy();
+                        } catch (IllegalArgumentException failure) {
+                            host.current = task.getActions().indexOf(source);
+                            host.failurePin = output.getId();
+                            throw failure;
+                        }
+                    }
                     input.setValue(value);
                 }
             }

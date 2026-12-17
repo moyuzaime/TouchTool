@@ -153,7 +153,7 @@ public final class EngineSession implements AutoCloseable {
             return true;
         } catch (RuntimeException | LinkageError failure) {
             EngineDiagnostics.ERRORS.incrementAndGet();
-            throw new IllegalStateException("原生任务异常 action=" + context.currentActionId(), failure);
+            throw new IllegalStateException("原生任务异常 action=" + context.currentLocation(), failure);
         } finally {
             EngineDiagnostics.STEPS.addAndGet(compute == null ? dispatch.steps() : compute.steps);
             EngineDiagnostics.OPS.addAndGet(compute == null ? dispatch.ops() : compute.ops);
