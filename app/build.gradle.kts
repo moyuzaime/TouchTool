@@ -34,6 +34,8 @@ val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
 // 可选：`-PappIdSuffix=.rel` 让 release 与设备上已装的上游包并存（包名与桌面名都加后缀）。
 // 不传时保持原包名，便于日后直接替换旧包。
 val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmpty()
+// 独立压测包使用本机调试签名，禁止覆盖用户的正式应用。
+val r0Benchmark = providers.gradleProperty("r0Benchmark").orNull == "true"
 val appLabelSuffix: String = appIdSuffix.removePrefix(".")
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
@@ -46,6 +48,7 @@ fun ApplicationBuildType.setAppLabels(suffix: String) {
 }
 
 configure<ApplicationExtension> {
+    if (r0Benchmark) testBuildType = "release"
     namespace = "top.bogey.touch_tool"
     compileSdk = common.versions.targetSdk.get().toInt()
     ndkVersion = common.versions.ndkVersion.get()
@@ -95,12 +98,15 @@ configure<ApplicationExtension> {
         release {
             isMinifyEnabled = false
             // -PappIdSuffix=.rel 时以「点击助手Rel」并存安装；默认仍是「点击助手」
-            if (appIdSuffix.isNotEmpty()) {
+            if (r0Benchmark) {
+                applicationIdSuffix = ".r0"
+            } else if (appIdSuffix.isNotEmpty()) {
                 applicationIdSuffix = appIdSuffix
             }
-            setAppLabels(appLabelSuffix)
+            setAppLabels(if (r0Benchmark) "R0" else appLabelSuffix)
             // 有 keystore.properties 时用仓库里的 release 密钥签名，产物可直接安装
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            if (r0Benchmark) signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

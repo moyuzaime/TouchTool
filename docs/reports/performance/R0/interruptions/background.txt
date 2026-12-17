@@ -1,0 +1,18 @@
+{"kind":"env","model":"23113RKC6C","api":37,"abi":"arm64-v8a","version":"261216_2309","apkBytes":34752393,"heapLimit":536870912,"density":560}
+{"elapsedMs":779574332,"cpuMs":143,"threads":21,"javaBytes":4387112,"nativeBytes":8811456,"pssKiB":32517,"gc":0,"gcMs":0,"blockingGcMs":0,"alloc":4387112,"thermal":0,"currentUA":30000,"chargeUAh":4621,"tempTenthsC":239,"plugged":1,"voltageMv":4351,"kind":"soak","targetSec":0,"durationMs":14,"cycles":0,"sum":0,"activeNs":0}
+{"elapsedMs":779741108,"cpuMs":349,"threads":21,"javaBytes":5064032,"nativeBytes":8871984,"pssKiB":34767,"gc":2,"gcMs":44,"blockingGcMs":0,"alloc":35522904,"thermal":0,"currentUA":5000,"chargeUAh":4619,"tempTenthsC":239,"plugged":1,"voltageMv":4351,"kind":"soak","targetSec":60,"durationMs":166793,"cycles":5,"sum":500,"activeNs":109350937}
+{"elapsedMs":779741125,"cpuMs":386,"threads":22,"javaBytes":5223824,"nativeBytes":8863888,"pssKiB":41012,"gc":2,"gcMs":44,"blockingGcMs":0,"alloc":35731800,"thermal":0,"currentUA":5000,"chargeUAh":4619,"tempTenthsC":239,"plugged":1,"voltageMv":4351,"kind":"soak","targetSec":120,"durationMs":166808,"cycles":5,"sum":500,"activeNs":109350937}
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.perf.EnduranceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+top.bogey.touch_tool.perf.EnduranceTest:
+INSTRUMENTATION_STATUS: test=continuous
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0
