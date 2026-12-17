@@ -11,6 +11,12 @@ final class RustBridge {
     static native long read(long handle);
     static native long close(long handle);
     static native long live();
+    static native long compile(byte[] frame, long[] diagnostic);
+    static native long retainedBytes(long plan);
+    static native long start(long plan, int action);
+    static native long advance(long run, int budget, long[] event);
+    static native long resume(long run, int nextAction);
+    static native long signal(long run, int command);
     static native long copyFrame(byte[] frame, byte[] output);
     static native long copyLongs(long[] input, long[] output);
     // 仅 -Pr0Benchmark=true 时包含原生实现。
