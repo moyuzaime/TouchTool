@@ -88,7 +88,7 @@ public class EngineComputePerfDeviceTest {
         var variables = run.getTask().getVariables();
         assertEquals(n, ((PinInteger) variables.get(0).getSaveValue()).intValue());
         if (mixed) assertEquals(3.0 + n * (n + 1.0) / 2, ((PinDouble) variables.get(1).getSaveValue()).doubleValue(), 0);
-        Bench.emit(new JSONObject().put("kind", "loop").put("case", mixed ? "mixed" : "writes")
+        Bench.emit(new JSONObject().put("kind", "loop").put("path", run.getExecutionPath()).put("case", mixed ? "mixed" : "writes")
                 .put("engine", nativePath ? "rust" : "java").put("n", n).put("round", round)
                 .put("ns", end - start).put("drainedNs", finish - start).put("alloc", allocated)
                 .put("steps", run.getProgress()).put("actual", n)

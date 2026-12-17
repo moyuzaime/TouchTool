@@ -140,7 +140,7 @@ public final class TaskSnapshot {
 
         // 父任务一定在子任务之前，循环和重复挂载都拒绝。
         private void task(Task task, int parent) {
-            if (!taskIds.add(task.getId())) throw new IllegalArgumentException("重复任务 " + task.getId());
+            if (!taskIds.add(task.getId())) throw new EngineSession.Rejected("重复任务 " + task.getId());
             tasks.add(task);
             taskTable.word(name(task.getId()));
             taskTable.word(name(task.getUid()));
@@ -155,7 +155,7 @@ public final class TaskSnapshot {
                 for (Task child : task.getTasks()) task(child, owner);
                 for (Action action : task.getActions()) {
                     if (task.getAction(action.getId()) != action)
-                        throw new IllegalArgumentException("动作标识无效 " + action.getId());
+                        throw new EngineSession.Rejected("动作标识无效 " + action.getId());
                     actionIds.add(action.getId());
                     actionTable.word(name(action.getId()));
                     actionTable.word(name(action.getUid()));
@@ -166,13 +166,13 @@ public final class TaskSnapshot {
                     localIds.clear();
                     for (Pin pin : action.getPins()) {
                         if (!localIds.add(pin.getId()) || pinIndex.put(pin, pinIds.size()) != null)
-                            throw new IllegalArgumentException("重复针脚 " + action.getId() + "/" + pin.getId());
+                            throw new EngineSession.Rejected("重复针脚 " + action.getId() + "/" + pin.getId());
                         pinIds.add(pin.getId());
                     }
                 }
                 localIds.clear();
                 for (Variable v : task.getVariables()) {
-                    if (!localIds.add(v.getId())) throw new IllegalArgumentException("重复变量 " + v.getId());
+                    if (!localIds.add(v.getId())) throw new EngineSession.Rejected("重复变量 " + v.getId());
                     variableCount++;
                 }
             }
@@ -184,7 +184,7 @@ public final class TaskSnapshot {
                 for (Action action : task.getActions()) {
                     for (Pin p : action.getPins()) {
                         if (pinIndex.get(p) != current)
-                            throw new IllegalArgumentException("快照期间针脚顺序改变 " + p.getId());
+                            throw new EngineSession.Rejected("快照期间针脚顺序改变 " + p.getId());
                         pinTable.word(name(p.getId()));
                         pinTable.word(name(p.getUid()));
                         pinTable.word((p.isOut() ? 1 : 0) | (p.isVertical() ? 2 : 0) | (p.isDynamic() ? 4 : 0));
@@ -196,7 +196,7 @@ public final class TaskSnapshot {
                     }
                 }
             }
-            if (current != pinIds.size()) throw new IllegalArgumentException("快照期间针脚数量改变");
+            if (current != pinIds.size()) throw new EngineSession.Rejected("快照期间针脚数量改变");
             // 变量定义按任务分组，常量值接在全部针脚之后。
             int taskIndex = 0;
             for (Task task : tasks) {

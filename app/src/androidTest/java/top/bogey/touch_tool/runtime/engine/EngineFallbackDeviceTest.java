@@ -30,6 +30,8 @@ public class EngineFallbackDeviceTest {
                     calls.incrementAndGet();
                 });
                 assertEquals(1, calls.get());
+                assertEquals(request ? "JAVA_FALLBACK" : "JAVA", run.getExecutionPath());
+                assertEquals(!request, run.getExecutionFallback().isEmpty());
                 assertEquals(3, run.getProgress());
                 var after = EngineDiagnostics.snapshot();
                 assertEquals(before.javaRuns() + 1, after.javaRuns());

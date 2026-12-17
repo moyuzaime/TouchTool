@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class EngineDiagnostics {
     private EngineDiagnostics() { }
 
+    public enum Path { JAVA, JAVA_FALLBACK, RUST_VM, RUST_COMPUTE, RUST_FRAMES }
+
     public record Snapshot(long planHits, long compiles, long activeRuns, long javaRuns, long nativeRuns,
                            long fallbacks, long cachedBytes, long prepareNanos, long compileNanos,
                            long steps, long ops, long errors) { }

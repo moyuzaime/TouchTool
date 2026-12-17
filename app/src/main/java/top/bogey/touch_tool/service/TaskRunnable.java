@@ -46,6 +46,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayFailureReason;
@@ -89,6 +90,8 @@ public class TaskRunnable implements Runnable {
     // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
     private static final AtomicLong RUN_SEQ = new AtomicLong(0);
     private final String runId;
+    private volatile EngineDiagnostics.Path executionPath = EngineDiagnostics.Path.JAVA;
+    private volatile String executionFallback = "";
     // 单次运行的步数上限：即使执行链成环，也不会把任务线程一直占着
     private static final int MAX_STEPS = 200_000;
 
@@ -368,6 +371,16 @@ public class TaskRunnable implements Runnable {
     public String getRunId() {
         return runId;
     }
+
+    // 样本按运行实例记录，分支或其它并发任务不能改写本次执行路径。
+    public void recordExecutionPath(EngineDiagnostics.Path path, String fallback) {
+        executionFallback = fallback;
+        executionPath = path;
+    }
+
+    public String getExecutionPath() { return executionPath.name(); }
+
+    public String getExecutionFallback() { return executionFallback; }
 
     // 显示路由 --------------------------------------------------------------------- start
 

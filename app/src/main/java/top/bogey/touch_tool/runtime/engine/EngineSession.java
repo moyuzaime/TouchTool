@@ -30,6 +30,7 @@ public final class EngineSession implements AutoCloseable {
     public static EngineSession open(Task task, TaskRunnable runnable, StartAction entry) {
         EngineSession session = new EngineSession();
         EngineOptions.Mode mode = EngineOptions.mode();
+        String reason = "";
         // 已提交的分支跟随原根任务，不能因关闭后续启动开关而重放到其它引擎。
         boolean branch = entry instanceof InnerStartAction inner && inner.getBranch() != null;
         if (mode != null || branch) {
@@ -44,12 +45,18 @@ public final class EngineSession implements AutoCloseable {
                 session.release();
                 if (branch) throw failure;
                 EngineDiagnostics.FALLBACK.incrementAndGet();
-                EngineDiagnostics.fallback = failure instanceof Rejected || failure instanceof RustError
+                reason = failure instanceof Rejected || failure instanceof RustError
                         ? failure.getMessage() : failure.getClass().getSimpleName();
+                EngineDiagnostics.fallback = reason;
             } finally {
                 EngineDiagnostics.PREPARE_NS.addAndGet(System.nanoTime() - begin);
             }
         }
+        EngineDiagnostics.Path path = session.frames != null ? EngineDiagnostics.Path.RUST_FRAMES
+                : session.compute != null ? EngineDiagnostics.Path.RUST_COMPUTE
+                : session.run != null ? EngineDiagnostics.Path.RUST_VM
+                : mode != null ? EngineDiagnostics.Path.JAVA_FALLBACK : EngineDiagnostics.Path.JAVA;
+        runnable.recordExecutionPath(path, reason);
         if (session.run == null && session.frames == null) EngineDiagnostics.JAVA.incrementAndGet();
         else EngineDiagnostics.NATIVE.incrementAndGet();
         EngineDiagnostics.ACTIVE.incrementAndGet();
@@ -57,8 +64,8 @@ public final class EngineSession implements AutoCloseable {
     }
 
     // 只允许记录由适配层构造的原因，避免泄漏来自任务或业务调用的异常正文。
-    static final class Rejected extends IllegalArgumentException {
-        Rejected(String message) { super(message); }
+    public static final class Rejected extends IllegalArgumentException {
+        public Rejected(String message) { super(message); }
     }
 
     private void prepare(Task task, TaskRunnable runnable, StartAction entry, EngineOptions.Mode mode) {

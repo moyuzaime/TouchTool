@@ -23,6 +23,7 @@ import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.engine.EngineSession;
 import top.bogey.touch_tool.runtime.nativecore.RustFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 
@@ -49,10 +50,10 @@ final class FramePlan {
         tasks.add(root);
         for (int i = 0; i < tasks.size(); i++) {
             Task task = tasks.get(i);
-            if (!ids.add(task.getId())) throw new IllegalArgumentException("重复任务 ID");
+            if (!ids.add(task.getId())) throw new EngineSession.Rejected("重复任务 ID");
             int depth = 0;
             for (Task p = task; p != null; p = p.getParent())
-                if (++depth > 64) throw new IllegalArgumentException("子任务层级过深");
+                if (++depth > 64) throw new EngineSession.Rejected("子任务层级过深");
             tasks.addAll(task.getTasks());
             for (Action action : task.getActions()) {
                 if (action instanceof ExecuteTaskAction call) {
@@ -171,11 +172,11 @@ final class FramePlan {
         Pin target = output.getLinkedPin(task);
         if (target == null) return -1;
         Integer index = indices.get(target);
-        if (target.isOut() || index == null) throw new IllegalArgumentException("执行入口无效 " + target.getId());
+        if (target.isOut() || index == null) throw new EngineSession.Rejected("执行入口无效 " + target.getId());
         return index;
     }
 
     private static IllegalArgumentException rejected(Action action) {
-        return new IllegalArgumentException("需要 Java 任务帧 " + action.getId() + " " + action.getType());
+        return new EngineSession.Rejected("需要 Java 任务帧 " + action.getId() + " " + action.getType());
     }
 }

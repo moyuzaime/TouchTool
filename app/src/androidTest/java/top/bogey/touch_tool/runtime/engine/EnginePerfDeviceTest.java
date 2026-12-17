@@ -89,6 +89,7 @@ public class EnginePerfDeviceTest {
         if (cold) EngineOptions.trim();
         var before = EngineDiagnostics.snapshot();
         long bytes = RustCore.transferBytes(), calls = RustCore.jniCalls(), jniNs = RustCore.jniNanos();
+        var rustBefore = RustCore.allocations();
         long nativeBefore = Debug.getNativeHeapAllocatedSize(), gc = Bench.art("gc-count");
         long allocation = Bench.art("bytes-allocated");
         long start = System.nanoTime();
@@ -99,10 +100,11 @@ public class EnginePerfDeviceTest {
         long end = System.nanoTime();
         long allocated = Bench.art("bytes-allocated") - allocation;
         long nativeAfter = Debug.getNativeHeapAllocatedSize();
+        var rustAfter = RustCore.allocations();
         var after = EngineDiagnostics.snapshot();
         long hit = after.planHits() - before.planHits();
         long compiles = after.compiles() - before.compiles();
-        Bench.emit(new JSONObject().put("kind", "engine").put("case", name).put("round", round)
+        Bench.emit(new JSONObject().put("kind", "engine").put("path", run.getExecutionPath()).put("case", name).put("round", round)
                 .put("n", n).put("actual", run.getProgress()).put("sleeps", run.calls)
                 .put("ns", end - start).put("runNs", end - ready).put("toStackNs", run.pushed - start)
                 .put("prepareNs", after.prepareNanos() - before.prepareNanos())
@@ -116,7 +118,11 @@ public class EnginePerfDeviceTest {
                 .put("jniCalls", RustCore.jniCalls() - calls).put("jniNs", RustCore.jniNanos() - jniNs)
                 .put("bytes", RustCore.transferBytes() - bytes).put("handles", RustCore.activeHandles())
                 .put("alloc", allocated).put("gc", Bench.art("gc-count") - gc)
-                .put("nativeBefore", nativeBefore).put("nativeAfter", nativeAfter));
+                .put("nativeBefore", nativeBefore).put("nativeAfter", nativeAfter)
+                .put("rustLive", rustAfter.liveBytes()).put("rustPeak", rustAfter.peakBytes())
+                .put("rustAllocated", rustAfter.allocatedBytes() - rustBefore.allocatedBytes())
+                .put("rustFreed", rustAfter.freedBytes() - rustBefore.freedBytes())
+                .put("rustAllocs", rustAfter.allocs() - rustBefore.allocs()));
         assertEquals(EngineDiagnostics.lastFallback(), before.nativeRuns() + 1, after.nativeRuns());
         assertEquals(after.activeRuns(), before.activeRuns());
         assertEquals(n, run.getProgress());
@@ -156,6 +162,8 @@ public class EnginePerfDeviceTest {
     // 仅在内存组轮询 Native heap。此轮不计入性能分布，退出及清理后再采一次。
     @Test public void nativeMemory() throws Exception {
         Task task = Bench.chain(10000, false);
+        var rustBefore = RustCore.allocations();
+        assertTrue("采样构建缺少分配计数", rustBefore.liveBytes() >= 0);
         long baseline = Debug.getNativeHeapAllocatedSize();
         AtomicBoolean sampling = new AtomicBoolean(true);
         AtomicLong peak = new AtomicLong(baseline);
@@ -175,9 +183,13 @@ public class EnginePerfDeviceTest {
         long cached = Debug.getNativeHeapAllocatedSize();
         EngineOptions.trim();
         long cleaned = Debug.getNativeHeapAllocatedSize();
+        var rustAfter = RustCore.allocations();
         Bench.emit(new JSONObject().put("kind", "memory").put("n", 10000).put("baseline", baseline)
                 .put("peak", peak.get()).put("cached", cached).put("cleaned", cleaned)
-                .put("handles", RustCore.activeHandles()).put("resources", Bench.resources()));
+                .put("handles", RustCore.activeHandles()).put("resources", Bench.resources())
+                .put("rustBaseline", rustBefore.liveBytes()).put("rustPeak", rustAfter.peakBytes())
+                .put("rustCleaned", rustAfter.liveBytes()));
+        assertTrue(rustAfter.liveBytes() - rustBefore.liveBytes() <= 8 * 1024 * 1024);
         assertEquals(handles, RustCore.activeHandles());
     }
 }
