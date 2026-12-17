@@ -20,19 +20,22 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.Stack;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.parent.DynamicPinsAction;
+import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.other.log.ActionLog;
@@ -80,7 +83,8 @@ public class TaskRunnable implements Runnable {
 
     private int progress = 0;
     // 诊断：统计每个动作被执行的次数，用来发现执行链成环导致的重复执行
-    private final ConcurrentHashMap<String, Integer> execCounts = new ConcurrentHashMap<>();
+    private static final Pattern THREAD_SPACES = Pattern.compile("\\s+");
+    private final ConcurrentHashMap<String, AtomicInteger> execCounts = new ConcurrentHashMap<>();
     // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
     private static final AtomicLong RUN_SEQ = new AtomicLong(0);
     private final String runId;
@@ -191,12 +195,12 @@ public class TaskRunnable implements Runnable {
 
     // 重复执行最多的前几个动作，用于定位成环点
     private String topRepeats(int count) {
-        List<Map.Entry<String, Integer>> list = new ArrayList<>(execCounts.entrySet());
-        list.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        List<Map.Entry<String, AtomicInteger>> list = new ArrayList<>(execCounts.entrySet());
+        list.sort((a, b) -> Integer.compare(b.getValue().get(), a.getValue().get()));
         StringBuilder builder = new StringBuilder();
         for (int i = 0; i < Math.min(count, list.size()); i++) {
-            Map.Entry<String, Integer> entry = list.get(i);
-            builder.append(entry.getKey()).append('x').append(entry.getValue()).append(' ');
+            Map.Entry<String, AtomicInteger> entry = list.get(i);
+            builder.append(entry.getKey()).append('x').append(entry.getValue().get()).append(' ');
         }
         return builder.toString();
     }
@@ -224,7 +228,9 @@ public class TaskRunnable implements Runnable {
                     requireDisplay();
                 }
                 task.execute(this, startAction, result -> {
-                    if (result) listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onStart(this));
+                    if (result && !listeners.isEmpty()) {
+                        for (ITaskListener listener : listeners) listener.onStart(this);
+                    }
                 });
             } catch (Throwable e) {
                 AppLog.e(e);
@@ -256,9 +262,10 @@ public class TaskRunnable implements Runnable {
                 long execMs = (System.nanoTime() - execStartNanos) / 1_000_000;
                 int maxRepeat = 0;
                 String maxId = null;
-                for (java.util.Map.Entry<String, Integer> e : execCounts.entrySet()) {
-                    if (e.getValue() > maxRepeat) {
-                        maxRepeat = e.getValue();
+                for (Map.Entry<String, AtomicInteger> e : execCounts.entrySet()) {
+                    int repeats = e.getValue().get();
+                    if (repeats > maxRepeat) {
+                        maxRepeat = repeats;
                         maxId = e.getKey();
                     }
                 }
@@ -273,7 +280,7 @@ public class TaskRunnable implements Runnable {
         String prefix = startAction instanceof InnerStartAction ? "tt-branch-" : "tt-task-";
         String title = task.getTitle();
         if (title == null || title.isEmpty()) title = task.getId();
-        title = title.replaceAll("\\s+", "_");
+        title = THREAD_SPACES.matcher(title).replaceAll("_");
         if (title.length() > 12) title = title.substring(0, 12);
         return prefix + title;
     }
@@ -323,6 +330,19 @@ public class TaskRunnable implements Runnable {
     public Task getTask() {
         if (taskContextStack.isEmpty()) return task;
         return taskContextStack.peek().getTask();
+    }
+
+    // 未进入执行帧的预览/编辑调用保留原有动态输入列表。
+    public <T extends Action & DynamicPinsAction> List<Pin> inputPins(T action) {
+        if (!RuntimeBindings.DYNAMIC_INPUT_CACHE || taskContextStack.isEmpty()) return action.getDynamicPins();
+        return taskContextStack.peek().bindings.inputs(action);
+    }
+
+    // 查询只解析目标，取值、输出重置、短路和日志仍由动作按需执行。
+    public Pin resolveLink(Pin pin) {
+        if (!RuntimeBindings.JAVA_RUNTIME_INDEX || taskContextStack.isEmpty()) return pin.getLinkedPin(getTask());
+        TaskContext frame = taskContextStack.peek();
+        return frame.bindings.resolve(frame.task, pin);
     }
 
     public Action getAction() {
@@ -1400,14 +1420,17 @@ public class TaskRunnable implements Runnable {
 
     public void addExecuteProgress(Action action) {
         progress++;
-        execCounts.merge(action.getId(), 1, Integer::sum);
+        // 重复执行只递增已有计数，超过步数上限才生成排序诊断。
+        execCounts.computeIfAbsent(action.getId(), key -> new AtomicInteger()).incrementAndGet();
         if (progress > MAX_STEPS) {
             android.util.Log.e("BlueprintPerf", "run " + runId + " 超过步数上限 " + MAX_STEPS
                     + "，疑似执行链成环，强制停止。top=" + topRepeats(5));
             stop();
             return;
         }
-        listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onExecute(this, action, progress));
+        if (!listeners.isEmpty()) {
+            for (ITaskListener listener : listeners) listener.onExecute(this, action, progress);
+        }
 
         StartAction startAction = getStartAction();
         if (startAction == null || startAction.stop(this)) stop();
@@ -1415,7 +1438,9 @@ public class TaskRunnable implements Runnable {
     }
 
     public void addCalculateProgress(Action action) {
-        listeners.stream().filter(Objects::nonNull).forEach(listener -> listener.onCalculate(this, action));
+        if (!listeners.isEmpty()) {
+            for (ITaskListener listener : listeners) listener.onCalculate(this, action);
+        }
         checkStatus();
     }
 
@@ -1679,6 +1704,7 @@ public class TaskRunnable implements Runnable {
     }
 
     private static class TaskContext {
+        private final RuntimeBindings bindings = new RuntimeBindings();
         private final Task task;
         private final Action startAction;
 

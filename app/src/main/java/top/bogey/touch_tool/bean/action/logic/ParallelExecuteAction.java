@@ -65,7 +65,7 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
         MainAccessibilityService service = MainApplication.getInstance().getService();
 
         List<Pin> validPins = new ArrayList<>();
-        for (Pin dynamicPin : getDynamicPins()) {
+        for (Pin dynamicPin : runnable.inputPins(this)) {
             if (!dynamicPin.isLinked()) continue;
             validPins.add(dynamicPin);
         }

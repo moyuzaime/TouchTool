@@ -42,8 +42,8 @@ public abstract class PinBase implements Copyable {
     }
 
     protected PinBase(JsonObject jsonObject) {
-        type = GsonUtil.getAsObject(jsonObject, "type", PinType.class, PinType.NONE);
-        subType = GsonUtil.getAsObject(jsonObject, "subType", PinSubType.class, PinSubType.NORMAL);
+        type = GsonUtil.getNamedEnum(jsonObject, "type", PinType.class, PinType.NONE);
+        subType = GsonUtil.getNamedEnum(jsonObject, "subType", PinSubType.class, PinSubType.NORMAL);
     }
 
     public abstract void reset();
@@ -104,8 +104,8 @@ public abstract class PinBase implements Copyable {
         @Override
         public PinBase deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
             JsonObject jsonObject = json.getAsJsonObject();
-            PinType type = GsonUtil.getAsObject(jsonObject, "type", PinType.class, PinType.NONE);
-            PinSubType subType = GsonUtil.getAsObject(jsonObject, "subType", PinSubType.class, PinSubType.NORMAL);
+            PinType type = GsonUtil.getNamedEnum(jsonObject, "type", PinType.class, PinType.NONE);
+            PinSubType subType = GsonUtil.getNamedEnum(jsonObject, "subType", PinSubType.class, PinSubType.NORMAL);
             PinInfo pinInfo = PinInfo.getPinInfo(type, subType);
             if (pinInfo == null)
                 return null;

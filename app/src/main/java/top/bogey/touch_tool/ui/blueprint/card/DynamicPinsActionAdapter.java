@@ -208,6 +208,7 @@ public class DynamicPinsActionAdapter extends RecyclerView.Adapter<DynamicPinsAc
             return;
         }
 
+        card.getAction().invalidatePinOrder();
         notifyItemMoved(from, to);
     }
 

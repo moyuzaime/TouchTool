@@ -45,7 +45,7 @@ public class BooleanAndAction extends CalculateAction implements DynamicPinsActi
         boolean shortCircuit = shortPin.getValue(PinBoolean.class).getValue();
         // 与：遇到 false 即为 false；或：遇到 true 即为 true
         boolean result = !isOr;
-        for (Pin dynamicPin : getDynamicPins()) {
+        for (Pin dynamicPin : runnable.inputPins(this)) {
             boolean value = ((PinBoolean) getPinValue(runnable, dynamicPin)).getValue();
             if (isOr) {
                 result |= value;

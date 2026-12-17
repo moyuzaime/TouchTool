@@ -67,6 +67,21 @@ public class GsonUtil {
         return prettyGson.toJson(src);
     }
 
+    // 仅用于存档名与枚举名一致的动作和针脚类型，避免反复创建 JsonTreeReader。
+    // 未知名称、显式 null 和异常输入仍交由原适配器处理，保留旧存档行为。
+    public static <E extends Enum<E>> E getNamedEnum(JsonObject object, String key, Class<E> type, E fallback) {
+        var value = object.get(key);
+        if (value == null) return fallback;
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            try {
+                return Enum.valueOf(type, value.getAsString());
+            } catch (IllegalArgumentException ignored) {
+                // 保留 Gson 对旧名称和未识别枚举的处理。
+            }
+        }
+        return getAsObject(object, key, type, fallback);
+    }
+
     public static <T> T getAsObject(JsonObject jsonObject, String key, Class<T> clazz, T defaultValue) {
         if (jsonObject.has(key)) {
             try {

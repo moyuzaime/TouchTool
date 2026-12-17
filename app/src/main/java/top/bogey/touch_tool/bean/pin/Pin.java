@@ -82,6 +82,23 @@ public class Pin extends Identity {
         hide = GsonUtil.getAsBoolean(jsonObject, "hide", false);
     }
 
+    // 模板同步和动态输入配置可能在挂到动作后重写标识。
+    @Override public void setUid(String uid) {
+        super.setUid(uid);
+        invalidateOwnerIndex();
+    }
+
+    @Override public void setId(String id) {
+        super.setId(id);
+        invalidateOwnerIndex();
+    }
+
+    private void invalidateOwnerIndex() {
+        if (listeners.isEmpty()) return;
+        for (PinListener listener : listeners)
+            if (listener instanceof Action action) action.invalidatePinOrder();
+    }
+
     public void sync(Pin pin) {
         setId(pin.getId());
         setUid(pin.getUid());
