@@ -52,7 +52,7 @@
 <li><a href="#group-7">文本（20）</a></li>
 <li><a href="#group-8">条件（2）</a></li>
 <li><a href="#group-9">控件（14）</a></li>
-<li><a href="#group-10">图片（16）</a></li>
+<li><a href="#group-10">图片（17）</a></li>
 <li><a href="#group-11">区域与位置（15）</a></li>
 <li><a href="#group-12">列表（17）</a></li>
 <li><a href="#group-13">字典、线程与文件（30）</a></li>
@@ -60,13 +60,14 @@
 </ul>
   <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
 <p><strong>先试一个能看到结果的任务</strong>　在同一张蓝图里添加<a href="#card-MANUAL_START">手动执行</a>和<a href="#card-SEND_TOAST">弹出提示</a>。把前者底部的「执行」拖到后者顶部的「执行」，在「内容」填入「运行成功」。保存后从手动执行悬浮窗点这个任务，屏幕上会出现提示。</p>
-<p><strong>查找卡片</strong>　下方 14 个章节覆盖 241 个不同动作。点章节名，再点卡名。也可用页面查找搜索中文卡名或 <code>ActionType</code>。跨章节的同一张卡共用一份说明，每章只统计正文收录的卡片。</p>
+<p><strong>查找卡片</strong>　下方 14 个章节覆盖 242 个不同动作。点章节名，再点卡名。也可用页面查找搜索中文卡名或 <code>ActionType</code>。跨章节的同一张卡共用一份说明，每章只统计正文收录的卡片。</p>
 <p><strong>读懂针脚</strong>　执行线决定下一步，数据线把上游结果交给下游。找不到参数时，先点眼睛切到全展开，再核对「方式」或「显示类型」。参见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/针脚类型说明.md" target="_blank" rel="noopener noreferrer">针脚类型与渲染图</a>和<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#pins" target="_blank" rel="noopener noreferrer">蓝图操作图解</a>。</p>
+<p><strong>编辑针脚值</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#zoom" target="_blank" rel="noopener noreferrer">蓝图缩放</a>低于 35% 时隐藏值控件。双指放大到 35% 或以上并结束缩放后，已展开针脚的值控件会逐帧出现。缩放不会修改针脚值或连线。</p>
 <p><strong>查看卡片位置</strong>　右下角的 <code>x,y</code> 表示卡片左上角在蓝图网格中的位置。坐标在数据针脚下方单独显示，拖动卡片时随网格位置更新。</p>
 <p><strong>更改卡片配色</strong>　在「设置 → 偏好设置 → 动态颜色」开启开关，点文字区域选色并保存。卡面、描边、标题和普通工具图标随主题变化。单选菜单以主色高亮当前项，多选浮层同时显示勾号。数据针脚和连线保留类型色。</p>
 <p><strong>多选菜单</strong>　点「模板比例」「显示类型」等针脚可连续勾选。菜单按选项长度调整宽度，超过五项时可上下滚动。搜索保留原有选择，点搜索框右侧的「清空」可取消全部勾选。</p>
 <p><strong>收起卡片后连线</strong>　将线拖到可见且兼容的针脚上。要连接隐藏的针脚，先点眼睛展开卡片。长按已连线的针脚可挪线，松开到卡片空白处或取消拖动会保留原线。<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#pins" target="_blank" rel="noopener noreferrer">查看「获取时间」示例</a></p>
-<p><strong>选择运行屏幕</strong>　在任务菜单中选「运行屏幕」，默认跟随设置。虚拟屏依赖 Root 或 Shizuku，首次建屏失败时可能回退主屏。运行点击或输入任务前，先核对目标屏幕。详见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/虚拟屏使用说明.md" target="_blank" rel="noopener noreferrer">虚拟屏使用说明</a>。</p>
+<p><strong>选择运行屏幕</strong>　在任务菜单中选「运行屏幕」，默认跟随设置。虚拟屏依赖 Root 或 Shizuku。自动分配首次建屏失败时可能回退主屏，指定屏不可用时停止本次运行。运行点击或输入任务前，先核对目标屏幕。详见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/虚拟屏使用说明.md" target="_blank" rel="noopener noreferrer">虚拟屏使用说明</a>。</p>
 <p><strong>按场景选卡</strong>　下列组合按用途排列，连线时请区分执行针脚与数据针脚。点击渲染图可查看原图。</p>
 <p><strong>找到就点</strong>　<a href="#card-TOUCH_NODE_FIND">查找并点击</a> 可按文本或 ViewId 定位。找不到时从「未达成」接到<a href="#card-LOG">输出日志</a>。</p>
 <p><strong>检查按钮能否使用</strong>　将<a href="#card-FIND_NODE">查找控件</a>的「控件」接到<a href="#card-GET_NODE_INFO">获取控件信息</a>，再将「是否可用」接到<a href="#card-IF_LOGIC">如果…就…</a>的「条件」。从查找成功的执行出口连到判断卡。</p>
@@ -869,7 +870,7 @@
 <li>超时(ms)（输入，整数）：默认 5000；≤0 表示一直等到分支全部结束。</li>
 <li>执行（输出，执行，可增删）：默认第一个分支，可通过「添加执行」继续增加分支。</li>
 <li>添加执行（输出，执行）：为卡片添加分支针脚。</li>
-<li>结果（输出，布尔）：完成的分支数是否达到「完成数」。</li>
+<li>结果（输出，布尔）　只有正常完成的分支达到「完成数」且未超时、未停止时才为真。清理时被停止的分支不计入完成数。</li>
 <li>完成（输出，执行）：达成或分支全部结束后的出口。</li>
 </ul>
 </li>
@@ -1316,7 +1317,7 @@ return String(n + 1);</code></pre>
 <li>执行（输出，执行）：找到并点击成功后从此针脚继续下一张卡。</li>
 <li>目标（输入，图片）：要查找的目标图片。</li>
 <li>相似度（输入，整数）：匹配相似度阈值（0~100），默认 80。</li>
-<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>识别方式（输入，单选，不可连线，隐藏）默认智能识别、精度优先。五张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
 <li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
 <li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
 <li>随机偏移（输入，布尔）：开启后在匹配区域内随机取点点击，关闭则点区域中心。</li>
@@ -1413,7 +1414,7 @@ return String(n + 1);</code></pre>
 </blockquote>
 <h3 id="card-OPEN_APP" style="margin-top:2rem;">打开应用（<code>ActionType.OPEN_APP</code>）</h3>
 <ul>
-<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务控制虚拟屏时，纯包名由特权通道启动，带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（ActivityOptions 由主屏启动路径使用）。虚拟屏启动失败时改在主屏启动，后续动作也切到主屏并记录原因。目标 App 正在主屏前台时停止本次任务，保留用户正在使用的窗口。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时恢复原声音设置，单独录制不解除静音。
+<li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务控制虚拟屏时，纯包名由特权通道启动，带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（ActivityOptions 由主屏启动路径使用）。虚拟屏启动失败时改在主屏启动，后续动作也切到主屏并记录原因。目标 App 正在主屏前台时停止本次任务，保留用户正在使用的窗口。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时解除本屏的静音要求。同一应用在其他屏仍需静音时保持静音，单独录制不解除静音。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/OPEN_APP.png"><img src="../../cards/OPEN_APP.png" loading="lazy" alt="打开应用卡片" width="240" /></a>
 </li>
@@ -1579,10 +1580,12 @@ return String(n + 1);</code></pre>
 <li>未达成（输出，执行）：没有目标应用/通道不支持/搬移失败时走这里。</li>
 <li>目标屏幕（输入，单选，不可连线）：主屏 / 虚拟屏，默认主屏。</li>
 <li>移回主屏后（输入，单选，不可连线）：接管（保持前台）/ 停放（恢复原应用），默认接管；只在目标屏幕为主屏时生效。</li>
-<li>应用（输入，应用，隐藏）：要搬移的应用；留空时沿用当前虚拟屏上已记录的目标应用。</li>
+<li>应用（输入，应用，隐藏）：点卡片上的眼睛切到全展开。目标为主屏时，留空只取本次运行的应用。指定应用后会查找当前运行的虚拟屏和已结束任务保留的空闲屏，跳过其他任务正在控制的屏。目标为虚拟屏时，留空沿用本次记录的应用。</li>
 </ul>
 </li>
-<li><strong>示例</strong>：任务跑在虚拟屏上，「移动到主屏 → 接管」后接「等待在应用内」确认前台切换；或对误启动到主屏的应用执行「移动到虚拟屏」，后续点击卡会按新屏路由。想让用户回到原来的聊天/视频界面时选「停放」。
+<li><strong>跨任务召回</strong>：只移动当前用户的原系统任务，不重新启动应用。主屏确认收到同一任务编号后才释放对应虚拟屏。找不到目标、有多个同包窗口或无法确认时走「未达成」。由「回桌面时托管应用」托管的窗口用该卡的「召回主屏」取回。
+</li>
+<li><strong>示例</strong>：任务 A 用「应用流转」投放抖音并结束。任务 B 连接「手动执行 → 移动应用到屏幕」，目标选「主屏」，应用选「抖音」，移回主屏后选「接管（保持前台）」。执行 B 即可继续使用原页面。若要恢复主屏原先的应用，改选「停放」。
 </li>
 <li><strong>图解</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#windows" target="_blank" rel="noopener noreferrer">虚拟屏窗口与控制状态</a>
 </li>
@@ -1602,7 +1605,7 @@ return String(n + 1);</code></pre>
 <li>应用或界面（输入，应用）指定目标应用，或连接「退出应用时执行」的「触发界面」。召回时选择与托管时相同的应用。</li>
 <li>等待（毫秒）（输入，数字）仅托管时显示，默认 800，范围 0 到 10000。等待后再次核对桌面和原任务。</li>
 <li>执行（输出，执行）已确认托管画面或已确认原任务返回主屏。</li>
-<li>未达成（输出，执行）无法确认桌面、原任务不唯一、屏池有占用或保留屏、无特权通道、召回目标不匹配等。</li>
+<li>未达成（输出，执行）无法确认桌面、原任务不唯一、已有托管或虚拟屏数量已达上限、无特权通道、召回目标不匹配等。</li>
 <li>结果说明（输出，文本）返回执行结果或未达成原因，可接到提示或日志。</li>
 </ul>
 </li>
@@ -1617,7 +1620,7 @@ return String(n + 1);</code></pre>
 </ul>
 <h3 id="card-CAST_APP" style="margin-top:2rem;">应用流转（<code>ActionType.CAST_APP</code>）</h3>
 <ul>
-<li><strong>用途</strong>：把应用投到虚拟屏并保持运行。屏按「保留到空闲」策略租借：任务结束后屏上应用继续运行，主屏看不到；到空闲超时由屏池自动回收（屏上还有应用在跑时只续期、不回收），也可在「设置 → 任务设置 → 虚拟屏 → 释放所有虚拟屏」一键收回。流转在目标应用出现在虚拟屏后提交运行路由。任务或悬浮窗已经控制虚拟屏、目标应用在主屏前台或启动失败时走「未达成」。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时恢复原声音设置，单独录制不解除静音。
+<li><strong>用途</strong>：把应用投到虚拟屏并保持运行。屏按「保留到空闲」策略租借，任务结束后屏上应用继续运行。屏上还有应用时续期，空闲超时后回收。需要原页面时用<a href="#card-MOVE_APP_DISPLAY">移动应用到屏幕</a>指定同一应用召回。设置里的「释放所有虚拟屏」会关闭流转应用。流转在目标应用出现在虚拟屏后提交运行路由。各个顶层任务独立用屏。没有可用的屏且已达上限、目标应用在主屏前台或启动失败时走「未达成」。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时解除本屏的静音要求。同一应用在其他屏仍需静音时保持静音，单独录制不解除静音。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/CAST_APP.png"><img src="../../cards/CAST_APP.png" loading="lazy" alt="应用流转卡片" width="300" /></a>
 </li>
@@ -1629,7 +1632,7 @@ return String(n + 1);</code></pre>
 <li>应用（输入，应用）：要投到虚拟屏的应用。</li>
 </ul>
 </li>
-<li><strong>示例</strong>：打开某个长驻 App 后接本卡，任务结束该 App 仍在虚拟屏运行；需要观察时在运行态角标点开预览，或到虚拟屏设置里释放。
+<li><strong>示例</strong>：用本卡选择要保持运行的应用，任务结束后可从「工具 → 虚拟屏预览」查看画面，再用另一个任务召回主屏。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/app/CastAppAction.java" target="_blank" rel="noopener noreferrer">CastAppAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-4">返回本章</a> · <a href="#index">目录</a>
 </li>
@@ -3433,7 +3436,7 @@ return String(n + 1);</code></pre>
 </ul>
 <h3 id="card-EDITTEXT_INPUT" style="margin-top:2rem;">输入框输入文本（<code>ActionType.EDITTEXT_INPUT</code>）</h3>
 <ul>
-<li><strong>用途</strong>：对文本输入框输入文本。给输入框控件聚焦后设置文本，可先追加到已有文本、输入完成后可模拟回车；输入失败走「未达成」。虚拟屏上会先检查 IME 策略：Android 14/17 已移除分屏输入法接口时，任务日志标记「IME 不可用」，并优先节点 <code>setText</code>、失败再退回「特权剪贴板 + Ctrl+A/Ctrl+V」注入。
+<li><strong>用途</strong>：对文本输入框输入文本。给输入框控件聚焦后设置文本，可先追加到已有文本、输入完成后可模拟回车；输入失败走「未达成」。虚拟屏上优先使用节点 <code>setText</code>，失败后改用特权剪贴板和 Ctrl+A、Ctrl+V。建屏时未能确认键盘在虚拟屏显示的，任务日志会提示「未确认虚拟屏本地输入法策略」。
 </li>
 <li><strong>何时用</strong>：往搜索框、表单输入框里写文本时。
 </li>
@@ -3601,7 +3604,10 @@ return String(n + 1);</code></pre>
 <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
 <p><strong>本章速查</strong>　<a href="#index">返回目录</a></p>
 <p>截图与处理　<a href="#card-GET_IMAGE">获取屏幕界面</a> · <a href="#card-LOAD_IMAGE">加载图片</a> · <a href="#card-CROP_IMAGE">裁剪图片</a> · <a href="#card-RESIZE_IMAGE">缩放图片</a> · <a href="#card-SAVE_IMAGE">保存图片</a></p>
-<p>图片匹配　<a href="#card-FIND_IMAGE">识别图片</a> · <a href="#card-FIND_IMAGES">识别所有匹配图片</a> · <a href="#card-IS_IMAGE_EXIST">图片是否存在</a> · <a href="#card-TOUCH_IMAGE">点击图片</a></p>
+<p>图片匹配　<a href="#card-FIND_IMAGE">识别图片</a> · <a href="#card-FIND_IMAGES">识别所有匹配图片</a> · <a href="#card-FIND_IMAGE_BATCH">批量识别图片</a> · <a href="#card-IS_IMAGE_EXIST">图片是否存在</a> · <a href="#card-TOUCH_IMAGE">点击图片</a></p>
+<p><strong>五张匹配卡的共同参数</strong>　新建卡片使用 TouchVision 和智能识别的精度优先档。完全展开后可选识图引擎、识别方式和查找区域。「OpenCV 对照」使用相同参数，关闭模板缓存、跨帧复用、位置优先和自研排除、满分修正。若要比较原尺寸完整搜索，选标准识别或智能精度优先。均衡档可能偏移或漏检，要求严格定位时请保留精度优先。只在允许位置优先于全局分数时开启「上次位置优先」。</p>
+<p>「限制自研算子单线程」只影响自研平方差排除，不改变 OpenCV 的线程数，也不改变阈值和搜索范围。降低轮询频率可增大「检查间隔」。<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#image-preview" target="_blank" rel="noopener noreferrer">预览测速</a>可核对两种引擎。</p>
+<p>连续识别时，「识别图片」「识别所有匹配图片」「图片是否存在」每次仍读取当前图片。未开启上次位置优先时，仅在同一运行、屏幕、方向和参数下，模板与搜索区域逐像素一致才可复用结果。历史像素副本全进程最多 8 组、合计 24 MiB，回收后重新搜索。「点击图片」始终重新匹配，点击后清除结果复用资格。</p>
 <p>二维码与目标　<a href="#card-CREATE_QRCODE">生成二维码</a> · <a href="#card-PARSE_QRCODE">解析二维码</a> · <a href="#card-YOLO_DETECT">目标识别</a></p>
 <p>颜色　<a href="#card-GET_COLOR">获取颜色</a> · <a href="#card-FIND_COLORS">识别颜色</a> · <a href="#card-FIND_MULTI_COLORS">多点找色</a> · <a href="#card-IS_COLOR_EXIST">颜色是否存在</a> · <a href="#card-COLOR_EQUAL">颜色比较</a> · <a href="#card-TOUCH_COLOR">点击颜色</a></p>
 </blockquote>
@@ -3726,9 +3732,9 @@ return String(n + 1);</code></pre>
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>识别方式（输入，单选，不可连线）切换后只显示当前方式的参数。收起或切换方式会保留原值与连线，隐藏的其他方式参数不参与计算。</li>
+<li>识别方式（输入，单选，不可连线，隐藏）切换后只显示当前方式的参数。收起或切换方式会保留原值与连线，隐藏的其他方式参数不参与计算。</li>
 <li>查找区域（输入，区域，隐藏）默认搜索整个来源。部分越界时取交集，完全越界时不命中。命中坐标相对于来源图片。</li>
-<li>上次位置优先（输入，布尔，隐藏）默认关闭。开启后先在上次命中框向四周各扩半个框的区域查找，未命中再搜完整指定区域。多个相似目标同时出现时优先返回局部结果。</li>
+<li>上次位置优先（输入，布尔，隐藏）默认关闭。开启后先根据上次命中框和移动方向扩区。未命中时，原尺寸且未启用金字塔的搜索还可检查按模板大小扩展的画面变化区，最后搜索完整指定区域。多个相似目标同时出现时优先返回局部结果，可能跳过更高分的远处目标。</li>
 <li>识别耗时(ms)（输出，整数，隐藏）只统计最后一次匹配、复核与回退，不含截图和轮询等待。</li>
 <li>匹配比例(%)（输出，整数，隐藏）表示首个命中的模板比例，原尺寸为 100，未命中为 0。整体降采样不改变模板比例。</li>
 <li>未命中原因（输出，文本，隐藏）区分缺图、区域越界、模板尺寸或像素无效、没有达到阈值的目标。成功时为空。</li>
@@ -3736,9 +3742,17 @@ return String(n + 1);</code></pre>
 <li>匹配相似度（输出，整数）：命中的实际相似度（0-100）。</li>
 </ul>
 </li>
+<li><strong>停止任务</strong>　五张图片卡在每次切换模板比例前检查任务是否已停止。当前一次匹配结束后丢弃已取消的结果，不继续搜索其余比例。
+</li>
+<li><strong>颜色与区域</strong>　五张图片卡在截图和模板色域不同时统一到 sRGB 后比较，同色域保留原始数值。查找区域按原始截图坐标指定，命中框包含该区域相对于原图的偏移。
+</li>
+<li><strong>连续查找</strong>　单目标原尺寸彩色查找中，纯色或带透明掩码的模板在相似度 90～99 且上次未命中时，可提前排除当前画面。可能命中时仍按原图评分。每次都检查本次输入，不复用上次的命中框。
+</li>
+<li><strong>满分复核</strong>　标准和智能精确档在原尺寸、彩色、无掩码且相似度为 100 时，单目标复核最佳框，多目标相关匹配在过滤前复核可能完全一致的窗口。复核会逐行比较来源与模板的全部颜色值。只有这些数值完全一致才补回满分。原有满分结果仍沿用，相关系数为 1 并不保证逐像素相同。
+</li>
 <li><strong>七种识别方式</strong>
 <ul>
-<li>智能识别默认选「均衡」。短边不足 32 像素、纯色、带透明掩码的模板直接用原图。其余模板按大小降采样或建金字塔，均衡档复核候选，未命中时回退原图。速度优先减少复核和回退，精度优先直接搜原图。</li>
+<li>智能识别默认选「精度优先」，直接搜原图。使用 TouchVision 均衡档时，相似度 100 的原尺寸、彩色、无掩码多目标查找按精度优先处理。其他均衡请求中，短边不足 32 像素、纯色、带透明掩码的模板直接用原图。其余模板按大小降采样或建金字塔，均衡档复核候选，未命中时回退原图。保存过的速度优先值按精度优先执行。</li>
 <li>标准识别按原尺寸做彩色匹配。颜色或细节很重要时先用此方式。</li>
 <li>快速识别可选自动、两倍或四倍降采样。原图复核默认开启，在候选附近按原尺寸重新定位。关闭后坐标精度受倍率限制。</li>
 <li>多尺度识别允许勾选 0.5、0.8、1.0、1.2、1.5 倍。留空时搜索 0.8、1.0、1.2 倍。比例作用于模板，多个比例的命中框统一去重。</li>
@@ -3774,7 +3788,7 @@ return String(n + 1);</code></pre>
 <li>图片(默认全屏)（输入，图片，隐藏）：要查找的图片；不连线时直接对当前屏幕截图查找。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>识别方式（输入，单选，不可连线，隐藏）默认智能识别、精度优先。五张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
 <li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
 <li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
 <li>最多匹配数（输入，整数，隐藏）默认 100，范围 1–100。结果按相似度从高到低去重并截断。金字塔先筛候选，密集场景可能少于标准识别。</li>
@@ -3785,6 +3799,23 @@ return String(n + 1);</code></pre>
 <li><strong>示例</strong>：目标选「未读红点」，找到后「区域列表」接「遍历列表」，循环里「取区域中心」→「点击位置」点掉所有红点。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/FindImagesAction.java" target="_blank" rel="noopener noreferrer">FindImagesAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-10">返回本章</a> · <a href="#index">目录</a>
+</li>
+</ul>
+<h3 id="card-FIND_IMAGE_BATCH" style="margin-top:2rem;">批量识别图片（<code>ActionType.FIND_IMAGE_BATCH</code>）</h3>
+<ul>
+<li><strong>用途</strong>　每轮只取一帧，按目标列表顺序为每张模板查找一个最佳位置。找到符合策略的结果走「执行」，超时走「未达成」。多处查找同一张模板用<a href="#card-FIND_IMAGES">识别所有匹配图片</a>。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE_BATCH.png"><img src="../../cards/FIND_IMAGE_BATCH.png" loading="lazy" alt="批量识别图片卡片" width="410" /></a>
+</li>
+<li><strong>输入</strong>　将「新建列表」的图片列表接到「目标列表」，相似度默认 80，范围 0–100。可连入来源图片，未连接时从当前任务运行屏幕截图。默认超时 3000 ms，检查间隔 200 ms。完全展开后可设置区域、结果选择及<a href="#card-FIND_IMAGE">七种识别方式</a>。
+</li>
+<li><strong>结果选择</strong>　「逐张返回」按输入顺序输出命中项。「首个命中」找到第一张就返回。「全部命中」要求每张都命中。「全局最佳」只取最高分，同分取前者。空列表不算命中。
+</li>
+<li><strong>输出</strong>　目标下标从 0 开始，区域列表和相似度列表与下标列表一一对应。重复模板保留各自下标。失败清空三个列表。展开后可读整批识别耗时、首个命中的匹配比例和未命中原因。
+</li>
+<li><strong>示例</strong>　把「确认」「关闭」两张图片按顺序接入列表，选择「首个命中」。返回下标 1 时，本轮只找到「关闭」，取区域列表第一个元素的位置继续处理。
+</li>
+<li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/image/FindImageBatchAction.java" target="_blank" rel="noopener noreferrer">FindImageBatchAction.java</a> · <a href="#group-10">返回本章</a> · <a href="#index">目录</a>
 </li>
 </ul>
 <h3 id="card-IS_IMAGE_EXIST" style="margin-top:2rem;">图片是否存在（<code>ActionType.IS_IMAGE_EXIST</code>）</h3>
@@ -3798,7 +3829,7 @@ return String(n + 1);</code></pre>
 <li>图片(默认全屏)（输入，图片，隐藏）：匹配的源图片；不连线时直接对当前屏幕截图。</li>
 <li>目标（输入，图片）：要匹配的目标图片。</li>
 <li>相似度（输入，整数）：匹配阈值 0-100，默认 80。</li>
-<li>识别方式（输入，单选，不可连线）默认智能识别。四张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
+<li>识别方式（输入，单选，不可连线，隐藏）默认智能识别、精度优先。五张图片卡共用<a href="#card-FIND_IMAGE">识别图片</a>的七种方式与动态参数。</li>
 <li>查找区域（输入，区域，隐藏）默认搜索整个来源，部分越界时取交集，结果按原图坐标输出。</li>
 <li>识别耗时(ms)、匹配比例(%)、未命中原因（输出，隐藏）依次给出本次识别耗时、首个结果的模板比例和失败说明。</li>
 <li>结果（输出，布尔）：图片中是否存在目标。</li>

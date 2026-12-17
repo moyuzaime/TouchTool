@@ -541,7 +541,7 @@ public class DisplayUtil {
             matchResult.area.offset(clipArea.left, clipArea.top);
             return matchResult;
         } finally {
-            if (clip != null) clip.recycle();
+            recycleExtra(srcArgb, clip);
             recycleExtra(bitmap, srcArgb);
             recycleExtra(template, tmplArgb);
         }
@@ -593,7 +593,7 @@ public class DisplayUtil {
             }
             return resultList;
         } finally {
-            if (clip != null) clip.recycle();
+            recycleExtra(srcArgb, clip);
             recycleExtra(bitmap, srcArgb);
             recycleExtra(template, tmplArgb);
         }
@@ -637,7 +637,7 @@ public class DisplayUtil {
             }
             return resultList;
         } finally {
-            if (clip != null) clip.recycle();
+            recycleExtra(srcArgb, clip);
             recycleExtra(bitmap, srcArgb);
             recycleExtra(template, tmplArgb);
         }
@@ -679,7 +679,7 @@ public class DisplayUtil {
             }
             return rectList;
         } finally {
-            if (clip != null) clip.recycle();
+            recycleExtra(srcArgb, clip);
             recycleExtra(bitmap, srcArgb);
         }
     }
@@ -688,17 +688,21 @@ public class DisplayUtil {
         if (bitmap == null) return null;
         if (area == null) area = new Rect();
 
-        Bitmap tmp = null;
+        Bitmap source = bitmap;
         if (!area.isEmpty()) {
             bitmap = safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            tmp = bitmap;
             if (bitmap == null) return null;
         }
 
         int[] rgb = {Color.red(color), Color.green(color), Color.blue(color)};
 
-        List<MatchResult> matchResults = nativeMatchColor(bitmap, rgb, similarity);
-        if (tmp != null) tmp.recycle();
+        List<MatchResult> matchResults;
+        try {
+            matchResults = nativeMatchColor(bitmap, rgb, similarity);
+        } finally {
+            // 不可变位图整图裁剪可以返回原对象，只释放新创建的裁剪图。
+            recycleExtra(source, bitmap);
+        }
 
         if (matchResults == null || matchResults.isEmpty()) return null;
         matchResults.sort(Comparator.comparingDouble(result -> result.value));

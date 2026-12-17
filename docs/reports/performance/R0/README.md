@@ -1,5 +1,7 @@
 # R0 真机基线与验收记录
 
+> **2026-12-17 修复回归**　历史数据保留原样。Redmi K70 使用相同输入从 Release `261217_0725` 的 40/80 恢复到 `261217_0844` 的 80/80（每组另预热一次）。T08 的 2、4、8 分支各 10 次正常完成、10 次超时，超时返回假、分支全部停止、运行数归零。T15 的 10 次混合和 10 次显式整图复用均通过。六项识图测试在 Debug、Release 也均通过。见 [T08 修复前](regression/beforeT08/runtime.jsonl.gz)、[修复后](regression/fixedT08/runtime.jsonl.gz)、[T15 修复前](regression/beforeT15/runtime.jsonl.gz)、[修复后](regression/fixedT15/runtime.jsonl.gz)。环境文件的 revision 指构建时的 HEAD，修复构建包含本次待提交补丁。
+
 [回到方案](../../../核心性能架构升级开发方案.md#r0) · [固定输入、执行命令、指标口径与预算](../../../../tools/bench/R0.md) · [全量分位表](summary.csv) · [JSON 汇总](summary.json) · [版本差异](candidate/diff.json)
 
 ## 范围与证据

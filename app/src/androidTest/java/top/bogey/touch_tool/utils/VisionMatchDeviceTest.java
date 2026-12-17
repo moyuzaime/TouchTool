@@ -186,6 +186,35 @@ public class VisionMatchDeviceTest {
     }
 
     @Test
+    public void fullAreaKeepsCallerBitmapsAlive() {
+        Bitmap original = scene(320, 480);
+        Bitmap source = original.copy(Bitmap.Config.ARGB_8888, false);
+        original.recycle();
+        Bitmap template = Bitmap.createBitmap(source, 24, 24, 48, 48);
+        Rect all = new Rect(0, 0, source.getWidth(), source.getHeight());
+        try {
+            // 整图裁剪可能直接返回不可变输入。依次复用同一张图，覆盖所有匹配入口。
+            for (int i = 0; i < 2; i++) {
+                assertNotNull(DisplayUtil.matchTemplate(source, template, all, 80));
+                assertFalse(source.isRecycled());
+                DisplayUtil.matchAllTemplate(source, template, all, 80, 0, false);
+                assertFalse(source.isRecycled());
+                DisplayUtil.matchAllTemplatePyramid(source, template, all, 80, SCALES, false, 1);
+                assertFalse(source.isRecycled());
+                DisplayUtil.matchColor(source, Color.BLUE, all, 100);
+                assertFalse(source.isRecycled());
+                DisplayUtil.matchMultiColors(source, new int[]{Color.BLUE, Color.GREEN},
+                        new int[]{-16, 24}, 0, all, 2);
+                assertFalse(source.isRecycled());
+                assertFalse(template.isRecycled());
+            }
+        } finally {
+            template.recycle();
+            source.recycle();
+        }
+    }
+
+    @Test
     public void offsetBoundsAndOrder() {
         Bitmap src = scene(320, 480);
         List<Rect> hits = DisplayUtil.matchMultiColors(src, new int[]{Color.BLUE, Color.GREEN},

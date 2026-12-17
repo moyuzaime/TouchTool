@@ -83,6 +83,7 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
         Task currTask = runnable.getTask();
         // 超时从提交起算，提交本身花的时间（线程池满时会排队）单独记下来，便于判断「超时被排队吃掉」
         long startTime = SystemClock.uptimeMillis();
+        long timeoutMs = timeout.intValue();
 
         int branchIndex = 0;
         for (Pin dynamicPin : validPins) {
@@ -98,7 +99,9 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
                 @Override
                 public void onFinish(TaskRunnable run) {
                     BranchMonitor.removeRunning(getId());
-                    doneCount.incrementAndGet();
+                    // 停止也会触发 onFinish。只有在期限内正常结束的分支才能达成完成数。
+                    boolean inTime = timeoutMs <= 0 || SystemClock.uptimeMillis() - startTime < timeoutMs;
+                    if (!run.isStopped() && inTime) doneCount.incrementAndGet();
                     latch.countDown();
                     // 达成完成数后停止其余分支，日志由分支运行独立收尾。
                     if (doneCount.get() >= need && completed.compareAndSet(false, true)) {
@@ -124,7 +127,6 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
         boolean earlyStopped = doneCount.get() >= need;
         if (earlyStopped) stopBranches(runnableList);
 
-        long timeoutMs = timeout.intValue();
         boolean timedOut = false;
         boolean interrupted = false;
         try {
@@ -156,10 +158,11 @@ public class ParallelExecuteAction extends ExecuteAction implements DynamicPinsA
         }
 
         // 只有完成数达成才算成功；超时和任务停止都算未达成
-        resultPin.getValue(PinBoolean.class).setValue(doneCount.get() >= need);
+        boolean stopped = interrupted || runnable.isCurrentInterrupt();
+        resultPin.getValue(PinBoolean.class).setValue(!stopped && !timedOut && doneCount.get() >= need);
 
         String outcome;
-        if (interrupted) outcome = "任务停止";
+        if (stopped) outcome = "任务停止";
         else if (timedOut) outcome = "超时";
         else if (doneCount.get() >= need) outcome = "达成完成数";
         else outcome = "分支全部结束";
