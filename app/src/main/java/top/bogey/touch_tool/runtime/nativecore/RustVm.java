@@ -23,6 +23,16 @@ public final class RustVm {
         return new Event((int) fields[0], (int) fields[1], fields[2], fields[3], fields[4]);
     }
 
+    // 只读取上一批本地计算结果，调度线程在下次推进前完成通知。各行动作、变量、值、循环下标。
+    public static long[] trace(RustHandle run) {
+        int words = Math.toIntExact(RustCore.call(0, () -> RustBridge.traceSize(run.key())));
+        if (words < 0 || words > 4 * 4096 || words % 4 != 0)
+            throw new RustError(RustError.BOUNDS, "计算轨迹长度");
+        long[] result = new long[words];
+        RustCore.call(words * 8L, () -> RustBridge.trace(run.key(), result));
+        return result;
+    }
+
     public static void resume(RustHandle run, int nextAction) {
         RustCore.call(0, () -> RustBridge.resume(run.key(), nextAction));
     }

@@ -49,7 +49,10 @@ enum Phase {
     Done,
 }
 
+mod compute;
+
 struct Cursor {
+    compute: Option<compute::Frame>,
     pc: i32,
     phase: Phase,
     steps: u32,
@@ -83,10 +86,12 @@ impl ExecutionContext {
         if entry < 0 || entry as u32 != plan.start() {
             return Err(Error::Invalid);
         }
+        let compute = plan.compute().map(compute::Frame::new);
         Ok(Self {
             plan,
             signal: AtomicU8::new(0),
             state: Mutex::new(Cursor {
+                compute,
                 pc: entry,
                 phase: Phase::Ready,
                 steps: 0,
@@ -122,7 +127,26 @@ impl ExecutionContext {
         Ok(())
     }
 
-    /// 每个动作检查停止与暂停，业务步只包含非入口动作。200001 步只上报，不派发业务。
+    pub fn trace_size(&self) -> Result<usize, Error> {
+        let state = self.state.try_lock().map_err(|_| Error::Busy)?;
+        state
+            .compute
+            .as_ref()
+            .map(|frame| frame.trace.len())
+            .ok_or(Error::Invalid)
+    }
+
+    // 在 JNI 输出前释放锁；只让调度方读该批已经完成的赋值。
+    pub fn trace(&self) -> Result<Vec<i64>, Error> {
+        let state = self.state.try_lock().map_err(|_| Error::Busy)?;
+        state
+            .compute
+            .as_ref()
+            .map(|frame| frame.trace.clone())
+            .ok_or(Error::Invalid)
+    }
+
+    /// 每个动作检查停止与暂停。进入第 200001 步后按原执行器结束，不再进入后续动作。
     pub fn advance(&self, budget: i32) -> Result<Event, Error> {
         if budget <= 0 {
             return Err(Error::Invalid);
@@ -131,6 +155,12 @@ impl ExecutionContext {
         if matches!(state.phase, Phase::Done) {
             return Err(Error::Stale);
         }
+        let budget = if let Some(frame) = state.compute.as_mut() {
+            frame.trace.clear();
+            budget.min(4096)
+        } else {
+            budget
+        };
         let limit = state.steps + budget as u32;
         loop {
             match self.signal.load(Ordering::Acquire) {
@@ -154,12 +184,41 @@ impl ExecutionContext {
             state.ops += 1;
             if inst.op != Op::Start {
                 state.steps += 1;
-                if state.steps > MAX_STEPS {
+                if state.steps > MAX_STEPS && !matches!(inst.op, Op::Store(_)) {
                     return Ok(state.event(Status::Stopped, 1));
                 }
             }
             match inst.op {
                 Op::Start => {}
+                Op::Data => return Ok(state.event(Status::Error, 2)),
+                Op::Loop => {
+                    let pc = state.pc;
+                    let Some(frame) = state.compute.as_mut() else {
+                        return Ok(state.event(Status::Error, 3));
+                    };
+                    frame.enter(pc);
+                }
+                Op::Store(index) => {
+                    let pc = state.pc;
+                    let Some(plan) = self.plan.compute() else {
+                        return Ok(state.event(Status::Error, 3));
+                    };
+                    let Some(frame) = state.compute.as_mut() else {
+                        return Ok(state.event(Status::Error, 3));
+                    };
+                    let ops = frame.store(plan, pc, index);
+                    state.ops += ops;
+                    if state.steps > MAX_STEPS {
+                        return Ok(state.event(Status::Stopped, 1));
+                    }
+                    if inst.next == END {
+                        state.ops += 1;
+                        if state.compute.as_mut().is_some_and(|frame| frame.next(plan)) {
+                            state.pc = plan.body;
+                            continue;
+                        }
+                    }
+                }
                 Op::Delay(ms) if ms > 0 => {
                     state.phase = Phase::Waiting(inst.next, None);
                     state.ops += 1;

@@ -9,6 +9,7 @@ public record RustCapabilities(int version, long features) {
     public static final long COMPILER = 8;
     public static final long VM = 16;
     public static final long ADAPTERS = 32;
+    public static final long COMPUTE = 64;
 
     public boolean supports(long requested) {
         return version == VERSION && (features & requested) == requested;

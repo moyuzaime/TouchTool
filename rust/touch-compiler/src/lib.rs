@@ -2,6 +2,9 @@
 //! TTD1 校验后将动作和执行出口压缩成不可变指令。下标与 Java 快照严格一致。
 use touch_data::{PinDef, Snapshot, Value};
 
+mod compute;
+pub use compute::{Formula, Loop, Operand, Operation, Slot, Source, Store};
+
 pub const VERSION: u32 = 1;
 pub const END: i32 = -1;
 
@@ -9,6 +12,9 @@ pub const END: i32 = -1;
 pub enum Op {
     Start,
     Delay(i32),
+    Loop,
+    Store(u32),
+    Data,
     Request { alternate: Option<i32> },
 }
 
@@ -23,6 +29,7 @@ pub struct Instruction {
 pub struct TaskPlan {
     code: Box<[Instruction]>,
     start: u32,
+    compute: Option<Box<Loop>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +87,10 @@ impl TaskPlan {
 
     /// 全量预检包括不可达动作，遇未知依赖时不能留下半个可执行计划。
     pub fn compile(s: &Snapshot) -> Result<Self> {
-        if s.tasks.len() != 1 || !s.variables.is_empty() {
+        if s.tasks.len() == 1 && !s.variables.is_empty() {
+            return compute::compile(s);
+        }
+        if s.tasks.len() != 1 {
             return Err(Diagnostic::at(-1, Reason::Scope));
         }
         let mut start = None;
@@ -170,9 +180,14 @@ impl TaskPlan {
         }
         let start = start.ok_or_else(|| Diagnostic::at(-1, Reason::Start))?;
         Ok(Self {
+            compute: None,
             code: code.into_boxed_slice(),
             start,
         })
+    }
+
+    pub fn compute(&self) -> Option<&Loop> {
+        self.compute.as_deref()
     }
 
     pub fn start(&self) -> u32 {
@@ -185,7 +200,10 @@ impl TaskPlan {
 
     /// 另留 Arc 控制块、登记项和分配器对齐余量；Java 缓存另计快照与图索引。
     pub fn retained_bytes(&self) -> usize {
-        size_of::<Self>() + size_of_val(self.code.as_ref()) + 128
+        size_of::<Self>()
+            + size_of_val(self.code.as_ref())
+            + 128
+            + self.compute().map_or(0, Loop::retained_bytes)
     }
 }
 

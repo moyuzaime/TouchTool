@@ -8,7 +8,7 @@ use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
 use touch_runtime::{ExecutionContext, Signal};
-const FEATURES: i64 = 0b111111;
+const FEATURES: i64 = 0b1111111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -204,6 +204,17 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_signal, _env, k
         0=>Signal::Continue, 1=>Signal::Pause, 2=>Signal::Stop, _=>return Err(Error::Invalid)
     };
     run.signal(signal).map_err(vm_error)?;
+    Ok(0)
+});
+
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_traceSize, _env, key:jlong => {
+    let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
+    Ok(run.trace_size().map_err(vm_error)? as i64)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_trace, env, key:jlong, out:jlongArray => {
+    let run: Arc<ExecutionContext> = HANDLES.acquire(key)?;
+    let trace=run.trace().map_err(vm_error)?;
+    Call{env}.write_longs(out,&trace)?;
     Ok(0)
 });
 
