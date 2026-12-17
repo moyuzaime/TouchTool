@@ -73,7 +73,9 @@ final class BlueprintRenderer {
                     ActionType.BATTERY_START,
                     ActionType.SCREEN_START,
                     ActionType.GET_CURRENT_TIME));
+    static volatile boolean CLIP_OVERLAP = true;
     private static final int MAX_STAMPS = 64;
+    private final BlueprintTexture.Pool textures = new BlueprintTexture.Pool();
     private Configuration configuration;
     private Resources.Theme theme;
     private final Map<String, Stamp> cache = new LinkedHashMap<>(16, .75f, true) {
@@ -155,7 +157,12 @@ final class BlueprintRenderer {
     }
 
     record Stamp(Picture commands, List<Icon> icons, CardGeometry geometry, List<PinGeometry> slots, List<ExecutionSlot> execution,
-                 TextPaint position, float rightInset, int width, int height) {}
+                 TextPaint position, float rightInset, int width, int height, boolean opaque, BlueprintTexture texture) {
+        void drawContent(Canvas canvas) {
+            canvas.drawPicture(commands);
+            for (Icon icon : icons) icon.draw(canvas);
+        }
+    }
 
     static boolean enabled() {
         return CANVAS_RENDERER && CardLayoutEngine.GEOMETRY_ENGINE && Build.VERSION.SDK_INT >= 28;
@@ -247,13 +254,14 @@ final class BlueprintRenderer {
     }
 
     void clear() {
+        textures.clear();
         cache.clear();
         theme = null;
         configuration = null;
     }
 
     // 初次遇到某一精确内容时用原 XML 与系统字体排版。每颗针脚只临时存在一次，立刻解除监听。
-    private static Stamp record(Context c, Task task, Action action) {
+    private Stamp record(Context c, Task task, Action action) {
         MaterialCardView frame = new MaterialCardView(c);
         BlueprintCardColors colors = BlueprintCardColors.resolve(c);
         frame.setCardBackgroundColor(colors.surface());
@@ -317,7 +325,43 @@ final class BlueprintRenderer {
         frame.jumpDrawablesToCurrentState();
         List<Icon> icons = new ArrayList<>();
         Icon.extract(frame, frame, icons);
-        return new Stamp(captureView(frame), icons, geometry, pins, slots, text, b.position.getPaddingRight(), width, height);
+        return new Stamp(captureView(frame), icons, geometry, pins, slots, text, b.position.getPaddingRight(),
+                width, height, android.graphics.Color.alpha(colors.surface()) == 255, new BlueprintTexture(textures));
+    }
+
+    // 只裁同排、同模板且完全不透明的上层卡片覆盖的部分。每张最多检查邻近的 32 个更高图层。
+    // 使用实际落位和当前层级，搜索、替换编辑器及拖移后，下一次绘制立即恢复露出的区域。
+    static void prepareCoverage(ViewGroup host) {
+        int count = host.getChildCount();
+        for (int i = 0; i < count; i++) {
+            if (!(host.getChildAt(i) instanceof Layer back)) continue;
+            int left = 0, right = 0;
+            float scale = back.getScaleX();
+            int width = back.getWidth();
+            if (CLIP_OVERLAP && count >= BlueprintTexture.MIN_LAYERS && back.stamp.opaque()
+                    && scale >= .2f && back.getScaleY() == scale && width == back.stamp.width()) {
+                int margin = (int) Math.ceil(back.radius + 2f / scale);
+                for (int j = i + 1, end = Math.min(count, i + 33); j < end; j++) {
+                    if (!(host.getChildAt(j) instanceof Layer front) || front.stamp != back.stamp
+                            || front.getVisibility() != View.VISIBLE || front.getAlpha() != 1f
+                            || front.getScaleX() != scale || front.getScaleY() != scale
+                            || front.getY() != back.getY() || front.getWidth() != width
+                            || front.getHeight() != back.getHeight() || front.getZ() < back.getZ()
+                            || front.getAnimation() != null) continue;
+                    float delta = (front.getX() - back.getX()) / scale;
+                    // 圆角区域可能透出后排内容，裁切区两端均需保留足够边距。
+                    if (Math.abs(delta) < margin) continue;
+                    int hidden = width - (int) Math.ceil(Math.abs(delta)) - margin;
+                    if (delta < 0) left = Math.max(left, hidden);
+                    else right = Math.max(right, hidden);
+                }
+            }
+            if (left + right >= width) {
+                if (left > right) right = 0;
+                else left = 0;
+            }
+            back.cover(left, right);
+        }
     }
 
     // 一个轻量绘制节点维持系统的遮挡、阴影与局部脏区，不保留任何子控件。
@@ -329,6 +373,17 @@ final class BlueprintRenderer {
         private float positionScale;
         private int lastX, lastY;
         private boolean refreshPending;
+        private int coverLeft, coverRight;
+
+        private void cover(int left, int right) {
+            if (coverLeft == left && coverRight == right) return;
+            coverLeft = left;
+            coverRight = right;
+            // 缓存本身已包含圆角且绘制命令的背景也是圆角。覆盖密集时只需要矩形裁剪。
+            setClipToOutline(left == 0 && right == 0);
+            invalidate();
+        }
+
         boolean painted;
         private BlueprintAccessibility accessibility;
         private Paint badge;
@@ -399,12 +454,14 @@ final class BlueprintRenderer {
 
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            stamp.texture().attach();
             if (getContext().getSystemService(AccessibilityManager.class).isTouchExplorationEnabled()) enableAccessibility();
             // Action 已转发它所有针脚的变化，整张卡只需要一个监听。
             action.addListener(this);
         }
 
         @Override protected void onDetachedFromWindow() {
+            stamp.texture().detach();
             action.removeListener(this);
             super.onDetachedFromWindow();
         }
@@ -422,12 +479,26 @@ final class BlueprintRenderer {
         @Override public void onPinAdded(Pin pin, int index) { refresh(); }
         @Override public void onPinRemoved(Pin pin) { refresh(); }
         @Override public void onPinChanged(Pin pin) { refresh(); }
+        private void invalidateCoverage() {
+            if (getParent() instanceof CardLayoutView host) host.invalidateLayerCoverage();
+        }
+
+        @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            invalidateCoverage();
+        }
+
         @Override protected void onMeasure(int w, int h) {
             setMeasuredDimension(stamp.width(), stamp.height());
         }
 
         // 配置、字体、备注变化后清掉坐标字号缓存。
         void replace(Stamp stamp) {
+            invalidateCoverage();
+            if (isAttachedToWindow()) {
+                this.stamp.texture().detach();
+                stamp.texture().attach();
+            }
             this.stamp = stamp;
             position = null;
             badge = null;
@@ -437,6 +508,10 @@ final class BlueprintRenderer {
 
         void position(float scale, float grid, float x, float y) {
             if (action.getPos() == null) return;
+            if (getScaleX() != scale || lastX != action.getPos().x || lastY != action.getPos().y)
+                invalidateCoverage();
+            // 比例与缓存不一致时仅切换一次显示列表，连续变焦交由矢量命令处理。
+            if (stamp.texture().matches(scale) != stamp.texture().matches(getScaleX())) invalidate();
             setScaleX(scale);
             setScaleY(scale);
             setX(x + action.getPos().x * grid);
@@ -470,8 +545,13 @@ final class BlueprintRenderer {
 
         @Override protected void onDraw(Canvas canvas) {
             int w = getWidth();
-            canvas.drawPicture(stamp.commands());
-            for (Icon icon : stamp.icons()) icon.draw(canvas);
+            int clipped = 0;
+            if ((coverLeft != 0 || coverRight != 0) && canvas.isHardwareAccelerated()) {
+                clipped = canvas.save();
+                canvas.clipRect(coverLeft, 0, w - coverRight, getHeight());
+            }
+            if (!canvas.isHardwareAccelerated() || !stamp.texture().draw(canvas, stamp, getScaleX()))
+                stamp.drawContent(canvas);
             for (ExecutionSlot slot : stamp.execution()) slot.draw(canvas, action.getPins());
             if (position != null) {
                 TextPaint text = stamp.position();
@@ -484,6 +564,7 @@ final class BlueprintRenderer {
             }
             int count = BranchMonitor.getRunning(action.getId());
             if (count != 0) drawBadge(canvas, count);
+            if (clipped != 0) canvas.restoreToCount(clipped);
             painted = true;
         }
     }

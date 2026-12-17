@@ -1,0 +1,97 @@
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest:
+INSTRUMENTATION_STATUS: test=pixelCopyAfterTrim
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=pixelCopyAfterTrim
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=overlappingColumn
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=overlappingColumn
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=overlappingRow
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=overlappingRow
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=poolBoundAndDrop
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=poolBoundAndDrop
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=editDuringPan
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: 等待绘制节点超时
+	at org.junit.Assert.fail(Assert.java:89)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.await(CanvasDeviceTest.java:213)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.editDuringPan(CanvasTextureDeviceTest.java:249)
+
+INSTRUMENTATION_STATUS: stream=
+Error in editDuringPan(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest):
+java.lang.AssertionError: 等待绘制节点超时
+	at org.junit.Assert.fail(Assert.java:89)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.await(CanvasDeviceTest.java:213)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.editDuringPan(CanvasTextureDeviceTest.java:249)
+
+INSTRUMENTATION_STATUS: test=editDuringPan
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 24.266
+There was 1 failure:
+1) editDuringPan(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest)
+java.lang.AssertionError: 等待绘制节点超时
+	at org.junit.Assert.fail(Assert.java:89)
+	at top.bogey.touch_tool.ui.blueprint.CanvasDeviceTest.await(CanvasDeviceTest.java:213)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.editDuringPan(CanvasTextureDeviceTest.java:249)
+
+FAILURES!!!
+Tests run: 5,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
