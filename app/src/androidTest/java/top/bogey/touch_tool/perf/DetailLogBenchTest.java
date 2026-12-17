@@ -33,6 +33,7 @@ import top.bogey.touch_tool.bean.save.log.LogSave;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.runtime.engine.EngineOptions;
 import top.bogey.touch_tool.ui.tool.log.LogFloatView;
 
 /** T11 单独进程。固定夹具交错比较开关，计时结束后逐条读回验证。 */
@@ -48,8 +49,14 @@ public final class DetailLogBenchTest {
             worker.submit(() -> {
                 int rounds = Integer.parseInt(Bench.args.getString("rounds", "30"));
                 String mode = Bench.args.getString("only", "0");
-                if (mode.startsWith("fast")) {
-                    compare(activity, rounds, Integer.parseInt(mode.substring(4)));
+                boolean rust = mode.startsWith("rust");
+                if (rust || mode.startsWith("fast")) {
+                    EngineOptions.configure(rust);
+                    try {
+                        compare(activity, rounds, Integer.parseInt(mode.substring(4)));
+                    } finally {
+                        EngineOptions.configure(false);
+                    }
                     return null;
                 }
                 int order = Integer.parseInt(mode);
@@ -133,6 +140,7 @@ public final class DetailLogBenchTest {
         long collections = Bench.art("gc-count") - gc;
         DetailTrace.active = null;
         assertTrue(bytes >= 0 && gc >= 0 && allocated >= 0 && collections >= 0);
+        assertEquals(Bench.args.getString("only", "").startsWith("rust") ? "RUST_VM" : "JAVA", run.getExecutionPath());
         assertTrue(run.isFinished());
         assertFalse(run.isStopped());
         assertEquals(n, run.getProgress());
@@ -151,7 +159,7 @@ public final class DetailLogBenchTest {
         assertEquals(0, stats[7]);
         boolean fast = LogSaver.FAST_DETAIL_LOG;
         if (fast && enabled) assertTrue(stats[8] - before[8] >= n);
-        row.put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
+        row.put("engine", run.getExecutionPath()).put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
                 .put("drainNs", stats[5] - before[5]).put("writeErrors", stats[6]).put("lost", stats[7])
                 .put("unchanged", stats[8] - before[8]);
         if (probe) metrics(row, trace);

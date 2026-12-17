@@ -11,7 +11,7 @@ import r0
 MODES = ("oldOff", "oldOn", "fastOn", "fastOff")
 
 
-def analyze(folder, rounds):
+def analyze(folder, rounds, rust=False):
     """确认样本顺序、读回、资源释放和失败记录。关闭路径单独作退化检查。"""
     result = {}
     pids = set()
@@ -33,6 +33,8 @@ def analyze(folder, rounds):
             raise ValueError("应使用两个独立进程")
         pids.update(seen)
         for r in main:
+            if r["engine"] != ("RUST_VM" if rust else "JAVA"):
+                raise ValueError("实际引擎与采样配置不符")
             on = r["case"] == "original"
             r["mode"] = ("fast" if r["fast"] else "old") + ("On" if on else "Off")
             n = r["n"]
@@ -70,11 +72,12 @@ if __name__ == "__main__":
     parser.add_argument("-s", "--serial")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=30)
+    parser.add_argument("--rust", action="store_true")
     opt = parser.parse_args()
     if opt.serial:
         r0.SUITES["detail"] = "perf.DetailLogBenchTest"
         for i in range(2):
             time.sleep(3)
             r0.run(argparse.Namespace(serial=opt.serial, suite="detail", rounds=opt.rounds,
-                                      seconds=0, only="fast" + str(i), out=opt.out / str(i)))
-    analyze(opt.out, opt.rounds)
+                                      seconds=0, only=("rust" if opt.rust else "fast") + str(i), out=opt.out / str(i)))
+    analyze(opt.out, opt.rounds, opt.rust)

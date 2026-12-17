@@ -58,7 +58,10 @@ public final class EngineSession implements AutoCloseable {
                 : mode != null ? EngineDiagnostics.Path.JAVA_FALLBACK : EngineDiagnostics.Path.JAVA;
         runnable.recordExecutionPath(path, reason);
         if (session.run == null && session.frames == null) EngineDiagnostics.JAVA.incrementAndGet();
-        else EngineDiagnostics.NATIVE.incrementAndGet();
+        else {
+            runnable.setRustLogSource(true);
+            EngineDiagnostics.NATIVE.incrementAndGet();
+        }
         EngineDiagnostics.ACTIVE.incrementAndGet();
         return session;
     }
