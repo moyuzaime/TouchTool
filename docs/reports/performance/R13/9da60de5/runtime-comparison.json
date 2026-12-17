@@ -1,0 +1,1968 @@
+{
+  "candidate": {
+    "env": {
+      "runtime": {
+        "revision": "9da60de5",
+        "appSha256": "0b7d6720983db5ef3e78999348f1cf7aa2d328a54a4a3a1465dfc7646097fa35",
+        "testSha256": "d72118393acd4169a6e38f5e86136a11b8a1e533e2961073fbc944fb6612c7bd",
+        "sha256": "0d887577b28d03a50d54186358613301025d0e89d52bc4110cdc65b7793deb37",
+        "serial": "dae279cb",
+        "system": "17",
+        "size": "Physical size: 1440x3200",
+        "fixture": "R0.1",
+        "model": "23113RKC6C",
+        "cases": [
+          "T02",
+          "T03"
+        ],
+        "rounds": 10,
+        "kind": "env",
+        "api": 37,
+        "abi": "arm64-v8a",
+        "refreshHz": 120.00000762939453,
+        "version": "261217_1319",
+        "apkBytes": 35402981,
+        "heapLimit": 536870912,
+        "density": 560
+      }
+    },
+    "groups": {
+      "T02/10000": {
+        "suite": "runtime",
+        "expected": 10000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 1663472,
+            "p50": 1212416,
+            "p95": 1663472,
+            "p99": 1663472
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 11719479,
+            "p50": 5507969,
+            "p95": 11719479,
+            "p99": 11719479
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 2965526.0561498636,
+            "p50": 1626278.0512635368,
+            "p95": 2965526.0561498636,
+            "p99": 2965526.0561498636
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 280,
+            "p50": 280,
+            "p95": 280,
+            "p99": 280
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "suite": "runtime",
+        "expected": 100000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 13156496,
+            "p50": 12009472,
+            "p95": 13156496,
+            "p99": 13156496
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 36623958,
+            "p50": 32811719,
+            "p95": 36623958,
+            "p99": 36623958
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 3119045.1579724634,
+            "p50": 3000351.611205317,
+            "p95": 3119045.1579724634,
+            "p99": 3119045.1579724634
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 280,
+            "p50": 280,
+            "p95": 280,
+            "p99": 280
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "suite": "runtime",
+        "expected": 49995000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 6243216,
+            "p50": 4084824,
+            "p95": 6243216,
+            "p99": 6243216
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 25106250,
+            "p50": 13120313,
+            "p95": 25106250,
+            "p99": 25106250
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 994921.7205539485,
+            "p50": 647233.9421906177,
+            "p95": 994921.7205539485,
+            "p99": 994921.7205539485
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 1989843.441107897,
+            "p50": 1294467.8843812353,
+            "p95": 1989843.441107897,
+            "p99": 1989843.441107897
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 280,
+            "p50": 280,
+            "p95": 280,
+            "p99": 280
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "suite": "runtime",
+        "expected": 4999950000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 41266968,
+            "p50": 40763392,
+            "p95": 41266968,
+            "p99": 41266968
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 1,
+            "p50": 0,
+            "p95": 1,
+            "p99": 1
+          },
+          "ns": {
+            "count": 10,
+            "max": 139137917,
+            "p50": 121303437,
+            "p95": 139137917,
+            "p99": 139137917
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 1118102.494197076,
+            "p50": 816052.0839693439,
+            "p95": 1118102.494197076,
+            "p99": 1118102.494197076
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 2236204.988394152,
+            "p50": 1632104.1679386878,
+            "p95": 2236204.988394152,
+            "p99": 2236204.988394152
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 280,
+            "p50": 280,
+            "p95": 280,
+            "p99": 280
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      }
+    }
+  },
+  "R0": {
+    "groups": {
+      "T02/10000": {
+        "suite": "runtime",
+        "expected": 10000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 491716608,
+            "p50": 491683840,
+            "p95": 491716608,
+            "p99": 491716608
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 7,
+            "p50": 6,
+            "p95": 7,
+            "p99": 7
+          },
+          "ns": {
+            "count": 10,
+            "max": 368510260,
+            "p50": 360824218,
+            "p95": 368510260,
+            "p99": 368510260
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 35200.532186989985,
+            "p50": 27711.989898647138,
+            "p95": 35200.532186989985,
+            "p99": 35200.532186989985
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 251,
+            "p50": 251,
+            "p95": 251,
+            "p99": 251
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "suite": "runtime",
+        "expected": 49995000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 492011520,
+            "p50": 491896832,
+            "p95": 492011520,
+            "p99": 492011520
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 7,
+            "p50": 6,
+            "p95": 7,
+            "p99": 7
+          },
+          "ns": {
+            "count": 10,
+            "max": 463055781,
+            "p50": 438800885,
+            "p95": 463055781,
+            "p99": 463055781
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 24702.441735826647,
+            "p50": 22645.982553892845,
+            "p95": 24702.441735826647,
+            "p99": 24702.441735826647
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 49404.883471653295,
+            "p50": 45291.96510778569,
+            "p95": 49404.883471653295,
+            "p99": 49404.883471653295
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 251,
+            "p50": 251,
+            "p95": 251,
+            "p99": 251
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "suite": "runtime",
+        "expected": 100000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 4917149696,
+            "p50": 4917051392,
+            "p95": 4917149696,
+            "p99": 4917149696
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 79,
+            "p50": 77,
+            "p95": 79,
+            "p99": 79
+          },
+          "ns": {
+            "count": 10,
+            "max": 3138408072,
+            "p50": 2903506457,
+            "p95": 3138408072,
+            "p99": 3138408072
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 35000.687080987744,
+            "p50": 34251.77629874581,
+            "p95": 35000.687080987744,
+            "p99": 35000.687080987744
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 251,
+            "p50": 251,
+            "p95": 251,
+            "p99": 251
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "suite": "runtime",
+        "expected": 4999950000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 4926980096,
+            "p50": 4926455808,
+            "p95": 4926980096,
+            "p99": 4926980096
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 100,
+            "p50": 73,
+            "p95": 100,
+            "p99": 100
+          },
+          "ns": {
+            "count": 10,
+            "max": 5425640675,
+            "p50": 4095911821,
+            "p95": 5425640675,
+            "p99": 5425640675
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 24604.064868065892,
+            "p50": 24308.849106657293,
+            "p95": 24604.064868065892,
+            "p99": 24604.064868065892
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 49208.129736131785,
+            "p50": 48617.69821331459,
+            "p95": 49208.129736131785,
+            "p99": 49208.129736131785
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 251,
+            "p50": 251,
+            "p95": 251,
+            "p99": 251
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      }
+    },
+    "delta": {
+      "T02/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": -490471424,
+            "reduction": 0.9975341552815729
+          },
+          "p95": {
+            "absolute": -490053136,
+            "reduction": 0.9966170107477842
+          },
+          "p99": {
+            "absolute": -490053136,
+            "reduction": 0.9966170107477842
+          },
+          "max": {
+            "absolute": -490053136,
+            "reduction": 0.9966170107477842
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": -6,
+            "reduction": 1.0
+          },
+          "p95": {
+            "absolute": -7,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -7,
+            "reduction": 1.0
+          },
+          "max": {
+            "absolute": -7,
+            "reduction": 1.0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -355316249,
+            "reduction": 0.9847350351632994
+          },
+          "p95": {
+            "absolute": -356790781,
+            "reduction": 0.9681976860020125
+          },
+          "p99": {
+            "absolute": -356790781,
+            "reduction": 0.9681976860020125
+          },
+          "max": {
+            "absolute": -356790781,
+            "reduction": 0.9681976860020125
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 1598566.0613648896,
+            "multiple": 58.684997259721484
+          },
+          "p95": {
+            "absolute": 2930325.5239628735,
+            "multiple": 84.24662560203886
+          },
+          "p99": {
+            "absolute": 2930325.5239628735,
+            "multiple": 84.24662560203886
+          },
+          "max": {
+            "absolute": 2930325.5239628735,
+            "multiple": 84.24662560203886
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 29
+          },
+          "p95": {
+            "absolute": 29
+          },
+          "p99": {
+            "absolute": 29
+          },
+          "max": {
+            "absolute": 29
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": -4905041920,
+            "reduction": 0.9975575866423647
+          },
+          "p95": {
+            "absolute": -4903993200,
+            "reduction": 0.9973243653715276
+          },
+          "p99": {
+            "absolute": -4903993200,
+            "reduction": 0.9973243653715276
+          },
+          "max": {
+            "absolute": -4903993200,
+            "reduction": 0.9973243653715276
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": -77,
+            "reduction": 1.0
+          },
+          "p95": {
+            "absolute": -79,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -79,
+            "reduction": 1.0
+          },
+          "max": {
+            "absolute": -79,
+            "reduction": 1.0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -2870694738,
+            "reduction": 0.9886992781018638
+          },
+          "p95": {
+            "absolute": -3101784114,
+            "reduction": 0.9883304028157623
+          },
+          "p99": {
+            "absolute": -3101784114,
+            "reduction": 0.9883304028157623
+          },
+          "max": {
+            "absolute": -3101784114,
+            "reduction": 0.9883304028157623
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 2966099.834906571,
+            "multiple": 87.59696387819689
+          },
+          "p95": {
+            "absolute": 3084044.4708914757,
+            "multiple": 89.11382655875686
+          },
+          "p99": {
+            "absolute": 3084044.4708914757,
+            "multiple": 89.11382655875686
+          },
+          "max": {
+            "absolute": 3084044.4708914757,
+            "multiple": 89.11382655875686
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 29
+          },
+          "p95": {
+            "absolute": 29
+          },
+          "p99": {
+            "absolute": 29
+          },
+          "max": {
+            "absolute": 29
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": -487812008,
+            "reduction": 0.9916957708725394
+          },
+          "p95": {
+            "absolute": -485768304,
+            "reduction": 0.9873108336975525
+          },
+          "p99": {
+            "absolute": -485768304,
+            "reduction": 0.9873108336975525
+          },
+          "max": {
+            "absolute": -485768304,
+            "reduction": 0.9873108336975525
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": -6,
+            "reduction": 1.0
+          },
+          "p95": {
+            "absolute": -7,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -7,
+            "reduction": 1.0
+          },
+          "max": {
+            "absolute": -7,
+            "reduction": 1.0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -425680572,
+            "reduction": 0.9700996204690882
+          },
+          "p95": {
+            "absolute": -437949531,
+            "reduction": 0.9457813701282783
+          },
+          "p99": {
+            "absolute": -437949531,
+            "reduction": 0.9457813701282783
+          },
+          "max": {
+            "absolute": -437949531,
+            "reduction": 0.9457813701282783
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 624587.9596367248,
+            "multiple": 28.58051933274841
+          },
+          "p95": {
+            "absolute": 970219.2788181219,
+            "multiple": 40.276250064421184
+          },
+          "p99": {
+            "absolute": 970219.2788181219,
+            "multiple": 40.276250064421184
+          },
+          "max": {
+            "absolute": 970219.2788181219,
+            "multiple": 40.276250064421184
+          }
+        },
+        "pinsPerSec": {
+          "p50": {
+            "absolute": 1249175.9192734496,
+            "multiple": 28.58051933274841
+          },
+          "p95": {
+            "absolute": 1940438.5576362438,
+            "multiple": 40.276250064421184
+          },
+          "p99": {
+            "absolute": 1940438.5576362438,
+            "multiple": 40.276250064421184
+          },
+          "max": {
+            "absolute": 1940438.5576362438,
+            "multiple": 40.276250064421184
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 29
+          },
+          "p95": {
+            "absolute": 29
+          },
+          "p99": {
+            "absolute": 29
+          },
+          "max": {
+            "absolute": 29
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": -4885692416,
+            "reduction": 0.9917256150082977
+          },
+          "p95": {
+            "absolute": -4885713128,
+            "reduction": 0.9916242876577677
+          },
+          "p99": {
+            "absolute": -4885713128,
+            "reduction": 0.9916242876577677
+          },
+          "max": {
+            "absolute": -4885713128,
+            "reduction": 0.9916242876577677
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": -73,
+            "reduction": 1.0
+          },
+          "p95": {
+            "absolute": -99,
+            "reduction": 0.99
+          },
+          "p99": {
+            "absolute": -99,
+            "reduction": 0.99
+          },
+          "max": {
+            "absolute": -99,
+            "reduction": 0.99
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -3974608384,
+            "reduction": 0.9703842655063838
+          },
+          "p95": {
+            "absolute": -5286502758,
+            "reduction": 0.9743554862302045
+          },
+          "p99": {
+            "absolute": -5286502758,
+            "reduction": 0.9743554862302045
+          },
+          "max": {
+            "absolute": -5286502758,
+            "reduction": 0.9743554862302045
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 791743.2348626866,
+            "multiple": 33.57016534961573
+          },
+          "p95": {
+            "absolute": 1093498.42932901,
+            "multiple": 45.44381183323425
+          },
+          "p99": {
+            "absolute": 1093498.42932901,
+            "multiple": 45.44381183323425
+          },
+          "max": {
+            "absolute": 1093498.42932901,
+            "multiple": 45.44381183323425
+          }
+        },
+        "pinsPerSec": {
+          "p50": {
+            "absolute": 1583486.4697253732,
+            "multiple": 33.57016534961573
+          },
+          "p95": {
+            "absolute": 2186996.85865802,
+            "multiple": 45.44381183323425
+          },
+          "p99": {
+            "absolute": 2186996.85865802,
+            "multiple": 45.44381183323425
+          },
+          "max": {
+            "absolute": 2186996.85865802,
+            "multiple": 45.44381183323425
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 29
+          },
+          "p95": {
+            "absolute": 29
+          },
+          "p99": {
+            "absolute": 29
+          },
+          "max": {
+            "absolute": 29
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      }
+    }
+  },
+  "R2": {
+    "groups": {
+      "T02/10000": {
+        "suite": "runtime",
+        "expected": 10000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 1228800,
+            "p50": 1196032,
+            "p95": 1228800,
+            "p99": 1228800
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 12468125,
+            "p50": 5730416,
+            "p95": 12468125,
+            "p99": 12468125
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 2647582.188231974,
+            "p50": 1739634.4749626587,
+            "p95": 2647582.188231974,
+            "p99": 2647582.188231974
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 240,
+            "p50": 240,
+            "p95": 240,
+            "p99": 240
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "suite": "runtime",
+        "expected": 49995000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 4046848,
+            "p50": 4030464,
+            "p95": 4046848,
+            "p99": 4046848
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 21536146,
+            "p50": 17606354,
+            "p95": 21536146,
+            "p99": 21536146
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 747384.1554559043,
+            "p50": 567619.101245538,
+            "p95": 747384.1554559043,
+            "p99": 747384.1554559043
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 1494768.3109118086,
+            "p50": 1135238.202491076,
+            "p95": 1494768.3109118086,
+            "p99": 1494768.3109118086
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 240,
+            "p50": 240,
+            "p95": 240,
+            "p99": 240
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "suite": "runtime",
+        "expected": 100000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 12025856,
+            "p50": 12009472,
+            "p95": 12025856,
+            "p99": 12025856
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 1,
+            "p50": 0,
+            "p95": 1,
+            "p99": 1
+          },
+          "ns": {
+            "count": 10,
+            "max": 42552343,
+            "p50": 35307760,
+            "p95": 42552343,
+            "p99": 42552343
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 3046584.253516025,
+            "p50": 2772975.600254936,
+            "p95": 3046584.253516025,
+            "p99": 3046584.253516025
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 240,
+            "p50": 240,
+            "p95": 240,
+            "p99": 240
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "suite": "runtime",
+        "expected": 4999950000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 41205872,
+            "p50": 40615936,
+            "p95": 41205872,
+            "p99": 41205872
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 2,
+            "p50": 0,
+            "p95": 2,
+            "p99": 2
+          },
+          "ns": {
+            "count": 10,
+            "max": 144964375,
+            "p50": 122020937,
+            "p95": 144964375,
+            "p99": 144964375
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 972054.9369678752,
+            "p50": 779672.3208763268,
+            "p95": 972054.9369678752,
+            "p99": 972054.9369678752
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 1944109.8739357505,
+            "p50": 1559344.6417526535,
+            "p95": 1944109.8739357505,
+            "p99": 1944109.8739357505
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 240,
+            "p50": 240,
+            "p95": 240,
+            "p99": 240
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      }
+    },
+    "delta": {
+      "T02/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "incompatible",
+        "mismatch": [
+          "tempTenthsC"
+        ]
+      },
+      "T02/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "incompatible",
+        "mismatch": [
+          "tempTenthsC"
+        ]
+      },
+      "T03/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "incompatible",
+        "mismatch": [
+          "tempTenthsC"
+        ]
+      },
+      "T03/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "incompatible",
+        "mismatch": [
+          "tempTenthsC"
+        ]
+      }
+    }
+  },
+  "R3": {
+    "groups": {
+      "T02/10000": {
+        "suite": "runtime",
+        "expected": 10000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 1212416,
+            "p50": 1212416,
+            "p95": 1212416,
+            "p99": 1212416
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "ns": {
+            "count": 10,
+            "max": 9160105,
+            "p50": 4714375,
+            "p95": 9160105,
+            "p99": 9160105
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 2917180.0903625702,
+            "p50": 1831082.6276035707,
+            "p95": 2917180.0903625702,
+            "p99": 2917180.0903625702
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 310,
+            "p50": 310,
+            "p95": 310,
+            "p99": 310
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "suite": "runtime",
+        "expected": 49995000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 4063232,
+            "p50": 4046848,
+            "p95": 4063232,
+            "p99": 4063232
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 1,
+            "p50": 0,
+            "p95": 1,
+            "p99": 1
+          },
+          "ns": {
+            "count": 10,
+            "max": 27824063,
+            "p50": 15706355,
+            "p95": 27824063,
+            "p99": 27824063
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 776491.7435244665,
+            "p50": 602731.1193572765,
+            "p95": 776491.7435244665,
+            "p99": 776491.7435244665
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 1552983.487048933,
+            "p50": 1205462.238714553,
+            "p95": 1552983.487048933,
+            "p99": 1552983.487048933
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 310,
+            "p50": 310,
+            "p95": 310,
+            "p99": 310
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "suite": "runtime",
+        "expected": 100000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 12042240,
+            "p50": 12009472,
+            "p95": 12042240,
+            "p99": 12042240
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 1,
+            "p50": 0,
+            "p95": 1,
+            "p99": 1
+          },
+          "ns": {
+            "count": 10,
+            "max": 49027083,
+            "p50": 34313854,
+            "p95": 49027083,
+            "p99": 49027083
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 3072462.1454997016,
+            "p50": 2852155.8219431066,
+            "p95": 3072462.1454997016,
+            "p99": 3072462.1454997016
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 310,
+            "p50": 310,
+            "p95": 310,
+            "p99": 310
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "suite": "runtime",
+        "expected": 4999950000,
+        "total": 10,
+        "passed": 10,
+        "warmups": 1,
+        "warmupErrors": [],
+        "complete": true,
+        "failures": [],
+        "metrics": {
+          "delta_alloc": {
+            "count": 10,
+            "max": 41115552,
+            "p50": 40968632,
+            "p95": 41115552,
+            "p99": 41115552
+          },
+          "delta_gc": {
+            "count": 10,
+            "max": 2,
+            "p50": 1,
+            "p95": 2,
+            "p99": 2
+          },
+          "ns": {
+            "count": 10,
+            "max": 140392031,
+            "p50": 125511458,
+            "p95": 140392031,
+            "p99": 140392031
+          },
+          "opsPerSec": {
+            "count": 10,
+            "max": 1040729.9446708413,
+            "p50": 772670.3290313059,
+            "p95": 1040729.9446708413,
+            "p99": 1040729.9446708413
+          },
+          "pinsPerSec": {
+            "count": 10,
+            "max": 2081459.8893416827,
+            "p50": 1545340.6580626117,
+            "p95": 2081459.8893416827,
+            "p99": 2081459.8893416827
+          },
+          "tempTenthsC": {
+            "count": 10,
+            "max": 310,
+            "p50": 310,
+            "p95": 310,
+            "p99": 310
+          },
+          "thermal": {
+            "count": 10,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          }
+        }
+      }
+    },
+    "delta": {
+      "T02/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": 451056,
+            "reduction": -0.3720307221283784
+          },
+          "p99": {
+            "absolute": 451056,
+            "reduction": -0.3720307221283784
+          },
+          "max": {
+            "absolute": 451056,
+            "reduction": -0.3720307221283784
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": 793594,
+            "reduction": -0.1683349330505104
+          },
+          "p95": {
+            "absolute": 2559374,
+            "reduction": -0.2794044391412544
+          },
+          "p99": {
+            "absolute": 2559374,
+            "reduction": -0.2794044391412544
+          },
+          "max": {
+            "absolute": 2559374,
+            "reduction": -0.2794044391412544
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": -204804.5763400339,
+            "multiple": 0.888151100746299
+          },
+          "p95": {
+            "absolute": 48345.96578729339,
+            "multiple": 1.0165728423647937
+          },
+          "p99": {
+            "absolute": 48345.96578729339,
+            "multiple": 1.0165728423647937
+          },
+          "max": {
+            "absolute": 48345.96578729339,
+            "multiple": 1.0165728423647937
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": -30
+          },
+          "p95": {
+            "absolute": -30
+          },
+          "p99": {
+            "absolute": -30
+          },
+          "max": {
+            "absolute": -30
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T02/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": 1114256,
+            "reduction": -0.09252896471088436
+          },
+          "p99": {
+            "absolute": 1114256,
+            "reduction": -0.09252896471088436
+          },
+          "max": {
+            "absolute": 1114256,
+            "reduction": -0.09252896471088436
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "max": {
+            "absolute": -1,
+            "reduction": 1.0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -1502135,
+            "reduction": 0.04377634176563204
+          },
+          "p95": {
+            "absolute": -12403125,
+            "reduction": 0.25298517148164823
+          },
+          "p99": {
+            "absolute": -12403125,
+            "reduction": 0.25298517148164823
+          },
+          "max": {
+            "absolute": -12403125,
+            "reduction": 0.25298517148164823
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 148195.78926221048,
+            "multiple": 1.0519592191008864
+          },
+          "p95": {
+            "absolute": 46583.012472761795,
+            "multiple": 1.0151614601797432
+          },
+          "p99": {
+            "absolute": 46583.012472761795,
+            "multiple": 1.0151614601797432
+          },
+          "max": {
+            "absolute": 46583.012472761795,
+            "multiple": 1.0151614601797432
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": -30
+          },
+          "p95": {
+            "absolute": -30
+          },
+          "p99": {
+            "absolute": -30
+          },
+          "max": {
+            "absolute": -30
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T03/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 37976,
+            "reduction": -0.009384093496963562
+          },
+          "p95": {
+            "absolute": 2179984,
+            "reduction": -0.5365147744455645
+          },
+          "p99": {
+            "absolute": 2179984,
+            "reduction": -0.5365147744455645
+          },
+          "max": {
+            "absolute": 2179984,
+            "reduction": -0.5365147744455645
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "max": {
+            "absolute": -1,
+            "reduction": 1.0
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -2586042,
+            "reduction": 0.16464940465181133
+          },
+          "p95": {
+            "absolute": -2717813,
+            "reduction": 0.09767850942545667
+          },
+          "p99": {
+            "absolute": -2717813,
+            "reduction": 0.09767850942545667
+          },
+          "max": {
+            "absolute": -2717813,
+            "reduction": 0.09767850942545667
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 44502.8228333412,
+            "multiple": 1.0738352831040097
+          },
+          "p95": {
+            "absolute": 218429.97702948202,
+            "multiple": 1.2813036698085631
+          },
+          "p99": {
+            "absolute": 218429.97702948202,
+            "multiple": 1.2813036698085631
+          },
+          "max": {
+            "absolute": 218429.97702948202,
+            "multiple": 1.2813036698085631
+          }
+        },
+        "pinsPerSec": {
+          "p50": {
+            "absolute": 89005.6456666824,
+            "multiple": 1.0738352831040097
+          },
+          "p95": {
+            "absolute": 436859.95405896404,
+            "multiple": 1.2813036698085631
+          },
+          "p99": {
+            "absolute": 436859.95405896404,
+            "multiple": 1.2813036698085631
+          },
+          "max": {
+            "absolute": 436859.95405896404,
+            "multiple": 1.2813036698085631
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": -30
+          },
+          "p95": {
+            "absolute": -30
+          },
+          "p99": {
+            "absolute": -30
+          },
+          "max": {
+            "absolute": -30
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      },
+      "T03/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 10,
+        "baselineTotal": 10,
+        "candidatePassed": 10,
+        "candidateTotal": 10,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": -205240,
+            "reduction": 0.005009686435221952
+          },
+          "p95": {
+            "absolute": 151416,
+            "reduction": -0.003682694081305293
+          },
+          "p99": {
+            "absolute": 151416,
+            "reduction": -0.003682694081305293
+          },
+          "max": {
+            "absolute": 151416,
+            "reduction": -0.003682694081305293
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 0.5
+          },
+          "p99": {
+            "absolute": -1,
+            "reduction": 0.5
+          },
+          "max": {
+            "absolute": -1,
+            "reduction": 0.5
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -4208021,
+            "reduction": 0.03352698683493901
+          },
+          "p95": {
+            "absolute": -1254114,
+            "reduction": 0.008932942924659307
+          },
+          "p99": {
+            "absolute": -1254114,
+            "reduction": 0.008932942924659307
+          },
+          "max": {
+            "absolute": -1254114,
+            "reduction": 0.008932942924659307
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 43381.754938038066,
+            "multiple": 1.056145232071258
+          },
+          "p95": {
+            "absolute": 77372.54952623462,
+            "multiple": 1.0743445020703288
+          },
+          "p99": {
+            "absolute": 77372.54952623462,
+            "multiple": 1.0743445020703288
+          },
+          "max": {
+            "absolute": 77372.54952623462,
+            "multiple": 1.0743445020703288
+          }
+        },
+        "pinsPerSec": {
+          "p50": {
+            "absolute": 86763.50987607613,
+            "multiple": 1.056145232071258
+          },
+          "p95": {
+            "absolute": 154745.09905246925,
+            "multiple": 1.0743445020703288
+          },
+          "p99": {
+            "absolute": 154745.09905246925,
+            "multiple": 1.0743445020703288
+          },
+          "max": {
+            "absolute": 154745.09905246925,
+            "multiple": 1.0743445020703288
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": -30
+          },
+          "p95": {
+            "absolute": -30
+          },
+          "p99": {
+            "absolute": -30
+          },
+          "max": {
+            "absolute": -30
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "revision": "9da60de5",
+  "appSha256": "0b7d6720983db5ef3e78999348f1cf7aa2d328a54a4a3a1465dfc7646097fa35",
+  "testSha256": "d72118393acd4169a6e38f5e86136a11b8a1e533e2961073fbc944fb6612c7bd",
+  "sha256": "0d887577b28d03a50d54186358613301025d0e89d52bc4110cdc65b7793deb37",
+  "serial": "dae279cb",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "fixture": "R0.1",
+  "model": "23113RKC6C",
+  "cases": [
+    "T02",
+    "T03"
+  ],
+  "rounds": 10
+}
