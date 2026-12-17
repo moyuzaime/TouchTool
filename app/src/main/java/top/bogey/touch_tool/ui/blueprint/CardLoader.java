@@ -45,6 +45,7 @@ public final class CardLoader {
         long frameIntervalNs();
         boolean fillAfterReady();
         boolean isCardWorkPaused();
+        default boolean attachLayer(Action action) { return false; }
         boolean canMaterialize(String actionId);     // 动作还在任务里且尚未物化（窗口刷新可能已经建过）
     }
 
@@ -174,9 +175,14 @@ public final class CardLoader {
         // 大图先提交预览帧，帧尾再创建首卡。小任务没有预览，优先显示第一张卡。
         Choreographer.getInstance().postFrameCallback(frameTimeNanos -> {
             if (t != token) return;
-            if (ready || host.fillAfterReady()) runScheduledBatch(t, frameTimeNanos);
+            if (ready || host.fillAfterReady() || isCanvasFirst()) runScheduledBatch(t, frameTimeNanos);
             else main.post(() -> runScheduledBatch(t, frameTimeNanos));
         });
+    }
+
+    // 自绘首卡只增加一个绘制节点，赶在当前遍历前挂载，避免先绘制一次同内容的简化预览。
+    private boolean isCanvasFirst() {
+        return next < order.size() && BlueprintRenderer.handles(order.get(next));
     }
 
     // 本帧已经用掉一半时让出一次，连续繁忙也不会一直阻塞首卡和定位回调。
@@ -199,6 +205,7 @@ public final class CardLoader {
         List<ActionCard> batch = new ArrayList<>();
         long start = System.nanoTime();
         boolean fillAfterReady = host.fillAfterReady();
+        boolean layerAttached = false;
         while (next < order.size() && ((ready && fillAfterReady) || batch.isEmpty())
                 && (System.nanoTime() - start) < FRAME_BUDGET_NS) {
             Action action = order.get(next++);
@@ -207,11 +214,15 @@ public final class CardLoader {
             // 再建一次会出现两张同动作的卡（旧的那张不会从树上摘掉）
             if (!host.canMaterialize(action.getId())) continue;
             if (action instanceof SyncAction syncAction) syncAction.sync(host.getTask());
+            if (!fillAfterReady && host.attachLayer(action)) {
+                layerAttached = true;
+                break;
+            }
             batch.add(host.createCard(action));
         }
         if (!batch.isEmpty()) host.attachCards(batch);
 
-        boolean more = (batch.isEmpty() || fillAfterReady)
+        boolean more = (!layerAttached && batch.isEmpty() || fillAfterReady)
                 && next < order.size();
         if (!more) {
             snapshot = List.of();
@@ -221,7 +232,7 @@ public final class CardLoader {
 
         // 首批非空卡挂上就是「可交互」了：立刻 READY 并放行 whenLoaded，
         // 剩下的填充继续按帧预算在后台做（不再回调 onAllLoaded）
-        if (!ready && !batch.isEmpty()) {
+        if (!ready && (layerAttached || !batch.isEmpty())) {
             ready = true;
             filling = more;
             if (t == token) {

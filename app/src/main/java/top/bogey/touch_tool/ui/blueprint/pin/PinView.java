@@ -47,7 +47,7 @@ import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.ui.blueprint.widget.BlueprintIconButton;
 
-public abstract class PinView extends FrameLayout implements PinListener {
+public abstract class PinView extends FrameLayout implements PinListener, top.bogey.touch_tool.ui.blueprint.LinkEndpoint {
     private static PinObject copyValue;
 
     // 槽位基准坐标缓存的开关：出问题时置 false 回到「每次沿父链求位置」的旧路径
