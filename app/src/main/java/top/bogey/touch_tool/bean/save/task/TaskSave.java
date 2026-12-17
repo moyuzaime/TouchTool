@@ -30,6 +30,7 @@ public class TaskSave {
     private volatile Origin origin;
     // 蓝图会话存活期间 pin 住，禁止回收（避免编辑中回收后 parse 出新实例互相覆盖）
     private volatile boolean pinned = false;
+    private volatile boolean removed;
 
     public TaskSave(MMKV mmkv, String key) {
         this.mmkv = mmkv;
@@ -43,6 +44,7 @@ public class TaskSave {
     }
 
     public Task getTask() {
+        if (removed) return null;
         Task cached = getCachedTask();
         if (cached != null) return cached;
         synchronized (readLock) {
@@ -62,6 +64,7 @@ public class TaskSave {
                     ? (json == null || json.isEmpty() ? "" : TaskSummary.triggerSignatureFromTree(tree)) : null;
             Task parsed = GsonUtil.gson.fromJson(tree, Task.class);
             synchronized (this) {
+                if (removed) return null;
                 if (task == null) {
                     savedJson = json;
                     if (triggerSignature == null) triggerSignature = signature;
@@ -119,6 +122,7 @@ public class TaskSave {
 
     // 同一存档的多类触发器共用一个快照。保存线程已经持有落盘文本，主线程无需重复解码 MMKV。
     public Task getOriginTask() {
+        if (removed) return null;
         try {
             String json = savedJson;
             if (json == null) json = mmkv.decodeString(key);
@@ -146,6 +150,7 @@ public class TaskSave {
 
     // 异步保存路径：只把内存任务换成最新对象（列表/运行立刻读到新内容），序列化与写盘在后台线程做
     public synchronized void setTaskInMemory(Task task) {
+        if (removed) return;
         this.task = task;
         this.time = System.currentTimeMillis();
     }
@@ -156,25 +161,28 @@ public class TaskSave {
      * 同时算出「触发器签名是否变化」，没变就不用为主线程重建触发器去解析整任务。
      */
     public boolean writeIfChanged(Task target) {
-        if (target == null) return false;
+        if (target == null || removed) return false;
         String json = GsonUtil.toJson(target);
         String saved = savedJson;
-        if (saved == null) {
-            saved = mmkv.decodeString(key);
-            savedJson = saved;
+        if (saved == null) saved = mmkv.decodeString(key);
+        boolean same = json.equals(saved);
+        String newSignature = same ? null : TaskSummary.triggerSignature(json);
+        // 重活留在锁外。删除与最后一次写入互斥，旧实例不能复活或覆盖同 ID 的新任务。
+        synchronized (this) {
+            if (removed) return false;
+            if (same) {
+                savedJson = saved;
+                triggerChanged = false;
+                return false;
+            }
+            // 首次写入且没有开始动作时无需重建触发器。
+            triggerChanged = !(saved == null && "".equals(newSignature))
+                    && (triggerSignature == null || !java.util.Objects.equals(triggerSignature, newSignature));
+            triggerSignature = newSignature;
+            mmkv.encode(key, json);
+            savedJson = json;
+            origin = null;
         }
-        if (json.equals(saved)) {
-            triggerChanged = false;
-            return false;
-        }
-        String newSignature = TaskSummary.triggerSignature(json);
-        // 首次写入且没有开始动作时，没有需要注册或撤销的触发器。签名解析失败仍走重建。
-        triggerChanged = !(saved == null && "".equals(newSignature))
-                && (triggerSignature == null || !java.util.Objects.equals(triggerSignature, newSignature));
-        triggerSignature = newSignature;
-        mmkv.encode(key, json);
-        savedJson = json;
-        origin = null;
         // 触发器有变化时，主线程马上要拿 origin 做差量重建：在保存线程先解析好放进缓存，
         // 否则主线程会被整任务反序列化打断（上千张卡的任务能卡好几秒）
         if (triggerChanged) {
@@ -220,7 +228,12 @@ public class TaskSave {
         task = null;
     }
 
-    public void remove() {
+    boolean isRemoved() {
+        return removed;
+    }
+
+    public synchronized void remove() {
+        removed = true;
         task = null;
         savedJson = null;
         origin = null;

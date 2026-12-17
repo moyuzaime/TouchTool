@@ -777,15 +777,23 @@ public class BlueprintZoomDeviceTest {
     }
 
     private static void closeTask(Instrumentation instrumentation, TaskSaver saver, Task task) {
+        AtomicReference<CardLayoutView> closing = new AtomicReference<>();
         instrumentation.runOnMainSync(() -> {
             MainActivity activity = MainApplication.getInstance().getActivity();
             if (activity != null && MainActivity.navController() != null
                     && activity.findViewById(R.id.cardLayout) instanceof CardLayoutView layout
                     && layout.getTask() == task) {
+                closing.set(layout);
                 MainActivity.navController().popBackStack();
             }
         });
+        // 页面销毁时会保存任务。等退出动画和 onDestroyView 完成再删除自己的临时数据。
+        if (closing.get() != null) {
+            await(instrumentation, activity -> !closing.get().isAttachedToWindow());
+            instrumentation.waitForIdleSync();
+        }
         saver.removeTask(task.getId());
+        assertFalse(saver.getTaskIds().contains(task.getId()));
     }
 
     // 布局和可见卡片按帧更新，等待目标状态出现。

@@ -14,6 +14,8 @@ import android.util.SparseArray;
 import android.view.View;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -105,13 +107,95 @@ final class LinkScene {
     private final SparseArray<Path> normalBuckets = new SparseArray<>();
     private final SparseArray<Path> selectedBuckets = new SparseArray<>();
     private boolean dirty = true;
+    private LinkBoundsIndex<Item> boundsIndex;
+    private final Set<String> membership = new LinkedHashSet<>();
+    private final Set<Item> moved = new LinkedHashSet<>();
+    private final Set<String> changedSlots = new LinkedHashSet<>();
+    private final Map<String, Set<Item>> incident = new HashMap<>();
+
+    // 同一帧的针脚变动合并到关联卡片，端点移动只更新相关路径。
+    void cardChanged(String id) {
+        if (!dirty) membership.add(id);
+    }
+
+    void geometryChanged(String id) {
+        if (boundsIndex == null) return;
+        if (incident.containsKey(id)) changedSlots.add(id);
+    }
+
+    private void addItem(PinView start, PinView end) {
+        Item item = new Item(start, end);
+        items.add(item);
+        incident.computeIfAbsent(start.getPin().getOwnerId(), k -> new LinkedHashSet<>()).add(item);
+        incident.computeIfAbsent(end.getPin().getOwnerId(), k -> new LinkedHashSet<>()).add(item);
+        if (boundsIndex != null) moved.add(item);
+    }
+
+    private void unlink(String id, Item item) {
+        Set<Item> edges = incident.get(id);
+        if (edges != null && edges.remove(item) && edges.isEmpty()) incident.remove(id);
+    }
+
+    // 批次内两端都变化时只从输出端加入，保留其余已缓存的路径。
+    private void refreshMembers(Map<String, ActionCard> cards) {
+        Set<Item> removed = new LinkedHashSet<>();
+        for (String id : membership) {
+            Set<Item> edges = incident.get(id);
+            if (edges != null) removed.addAll(edges);
+        }
+        for (Item item : removed) {
+            unlink(item.start.getPin().getOwnerId(), item);
+            unlink(item.end.getPin().getOwnerId(), item);
+            moved.remove(item);
+            if (boundsIndex != null) boundsIndex.remove(item);
+        }
+        if (!removed.isEmpty()) items.removeIf(removed::contains);
+        for (String id : membership) {
+            ActionCard card = cards.get(id);
+            if (card != null) appendCard(card, cards);
+        }
+        membership.clear();
+    }
+
+    void releaseIndex() {
+        boundsIndex = null;
+        moved.clear();
+        changedSlots.clear();
+    }
+
+    // 仅几何变动和第一次建索引需要计算屏外路径。
+    private List<Item> visible(float grid, RectF viewport) {
+        if (!BlueprintSpatialIndex.SPATIAL_INDEX || items.size() < 32) {
+            if (boundsIndex != null) releaseIndex();
+            return items;
+        }
+        if (boundsIndex == null) {
+            boundsIndex = new LinkBoundsIndex<>(grid);
+            moved.addAll(items);
+        }
+        if (!changedSlots.isEmpty()) {
+            for (String id : changedSlots) {
+                Set<Item> edges = incident.get(id);
+                if (edges != null) moved.addAll(edges);
+            }
+            changedSlots.clear();
+        }
+        if (!moved.isEmpty()) {
+            for (Item item : moved) {
+                item.ensure(grid);
+                boundsIndex.update(item, item.bounds);
+            }
+            moved.clear();
+        }
+        return boundsIndex.query(viewport);
+    }
 
     void markDirty() {
         dirty = true;
     }
 
     boolean isDirty() {
-        return dirty;
+        return dirty || !membership.isEmpty();
     }
 
     int size() {
@@ -120,6 +204,9 @@ final class LinkScene {
 
     void clear() {
         items.clear();
+        incident.clear();
+        membership.clear();
+        releaseIndex();
         normalBuckets.clear();
         selectedBuckets.clear();
         dirty = true;
@@ -130,7 +217,14 @@ final class LinkScene {
      * 视口外的连线等对应卡片物化后自然会出现在下一次重建里。
      */
     void rebuild(Map<String, ActionCard> cards) {
+        if (!dirty && !membership.isEmpty()) {
+            refreshMembers(cards);
+            return;
+        }
         items.clear();
+        incident.clear();
+        membership.clear();
+        releaseIndex();
         for (ActionCard card : cards.values()) {
             if (card == null) continue;
             Action action = card.getAction();
@@ -147,7 +241,7 @@ final class LinkScene {
                     if (targetCard == null) continue;
                     PinView endView = targetCard.getPinView(entry.getKey());
                     if (endView == null) continue;
-                    items.add(new Item(startView, endView));
+                    addItem(startView, endView);
                 }
             }
         }
@@ -163,11 +257,11 @@ final class LinkScene {
             if (local == null) continue;
             for (Map.Entry<String, String> link : pin.getLinks().entrySet()) {
                 ActionCard other = cards.get(link.getValue());
-                if (other == null || (other == card && !pin.isOut())) continue;
+                if (other == null || (!pin.isOut() && (other == card || membership.contains(link.getValue())))) continue;
                 PinView remote = other.getPinView(link.getKey());
                 if (remote == null) continue;
-                if (pin.isOut()) items.add(new Item(local, remote));
-                else if (remote.getPin().getLinks().containsKey(pin.getId())) items.add(new Item(remote, local));
+                if (pin.isOut()) addItem(local, remote);
+                else if (remote.getPin().getLinks().containsKey(pin.getId())) addItem(remote, local);
             }
         }
     }
@@ -200,8 +294,9 @@ final class LinkScene {
         gradientNormal.clear();
         gradientSelected.clear();
 
-        for (int i = 0, size = items.size(); i < size; i++) {
-            Item item = items.get(i);
+        List<Item> visible = visible(gridSize, viewport);
+        for (int i = 0, size = visible.size(); i < size; i++) {
+            Item item = visible.get(i);
             if (item.hidden()) continue;
             // 挪线时由画布绘制临时线，原线仍保存在任务中。
             if (movingPin != null && (item.start.getPin() == movingPin || item.end.getPin() == movingPin)) continue;

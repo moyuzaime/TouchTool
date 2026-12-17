@@ -439,6 +439,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
 
     // 槽位基准坐标作废：自身/卡片排版、列表换行、让位平移之后都要调
     public void invalidateSlotCache() {
+        if (card != null && card.getParent() instanceof CardLayoutView layout) layout.onSlotChanged(card.getAction());
         slotBaseValid = false;
         cardAreaValid = false;
     }
@@ -558,7 +559,7 @@ public abstract class PinView extends FrameLayout implements PinListener {
     private void notifyLinkSceneChanged() {
         if (card == null) return;
         ViewParent parent = card.getParent();
-        if (parent instanceof CardLayoutView layout) layout.markLinkSceneDirty();
+        if (parent instanceof CardLayoutView layout) layout.onPinsChanged(card.getAction());
     }
 
     @Override

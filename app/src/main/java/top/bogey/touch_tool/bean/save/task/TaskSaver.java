@@ -551,18 +551,21 @@ public class TaskSaver {
     }
 
     public void removeTask(String id) {
-        TaskSave taskSave = saves.remove(id);
+        TaskSave taskSave = saves.get(id);
         if (taskSave == null) return;
-        // 删除后不允许在途保存把关卡回来，摘要也一起清掉
-        saveGenerations.remove(id);
-        TaskSummarySaver.getInstance().remove(id);
         Task task = taskSave.getTask();
+        // 先终止旧实例的写入，再释放按 ID 占用的槽位；页面通知不在锁内执行。
+        synchronized (taskSave) {
+            if (saves.get(id) != taskSave) return;
+            taskSave.remove();
+            saveGenerations.remove(id);
+            TaskSummarySaver.getInstance().remove(id);
+            saves.remove(id, taskSave);
+        }
         if (task != null) {
             task.setEnable(false);
             listeners.stream().filter(Objects::nonNull).forEach(v -> v.onRemove(task));
         }
-        taskSave.remove();
-
         if (task == null) {
             LogSaver.getInstance().clearLog(id);
             return;

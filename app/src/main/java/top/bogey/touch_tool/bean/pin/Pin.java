@@ -32,6 +32,7 @@ import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.GsonUtil;
 
 public class Pin extends Identity {
+    private static final Type LINKS_TYPE = TypeToken.getParameterized(HashMap.class, String.class, String.class).getType();
     private PinBase value;
     private Map<String, String> links = new HashMap<>();
 
@@ -76,10 +77,29 @@ public class Pin extends Identity {
     public Pin(JsonObject jsonObject) {
         super(jsonObject);
         value = GsonUtil.getAsObject(jsonObject, "value", PinBase.class, null);
-        links = GsonUtil.getAsObject(jsonObject, "links", TypeToken.getParameterized(HashMap.class, String.class, String.class).getType(), new HashMap<>());
+        // 正常存档的连线是字符串映射，复用本实例初始的空表。历史格式仍由 Gson 兼容。
+        readLinks(jsonObject);
         out = GsonUtil.getAsBoolean(jsonObject, "out", false);
         dynamic = GsonUtil.getAsBoolean(jsonObject, "dynamic", false);
         hide = GsonUtil.getAsBoolean(jsonObject, "hide", false);
+    }
+
+    // 仅对纯字符串映射直接读取，遇到其它值整表交还原适配器。
+    private void readLinks(JsonObject object) {
+        JsonElement raw = object.get("links");
+        if (raw == null) return;
+        if (raw.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : raw.getAsJsonObject().entrySet()) {
+                JsonElement value = entry.getValue();
+                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+                    links = GsonUtil.getAsObject(object, "links", LINKS_TYPE, new HashMap<>());
+                    return;
+                }
+                links.put(entry.getKey(), value.getAsString());
+            }
+        } else {
+            links = GsonUtil.getAsObject(object, "links", LINKS_TYPE, links);
+        }
     }
 
     // 模板同步和动态输入配置可能在挂到动作后重写标识。

@@ -82,15 +82,17 @@ public class TaskSummarySaver {
         if (task == null) return;
         try {
             TaskSummary summary = TaskSummary.from(task);
-            put(summary);
+            put(save, summary);
         } catch (Exception e) {
             AppLog.e(e);
         }
     }
 
-    private void put(TaskSummary summary) {
+    private void put(TaskSave save, TaskSummary summary) {
         if (summary == null || summary.getId() == null) return;
         cache.compute(summary.getId(), (id, old) -> {
+            // 删除可能发生在生成摘要期间。保留同 ID 新存档已经提交的摘要。
+            if (save.isRemoved()) return old;
             mmkv.encode(id, GsonUtil.toJson(summary));
             return summary;
         });

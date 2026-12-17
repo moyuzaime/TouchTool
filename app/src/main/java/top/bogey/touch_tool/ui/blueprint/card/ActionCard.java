@@ -359,7 +359,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     // 针脚视图增删会改变「可画连线」的集合：让画布重建成新连线列表
     private void notifyLinkSceneChanged() {
         CardLayoutView layout = cardLayoutView();
-        if (layout != null) layout.markLinkSceneDirty();
+        if (layout != null) layout.onPinsChanged(action);
     }
 
     @SuppressLint("SetTextI18n")
@@ -513,6 +513,7 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         pinViews.values().forEach(PinView::invalidateSlotCache);
+        if (getParent() instanceof CardLayoutView layout) layout.updateSpatialBounds(action);
     }
 
     // 针脚显隐可能只改变行序而不改变卡片外框，子树请求重排时不能跳过测量。

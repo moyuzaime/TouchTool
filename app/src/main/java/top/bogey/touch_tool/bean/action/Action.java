@@ -77,6 +77,8 @@ public abstract class Action extends Identity implements PinListener {
     private boolean locked = false;
     private Point pos = new Point();
 
+    // 反序列化整张蓝图时复用针脚列表类型。
+    private static final Type PIN_LIST_TYPE = TypeToken.getParameterized(ArrayList.class, Pin.class).getType();
     protected transient List<Pin> tmpPins = new ArrayList<>();
     protected final transient Set<ActionListener> listeners = new HashSet<>();
 
@@ -94,7 +96,7 @@ public abstract class Action extends Identity implements PinListener {
         expandType = GsonUtil.getNamedEnum(jsonObject, "expandType", ExpandType.class, ExpandType.HALF);
         locked = GsonUtil.getAsBoolean(jsonObject, "locked", false);
         pos = GsonUtil.getAsObject(jsonObject, "pos", Point.class, new Point());
-        tmpPins = GsonUtil.getAsObject(jsonObject, "pins", TypeToken.getParameterized(ArrayList.class, Pin.class).getType(), new ArrayList<>());
+        tmpPins = GsonUtil.getAsObject(jsonObject, "pins", PIN_LIST_TYPE, tmpPins);
     }
 
     public void addPin(Pin pin) {
