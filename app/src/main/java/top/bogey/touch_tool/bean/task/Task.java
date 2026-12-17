@@ -34,6 +34,7 @@ import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
+import top.bogey.touch_tool.runtime.engine.EngineSession;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
@@ -482,15 +483,18 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     }
 
     public void execute(TaskRunnable runnable, StartAction startAction, BooleanResultCallback callback) {
-        Task task = this;
-        Action action = startAction;
-        if (!(startAction instanceof InnerStartAction)) {
-            task = copy();
-            action = task.getAction(startAction.getId());
+        try (EngineSession session = EngineSession.open(this, runnable, startAction)) {
+            if (session.execute(callback)) return;
+            Task task = this;
+            Action action = startAction;
+            if (!(startAction instanceof InnerStartAction)) {
+                task = copy();
+                action = task.getAction(startAction.getId());
+            }
+            runnable.pushStack(task, action);
+            callback.onResult(true);
+            action.execute(runnable, null);
         }
-        runnable.pushStack(task, action);
-        callback.onResult(true);
-        action.execute(runnable, null);
     }
 
     public void execute(TaskRunnable runnable, ExecuteTaskAction startAction, Pin pin, Map<String, PinObject> params) {

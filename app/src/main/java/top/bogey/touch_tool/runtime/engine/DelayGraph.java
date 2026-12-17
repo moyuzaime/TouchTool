@@ -26,7 +26,7 @@ final class DelayGraph {
     // 入口只覆盖手动根任务。所有动作（含不可达动作）都要先检查，禁止执行到中途才选择旧路径。
     static DelayGraph inspect(Task task, String entryId) {
         if (task.getClass() != Task.class || task.getParent() != null || !task.getTasks().isEmpty()
-                || !task.getVariables().isEmpty()) throw new IllegalArgumentException("需要 Java 任务作用域 " + task.getId());
+                || !task.getVariables().isEmpty()) throw new EngineSession.Rejected("需要 Java 任务作用域 " + task.getId());
         List<Action> actions = task.getActions();
         int n = actions.size(), start = -1;
         int[] delay = new int[n];
@@ -65,7 +65,7 @@ final class DelayGraph {
                     throw unsupported("针脚归属或顺序无效", action, pin);
             }
         }
-        if (start < 0) throw new IllegalArgumentException("未找到手动入口 " + entryId);
+        if (start < 0) throw new EngineSession.Rejected("未找到手动入口 " + entryId);
         for (int i = 0; i < n; i++) {
             Action action = actions.get(i);
             Pin out = i == start ? ((ManualStartAction) action).getExecutePin() : ((DelayAction) action).getOutPin();
@@ -91,7 +91,7 @@ final class DelayGraph {
 
     // 保留业务标识供调试定位，禁止把针脚值带进错误信息。
     private static IllegalArgumentException unsupported(String reason, Action action, Pin pin) {
-        return new IllegalArgumentException(reason + " action=" + action.getId() + " " + action.getType()
+        return new EngineSession.Rejected(reason + " action=" + action.getId() + " " + action.getType()
                 + (pin == null ? "" : " pin=" + pin.getId()));
     }
 

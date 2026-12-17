@@ -1,0 +1,132 @@
+package top.bogey.touch_tool.runtime.engine;
+
+import top.bogey.touch_tool.bean.action.start.ManualStartAction;
+import top.bogey.touch_tool.bean.action.start.StartAction;
+import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
+import top.bogey.touch_tool.runtime.nativecore.RustCore;
+import top.bogey.touch_tool.runtime.nativecore.RustError;
+import top.bogey.touch_tool.runtime.nativecore.RustHandle;
+import top.bogey.touch_tool.runtime.nativecore.RustVm;
+import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
+
+/** 每次任务启动在业务之前确定唯一执行路径。已选定的路径即使抛错也不重新启动。 */
+public final class EngineSession implements AutoCloseable {
+    private PlanCache<byte[], EngineOptions.Plan>.Lease lease;
+    private RustHandle run;
+    private DelayDispatch dispatch;
+    private DelayContext context;
+    private boolean entered;
+    private boolean closed;
+
+    private EngineSession() { }
+
+    // 无原生库、不支持的作用域、无效针脚或计划准备失败，均在发出 onStart 之前整体回退。
+    public static EngineSession open(Task task, TaskRunnable runnable, StartAction entry) {
+        EngineSession session = new EngineSession();
+        EngineOptions.Mode mode = EngineOptions.mode();
+        if (mode != null) {
+            long begin = System.nanoTime();
+            try {
+                session.prepare(task, runnable, entry, mode);
+            } catch (RuntimeException | LinkageError failure) {
+                session.release();
+                EngineDiagnostics.FALLBACK.incrementAndGet();
+                EngineDiagnostics.fallback = failure instanceof Rejected || failure instanceof RustError
+                        ? failure.getMessage() : failure.getClass().getSimpleName();
+            } finally {
+                EngineDiagnostics.PREPARE_NS.addAndGet(System.nanoTime() - begin);
+            }
+        }
+        if (session.run == null) EngineDiagnostics.JAVA.incrementAndGet();
+        else EngineDiagnostics.NATIVE.incrementAndGet();
+        EngineDiagnostics.ACTIVE.incrementAndGet();
+        return session;
+    }
+
+    // 只允许记录由适配层构造的原因，避免泄漏来自任务或业务调用的异常正文。
+    static final class Rejected extends IllegalArgumentException {
+        Rejected(String message) { super(message); }
+    }
+
+    private void prepare(Task task, TaskRunnable runnable, StartAction entry, EngineOptions.Mode mode) {
+        if (entry == null || entry.getClass() != ManualStartAction.class || runnable.getRoot() != runnable
+                || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
+        if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM))
+            throw new Rejected("原生编译或执行能力不可用");
+        DelayGraph graph = DelayGraph.inspect(task, entry.getId());
+        context = DelayContext.prepare(runnable, task, graph, mode.isolated());
+        TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
+        // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
+        try {
+            lease = mode.plans().acquire(task.getId(), snapshot.payload(), bytes ->
+                    EngineOptions.Plan.compile(bytes, DelayGraph.inspect(context.task, entry.getId())));
+        } catch (RustError error) {
+            int a = error.actionIndex(), p = error.pinIndex();
+            String action = a >= 0 && a < snapshot.actionCount() ? snapshot.actionId(a) : "-";
+            String pin = p >= 0 && p < snapshot.pinCount() ? snapshot.pinId(p) : "-";
+            throw new Rejected(error.getMessage() + " action=" + action + " pin=" + pin);
+        }
+        if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
+        EngineOptions.Plan plan = lease.plan();
+        if (plan.graph.start != graph.start) throw new Rejected("入口已改变");
+        dispatch = plan.graph.bind(context);
+        run = RustVm.start(plan.handle, graph.start);
+    }
+
+    // 返回 false 只可能发生在业务启动之前。之后所有异常交给 TaskRunnable 的统一日志和收尾。
+    public boolean execute(BooleanResultCallback callback) {
+        if (entered || closed) throw new IllegalStateException("任务会话已启动或关闭");
+        entered = true;
+        if (run == null) return false;
+        try {
+            context.begin(callback);
+            while (!dispatch.closed() && !context.interrupted()) {
+                int budget = context.budget();
+                RustVm.Event event = RustVm.advance(run, budget);
+                DelayDispatch.Kind kind = switch (event.status()) {
+                    case RustVm.YIELD -> DelayDispatch.Kind.YIELD;
+                    case RustVm.WAIT -> DelayDispatch.Kind.WAIT;
+                    case RustVm.END -> DelayDispatch.Kind.END;
+                    case RustVm.STOPPED -> DelayDispatch.Kind.LIMIT;
+                    default -> throw new IllegalStateException("顺序执行事件无效 status=" + event.status()
+                            + " index=" + event.action());
+                };
+                dispatch.accept(kind, event.action(), event.value(), event.steps(), event.ops(), budget);
+                if (kind == DelayDispatch.Kind.WAIT && !dispatch.closed()) RustVm.resume(run, dispatch.next());
+            }
+            if (context.interrupted()) RustVm.signal(run, RustVm.STOP);
+            return true;
+        } catch (RuntimeException | LinkageError failure) {
+            EngineDiagnostics.ERRORS.incrementAndGet();
+            throw new IllegalStateException("原生任务异常 action=" + context.currentActionId(), failure);
+        } finally {
+            EngineDiagnostics.STEPS.addAndGet(dispatch.steps());
+            EngineDiagnostics.OPS.addAndGet(dispatch.ops());
+        }
+    }
+
+    // 先关闭运行，再归还只读计划。预检中任一步失败也使用相同的释放顺序。
+    private void release() {
+        try {
+            if (run != null) run.close();
+        } finally {
+            run = null;
+            dispatch = null;
+            context = null;
+            if (lease != null) lease.close();
+            lease = null;
+        }
+    }
+
+    @Override public void close() {
+        if (closed) return;
+        closed = true;
+        try {
+            release();
+        } finally {
+            EngineDiagnostics.ACTIVE.decrementAndGet();
+        }
+    }
+}
