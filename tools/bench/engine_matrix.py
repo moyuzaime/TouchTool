@@ -38,8 +38,18 @@ def classify(key, adapters):
     """标记允许尝试的路径，不能据此推断该卡的全部配置已支持。"""
     if key in adapters:
         path = "C" if key in {"CROP_IMAGE", "READ_SCREEN_TEXT"} else "B"
-        coverage = "主出口、失败出口、异常替身" if key == "MOVE_APP_DISPLAY" else "请求与出口协议"
-        return path, "仅执行连线，固定针脚", "Adapter", coverage
+        checks = {
+            "MOVE_APP_DISPLAY": "主出口、失败出口、异常替身",
+            "TOUCH": "屏幕不可用替身，未注入手势",
+            "LOG": "关闭悬浮提示，逐次核对记录",
+            "COPY_FILE": "私有目录复制和源文件缺失",
+            "WS_CLOSE": "关闭不存在的连接，无网络流量",
+            "SWITCH_TASK": "目标任务不存在，无存档改动",
+            "CROP_IMAGE": "合成图片裁剪、颜色、偏移",
+            "READ_SCREEN_TEXT": "服务未连接时返回空文本",
+        }
+        fixture = "Adapter / Business" if key in checks and key != "MOVE_APP_DISPLAY" else "Adapter"
+        return path, "仅执行连线，固定针脚", fixture, checks.get(key, "请求与出口协议")
     if key == "MANUAL_START":
         return "B", "单入口，无数据连线", "Sequence", "启动、停止、记录定位"
     if key == "DELAY":
