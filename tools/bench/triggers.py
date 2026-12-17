@@ -13,6 +13,10 @@ ROUTES = ("mcp", "httpRun", "httpResponse", "timer", "notification1", "notificat
 
 def report(folder):
     env = json.loads((folder / "triggers-env.json").read_text("utf8"))
+    if (env.get("fixture") != "R15-triggers" or not env.get("serial") or env["serial"].startswith("emulator-")
+            or env.get("flags", [])[:6] != ["-e", "suite", NAME, "-e", "class",
+                                             "top.bogey.touch_tool.service.TriggerDeviceTest"]):
+        raise ValueError("测试入口或真机标识错误")
     data = (folder / "triggers.jsonl").read_bytes()
     if hashlib.sha256(data).hexdigest() != env["sha256"]:
         raise ValueError("采集摘要损坏")
@@ -24,7 +28,7 @@ def report(folder):
         if row["kind"] != "trigger" or row["steps"] != 1 or row["path"] != expected:
             raise ValueError("路径或步数异常 " + row["route"])
     tasks = [row["task"] for row in rows]
-    if len(set(tasks)) != 6 or tasks[0] != tasks[1] or tasks[4] != tasks[5]:
+    if not all(tasks) or len(set(tasks)) != 6 or tasks[0] != tasks[1] or tasks[4] != tasks[5]:
         raise ValueError("测试任务绑定不符")
     if finish != dict(kind="triggerFinish", routes=8, native=2, fallback=6, alarmReschedules=1,
                       fixturesRemoved=6, handles=0):

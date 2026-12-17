@@ -266,6 +266,7 @@ public final class TriggerDeviceTest {
     @SuppressWarnings("unchecked")
     @Test public void isolatedEntries() throws Exception {
         Bench.require("triggers");
+        Bench.foreground(true);
         Bench.environment();
         MainApplication app = MainApplication.getInstance();
         assertNull("测试进程已连接实际服务", app.getService());

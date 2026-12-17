@@ -28,3 +28,23 @@ python -B tools/bench/engine_soak.py report --require-all --out build/soak/full
 - CPU 取进程计数，多个核同时工作时可超过 100%。`jniPct` 为受管 JNI 调用墙钟之和除以周期实耗，包含 Rust 内核，分支并发时可超过 100%。它不能用于断言纯传输占比。C++ 的独立识图调用不计入 Rust JNI 计数。
 - Java 堆、进程原生堆、PSS、线程数、温度、频率和电池计数均为采样时点值。原生堆包含 Rust 分配。Rust 峰值是自加载以来的请求字节高水位。位图尺寸按 Android `getAllocationByteCount()` 单列，不能据此推算全部 C++ 工作内存。接电时净电流与电量变化不能推算应用耗电。
 - `soak.json` 汇总首末各五个周期的中位数、P95 和最大值，并保留释放快照。真实热衰减、内存趋势和功耗要结合每分钟温度、调频、GC、充电状态及基线判断。结构校验成功只说明样本完整且功能对照通过。
+
+## 入口回归
+
+同一隔离构建可独立运行 `top.bogey.touch_tool.service.TriggerDeviceTest`。该组不计入上面的长测时长。
+
+```powershell
+python -B tools/bench/triggers.py run -s <serial> --out build/rust/triggers-01
+python -B tools/bench/triggers.py report --out build/rust/triggers-01
+```
+
+只在独占的 `.r0` 应用沙箱启动，已有实际无障碍服务连接时拒绝运行。六个独立任务使用临时内存条目，结束后移除测试任务和对应日志，恢复原事件状态及服务引用。主线程接收派发，独立线程运行实际 TaskRunnable。用替身接管无障碍服务的提交及闹钟重排，测试不更改系统权限。
+
+| 场景 | 证据与边界 |
+|---|---|
+| MCP、HTTP 手动启动 | 仅绑定 127.0.0.1 随机端口，确认对端是本测试的客户端。由原 HTTP 处理器读取请求，拒绝错误方法、未知任务或工具。等待式 MCP 与手动启动各执行一次 Rust 顺序链。 |
+| HTTP 服务器卡 | 入口检查端口和前缀。真实请求正文经针脚连到响应卡，回写含中文和补充字符的原文。 |
+| 定时 | Android 主线程按计划时刻调用系统接收器对应入口。验证禁用拦截、任务副本、运行和重排次数。精确闹钟授权和设备休眠唤醒能力不在这一用例中。 |
+| 通知、广播、电量 | 合成事件验证通知类型过滤、两次连续正文、广播动作匹配和重复电量事件只触发一次。没有读取真实通知或向其它应用发送广播。 |
+
+后六次事件使用 Java 兼容路径。每次核对任务 ID、路径、实际动作步数与完成状态。归档 `triggers-env.json`、`triggers.jsonl`、`triggers.log` 和所用构建摘要，使用 `report` 离线校验结果。进程中断会留下 `.partial`，须在新目录完整重跑。另用 `python -B tools/bench/test_triggers.py` 验证汇总器能拒绝错误证据。
