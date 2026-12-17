@@ -1,0 +1,10 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-17 11:47:20.710
+  package: top.bogey.touch_tool.r0
+    Historical Process Exit for uid=10400
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 12:00:05.460 pid=4291 realUid=10400 packageUid=10400 definingUid=10400 user=0
+          process=top.bogey.touch_tool.r0 reason=7 (INITIALIZATION FAILURE) subreason=0 (UNKNOWN) status=0
+          importance=400 pss=0.00 rss=0.00 state=empty trace=null
+          description=timeout publishing content providers
+          anrInfo=null

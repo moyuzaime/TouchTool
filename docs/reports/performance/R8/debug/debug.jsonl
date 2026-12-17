@@ -1,0 +1,1 @@
+{"kind":"r8","enabled":true,"apkBytes":39057229,"pkg":"top.bogey.touch_tool.debug","initNs":2152760,"nativeBefore":9271008,"nativeAfter":9271792,"calls":1000000,"pingNs":90776302,"cycles":10000,"live":0,"encodeNs":475573,"decodeJniNs":1043229,"nativeEnd":9163680}

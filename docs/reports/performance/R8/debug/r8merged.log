@@ -1,0 +1,9 @@
+
+top.bogey.touch_tool.runtime.nativecore.RustCoreDeviceTest:INSTRUMENTATION_STATUS: r0={"kind":"r8","enabled":true,"apkBytes":39073609,"pkg":"top.bogey.touch_tool.debug","initNs":2222812,"nativeBefore":9396368,"nativeAfter":9397632,"calls":1000000,"pingNs":106112604,"cycles":10000,"live":0,"encodeNs":475156,"decodeJniNs":1013177,"nativeEnd":9293344}
+INSTRUMENTATION_STATUS_CODE: 2
+.
+top.bogey.touch_tool.ui.blueprint.GeometryDeviceTest:......
+
+Time: 1.74
+
+OK (7 tests)
