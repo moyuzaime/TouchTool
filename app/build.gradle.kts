@@ -58,7 +58,8 @@ configure<ApplicationExtension> {
         applicationId = "top.bogey.touch_tool"
         minSdk = common.versions.minSdk.get().toInt()
         targetSdk = common.versions.targetSdk.get().toInt()
-        versionCode = versionCodeValue
+        // 隔离压测包需反复交错安装各基线和候选版本，固定编号避免被系统判作降级。
+        versionCode = if (r0Benchmark) 254300000 else versionCodeValue
         versionName = versionNameText
         // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
