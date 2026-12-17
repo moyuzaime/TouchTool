@@ -45,6 +45,8 @@ public class EnginePerfDeviceTest {
     private static class Observed extends TaskRunnable {
         long pushed;
         long last;
+        long waitNs;
+        long logNs;
         int calls;
         int firstDepth;
         int lastDepth;
@@ -63,9 +65,11 @@ public class EnginePerfDeviceTest {
         }
 
         @Override public void sleep(long ms) {
+            long start = System.nanoTime();
             super.sleep(ms);
+            waitNs += System.nanoTime() - start;
             calls++;
-            if (measureDepth && (calls == 1 || calls == n)) {
+            if ((measureDepth && calls == 1) || calls == n) {
                 int depth = Thread.currentThread().getStackTrace().length;
                 if (calls == 1) firstDepth = depth;
                 else lastDepth = depth;
@@ -73,7 +77,9 @@ public class EnginePerfDeviceTest {
         }
 
         @Override public void addDebugLog(Action action, int option) {
+            long start = System.nanoTime();
             super.addDebugLog(action, option);
+            logNs += System.nanoTime() - start;
             if (option == -1 && calls == n) last = System.nanoTime();
         }
     }
@@ -102,6 +108,7 @@ public class EnginePerfDeviceTest {
                 .put("prepareNs", after.prepareNanos() - before.prepareNanos())
                 .put("compileNs", after.compileNanos() - before.compileNanos())
                 .put("executeNs", run.last - run.pushed).put("finishNs", end - run.last)
+                .put("waitNs", run.waitNs).put("logNs", run.logNs)
                 .put("nativeRuns", after.nativeRuns() - before.nativeRuns())
                 .put("hits", hit).put("compiles", compiles).put("cachedBytes", after.cachedBytes())
                 .put("firstDepth", run.firstDepth).put("lastDepth", run.lastDepth)

@@ -48,8 +48,12 @@ def classify(key, adapters):
         return "B", "子任务或分支帧通过预检", "Frames", "需另核对参数、取消与资源"
     if key in {"GET_VARIABLE", "SET_VARIABLE"}:
         return "A/B", "局部数值闭环或帧内 Java 变量", "Compute / Scope", "值、作用域、持久化回退"
+    if key in {"IF_LOGIC", "SEQUENCE_LOGIC"}:
+        return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
+    if key in {"BOOLEAN_AND", "BOOLEAN_NOT", "NUMBER_GREATER", "NUMBER_RANDOM", "GET_CURRENT_TIME", "NUMBER_TO_INT"}:
+        return "B", "控制帧内 Java 按需求值", "Frames", "叶子值保留原 Java 业务"
     if key in {"FOR_LOGIC", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}:
-        return "A", "单层数值循环，无调试监听", "Compute", "正倒序、零步长、算术结果"
+        return "A/B", "闭合数值循环或帧内 Java 求值", "Compute / Frames", "正倒序、零步长、算术结果"
     return "D", "完整 Java 任务", "注册表", "未迁移，未逐卡真机操作"
 
 

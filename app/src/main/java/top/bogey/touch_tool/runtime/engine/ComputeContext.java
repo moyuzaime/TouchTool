@@ -2,7 +2,12 @@ package top.bogey.touch_tool.runtime.engine;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
-import top.bogey.touch_tool.bean.action.number.*;
+import top.bogey.touch_tool.bean.action.number.NumberAction;
+import top.bogey.touch_tool.bean.action.number.NumberAddAction;
+import top.bogey.touch_tool.bean.action.number.NumberDivAction;
+import top.bogey.touch_tool.bean.action.number.NumberModAction;
+import top.bogey.touch_tool.bean.action.number.NumberMulAction;
+import top.bogey.touch_tool.bean.action.number.NumberSubAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
@@ -65,6 +70,10 @@ final class ComputeContext {
             if (host.interrupted()) return;
             Action action = task.getActions().get(Math.toIntExact(trace[i]));
             host.current = (int) trace[i];
+            if (action != loop) {
+                PinInteger current = loop.getPins().get(6).getValue(PinInteger.class);
+                current.setValue(Math.toIntExact(trace[i + 3]));
+            }
             run.addExecuteProgress(action);
             steps++;
             if (action == loop) {
@@ -74,20 +83,39 @@ final class ComputeContext {
             SetVariableAction set = (SetVariableAction) action;
             Variable variable = task.getVariables().get(Math.toIntExact(trace[i + 1]));
             if (!set.getVarId().equals(variable.getId())) throw new IllegalStateException("变量槽位无效");
-            PinInteger current = loop.getPins().get(6).getValue(PinInteger.class);
-            current.setValue(Math.toIntExact(trace[i + 3]));
             PinObject value = variable.getValue() instanceof PinInteger
                     ? new PinInteger(Math.toIntExact(trace[i + 2]))
                     : new PinDouble(Double.longBitsToDouble(trace[i + 2]));
             Pin input = set.getPins().get(2);
             if (input.isLinked()) {
-                input.setValue(value);
-                Pin output = input.getLinkedPin(task);
-                if (output != null && output != loop.getPins().get(6)) output.setValue(value.copy());
+                Pin output = run.resolveLink(input);
+                if (output != null) {
+                    Action source = task.getAction(output.getOwnerId());
+                    if (source instanceof NumberAction number) reflectInputs(number);
+                    if (source != loop) output.setValue(value.copy());
+                    run.addCalculateProgress(source);
+                    input.setValue(value);
+                }
             }
             variable.setSaveValue(value);
             VariableChangeBus.notify(variable.getId(), value.toString());
         }
         done = event.status() != RustVm.YIELD;
+    }
+
+    // 在写变量之前同步已求值的输入。只复制本步已读取的局部值，不再次执行公式。
+    private void reflectInputs(NumberAction number) {
+        for (Pin input : number.getPins()) {
+            if (input.isOut() || !input.isLinked()) continue;
+            Pin output = run.resolveLink(input);
+            if (output == null) continue;
+            Action source = task.getAction(output.getOwnerId());
+            if (source instanceof GetVariableAction read) {
+                Variable variable = task.getVariable(read.getVarId());
+                output.setValue(variable.getSaveValue().copy());
+            }
+            run.addCalculateProgress(source);
+            input.setValue(output.getValue().copy());
+        }
     }
 }

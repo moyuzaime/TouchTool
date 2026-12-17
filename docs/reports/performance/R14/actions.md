@@ -1,6 +1,6 @@
 # R14 动作执行路径
 
-注册表共 242 项，A 6 张、A/B 2 张、B 13 张、C 2 张、D 219 张。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
+注册表共 242 项，A/B 8 张、B 21 张、C 2 张、D 211 张。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
 A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java 业务。C 沿用 Java 或已有图像能力。D 保持 Java 调度。A/B 表示支持范围随任务形态变化。
 
@@ -44,16 +44,16 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 获取%s | `GET_VARIABLE` | `GetVariableAction` | A/B | 局部数值闭环或帧内 Java 变量 | Compute / Scope | 值、作用域、持久化回退 |
 | 设置%s | `SET_VARIABLE` | `SetVariableAction` | A/B | 局部数值闭环或帧内 Java 变量 | Compute / Scope | 值、作用域、持久化回退 |
 | %s变量-%s | `GET_OR_SET_VARIABLE` | `GetOrSetVariableAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 如果…就… | `IF_LOGIC` | `IfConditionAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
+| 如果…就… | `IF_LOGIC` | `IfConditionAction` | B | 控制帧，Java 按需取值 | Frames | 顺序与分支、嵌套与短路 |
 | 等待条件成立 | `WAIT_IF_LOGIC` | `WaitConditionAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 等待控件 | `WAIT_NODE` | `WaitNodeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 脚本 | `SCRIPT` | `ScriptAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 选择执行 | `SWITCH_LOGIC` | `SwitchAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 手动选择执行 | `CHOICE_LOGIC` | `ChoiceExecuteAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 手动选择元素 | `LIST_CHOICE` | `ListChoiceAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 循环执行…次 | `FOR_LOGIC` | `ForLoopAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
+| 循环执行…次 | `FOR_LOGIC` | `ForLoopAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 条件循环执行 | `WHILE_LOGIC` | `WhileLoopAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 顺序执行 | `SEQUENCE_LOGIC` | `SequenceExecuteAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
+| 顺序执行 | `SEQUENCE_LOGIC` | `SequenceExecuteAction` | B | 控制帧，Java 按需取值 | Frames | 顺序与分支、嵌套与短路 |
 | 随机执行 | `RANDOM_LOGIC` | `RandomExecuteAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 并行执行 | `PARALLEL_LOGIC` | `ParallelExecuteAction` | B | 子任务或分支帧通过预检 | Frames | 需另核对参数、取消与资源 |
 | 延时 | `DELAY` | `DelayAction` | B | 固定范围或帧内 Java 延时 | Sequence | 等待、暂停、超限、错误 |
@@ -107,7 +107,7 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 连接 WiFi | `CONNECT_WIFI` | `ConnectWifiAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 连接蓝牙设备 | `CONNECT_BLUETOOTH` | `ConnectBluetoothAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取日期 | `GET_CURRENT_DATE` | `GetDateAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 获取时间 | `GET_CURRENT_TIME` | `GetTimeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
+| 获取时间 | `GET_CURRENT_TIME` | `GetTimeAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
 | 获取音量 | `GET_VOLUME` | `GetVolumeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 设置音量 | `SET_VOLUME` | `SetVolumeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 等待传感器 | `SENSOR_WATCH` | `SensorWatchAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -123,15 +123,15 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | WebSocket 发送 | `WS_SEND` | `WebSocketSendAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | WebSocket 接收 | `WS_RECEIVE` | `WebSocketReceiveAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | WebSocket 关闭 | `WS_CLOSE` | `WebSocketCloseAction` | B | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
-| 数值相加 | `NUMBER_ADD` | `NumberAddAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
-| 数值相减 | `NUMBER_SUB` | `NumberSubAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
-| 数值相乘 | `NUMBER_MUL` | `NumberMulAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
-| 数值相除 | `NUMBER_DIV` | `NumberDivAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
-| 取余数 | `NUMBER_MOD` | `NumberModAction` | A | 单层数值循环，无调试监听 | Compute | 正倒序、零步长、算术结果 |
+| 数值相加 | `NUMBER_ADD` | `NumberAddAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
+| 数值相减 | `NUMBER_SUB` | `NumberSubAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
+| 数值相乘 | `NUMBER_MUL` | `NumberMulAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
+| 数值相除 | `NUMBER_DIV` | `NumberDivAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
+| 取余数 | `NUMBER_MOD` | `NumberModAction` | A/B | 闭合数值循环或帧内 Java 求值 | Compute / Frames | 正倒序、零步长、算术结果 |
 | 取绝对值 | `NUMBER_ABS` | `NumberAbsAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 数值比较 | `NUMBER_GREATER` | `NumberGreaterAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 随机数 | `NUMBER_RANDOM` | `NumberRandomAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 取整 | `NUMBER_TO_INT` | `NumberToIntegerAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
+| 数值比较 | `NUMBER_GREATER` | `NumberGreaterAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 随机数 | `NUMBER_RANDOM` | `NumberRandomAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 取整 | `NUMBER_TO_INT` | `NumberToIntegerAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
 | 数值范围判断 | `CHECK_NUMBER_IN_VALUE_AREA` | `CheckNumberInValueArea` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 组合为数值范围 | `NUMBER_TO_VALUE_AREA` | `NumberToValueArea` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 数学公式 | `MATH_EXPRESSION` | `MathExpressionAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
@@ -154,8 +154,8 @@ A 由 Rust 执行数值或控制指令。B 由 Rust 控制流程并调用 Java �
 | 新建单选 | `STRING_TO_SINGLE_SELECT` | `StringToSingleSelectAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 读取屏幕文本 | `READ_SCREEN_TEXT` | `ReadScreenTextAction` | C | 仅执行连线，固定针脚 | Adapter | 请求与出口协议 |
 | 语音识别 | `SPEECH_RECOGNIZE` | `SpeechRecognizeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 条件组合 | `BOOLEAN_AND` | `BooleanAndAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
-| 反转条件 | `BOOLEAN_NOT` | `BooleanNotAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
+| 条件组合 | `BOOLEAN_AND` | `BooleanAndAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
+| 反转条件 | `BOOLEAN_NOT` | `BooleanNotAction` | B | 控制帧内 Java 按需求值 | Frames | 叶子值保留原 Java 业务 |
 | 查找控件 | `FIND_NODE` | `FindNodeAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 控件是否存在 | `IS_NODE_EXIST` | `IsNodeExistAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |
 | 获取控件信息 | `GET_NODE_INFO` | `GetNodeInfoAction` | D | 完整 Java 任务 | 注册表 | 未迁移，未逐卡真机操作 |

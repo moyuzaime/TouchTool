@@ -8,7 +8,12 @@ import java.util.List;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
-import top.bogey.touch_tool.bean.action.number.*;
+import top.bogey.touch_tool.bean.action.number.NumberAction;
+import top.bogey.touch_tool.bean.action.number.NumberAddAction;
+import top.bogey.touch_tool.bean.action.number.NumberDivAction;
+import top.bogey.touch_tool.bean.action.number.NumberModAction;
+import top.bogey.touch_tool.bean.action.number.NumberMulAction;
+import top.bogey.touch_tool.bean.action.number.NumberSubAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
@@ -51,7 +56,7 @@ public class EngineComputeDeviceTest {
         return task;
     }
 
-    private record Result(int steps, int current, int i, long raw) { }
+    private record Result(int steps, int current, int i, long raw, long previous, int readI) { }
 
     private Result run(Task task, boolean nativePath) {
         EngineOptions.configure(nativePath);
@@ -66,7 +71,9 @@ public class EngineComputeDeviceTest {
         return new Result(run.getProgress(),
                 copy.getActions().get(1).getPins().get(6).getValue(PinInteger.class).intValue(),
                 ((PinInteger) copy.getVariables().get(0).getSaveValue()).intValue(),
-                Double.doubleToRawLongBits(((PinDouble) copy.getVariables().get(1).getSaveValue()).doubleValue()));
+                Double.doubleToRawLongBits(((PinDouble) copy.getVariables().get(1).getSaveValue()).doubleValue()),
+                Double.doubleToRawLongBits(copy.getActions().get(5).getPins().get(0).getValue(PinDouble.class).doubleValue()),
+                copy.getActions().get(4).getPins().get(0).getValue(PinInteger.class).intValue());
     }
 
     @Test public void mixedLoop() {
