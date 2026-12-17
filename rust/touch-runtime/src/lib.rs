@@ -45,7 +45,7 @@ pub enum Error {
 #[derive(Clone, Copy)]
 enum Phase {
     Ready,
-    Waiting(i32),
+    Waiting(i32, Option<i32>),
     Done,
 }
 
@@ -111,10 +111,10 @@ impl ExecutionContext {
         if self.signal.load(Ordering::Acquire) == Signal::Stop as u8 {
             return Err(Error::Stale);
         }
-        let Phase::Waiting(expected) = state.phase else {
+        let Phase::Waiting(expected, alternate) = state.phase else {
             return Err(Error::Stale);
         };
-        if next != expected {
+        if next != expected && alternate != Some(next) {
             return Err(Error::Invalid);
         }
         state.pc = next;
@@ -161,11 +161,15 @@ impl ExecutionContext {
             match inst.op {
                 Op::Start => {}
                 Op::Delay(ms) if ms > 0 => {
-                    state.phase = Phase::Waiting(inst.next);
+                    state.phase = Phase::Waiting(inst.next, None);
                     state.ops += 1;
                     return Ok(state.event(Status::Wait, ms as i64));
                 }
                 Op::Delay(_) => {}
+                Op::Request { alternate } => {
+                    state.phase = Phase::Waiting(inst.next, alternate);
+                    return Ok(state.event(Status::Request, inst.first_pin as i64));
+                }
             }
             state.ops += 1;
             state.pc = inst.next;

@@ -9,6 +9,7 @@ pub const END: i32 = -1;
 pub enum Op {
     Start,
     Delay(i32),
+    Request { alternate: Option<i32> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,6 +136,25 @@ impl TaskPlan {
                     }
                     (Op::Delay(a.max(0)), 1)
                 }
+                Some(kind) if adapter_pins(kind).is_some() => {
+                    if adapter_pins(kind) != Some(pins.len()) || !execute(s, &pins[0], false) {
+                        return Err(error(0, Reason::Pin));
+                    }
+                    let mut alternate = None;
+                    for (i, pin) in pins.iter().enumerate().skip(2) {
+                        if kind == "MOVE_APP_DISPLAY" && i == 5 {
+                            if !execute(s, pin, true) {
+                                return Err(error(i, Reason::Pin));
+                            }
+                            alternate = Some(
+                                destination(s, pin).ok_or_else(|| error(i, Reason::Destination))?,
+                            );
+                        } else if pin.vertical || !pin.links.is_empty() {
+                            return Err(error(i, Reason::Dependency));
+                        }
+                    }
+                    (Op::Request { alternate }, 1)
+                }
                 _ => return Err(issue(Reason::Action)),
             };
             let pin = &pins[output];
@@ -166,6 +186,18 @@ impl TaskPlan {
     /// 另留 Arc 控制块、登记项和分配器对齐余量；Java 缓存另计快照与图索引。
     pub fn retained_bytes(&self) -> usize {
         size_of::<Self>() + size_of_val(self.code.as_ref()) + 128
+    }
+}
+
+/// 仅批准确切形状。数据和系统权限由持有原始动作的 Java 适配器检查。
+fn adapter_pins(kind: &str) -> Option<usize> {
+    match kind {
+        "LOG" => Some(7),
+        "SEND_TOAST" | "COPY_FILE" | "SWITCH_TASK" => Some(4),
+        "TOUCH" | "WS_CLOSE" => Some(5),
+        "MOVE_APP_DISPLAY" | "CROP_IMAGE" => Some(6),
+        "READ_SCREEN_TEXT" => Some(3),
+        _ => None,
     }
 }
 
