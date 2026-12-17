@@ -298,12 +298,18 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     // 一次添加多个针脚（如输入配置的输入+输出对）合并成一条命令
     public void addPins(List<Pin> pins) {
+        addPins(null, pins);
+    }
+
+    // 一次添加的整行共用一个插入点和一次历史，键值对、位置与时长始终成组恢复。
+    public void addPins(Pin before, List<Pin> pins) {
         if (pins == null || pins.isEmpty()) return;
-        int startIndex = action.getPins().size();
+        int startIndex = before == null ? action.getPins().size() : action.getPins().indexOf(before);
+        if (startIndex < 0) return;
         List<Pin> added = new ArrayList<>();
         for (Pin pin : pins) {
             int beforeSize = action.getPins().size();
-            action.addPin(pin);
+            action.addPin(startIndex + added.size(), pin);
             if (action.getPins().size() > beforeSize) added.add(pin);
         }
         if (added.isEmpty()) return;
@@ -353,7 +359,11 @@ public abstract class ActionCard extends MaterialCardView implements ActionListe
 
     public void removePinView(Pin pin) {
         PinView view = pinViews.remove(pin.getId());
-        if (view != null) ((ViewGroup) view.getParent()).removeView(view);
+        // 同一帧增删时列表尚未挂载新行，不能依赖 detach 释放监听。
+        if (view != null) {
+            pin.removeListener(view);
+            if (view.getParent() instanceof ViewGroup group) group.removeView(view);
+        }
         notifyLinkSceneChanged();
     }
 

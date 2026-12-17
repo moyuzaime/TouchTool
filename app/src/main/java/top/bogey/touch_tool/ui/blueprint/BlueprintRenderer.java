@@ -3,38 +3,43 @@ package top.bogey.touch_tool.ui.blueprint;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.graphics.PointF;
 import android.graphics.Canvas;
-import android.graphics.Outline;
 import android.graphics.Matrix;
-import android.graphics.drawable.Drawable;
-import android.widget.ImageButton;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Picture;
+import android.graphics.PointF;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.TextPaint;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.ImageButton;
+
+import androidx.core.view.ViewCompat;
+
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionListener;
-import top.bogey.touch_tool.bean.action.ActionCheckResult;
-import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
-import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
+import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
-import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
-import top.bogey.touch_tool.bean.pin.PinListener;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
@@ -42,8 +47,11 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
+import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
+import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.CardNormalBinding;
+import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.geometry.CardGeometry;
 import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
 import top.bogey.touch_tool.ui.blueprint.geometry.PinGeometry;
@@ -54,10 +62,17 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinTopView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.pin_slot.PinSlotView;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.thread.BranchMonitor;
 
 /** 共享普通卡片的矢量绘制命令。只保留文字、图标、几何和 Canvas 指令，编辑器不挂在浏览树里。 */
 final class BlueprintRenderer {
     static volatile boolean CANVAS_RENDERER = true;
+    // 特殊开始卡和时间读取卡可逐项回退，动态针脚等专用编辑器始终由原生卡片承载。
+    static final Set<ActionType> CANVAS_SPECIAL_CARD =
+            Collections.synchronizedSet(EnumSet.of(
+                    ActionType.BATTERY_START,
+                    ActionType.SCREEN_START,
+                    ActionType.GET_CURRENT_TIME));
     private static final int MAX_STAMPS = 64;
     private Configuration configuration;
     private Resources.Theme theme;
@@ -90,6 +105,15 @@ final class BlueprintRenderer {
             canvas.translate(x, y);
             canvas.drawPicture(pins.get(index).isLinked() ? linked : empty);
             canvas.restoreToCount(save);
+        }
+    }
+
+    // 单行居中的标题和输入框会在预绘制时计算水平滚动位置。模板不会经历窗口帧，需逐项完成。
+    private static void prepareText(View child) {
+        if (child.getVisibility() != View.VISIBLE) return;
+        if (child instanceof android.widget.TextView label) label.onPreDraw();
+        if (child instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) prepareText(group.getChildAt(i));
         }
     }
 
@@ -133,9 +157,18 @@ final class BlueprintRenderer {
     record Stamp(Picture commands, List<Icon> icons, CardGeometry geometry, List<PinGeometry> slots, List<ExecutionSlot> execution,
                  TextPaint position, float rightInset, int width, int height) {}
 
+    static boolean enabled() {
+        return CANVAS_RENDERER && CardLayoutEngine.GEOMETRY_ENGINE && Build.VERSION.SDK_INT >= 28;
+    }
+
     static boolean handles(Action action) {
-        if (!CANVAS_RENDERER || !CardLayoutEngine.GEOMETRY_ENGINE || Build.VERSION.SDK_INT < 28
-                || action == null || action.getPos() == null || !CardLayoutEngine.supports(action.getType())) return false;
+        if (!enabled() || action == null || action.getPos() == null || !CardLayoutEngine.supports(action.getType()))
+            return false;
+        switch (action.getType()) {
+            case BATTERY_START, SCREEN_START, GET_CURRENT_TIME -> {
+                if (!CANVAS_SPECIAL_CARD.contains(action.getType())) return false;
+            }
+        }
         return switch (action.getType()) {
             case DELAY, NUMBER_SUB, NUMBER_DIV, NUMBER_MOD, NUMBER_ABS, NUMBER_GREATER, NUMBER_TO_INT,
                     BOOLEAN_NOT, STRING_EQUAL, STRING_SUBSTRING, STRING_REPLACE, GET_CURRENT_TIME,
@@ -263,6 +296,7 @@ final class BlueprintRenderer {
         int height = frame.getMeasuredHeight();
         if (width <= 0 || height <= 0 || width > 4096 || height > 8192) return null;
         frame.layout(0, 0, width, height);
+        prepareText(frame);
         CardGeometry geometry = CardLayoutEngine.layout(frame, b, action, rows);
         if (geometry == null) return null;
         List<PinGeometry> pins = new ArrayList<>();
@@ -287,7 +321,7 @@ final class BlueprintRenderer {
     }
 
     // 一个轻量绘制节点维持系统的遮挡、阴影与局部脏区，不保留任何子控件。
-    static final class Layer extends View implements PinListener, ActionListener {
+    static final class Layer extends View implements ActionListener {
         final Action action;
         Stamp stamp;
         private final float radius;
@@ -296,6 +330,9 @@ final class BlueprintRenderer {
         private int lastX, lastY;
         private boolean refreshPending;
         boolean painted;
+        private BlueprintAccessibility accessibility;
+        private Paint badge;
+        private int badgeColor, badgeTextColor;
 
         private record Slot(Layer layer, Pin pin, int index, int color) implements LinkEndpoint {
             @Override public Pin getPin() { return pin; }
@@ -340,15 +377,35 @@ final class BlueprintRenderer {
             setContentDescription(action.getTitle());
         }
 
+        // 未启用辅助功能时保持普通节点成本，悬停进入后补充虚拟子节点。
+        void enableAccessibility() {
+            if (accessibility != null) return;
+            accessibility = new BlueprintAccessibility(this);
+            setContentDescription(null);
+            ViewCompat.setAccessibilityDelegate(this, accessibility);
+        }
+
+        // 已经挂载的节点在辅助服务中途启动时也能提供完整树。
+        @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            if (action != null && accessibility == null && getContext().getSystemService(AccessibilityManager.class).isEnabled())
+                enableAccessibility();
+            return super.getAccessibilityNodeProvider();
+        }
+
+        @Override protected boolean dispatchHoverEvent(MotionEvent event) {
+            enableAccessibility();
+            return accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
+        }
+
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            if (getContext().getSystemService(AccessibilityManager.class).isTouchExplorationEnabled()) enableAccessibility();
+            // Action 已转发它所有针脚的变化，整张卡只需要一个监听。
             action.addListener(this);
-            for (Pin pin : action.getPins()) pin.addListener(this);
         }
 
         @Override protected void onDetachedFromWindow() {
             action.removeListener(this);
-            for (Pin pin : action.getPins()) pin.removeListener(this);
             super.onDetachedFromWindow();
         }
 
@@ -363,14 +420,8 @@ final class BlueprintRenderer {
         }
 
         @Override public void onPinAdded(Pin pin, int index) { refresh(); }
-        @Override public void onPinRemoved(Pin pin) { pin.removeListener(this); refresh(); }
+        @Override public void onPinRemoved(Pin pin) { refresh(); }
         @Override public void onPinChanged(Pin pin) { refresh(); }
-        @Override public void onLinkedTo(Task task, Pin origin, Pin to) { refresh(); }
-        @Override public void onUnLinkedFrom(Task task, Pin origin, Pin from) { refresh(); }
-        @Override public void onValueReplaced(Task task, Pin origin, PinBase value) { refresh(); }
-        @Override public void onValueUpdated(Task task, Pin origin, PinBase value) { refresh(); }
-        @Override public void onTitleChanged(Pin origin, String title) { refresh(); }
-
         @Override protected void onMeasure(int w, int h) {
             setMeasuredDimension(stamp.width(), stamp.height());
         }
@@ -379,6 +430,8 @@ final class BlueprintRenderer {
         void replace(Stamp stamp) {
             this.stamp = stamp;
             position = null;
+            badge = null;
+            if (accessibility != null) accessibility.invalidateRoot();
             invalidate();
         }
 
@@ -398,6 +451,23 @@ final class BlueprintRenderer {
             }
         }
 
+        private void drawBadge(Canvas canvas, int count) {
+            if (badge == null) {
+                badge = new Paint(Paint.ANTI_ALIAS_FLAG);
+                badge.setTextAlign(Paint.Align.CENTER);
+                badge.setFakeBoldText(true);
+                badgeColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorTertiary);
+                badgeTextColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnTertiary);
+            }
+            float r = DisplayUtil.dp2px(getContext(), 8), center = r + DisplayUtil.dp2px(getContext(), 4);
+            badge.setColor(badgeColor);
+            canvas.drawCircle(getWidth() - center, center, r, badge);
+            badge.setColor(badgeTextColor);
+            badge.setTextSize(DisplayUtil.dp2px(getContext(), count > 9 ? 7 : 9));
+            canvas.drawText(count > 99 ? "99+" : String.valueOf(count), getWidth() - center,
+                    center - (badge.ascent() + badge.descent()) / 2, badge);
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             int w = getWidth();
             canvas.drawPicture(stamp.commands());
@@ -412,6 +482,8 @@ final class BlueprintRenderer {
                 canvas.drawText(position, 0f, 0f, text);
                 canvas.restoreToCount(save);
             }
+            int count = BranchMonitor.getRunning(action.getId());
+            if (count != 0) drawBadge(canvas, count);
             painted = true;
         }
     }

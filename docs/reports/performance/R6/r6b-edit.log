@@ -1,0 +1,22 @@
+top.bogey.touch_tool.ui.blueprint.CanvasEditDeviceTest:.
+Error in editorValueTransactions(top.bogey.touch_tool.ui.blueprint.CanvasEditDeviceTest):
+java.lang.AssertionError: PinTime. Actual: {"value":0,"subType":"TIME","type":"NUMBER"}
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failEquals(Assert.java:187)
+	at org.junit.Assert.assertNotEquals(Assert.java:163)
+	at top.bogey.touch_tool.ui.blueprint.CanvasEditDeviceTest.editorValueTransactions(CanvasEditDeviceTest.java:179)
+......
+top.bogey.touch_tool.ui.blueprint.PinSelectionUndoDeviceTest:.
+top.bogey.touch_tool.ui.blueprint.PinLinkGestureDeviceTest:.....
+
+Time: 29.898
+There was 1 failure:
+1) editorValueTransactions(top.bogey.touch_tool.ui.blueprint.CanvasEditDeviceTest)
+java.lang.AssertionError: PinTime. Actual: {"value":0,"subType":"TIME","type":"NUMBER"}
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failEquals(Assert.java:187)
+	at org.junit.Assert.assertNotEquals(Assert.java:163)
+	at top.bogey.touch_tool.ui.blueprint.CanvasEditDeviceTest.editorValueTransactions(CanvasEditDeviceTest.java:179)
+
+FAILURES!!!
+Tests run: 14,  Failures: 1

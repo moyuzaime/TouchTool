@@ -145,7 +145,7 @@ public class SpatialDeviceTest {
                 assertEquals(39, index(offscreen, "index").size());
                 BlueprintOverview overview = new BlueprintOverview(context, 40, () -> {});
                 image.eraseColor(0);
-                offscreen.draw(canvas, ink, view, task, overview, Collections.emptyMap(), null);
+                offscreen.draw(canvas, ink, view, task, overview, null);
                 drawn = false;
                 for (int i = 0; i < 2048; i++) drawn |= image.getPixel(128, i) != 0;
                 assertTrue("回收两端后路径仍应可见", drawn);
@@ -160,7 +160,7 @@ public class SpatialDeviceTest {
                 actions[0].setPos(50, 0);
                 offscreen.changed(actions[0]);
                 image.eraseColor(0);
-                offscreen.draw(canvas, ink, view, task, overview, Collections.emptyMap(), null);
+                offscreen.draw(canvas, ink, view, task, overview, null);
                 for (int i = 0; i < 2048; i++) assertEquals(0, image.getPixel(128, i));
                 overview.clear();
                 scene.geometryChanged(actions[0].getId());

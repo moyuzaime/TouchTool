@@ -1,6 +1,14 @@
 {
   "items": [
     {
+      "source": "blueprint-canvas-note.png",
+      "out": "blueprint-canvas-note.png",
+      "boxes": [
+        {"n": 1, "x": 245, "y": 247, "w": 392, "h": 146},
+        {"n": 2, "x": 288, "y": 506, "w": 440, "h": 136}
+      ]
+    },
+    {
       "source": "pin-collapsed-links.png",
       "out": "pin-collapsed-links.png",
       "boxes": [
@@ -153,17 +161,17 @@
     {
       "source": "blueprint-min-zoom.png",
       "out": "blueprint-min-zoom.png",
-      "crop": [530, 1090, 910, 510],
+      "crop": [159, 1160, 680, 550],
       "boxes": [
-        {"n": 1, "x": 74, "y": 54, "w": 220, "h": 180}
+        {"n": 1, "x": 410, "y": 52, "w": 209, "h": 201}
       ]
     },
     {
       "source": "blueprint-edit-zoom.png",
       "out": "blueprint-edit-zoom.png",
-      "crop": [469, 760, 970, 440],
+      "crop": [100, 72, 2140, 920],
       "boxes": [
-        {"n": 2, "x": 65, "y": 54, "w": 351, "h": 288}
+        {"n": 2, "x": 1563, "y": 476, "w": 352, "h": 110}
       ]
     },
     {

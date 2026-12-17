@@ -154,6 +154,17 @@ public class BlueprintZoomDeviceTest {
     }
 
     @Test
+    public void nativeFallbackKeepsSmallCardThroughTrim() throws Exception {
+        boolean previous = BlueprintRenderer.CANVAS_RENDERER;
+        try {
+            BlueprintRenderer.CANVAS_RENDERER = false;
+            smallBlueprintKeepsOffscreenCardThroughTrimAndZoom();
+        } finally {
+            BlueprintRenderer.CANVAS_RENDERER = previous;
+        }
+    }
+
+    @Test
     public void smallBlueprintKeepsOffscreenCardThroughTrimAndZoom() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         DisplayMetrics display = instrumentation.getTargetContext().getResources().getDisplayMetrics();
@@ -236,7 +247,7 @@ public class BlueprintZoomDeviceTest {
         }
         assertTrue(layout.getScaleValue() > initialScale);
         assertTrue("实际缩放 " + layout.getScaleValue(), layout.getScaleValue() >= BlueprintWindow.WIDGET_SCALE);
-        assertTrue("捏合中保留紧凑卡面", anchorCard.isCompact());
+        assertEquals("捏合中保留起点的卡片形态", !BlueprintRenderer.enabled(), anchorCard.isCompact());
         float anchorX = anchorCard.getX();
         float half = spread * 2.44f;
         float move = layout.getWidth() * 0.05f;
@@ -386,6 +397,17 @@ public class BlueprintZoomDeviceTest {
 
     // 千卡蓝图在加载途中平移一整屏，检查旧窗口回收、低倍率不建控件以及放大后补齐。
     @Test
+    public void nativeFallbackKeepsDensePanCompact() throws Exception {
+        boolean previous = BlueprintRenderer.CANVAS_RENDERER;
+        try {
+            BlueprintRenderer.CANVAS_RENDERER = false;
+            densePanReplacesPendingWindow();
+        } finally {
+            BlueprintRenderer.CANVAS_RENDERER = previous;
+        }
+    }
+
+    @Test
     public void densePanReplacesPendingWindow() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         DisplayMetrics display = instrumentation.getTargetContext().getResources().getDisplayMetrics();
@@ -451,7 +473,8 @@ public class BlueprintZoomDeviceTest {
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 ActionCard edge = layout.getActionCard(rows[3][2]);
-                return edge != null && edge.isNeedDraw() && edge.isCompact();
+                return edge != null && edge.isNeedDraw() && (BlueprintRenderer.enabled()
+                        ? !edge.isCompact() && edge.isWidgetsEnsured() : edge.isCompact());
             });
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
@@ -468,8 +491,13 @@ public class BlueprintZoomDeviceTest {
                 MainActivity activity = MainApplication.getInstance().getActivity();
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 ActionCard card = layout.getActionCard(target);
-                assertTrue(card.isCompact());
-                assertEquals(0, readyCount(card));
+                if (BlueprintRenderer.enabled()) {
+                    assertFalse(card.isCompact());
+                    assertTrue(readyCount(card) > 0);
+                } else {
+                    assertTrue(card.isCompact());
+                    assertEquals(0, readyCount(card));
+                }
                 assertTrue(card.getAction().getPins().stream().anyMatch(pin -> pin.isLinked()));
                 phases[3] = System.nanoTime();
                 layout.setScaleValue(0.5f);
@@ -615,6 +643,21 @@ public class BlueprintZoomDeviceTest {
     // 骨架、针脚控件分别加载。缩小时展开、放大后恢复编辑、回到总览再定位。
     @Test
     public void minimumZoomDefersEditorsAndZoomingBackRestoresThem() throws Exception {
+        boolean previous = BlueprintRenderer.CANVAS_RENDERER;
+        try {
+            BlueprintRenderer.CANVAS_RENDERER = false;
+            verifyMinimumZoom();
+        } finally {
+            BlueprintRenderer.CANVAS_RENDERER = previous;
+        }
+    }
+
+    @Test
+    public void canvasKeepsValuesWhenZoomingAndReturning() throws Exception {
+        verifyMinimumZoom();
+    }
+
+    private void verifyMinimumZoom() throws Exception {
         // 这组断言逐项检查原生预取、空壳和控件数量；自绘浏览不挂载这些控件。
         boolean before = BlueprintRenderer.CANVAS_RENDERER;
         try {
@@ -673,7 +716,8 @@ public class BlueprintZoomDeviceTest {
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
                 assertNull(layout.getActionCard(zoomOnly));
-                assertFalse(layout.getActionCard(skeleton).isWidgetsEnsured());
+                // 显式请求可编辑卡会在原绘制层位置补全控件。纯原生回退保留离屏骨架。
+                assertEquals(BlueprintRenderer.enabled(), layout.getActionCard(skeleton).isWidgetsEnsured());
                 assertTrue(layout.getActionCard(first).isWidgetsEnsured());
                 layout.setScaleValue(0.55f);
                 layout.setScaleValue(0.35f);
@@ -682,7 +726,8 @@ public class BlueprintZoomDeviceTest {
             await(instrumentation, activity -> {
                 CardLayoutView layout = activity.findViewById(R.id.cardLayout);
                 ActionCard card = layout.getActionCard(zoomOnly);
-                return card != null && card.isNeedDraw() && card.getWidth() > 0 && card.isCompact();
+                return card != null && card.isNeedDraw() && card.getWidth() > 0 && (BlueprintRenderer.enabled()
+                        ? !card.isCompact() && card.isWidgetsEnsured() : card.isCompact());
             });
             instrumentation.runOnMainSync(() -> {
                 CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
@@ -690,11 +735,13 @@ public class BlueprintZoomDeviceTest {
                 assertEquals(BlueprintCamera.MIN_SCALE, card.getScaleX(), 0f);
                 assertTrue(layout.getActionCard(first).isNeedDraw());
                 PinView valuePin = card.getPinView(zoomOnly.getDelay().getId());
-                assertEquals(0, valuePin.getWidgetBox().getChildCount());
+                boolean complete = BlueprintRenderer.enabled();
+                assertEquals(complete ? 1 : 0, valuePin.getWidgetBox().getChildCount());
                 card.expand();
-                assertFalse(valuePin.isWidgetReady());
+                assertEquals(complete, valuePin.isWidgetReady());
                 PinView firstPin = layout.getActionCard(first).getPinView(first.getDelay().getId());
-                assertEquals(View.INVISIBLE, firstPin.getWidgetBox().getChildAt(0).getVisibility());
+                assertEquals(complete ? View.VISIBLE : View.INVISIBLE, firstPin.getWidgetBox().getChildAt(0).getVisibility());
+                if (complete) assertTrue(valuePin.getWidgetBox().getChildAt(0).isShown());
                 assertTrue(skeleton.getOutPin().isLinked());
             });
             captureZoom(instrumentation, "blueprint-min-zoom.png");

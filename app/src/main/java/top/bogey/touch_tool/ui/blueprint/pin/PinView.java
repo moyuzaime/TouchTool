@@ -206,6 +206,17 @@ public abstract class PinView extends FrameLayout implements PinListener, top.bo
         if (editingPinView != null) editingPinView.commitValueEdit();
     }
 
+    // 取消当前自绘卡片的临时编辑，不触碰其它画布的输入法会话。
+    public static void cancelActiveValueEdit(ActionCard owner) {
+        PinView active = editingPinView;
+        if (active == null || active.card != owner || !active.editingValue) return;
+        editingPinView = null;
+        active.editingValue = false;
+        PinBase original = active.editBeforeValue;
+        active.editBeforeValue = null;
+        if (!active.sameValue(original, active.pin.getValue())) active.pin.setValue(owner.getTask(), original);
+    }
+
     private void recordValueChange(PinBase before, PinBase after) {
         if (card != null) card.recordPinValue(pin, before, after);
     }
@@ -595,6 +606,8 @@ public abstract class PinView extends FrameLayout implements PinListener, top.bo
 
     @Override
     public void onValueUpdated(Task task, Pin origin, PinBase value) {
+        // 原生临时编辑器在失焦或明确提交时一次写历史，取消时仅恢复这一颗针脚。
+        if (card != null && card.getParent() instanceof CardLayoutView layout && layout.isTemporaryEditor(card)) return;
         // 内联控件逐字符改值：连续编辑由 BlueprintUndoManager 合并成一条
         if (!editingValue) return;
         PinBase after = pin.getValue() == null ? null : pin.getValue().copy();
