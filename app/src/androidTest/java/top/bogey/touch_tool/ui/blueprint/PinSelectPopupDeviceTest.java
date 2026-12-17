@@ -231,8 +231,6 @@ public class PinSelectPopupDeviceTest {
                 activity.addContentView(host, new ViewGroup.LayoutParams(-1, -1));
                 binding.cardLayout.setJumpBackButton(binding.jumpBackButton);
                 binding.cardLayout.setTask(task);
-                binding.steeringWheelHost.addView(new SteeringWheelView(activity));
-                binding.steeringWheelBox.setVisibility(View.VISIBLE);
             });
             CardLayoutView canvas = host.findViewById(R.id.cardLayout);
             var focus = CardLayoutView.class.getDeclaredMethod("focusPinLink", PinView.class);
@@ -272,7 +270,6 @@ public class PinSelectPopupDeviceTest {
                 assertFalse(popup(R.id.jumpBackButton).isShown());
                 assertEquals(2, target.getInPin().getLinks().size());
             });
-            capture(automation, R.id.steeringWheelHost, "pin-steering");
         } finally {
             ins.runOnMainSync(() -> {
                 if (host.getParent() instanceof ViewGroup parent) parent.removeView(host);

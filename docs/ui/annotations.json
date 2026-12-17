@@ -318,19 +318,19 @@
     {
       "source": "blueprint-topbar.png",
       "out": "blueprint-topbar.png",
-      "crop": [0, 8, 1440, 188],
+      "crop": [0, 0, 1440, 160],
       "boxes": [
-        {"n": 1, "x": 27, "y": 25, "w": 270, "h": 131},
-        {"n": 2, "x": 490, "y": 25, "w": 250, "h": 131},
-        {"n": 3, "x": 758, "y": 25, "w": 653, "h": 131}
+        {"n": 1, "x": 29, "y": 24, "w": 383, "h": 125},
+        {"n": 2, "x": 622, "y": 24, "w": 257, "h": 125},
+        {"n": 3, "x": 887, "y": 24, "w": 524, "h": 125}
       ]
     },
     {
       "source": "blueprint-stop.png",
       "out": "blueprint-stop.png",
-      "crop": [0, 8, 1440, 188],
+      "crop": [0, 0, 1440, 160],
       "boxes": [
-        {"n": 1, "x": 893, "y": 33, "w": 114, "h": 114}
+        {"n": 1, "x": 1026, "y": 29, "w": 114, "h": 114}
       ]
     },
     {
@@ -880,14 +880,6 @@
       ]
     },
     {
-      "source": "pin-steering-dark.png",
-      "out": "pin-steering-dark.png",
-      "crop": [0, 509, 563, 379],
-      "boxes": [
-        {"n": 1, "x": 36, "y": 86, "w": 195, "h": 193}
-      ]
-    },
-    {
       "source": "pin-select-dark.png",
       "out": "pin-select-dark.png",
       "boxes": [
@@ -901,14 +893,6 @@
       "boxes": [
         {"n": 1, "x": 73, "y": 231, "w": 812, "h": 295},
         {"n": 2, "x": 692, "y": 578, "w": 153, "h": 115}
-      ]
-    },
-    {
-      "source": "pin-steering.png",
-      "out": "pin-steering.png",
-      "crop": [0, 1350, 563, 379],
-      "boxes": [
-        {"n": 1, "x": 36, "y": 83, "w": 195, "h": 195}
       ]
     },
     {
@@ -1061,19 +1045,18 @@
     {
       "source": "controls-blueprint.png",
       "out": "controls-blueprint.png",
-      "crop": [208, 195, 782, 450],
+      "crop": [334, 158, 946, 387],
       "boxes": [
-        {"n": 1, "x": 90, "y": 100, "w": 75, "h": 78},
-        {"n": 2, "x": 487, "y": 100, "w": 222, "h": 78}
+        {"n": 1, "x": 74, "y": 104, "w": 84, "h": 84},
+        {"n": 2, "x": 600, "y": 105, "w": 278, "h": 85}
       ]
     },
     {
       "source": "controls-confirm-land.png",
       "out": "controls-confirm-land.png",
-      "crop": [98, 182, 920, 812],
+      "crop": [270, 139, 1080, 408],
       "boxes": [
-        {"n": 1, "x": 740, "y": 110, "w": 82, "h": 82},
-        {"n": 2, "x": 94, "y": 560, "w": 68, "h": 62}
+        {"n": 1, "x": 850, "y": 114, "w": 101, "h": 101}
       ]
     }
   ]

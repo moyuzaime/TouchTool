@@ -70,7 +70,6 @@
     </declare-styleable>
 
     <attr name="canvasControlContainer" format="color" />
-    <attr name="canvasControlPrimary" format="color" />
 
     <!-- 蓝图卡片/针脚工具条用的轻量图标按钮（自绘，替代 MaterialButton） -->
     <declare-styleable name="BlueprintIconButton">

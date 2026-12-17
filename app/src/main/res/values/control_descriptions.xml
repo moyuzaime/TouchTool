@@ -123,14 +123,6 @@
     <string name="control_pin_variable">选择变量</string>
     <string name="control_pin_folder">选择文件并读取内容</string>
     <string name="control_pin_edit">编辑文本</string>
-    <string name="control_steer_up">向上移动</string>
-    <string name="control_steer_right">向右移动</string>
-    <string name="control_steer_down">向下移动</string>
-    <string name="control_steer_left">向左移动</string>
-    <string name="control_jump_up">跳到顶部</string>
-    <string name="control_jump_right">跳到最右侧</string>
-    <string name="control_jump_down">跳到底部</string>
-    <string name="control_jump_left">跳到最左侧</string>
     <string name="control_type_value">选择类型，当前为%1$s</string>
     <string name="control_paste_count">粘贴卡片，共 %1$d 组</string>
     <string name="control_saved_count">暂存卡片组，共 %1$d 组</string>
@@ -142,8 +134,4 @@
     <string name="control_select_option">选择选项</string>
     <string name="control_pin_path">拾取控件路径</string>
     <string name="control_pin_text">拾取控件文本</string>
-    <item name="steer_up" type="id"/>
-    <item name="steer_right" type="id"/>
-    <item name="steer_down" type="id"/>
-    <item name="steer_left" type="id"/>
 </resources>
