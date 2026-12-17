@@ -1,0 +1,128 @@
+{
+  "kind": "synthetic-elf-probe",
+  "buildId": "45c3f4e720b4bebafaa1d0bff691b789a1af177f",
+  "apkVerified": true,
+  "apkSha256": "fb53d8c2bb3901d44bbb92a3cd966b0a58ec3be8aa3cb143fee4c1bdcebe5e71",
+  "symbolsSha256": "82c4f884d6f63aa7a995cff529fd2decf8a397fd285589f8b91cb6c944554af1",
+  "mismatchRejected": true,
+  "exports": [
+    {
+      "pc": "0x58d48",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_ping",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x58d58",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_read",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x56a6c",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_compile",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x562f0",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_advance",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x59178",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_resumeChecked",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x57270",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_control",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    }
+  ],
+  "synthetic": [
+    "#00 pc 000000000005f2f8 synthetic/libtouch_core.so (BuildId: 45c3f4e720b4bebafaa1d0bff691b789a1af177f)",
+    "#01 pc 00000000000522b4 synthetic/libtouch_core.so (BuildId: 45c3f4e720b4bebafaa1d0bff691b789a1af177f)",
+    "#02 pc 0000000000062ffc synthetic/libtouch_core.so (BuildId: 45c3f4e720b4bebafaa1d0bff691b789a1af177f)",
+    "#03 pc 0000000000064ac0 synthetic/libtouch_core.so (BuildId: 45c3f4e720b4bebafaa1d0bff691b789a1af177f)"
+  ],
+  "internal": [
+    {
+      "pc": "0x5f2f8",
+      "stack": [
+        {
+          "symbol": "hashbrown::raw::RawTable$LT$T$C$A$GT$::len::he2aca692c2190fb7",
+          "source": "mod.rs:1289:9"
+        },
+        {
+          "symbol": "hashbrown::raw::RawTable$LT$T$C$A$GT$::is_empty::h64d99ce2ac492b89",
+          "source": "mod.rs:1295:14"
+        },
+        {
+          "symbol": "hashbrown::map::HashMap$LT$K$C$V$C$S$C$A$GT$::get_inner::h4e5499e962cd4b92",
+          "source": "map.rs:1351:23"
+        },
+        {
+          "symbol": "hashbrown::map::HashMap$LT$K$C$V$C$S$C$A$GT$::get::h0e40c9bb89d17386",
+          "source": "map.rs:1309:20"
+        },
+        {
+          "symbol": "std::collections::hash::map::HashMap$LT$K$C$V$C$S$GT$::get::haae6a72ed6fbcfa7",
+          "source": "map.rs:914:19"
+        },
+        {
+          "symbol": "touch_data::Snapshot::variable::he5a546f6e73f5785",
+          "source": "touch-data/src/lib.rs:99:32"
+        }
+      ]
+    },
+    {
+      "pc": "0x522b4",
+      "stack": [
+        {
+          "symbol": "touch_compiler::TaskPlan::compile::h3eb09c5120f1a27b",
+          "source": "touch-compiler/src/lib.rs:89:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x62ffc",
+      "stack": [
+        {
+          "symbol": "touch_runtime::ExecutionContext::advance::h8f6e3ea3eb1efe55",
+          "source": "touch-runtime/src/lib.rs:151:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x64ac0",
+      "stack": [
+        {
+          "symbol": "touch_runtime::frames::Frames::control::h974789b758caeb5e",
+          "source": "touch-runtime/src/frames.rs:209:0"
+        }
+      ]
+    }
+  ]
+}

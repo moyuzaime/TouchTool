@@ -1,0 +1,27 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R15-engine",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "d5fcef26ec37e4a3351fc2debb5f9b11fefb23f2",
+  "flags": [
+    "-e",
+    "suite",
+    "switches",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.runtime.engine.EngineAcceptanceDeviceTest#switches",
+    "-e",
+    "rounds",
+    "100",
+    "-e",
+    "seconds",
+    "0"
+  ],
+  "started": "2026-12-17T13:17:09+0800",
+  "finished": "2026-12-17T13:18:32+0800",
+  "sha256": "0d5328b242bf2fe67bdef6a6194c14f3e9df68c35489ba32a9b88d94b7e14496",
+  "smoke": false
+}

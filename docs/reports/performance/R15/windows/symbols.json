@@ -1,0 +1,61 @@
+{
+  "kind": "export-check",
+  "buildId": "45c3f4e720b4bebafaa1d0bff691b789a1af177f",
+  "apkVerified": true,
+  "frames": [
+    {
+      "pc": "0x58d48",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_ping",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x58d58",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_read",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x56a6c",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_compile",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x562f0",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_advance",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x59178",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_resumeChecked",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    },
+    {
+      "pc": "0x57270",
+      "stack": [
+        {
+          "symbol": "Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_control",
+          "source": "touch-core/src/lib.rs:21:0"
+        }
+      ]
+    }
+  ]
+}
