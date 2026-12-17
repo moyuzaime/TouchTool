@@ -815,11 +815,7 @@ public class BlueprintView extends Fragment {
         toolbar.copyButton.setOnClickListener(v -> binding.cardLayout.whenLoaded(() -> {
             List<Action> selectedActions = binding.cardLayout.getSelectedActionsCopy();
             if (selectedActions.isEmpty()) return;
-            binding.cardLayout.cleanSelectedCards();
-            selectedActions.forEach(action -> {
-                binding.cardLayout.addCard(action);
-                binding.cardLayout.addSelectedCard(action);
-            });
+            binding.cardLayout.addSelectedCopies(selectedActions);
         }));
 
         // 长按复制：放进复制面板，供多次粘贴使用

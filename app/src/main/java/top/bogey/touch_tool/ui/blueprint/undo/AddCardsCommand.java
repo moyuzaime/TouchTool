@@ -2,6 +2,9 @@ package top.bogey.touch_tool.ui.blueprint.undo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+
+import top.bogey.touch_tool.bean.pin.Pin;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.task.Task;
@@ -12,11 +15,17 @@ public class AddCardsCommand implements UndoCommand {
     private final CardLayoutView layout;
     private final Task task;
     private final List<Action> actions;
+    private final Map<String, Map<String, String>> links;
 
     public AddCardsCommand(CardLayoutView layout, Task task, List<Action> actions) {
         this.layout = layout;
         this.task = task;
         this.actions = new ArrayList<>(actions);
+        List<Pin> linked = new ArrayList<>();
+        for (Action action : actions) {
+            for (Pin pin : action.getPins()) if (pin.isLinked()) linked.add(pin);
+        }
+        links = PinLinkSnapshot.capture(task, linked);
     }
 
     @Override
@@ -35,6 +44,8 @@ public class AddCardsCommand implements UndoCommand {
             // 加回原对象而不是走 addCard 的同步副本替换，否则后续连线命令会引用不到
             layout.redoAddAction(action);
         }
+        // 撤销时两端都会被断开。先将整组动作恢复到任务，再重建复制时保留的组内连线。
+        PinLinkSnapshot.restore(task, links);
     }
 
     @Override

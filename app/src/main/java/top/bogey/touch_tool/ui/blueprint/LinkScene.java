@@ -9,6 +9,7 @@ import android.graphics.Path;
 import android.graphics.PathEffect;
 import android.graphics.PointF;
 import android.graphics.RectF;
+import android.graphics.Region;
 import android.graphics.Shader;
 import android.util.SparseArray;
 import android.view.View;
@@ -202,6 +203,38 @@ final class LinkScene {
             moved.clear();
         }
         return boundsIndex.query(viewport);
+    }
+
+    record Edge(Pin from, Pin to) {}
+
+    // 只有点击空白区域才检查连线。通过已建的内容包围盒筛选，命中轮廓复用正式线的圆角。
+    Edge hit(float x, float y, float grid, float radius, PathEffect corner, Set<ActionCard> selected) {
+        RectF area = new RectF(x - radius, y - radius, x + radius, y + radius);
+        List<Item> near = visible(grid, area);
+        if (near.isEmpty()) return null;
+        Paint stroke = new Paint();
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        stroke.setPathEffect(corner);
+        stroke.setStrokeWidth(2 * radius);
+        Path fill = new Path();
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
+        Region clip = new Region(ix - 1, iy - 1, ix + 2, iy + 2);
+        Region region = new Region();
+        // 选中线在普通线之后绘制；同层重合时取最后一条。
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = near.size() - 1; i >= 0; i--) {
+                Item item = near.get(i);
+                if (item.hidden() || (pass == 0) != isSelected(item, selected)) continue;
+                item.ensure(grid);
+                if (!RectF.intersects(area, item.bounds)) continue;
+                fill.rewind();
+                if (stroke.getFillPath(item.path, fill) && region.setPath(fill, clip) && region.contains(ix, iy))
+                    return new Edge(item.start.getPin(), item.end.getPin());
+            }
+        }
+        return null;
     }
 
     void markDirty() {
