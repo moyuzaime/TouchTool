@@ -358,4 +358,98 @@ public class GeometryDeviceTest {
             layout.releaseAllCards();
         });
     }
+
+    // 已连的隐藏时间戳必须保留槽位，断开后便退出几何与命中。
+    @Test public void hiddenLinkedRows() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Task task = new Task();
+            Context c = context(1f, false);
+            Action left = ActionInfo.getActionInfo(ActionType.GET_CURRENT_TIME).newInstance();
+            Action right = ActionInfo.getActionInfo(ActionType.GET_CURRENT_TIME).newInstance();
+            task.addAction(left);
+            task.addAction(right);
+            Pin a = left.getPins().stream().filter(p -> p.getTitleId() == R.string.get_time_action_timestamp)
+                    .findFirst().orElseThrow();
+            Pin b = right.getPins().stream().filter(p -> p.getTitleId() == R.string.get_time_action_in_timestamp)
+                    .findFirst().orElseThrow();
+            NormalActionCard card = new NormalActionCard(c, task, left);
+            card.setExpandType(Action.ExpandType.HALF);
+            measure(card);
+            assertNull(card.geometry().pin(a.getId()));
+            a.mutualAddLink(task, b);
+            card.setExpandType(Action.ExpandType.NONE);
+            measure(card);
+            PinGeometry visible = card.geometry().pin(a.getId());
+            assertNotNull(visible);
+            assertTrue(visible.spec().linked());
+            assertEquals(0f, endpoint(card, card.getPinView(a.getId()), visible), .01f);
+            a.clearLinks(task);
+            card.setExpandType(Action.ExpandType.NONE);
+            measure(card);
+            assertNull(card.geometry().pin(a.getId()));
+        });
+    }
+
+    // 两张惰性卡共享预算。用真实已创建的控件数独立核对计数器。
+    @Test public void sharedWidgetBudget() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Task task = new Task();
+            Context c = context(1f, false);
+            CardFactory factory = new CardFactory();
+            int budget = 2;
+            for (int i = 0; i < 3; i++) {
+                Action action = ActionInfo.getActionInfo(ActionType.GET_CURRENT_TIME).newInstance();
+                action.setExpandType(Action.ExpandType.FULL);
+                task.addAction(action);
+                ActionCard card = factory.create(c, task, action, true);
+                long before = card.getPinViews().values().stream().filter(PinView::isWidgetReady).count();
+                int built = card.loadWidgetBatch(Long.MAX_VALUE, Math.min(1, budget));
+                long after = card.getPinViews().values().stream().filter(PinView::isWidgetReady).count();
+                assertEquals(after - before, built);
+                assertEquals(i < 2 ? 1 : 0, built);
+                budget -= built;
+            }
+            assertEquals(0, budget);
+        });
+    }
+
+    // 活动主题、字体、方向与任务实例交替变化，旧尺寸不能跨配置误用。
+    @Test public void cacheBoundaries() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context current = context(1f, false);
+            CardLayoutView layout = new CardLayoutView(current, null);
+            Task template = new Task();
+            ActionCard old = null;
+            for (int i = 0; i < 12; i++) {
+                Task task = new Task();
+                task.setId(template.getId());
+                layout.setTask(task);
+                if (old != null) assertNull(layout.getActionCard(old.getAction()));
+                Action action = ActionInfo.getActionInfo(ActionType.DELAY).newInstance();
+                action.setPos(i, i);
+                old = layout.addCard(action);
+                measure(old);
+                String id = old.getAction().getId();
+                assertTrue(ActionCard.measuredSizeOf(id) != 0);
+                Configuration next = new Configuration(current.getResources().getConfiguration());
+                next.uiMode = next.uiMode & ~Configuration.UI_MODE_NIGHT_MASK
+                        | (i % 2 == 0 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+                next.fontScale = i % 2 == 0 ? .85f : 1.3f;
+                next.orientation = i % 2 == 0 ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+                Context themed = new ContextThemeWrapper(current.createConfigurationContext(next),
+                        R.style.Theme_TouchTool_DayNight);
+                NormalActionCard other = new NormalActionCard(themed, new Task(),
+                        ActionInfo.getActionInfo(ActionType.DELAY).newInstance());
+                measure(other);
+                assertNotNull(other.geometry());
+                assertEquals(0, ActionCard.measuredSizeOf(id));
+                CardGeometry before = other.geometry();
+                other.dispatchConfigurationChanged(next);
+                measure(other);
+                assertNotSame(before, other.geometry());
+                assertNotNull(other.geometry());
+            }
+            layout.releaseAllCards();
+        });
+    }
 }
