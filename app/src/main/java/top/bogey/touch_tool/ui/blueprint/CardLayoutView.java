@@ -558,6 +558,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         prefetchQueue.clear();
         warmWidgetIds.clear();
         sceneCache.clear();
+        // 替换已引用纹理的硬件显示列表，再丢弃图像缓存，避免仅清除 Java 引用。
+        for (var layer : layers.values()) {
+            if (layer.stamp.texture().matches(layer.getScaleX())) layer.invalidate();
+        }
         // 小蓝图只全量加载一次，回收已挂载的卡片后没有窗口队列把它补回来。
         renderer.clear();
         if (!virtualize || capturing) return;
@@ -3825,6 +3829,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             linkPaint.setColorFilter(null);
         }
 
+        if (!capturing && !layers.isEmpty()) BlueprintRenderer.prepareCoverage(this);
         super.dispatchDraw(canvas);
         canvas.restore();
 
