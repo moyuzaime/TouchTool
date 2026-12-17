@@ -1,0 +1,26 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R15-windows",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "38c9a8ed9de437bab9cdca7916bf525e10825166",
+  "flags": [
+    "-e",
+    "suite",
+    "windows",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.utils.float_window_manager.EngineWindowDeviceTest",
+    "-e",
+    "rounds",
+    "1",
+    "-e",
+    "seconds",
+    "0"
+  ],
+  "started": "2026-12-17T13:26:33+0800",
+  "finished": "2026-12-17T13:26:35+0800",
+  "sha256": "09bdc25d3dd01c134143c8b17d54c37139ec00254ddeca3c6d85609db2c77e52"
+}
