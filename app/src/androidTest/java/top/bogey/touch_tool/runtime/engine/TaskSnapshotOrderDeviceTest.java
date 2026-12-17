@@ -52,6 +52,8 @@ public class TaskSnapshotOrderDeviceTest {
         DelayAction b = (DelayAction) task.getActions().get(3);
         Pin out = source.getOutPin();
         out.clearLinks(task);
+        // 模板中的 a→b 也使用 b 的原针脚 ID，改名之前先解除该边。
+        a.getOutPin().clearLinks(task);
         a.getInPin().setId("\ue000");
         b.getInPin().setId("🙂");
         out.getLinks().put(a.getInPin().getId(), a.getId());

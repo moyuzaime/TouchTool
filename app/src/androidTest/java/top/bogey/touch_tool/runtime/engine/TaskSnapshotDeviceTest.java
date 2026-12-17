@@ -37,7 +37,9 @@ public class TaskSnapshotDeviceTest {
                     : info.getClazz() == PinMultiSelect.class ? new PinMultiSelect(new PinString()) : info.newInstance();
             assertNotNull(info.getClazz().getName(), value);
             assertEquals(info.getType(), value.getType());
-            assertEquals(info.getSubType(), value.getSubType());
+            // APP 的注册项按 NORMAL 查控件，无参构造器默认允许选择 Activity。
+            PinSubType expected = info.getType() == PinType.APP ? PinSubType.SINGLE_APP_WITH_ACTIVITY : info.getSubType();
+            assertEquals(expected, value.getSubType());
             PinStorage storage = PinStorage.classify(value);
             switch (info.getType()) {
                 case NUMBER -> {
