@@ -351,6 +351,16 @@ public class CanvasSpecialDeviceTest {
                     assertTrue(node.isClickable());
                     assertFalse(node.getContentDescription().toString().isEmpty());
                 }
+                var lock = provider.createAccessibilityNodeInfo(2);
+                var screen = new android.graphics.Rect();
+                lock.getBoundsInScreen(screen);
+                var local = layer.stamp.geometry().spec.buttons().get(1);
+                int[] origin = new int[2];
+                layer.getLocationOnScreen(origin);
+                assertEquals(origin[0] + layer.getScaleX() * local.left(), screen.left, 1f);
+                assertEquals(origin[1] + layer.getScaleY() * local.top(), screen.top, 1f);
+                assertEquals(local.width() * layer.getScaleX(), screen.width(), 1f);
+                assertEquals(local.height() * layer.getScaleY(), screen.height(), 1f);
                 int index = a.getPins().indexOf(a.getDelay());
                 assertTrue(provider.createAccessibilityNodeInfo(10 + index).getContentDescription().toString()
                         .contains(a.getDelay().getTitle()));

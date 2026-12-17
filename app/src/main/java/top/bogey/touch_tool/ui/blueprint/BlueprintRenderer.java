@@ -3,42 +3,43 @@ package top.bogey.touch_tool.ui.blueprint;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.graphics.PointF;
 import android.graphics.Canvas;
-import android.graphics.Outline;
 import android.graphics.Matrix;
-import android.graphics.drawable.Drawable;
-import android.widget.ImageButton;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Picture;
+import android.graphics.PointF;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.TextPaint;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.MotionEvent;
-import android.view.accessibility.AccessibilityManager;
-import androidx.core.view.ViewCompat;
-import top.bogey.touch_tool.utils.thread.BranchMonitor;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.ImageButton;
+
+import androidx.core.view.ViewCompat;
+
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionListener;
-import top.bogey.touch_tool.bean.action.ActionCheckResult;
-import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
-import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
+import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
-import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
-import top.bogey.touch_tool.bean.pin.PinListener;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
@@ -46,8 +47,11 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
+import top.bogey.touch_tool.bean.pin.special_pin.AlwaysShowPin;
+import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.CardNormalBinding;
+import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.geometry.CardGeometry;
 import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
 import top.bogey.touch_tool.ui.blueprint.geometry.PinGeometry;
@@ -58,16 +62,17 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinTopView;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.pin_slot.PinSlotView;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.thread.BranchMonitor;
 
 /** 共享普通卡片的矢量绘制命令。只保留文字、图标、几何和 Canvas 指令，编辑器不挂在浏览树里。 */
 final class BlueprintRenderer {
     static volatile boolean CANVAS_RENDERER = true;
     // 特殊开始卡和时间读取卡可逐项回退，动态针脚等专用编辑器始终由原生卡片承载。
-    static final java.util.Set<top.bogey.touch_tool.bean.action.ActionType> CANVAS_SPECIAL_CARD =
-            java.util.Collections.synchronizedSet(java.util.EnumSet.of(
-                    top.bogey.touch_tool.bean.action.ActionType.BATTERY_START,
-                    top.bogey.touch_tool.bean.action.ActionType.SCREEN_START,
-                    top.bogey.touch_tool.bean.action.ActionType.GET_CURRENT_TIME));
+    static final Set<ActionType> CANVAS_SPECIAL_CARD =
+            Collections.synchronizedSet(EnumSet.of(
+                    ActionType.BATTERY_START,
+                    ActionType.SCREEN_START,
+                    ActionType.GET_CURRENT_TIME));
     private static final int MAX_STAMPS = 64;
     private Configuration configuration;
     private Resources.Theme theme;
@@ -302,7 +307,7 @@ final class BlueprintRenderer {
     }
 
     // 一个轻量绘制节点维持系统的遮挡、阴影与局部脏区，不保留任何子控件。
-    static final class Layer extends View implements PinListener, ActionListener {
+    static final class Layer extends View implements ActionListener {
         final Action action;
         Stamp stamp;
         private final float radius;
@@ -366,6 +371,13 @@ final class BlueprintRenderer {
             ViewCompat.setAccessibilityDelegate(this, accessibility);
         }
 
+        // 已经挂载的节点在辅助服务中途启动时也能提供完整树。
+        @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            if (action != null && accessibility == null && getContext().getSystemService(AccessibilityManager.class).isEnabled())
+                enableAccessibility();
+            return super.getAccessibilityNodeProvider();
+        }
+
         @Override protected boolean dispatchHoverEvent(MotionEvent event) {
             enableAccessibility();
             return accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
@@ -373,14 +385,13 @@ final class BlueprintRenderer {
 
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            if (getContext().getSystemService(AccessibilityManager.class).isEnabled()) enableAccessibility();
+            if (getContext().getSystemService(AccessibilityManager.class).isTouchExplorationEnabled()) enableAccessibility();
+            // Action 已转发它所有针脚的变化，整张卡只需要一个监听。
             action.addListener(this);
-            for (Pin pin : action.getPins()) pin.addListener(this);
         }
 
         @Override protected void onDetachedFromWindow() {
             action.removeListener(this);
-            for (Pin pin : action.getPins()) pin.removeListener(this);
             super.onDetachedFromWindow();
         }
 
@@ -395,14 +406,8 @@ final class BlueprintRenderer {
         }
 
         @Override public void onPinAdded(Pin pin, int index) { refresh(); }
-        @Override public void onPinRemoved(Pin pin) { pin.removeListener(this); refresh(); }
+        @Override public void onPinRemoved(Pin pin) { refresh(); }
         @Override public void onPinChanged(Pin pin) { refresh(); }
-        @Override public void onLinkedTo(Task task, Pin origin, Pin to) { refresh(); }
-        @Override public void onUnLinkedFrom(Task task, Pin origin, Pin from) { refresh(); }
-        @Override public void onValueReplaced(Task task, Pin origin, PinBase value) { refresh(); }
-        @Override public void onValueUpdated(Task task, Pin origin, PinBase value) { refresh(); }
-        @Override public void onTitleChanged(Pin origin, String title) { refresh(); }
-
         @Override protected void onMeasure(int w, int h) {
             setMeasuredDimension(stamp.width(), stamp.height());
         }

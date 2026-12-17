@@ -2133,7 +2133,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         for (int i = 0, size = allActions.size(); i < size; i++) {
             Action action = allActions.get(i);
             if (action == null) continue;
-            if (cards.containsKey(action.getId()) || attachLayer(action)) continue;
+            if (cards.containsKey(action.getId()) || layers.containsKey(action.getId()) || attachLayer(action)) continue;
             if (batch == null) batch = new ArrayList<>();
             batch.add(obtainCard(action, false));
         }
@@ -2746,7 +2746,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getWidth() == 0) {
             card.measure(0, 0);
             card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
-            placeCardAtBase(card);
+            updateCardPos(card);
         }
         return card;
     }

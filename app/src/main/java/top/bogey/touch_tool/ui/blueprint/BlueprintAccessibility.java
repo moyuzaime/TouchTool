@@ -68,7 +68,16 @@ final class BlueprintAccessibility extends ExploreByTouchHelper {
         });
     }
 
-    private static void bounds(AccessibilityNodeInfoCompat node, Box box) {
+    private final int[] screenOrigin = new int[2];
+
+    // 节点在父节点中使用原始内容像素，系统高亮框需显式换算到缩放后的屏幕像素。
+    private void bounds(AccessibilityNodeInfoCompat node, Box box) {
+        layer.getLocationOnScreen(screenOrigin);
+        node.setBoundsInScreen(new Rect(
+                screenOrigin[0] + Math.round(box.left() * layer.getScaleX()),
+                screenOrigin[1] + Math.round(box.top() * layer.getScaleY()),
+                screenOrigin[0] + Math.round(box.right() * layer.getScaleX()),
+                screenOrigin[1] + Math.round(box.bottom() * layer.getScaleY())));
         node.setBoundsInParent(new Rect((int) box.left(), (int) box.top(),
                 (int) Math.ceil(box.right()), (int) Math.ceil(box.bottom())));
     }
