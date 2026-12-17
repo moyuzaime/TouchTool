@@ -18,6 +18,8 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
+import top.bogey.touch_tool.runtime.nativecore.RustCompiler;
+import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 
 /**
  * TTD1 执行快照。调用方在任务模型稳定时提取，不持有 Task、针脚、页面或外部资源。
@@ -52,12 +54,24 @@ public final class TaskSnapshot {
 
     // 先建立完整树，再按每个动作自己的针脚顺序解析连接，支持前向引用。
     public static TaskSnapshot capture(Task root) {
-        Builder source = new Builder();
+        Builder source = new Builder(root);
         source.index(root);
         source.resolve();
         return new TaskSnapshot(source);
     }
 
+    // 内部缓存只借用只读载荷，不持有调试索引。公开的 payload 仍返回独立副本。
+    static final class Program {
+        private final byte[] data;
+
+        private Program(byte[] data) { this.data = data; }
+
+        boolean same(Program other) { return Arrays.equals(data, other.data); }
+        int size() { return data.length; }
+        RustHandle compile() { return RustCompiler.compile(data); }
+    }
+
+    Program program() { return new Program(bytes); }
     public byte[] payload() { return bytes.clone(); }
     public int size() { return bytes.length; }
     public int actionCount() { return actions.length; }
@@ -69,7 +83,7 @@ public final class TaskSnapshot {
 
     // 外部引用只交付给当前实例，禁止计划或缓存持有 Java 资源。
     public static ResourceOwner captureWithResources(Task root) {
-        Builder source = new Builder();
+        Builder source = new Builder(root);
         source.index(root);
         source.resolve();
         PinBase[] refs = new PinBase[source.external.size()];
@@ -112,22 +126,40 @@ public final class TaskSnapshot {
     }
 
     private static final class Builder {
-        final Map<String, Integer> names = new HashMap<>();
+        final Map<String, Integer> names;
         final ArrayList<Task> tasks = new ArrayList<>();
         int variableCount;
-        final List<String> actionIds = new ArrayList<>(), pinIds = new ArrayList<>();
+        final List<String> actionIds, pinIds;
         final Set<String> taskIds = new HashSet<>(), localIds = new HashSet<>();
-        final Map<Pin, Integer> pinIndex = new IdentityHashMap<>();
+        final Map<Pin, Integer> pinIndex;
         final Map<PinBase, Integer> external = new IdentityHashMap<>();
-        final SnapshotBytes strings = new SnapshotBytes(1024);
+        final SnapshotBytes strings;
         final SnapshotBytes taskTable = new SnapshotBytes(64);
-        final SnapshotBytes actionTable = new SnapshotBytes(256);
-        final SnapshotBytes pinTable = new SnapshotBytes(512);
+        final SnapshotBytes actionTable;
+        final SnapshotBytes pinTable;
         final SnapshotBytes variableTable = new SnapshotBytes(64);
-        final SnapshotBytes links = new SnapshotBytes(64);
-        final SnapshotBytes types = new SnapshotBytes(256);
-        final SnapshotBytes parameters = new SnapshotBytes(128);
+        final SnapshotBytes links;
+        final SnapshotBytes types;
+        final SnapshotBytes parameters;
         int missing;
+
+        // 长链先按每卡三个针脚、每个 UUID 及长度共 40 字节预留空间。
+        // 上限取五万步验收规模。复杂动作和子任务仍由各表独立扩容，最终长度只取实写值。
+        Builder(Task root) {
+            int actions = Math.min(50_001, root.getActions().size());
+            int pins = actions * 3 + 10;
+            int ids = (actions + pins) * 2 + 32;
+            names = new HashMap<>(ids * 4 / 3 + 1);
+            actionIds = new ArrayList<>(actions);
+            pinIds = new ArrayList<>(pins);
+            pinIndex = new IdentityHashMap<>(pins);
+            strings = new SnapshotBytes(ids * 40);
+            actionTable = new SnapshotBytes(Math.max(256, actions * 24));
+            pinTable = new SnapshotBytes(Math.max(512, pins * 20));
+            links = new SnapshotBytes(Math.max(64, actions * 8));
+            types = new SnapshotBytes(Math.max(256, pins * 12));
+            parameters = new SnapshotBytes(actions * 8 + 128);
+        }
 
         private int name(String value) {
             Integer existing = names.get(value);

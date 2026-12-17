@@ -15,7 +15,7 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 /** 每次任务启动在业务之前确定唯一执行路径。已选定的路径即使抛错也不重新启动。 */
 public final class EngineSession implements AutoCloseable {
-    private PlanCache<byte[], EngineOptions.Plan>.Lease lease;
+    private PlanCache<TaskSnapshot.Program, EngineOptions.Plan>.Lease lease;
     private RustHandle run;
     private TaskFrames frames;
     private DelayDispatch dispatch;
@@ -93,8 +93,8 @@ public final class EngineSession implements AutoCloseable {
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
         try {
-            lease = mode.plans().acquire(task.getId(), snapshot.payload(), bytes ->
-                    EngineOptions.Plan.compile(bytes, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
+            lease = mode.plans().acquire(task.getId(), snapshot.program(), program ->
+                    EngineOptions.Plan.compile(program, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
         } catch (RustError error) {
             int a = error.actionIndex(), p = error.pinIndex();
             String action = a >= 0 && a < snapshot.actionCount() ? snapshot.actionId(a) : "-";
