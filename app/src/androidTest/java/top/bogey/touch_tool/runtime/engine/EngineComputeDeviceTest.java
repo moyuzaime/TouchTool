@@ -79,6 +79,20 @@ public class EngineComputeDeviceTest {
                 copy.getActions().get(4).getPins().get(0).getValue(PinInteger.class).intValue());
     }
 
+    // 逐项对照当前设备设置下的原格式，交替传入整数及不同数量级的浮点值。
+    @Test public void notificationText() {
+        ComputeContext.NotificationText text = new ComputeContext.NotificationText();
+        for (int pass = 0; pass < 3; pass++) {
+            for (double number : new double[]{0, -0.0, .00005, -.00005, 4.99999, 0.12345, -0.12345,
+                    Double.MIN_VALUE, Double.MAX_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+                PinDouble value = new PinDouble(number);
+                assertEquals(value.toString(), text.format(value));
+                PinInteger whole = new PinInteger((int) number);
+                assertEquals(whole.toString(), text.format(whole));
+            }
+        }
+    }
+
     @Test public void mixedLoop() {
         for (int[] range : new int[][]{{1, 100, 1}, {7, -3, -2}, {-3, 5, 0}}) {
             Task task = program(range[0], range[1], range[2], new NumberAddAction());
@@ -120,6 +134,8 @@ public class EngineComputeDeviceTest {
             } catch (RuntimeException failure) {
                 assertEquals(nativePath ? "RUST_COMPUTE" : "JAVA", run.getExecutionPath());
                 if (nativePath) {
+                    assertTrue(failure.getMessage().contains("module=touch-runtime"));
+                    assertTrue(failure.getMessage().contains("task=" + task.getId()));
                     assertTrue(failure.getMessage().contains(mul.getId()));
                     assertTrue(failure.getMessage().contains(mul.getPins().get(2).getId()));
                 }

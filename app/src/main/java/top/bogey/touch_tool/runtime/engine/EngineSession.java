@@ -71,7 +71,7 @@ public final class EngineSession implements AutoCloseable {
     private void prepare(Task task, TaskRunnable runnable, StartAction entry, EngineOptions.Mode mode) {
         if (entry == null || entry.getClass() != ManualStartAction.class || runnable.getRoot() != runnable
                 || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
-        if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM))
+        if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM | RustCapabilities.TICKET))
             throw new Rejected("原生编译或执行能力不可用");
         int start;
         if (task.getVariables().isEmpty()) {
@@ -101,7 +101,8 @@ public final class EngineSession implements AutoCloseable {
             int a = error.actionIndex(), p = error.pinIndex();
             String action = a >= 0 && a < snapshot.actionCount() ? snapshot.actionId(a) : "-";
             String pin = p >= 0 && p < snapshot.pinCount() ? snapshot.pinId(p) : "-";
-            throw new Rejected(error.getMessage() + " action=" + action + " pin=" + pin);
+            throw new Rejected("module=touch-compiler task=" + task.getId() + " action=" + action
+                    + " pin=" + pin + " code=" + error.code() + " " + error.getMessage());
         }
         if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
         EngineOptions.Plan plan = lease.plan();
@@ -155,7 +156,9 @@ public final class EngineSession implements AutoCloseable {
             return true;
         } catch (RuntimeException | LinkageError failure) {
             EngineDiagnostics.ERRORS.incrementAndGet();
-            throw new IllegalStateException("原生任务异常 action=" + context.currentLocation(), failure);
+            String code = failure instanceof RustError error ? " code=" + error.code() : "";
+            throw new IllegalStateException("原生任务异常 module=touch-runtime task=" + context.task.getId()
+                    + " action=" + context.currentLocation() + code, failure);
         } finally {
             EngineDiagnostics.STEPS.addAndGet(compute == null ? dispatch.steps() : compute.steps);
             EngineDiagnostics.OPS.addAndGet(compute == null ? dispatch.ops() : compute.ops);

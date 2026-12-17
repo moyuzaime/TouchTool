@@ -134,9 +134,16 @@ public class EngineBusinessDeviceTest {
         toggle.getPins().get(2).getValue(PinTaskString.class).setValue(task.getId());
         close.getPins().get(2).setValue(new PinString(task.getId()));
         assertNull(toggle.getTask());
+        // 无服务时须清除旧输出。显示文本和底层可空值分别核对，底层以同一任务的 Java 结果为准。
+        text.getPins().get(2).getValue(PinString.class).setValue("旧值");
+        String reference = null;
         for (boolean rust : new boolean[]{false, true}) {
             Task copy = execute(task, rust);
-            assertEquals("", copy.getAction(text.getId()).getPins().get(2).getValue(PinString.class).getValue());
+            PinString value = copy.getAction(text.getId()).getPins().get(2).getValue(PinString.class);
+            assertEquals("", value.toString());
+            if (rust) assertEquals(reference, value.getValue());
+            else reference = value.getValue();
+            assertEquals("旧值", text.getPins().get(2).getValue(PinString.class).getValue());
             assertNull(toggle.getTask());
         }
     }
