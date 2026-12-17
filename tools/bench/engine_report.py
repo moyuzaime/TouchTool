@@ -7,6 +7,8 @@ import math
 from pathlib import Path
 import re
 
+from r0 import difference, group_result, read_suite
+
 
 def read_status(path):
     """保留每个 JSON 状态行。测试失败或截断时不产生通过报告。"""
@@ -67,7 +69,16 @@ def summarize(rows):
             case += "/" + row["engine"]
         name = f"{case}/{n}"
         require(index not in grouped[name], f"{name} 重复样本 {index}")
-        grouped[name][index] = row
+        item = row.copy()
+        if "jniNs" in row:
+            require(row["ns"] > 0 and row["jniNs"] >= 0, f"{name} 计时缺失")
+            # 计入 JNI 内部 Rust 的全部工作，不能视为纯传输耗时。
+            item["nativeTimeRatio"] = row["jniNs"] / row["ns"]
+        resources = row.get("resources", {})
+        for field in ("thermal", "tempTenthsC", "pssKiB", "javaBytes", "nativeBytes", "threads"):
+            if field in resources:
+                item[field] = resources[field]
+        grouped[name][index] = item
     require(grouped, "无性能样本")
     for name, samples in sorted(grouped.items()):
         warm = samples.pop(-1, None)
@@ -91,9 +102,76 @@ def validate(summary):
             row = summary[f"{case}/{n}"]
             minimum = 30 if case == "T01-probe" and n == 1000 else 10
             require(row["warmed"] and row["rounds"] >= minimum, f"{case}/{n} 缺少轮次或预热")
-    require(summary["T13/1000"]["rounds"] >= 100, "T13 至少 100 次启动")
+    require(summary["T13/1000"]["warmed"] and summary["T13/1000"]["rounds"] >= 100,
+            "T13 至少预热 1 次并启动 100 次")
     require(summary["depth/50000"]["rounds"] >= 1, "五万张链未验证")
-    require(summary["memory"]["n"] == 10000, "缺少万卡内存采样")
+    require(summary["memory"]["n"] == 10000 and summary["memory/10000"]["rounds"] >= 5,
+            "缺少万卡内存采样")
+
+
+def load_baseline(folder):
+    """各阶段报告格式不同，按原始数据的哈希复核后取相同子集。"""
+    env, records = read_suite(folder, "runtime")
+    grouped = defaultdict(list)
+    for row in records:
+        if row["case"] in ("T01-probe", "T13"):
+            grouped[f"{row['case']}/{row['n']}"].append(row)
+    return {"env": {"runtime": env}, "groups": {k: group_result(v) for k, v in grouped.items()}}
+
+
+def compare_chains(rows, metadata, baseline):
+    """复用 R0 的采样口径和温度门槛。只比较时间边界相同的分段与整轮分配。"""
+    headers = [row for row in rows if row.get("kind") == "env"]
+    require(headers, "缺少设备环境")
+    env = {field: metadata[field] for field in ("serial", "system", "size", "fixture")}
+    for key in ("model", "api", "abi", "refreshHz", "heapLimit", "density"):
+        require(len({row[key] for row in headers}) == 1, f"采集环境发生变化 {key}")
+        env[key] = headers[0][key]
+    grouped = defaultdict(list)
+    for row in rows:
+        if row.get("case") not in ("T01-probe", "T13"):
+            continue
+        for field in ("tempTenthsC", "thermal"):
+            require(row.get("resources", {}).get(field, -1) >= 0, f"缺少 {field}")
+        key = f"{row['case']}/{row['n']}"
+        # R0.ns 包含外部测量包装与校验。只保留正式 run.run() 区间及其子区间。
+        entry = {field: row[field] for field in ("case", "n", "round", "actual", "ns", "runNs",
+                                                 "toStackNs", "executeNs", "finishNs", "resources")}
+        entry.update(kind="runtime", expected=row["n"], delta_alloc=row["alloc"], delta_gc=row["gc"])
+        grouped[key].append(entry)
+    require(grouped, "未选中顺序链")
+    candidate = {"env": {"runtime": env}, "groups": {}}
+    metrics = {"runNs", "toStackNs", "executeNs", "finishNs", "delta_alloc", "delta_gc",
+               "thermal", "tempTenthsC", "pssKiB", "javaBytes", "nativeBytes"}
+    for key, group in grouped.items():
+        current = group_result(group)
+        current["metrics"] = {k: v for k, v in current["metrics"].items() if k in metrics}
+        candidate["groups"][key] = current
+    reference = {"env": baseline["env"], "groups": {k: baseline["groups"][k] for k in grouped}}
+    return difference(reference, candidate)
+
+
+def validate_mix(rows):
+    """两种负载、每轮两侧齐全，且热等级和中位温度满足 R0 标准。"""
+    names = {(work, side) for work in ("writes", "mixed") for side in ("java", "rust")}
+    grouped = defaultdict(list)
+    for row in rows:
+        if row.get("kind") == "loop":
+            grouped[row["case"], row["engine"]].append(row)
+    require(grouped.keys() == names, "循环对照组不完整")
+    require(len({row["n"] for group in grouped.values() for row in group}) == 1, "循环规模不一致")
+    rounds = len(grouped["writes", "java"]) - 1
+    require(rounds >= 10, "循环采样少于 10 次")
+    for group in grouped.values():
+        require([v["round"] for v in group] == list(range(-1, rounds)), "循环预热或轮次不一致")
+    for work in ("writes", "mixed"):
+        for key, tolerance in (("thermal", 0), ("tempTenthsC", 30)):
+            medians = []
+            for side in ("java", "rust"):
+                values = sorted(row["resources"][key] for row in grouped[work, side][1:])
+                require(values[0] >= 0, f"缺少 {key}")
+                medians.append(values[(rounds - 1) // 2])
+            require(abs(medians[0] - medians[1]) <= tolerance, f"{work} 环境不可比 {key}")
 
 
 def main():
@@ -101,12 +179,29 @@ def main():
     parser.add_argument("logs", type=Path, nargs="+")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--mix", action="store_true")
+    parser.add_argument("--env", type=Path, help="采集设备 serial、system、size 和 fixture 的 JSON")
+    parser.add_argument("--baseline", action="append", type=Path, default=[], help="已有 R0 格式报告目录，可多次指定")
     args = parser.parse_args()
     rows = [row for log in args.logs for row in read_status(log)]
     summary = summarize(rows)
     if args.full:
         validate(summary)
+    if args.mix:
+        validate_mix(rows)
+    comparisons = {}
+    if args.baseline:
+        require(args.env is not None, "跨阶段对照需要提供 --env")
+        env = json.loads(args.env.read_text(encoding="utf-8-sig"))
+        for folder in args.baseline:
+            baseline = load_baseline(folder)
+            label = folder.parent.name if folder.name == "runtime" else folder.name
+            require(label not in comparisons, "重复基线目录")
+            comparisons[label] = compare_chains(rows, env, baseline)
     args.out.mkdir(parents=True, exist_ok=True)
+    if comparisons:
+        (args.out / "comparison.json").write_text(json.dumps(comparisons, indent=2) + "\n",
+                                                   encoding="utf-8", newline="\n")
     body = "".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in rows)
     (args.out / "samples.jsonl.gz").write_bytes(gzip.compress(body.encode(), mtime=0))
     (args.out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
