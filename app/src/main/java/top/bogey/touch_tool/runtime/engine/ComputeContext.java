@@ -1,8 +1,5 @@
 package top.bogey.touch_tool.runtime.engine;
 
-import java.text.DecimalFormat;
-import java.util.Locale;
-
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
 import top.bogey.touch_tool.bean.action.number.NumberAction;
@@ -31,21 +28,6 @@ final class ComputeContext {
     private final ForLoopAction loop;
     private final NotificationText text = new NotificationText();
 
-    // 与 PinDouble.toString 使用相同模式。格式器只在本实例的执行线程上使用，语言区域变化时重建。
-    static final class NotificationText {
-        private Locale locale;
-        private DecimalFormat formatter;
-
-        String format(PinObject value) {
-            if (value.getClass() != PinDouble.class) return value.toString();
-            Locale current = Locale.getDefault(Locale.Category.FORMAT);
-            if (!current.equals(locale)) {
-                formatter = new DecimalFormat("#.####");
-                locale = current;
-            }
-            return formatter.format(((PinDouble) value).getValue());
-        }
-    }
     long steps;
     long ops;
     boolean done;

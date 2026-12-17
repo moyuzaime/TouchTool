@@ -34,7 +34,8 @@
 | engineperf | class engine.EnginePerfDeviceTest#startupAllocation | 交错 Java 与 Rust，每侧 10 轮热启动，仅此组在压栈位置读分配计数 |
 | engineperf | class engine.EnginePerfDeviceTest#nativeMemory | 万卡冷计划 5 轮，总 Native 堆每 5 ms 轮询一次，另列 Rust 采样 |
 | engineperf | class engine.EnginePerfDeviceTest#distinctLongChain | 50,000 张独立延时卡，核对首末 JVM 栈深 |
-| enginemix | class engine.EngineComputePerfDeviceTest | 写变量与闭合累加各 10 轮，交错两侧，含创建和执行，另报主线程排空时间 |
+| enginemix | class engine.EngineComputePerfDeviceTest#compare | 写变量与闭合累加各 10 轮，交错两侧，含创建和执行，另报主线程排空时间 |
+| enginematched | class engine.EngineComputePerfDeviceTest#matched | 普通 Java、同格式器 Java、Rust 三路轮换。单写、写读回写、混合累加、34 输入累加各 12 轮 |
 
 ## 汇总与解释
 
@@ -43,11 +44,12 @@
 ```powershell
 python -B tools/bench/engine_report.py chain.log allocation.log memory.log depth.log --full --out result/chain --env device.json --baseline docs/reports/performance/R0 --baseline docs/reports/performance/R2 --baseline docs/reports/performance/R3/runtime
 python -B tools/bench/engine_report.py mix.log --mix --out result/mix
+python -B tools/bench/engine_report.py matched.log --matched --out result/matched
 python -B tools/bench/engine_matrix.py --check
 ```
 
 - `toStackNs` 从构造运行器至压栈，`executeNs` 从压栈至最后一次动作日志出口，`finishNs` 为其余收尾。候选 `prepareNs` 是准备执行器的区间，`compileNs` 仅覆盖原生计划编译和重量查询。区间可能包含彼此，不能相加。整轮相同边界的对照使用 `runNs`。
 - `startupAlloc` 只含构造至压栈。R0 只有整轮 `delta_alloc`，不能据此推算 R0 的独立启动分配。候选本轮整体分配用 `alloc`，按同口径分别列出。
 - `nativeTimeRatio` 是每轮 `jniNs / ns`，包括实际 Rust 执行时间。它是传输费用的保守上界。Rust 内存按请求字节计量，峰值为进程累计峰值。与总 Native 堆有重叠，不相加。
-- `mixed` 含两次赋值、两次取值及一次算术更新，`writes` 是单次变量写入。两组均包含通知开销，工作量与 R0 独立针脚测试不同。对照只解释当前任务，不替代 T02、T03 的原指标。
+- `mixed` 含两次赋值、两次取值及一次算术更新，`writes` 是单次变量写入。两组均包含通知开销，工作量与 R0 独立针脚测试不同。对照只解释当前任务，不替代 T02、T03 的原指标。三路轮换中的 reuse 由 Java 实例提供与 Rust 路径相同的通知格式器，仍按每次赋值向主线程发通知。
 - 温度中位数差超过 3 ℃、热等级、设备或输入不一致时，不报跨组收益。保留不完整的原始输出与复测记录，勿将回退或失败混入性能分位。

@@ -81,7 +81,7 @@ public class EngineComputeDeviceTest {
 
     // 逐项对照当前设备设置下的原格式，交替传入整数及不同数量级的浮点值。
     @Test public void notificationText() {
-        ComputeContext.NotificationText text = new ComputeContext.NotificationText();
+        NotificationText text = new NotificationText();
         for (int pass = 0; pass < 3; pass++) {
             for (double number : new double[]{0, -0.0, .00005, -.00005, 4.99999, 0.12345, -0.12345,
                     Double.MIN_VALUE, Double.MAX_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {

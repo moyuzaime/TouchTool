@@ -2,6 +2,8 @@ package top.bogey.touch_tool.runtime.engine;
 
 import static org.junit.Assert.*;
 
+import android.graphics.Bitmap;
+
 import org.junit.Test;
 
 import java.nio.ByteBuffer;
@@ -15,12 +17,19 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinNode;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinDouble;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinFloat;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinLong;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
@@ -130,6 +139,59 @@ public class TaskSnapshotDeviceTest {
         }
         assertEquals(bits, b.getLong());
         assertEquals(Double.doubleToRawLongBits(-0.0), b.getLong());
+    }
+
+    // 比对变量默认值和已保存值的所有原生标量字节，不走 JSON 归一化。
+    @Test public void primitiveDefaultsAndLimits() {
+        Task task = new Task();
+        int nanBits = 0x7fc00051;
+        pair(task, new PinBoolean(), new PinBoolean(true));
+        pair(task, new PinInteger(Integer.MIN_VALUE), new PinInteger(Integer.MAX_VALUE));
+        pair(task, new PinLong(Long.MIN_VALUE), new PinLong(Long.MAX_VALUE));
+        pair(task, new PinFloat(-0.0f), new PinFloat(Float.intBitsToFloat(nanBits)));
+        pair(task, new PinDouble(Double.NEGATIVE_INFINITY), new PinDouble(Double.POSITIVE_INFINITY));
+        pair(task, new PinValueArea(), new PinValueArea(Integer.MAX_VALUE, Integer.MIN_VALUE));
+        pair(task, new PinString(), new PinString(""));
+        ByteBuffer expected = ByteBuffer.allocate(76).order(ByteOrder.LITTLE_ENDIAN);
+        expected.putInt(0).putInt(1).putInt(Integer.MIN_VALUE).putInt(Integer.MAX_VALUE);
+        expected.putLong(Long.MIN_VALUE).putLong(Long.MAX_VALUE);
+        expected.putFloat(-0.0f).putInt(nanBits).putDouble(Double.NEGATIVE_INFINITY).putDouble(Double.POSITIVE_INFINITY);
+        expected.putLong(0).putInt(Integer.MAX_VALUE).putInt(Integer.MIN_VALUE).putInt(0);
+        byte[] bytes = TaskSnapshot.capture(task).payload();
+        assertArrayEquals(expected.array(), java.util.Arrays.copyOfRange(bytes, bytes.length - expected.position(), bytes.length));
+    }
+
+    // 用同类型的有限默认对象初始化，随后给快照设置需要逐位检验的真实边界。
+    private static void pair(Task task, PinObject current, PinObject saved) {
+        Variable v = new Variable(current instanceof PinDouble ? new PinDouble(0.0) : current);
+        v.setValue(current);
+        v.setSaveValue(saved);
+        task.addVariable(v);
+    }
+
+    // 实际图片与节点针脚只登记引用，反复关闭不接管或提前回收外部位图。
+    @Test public void imageAndNodeLifetime() {
+        Bitmap bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        try {
+            PinImage image = new PinImage();
+            image.setImage(bitmap);
+            PinNode node = new PinNode();
+            Task task = new Task();
+            task.addVariable(new Variable(image));
+            task.addVariable(new Variable(node));
+            for (int i = 0; i < 100; i++) {
+                var owner = TaskSnapshot.captureWithResources(task);
+                assertSame(image, owner.get(0));
+                assertSame(node, owner.get(2));
+                assertSame(bitmap, ((PinImage) owner.get(0)).getImage());
+                owner.close();
+                assertThrows(IllegalStateException.class, () -> owner.get(0));
+                assertThrows(IllegalStateException.class, () -> owner.get(2));
+                assertFalse(bitmap.isRecycled());
+            }
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     @Test public void resourceOwner() {

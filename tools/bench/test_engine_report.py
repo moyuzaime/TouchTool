@@ -77,6 +77,26 @@ class EngineReportTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize([row | bad])
 
+    def test_matched_rounds_and_reuse_path(self):
+        sides = ("java", "reuse", "rust")
+        rows = []
+        for name in ("writes", "reads", "mixed", "batch"):
+            for index in range(-1, 12):
+                for offset in range(3):
+                    side = sides[(index + offset) % 3]
+                    rows.append(dict(kind="loop", case=name, round=index, n=10000, actual=10000,
+                                     steps=10001 if name == "writes" else 20001, ns=123,
+                                     path="RUST_COMPUTE" if side == "rust" else "JAVA", engine=side,
+                                     jniCalls=int(side == "rust"), resources=dict(thermal=0, tempTenthsC=270)))
+        validate_mix(rows, True)
+        self.assertEqual(12, len(summarize(rows)))
+        rows[0], rows[1] = rows[1], rows[0]
+        with self.assertRaises(ValueError):
+            validate_mix(rows, True)
+        rows[0]["jniCalls"] = 1
+        with self.assertRaises(ValueError):
+            summarize(rows)
+
     def test_windows_progress_and_truncation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "status.txt"

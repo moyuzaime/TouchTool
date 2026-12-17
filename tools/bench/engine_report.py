@@ -69,10 +69,12 @@ def summarize(rows):
                     "启动命中或分配计数不符")
             case += "/" + row["engine"]
         else:
-            require(row["engine"] in ("java", "rust"), "缺少循环执行路径")
-            expected = "JAVA" if row["engine"] == "java" else "RUST_COMPUTE"
+            require(row["engine"] in ("java", "reuse", "rust"), "缺少循环执行路径")
+            expected = "RUST_COMPUTE" if row["engine"] == "rust" else "JAVA"
             require(row["path"] == expected, f"{case} 发生回退")
-            require(row["steps"] == n * (2 if case == "mixed" else 1) + 1, "循环进度不符")
+            require(case in ("writes", "reads", "mixed", "batch"), "未知循环工作量")
+            require(row["steps"] == n * (1 if case == "writes" else 2) + 1, "循环进度不符")
+            require((row["jniCalls"] > 0) == (row["engine"] == "rust"), "循环 JNI 调用与路径不符")
             case += "/" + row["engine"]
         name = f"{case}/{n}"
         require(index not in grouped[name], f"{name} 重复样本 {index}")
@@ -172,9 +174,11 @@ def compare_chains(rows, metadata, baseline):
     return difference(reference, candidate)
 
 
-def validate_mix(rows):
+def validate_mix(rows, matched=False):
     """两种负载、每轮两侧齐全，且热等级和中位温度满足 R0 标准。"""
-    names = {(work, side) for work in ("writes", "mixed") for side in ("java", "rust")}
+    workloads = ("writes", "reads", "mixed", "batch") if matched else ("writes", "mixed")
+    sides = ("java", "reuse", "rust") if matched else ("java", "rust")
+    names = {(work, side) for work in workloads for side in sides}
     grouped = defaultdict(list)
     for row in rows:
         if row.get("kind") == "loop":
@@ -182,17 +186,22 @@ def validate_mix(rows):
     require(grouped.keys() == names, "循环对照组不完整")
     require(len({row["n"] for group in grouped.values() for row in group}) == 1, "循环规模不一致")
     rounds = len(grouped["writes", "java"]) - 1
-    require(rounds >= 10, "循环采样少于 10 次")
+    require(rounds >= (12 if matched else 10), "循环采样轮次不足")
+    if matched:
+        for work in workloads:
+            group = [row for row in rows if row.get("case") == work]
+            expected = [sides[(index + side) % 3] for index in range(-1, rounds) for side in range(3)]
+            require([row["engine"] for row in group] == expected, "三组对照未按轮旋转")
     for group in grouped.values():
         require([v["round"] for v in group] == list(range(-1, rounds)), "循环预热或轮次不一致")
-    for work in ("writes", "mixed"):
+    for work in workloads:
         for key, tolerance in (("thermal", 0), ("tempTenthsC", 30)):
             medians = []
-            for side in ("java", "rust"):
+            for side in sides:
                 values = sorted(row["resources"][key] for row in grouped[work, side][1:])
                 require(values[0] >= 0, f"缺少 {key}")
                 medians.append(values[(rounds - 1) // 2])
-            require(abs(medians[0] - medians[1]) <= tolerance, f"{work} 环境不可比 {key}")
+            require(max(medians) - min(medians) <= tolerance, f"{work} 环境不可比 {key}")
 
 
 def main():
@@ -201,6 +210,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--mix", action="store_true")
+    parser.add_argument("--matched", action="store_true")
     parser.add_argument("--env", type=Path, help="采集设备 serial、system、size 和 fixture 的 JSON")
     parser.add_argument("--baseline", action="append", type=Path, default=[], help="已有 R0 格式报告目录，可多次指定")
     args = parser.parse_args()
@@ -208,8 +218,8 @@ def main():
     summary = summarize(rows)
     if args.full:
         validate(summary)
-    if args.mix:
-        validate_mix(rows)
+    if args.mix or args.matched:
+        validate_mix(rows, args.matched)
     comparisons = {}
     if args.baseline:
         require(args.env is not None, "跨阶段对照需要提供 --env")
