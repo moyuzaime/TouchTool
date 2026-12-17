@@ -8,7 +8,7 @@ use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
 use touch_compiler::{Reason, TaskPlan};
 use touch_runtime::{ExecutionContext, Signal};
-const FEATURES: i64 = 0b11111;
+const FEATURES: i64 = 0b111111;
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
