@@ -74,6 +74,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
+import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
 import top.bogey.touch_tool.ui.blueprint.card.CardDragMath;
 import top.bogey.touch_tool.ui.blueprint.card.ShowTextActionCard;
 import top.bogey.touch_tool.ui.blueprint.pin.PinCachedView;
@@ -1272,6 +1273,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         cardIndex = null;
         offscreenLinks = null;
         clearSceneReferences();
+        // 不同任务可复用相同的动作 ID，实测尺寸只属于上一个场景。
+        ActionCard.clearMeasureCache();
         allActions = new ArrayList<>(task.getActions());
         actionById.clear();
         for (int i = 0, size = allActions.size(); i < size; i++) {
@@ -1762,7 +1765,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         return card;
     }
 
-    // 相机稳定后每帧挂一张骨架，或给一张卡补一批值控件。两者不在同帧叠加。
+    // 相机稳定后每帧挂一张骨架，或按两控件配额补一批值控件。两者不在同帧叠加。
     private void scheduleMaterializeFlush() {
         if (materializeScheduled || capturing || usesOverviewRenderer() || isPanCardWorkPaused()) return;
         if (materializeQueue.isEmpty() && widgetQueue.isEmpty() && prefetchQueue.isEmpty()) return;
@@ -1797,18 +1800,24 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             attachQueuedCard(action);
             if (materializeQueue.isEmpty()) previewDuringPan = false;
         } else if (!widgetQueue.isEmpty()) {
-            ActionCard card = widgetQueue.iterator().next();
-            String id = card.getAction().getId();
-            if (cards.get(id) == card && !card.isCompact()
-                    && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
-                card.loadWidgetBatch(System.nanoTime() + WIDGET_BUDGET_NS);
-                scheduleReposition(card);
-                if (card.isWidgetsEnsured()) {
+            // 单控件卡可以共用一帧的剩余时间，两张卡合计仍不超过两个控件。
+            long deadline = start + WIDGET_BUDGET_NS;
+            int remaining = 2;
+            for (int i = 0; i < 2 && !widgetQueue.isEmpty(); i++) {
+                ActionCard card = widgetQueue.iterator().next();
+                boolean simple = card instanceof NormalActionCard
+                        && CardLayoutEngine.GEOMETRY_ENGINE && CardLayoutEngine.supports(card.getAction().getType());
+                if (i != 0 && (!simple || remaining == 0 || System.nanoTime() >= deadline)) break;
+                String id = card.getAction().getId();
+                if (cards.get(id) == card && !card.isCompact()
+                        && (card.isNeedDraw() || warmWidgetIds.contains(id))) {
+                    remaining -= card.loadWidgetBatch(deadline, remaining);
+                    scheduleReposition(card);
+                    if (!card.isWidgetsEnsured()) break;
                     if (card instanceof NormalActionCard) card.setMinimumWidth(0);
-                    widgetQueue.remove(card);
                 }
-            } else {
                 widgetQueue.remove(card);
+                if (!simple) break;
             }
         } else if (!prefetchQueue.isEmpty()) {
             attachQueuedCard(prefetchQueue.removeFirst());

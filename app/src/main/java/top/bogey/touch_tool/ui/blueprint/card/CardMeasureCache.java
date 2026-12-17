@@ -2,7 +2,10 @@ package top.bogey.touch_tool.ui.blueprint.card;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import android.view.View;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+import java.lang.ref.WeakReference;
 
 /**
  * 卡片尺寸缓存（P1-6）：键是卡片内容指纹，值是上次测量出的（宽, 高）。
@@ -11,7 +14,19 @@ import android.view.View;
  * 新建的同类卡片可以直接按上次尺寸一次 {@code EXACTLY} 测量，省掉「自然测量 + 对齐网格再测一次」
  * 的两趟子 View 测量。内容一变指纹就变，旧条目自然失效；缓存有上限，内存紧张时整表清空。
  */
-final class CardMeasureCache {    private static final int LIMIT = 512;
+final class CardMeasureCache {
+    private static final int LIMIT = 512;
+    private static Configuration configuration;
+    private static WeakReference<Resources.Theme> theme = new WeakReference<>(null);
+
+    // 在测量前核对当前配置和主题，兼容尚未挂入窗口的测量树。
+    static void ensureConfiguration(Context context) {
+        Configuration current = context.getResources().getConfiguration();
+        if (context.getTheme() == theme.get() && current.equals(configuration)) return;
+        clear();
+        configuration = new Configuration(current);
+        theme = new WeakReference<>(context.getTheme());
+    }
 
     private static final Map<String, Long> CACHE = new LinkedHashMap<>(64, 0.75f, true) {
         @Override

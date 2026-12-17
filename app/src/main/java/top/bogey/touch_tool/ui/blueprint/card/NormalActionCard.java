@@ -2,6 +2,11 @@ package top.bogey.touch_tool.ui.blueprint.card;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.Configuration;
+
+import top.bogey.touch_tool.ui.blueprint.geometry.CardGeometry;
+import top.bogey.touch_tool.ui.blueprint.geometry.CardLayoutEngine;
+import top.bogey.touch_tool.ui.blueprint.geometry.PinGeometry;
 import android.graphics.PointF;
 import android.graphics.RectF;
 
@@ -28,6 +33,48 @@ import android.view.View;
 @SuppressLint("ViewConstructor")
 public class NormalActionCard extends ActionCard {
     private CardNormalBinding binding;
+    private CardGeometry geometry;
+
+    // 缓存仅属于当前真实卡片。不可用的排版方向、未完成的布局或尺寸不符时走原路径。
+    public CardGeometry geometry() {
+        if (!CardLayoutEngine.GEOMETRY_ENGINE || getClass() != NormalActionCard.class
+                || !CardLayoutEngine.supports(action.getType()) || isLayoutRequested()
+                || getLayoutDirection() != LAYOUT_DIRECTION_LTR || getWidth() <= 0 || getHeight() <= 0)
+            return null;
+        if (geometry == null) {
+            CardGeometry result = CardLayoutEngine.layout(this, binding);
+            if (result == null || result.spec.width() != getWidth() || result.spec.height() != getHeight()) return null;
+            geometry = result;
+        }
+        return geometry;
+    }
+
+    public PinGeometry pinGeometry(Pin pin) {
+        CardGeometry result = geometry();
+        return result == null ? null : result.pin(pin.getId());
+    }
+
+    // 布局、显隐和槽位变动时仅作废当前实例，平移缩放不触发。
+    public void invalidateGeometry() {
+        geometry = null;
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        invalidateGeometry();
+        super.onLayout(changed, left, top, right, bottom);
+    }
+
+    @Override protected void onConfigurationChanged(Configuration configuration) {
+        clearMeasureCache();
+        invalidateGeometry();
+        super.onConfigurationChanged(configuration);
+        requestLayout();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        invalidateGeometry();
+        super.onDetachedFromWindow();
+    }
 
     public NormalActionCard(Context context, Task task, Action action) {
         super(context, task, action);
@@ -48,6 +95,7 @@ public class NormalActionCard extends ActionCard {
 
     @Override
     public void refreshCardInfo() {
+        invalidateGeometry();
         initCardInfo(binding.icon, binding.title, binding.des);
     }
 
@@ -58,6 +106,7 @@ public class NormalActionCard extends ActionCard {
 
     @Override
     public boolean check() {
+        invalidateGeometry();
         ActionCheckResult result = new ActionCheckResult();
         action.check(result, task);
         ActionCheckResult.Result importantResult = result.getImportantResult();
@@ -99,6 +148,8 @@ public class NormalActionCard extends ActionCard {
     @Override
     public boolean isEmptyPosition(float x, float y) {
         float scale = getScaleX();
+        CardGeometry layout = geometry();
+        if (layout != null && scale > 0) return layout.isEmpty(x / scale, y / scale);
 
         List<View> buttons = Arrays.asList(binding.editButton, binding.lockButton, binding.expandButton, binding.copyButton, binding.removeButton);
         for (View button : buttons) {
