@@ -60,6 +60,11 @@ public class PinValueArea extends PinObject {
         return "(" + min + "~" + max + ")";
     }
 
+    // 快照只读原始端点。常规 getter 会就地排序，反向范围不能因编译而改写存档。
+    public long packedEndpoints() {
+        return (min & 0xffffffffL) | ((long) max << 32);
+    }
+
     public int getMin() {
         sort();
         return min;

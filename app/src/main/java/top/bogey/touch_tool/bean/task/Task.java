@@ -34,6 +34,7 @@ import top.bogey.touch_tool.bean.save.TagSaver;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.save.variable.VariableSaver;
+import top.bogey.touch_tool.runtime.engine.EngineSession;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
@@ -77,8 +78,12 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     private transient Pin nextPin;
 
     public Task() {
+        this(System.currentTimeMillis());
+    }
+
+    private Task(long createTime) {
         super();
-        createTime = System.currentTimeMillis();
+        this.createTime = createTime;
 
         actionManager = new ActionManager();
 
@@ -439,6 +444,24 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
         else TaskSaver.getInstance().saveTask(this);
     }
 
+    // 已校验的根任务运行上下文自行装配动作和变量，仅复制任务元数据及独立标签。
+    public Task newExecutionShell() {
+        Task result = new Task(createTime);
+        result.setId(getId());
+        result.setUid(getUid());
+        result.setTitle(getTitle());
+        result.setDescription(getDescription());
+        result.setTags(getTags());
+        result.flag = flag;
+        result.screenId = screenId;
+        result.screenName = screenName;
+        result.displayMode = displayMode;
+        result.displayProfile = displayProfile;
+        result.displayKeepAliveMode = displayKeepAliveMode;
+        result.displayKeepAliveMinutes = displayKeepAliveMinutes;
+        return result;
+    }
+
     @Override
     public Task copy() {
         Task copy = GsonUtil.copy(this, Task.class);
@@ -460,15 +483,18 @@ public class Task extends Identity implements IActionManager, ITaskManager, IVar
     }
 
     public void execute(TaskRunnable runnable, StartAction startAction, BooleanResultCallback callback) {
-        Task task = this;
-        Action action = startAction;
-        if (!(startAction instanceof InnerStartAction)) {
-            task = copy();
-            action = task.getAction(startAction.getId());
+        try (EngineSession session = EngineSession.open(this, runnable, startAction)) {
+            if (session.execute(callback)) return;
+            Task task = this;
+            Action action = startAction;
+            if (!(startAction instanceof InnerStartAction)) {
+                task = copy();
+                action = task.getAction(startAction.getId());
+            }
+            runnable.pushStack(task, action);
+            callback.onResult(true);
+            action.execute(runnable, null);
         }
-        runnable.pushStack(task, action);
-        callback.onResult(true);
-        action.execute(runnable, null);
     }
 
     public void execute(TaskRunnable runnable, ExecuteTaskAction startAction, Pin pin, Map<String, PinObject> params) {

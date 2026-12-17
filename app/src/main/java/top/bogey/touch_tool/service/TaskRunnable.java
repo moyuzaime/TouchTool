@@ -46,6 +46,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
 import top.bogey.touch_tool.service.display.DisplayFailureReason;
@@ -78,6 +79,7 @@ public class TaskRunnable implements Runnable {
 
     private final Task task;
     private final StartAction startAction;
+    private StartAction executionStart;
     private boolean debug;
 
 
@@ -88,6 +90,8 @@ public class TaskRunnable implements Runnable {
     // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
     private static final AtomicLong RUN_SEQ = new AtomicLong(0);
     private final String runId;
+    private volatile EngineDiagnostics.Path executionPath = EngineDiagnostics.Path.JAVA;
+    private volatile String executionFallback = "";
     // 单次运行的步数上限：即使执行链成环，也不会把任务线程一直占着
     private static final int MAX_STEPS = 200_000;
 
@@ -312,6 +316,12 @@ public class TaskRunnable implements Runnable {
         EventBus.emit(EventBus.EVENT_TASK_FINISHED, task.getId(), runId, interrupt);
     }
 
+    // 已适配根任务冻结本次入口，运行中编辑存档不能改变该实例的停止条件。
+    public void pushCompiledStack(Task task, StartAction entry) {
+        pushStack(task, entry);
+        executionStart = entry;
+    }
+
     public void pushStack(Task task, Action action) {
         taskContextStack.push(new TaskContext(task, action));
         if (debug) logStackIndex.push(logStack.size());
@@ -361,6 +371,16 @@ public class TaskRunnable implements Runnable {
     public String getRunId() {
         return runId;
     }
+
+    // 样本按运行实例记录，分支或其它并发任务不能改写本次执行路径。
+    public void recordExecutionPath(EngineDiagnostics.Path path, String fallback) {
+        executionFallback = fallback;
+        executionPath = path;
+    }
+
+    public String getExecutionPath() { return executionPath.name(); }
+
+    public String getExecutionFallback() { return executionFallback; }
 
     // 显示路由 --------------------------------------------------------------------- start
 
@@ -1418,6 +1438,11 @@ public class TaskRunnable implements Runnable {
         listeners.remove(listener);
     }
 
+    // 监听器可以在运行中挂载，下一批按单步调度。
+    public boolean hasListeners() {
+        return !listeners.isEmpty();
+    }
+
     public void addExecuteProgress(Action action) {
         progress++;
         // 重复执行只递增已有计数，超过步数上限才生成排序诊断。
@@ -1432,7 +1457,7 @@ public class TaskRunnable implements Runnable {
             for (ITaskListener listener : listeners) listener.onExecute(this, action, progress);
         }
 
-        StartAction startAction = getStartAction();
+        StartAction startAction = executionStart == null ? getStartAction() : executionStart;
         if (startAction == null || startAction.stop(this)) stop();
         else checkStatus();
     }
@@ -1581,7 +1606,8 @@ public class TaskRunnable implements Runnable {
         if (time <= 0) return;
         long remainTime = time;
         long sleepTime = Math.min(remainTime, 100);
-        while (sleepTime > 0) {
+        // 直接运行时可能没有可取消的 Future，停止信号仍须在一个等待分片内生效。
+        while (!interrupt && sleepTime > 0) {
             try {
                 Thread.sleep(sleepTime);
                 remainTime = remainTime - 100;

@@ -18,11 +18,12 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.ui.custom.float_view.ToastFloatView;
 import top.bogey.touch_tool.utils.EAnchor;
 
-public class LoggerAction extends ExecuteAction {
+public class LoggerAction extends ExecuteAction implements BusinessAction {
     private final transient Pin logPin = new Pin(new PinString(), R.string.log_action_text);
     private final transient Pin showPin = new Pin(new PinBoolean(true), R.string.log_action_show, false, false, true);
     // 悬浮窗锚点只保留「提示框哪个点固定」这一层含义，位置一律存屏幕绝对坐标
@@ -44,6 +45,12 @@ public class LoggerAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, perform(runnable));
+    }
+
+    // 业务只返回出口，避免原生调度时再次递归执行后继卡片。
+    @Override
+    public Pin perform(TaskRunnable runnable) {
         PinObject logObject = getPinValue(runnable, logPin);
         PinBoolean show = getPinValue(runnable, showPin);
         PinSingleSelect anchor = getPinValue(runnable, anchorPin);
@@ -59,7 +66,7 @@ public class LoggerAction extends ExecuteAction {
             runnable.addLog(new LogInfo(new NormalLog(logObject.toString())), 0);
         }
 
-        executeNext(runnable, outPin);
+        return outPin;
     }
 
     public Pin getLogPin() {
