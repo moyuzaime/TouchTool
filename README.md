@@ -1,85 +1,72 @@
-# TouchTool 点击助手
+# <img src="docs/icon.svg" width="48" alt=""> TouchTool 点击助手
 
-[![License](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
+TouchTool 是一款 Android 自动化工具。在蓝图里把卡片连起来，就能让手机在指定时间、收到通知或打开应用时，自动查找控件、识别屏幕内容、点击或滑动。
 
-TouchTool 是一款 Android 自动化点击工具，通过无障碍服务实现自动点击、屏幕录制、OCR 识别等功能，帮助用户实现手机操作的自动化。
+[快速上手](#快速上手) · [示例任务](docs/examples/README.md) · [卡片手册](docs/卡片使用说明.md) · [本地构建](#本地构建) · [更新日志](更新日志.md)
 
-> **本仓库是 [mr-bogey/TouchTool](https://github.com/mr-bogey/TouchTool) 的分支（`test` 分支）**：上游功能全量保留，另外补了若干移植功能与修复。逐项清单（含代码位置、与原版差异、虚拟屏记录与待验证项）见 [更新日志.md](更新日志.md)（本仓库唯一更新日志）；开发约定见 [AGENTS.md](AGENTS.md)。同步上游用 `git fetch origin`，推送只推 fork。
+本页对应 [moyuzaime/TouchTool 的 `test` 分支](https://github.com/moyuzaime/TouchTool/tree/test)，基于 [mr-bogey/TouchTool](https://github.com/mr-bogey/TouchTool) 开发。
 
-## 本分支的改动
+## 快速上手
 
-| 类别 | 内容 |
-|---|---|
-| 蓝图编辑 | 画布平移、双指缩放、适应整图、搜索结果计数、卡片组暂存（按任务存，不随 `.tt` 导出）、连线跳转与跳回、撤销/重做、顶栏按屏宽自动换行、卡片分组细化（28 组）、任务菜单卡片弹窗（含任务代码/卡片代码/记录日志细节） |
-| 任务代码 | 任务菜单「任务代码」全屏把整任务（标题、标签、变量、子任务、动作清单）缩进成 JSON 编辑，保存前校验类型 / 唯一 id / 针脚 / 两端互相写回的连线，校验通过才回写画布；工具条两排：结构按钮（标题、描述、标记、标签、变量、子任务、动作、定位）与文本工具（搜索、复制、粘贴、删除、格式化），「卡片代码」可按卡片直接跳到对应代码段 |
-| 新增动作 | 文件操作 10 卡、线程 6 卡、事件类开始卡（UDP 接收 / 本地 HTTP 服务器 / 倒计时 / 日出日落 / 传感器 / 音量键 / 媒体键 / 应用安装卸载 / Logcat / cron）、通知回复/按钮/清除、系统设置、WebSocket 四卡、云端 LLM、Rhino 脚本卡（沙箱）、语音识别、条件组合（可短路）、YOLO/条码/二维码、zip 与通用加解密 |
-| 动作合并 | 与/或合并为「所有/任意条件达成」（带短路开关）、数值比较合并为一张卡（`>` `<` `=` `≥` `≤` `≠`）、关所有贴图并入「关闭贴图」、区域内取控件并入「查找控件」 |
-| 运行与调度 | 任务执行注册表与统一停止入口、事件总线（任务/无障碍/传感器事件）、事件驱动等待、`ScheduleManager` 统一排程（时间/倒计时/日出日落/cron/自动备份）、MCP 端点（`/mcp`，`tools/call` 可等待并回传结果变量）、每任务分支配额与超时收尾 |
-| 配置与权限 | 云端 LLM 一站式配置（Key 经 Keystore 加密）、必要权限自检（无障碍/通知/悬浮窗/文件访问）、设置键声明表（`SettingDef` 单一事实源） |
-| 日志 | 蓝图任务日志入口与日志浮窗回退为上游实现；修复并行执行分支日志脱层错乱（分支日志挂回并行节点）；日志节点 children 并发写保护 |
-| 稳定性 | 悬浮窗在无障碍服务重连/令牌失效时自愈、加窗失败退回应用悬浮窗；无障碍关键回调加异常兜底；导出/分享统一走系统分享面板；任务截图按原始尺寸流式导出 PNG；加密任务包（`.ttp`，AES-GCM + 口令） |
+- **安装**　当前 APK 适用于 Android 7.0（API 24）及以上的 `arm64-v8a` 设备。可按[本地构建](#本地构建)生成并安装「点击助手Debug」。
+- **启用**　在「设置」打开「功能启用」，按提示进入系统无障碍设置，开启对应版本的点击助手服务。其他权限可按任务需要在[权限自检](docs/UI组件说明.md#permissions)中查看和授予。
 
-卡片代码的字段含义、校验规则与常用操作见 [卡片代码.md](卡片代码.md)。
+### 用两张卡弹出第一条提示
 
-全部动作卡片的用途、针脚含义、使用示例与真机渲染图见 [卡片使用说明.md](docs/卡片使用说明.md)（文档站页面由 `tools/docs/gen_cards_html.py` 从该文档生成，源文件 `docs/docs/cards/index.html`，部署后路径 `/TouchTool/docs/cards/`）。
+1. 在[任务页](docs/UI组件说明.md#tasks)点右下角 **＋**，输入任务名并保存。点刚创建的任务进入蓝图。
+2. 点底栏 **＋**，分别添加「手动执行」和「弹出提示」。
+3. 从「手动执行」底部的 **执行** 针脚拖到「弹出提示」顶部的 **执行** 针脚。连线决定了两张卡的执行顺序。
+4. 在「弹出提示」的 **内容** 里填入 `运行成功`。保存后点顶栏 **▶**，屏幕上就会短暂显示「运行成功」。
 
-虚拟屏的运行条件、设置项、建屏参数、动作卡与排障见 [虚拟屏使用说明.md](docs/虚拟屏使用说明.md)（由 `tools/docs/gen_display_guide.py` 从代码事实与 `tools/docs/display_guide_data.json` 生成，改完执行 `generateDocs`，`checkDocs` 会校验漂移）。
+| [手动执行](docs/卡片使用说明.md#card-MANUAL_START) | [弹出提示](docs/卡片使用说明.md#card-SEND_TOAST) |
+| :---: | :---: |
+| <img src="docs/cards/MANUAL_START.png" alt="手动执行卡片，执行输出位于左下角" width="252"> | <img src="docs/cards/SEND_TOAST.png" alt="弹出提示卡片，执行输入位于左上角，内容栏用于填写提示文字" width="144"> |
 
-## 文档结构
+没有看到提示时，先检查两端的「执行」是否连通。也可以在「设置 → 任务设置 → 任务日志」开启「任务详细日志」，再到蓝图的「更多」菜单开启「记录日志细节」。重新运行后，打开[任务日志](docs/UI组件说明.md#live-log)查看执行到了哪张卡。
 
-| 位置 | 内容 |
-|---|---|
-| [README.md](README.md) | 项目说明、本分支改动概览、构建方式 |
-| [AGENTS.md](AGENTS.md) | 开发约定与注意事项（改代码前必读） |
-| [更新日志.md](更新日志.md) | **总更新日志**：本分支全部功能改动、虚拟屏记录、已知差异与待验证项；后续所有更新、改动、修复都写这里 |
-| [卡片代码.md](卡片代码.md) | 任务代码/卡片代码的字段含义、校验规则与常用操作 |
-| [构建环境.md](构建环境.md) | 本机构建环境、SDK/JDK 与常见构建问题 |
-| [docs/卡片使用说明.md](docs/卡片使用说明.md) | 全部动作卡片的用途、针脚与示例（文档站页面由它生成） |
-| [docs/针脚类型说明.md](docs/针脚类型说明.md) | 蓝图针脚的类型、连线规则、使用示例与新增类型时的文档同步约定 |
-| [docs/UI组件说明.md](docs/UI组件说明.md) | 界面组件、弹窗与截图标注规范 |
-| [docs/虚拟屏使用说明.md](docs/虚拟屏使用说明.md) | 虚拟屏运行条件、设置项、建屏参数、动作卡与排障 |
-| [docs/reports/](docs/reports/) | 「点击助手 M」APK 逆向分析与蓝图链路解析报告 |
+### 导入现成任务
 
-## 其他功能特性
+从[示例任务包](docs/examples/README.md)选择一个练习，下载 `.tt` 文件，在「任务 → 右上角 ⋮ → 导入任务」中选择文件。导入加密任务包 `.ttp` 时还需输入口令。
 
-- **屏幕录制**：记录屏幕操作并生成自动化脚本
-- **OCR 识别**：通过集成 OCR 服务实现文字识别
-- **无障碍服务**：基于 Android 无障碍服务实现自动化控制
-- **定时任务**：支持定时执行自动化任务
-- **手势模拟**：支持复杂手势操作的模拟
-- **悬浮窗控制**：提供悬浮窗界面快速控制
-- **任务复用**：支持子任务调用，实现任务模块化
-- **变量系统**：支持全局和局部变量，实现数据传递
-- **标签管理**：支持任务和变量的标签分类
+> **保留本地修改**　再次导入同一任务时，打开「导入副本」可以保留原任务。默认关闭时，导入会覆盖本地相同 ID 的任务。运行外部任务前，请先检查触发条件、操作对象和所需权限。
+
+## 按场景查文档
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 定时运行，或响应通知、按键和应用切换 | 选择[开始卡片](docs/卡片使用说明.md#group-1)，设置触发条件，再连接要执行的动作。 |
+| 找到并点击按钮 | 将[查找控件](docs/卡片使用说明.md#card-FIND_NODE)的结果传给[点击控件](docs/卡片使用说明.md#card-NODE_TOUCH)。如果目标没有对应控件，可以试试 [OCR 查找文本](docs/卡片使用说明.md#card-FIND_OCR_TEXT)或[点击图片](docs/卡片使用说明.md#card-TOUCH_IMAGE)。 |
+| 重复滑动、缩放或旋转 | 用[手势滑动](docs/卡片使用说明.md#card-GESTURE)回放录制的路径，或用[双指手势](docs/卡片使用说明.md#card-MULTI_TOUCH_GESTURE)设置捏合和旋转。 |
+| 把识别结果传给下一张卡 | 用数据线连接输出和输入，按[针脚类型说明](docs/针脚类型说明.md)核对类型。可用变量保存结果，供子任务复用。 |
+| 整理和调试大型蓝图 | 用[蓝图工具栏](docs/UI组件说明.md#toolbar)搜索、撤销或重做，用[整图总览](docs/UI组件说明.md#overview)定位卡片。也可通过[任务代码和卡片代码](卡片代码.md)编辑 JSON。 |
+| 在使用主屏时让任务操作另一个屏幕 | [虚拟屏](docs/虚拟屏使用说明.md)需要 Android 11 及以上，并通过 Root 或 Shizuku 授权。可以先用[计算器练习](docs/examples/virtual-screen-examples.md)试一下点击、滑动和截图。 |
+| 编写脚本或对接其他服务 | 用[脚本卡](docs/卡片使用说明.md#card-SCRIPT)运行 JavaScript，或通过 HTTP、WebSocket 和[云端 LLM](docs/卡片使用说明.md#card-LLM_QUERY)处理数据。运行[本地 HTTP 服务器](docs/卡片使用说明.md#card-HTTP_SERVER_START)时，可通过同端口的 `/mcp` 调用手动任务。 |
 
 ## 本地构建
 
-需要 JDK 21 与 Android SDK（compileSdk 37、build-tools 37、NDK 30、CMake 4.1）：
+准备 Git、JDK 21 和 Android SDK。通过 SDK Manager 安装 Platform-Tools、Android SDK Platform 37、Build-Tools 37.0.0、NDK 30.0.15729638 和 CMake 4.1.2。以下命令在 Windows PowerShell 中运行，请按本机安装位置调整路径。
 
 ```powershell
+git clone --branch test --recurse-submodules https://github.com/moyuzaime/TouchTool.git
+Set-Location TouchTool
+
 $env:JAVA_HOME = "C:\path\to\jdk-21"
 $env:ANDROID_HOME = "C:\path\to\android-sdk"
 .\gradlew.bat :app:assembleDebug
 ```
 
-产物在 `app/build/outputs/apk/debug/app-debug.apk`。首次构建需要下载依赖与 NDK 组件，耗时较长。
+构建产物位于 `app/build/outputs/apk/debug/app-debug.apk`。连接一台已开启 USB 调试并授权的设备后，可运行以下命令安装。
 
-## 许可证
+```powershell
+& "$env:ANDROID_HOME\platform-tools\adb.exe" install -r .\app\build\outputs\apk\debug\app-debug.apk
+```
 
-本项目使用 [GNU General Public License v3.0](LICENSE) 许可证。
+- 已克隆仓库但缺少 `AndroidBuildConfig/common.versions.toml` 时，在仓库根目录执行 `git submodule update --init --recursive`。
+- 已安装 Cargo 时，Gradle 默认编译 Rust 模块。可加 `-PrustCore=false` 跳过。工具链配置和常见问题见[构建环境](构建环境.md)。
+- 运行单元测试用 `.\gradlew.bat :app:testDebugUnitTest`。安装 Python 3 后，可用 `.\gradlew.bat checkDocs` 校验文档。
 
-## 贡献指南
+## 反馈与贡献
 
-欢迎提交 Issue 和 Pull Request 来改进项目。
+使用问题可在 QQ 群 **529463048** 反馈，请附设备型号、Android 版本、应用版本和复现步骤。提交 Pull Request 前请阅读[开发约定](AGENTS.md)，界面改动可参考[界面与交互图解](docs/UI组件说明.md)，性能数据见[项目报告](docs/reports/)。
 
-## 联系方式
-
-如有问题或建议，请通过以下方式联系：
-
-- 提交 GitHub Issue
-- 发送邮件至项目维护者
-- 加入 QQ群-529463048 进行反馈
-
-## 致谢
-
-感谢所有为本项目做出贡献的开发者和用户。
+感谢上游作者和所有贡献者。项目采用 [GNU GPL v3.0](LICENSE) 许可证。
