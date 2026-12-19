@@ -11,7 +11,7 @@
     {
       "source": "manual-panel.png",
       "out": "manual-panel.png",
-      "crop": [120, 0, 260, 340],
+      "crop": [120, 0, 260, 600],
       "boxes": [
         {"n": 1, "x": 131, "y": 67, "w": 126, "h": 112}
       ]

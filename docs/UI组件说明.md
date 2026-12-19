@@ -1110,7 +1110,7 @@
 [<img src="ui/images/manual-panel.png" alt="展开时的收起箭头" width="145">](ui/images/manual-panel.png)
 [<img src="ui/images/manual-handle.png" alt="右侧收起后的细条" width="145">](ui/images/manual-handle.png)
 
-轻点 ① 顶部箭头，任务面板向停靠侧缩成 ② 圆头细条。按下细条会变亮，轻点即可展开。拖动细条或面板，松手后自动贴到较近的一侧。要让细条更容易点中，可在设置中调大「悬浮窗收起宽度」。这只会加宽触摸区，细条保持原来的粗细。
+轻点 ① 顶部箭头，任务面板向停靠侧缩成 ② 圆头细条。按下细条会变亮，轻点后细条连续展开成面板，任务按钮按原比例逐渐显示。收放期间点按钮不会启动任务。拖动细条或面板，松手后自动贴到较近的一侧。要让细条更容易点中，可在设置中调大「悬浮窗收起宽度」。这只会加宽触摸区，细条保持原来的粗细。
 
 [<img src="ui/images/manual-hide-options.png" alt="隐藏悬浮窗的三个选项和关闭按钮" width="300">](ui/images/manual-hide-options.png)
 [<img src="ui/images/manual-hide-options-land.png" alt="深色横屏下选择隐藏方式" width="300">](ui/images/manual-hide-options-land.png)

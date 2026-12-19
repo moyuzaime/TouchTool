@@ -1,15 +1,25 @@
 package top.bogey.touch_tool.ui.play;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Point;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Size;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.shape.ShapeAppearanceModel;
 
@@ -18,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -51,7 +62,16 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     private final Handler handler;
     private final int padding = SettingSaver.MANUAL_PLAY_VIEW_PADDING.get() * UNIT_DP_SIZE;
 
-    private boolean transitioning;
+    private final Paint surfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path surfacePath = new Path();
+    private final float[] corners = new float[8];
+    private ValueAnimator transition;
+    private boolean leftEdge;
+    private float progress;
+    private int handleColor;
+    private int panelColor;
+    private final float handleWidth;
+    private final float handleHeight;
     private int runningTaskCount = 0;
 
     public static void showActions(List<TaskInfoSummary.ManualExecuteInfo> actions) {
@@ -116,6 +136,8 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         int growDpSize = (BUTTON_DP_SIZE - buttonDpSize) / 2;
         int px = (int) DisplayUtil.dp2px(context, buttonDpSize + growDpSize * (size - 1));
         DisplayUtil.setViewWidth(binding.dragSpaceButton, px);
+        handleWidth = getResources().getDimension(R.dimen.manual_handle_width);
+        handleHeight = getResources().getDimension(R.dimen.manual_handle_height);
 
         refreshExpand(SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get());
         binding.dragSpaceButton.setOnClickListener(v -> animateExpand(true));
@@ -153,6 +175,8 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
 
     @Override
     protected void onDetachedFromWindow() {
+        if (transition != null) transition.cancel();
+        handler.removeCallbacksAndMessages(null);
         super.onDetachedFromWindow();
         MainAccessibilityService service = MainApplication.getInstance().getService();
         if (service != null) service.removeListener(this);
@@ -221,33 +245,76 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         binding.dragSpaceButton.setVisibility(expand ? GONE : VISIBLE);
     }
 
-    // 从贴边的上角缩放，收起动画完成后再释放面板占用的区域。
+    // 动画期间保持展开尺寸，只有两端切换真实窗口，避免逐帧重新布局。
     private void animateExpand(boolean expand) {
-        if (transitioning) return;
-        transitioning = true;
+        if (transition != null) return;
         playHide(false);
-        View panel = binding.playButtonBox;
-        boolean left = inLeft();
+        leftEdge = inLeft();
+        handleColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurface);
+        // 展开从按下的亮色起步，收起落到细条的静止透明度。
+        if (!expand) handleColor = ColorUtils.setAlphaComponent(handleColor, Math.round(255 * 0.62f));
+        panelColor = binding.playButtonBox.getCardBackgroundColor().getDefaultColor();
+        progress = expand ? 0f : 1f;
+        transition = ValueAnimator.ofFloat(progress, 1f - progress);
+        transition.setDuration(expand ? 290 : 240);
+        transition.setInterpolator(new PathInterpolator(0.32f, 0f, 0.25f, 1f));
+        transition.addUpdateListener(animation -> {
+            progress = (float) animation.getAnimatedValue();
+            // 内容保持原始比例，只在轮廓足够宽时逐渐显现。
+            binding.playButtonBox.setAlpha(Math.max(0f, (progress - 0.35f) / 0.65f));
+            invalidate();
+        });
+        transition.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                transition = null;
+                refreshExpand(expand);
+                binding.playButtonBox.setAlpha(1f);
+                invalidate();
+                playHide(true);
+            }
+        });
         if (expand) {
-            panel.setScaleX(0.12f);
-            panel.setScaleY(0.65f);
-            panel.setAlpha(0f);
+            binding.playButtonBox.setAlpha(0f);
             refreshExpand(true);
         }
-        panel.setPivotY(0);
-        panel.setPivotX(left ? 0 : panel.getWidth());
-        panel.animate().scaleX(expand ? 1f : 0.12f).scaleY(expand ? 1f : 0.65f)
-                .alpha(expand ? 1f : 0f).setDuration(expand ? 220 : 170)
-                .withEndAction(() -> {
-                    if (!expand) {
-                        refreshExpand(false);
-                        panel.setScaleX(1);
-                        panel.setScaleY(1);
-                        panel.setAlpha(1);
-                    }
-                    transitioning = false;
-                    playHide(true);
-                }).start();
+        transition.start();
+    }
+
+    // 从细条的实际边界连续过渡到卡片，裁剪揭开任务列表，文字和图标不参与缩放。
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (transition == null) {
+            super.dispatchDraw(canvas);
+            return;
+        }
+        View panel = binding.playButtonBox;
+        float unit = handleWidth;
+        float x = leftEdge ? unit : getWidth() - 2 * unit;
+        float rest = 1f - progress;
+        float left = x * rest + panel.getLeft() * progress;
+        float right = (x + unit) * rest + panel.getRight() * progress;
+        float top = unit * rest + panel.getTop() * progress;
+        float bottom = (unit + handleHeight) * rest + panel.getBottom() * progress;
+        float endRadius = padding == 0 ? DisplayUtil.dp2px(getContext(), BUTTON_DP_SIZE / 2f) : Math.min(panel.getWidth(), panel.getHeight()) / 2f;
+        float radius = unit / 2 * rest + endRadius * progress;
+        float edgeRadius = padding == 0 ? unit / 2 * rest : radius;
+        corners[0] = corners[1] = corners[6] = corners[7] = leftEdge ? edgeRadius : radius;
+        corners[2] = corners[3] = corners[4] = corners[5] = leftEdge ? radius : edgeRadius;
+        surfacePath.rewind();
+        surfacePath.addRoundRect(left, top, right, bottom, corners, Path.Direction.CW);
+        surfacePaint.setColor(ColorUtils.blendARGB(handleColor, panelColor, Math.min(1f, progress * 2)));
+        canvas.drawPath(surfacePath, surfacePaint);
+        int save = canvas.save();
+        canvas.clipPath(surfacePath);
+        super.dispatchDraw(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    // 裁剪中的按钮尚未完全出现，避免误启动任务。
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        return transition != null || super.onInterceptTouchEvent(event);
     }
 
     // 细条随停靠侧翻转，触摸区始终朝屏幕内部延伸。
@@ -295,10 +362,17 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (!changed) return;
-        boolean leftEdge = inLeft();
-        if (transitioning) binding.playButtonBox.setPivotX(leftEdge ? 0 : binding.playButtonBox.getWidth());
-        if (isLaidOut()) post(() -> alignToEdge(leftEdge));
+        if (!changed || !isLaidOut()) return;
+        boolean leftSide = transition != null ? leftEdge : inLeft();
+        // 右侧换宽时先更新窗口位置，跳过仍带旧横坐标的那一帧。
+        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                alignToEdge(leftSide);
+                return leftSide;
+            }
+        });
     }
 
     // 等窗口接收新尺寸后再贴边，让触摸坐标与屏幕上的细条同步。
