@@ -115,7 +115,7 @@ public class PinWidgetImage extends PinWidget<PinImage> {
             pinBase.setImage(image);
             pin.notifyValueUpdated(task);
             binding.image.setImageBitmap(image);
-        }, pinBase.getImage(), null).show();
+        }, pinBase.getImage()).show();
     }
 
     @Override

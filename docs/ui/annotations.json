@@ -88,6 +88,20 @@
       ]
     },
     {
+      "source": "vision-picker-plain.png",
+      "out": "vision-picker-plain.png",
+      "boxes": [
+        {"n": 1, "x": 34, "y": 279, "w": 236, "h": 69}
+      ]
+    },
+    {
+      "source": "vision-picker-target.png",
+      "out": "vision-picker-target.png",
+      "boxes": [
+        {"n": 2, "x": 188, "y": 36, "w": 80, "h": 80}
+      ]
+    },
+    {
       "source": "vision-preview.png",
       "out": "vision-preview.png",
       "boxes": [

@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
@@ -156,7 +157,8 @@ public class ChoiceUiDeviceTest {
         try (var scenario = ActivityScenario.launch(ScreenActivity.class)) {
             AtomicReference<ImagePickerPreview> view = new AtomicReference<>();
             scenario.onActivity(activity -> {
-                ImagePickerPreview picker = new ImagePickerPreview(activity, ignored -> {}, null, null);
+                ImagePickerPreview picker = ImagePickerPreview.forTemplate(activity, null,
+                        new FindImageAction().imageOptions(), ignored -> fail());
                 view.set(picker);
                 new MaterialAlertDialogBuilder(activity).setView(picker).show();
                 picker.findViewById(R.id.switchButton).performClick();

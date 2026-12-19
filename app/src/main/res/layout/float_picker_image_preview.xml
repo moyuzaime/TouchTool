@@ -38,6 +38,7 @@
                 android:id="@+id/switchButton"
                 style="?attr/iconButtonFilled"
                 android:contentDescription="@string/vision_preview_title"
+                android:visibility="gone"
                 app:icon="@drawable/icon_swap_horiz" />
 
         </LinearLayout>

@@ -28,6 +28,7 @@ import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.FindImagesAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.action.image.IsImageExistAction;
+import top.bogey.touch_tool.bean.action.image.ResizeImageAction;
 import top.bogey.touch_tool.bean.action.image.TouchImageAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
@@ -97,6 +98,7 @@ public class ImagePreviewSaveDeviceTest {
                 Rect area = new Rect(16, 40, 160, 300);
                 ImagePickerPreview picker = ImagePickerPreview.forTemplate(context, image, source,
                         values -> layout.applyPinValues(action, values));
+                assertEquals(View.VISIBLE, picker.findViewById(R.id.switchButton).getVisibility());
                 picker.findViewById(R.id.switchButton).performClick();
                 picker.selectMode(ImageMatchPins.Mode.CUSTOM, "高级组合");
                 picker.updateArea(area);
@@ -188,15 +190,54 @@ public class ImagePreviewSaveDeviceTest {
         }
     }
 
-    // 从真实针脚唤起悬浮窗。保存阈值时同时切换方式，验证来源和一次撤销。
-    @Test public void saveFromTemplateWidget() throws Exception {
+    // 只在显式启用悬浮窗测试时等待真机无障碍服务。
+    private static void awaitService() throws InterruptedException {
         org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("visionOverlay")));
         var app = MainApplication.getInstance();
         long end = android.os.SystemClock.uptimeMillis() + 15000;
         while (app.getService() == null && android.os.SystemClock.uptimeMillis() < end) Thread.sleep(100);
         assertNotNull(app.getService());
+    }
+
+    // 缩放图片和识图卡的源图都走普通选图，同卡的目标图片才显示测试入口。
+    @Test public void pickerEntryFollowsPin() throws Exception {
+        awaitService();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            Context ctx = ThemeUtil.wrap(app.getService());
+            Context ctx = ThemeUtil.wrap(MainApplication.getInstance().getService());
+            String tag = ImagePickerPreview.class.getName();
+            for (Action action : new Action[]{new ResizeImageAction(), new IsImageExistAction()}) {
+                Probe task = new Probe();
+                task.addAction(action);
+                action.setExpandType(Action.ExpandType.FULL);
+                var card = new NormalActionCard(ctx, task, action);
+                card.setNeedDraw(true);
+                card.ensureWidgets();
+                int[] inputs = action instanceof ResizeImageAction ? new int[]{R.string.pin_image}
+                        : new int[]{R.string.pin_image_full, R.string.is_image_exist_action_template};
+                for (int title : inputs) {
+                    Pin pin = pin(action, title);
+                    try {
+                        card.getPinView(pin.getId()).findViewById(R.id.pickButton).performClick();
+                        View picker = FloatWindow.getView(tag);
+                        assertNotNull(picker);
+                        boolean target = title == R.string.is_image_exist_action_template;
+                        View entry = picker.findViewById(R.id.switchButton);
+                        assertEquals(target ? View.VISIBLE : View.GONE, entry.getVisibility());
+                        assertEquals(target, entry.hasOnClickListeners());
+                        picker.findViewById(R.id.backButton).performClick();
+                    } finally {
+                        FloatWindow.dismiss(tag);
+                    }
+                }
+            }
+        });
+    }
+
+    // 从真实针脚唤起悬浮窗。保存阈值时同时切换方式，验证来源和一次撤销。
+    @Test public void saveFromTemplateWidget() throws Exception {
+        awaitService();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context ctx = ThemeUtil.wrap(MainApplication.getInstance().getService());
             Probe task = new Probe();
             FindImageAction action = new FindImageAction();
             task.addAction(action);
@@ -255,7 +296,20 @@ public class ImagePreviewSaveDeviceTest {
                     picker.findViewById(R.id.backButton).performClick();
                     assertEquals(ImageMatchPins.Mode.SMART, options(action).selected());
                     AtomicReference<Bitmap> result = new AtomicReference<>();
-                    var plain = new ImagePickerPreview(ctx, result::set, image, null);
+                    var plain = new ImagePickerPreview(ctx, result::set, image);
+                    View entry = plain.findViewById(R.id.switchButton);
+                    assertEquals(View.GONE, entry.getVisibility());
+                    assertFalse(entry.performClick());
+                    assertEquals(View.GONE, plain.findViewById(R.id.testBox).getVisibility());
+                    assertEquals(View.GONE, plain.findViewById(R.id.parametersButton).getVisibility());
+                    plain.measure(View.MeasureSpec.makeMeasureSpec(840, View.MeasureSpec.AT_MOST),
+                            View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST));
+                    plain.layout(0, 0, plain.getMeasuredWidth(), plain.getMeasuredHeight());
+                    for (int id : new int[]{R.id.current, R.id.backButton, R.id.saveButton, R.id.pickerButton}) {
+                        View view = plain.findViewById(id);
+                        assertEquals(View.VISIBLE, view.getVisibility());
+                        assertTrue(view.getWidth() > 0 && view.getHeight() > 0);
+                    }
                     plain.findViewById(R.id.saveButton).performClick();
                     assertSame(image, result.get());
                 }

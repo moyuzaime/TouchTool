@@ -19,7 +19,6 @@ import java.util.concurrent.RejectedExecutionException;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
-import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
@@ -43,41 +42,61 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Bitmap template;
     private boolean test;
-    private final ImagePreviewSettings settings;
     private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
     private volatile int requestId;
     private boolean measuring;
     private boolean scopeRegion;
     private Rect testArea;
-    private ResultCallback<Map<Pin, PinBase>> saveValues;
 
     // 只有识图卡片的单张模板入口会回传整组参数，普通选图保留原回调。
     public static ImagePickerPreview forTemplate(Context context, Bitmap image, ImageMatchPins options,
                                                   ResultCallback<Map<Pin, PinBase>> save) {
-        ImagePickerPreview picker = new ImagePickerPreview(context, null, image, options);
-        picker.saveValues = save;
-        String label = context.getString(R.string.vision_preview_save_card);
-        picker.binding.saveButton.setContentDescription(label);
-        androidx.appcompat.widget.TooltipCompat.setTooltipText(picker.binding.saveButton, label);
+        ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
+        picker.initTest(options, save);
         return picker;
     }
 
-    public ImagePickerPreview(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image,
-                              ImageMatchPins cardOptions) {
+    // 普通图片只提供预览、重新取图和保存，不创建识别参数。
+    public ImagePickerPreview(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image) {
         super(context, callback);
-        editable = true;
         binding = FloatPickerImagePreviewBinding.inflate(LayoutInflater.from(context), this, true);
-        ImageMatchPins options = cardOptions == null ? new FindImageAction().imageOptions() : cardOptions;
+        setTemplate(image);
+        binding.backButton.setOnClickListener(v -> dismiss());
+        if (callback != null) {
+            binding.saveButton.setOnClickListener(v -> {
+                callback.onResult(template);
+                dismiss();
+            });
+        }
+        binding.pickerButton.setOnClickListener(v -> {
+            requestId++;
+            new ImagePicker(context, result -> {
+                if (result != null) setTemplate(result);
+                if (test) retestAfterPicker();
+            }, template).show();
+        });
+    }
+
+    // 只有能写回识别参数的目标图片针脚才开放找图测试。
+    private void initTest(ImageMatchPins options, ResultCallback<Map<Pin, PinBase>> save) {
+        editable = true;
+        binding.switchButton.setVisibility(VISIBLE);
+        String label = getContext().getString(R.string.vision_preview_save_card);
+        binding.saveButton.setContentDescription(label);
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
+        binding.saveButton.setOnClickListener(v -> {
+            save.onResult(options.previewValues(preview, template, scopeRegion ? testArea : null));
+            dismiss();
+        });
         preview = new ImageMatchPins.Preview(options);
-        settings = new ImagePreviewSettings(binding.settings, options, this::closeSettings);
+        ImagePreviewSettings settings = new ImagePreviewSettings(binding.settings, options, this::closeSettings);
         mode = options.selected();
         VisionEngine.Options initial = options.resolve(null, mode);
         testArea = initial.area();
         scopeRegion = testArea != null;
         binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, initial.similarity()));
         binding.linkedHint.setVisibility(options.hasLinkedInputs() ? VISIBLE : GONE);
-        setTemplate(image);
 
         binding.switchButton.setOnClickListener(v -> {
             requestId++;
@@ -90,22 +109,6 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             binding.parametersButton.setVisibility(test ? VISIBLE : GONE);
             if (test) runTest();
         });
-        binding.backButton.setOnClickListener(v -> dismiss());
-        binding.saveButton.setOnClickListener(v -> {
-            if (saveValues != null) {
-                saveValues.onResult(options.previewValues(preview, template, scopeRegion ? testArea : null));
-            } else if (callback != null) {
-                callback.onResult(template);
-            }
-            dismiss();
-        });
-        binding.pickerButton.setOnClickListener(v -> {
-            requestId++;
-            new ImagePicker(context, result -> {
-                if (result != null) setTemplate(result);
-                if (test) retestAfterPicker();
-            }, template).show();
-        });
 
         List<String> modes = new ArrayList<>();
         Collections.addAll(modes, getResources().getStringArray(R.array.vision_modes));
@@ -114,8 +117,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.spinner.setOnClickListener(v -> ChoiceMenu.show(v, modes, mode.ordinal(), position -> {
             selectMode(ImageMatchPins.Mode.values()[position], modes.get(position));
         }));
-        binding.threshold.setOnClickListener(v -> openSettings());
-        binding.parametersButton.setOnClickListener(v -> openSettings());
+        binding.threshold.setOnClickListener(v -> openSettings(settings));
+        binding.parametersButton.setOnClickListener(v -> openSettings(settings));
 
         binding.scopeFullButton.setOnClickListener(v -> setScope(false));
         binding.scopeRegionButton.setOnClickListener(v -> {
@@ -167,7 +170,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
 
 
     // 在同一悬浮窗内切换编辑页，不叠加窗口高度。
-    private void openSettings() {
+    private void openSettings(ImagePreviewSettings settings) {
         settings.edit(preview.copy(), mode);
         binding.header.setVisibility(GONE);
         binding.testBox.setVisibility(GONE);

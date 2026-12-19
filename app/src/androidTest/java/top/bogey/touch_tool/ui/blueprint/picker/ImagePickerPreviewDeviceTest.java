@@ -120,7 +120,10 @@ public class ImagePickerPreviewDeviceTest {
                     NormalActionCard custom = new NormalActionCard(ctx, task, action);
                     custom.setNeedDraw(true);
                     saveView(custom, "vision-custom");
-                    ImagePickerPreview smart = new ImagePickerPreview(ctx, null, icon(), new FindImageAction().imageOptions());
+                    var plain = new ImagePickerPreview(ctx, image -> fail(), icon());
+                    saveView(plain, "vision-picker-plain");
+                    var smart = ImagePickerPreview.forTemplate(ctx, icon(), new FindImageAction().imageOptions(), values -> fail());
+                    saveView(smart, "vision-picker-target");
                     smart.findViewById(R.id.switchButton).performClick();
                     smart.findViewById(R.id.parametersButton).performClick();
                     assertNotNull(smart.findViewWithTag(R.string.vision_preference));
@@ -291,7 +294,8 @@ public class ImagePickerPreviewDeviceTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
             Context ctx = new ContextThemeWrapper(app, R.style.Theme_TouchTool_DayNight);
-            ImagePickerPreview preview = new ImagePickerPreview(ctx, null, null, null);
+            var preview = ImagePickerPreview.forTemplate(ctx, null, new FindImageAction().imageOptions(), values -> fail());
+            assertEquals(View.VISIBLE, preview.findViewById(R.id.switchButton).getVisibility());
             preview.findViewById(R.id.switchButton).performClick();
             assertEquals(ctx.getString(R.string.vision_preview_empty),
                     ((TextView) preview.findViewById(R.id.similarity)).getText().toString());
@@ -320,7 +324,7 @@ public class ImagePickerPreviewDeviceTest {
                 layer.setOnClickListener(v -> tapped.countDown());
                 assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
                         .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
-                window[0] = new ImagePickerPreview(context, null, target, null);
+                window[0] = ImagePickerPreview.forTemplate(context, target, new FindImageAction().imageOptions(), values -> fail());
                 window[0].setFloatCallback(null);
                 window[0].show();
             });
