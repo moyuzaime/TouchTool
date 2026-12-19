@@ -32,6 +32,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
@@ -40,6 +41,7 @@ import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
 import top.bogey.touch_tool.ui.blueprint.picker.AreaPickerPreview;
 import top.bogey.touch_tool.ui.blueprint.picker.ColorPickerPreview;
+import top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.picker.NodePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.undo.PinValuesCommand;
@@ -110,6 +112,49 @@ final class PickerTestPins {
         return true;
     }
 
+    // 图片输入和上游区域使用同一组 OCR 参数，查找文字和结果针脚不参与写入。
+    private record OcrInputs(Pin image, Pin confidence, Pin model) {
+        static OcrInputs from(Action action) {
+            boolean get = action instanceof GetOcrTextAction;
+            boolean find = action instanceof FindOcrTextAction;
+            if (!get && !find && !(action instanceof IsOcrTextExistAction)) return null;
+            return new OcrInputs(input(action, R.string.pin_image),
+                    input(action, get ? R.string.get_ocr_text_action_similar
+                            : find ? R.string.find_ocr_text_action_similar : R.string.is_ocr_text_exist_action_similar),
+                    input(action, get ? R.string.get_ocr_text_action_type
+                            : find ? R.string.find_ocr_text_action_type : R.string.is_ocr_text_exist_action_type));
+        }
+
+        int level() { return confidence.getValue(PinInteger.class).intValue(); }
+        String name() { return model.getValue(PinSingleSelect.class).getValue(); }
+
+        // 没有可用模型时保留卡片原有的模型值。
+        Map<Pin, PinBase> values(int level, PinSingleSelect selected) {
+            Map<Pin, PinBase> values = new LinkedHashMap<>();
+            values.put(confidence, new PinInteger(level));
+            if (selected != null) values.put(model, selected);
+            return values;
+        }
+    }
+
+    // 只接管三种 OCR 卡片的图片输入，沿用原图片引用时不产生图片快照。
+    boolean openOcrImage() {
+        OcrInputs inputs = OcrInputs.from(action);
+        if (inputs == null || inputs.image() != pin || !(original instanceof PinImage image)) return false;
+        PinView.commitActiveValueEdit();
+        boolean linked = pin.isLinked() || inputs.confidence().isLinked() || inputs.model().isLinked();
+        ImagePickerPreview.forOcr(context, image.getImage(), inputs.level(), inputs.name(), linked, result -> {
+            Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model());
+            if (result.image() != image.getImage()) {
+                PinImage replacement = (PinImage) image.copy();
+                replacement.setImage(result.image());
+                values.put(pin, replacement);
+            }
+            save(values);
+        }).show();
+        return true;
+    }
+
     // 只有直接使用这张截图或裁剪图的 OCR 卡片可以接收参数。
     boolean openArea(View anchor) {
         if (!(action instanceof GetImageAction || action instanceof CropImageAction)
@@ -119,8 +164,7 @@ final class PickerTestPins {
             List<Action> targets = new ArrayList<>();
             for (String id : output.getLinks().values()) {
                 Action target = task.getAction(id);
-                if ((target instanceof GetOcrTextAction || target instanceof FindOcrTextAction
-                        || target instanceof IsOcrTextExistAction) && connected(output, target)) targets.add(target);
+                if (OcrInputs.from(target) != null && connected(output, target)) targets.add(target);
             }
             if (targets.isEmpty()) return false;
             PinView.commitActiveValueEdit();
@@ -152,22 +196,15 @@ final class PickerTestPins {
 
     // 区域留在来源卡，模型和置信度写到选中的 OCR 卡。
     private void showOcr(Pin output, Action target) {
-        boolean get = target instanceof GetOcrTextAction;
-        boolean find = target instanceof FindOcrTextAction;
-        Pin similar = input(target, get ? R.string.get_ocr_text_action_similar
-                : find ? R.string.find_ocr_text_action_similar : R.string.is_ocr_text_exist_action_similar);
-        Pin model = input(target, get ? R.string.get_ocr_text_action_type
-                : find ? R.string.find_ocr_text_action_type : R.string.is_ocr_text_exist_action_type);
+        OcrInputs inputs = OcrInputs.from(target);
         AreaPickerPreview.forOcr(context, ((PinArea) original).getValue(),
-                similar.getValue(PinInteger.class).intValue(), model.getValue(PinSingleSelect.class).getValue(), result -> {
+                inputs.level(), inputs.name(), result -> {
                     if (!connected(output, target)) {
                         Toast.makeText(context, R.string.picker_target_changed, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    Map<Pin, PinBase> values = new LinkedHashMap<>();
+                    Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model());
                     values.put(pin, new PinArea(result.area()));
-                    values.put(similar, new PinInteger(result.confidence()));
-                    if (result.model() != null) values.put(model, result.model());
                     save(values);
                 }).show();
     }

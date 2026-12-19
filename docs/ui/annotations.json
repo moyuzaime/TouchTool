@@ -66,6 +66,15 @@
       ]
     },
     {
+      "source": "picker-image-ocr.png",
+      "out": "picker-image-ocr.png",
+      "boxes": [
+        {"n": 1, "x": 435, "y": 31, "w": 106, "h": 90},
+        {"n": 2, "x": 27, "y": 298, "w": 515, "h": 237},
+        {"n": 3, "x": 139, "y": 571, "w": 270, "h": 67}
+      ]
+    },
+    {
       "source": "picker-ocr-test.png",
       "out": "picker-ocr-test.png",
       "boxes": [

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/ocrLink"
+        style="@style/VisionPreviewLabel"
+        android:text="@string/picker_ocr_image_link"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButtonGroup
+        style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:spacing="0dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ocrModel"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:layout_gravity="center_vertical"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/testButton"
+            android:contentDescription="@string/control_test_text"
+            style="?attr/iconButtonFilled"
+            app:icon="@drawable/icon_text_fields" />
+
+    </com.google.android.material.button.MaterialButtonGroup>
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/level"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
+
+    <com.google.android.material.slider.Slider
+        android:id="@+id/timeSlider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:stepSize="1"
+        android:value="60"
+        android:valueFrom="0"
+        android:valueTo="100" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="4"
+        android:text="@string/picker_match_ready"
+        android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+
+</LinearLayout>

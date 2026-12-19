@@ -25,6 +25,7 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.databinding.FloatPickerImagePreviewBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -44,6 +45,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Bitmap template;
     private boolean test;
+    private OcrTestPanel ocr;
     private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
     private volatile int requestId;
@@ -85,9 +87,92 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             requestId++;
             new ImagePicker(context, result -> {
                 if (result != null) setTemplate(result);
-                if (test) retestAfterPicker();
+                if (test && ocr != null) runOcr();
+                else if (test) retestAfterPicker();
             }, template).show();
         });
+    }
+
+    public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model) {}
+
+    // OCR 只测试当前选取的图片，切换页面和重新选图保留模型、置信度草稿。
+    public static ImagePickerPreview forOcr(Context context, Bitmap image, int confidence, String model,
+                                            boolean linked, ResultCallback<OcrSelection> save) {
+        ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
+        picker.initOcr(confidence, model, linked, save);
+        return picker;
+    }
+
+    // OCR 与找图入口互斥，普通选图不初始化模型列表。
+    private void initOcr(int confidence, String model, boolean linked, ResultCallback<OcrSelection> save) {
+        ocr = new OcrTestPanel(binding.ocrBox, confidence, model, this::resetOcr);
+        ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
+        // 图片页在滚动区内显示完整结果，长文本不挤走底部保存按钮。
+        ocr.binding.status.setEllipsize(null);
+        ocr.binding.status.setMaxLines(Integer.MAX_VALUE);
+        ocr.binding.testButton.setOnClickListener(v -> runOcr());
+        binding.switchButton.setVisibility(VISIBLE);
+        binding.switchButton.setContentDescription(getContext().getString(R.string.picker_ocr_test));
+        binding.switchButton.setOnClickListener(v -> {
+            test = !test;
+            binding.ocrBox.setVisibility(test ? VISIBLE : GONE);
+            binding.title.setText(test ? R.string.picker_ocr_test : R.string.picker_image_title);
+            binding.switchButton.setContentDescription(getContext().getString(
+                    test ? R.string.picker_image_title : R.string.picker_ocr_test));
+            if (test) {
+                binding.ocrBox.scrollTo(0, 0);
+                runOcr();
+            } else resetOcr();
+        });
+        String label = getContext().getString(R.string.picker_ocr_image_save);
+        binding.saveButton.setContentDescription(label);
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
+        binding.saveButton.setOnClickListener(v -> {
+            save.onResult(new OcrSelection(template, ocr.confidence(), ocr.selectedModel()));
+            dismiss();
+        });
+    }
+
+    // 换图、换模型或调置信度时，使上次识别结果失效。
+    private void resetOcr() {
+        requestId++;
+        boolean ready = template != null && !template.isRecycled();
+        ocr.binding.status.setText(!ready ? R.string.picker_ocr_image_empty
+                : ocr.hasModel() ? R.string.picker_match_ready : R.string.check_need_ocr_module_error);
+        ocr.binding.testButton.setEnabled(ready && ocr.hasModel());
+    }
+
+    // 不取屏、不执行上游卡片，后台只读取本次图片和参数。
+    private void runOcr() {
+        resetOcr();
+        if (!ocr.binding.testButton.isEnabled()) return;
+        OcrTestPanel.Request request = ocr.request();
+        int id = requestId;
+        Bitmap image = template;
+        ocr.binding.testButton.setEnabled(false);
+        ocr.binding.status.setText(R.string.vision_preview_running);
+        try {
+            ThreadUtil.getExecutorService().execute(() -> {
+                if (requestId != id) return;
+                try {
+                    String result = request.recognize(image);
+                    main.post(() -> finishOcr(id, result, R.string.picker_match_missing));
+                } catch (RuntimeException error) {
+                    AppLog.e(error);
+                    main.post(() -> finishOcr(id, "", R.string.vision_preview_error));
+                }
+            });
+        } catch (RejectedExecutionException busy) {
+            finishOcr(id, "", R.string.vision_busy);
+        }
+    }
+
+    // 窗口已关闭或参数已变更时，不让旧结果覆盖新一轮试读。
+    private void finishOcr(int id, String result, int emptyMessage) {
+        if (!isCurrent(id)) return;
+        ocr.binding.testButton.setEnabled(true);
+        if (result.isEmpty()) ocr.binding.status.setText(emptyMessage);
+        else ocr.binding.status.setText(result);
     }
 
     // 只有能写回识别参数的目标图片针脚才开放找图测试。

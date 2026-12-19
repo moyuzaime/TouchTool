@@ -56,6 +56,13 @@
             app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small" />
 
         <ScrollView
+            android:id="@+id/ocrBox"
+            android:layout_width="248dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:visibility="gone" />
+
+        <ScrollView
             android:id="@+id/testBox"
             android:layout_width="248dp"
             android:layout_height="wrap_content"

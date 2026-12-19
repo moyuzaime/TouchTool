@@ -9,6 +9,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -51,7 +52,9 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
@@ -81,7 +84,10 @@ public class PickerTargetDeviceTest {
         final NormalActionCard card;
 
         Fixture(Action action) {
-            Context context = ThemeUtil.wrap(MainApplication.getInstance().getService());
+            this(action, ThemeUtil.wrap(MainApplication.getInstance().getService()));
+        }
+
+        Fixture(Action action, Context context) {
             task.addAction(action);
             action.setExpandType(Action.ExpandType.FULL);
             layout = new CardLayoutView(context, null);
@@ -375,6 +381,159 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 三种 OCR 卡只开放文字测试，调参、取消和保存不会改动查找文字或输入连线。
+    @Test public void ocrImageInputsSaveOnlyThisCard() throws Exception {
+        overlay();
+        ui(() -> {
+            for (Action action : new Action[]{new GetOcrTextAction(), new FindOcrTextAction(), new IsOcrTextExistAction()}) {
+                boolean get = action instanceof GetOcrTextAction;
+                boolean find = action instanceof FindOcrTextAction;
+                Pin image = input(action, R.string.pin_image);
+                Pin confidence = input(action, get ? R.string.get_ocr_text_action_similar
+                        : find ? R.string.find_ocr_text_action_similar : R.string.is_ocr_text_exist_action_similar);
+                Pin model = input(action, get ? R.string.get_ocr_text_action_type
+                        : find ? R.string.find_ocr_text_action_type : R.string.is_ocr_text_exist_action_type);
+                confidence.getValue(PinInteger.class).setValue(67);
+                if (!get) input(action, R.string.pin_string).getValue(PinSingleLineString.class).setValue("查找原文");
+                var f = new Fixture(action);
+                var upstream = new GetImageAction();
+                f.task.addAction(upstream);
+                Pin output = upstream.getPins().stream().filter(p -> p.isOut() && p.getTitleId() == R.string.pin_image)
+                        .findFirst().orElseThrow();
+                output.mutualAddLink(f.task, image);
+                for (boolean save : new boolean[]{false, true}) {
+                    View preview = f.open(image, ImagePickerPreview.class, true);
+                    assertEquals(View.GONE, preview.findViewById(R.id.ocrBox).getVisibility());
+                    preview.findViewById(R.id.switchButton).performClick();
+                    assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrBox).getVisibility());
+                    assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrLink).getVisibility());
+                    assertEquals(View.GONE, preview.findViewById(R.id.testBox).getVisibility());
+                    assertEquals(View.GONE, preview.findViewById(R.id.parametersButton).getVisibility());
+                    assertFalse(preview.findViewById(R.id.testButton).isEnabled());
+                    Slider slider = preview.findViewById(R.id.timeSlider);
+                    assertEquals(67, (int) slider.getValue());
+                    slider.setValue(82);
+                    TextView selector = preview.findViewById(R.id.ocrModel);
+                    String name = selector.getText().toString();
+                    preview.findViewById(R.id.switchButton).performClick();
+                    assertEquals(67, confidence.getValue(PinInteger.class).intValue());
+                    preview.findViewById(save ? R.id.saveButton : R.id.backButton).performClick();
+                    assertEquals(save ? 82 : 67, confidence.getValue(PinInteger.class).intValue());
+                    if (save && selector.isEnabled()) assertEquals(name, model.getValue(PinSingleSelect.class).getValue());
+                    if (!get) assertEquals("查找原文", input(action, R.string.pin_string).getValue(PinSingleLineString.class).getValue());
+                    assertTrue(image.isLinked());
+                    assertEquals(save, f.history.canUndo());
+                }
+                assertTrue(f.layout.undo());
+                assertFalse(f.history.canUndo());
+                assertEquals(67, confidence.getValue(PinInteger.class).intValue());
+                assertTrue(image.isLinked());
+                assertTrue(f.layout.redo());
+                assertEquals(82, confidence.getValue(PinInteger.class).intValue());
+            }
+        });
+    }
+
+    // 从空图片进入测试后实际框选固定文字。换掉屏幕内容后再次试读，验证始终以本地图片为准。
+    @Test public void pickOcrImageAndSaveTogether() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        String tag = "ocr-image-source";
+        var action = new GetOcrTextAction();
+        Pin image = input(action, R.string.pin_image);
+        Pin confidence = input(action, R.string.get_ocr_text_action_similar);
+        Pin model = input(action, R.string.get_ocr_text_action_type);
+        Fixture[] fixture = new Fixture[1];
+        try {
+            ui(() -> {
+                Context ctx = ThemeUtil.wrap(app.getService());
+                TextView layer = new TextView(ctx);
+                layer.setText("TOUCH 2026");
+                layer.setTextColor(Color.BLACK);
+                layer.setBackgroundColor(Color.WHITE);
+                layer.setGravity(Gravity.CENTER);
+                layer.setTextSize(28);
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
+                Configuration config = new Configuration(app.getResources().getConfiguration());
+                config.densityDpi = 320;
+                config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
+                fixture[0] = new Fixture(action, new ContextThemeWrapper(app.createConfigurationContext(config),
+                        R.style.Theme_TouchTool_DayNight));
+                fixture[0].open(image, ImagePickerPreview.class, true);
+            });
+            var window = (ImagePickerPreview) FloatWindow.getView(ImagePickerPreview.class.getName());
+            awaitUi(window::isShown);
+            org.junit.Assume.assumeTrue(window.findViewById(R.id.ocrModel).isEnabled());
+            ui(() -> {
+                window.findViewById(R.id.switchButton).performClick();
+                assertFalse(window.findViewById(R.id.testButton).isEnabled());
+                ((Slider) window.findViewById(R.id.timeSlider)).setValue(55);
+                window.findViewById(R.id.pickerButton).performClick();
+            });
+            var picker = (ImagePicker) FloatWindow.getView(ImagePicker.class.getName());
+            awaitUi(() -> picker.isShown() && picker.screenInfo != null && picker.screenInfo.getScreenShot() != null);
+            ui(() -> {
+                TextView layer = (TextView) FloatWindow.getView(tag);
+                int[] pos = new int[2], origin = new int[2];
+                layer.getLocationOnScreen(pos);
+                picker.getLocationOnScreen(origin);
+                int x = pos[0] - origin[0] + layer.getWidth() / 2, y = pos[1] - origin[1] + layer.getHeight() / 2;
+                int half = Math.min(layer.getWidth() / 2 - 8, 580);
+                for (int event : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP}) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    int sign = event == MotionEvent.ACTION_DOWN ? -1 : 1;
+                    MotionEvent touch = MotionEvent.obtain(now, now, event, x + sign * half, y + sign * 160, 0);
+                    picker.onTouchEvent(touch);
+                    touch.recycle();
+                }
+                layer.setText("OTHER");
+                picker.findViewById(R.id.saveButton).performClick();
+                assertNull(image.getValue(PinImage.class).getImage());
+            });
+            awaitUi(() -> window.isShown() && window.findViewById(R.id.testButton).isEnabled());
+            ui(() -> {
+                TextView status = window.findViewById(R.id.status);
+                assertTrue(status.getText().toString(), status.getText().toString().contains("2026"));
+                ((Slider) window.findViewById(R.id.timeSlider)).setValue(72);
+                assertEquals(app.getString(R.string.picker_match_ready), status.getText().toString());
+                window.findViewById(R.id.testButton).performClick();
+            });
+            awaitUi(() -> window.findViewById(R.id.testButton).isEnabled());
+            ui(() -> {
+                String text = ((TextView) window.findViewById(R.id.status)).getText().toString();
+                assertTrue(text, text.contains("2026"));
+                saveView(window, "picker-image-ocr");
+                String name = ((TextView) window.findViewById(R.id.ocrModel)).getText().toString();
+                assertEquals(60, confidence.getValue(PinInteger.class).intValue());
+                window.findViewById(R.id.saveButton).performClick();
+                Fixture f = fixture[0];
+                assertEquals(72, confidence.getValue(PinInteger.class).intValue());
+                assertEquals(name, model.getValue(PinSingleSelect.class).getValue());
+                assertEquals(320, image.getValue(PinImage.class).getImage().getHeight());
+                Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
+                Action restored = loaded.getAction(action.getId());
+                assertEquals(320, input(restored, R.string.pin_image).getValue(PinImage.class).getImage().getHeight());
+                assertEquals(name, input(restored, R.string.get_ocr_text_action_type).getValue(PinSingleSelect.class).getValue());
+                assertEquals(72, input(restored, R.string.get_ocr_text_action_similar).getValue(PinInteger.class).intValue());
+                assertTrue(f.layout.undo());
+                assertFalse(f.history.canUndo());
+                assertNull(image.getValue(PinImage.class).getImage());
+                assertEquals(60, confidence.getValue(PinInteger.class).intValue());
+                assertTrue(f.layout.redo());
+                assertEquals(320, image.getValue(PinImage.class).getImage().getHeight());
+                assertEquals(72, confidence.getValue(PinInteger.class).intValue());
+            });
+        } finally {
+            ui(() -> {
+                FloatWindow.dismiss(ImagePicker.class.getName());
+                FloatWindow.dismiss(ImagePickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
+    }
+
     // 数字输入框在挂窗后才完成光标及提示动画，待布局稳定再采集这两张图。
     @Test public void attachedInputFields() throws Exception {
         overlay();
@@ -427,9 +586,10 @@ public class PickerTargetDeviceTest {
                             new PointPickerPreview(ctx, null, new android.graphics.Point(120, 360), false),
                             ColorPickerPreview.forTarget(ctx, color, 92, true, new PinArea(new Rect(10, 20, 300, 400)), r -> fail()),
                             NodePickerPreview.forTarget(ctx, "", false, true, (path, exact) -> fail()),
-                            AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), 75, "", r -> fail())};
+                            AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), 75, "", r -> fail()),
+                            ImagePickerPreview.forOcr(ctx, null, 60, "", true, r -> fail())};
                     String[] names = {null, null, null, "picker-gesture-plain", null,
-                            "picker-color-test", "picker-node-test", "picker-ocr-test"};
+                            "picker-color-test", "picker-node-test", "picker-ocr-test", null};
                     for (int i = 0; i < views.length; i++) {
                         View v = views[i];
                         View entry = v.findViewById(R.id.switchButton);
@@ -438,10 +598,20 @@ public class PickerTargetDeviceTest {
                         assertEquals(i >= 5, entry.hasOnClickListeners());
                         if (i >= 5) entry.performClick();
                         int spec = View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST);
-                        v.measure(spec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        if (v instanceof ImagePickerPreview) {
+                            ((TextView) v.findViewById(R.id.status)).setText("第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行\n第八行");
+                            v.measure(spec, spec);
+                        } else {
+                            v.measure(spec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        }
                         v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
                         assertTrue(v.findViewById(R.id.saveButton).getWidth() > 0);
                         assertTrue(v.getHeight() <= 720);
+                        if (v instanceof ImagePickerPreview) {
+                            assertEquals(8, ((TextView) v.findViewById(R.id.status)).getLineCount());
+                            assertTrue(v.findViewById(R.id.ocrBox).canScrollVertically(1));
+                            assertTrue(v.findViewById(R.id.footer).getBottom() <= v.getHeight());
+                        }
                         if (names[i] != null && night == Configuration.UI_MODE_NIGHT_NO && orientation == Configuration.ORIENTATION_PORTRAIT) {
                             saveView(v, names[i]);
                         }

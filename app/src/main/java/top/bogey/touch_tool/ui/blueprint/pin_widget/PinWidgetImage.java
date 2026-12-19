@@ -120,6 +120,7 @@ public class PinWidgetImage extends PinWidget<PinImage> {
         }
         if (action instanceof MakeListAction list && list.getPinById(pin.getId()) == pin
                 && openBatchPicker(task, layout, list, pin)) return;
+        if (new PickerTestPins(card, pinView).openOcrImage()) return;
         new ImagePickerPreview(getContext(), image -> {
             pinBase.setImage(image);
             pin.notifyValueUpdated(task);

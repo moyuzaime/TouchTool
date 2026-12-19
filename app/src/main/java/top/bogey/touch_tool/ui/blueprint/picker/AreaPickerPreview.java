@@ -9,16 +9,9 @@ import android.view.LayoutInflater;
 
 import androidx.annotation.NonNull;
 
-import java.util.List;
-
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
-import top.bogey.touch_tool.bean.save.model.LiteRTModel;
-import top.bogey.touch_tool.bean.save.model.ModelResult;
-import top.bogey.touch_tool.bean.save.model.ModelSaver;
 import top.bogey.touch_tool.databinding.FloatPickerAreaPreviewBinding;
-import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.callback.ResultCallback;
@@ -30,7 +23,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private final Rect area;
     private boolean test;
     public record Selection(Rect area, int confidence, PinSingleSelect model) {}
-    private int ocrAppIndex = 0;
+    private OcrTestPanel ocr;
 
     public AreaPickerPreview(@NonNull Context context, ResultCallback<Rect> callback, Rect rect) {
         super(context, callback);
@@ -82,7 +75,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             binding.topEdit.setText(String.valueOf(result.top));
             binding.rightEdit.setText(String.valueOf(result.right));
             binding.bottomEdit.setText(String.valueOf(result.bottom));
-            if (test) binding.status.setText(R.string.picker_match_ready);
+            if (test) ocr.binding.status.setText(R.string.picker_match_ready);
         }, area).show());
     }
 
@@ -94,13 +87,11 @@ public class AreaPickerPreview extends BasePicker<Rect> {
         return preview;
     }
 
-    // 模型按名称回显，避免模型列表重排后写入错误的下标。
+    // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
     private void bindOcr(int confidence, String model, ResultCallback<Selection> save) {
-        PickerScreenTest screen = new PickerScreenTest(this, binding.status, null);
-        List<LiteRTModel> models = ModelSaver.getInstance().getModelList(LiteRTModel.ModelType.OCR);
-        List<String> names = new java.util.ArrayList<>();
-        for (LiteRTModel item : models) names.add(item.getName());
-        ocrAppIndex = Math.max(0, names.indexOf(model));
+        ocr = new OcrTestPanel(binding.testBox, confidence, model,
+                () -> ocr.binding.status.setText(R.string.picker_match_ready));
+        PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             test = !test;
@@ -109,50 +100,21 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
             screen.clear();
         });
-        binding.timeSlider.setValue(Math.clamp(confidence, 0, 100));
-        binding.timeSlider.setLabelFormatter(value -> getContext().getString(R.string.picker_area_offset, (int) value));
-        binding.level.setText(getContext().getString(R.string.picker_area_offset, (int) binding.timeSlider.getValue()));
-        binding.timeSlider.addOnChangeListener((slider, value, user) -> {
-            binding.level.setText(getContext().getString(R.string.picker_area_offset, (int) value));
-            screen.clear();
-        });
-        if (names.isEmpty()) {
-            binding.spinner.setText(R.string.check_need_ocr_module_error);
-            binding.spinner.setEnabled(false);
-            binding.testButton.setEnabled(false);
-        } else {
-            binding.spinner.setText(names.get(ocrAppIndex));
-            binding.spinner.setOnClickListener(v -> ChoiceMenu.show(v, names, ocrAppIndex, position -> {
-                binding.spinner.setText(names.get(position));
-                ocrAppIndex = position;
-                screen.clear();
-            }));
-            binding.testButton.setOnClickListener(v -> recognize(screen, models.get(ocrAppIndex)));
-        }
+        ocr.binding.testButton.setOnClickListener(v -> recognize(screen, ocr.request()));
         binding.saveButton.setOnClickListener(v -> {
-            PinSingleSelect selected = null;
-            if (!names.isEmpty()) {
-                selected = new PinSingleSelect(names);
-                selected.setValue(names.get(ocrAppIndex));
-            }
-            save.onResult(new Selection(new Rect(area), (int) binding.timeSlider.getValue(), selected));
+            save.onResult(new Selection(new Rect(area), ocr.confidence(), ocr.selectedModel()));
             dismiss();
         });
     }
 
     // 测试当前屏幕裁剪内容，不执行上游任务，也不改 OCR 卡的待查文字。
-    private void recognize(PickerScreenTest screen, LiteRTModel model) {
-        int confidence = (int) binding.timeSlider.getValue();
+    private void recognize(PickerScreenTest screen, OcrTestPanel.Request request) {
+        if (request == null) return;
         screen.run(false, bitmap -> {
             Bitmap clip = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
             if (clip == null) return null;
             try {
-                List<ModelResult> results = model.execute(MainApplication.getInstance().getService(), clip, confidence / 100f);
-                StringBuilder text = new StringBuilder();
-                for (ModelResult result : results) {
-                    if (result.getValue() * 100 >= confidence) text.append(result.getText()).append("\n");
-                }
-                String value = text.toString().trim();
+                String value = request.recognize(clip);
                 return value.isEmpty() ? null : new PickerScreenTest.Result(value, null, null, null);
             } finally {
                 if (clip != bitmap) clip.recycle();

@@ -8,4 +8,7 @@
     <string name="picker_match_missing">未找到匹配结果</string>
     <string name="picker_match_found">已找到（%1$d, %2$d）</string>
     <string name="picker_target_changed">卡片或连线已变化，请重新选取</string>
+    <string name="picker_ocr_image_empty">请先选取图片</string>
+    <string name="picker_ocr_image_save">保存图片、模型和置信度</string>
+    <string name="picker_ocr_image_link">预览使用所选图片和本地参数，运行时连线优先</string>
 </resources>
