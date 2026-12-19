@@ -83,13 +83,16 @@ public final class DetailLogBenchTest {
 
     // 轮换原关闭、原开启、优化开启、优化关闭，第二个进程采用反向顺序。
     private void compare(Activity activity, int rounds, int order) throws Exception {
+        boolean rust = Bench.args.getString("only", "").startsWith("rust");
+        int shortRounds = Integer.parseInt(Bench.args.getString("shortRounds", Integer.toString(rounds)));
         for (int n : new int[]{50, 1000}) {
             Task task = Bench.chain(n, false);
-            for (int i = -2; i < rounds; i++) {
+            int count = n == 50 ? shortRounds : rounds;
+            for (int i = -2; i < count; i++) {
                 for (int j = 0; j < 4; j++) {
                     int variant = Math.floorMod(i + (order == 0 ? j : 3 - j), 4);
                     boolean fast = variant >= 2;
-                    logs.configureFastDetail(fast, fast);
+                    logs.configureFastDetail(fast && !rust, fast && rust);
                     chain(task, n, i, variant == 1 || variant == 2, false, false);
                 }
             }
@@ -157,7 +160,8 @@ public final class DetailLogBenchTest {
         assertEquals(0, stats[1]);
         assertEquals(0, stats[6]);
         assertEquals(0, stats[7]);
-        boolean fast = LogSaver.FAST_DETAIL_LOG;
+        boolean fast = run.getExecutionPath().equals("RUST_VM")
+                ? LogSaver.FAST_RUST_DETAIL_LOG : LogSaver.FAST_DETAIL_LOG;
         if (fast && enabled) assertTrue(stats[8] - before[8] >= n);
         row.put("engine", run.getExecutionPath()).put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
                 .put("drainNs", stats[5] - before[5]).put("writeErrors", stats[6]).put("lost", stats[7])

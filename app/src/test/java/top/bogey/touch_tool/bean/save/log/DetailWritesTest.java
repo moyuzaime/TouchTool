@@ -6,6 +6,9 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** 不依赖 Android 的有序写入、清空和错误恢复契约。 */
@@ -69,5 +72,55 @@ public class DetailWritesTest {
         assertEquals(5, calls.get());
         assertEquals(3, q.stats()[6]);
         assertEquals(1, q.stats()[7]);
+    }
+
+    // 模拟 LogSave 持锁提交。慢写未返回时清空必须等待，复用编号后只能读到新值。
+    @Test public void slowCommitAndReuse() throws Exception {
+        var started = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var clearing = new CountDownLatch(1);
+        List<String> values = new ArrayList<>();
+        var q = new DetailWrites((key, json, count) -> {
+            if (json.equals("old")) {
+                started.countDown();
+                try {
+                    assertTrue(resume.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    throw new AssertionError(e);
+                }
+            }
+            return values.add(json);
+        });
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var write = workers.submit(() -> {
+                synchronized (q) {
+                    q.offer("1", new Object(), "old", 1);
+                    q.drain();
+                }
+            });
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            var clear = workers.submit(() -> {
+                clearing.countDown();
+                synchronized (q) {
+                    assertEquals(List.of("old"), values);
+                    values.clear();
+                    q.clear();
+                    q.offer("1", new Object(), "new", 1);
+                    q.drain();
+                }
+            });
+            assertTrue(clearing.await(5, TimeUnit.SECONDS));
+            assertFalse(clear.isDone());
+            resume.countDown();
+            write.get(5, TimeUnit.SECONDS);
+            clear.get(5, TimeUnit.SECONDS);
+            assertEquals(List.of("new"), values);
+            assertEquals(0, q.stats()[0]);
+        } finally {
+            resume.countDown();
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS));
+        }
     }
 }
