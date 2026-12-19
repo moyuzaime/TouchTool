@@ -54,9 +54,15 @@ def collect(serial, paths, folder, repeats):
                     raise RuntimeError("安装失败 " + label)
                 for i in range(-1, repeats // 2):
                     for attempt in range(3):
-                        adb("shell", "am", "force-stop", r0.PKG)
-                        time.sleep(1)
-                        if adb("shell", "pidof " + r0.PKG + " || true"):
+                        # 刚覆盖安装时进程可能延迟拉起。必须确认进程已退出才允许计时。
+                        for stop in range(3):
+                            adb("shell", "am", "force-stop", r0.PKG)
+                            time.sleep(1)
+                            if not adb("shell", "pidof " + r0.PKG + " || true"):
+                                break
+                            with (folder / "excluded.txt").open("a", encoding="utf8") as log:
+                                print(batch, label, i, "进程仍在，未计时", stop, file=log)
+                        else:
                             raise RuntimeError("强停后仍存在应用进程")
                         out = adb("shell", "am", "start", "-W", "-n",
                                   r0.PKG + "/top.bogey.touch_tool.ui.MainActivity")

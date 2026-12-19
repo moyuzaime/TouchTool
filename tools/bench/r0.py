@@ -20,6 +20,23 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf8")
 
 
+def installed_apks(serial):
+    """读取设备隔离应用与测试包的实际摘要，拒绝分包和错误路径。"""
+    def shell(*args):
+        return subprocess.check_output(["adb", "-s", serial, "shell", *args], timeout=45, encoding="utf8").strip()
+
+    hashes = {}
+    for package in (PKG, PKG + ".test"):
+        path = shell("pm", "path", package).removeprefix("package:")
+        if not path.startswith("/data/app/") or not path.endswith("/base.apk") or "\n" in path:
+            raise ValueError("安装包路径异常 " + package)
+        digest = shell("sha256sum", path).split()[0].lower()
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("安装包摘要异常 " + package)
+        hashes[package] = digest
+    return hashes
+
+
 def run(options):
     """按序独占设备，结果原样落盘。中断的 .partial 与完整样本分开。"""
     adb = ["adb", "-s", options.serial]
@@ -43,6 +60,8 @@ def run(options):
              "-e", "seconds", str(options.seconds)]
     if getattr(options, "group", None):
         flags += ["-e", "group", options.group]
+    if getattr(options, "short_rounds", None):
+        flags += ["-e", "shortRounds", str(options.short_rounds)]
     if options.only:
         flags += ["-e", "only", options.only]
     env = dict(serial=options.serial, fixture="R0.1", model=call("shell", "getprop", "ro.product.model"),
@@ -50,6 +69,10 @@ def run(options):
                size=call("shell", "wm", "size"), density=call("shell", "wm", "density"),
                revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                flags=flags, started=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    if getattr(options, "apk", None):
+        env["apk"] = installed_apks(options.serial)
+        if env["apk"] != options.apk:
+            raise ValueError("隔离安装包与清单不同")
     write_json(dest / (name + "-env.json"), env)
     ok = False
     with raw.open("x", encoding="utf8") as fp, (dest / (name + ".log")).open("w", encoding="utf8") as log:
