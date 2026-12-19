@@ -472,6 +472,16 @@ public class ImagePickerPreviewDeviceTest {
                 Rect layer = screenBounds(FloatWindow.getView(tag));
                 assertTrue(screenFrame().contains(layer.centerX(), layer.centerY()));
                 PickerTargetDeviceTest.saveScreenHit(FloatWindow.getView(tag), preview, "vision-screen-hit");
+            });
+            ImageView layer = (ImageView) FloatWindow.getView(tag);
+            instrument.runOnMainSync(() -> layer.setPadding(480, 0, 0, 0));
+            awaitUi(() -> visibleFrame() != null && ((PickerHitFrame) visibleFrame()).outline().centerX()
+                    > screenBounds(layer).centerX() + 180);
+            instrument.runOnMainSync(() -> layer.setImageDrawable(null));
+            awaitUi(() -> visibleFrame() == null);
+            instrument.runOnMainSync(() -> layer.setImageBitmap(icon()));
+            awaitUi(() -> visibleFrame() != null);
+            instrument.runOnMainSync(() -> {
                 PickerTargetDeviceTest.tapButton(preview, R.id.restorePickerButton);
             });
             awaitUi(() -> preview.findViewById(R.id.testBox).isShown() && preview.getWidth() > 300);

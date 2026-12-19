@@ -110,13 +110,6 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         }, colorInfo, (int) binding.timeSlider.getValue()).show());
     }
 
-    // 进入其他选取窗时隐藏红框，关闭后不再恢复。
-    @Override
-    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
-        super.onVisibilityChanged(changedView, visibility);
-        if (screen != null) screen.syncFrameVisibility();
-    }
-
     @Override
     public void dismiss() {
         if (screen != null) screen.close();
@@ -140,8 +133,8 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
     // 调整的参数和选取的颜色均留在本窗口，返回时全部放弃。
     private void bindTarget(int similarity, boolean filterSize, PinArea area, ResultCallback<Selection> save) {
         useSize = filterSize;
-        screen = new PickerScreenTest(this, binding.status, binding.matchedImage);
-        panel.enableCollapse(binding.testBox, R.drawable.icon_palette);
+        screen = new PickerScreenTest(panel, binding.status, binding.matchedImage);
+        panel.enableCollapse(binding.testBox, R.drawable.icon_palette, this::colorProbe);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             test = !test;
@@ -188,20 +181,26 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         binding.regionButton.setText(region == null ? R.string.picker_test_region_select : R.string.picker_test_region_reselect);
     }
 
-    // 找色和点击按面积过滤；颜色是否存在只判断是否有匹配的色块。
-    private void match(boolean touch) {
+    // 在主线程固定相似度、查找范围和面积限制，实时跟随与试点使用同一套规则。
+    private PickerLiveTest.Probe colorProbe() {
         int similarity = (int) binding.timeSlider.getValue();
-        screen.run(touch, bitmap -> {
-            List<Rect> matches = DisplayUtil.matchColor(bitmap, colorInfo.getColor(), region, similarity);
+        int color = colorInfo.getColor();
+        int min = colorInfo.getMinArea(), max = colorInfo.getMaxArea();
+        Rect bounds = region == null ? null : new Rect(region);
+        return new PickerLiveTest.Probe(bitmap -> {
+            List<Rect> matches = DisplayUtil.matchColor(bitmap, color, bounds, similarity);
             if (matches == null) return null;
             for (Rect rect : matches) {
                 int size = rect.width() * rect.height();
-                if (!useSize || (size >= colorInfo.getMinArea() && size <= colorInfo.getMaxArea())) {
-                    return screen.mark(bitmap, rect, null);
-                }
+                if (!useSize || (size >= min && size <= max)) return rect;
             }
             return null;
-        });
+        }, true, color);
+    }
+
+    private void match(boolean touch) {
+        var probe = colorProbe();
+        screen.run(touch, bitmap -> screen.mark(bitmap, probe.match().apply(bitmap), null));
     }
 
     @SuppressLint("DefaultLocale")

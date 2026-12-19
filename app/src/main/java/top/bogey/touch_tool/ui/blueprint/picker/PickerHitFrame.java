@@ -25,19 +25,15 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 final class PickerHitFrame extends View {
     private final String tag = UUID.randomUUID().toString();
     private final View owner;
-    private final RectF region;
-    private final int width;
-    private final int height;
+    private int width;
+    private int height;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private RectF hitArea;
     private final int[] origin = new int[2];
 
-    PickerHitFrame(View owner, RectF region, int width, int height) {
+    PickerHitFrame(View owner) {
         super(owner.getContext());
         this.owner = owner;
-        this.region = region;
-        this.width = width;
-        this.height = height;
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(Color.RED);
         paint.setStrokeWidth(Math.max(3f, DisplayUtil.dp2px(getContext(), 2)));
@@ -63,29 +59,35 @@ final class PickerHitFrame extends View {
         return result.intersect(0, 0, screenWidth, screenHeight) ? result : null;
     }
 
-    // 找图、控件和颜色返回的已经是屏幕坐标。小色块也要留出可见的框内空间。
-    static PickerHitFrame mark(View owner, Rect hit) {
-        if (!owner.isAttachedToWindow() || hit == null || hit.isEmpty()) return null;
-        var size = DisplayUtil.getScreenSize(owner.getContext());
-        RectF area = new RectF(hit);
-        if (!area.intersect(0, 0, size.getWidth(), size.getHeight())) return null;
-        var frame = new PickerHitFrame(owner, null, size.getWidth(), size.getHeight());
-        float min = frame.paint.getStrokeWidth() * 4;
-        area.inset(Math.min(0, (area.width() - min) / 2), Math.min(0, (area.height() - min) / 2));
-        frame.show(area);
-        return frame;
-    }
-
-    // 一次试读只建一个窗口，改词时更新位置，未命中立即隐藏。
-    void show(RectF area) {
-        if (area == null || area.isEmpty() || !area.intersects(0, 0, width, height) || !owner.isAttachedToWindow()) {
+    // 同一窗口连续更新屏幕坐标。小色块留出可见空间，实时框画在目标外，避免遮住模板边缘。
+    void show(RectF hit, boolean tracking) {
+        var size = DisplayUtil.getScreenSize(getContext());
+        width = size.getWidth();
+        height = size.getHeight();
+        RectF area = hit == null ? null : new RectF(hit);
+        if (area == null || area.isEmpty() || !area.intersect(0, 0, width, height) || !owner.isAttachedToWindow()) {
             hitArea = null;
             setVisibility(INVISIBLE);
             return;
         }
-        hitArea = new RectF(area);
+        float min = paint.getStrokeWidth() * 4;
+        float pad = tracking ? -paint.getStrokeWidth() * 1.5f : 0;
+        area.inset(Math.min(pad, (area.width() - min) / 2), Math.min(pad, (area.height() - min) / 2));
+        if (area.equals(hitArea) && isShown()) return;
+        hitArea = area;
         syncVisibility();
         invalidate();
+    }
+
+    // 截图可能包含当前红框，找色时排除描边，防止把标记本身作为红色目标。
+    RectF outline() {
+        if (hitArea == null || !isShown()) return null;
+        RectF stroke = new RectF(hitArea);
+        float half = paint.getStrokeWidth() / 2;
+        int[] pos = new int[2];
+        getLocationOnScreen(pos);
+        return stroke.intersect(pos[0] + half, pos[1] + half,
+                pos[0] + getWidth() - half, pos[1] + getHeight() - half) ? stroke : null;
     }
 
     // 选取和试点时保持隐藏，测试页重新显示后再挂载，避免旧标记进入截图。
@@ -116,7 +118,7 @@ final class PickerHitFrame extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         var size = DisplayUtil.getScreenSize(getContext());
-        RectF box = map(hitArea, width, height, region, size.getWidth(), size.getHeight());
+        RectF box = map(hitArea, width, height, null, size.getWidth(), size.getHeight());
         if (box == null) return;
         getLocationOnScreen(origin);
         float half = paint.getStrokeWidth() / 2;

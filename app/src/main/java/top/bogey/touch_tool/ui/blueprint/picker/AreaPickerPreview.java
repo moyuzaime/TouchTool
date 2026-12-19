@@ -103,13 +103,6 @@ public class AreaPickerPreview extends BasePicker<Rect> {
         super.dismiss();
     }
 
-    // 选取窗临时被隐藏时，同步隐藏屏幕标记。
-    @Override
-    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
-        super.onVisibilityChanged(changedView, visibility);
-        if (ocr != null) ocr.syncFrameVisibility();
-    }
-
     @Override
     protected void onDetachedFromWindow() {
         if (ocr != null) resetOcr();
@@ -126,9 +119,9 @@ public class AreaPickerPreview extends BasePicker<Rect> {
 
     // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
-        ocr = new OcrTestPanel(this, binding.testBox, options, this::resetOcr);
-        PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
-        panel.enableCollapse(binding.testBox, R.drawable.icon_text_fields);
+        ocr = new OcrTestPanel(panel, binding.testBox, options, this::resetOcr);
+        PickerScreenTest screen = new PickerScreenTest(panel, ocr.binding.status, null);
+        panel.enableCollapse(binding.testBox, R.drawable.icon_text_fields, () -> ocr.liveProbe(new Rect(area), null));
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             ocr.endEditing();

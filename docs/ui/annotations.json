@@ -74,6 +74,22 @@
       ]
     },
     {
+      "source": "picker-follow-left.png",
+      "out": "picker-follow-left.png",
+      "boxes": [
+        {"n": 1, "x": 48, "y": 87, "w": 60, "h": 60},
+        {"n": 2, "x": 160, "y": 820, "w": 8, "h": 8}
+      ]
+    },
+    {
+      "source": "picker-follow-right.png",
+      "out": "picker-follow-right.png",
+      "boxes": [
+        {"n": 1, "x": 48, "y": 87, "w": 60, "h": 60},
+        {"n": 2, "x": 460, "y": 820, "w": 8, "h": 8}
+      ]
+    },
+    {
       "source": "picker-color-screen.png",
       "out": "picker-color-screen.png",
       "boxes": [

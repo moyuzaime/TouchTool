@@ -46,13 +46,6 @@ public class NodePickerPreview extends BasePicker<String> {
         binding.copyButton.setOnClickListener(v -> AppUtil.copyToClipboard(context, nodePath.getValue()));
     }
 
-    // 进入其他选取窗时隐藏红框，关闭后不再恢复。
-    @Override
-    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
-        super.onVisibilityChanged(changedView, visibility);
-        if (screen != null) screen.syncFrameVisibility();
-    }
-
     @Override
     public void dismiss() {
         if (screen != null) screen.close();
@@ -80,11 +73,11 @@ public class NodePickerPreview extends BasePicker<String> {
         NodePickerPreview preview = new NodePickerPreview(context, null, path);
         preview.regex = regex;
         var b = preview.binding;
-        preview.screen = new PickerScreenTest(preview, b.status, b.matchedImage);
+        preview.screen = new PickerScreenTest(preview.panel, b.status, b.matchedImage);
         b.exactSwitch.setVisibility(regex ? GONE : VISIBLE);
         b.exactSwitch.setChecked(exact);
         b.exactSwitch.setOnCheckedChangeListener((button, checked) -> preview.screen.clear());
-        preview.panel.enableCollapse(b.testBox, R.drawable.icon_widgets);
+        preview.panel.enableCollapse(b.testBox, R.drawable.icon_widgets, preview::liveProbe);
         b.switchButton.setVisibility(VISIBLE);
         b.switchButton.setOnClickListener(v -> {
             preview.test = !preview.test;
@@ -103,18 +96,31 @@ public class NodePickerPreview extends BasePicker<String> {
         return preview;
     }
 
+    // 普通路径和正则均沿用手动测试的匹配顺序，每轮读取新的窗口树。
+    private NodeInfo find(String path, boolean exact) {
+        if (regex) {
+            var nodes = new PinNodePathTextString(path).findNodes(NodeInfo.getWindows());
+            return nodes == null || nodes.isEmpty() ? null : nodes.get(0);
+        }
+        return new PinNodePathString(path).findNode(NodeInfo.getWindows(), exact);
+    }
+
+    private PickerLiveTest.Probe liveProbe() {
+        String path = nodePath.getValue();
+        if (path == null || path.isEmpty()) return null;
+        boolean exact = binding.exactSwitch.isChecked();
+        return PickerLiveTest.Probe.node(() -> {
+            NodeInfo node = find(path, exact);
+            return node == null || !node.visible ? null : node.area;
+        });
+    }
+
     // 正则可能命中多个节点，预览和试点均使用首项。
     private void match(boolean touch) {
         String path = nodePath.getValue();
         boolean exact = binding.exactSwitch.isChecked();
         screen.run(touch, bitmap -> {
-            NodeInfo node;
-            if (regex) {
-                var nodes = new PinNodePathTextString(path).findNodes(NodeInfo.getWindows());
-                node = nodes == null || nodes.isEmpty() ? null : nodes.get(0);
-            } else {
-                node = new PinNodePathString(path).findNode(NodeInfo.getWindows(), exact);
-            }
+            NodeInfo node = find(path, exact);
             return node == null ? null : screen.mark(bitmap, node.area, node);
         });
     }

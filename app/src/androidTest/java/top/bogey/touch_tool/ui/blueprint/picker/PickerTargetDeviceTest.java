@@ -45,6 +45,7 @@ import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.image.ColorEqualAction;
 import top.bogey.touch_tool.bean.action.image.CropImageAction;
 import top.bogey.touch_tool.bean.action.image.FindColorsAction;
+import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.GetImageAction;
 import top.bogey.touch_tool.bean.action.image.IsColorExistAction;
 import top.bogey.touch_tool.bean.action.image.TouchColorAction;
@@ -359,6 +360,205 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 模拟录屏中连续拖动短面板，在松手前逐帧检查卡片缩放和窗口尺寸。
+    @Test public void dragDoesNotShrinkPickers() throws Exception {
+        overlay();
+        var app = MainApplication.getInstance();
+        for (int type = 0; type < 4; type++) {
+            BasePicker<?>[] active = new BasePicker<?>[1];
+            int index = type;
+            try {
+                ui(() -> {
+                    Context ctx = ThemeUtil.wrap(app.getService());
+                    active[0] = switch (index) {
+                        case 0 -> NodePickerPreview.forTarget(ctx, "", false, true, (v, exact) -> fail());
+                        case 1 -> ColorPickerPreview.forTarget(ctx, new PinColor.ColorInfo(Color.RED, 0, 500), 90, true, null, r -> fail());
+                        case 2 -> ImagePickerPreview.forTemplate(ctx, null,
+                                new FindImageAction().imageOptions(), r -> fail());
+                        default -> AreaPickerPreview.forOcr(ctx, new Rect(100, 200, 300, 400),
+                                new OcrTestOptions(70, "", "2026", false), r -> fail());
+                    };
+                    active[0].setFloatCallback(null);
+                    active[0].show();
+                });
+                var picker = active[0];
+                awaitUi(() -> picker.isShown() && picker.getWidth() > 0 && !picker.getRootView().isLayoutRequested());
+                var params = (android.view.WindowManager.LayoutParams) picker.getRootView().getLayoutParams();
+                // 窗口刚创建时系统坐标可能还停在上一帧，先等待实际位置与请求位置一致。
+                awaitUi(() -> screenBounds(picker).left == params.x);
+                Rect start = screenBounds(picker);
+                Rect title = new Rect();
+                View root = picker.getRootView();
+                long down = android.os.SystemClock.uptimeMillis();
+                ui(() -> {
+                    assertTrue(picker.findViewById(R.id.title).getGlobalVisibleRect(title));
+                    sendTouch(root, down, MotionEvent.ACTION_DOWN, title.centerX(), title.centerY());
+                });
+                for (int step = 1; step <= 6; step++) {
+                    int offset = step * 22;
+                    ui(() -> sendTouch(root, down + offset, MotionEvent.ACTION_MOVE, title.centerX() + offset, title.centerY() + offset));
+                    android.os.SystemClock.sleep(40);
+                    ui(() -> {
+                        View card = ((PickerPanel) picker.getChildAt(0)).getChildAt(0);
+                        assertEquals(1f, card.getScaleX(), 0f);
+                        assertEquals(1f, card.getScaleY(), 0f);
+                        assertEquals(start.width(), picker.getWidth());
+                        assertEquals(start.height(), picker.getHeight());
+                    });
+                }
+                ui(() -> {
+                    sendTouch(root, down + 280, MotionEvent.ACTION_UP, title.centerX() + 132, title.centerY() + 132);
+                    assertTrue(picker.tag + " start=" + start + " x=" + params.x, params.x > start.left);
+                });
+                awaitUi(() -> screenBounds(picker).left == params.x && screenBounds(picker).left > start.left);
+            } finally {
+                ui(() -> { if (active[0] != null) active[0].dismiss(); });
+            }
+        }
+    }
+
+    // 连续移动红色目标，覆盖红框自匹配、消失与重新出现，展开后必须停止检测。
+    @Test public void liveColorTracksUntilRestore() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        String tag = "picker-follow-color";
+        ColorPickerPreview[] preview = new ColorPickerPreview[1];
+        try {
+            ui(() -> {
+                Context ctx = dayContext(app);
+                FrameLayout layer = new FrameLayout(ctx);
+                layer.setBackgroundColor(Color.WHITE);
+                View patch = new View(ctx);
+                patch.setBackgroundColor(Color.RED);
+                layer.addView(patch, new FrameLayout.LayoutParams(140, 140, Gravity.CENTER));
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(-1, -1).show());
+                preview[0] = ColorPickerPreview.forTarget(ctx, new PinColor.ColorInfo(Color.RED, 0, Integer.MAX_VALUE),
+                        91, true, null, result -> fail());
+                preview[0].setFloatCallback(null);
+                preview[0].show();
+            });
+            var picker = preview[0];
+            awaitUi(picker::isShown);
+            moveAside(picker);
+            ui(() -> picker.findViewById(R.id.switchButton).performClick());
+            awaitUi(() -> picker.isShown() && visibleFrame() != null);
+            ui(() -> tapButton(picker, R.id.collapseButton));
+            awaitUi(() -> isButtonOnly(picker));
+            var layer = (FrameLayout) FloatWindow.getView(tag);
+            View patch = layer.getChildAt(0);
+            ui(() -> patch.setTranslationX(-300));
+            awaitUi(() -> follows(patch));
+            ui(() -> saveScreenHit(layer, picker, "picker-follow-left"));
+            ui(() -> patch.setTranslationX(300));
+            awaitUi(() -> follows(patch));
+            ui(() -> saveScreenHit(layer, picker, "picker-follow-right"));
+            ui(() -> patch.setVisibility(View.INVISIBLE));
+            awaitUi(() -> visibleFrame() == null);
+            android.os.SystemClock.sleep(500);
+            ui(() -> {
+                assertNull(visibleFrame());
+                patch.setVisibility(View.VISIBLE);
+            });
+            awaitUi(() -> follows(patch));
+            ui(() -> FloatWindow.hide(picker.tag));
+            awaitUi(() -> visibleFrame() == null);
+            ui(() -> FloatWindow.show(picker.tag));
+            awaitUi(() -> follows(patch));
+            ui(() -> tapButton(picker, R.id.restorePickerButton));
+            awaitUi(() -> picker.findViewById(R.id.testBox).isShown());
+            ui(() -> patch.setVisibility(View.INVISIBLE));
+            android.os.SystemClock.sleep(750);
+            ui(() -> assertNotNull(visibleFrame()));
+        } finally {
+            ui(() -> {
+                FloatWindow.dismiss(ColorPickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
+        awaitUi(() -> FloatWindow.getViews(PickerHitFrame.class).isEmpty());
+    }
+
+    // 先等红框到达目标，再核对屏幕绘制的实际坐标。
+    private static boolean follows(View target) {
+        PickerHitFrame frame = (PickerHitFrame) visibleFrame();
+        if (frame == null || frame.outline() == null) return false;
+        Rect box = screenBounds(target);
+        return Math.abs(frame.outline().centerX() - box.centerX()) < 8 && screenFrame().contains(box.centerX(), box.centerY());
+    }
+
+    // 系统可保留根容器或跳过无障碍无关的中间层。
+    private static NodeInfo childByText(NodeInfo node, String label) {
+        if (label.equals(node.text)) return node;
+        for (NodeInfo child : node.getChildren()) {
+            NodeInfo match = childByText(child, label);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    // 用独立的应用浮层提供真实无障碍节点。移动和移除控件均不发送点击。
+    @Test public void liveNodeFollowsVisibleTarget() throws Exception {
+        overlay();
+        var app = MainApplication.getInstance();
+        org.junit.Assume.assumeTrue(android.provider.Settings.canDrawOverlays(app));
+        String tag = "picker-live-node";
+        String label = "TouchToolLiveTarget";
+        NodePickerPreview[] preview = new NodePickerPreview[1];
+        try {
+            ui(() -> {
+                Context ctx = ThemeUtil.wrap(app.getService());
+                FrameLayout layer = new FrameLayout(ctx);
+                layer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                TextView patch = new TextView(ctx);
+                patch.setId(R.id.restorePickerButton);
+                patch.setText(label);
+                patch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                layer.addView(patch, new FrameLayout.LayoutParams(300, 120, Gravity.CENTER));
+                assertTrue(FloatWindow.with(app).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(-1, -1).show());
+            });
+            FrameLayout layer = (FrameLayout) FloatWindow.getView(tag);
+            awaitUi(layer::isShown);
+            View patch = layer.getChildAt(0);
+            NodeInfo target = null;
+            for (int i = 0; i < 20 && target == null; i++) {
+                android.os.SystemClock.sleep(100);
+                for (var root : NodeInfo.getWindows()) {
+                    if (!app.getPackageName().equals(String.valueOf(root.node.getPackageName()))) continue;
+                    target = childByText(root, label);
+                    if (target != null) break;
+                }
+            }
+            assertNotNull(target);
+            var pin = new PinNodePathString();
+            pin.setValue(target);
+            String path = pin.getValue();
+            ui(() -> {
+                preview[0] = NodePickerPreview.forTarget(dayContext(app), path, false, true, (v, exact) -> fail());
+                preview[0].setFloatCallback(null);
+                preview[0].show();
+            });
+            var picker = preview[0];
+            awaitUi(picker::isShown);
+            ui(() -> tapButton(picker, R.id.collapseButton));
+            awaitUi(() -> isButtonOnly(picker) && follows(patch));
+            ui(() -> patch.setTranslationX(-260));
+            awaitUi(() -> follows(patch));
+            ui(() -> patch.setVisibility(View.GONE));
+            awaitUi(() -> visibleFrame() == null);
+            ui(() -> patch.setVisibility(View.VISIBLE));
+            awaitUi(() -> follows(patch));
+        } finally {
+            ui(() -> {
+                FloatWindow.dismiss(NodePickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
+        awaitUi(() -> FloatWindow.getViews(PickerHitFrame.class).isEmpty());
+    }
+
     // 仅查找主屏上的窗口根节点，既不点击也不把屏幕内容写入图例。
     @Test public void matchCurrentWindowByIdentityAndRegex() throws Exception {
         overlay();
@@ -470,6 +670,13 @@ public class PickerTargetDeviceTest {
                 tapOriginal(preview[0].findViewById(R.id.ocrRaw), 0);
                 assertEquals(raw(preview[0]), ((EditText) preview[0].findViewById(R.id.ocrQuery)).getText().toString());
             });
+            awaitUi(() -> hit(preview[0]).contains("2026"));
+            // 屏幕原文已经换成 2030，收起后必须舍弃 2026 的旧框，不能反复匹配缓存。
+            ui(() -> tapButton(preview[0], R.id.collapseButton));
+            awaitUi(() -> isButtonOnly(preview[0]) && visibleFrame() == null);
+            ui(() -> ((TextView) FloatWindow.getView(tag)).setText("TOUCH 2026"));
+            awaitUi(() -> visibleFrame() != null);
+            ui(() -> tapButton(preview[0], R.id.restorePickerButton));
             awaitUi(() -> hit(preview[0]).contains("2026"));
             ui(() -> {
                 ImageView thumbnail = preview[0].findViewById(R.id.ocrPreview);
@@ -1232,6 +1439,16 @@ public class PickerTargetDeviceTest {
                 sendTouch(root, now + 64, MotionEvent.ACTION_UP, x - 95, y);
                 assertTrue(((android.view.WindowManager.LayoutParams) root.getLayoutParams()).x < before.left);
             });
+            if (!text.isEmpty()) {
+                TextView layer = (TextView) FloatWindow.getView(tag);
+                ui(() -> layer.setPadding(0, 480, 0, 0));
+                awaitUi(() -> visibleFrame() != null && ((PickerHitFrame) visibleFrame()).outline().centerY()
+                        > screenBounds(layer).centerY() + 150);
+                ui(() -> layer.setText(""));
+                awaitUi(() -> visibleFrame() == null);
+                ui(() -> layer.setText("TOUCH 2026"));
+                awaitUi(() -> visibleFrame() != null);
+            }
             ui(() -> FloatWindow.setLocation(preview.tag, EAnchor.TOP_LEFT, EAnchor.TOP_LEFT, new Point(safe.right, safe.bottom)));
             awaitUi(() -> isButtonOnly(preview) && screenBounds(preview).bottom >= safe.bottom - 4);
             ui(() -> tapButton(preview, R.id.restorePickerButton));
@@ -1308,7 +1525,7 @@ public class PickerTargetDeviceTest {
             ImagePickerPreview preview = new ImagePickerPreview(context, null, image);
             ViewGroup box = preview.findViewById(R.id.ocrBox);
             box.setVisibility(View.VISIBLE);
-            var panel = new OcrTestPanel(preview, box,
+            var panel = new OcrTestPanel((PickerPanel) preview.getChildAt(0), box,
                     new OcrTestOptions(77, "", query, false), () -> fail());
             var b = panel.binding;
             panel.accept(new OcrTestPanel.Readout(result, query, result.find(query), 640, 320), null);
@@ -1377,7 +1594,18 @@ public class PickerTargetDeviceTest {
                         assertEquals(i >= 5, entry.hasOnClickListeners());
                         View collapse = v.findViewById(R.id.collapseButton);
                         if (collapse != null) assertEquals(i >= 5 ? View.VISIBLE : View.GONE, collapse.getVisibility());
-                        if (i >= 5) entry.performClick();
+                        // 拖动会以窗口当前尺寸重新测量，短面板的内容不应随之缩小。
+                        if (i >= 5) {
+                            int limit = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.AT_MOST);
+                            v.measure(limit, limit);
+                            int width = v.getMeasuredWidth(), height = v.getMeasuredHeight();
+                            v.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
+                            assertEquals(width, v.getMeasuredWidth());
+                            assertEquals(height, v.getMeasuredHeight());
+                            assertEquals(1f, ((PickerPanel) ((BasePicker<?>) v).getChildAt(0)).getChildAt(0).getScaleX(), 0f);
+                            entry.performClick();
+                        }
                         int spec = View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST);
                         if (v instanceof ImagePickerPreview) {
                             ((TextView) v.findViewById(R.id.status)).setText("第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行\n第八行");

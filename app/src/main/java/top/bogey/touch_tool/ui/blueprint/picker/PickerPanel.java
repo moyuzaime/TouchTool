@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import android.annotation.SuppressLint;
 import android.content.res.Configuration;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -18,14 +19,19 @@ import androidx.annotation.NonNull;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.slider.Slider;
 
+import java.util.function.Supplier;
+
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 仅包裹图片、区域、控件和颜色选取面板。收起后窗口只占一个按钮的大小。
 @SuppressLint("ViewConstructor")
 final class PickerPanel extends FrameLayout {
-    private final BasePicker<?> picker;
+    final BasePicker<?> picker;
+    final PickerLiveTest live;
+    private Supplier<PickerLiveTest.Probe> source;
     private final Runnable reposition = this::fitWindow;
     private final Rect visible = new Rect();
     private int panelWidth;
@@ -34,12 +40,14 @@ final class PickerPanel extends FrameLayout {
     PickerPanel(BasePicker<?> owner) {
         super(owner.getContext());
         picker = owner;
+        live = new PickerLiveTest(owner);
         panelWidth = Math.round(DisplayUtil.dp2px(getContext(), 264));
         owner.addView(this, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
     }
 
     // 可测试的选取窗保留原面板，收起后用对应功能的图标恢复。
-    void enableCollapse(View testBox, int icon) {
+    void enableCollapse(View testBox, int icon, Supplier<PickerLiveTest.Probe> source) {
+        this.source = source;
         // 选取页从空图到全屏图都保留测试页宽度，不让图片固有尺寸撑开窗口。
         View content = (View) findViewById(R.id.footer).getParent();
         panelWidth = testBox.getLayoutParams().width + content.getPaddingLeft() + content.getPaddingRight();
@@ -51,13 +59,31 @@ final class PickerPanel extends FrameLayout {
         restore.setIconResource(icon);
         restore.setVisibility(GONE);
         restore.setOnClickListener(v -> {
+            live.stop();
+            if (testBox.getVisibility() != VISIBLE) live.clear();
             restore.setVisibility(GONE);
             getChildAt(0).setVisibility(VISIBLE);
+            prepareRestore();
         });
         addView(restore);
     }
 
-    // 不关闭选取窗、重跑识别或写回草稿。收起时同时释放键盘焦点。
+    // 贴边展开时先测量面板，同一帧提交新位置和新尺寸，避免触摸原点停留在按钮的位置。
+    private void prepareRestore() {
+        if (!isAttachedToWindow() || FloatWindow.getView(picker.tag) != picker
+                || !(getRootView().getLayoutParams() instanceof WindowManager.LayoutParams params)) return;
+        Rect safe = DisplayUtil.getSafeArea(getContext());
+        measure(MeasureSpec.makeMeasureSpec(safe.width(), MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(safe.height(), MeasureSpec.AT_MOST));
+        int offset = DisplayUtil.getStatusBarHeight(getRootView(), params);
+        int x = Math.min(params.x, safe.right - getMeasuredWidth());
+        int y = Math.min(params.y, safe.bottom - offset - getMeasuredHeight());
+        if (x != params.x || y != params.y) {
+            FloatWindow.setLocation(picker.tag, EAnchor.TOP_LEFT, EAnchor.TOP_LEFT, new Point(x, y));
+        }
+    }
+
+    // 收起时释放键盘焦点，保留原页面与参数草稿。
     void collapse() {
         View focused = findFocus();
         if (focused != null) focused.clearFocus();
@@ -69,6 +95,14 @@ final class PickerPanel extends FrameLayout {
         }
         getChildAt(0).setVisibility(GONE);
         restore.setVisibility(VISIBLE);
+        resumeLive();
+    }
+
+    // 收起和重新显示时在主线程读取本次参数，未配置目标时只保留按钮。
+    private void resumeLive() {
+        if (collapsed() && isShown() && FloatWindow.getView(picker.tag) == picker) {
+            live.start(source.get());
+        }
     }
 
     private boolean collapsed() {
@@ -87,7 +121,8 @@ final class PickerPanel extends FrameLayout {
         int width = available(widthSpec, safe.width());
         int height = available(heightSpec, safe.height());
         float minHeight = DisplayUtil.dp2px(getContext(), 260);
-        float scale = Math.min(1f, height / minHeight);
+        // 拖动时系统会拿上次窗口的实际高度重新测量，短面板不能把自己的高度当成小屏。
+        float scale = Math.min(1f, Math.max(1, safe.height()) / minHeight);
         View card = getChildAt(0);
         card.measure(MeasureSpec.makeMeasureSpec(panelWidth, MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec((int) (height / scale), MeasureSpec.AT_MOST));
@@ -134,6 +169,11 @@ final class PickerPanel extends FrameLayout {
     @Override
     protected void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
+        if (collapsed()) {
+            live.stop();
+            live.clear();
+            resumeLive();
+        }
         requestLayout();
         scheduleFit();
     }
@@ -141,7 +181,16 @@ final class PickerPanel extends FrameLayout {
     @Override
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        if (visibility == VISIBLE) scheduleFit();
+        if (live == null) return;
+        if (visibility == VISIBLE) {
+            scheduleFit();
+            resumeLive();
+        } else if (collapsed()) {
+            live.stop();
+            // hideAll 正在遍历悬浮窗列表，此时只隐藏标记，不移除窗口。
+            live.mark(null);
+        }
+        live.syncVisibility();
     }
 
     private void scheduleFit() {
@@ -162,6 +211,8 @@ final class PickerPanel extends FrameLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        live.stop();
+        live.clear();
         removeCallbacks(reposition);
         super.onDetachedFromWindow();
     }

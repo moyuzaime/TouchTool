@@ -33,19 +33,15 @@ final class PickerScreenTest {
     private final TextView status;
     private final ImageView image;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private PickerHitFrame frame;
+    private final PickerLiveTest live;
     private boolean running;
     private int requestId;
 
-    PickerScreenTest(BasePicker<?> picker, TextView status, ImageView image) {
-        this.picker = picker;
+    PickerScreenTest(PickerPanel panel, TextView status, ImageView image) {
+        picker = panel.picker;
+        live = panel.live;
         this.status = status;
         this.image = image;
-    }
-
-    // 选取窗临时隐藏时不保留可见的屏幕标记。
-    void syncFrameVisibility() {
-        if (frame != null) frame.syncVisibility();
     }
 
     // 关闭窗口或切回选取时，过期回调不得再显示红框或执行点击。
@@ -57,8 +53,7 @@ final class PickerScreenTest {
 
     // 调整参数后清掉旧截图和命中提示。
     void clear() {
-        if (frame != null) frame.dismiss();
-        frame = null;
+        live.clear();
         status.setText(R.string.picker_match_ready);
         if (image != null) image.setImageDrawable(null);
     }
@@ -142,7 +137,7 @@ final class PickerScreenTest {
         }
         status.setText(result.text());
         if (image != null) image.setImageBitmap(result.preview());
-        frame = PickerHitFrame.mark(picker, result.area());
+        live.mark(result.area());
         if (!touch) {
             finish(id, 0);
             return;
