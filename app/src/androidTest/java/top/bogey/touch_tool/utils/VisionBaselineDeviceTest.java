@@ -1134,7 +1134,7 @@ public class VisionBaselineDeviceTest {
                     for (Label label : source.labels) {
                         Rect roi = Rect.unflattenFromString(label.region);
                         Bitmap screen = crop(bitmap, roi);
-                        Bitmap target = crop(bitmap, Rect.unflattenFromString(label.target));
+                        Bitmap target = readTarget(zip, source, label, bitmap);
                         List<Rect> truth = new ArrayList<>();
                         for (String box : label.boxes) {
                             Rect rect = Rect.unflattenFromString(box);
@@ -1149,6 +1149,22 @@ public class VisionBaselineDeviceTest {
                     bitmap.recycle();
                 }
                 output.flush();
+            }
+        }
+    }
+
+    // 跨帧样本从前一幅原图取模板。真值独立取自后一幅图的标注。
+    private static Bitmap readTarget(java.util.zip.ZipFile zip, Source source, Label label, Bitmap screen)
+            throws IOException {
+        Rect box = Rect.unflattenFromString(label.target);
+        if (source.templateName == null) return crop(screen, box);
+        try (var stream = zip.getInputStream(zip.getEntry(source.templateName))) {
+            Bitmap previous = android.graphics.BitmapFactory.decodeStream(stream);
+            assertNotNull(source.templateName, previous);
+            try {
+                return crop(previous, box);
+            } finally {
+                previous.recycle();
             }
         }
     }
@@ -1170,7 +1186,7 @@ public class VisionBaselineDeviceTest {
         return bitmap == source ? source.copy(Bitmap.Config.ARGB_8888, false) : bitmap;
     }
 
-    private record Source(String name, Label[] labels) {}
+    private record Source(String name, Label[] labels, String templateName) {}
     private record Label(String id, String region, String target, String[] boxes) {}
 
     // 返回匹配结束时间；独立颜色真值和单次完整搜索均必须通过。
@@ -1513,6 +1529,7 @@ public class VisionBaselineDeviceTest {
         int[] scores = {60,70,80,85,90,95,98,100};
         int index = 0;
         for (int[] size : new int[][]{{720,1600},{1080,2400},{1220,2712},{1440,3200}}) {
+            if (gridWidth != 0 && gridWidth != size[0]) continue;
             for (int side : sides) {
                 environment("matrix-"+size[0]+"-"+side);
                 try (var sample = scene(size[0],size[1],side,true,false)) {
@@ -1572,6 +1589,10 @@ public class VisionBaselineDeviceTest {
         int limit = kind == 1 ? 100 : 1;
         var exact = new VisionEngine.Options(threshold,1,new double[]{1},0,0,0,false,3,limit,roi);
         write("truth",id,truth,threshold,limit);
+        if (gridWidth != 0) {
+            gridCase(id, sample, exact, truth);
+            return;
+        }
         VisionEngine.trim();
         for (int phase=0;phase<3;phase++) {
             String mode = phase == 0 ? "reference" : phase == 1 ? "cold" : "warm";
@@ -1593,6 +1614,88 @@ public class VisionBaselineDeviceTest {
         }
     }
 
+    private int gridWidth;
+    private final ArrayList<Bitmap> extraTemplates = new ArrayList<>();
+    private static native int gridThreads(int count);
+
+    // 每个分片使用独立测试进程。0 保持 OpenCV 默认调度，指定值需回读确认。
+    private void grid() throws Exception {
+        gridWidth = Integer.parseInt(args.getString("gridWidth"));
+        int workers = Integer.parseInt(args.getString("gridThreads"));
+        int old = gridThreads(0);
+        try {
+            int actual = gridThreads(workers);
+            assertEquals(workers == 0 ? old : workers, actual);
+            write("threads", gridWidth, workers, actual);
+            for (int i = 0; i < 99; ++i) {
+                Bitmap item = Bitmap.createBitmap(8,8,Bitmap.Config.ARGB_8888);
+                item.eraseColor(i == 0 ? Color.rgb(25,36,19) : Color.rgb(255,255,255-i));
+                extraTemplates.add(item);
+            }
+            matrix(true);
+        } finally {
+            gridThreads(old);
+            for (Bitmap item : extraTemplates) item.recycle();
+        }
+    }
+
+    // 主模板使用完整组合。附加模板用不与主目标重叠的背景块，第一项命中、其余 98 项必须未中。
+    private void gridCase(String id, Sample sample, VisionEngine.Options exact, List<Rect> truth) throws Exception {
+        Bitmap src = sample.screen;
+        Rect background = null;
+        for (int x : new int[]{0,src.getWidth()-8}) {
+            Rect candidate = new Rect(x,0,x+8,8);
+            if (truth.stream().noneMatch(r -> Rect.intersects(candidate,r))) background = candidate;
+        }
+        assertNotNull(id, background);
+        var extra = VisionEngine.Options.reference(exact.similarity(),1,background);
+        var items = new ArrayList<VisionBatch.Item>();
+        items.add(new VisionBatch.Item(sample.target,exact,0));
+        for (Bitmap bitmap : extraTemplates) items.add(new VisionBatch.Item(bitmap,extra,0));
+        var original = VisionEngine.search(src,sample.target,exact.withEngine(exact.area(),true),null).hits();
+        String reference = JSON.toJson(hits(original));
+        String baseline = null;
+        long[] nanos = new long[12];
+        int n = 0;
+        for (int count : new int[]{1,5,10,20,50,100}) {
+            VisionEngine.trim();
+            for (int round=0;round<2;round++) {
+                long start = System.nanoTime();
+                var result = VisionBatch.search(src,items.subList(0,count),VisionBatch.Policy.EACH,200,null);
+                nanos[n++] = System.nanoTime()-start;
+                assertFalse(id, result.cancelled());
+                var hits = result.hits();
+                assertEquals(id, truth.size()+(count>1?1:0), hits.size());
+                if (count>1) {
+                    var auxiliary = hits.get(truth.size());
+                    assertEquals(id,1,auxiliary.index());
+                    assertEquals(id,background,auxiliary.match().area);
+                    assertEquals(id,1.0,auxiliary.match().value,0.0001);
+                }
+                var main = new ArrayList<MatchResult>();
+                for (int i=0;i<truth.size();i++) {
+                    assertEquals(id,0,hits.get(i).index());
+                    main.add(hits.get(i).match());
+                }
+                String signature = JSON.toJson(hits(main));
+                if (baseline == null) {
+                    baseline = signature;
+                    var remaining = new ArrayList<>(truth);
+                    for (var hit : main) {
+                        assertTrue(id,remaining.remove(hit.area));
+                        if (exact.similarity()==100) {
+                            Bitmap patch = crop(src,hit.area);
+                            try { assertTrue(id,sample.target.sameAs(patch)); }
+                            finally { patch.recycle(); }
+                        }
+                    }
+                    if (exact.similarity()!=100) assertEquals(id,reference,signature);
+                } else assertEquals(id,baseline,signature);
+            }
+        }
+        write("grid",id,reference,baseline,nanos);
+    }
+
     // 仅显式指定的测试组会落盘，结束标记用于拒绝残缺报告。
     @Test public void run() throws Exception {
         String suite = args.getString("visionSuite");
@@ -1604,6 +1707,7 @@ public class VisionBaselineDeviceTest {
             switch (suite) {
                 case "perfect", "perfectBalanced" -> perfect();
                 case "matrix", "matrixAll" -> matrix(suite.equals("matrixAll"));
+                case "grid" -> grid();
                 case "smoke", "bench" -> performance(false);
                 case "full" -> performance(true);
                 case "regions" -> regions();

@@ -85,3 +85,10 @@ Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_measureThreads(
     env->SetLongArrayRegion(output, 0, 11, ns);
     return previous == reference && mixed == reference && reference == results[0].point;
 }
+
+// 仅在显式启动的调试测试进程内切换 OpenCV 并行度。传入 0 只读当前值。
+extern "C" JNIEXPORT jint JNICALL
+Java_top_bogey_touch_1tool_utils_VisionBaselineDeviceTest_gridThreads(JNIEnv *, jclass, jint count) {
+    if (count > 0) cv::setNumThreads(count);
+    return cv::getNumThreads();
+}

@@ -2,6 +2,8 @@
 import collections
 import concurrent.futures
 import hashlib
+import io
+import subprocess
 import json
 import random
 import urllib.parse
@@ -120,21 +122,25 @@ def build_holdout():
     sources = []
     with zipfile.ZipFile(DIR / "vision-input.zip", "w") as archive:
         def add(path, key, boxes, negative=None):
-            with Image.open(path) as image:
+            data = path if isinstance(path, bytes) else path.read_bytes()
+            with Image.open(io.BytesIO(data)) as image:
                 labels = [label(f"{key}/{i}", image.size, box, 41) for i, box in enumerate(boxes)]
                 if negative:
                     labels.append(label("heldNegative/" + key, image.size, boxes[0], negative=negative))
-            data = path.read_bytes()
             name = f"independent-{len(sources)}.png"
             archive.writestr(name, data)
             sources.append(dict(name=name, sha256=hashlib.sha256(data).hexdigest(), split="holdout", labels=labels))
 
-        ui = ROOT / "docs/ui"
-        for item in json.loads((ui / "annotations.json").read_text(encoding="utf-8"))["items"]:
+        def frozen_ui(path):
+            # 复放首次验收时的标注及原图，避免后续 UI 文档增删影响独立保留集。
+            base = "3065f962dde4ce8915ad90d2e80708d83260ddb7"
+            return subprocess.check_output(["git", "show", base + ":docs/ui/" + path], cwd=ROOT)
+
+        for item in json.loads(frozen_ui("annotations.json"))["items"]:
             name = item["source"]
             if name.startswith(("theme-", "smart-takeover", "takeover-badge")):
                 cx, cy = item.get("crop", [0, 0])[:2]
-                add(ui / "images/src" / name, "reservedUI/" + name,
+                add(frozen_ui("images/src/" + name), "reservedUI/" + name,
                     [(cx + b["x"], cy + b["y"], min(160, b["w"]), min(128, b["h"])) for b in item["boxes"]])
         add(commons(8), "reservedGame/8", [(704, 670, 40, 40), (463, 310, 41, 41), (1570, 430, 140, 113)]
             + [(x, 730, 36, 35) for x in range(1400, 1841, 40)] + [(x, 792, 35, 35) for x in (1400, 1560, 1600)])
@@ -152,6 +158,17 @@ def build_holdout():
         (DIR / "holdout-manifest.json").write_text(manifest, encoding="utf-8")
         print("holdout", len(sources), collections.Counter(b["id"].split("/")[0]
                                                            for s in sources for b in s["labels"]))
+
+
+def check_icon(image, entry, key, item):
+    """按原图核对尺寸和透明像素比例。"""
+    if image.format != "PNG" or (key == "smallIcon" and max(image.size) > 64):
+        raise ValueError(item["app"])
+    if key == "alphaIcon":
+        tile = image.crop(tuple(map(int, entry["target"].split())))
+        alpha = tile.convert("RGBA").getchannel("A").histogram()
+        if min(alpha[0], alpha[255]) < tile.width * tile.height * 0.08:
+            raise ValueError("透明或实色覆盖不足 " + item["app"])
 
 
 def build_icons():
@@ -172,19 +189,45 @@ def build_icons():
                 key = item["key"]
                 box = item["box"]
                 entry = label(key + "/" + item["app"], image.size, box, 31)
-                if image.format != "PNG" or (key == "smallIcon" and max(image.size) > 64):
-                    raise ValueError(item["app"])
-                if key == "alphaIcon":
-                    tile = image.crop(tuple(map(int, entry["target"].split())))
-                    alpha = tile.convert("RGBA").getchannel("A").histogram()
-                    if min(alpha[0], alpha[255]) < tile.width * tile.height * 0.08:
-                        raise ValueError("透明或实色覆盖不足 " + item["app"])
+                check_icon(image, entry, key, item)
             name = f"icon-{len(sources)}.png"
             archive.writestr(name, path.read_bytes())
             sources.append(dict(name=name, sha256=item["sha256"], split="supplement", labels=[entry]))
         manifest = json.dumps(sources, ensure_ascii=False, indent=1)
         archive.writestr("manifest.json", manifest)
         (DIR / "icons-manifest.json").write_text(manifest, encoding="utf-8")
+
+
+def check_pattern(im, entry, kind, app):
+    """按原图复核渐变、同形异色和重复目标。"""
+    def crop(field):
+        return im.crop(tuple(map(int, entry[field].split()))).convert("RGBA")
+    tile, region = crop("target"), crop("region")
+    base = tile.tobytes()
+    if region.getextrema()[3] != (255, 255):
+        raise ValueError("区域不是不透明像素 " + app)
+    if kind == "repeat":
+        if crop("other").tobytes() != base or entry["boxes"] != [entry["target"], entry["other"]]:
+            raise ValueError("重复区域标注不符 " + app)
+    if kind == "variant":
+        def different(p, q):
+            return max(abs(a-b) for a,b in zip(p,q)) > 48
+        def mask(pixels):
+            return [different(p, pixels[0]) for p in pixels]
+        left, right = list(tile.getdata()), list(crop("other").getdata())
+        selected = mask(left)
+        if selected != mask(right) or sum(on and different(p,q) for on,p,q in zip(selected,left,right)) < 48:
+            raise ValueError("轮廓或异色像素不符 " + app)
+    if kind == "gradient":
+        if region.size not in ((32,40), (40,32)):
+            raise ValueError(app)
+        if region.width == 32:
+            tile = tile.transpose(Image.Transpose.TRANSPOSE)
+        rows = [tile.crop((0,y,32,y+1)).tobytes() for y in range(32)]
+        ramp = list(zip(*[tile.getpixel((x,0)) for x in range(32)]))
+        if (len(set(rows)) != 1 or max(max(c)-min(c) for c in ramp) < 4
+                or any(tuple(sorted(c)) not in (c, c[::-1]) for c in ramp)):
+            raise ValueError("渐变标注不符 " + app)
 
 
 def build_patterns(repeat_only=False):
@@ -204,34 +247,7 @@ def build_patterns(repeat_only=False):
             item = by_app[app]
             path = fetch(item)
             with Image.open(path) as im:
-                def crop(field):
-                    return im.crop(tuple(map(int, entry[field].split()))).convert("RGBA")
-                tile, region = crop("target"), crop("region")
-                base = tile.tobytes()
-                if region.getextrema()[3] != (255, 255):
-                    raise ValueError("区域不是不透明像素 " + app)
-                if kind == "repeat":
-                    if crop("other").tobytes() != base or entry["boxes"] != [entry["target"], entry["other"]]:
-                        raise ValueError("重复区域标注不符 " + app)
-                if kind == "variant":
-                    def different(p, q):
-                        return max(abs(a-b) for a,b in zip(p,q)) > 48
-                    def mask(pixels):
-                        return [different(p, pixels[0]) for p in pixels]
-                    left, right = list(tile.getdata()), list(crop("other").getdata())
-                    selected = mask(left)
-                    if selected != mask(right) or sum(on and different(p,q) for on,p,q in zip(selected,left,right)) < 48:
-                        raise ValueError("轮廓或异色像素不符 " + app)
-                if kind == "gradient":
-                    if region.size not in ((32,40), (40,32)):
-                        raise ValueError(app)
-                    if region.width == 32:
-                        tile = tile.transpose(Image.Transpose.TRANSPOSE)
-                    rows = [tile.crop((0,y,32,y+1)).tobytes() for y in range(32)]
-                    ramp = list(zip(*[tile.getpixel((x,0)) for x in range(32)]))
-                    if (len(set(rows)) != 1 or max(max(c)-min(c) for c in ramp) < 4
-                            or any(tuple(sorted(c)) not in (c, c[::-1]) for c in ramp)):
-                        raise ValueError("渐变标注不符 " + app)
+                check_pattern(im, entry, kind, app)
             name = f"pattern-{len(sources)}.png"
             archive.writestr(name, path.read_bytes())
             sources.append(dict(name=name, sha256=item["sha256"], split="supplement", labels=[entry]))

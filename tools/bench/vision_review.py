@@ -141,10 +141,16 @@ def audit_matrix():
     return groups
 
 
-if __name__ == "__main__":
+def review(extra=()):
+    """重放阶段审查，保留只有早期保留集时的独立复核入口。"""
     summary = dict(positionErrors=inspect_positions(), comparison=compare_performance(),
-                   added={s: additional_errors(s) for s in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100")},
+                   added={s: additional_errors(s) for s in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100", *extra)},
                    endurance=audit_endurance(), matrix=audit_matrix())
     (DIR / "review.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print("原始定位偏差", len(summary["positionErrors"]))
     print("长测未完成", [name for name, info in summary["endurance"].items() if not info["complete"]])
+    return summary
+
+
+if __name__ == "__main__":
+    review()

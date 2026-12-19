@@ -1,0 +1,124 @@
+{
+  "model": "23113RKC6C",
+  "build": "261217_2207",
+  "comparisons": {
+    "P0": [
+      "generated",
+      "corpus",
+      "bench",
+      "full"
+    ],
+    "P11": [
+      "main",
+      "virtual"
+    ],
+    "P12": [
+      "generated",
+      "corpus",
+      "cards"
+    ],
+    "P13": [
+      "generated",
+      "corpus",
+      "holdout",
+      "icons",
+      "patterns",
+      "repeat100",
+      "perfect",
+      "perfectBalanced",
+      "matrix",
+      "bench",
+      "full",
+      "threads",
+      "cards",
+      "batch",
+      "matrixAll",
+      "main"
+    ]
+  },
+  "device": {
+    "core": {
+      "names": [
+        "clippedRegion",
+        "frameLifetime",
+        "frameOrdering",
+        "batchIsolation",
+        "versionAndMask",
+        "evictedTemplate",
+        "wideGamut",
+        "transformations",
+        "cancelBetweenScales",
+        "sequenceInvalidation",
+        "sequenceSeparatesEngineAndPower",
+        "ssdGuard",
+        "errorReasons",
+        "cancelDuringStripes",
+        "concurrentRegions",
+        "densityBoundary",
+        "offsetBoundsAndOrder",
+        "fullAreaKeepsCallerBitmapsAlive",
+        "templateAndColor",
+        "crossingBand",
+        "screenshotBenchmark",
+        "benchmark",
+        "masksAndFreshPixels",
+        "safePyramidFindsAllAndRespectsLimit",
+        "masksAndFlatEdgesDoNotProduceFalseHits",
+        "batchPinsAndRunControl",
+        "smartPreferenceGate",
+        "legacyRoundTripKeepsPinsAndLinks",
+        "denseColorIsBoundedAndEmptyAreaDoesNotClick",
+        "sevenModesUseSameOptionsInPreviewAndTask",
+        "regionOffsetsAndCustomScale"
+      ],
+      "rawSha256": "a2879fb23bbab1c8fe9f0e374c94fed19fc109de20e825d02cbd117a001c5da0"
+    },
+    "click": {
+      "names": [
+        "landscapeTaskFindsAndClicksRightEdgeImage"
+      ],
+      "rawSha256": "046e42901a442eeaea7c2474967a1b2c9dccd13704399c8549b06fac31abb463"
+    },
+    "overlay": {
+      "names": [
+        "repeatedAndComparedPreview",
+        "previewCropsAndRestoresScreenCoordinates",
+        "previewSettingsFollowModeAndStayLocal",
+        "emptyTemplateDisablesActions",
+        "tapThroughPreviewOnDevice",
+        "modeVisibilityAndPreview"
+      ],
+      "rawSha256": "d7a4aaf558cdf1d46f799c5d8896c42faad1e32422163cf1d3639c31336b7214"
+    }
+  },
+  "suites": {
+    "generated": "b588632e5085f96c648a8e29ce9e6e88bec156c9f66f29c580b9d9f84db4bce2",
+    "corpus": "941fd57e404b620bf89cc43fc572f6683967c087290bd3fc3c24244da2a2e4f9",
+    "holdout": "4b358dbee0bcc492b66a0af8d1d800fd16f05130898e0f205d30685a38c08f4e",
+    "icons": "c50bdbb56bed71852a86f27d7fd01beb2aab4771bf79231562d24d7fe66f195d",
+    "patterns": "c14a246610ca7b50e4ae57b4730e38c95d886af20fac46421dca1333b7f12a6b",
+    "repeat100": "094a73ec68f38ff3208dfca0c6b0a72b8bd812485be7c3d2c0a98190ddc69c5a",
+    "perfect": "aa71b4bfc797cd9020f7c5b27c231c8658fe0a68fc34377f400f7167c5e353eb",
+    "perfectBalanced": "cdf28dde213052858f8ee9366aac87dbe22cba5890323ef876801b4181255885",
+    "matrix": "11c6e8c448d2f486626496b71f40b412630f06f02b412679482547b713270af8",
+    "bench": "8296e646e1b8c256fe8b869a5b6baa26f097bc6b36c10a72b31345aba44c2d20",
+    "full": "f5bff02569926d8dc4b158d91b5890cce5777aa69bb3a7489f85533bec106c32",
+    "threads": "6d93ffa877f90c8b0f2a0aae7b434e3f42970819289ac7db6e7f430343caf432",
+    "cards": "2c31290d6cd044672e3ce27940d25430765184836d057750d723a499ad0233ce",
+    "batch": "224c73e5b39d32060e6825696bc126aa22d85dd80cc0672b7e1a13fcdb505b15",
+    "matrixAll": "e8941a484a1b16719477fa79917c23a443e19564f1f0a002bc39777d5afcaa36",
+    "main": "2d6f8839dfbf57e10001819ca26acbd210bef12d9581004321bfe35ea49cce81",
+    "virtual": "61a56ee58cfae279fce65cf766a5f67da1a52722d976b5f2814decce6d205bdf",
+    "release": "16a6b2586efd268ec3be2194aabc00ebd7ed77ad0281708e538876dff43d5da7"
+  },
+  "grid": "f5f2ace54546b1fb95147939630f1858af53fa2aa7a69f3ad63b7f6ec5a6df0c",
+  "endurance": {
+    "fixed": "2b43e3d06e5c35a6e0d2e8f5fa47c107e0fb3ce01d6eb5e112f11db4b5ec9be3",
+    "absent": "5dacc326fb5b4592b2af7e69bfb92b7ccf225bf4259ae7678d9d4dab95198bf1",
+    "multiple": "d49176ccfd4f476530c80faca00f53ef8f5a2ca71c87b16ca855da0902900f0d",
+    "track": "52c1ca58662032b6fe7c5189b4c4a02444da7b2fca12959cfd16aed8779b3a1c",
+    "dual": "0568ad9fe416a40b43720f72c6f31b95a6c3cb9eb0eb2779003b5130d74e87b9",
+    "evict": "2c649605a1f0fdec98bfe5334f1e7020b8ef07a93eed97f7b8719af42a14b5c3",
+    "idle": "7148f324d8a15b5c5e3f53192e32e328a9c97343fec26ddce5bcb266400391e0"
+  }
+}

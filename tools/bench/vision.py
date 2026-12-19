@@ -17,7 +17,7 @@ from vision_corpus import DIR, build
 
 APP = "top.bogey.touch_tool.debug"
 TEST = "top.bogey.touch_tool.utils.VisionBaselineDeviceTest"
-SUITES = ("perfectBalanced", "repeat100", "patterns", "icons", "matrixAll", "perfect", "matrix", "holdout", "smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
+SUITES = ("release", "perfectBalanced", "repeat100", "patterns", "icons", "matrixAll", "perfect", "matrix", "holdout", "smoke", "generated", "corpus", "bench", "full", "virtual", "main", "regions", "templates", "paired", "multi", "ssd", "routed", "integral", "bounds", "strict", "features", "featureReal", "featureGen", "threads", "sequence", "batch", "cards", "pipeline", "projection", "plane", "correlation")
 
 
 def execute(adb, suite):
@@ -25,8 +25,11 @@ def execute(adb, suite):
     def call(*args):
         return subprocess.check_output([*adb, *args])
 
-    if suite in ("corpus", "featureReal", "holdout", "icons", "patterns", "repeat100"):
-        if suite in ("patterns", "repeat100"):
+    if suite in ("corpus", "featureReal", "holdout", "icons", "patterns", "repeat100", "release"):
+        if suite == "release":
+            from vision_release import build_release
+            build_release()
+        elif suite in ("patterns", "repeat100"):
             from vision_holdout import build_patterns
             build_patterns(suite == "repeat100")
         elif suite == "icons":
@@ -47,7 +50,7 @@ def execute(adb, suite):
                 raise ValueError("设备端测试集摘要不一致")
         finally:
             call("shell", "rm", tmp)
-    device_suite = "corpus" if suite in ("icons", "patterns") else suite
+    device_suite = "corpus" if suite in ("icons", "patterns", "release") else suite
     command = [*adb, "shell", "am", "instrument", "-w", "-e", "class", TEST, "-e", "visionSuite", device_suite]
     if suite in ("virtual", "batch", "pipeline"):
         command.extend(["-e", "displayShizuku", "true"])
@@ -185,6 +188,8 @@ def report(suite):
         elif kind == "truth":
             if name in truth:
                 raise ValueError("重复样本 " + name)
+            if suite == "release" and data[1:] != [90, 100 if name.startswith("repeat/") else 1]:
+                raise ValueError("真实场景阈值或数量上限不符 " + name)
             if suite == "repeat100" and data[1:] != [100, 100]:
                 raise ValueError("满分阈值或数量上限不符")
             truth[name] = [rect(b) for b in data[0]]
@@ -322,8 +327,11 @@ def report(suite):
         raise ValueError("缺少截图或颜色对照")
     if suite == "generated" and len(truth) != 10000:
         raise ValueError("合成样本缺失")
-    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100"):
+    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100", "release"):
         manifest = (DIR / ("manifest.json" if suite == "corpus" else suite + "-manifest.json")).read_bytes()
+        if suite == "release":
+            from vision_release import validate_truth
+            validate_truth(manifest, truth, signatures)
         if suite == "repeat100" and hashlib.sha256(manifest).hexdigest() != (
                 "5a572e55f88436df2fa26d1ab31b898713e76dfc36df8060e8c0eeece7e397c0"):
             raise ValueError("重复目标满分清单有变化")
@@ -340,7 +348,7 @@ def report(suite):
             raise ValueError("素材与清单不符")
     for name, expected in truth.items():
         ref = signatures[name]["reference"]
-        if suite in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100"):
+        if suite in ("generated", "corpus", "holdout", "icons", "patterns", "repeat100", "release"):
             required = {"reference", "standard", "balanced", "speed", "fast2", "fast4",
                         "gray", "edge", "pyramid", "scales"}
             if not required.issubset(signatures[name]):
@@ -448,7 +456,7 @@ def report(suite):
         summary.update(pruning=pruning, verified=verified)
     if cache:
         summary["cache"] = cache
-    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100"):
+    if suite in ("corpus", "holdout", "icons", "patterns", "repeat100", "release"):
         summary["manifestSha256"] = hashlib.sha256(manifest).hexdigest()
     for mode in sorted({m for _, m in seen}):
         payload = [(name, truth[name], signatures[name][mode]) for name in sorted(signatures) if mode in signatures[name]]
@@ -470,8 +478,11 @@ def report(suite):
     (DIR / f"{suite}-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (DIR / f"{suite}-cases.json").write_text(json.dumps(failures), encoding="utf-8")
     print(suite, "samples", len(truth), "timings", len(timing), "diffs", len(failures))
-    if suite in ("generated", "corpus", "holdout", "icons", "patterns") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
+    if suite in ("generated", "corpus", "holdout", "icons", "patterns", "release") and not summary.get("verifiedAt100") and summary["digest"]["standard"] != summary["digest"]["reference"]:
         raise ValueError("标准入口与原图参考不一致，详见差例")
+    if suite == "release":
+        from vision_release import evaluate
+        evaluate(summary, failures, compare, truth, signatures)
     if matrix_errors:
         raise ValueError(f"矩阵中有 {len(matrix_errors)} 项异常，首项 {matrix_errors[0]}")
     return summary
