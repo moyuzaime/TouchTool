@@ -20,4 +20,8 @@
     <string name="ocr_query_miss">未匹配</string>
     <string name="ocr_query_hit">已匹配 · 置信度 %1$d%%</string>
     <string name="ocr_query_no_text">没有达到置信度要求的文字</string>
+    <string name="ocr_hit_text">✓\u2002%1$s</string>
+    <string name="ocr_show_text">展开原文 · %1$d 条</string>
+    <string name="ocr_hide_text">收起原文 · %1$d 条</string>
+    <string name="ocr_result_count">识别结果 · %1$d 条</string>
 </resources>

@@ -82,4 +82,50 @@
         android:text="@string/picker_match_ready"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/ocrHitBox"
+        style="?attr/materialCardViewFilledStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorPrimaryContainer"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/ocrHit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:padding="?attr/defaultPadding"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+            android:textColor="?attr/colorOnPrimaryContainer" />
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/ocrDetails"
+        style="@style/VisionPreviewButton"
+        android:layout_gravity="center_horizontal"
+        android:minHeight="40dp"
+        android:visibility="gone" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/ocrRaw"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fadeScrollbars="false"
+        android:gravity="start"
+        android:lineSpacingExtra="3dp"
+        android:maxLines="6"
+        android:paddingHorizontal="?attr/defaultPadding"
+        android:paddingVertical="?attr/defaultOffset"
+        android:scrollbars="vertical"
+        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+        android:textColor="?attr/colorOnSurface"
+        android:visibility="gone" />
+
 </LinearLayout>

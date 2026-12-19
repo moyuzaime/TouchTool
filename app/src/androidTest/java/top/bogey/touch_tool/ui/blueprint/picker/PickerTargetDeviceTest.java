@@ -406,8 +406,7 @@ public class PickerTargetDeviceTest {
             awaitUi(() -> preview[0].isShown() && !((TextView) preview[0].findViewById(R.id.status))
                     .getText().toString().equals(app.getString(R.string.picker_match_ready)));
             ui(() -> {
-                String text = ((TextView) preview[0].findViewById(R.id.status)).getText().toString();
-                assertTrue(text, text.contains("2026") && text.contains("✓ "));
+                assertTrue(status(preview[0]), hit(preview[0]).contains("2026"));
                 assertEquals(55, (int) ((Slider) preview[0].findViewById(R.id.timeSlider)).getValue());
                 saveView(preview[0], "ocr-query-area");
                 // 底图改变后，输入只匹配上一次读到的文字。
@@ -416,10 +415,10 @@ public class PickerTargetDeviceTest {
             });
             awaitUi(() -> status(preview[0]).startsWith(app.getString(R.string.ocr_query_miss)));
             ui(() -> {
-                assertTrue(status(preview[0]).contains("2026"));
+                assertTrue(raw(preview[0]).contains("2026"));
                 ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2026");
             });
-            awaitUi(() -> status(preview[0]).contains("✓ "));
+            awaitUi(() -> hit(preview[0]).contains("2026"));
         } finally {
             ui(() -> {
                 FloatWindow.dismiss(AreaPickerPreview.class.getName());
@@ -588,20 +587,17 @@ public class PickerTargetDeviceTest {
 
     // 使用确定的识别结果，覆盖置信度边界、正则、跨条误命中和空目标。
     @Test public void ocrQueryUsesFirstEligibleItem() {
-        Context ctx = MainApplication.getInstance();
         var rows = List.of(new ModelResult("TOUCH 2024", 0.49f),
                 new ModelResult("TOUCH 2026", 0.75f), new ModelResult("TOUCH 2027", 0.98f));
-        String result = OcrTestPanel.describe(ctx, rows, 75, "touch 20\\d{2}").toString();
-        assertEquals(ctx.getString(R.string.ocr_query_hit, 75) + "\n✓ TOUCH 2026\nTOUCH 2027", result);
-        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "2026\\s+TOUCH").toString()
-                .startsWith(ctx.getString(R.string.ocr_query_miss)));
-        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "2024").toString()
-                .startsWith(ctx.getString(R.string.ocr_query_miss)));
-        assertTrue(OcrTestPanel.describe(ctx, rows, 100, "TOUCH").toString()
-                .endsWith(ctx.getString(R.string.ocr_query_no_text)));
-        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "").toString()
-                .startsWith(ctx.getString(R.string.ocr_query_skipped)));
-        assertEquals("TOUCH 2026\nTOUCH 2027", OcrTestPanel.describe(ctx, rows, 75, null).toString());
+        var result = OcrTestPanel.Recognized.filter(rows, 75);
+        assertEquals("TOUCH 2026\nTOUCH 2027", result.text());
+        assertEquals(2, result.rows().size());
+        assertSame(rows.get(1), result.find("touch 20\\d{2}"));
+        assertNull(result.find("2026\\s+TOUCH"));
+        assertNull(result.find("2024"));
+        assertNull(result.find(""));
+        assertNull(result.find(null));
+        assertTrue(OcrTestPanel.Recognized.filter(rows, 100).rows().isEmpty());
     }
 
     // 上游未执行时保留本地文本，连线输入为空不能视为未匹配。
@@ -680,6 +676,16 @@ public class PickerTargetDeviceTest {
         return ((TextView) preview.findViewById(R.id.status)).getText().toString();
     }
 
+    // 只读取当前可见的命中，避免隐藏的上轮结果干扰判断。
+    private static String hit(View preview) {
+        TextView hit = preview.findViewById(R.id.ocrHit);
+        return hit.isShown() ? hit.getText().toString() : "";
+    }
+
+    private static String raw(View preview) {
+        return ((TextView) preview.findViewById(R.id.ocrRaw)).getText().toString();
+    }
+
     // 测试图只含固定文字。真机从两张卡的图片输入分别验证命中、未命中和改参数后清空旧结果。
     @Test public void ocrQueryOnSelectedImage() throws Exception {
         overlay();
@@ -710,10 +716,9 @@ public class PickerTargetDeviceTest {
                 ui(() -> preview.findViewById(R.id.switchButton).performClick());
                 awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled());
                 ui(() -> {
-                    String value = ((TextView) preview.findViewById(R.id.status)).getText().toString();
-                    assertTrue(value, value.contains("2026"));
-                    assertEquals(value, find, value.contains("✓ "));
-                    if (!find) assertTrue(value, value.startsWith(app.getString(R.string.ocr_query_miss)));
+                    assertEquals(status(preview), find, hit(preview).contains("2026"));
+                    assertTrue(raw(preview).contains("2026"));
+                    if (!find) assertEquals(app.getString(R.string.ocr_query_miss), status(preview));
                     saveView(preview, find ? "ocr-query-hit" : "ocr-query-miss");
                 });
                 EditText edit = preview.findViewById(R.id.ocrQuery);
@@ -722,13 +727,13 @@ public class PickerTargetDeviceTest {
                     edit.setText("不匹配");
                     edit.setText("20\\d{2}");
                 });
-                awaitUi(() -> status(preview).contains("✓ "));
+                awaitUi(() -> hit(preview).contains("2026"));
                 ui(() -> edit.setText("2031"));
                 awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_miss)));
                 ui(() -> edit.setText(""));
                 awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_skipped)));
                 ui(() -> {
-                    assertTrue(status(preview).contains("2026"));
+                    assertTrue(raw(preview).contains("2026"));
                     edit.setText("2026");
                     ((Slider) preview.findViewById(R.id.timeSlider)).setValue(73);
                     edit.setText("2031");
@@ -737,7 +742,7 @@ public class PickerTargetDeviceTest {
                     // 识别尚未返回时改条件，以最后一次输入为准。
                     edit.setText("20\\d{2}");
                 });
-                awaitUi(() -> status(preview).contains("✓ "));
+                awaitUi(() -> hit(preview).contains("2026"));
                 ui(() -> {
                     assertEquals(query, target.getValue().toString());
                     String saved = find ? "20\\d{2}" : "";
@@ -757,6 +762,80 @@ public class PickerTargetDeviceTest {
             } finally {
                 ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));
             }
+        }
+    }
+
+    // 用纵向长图在真实悬浮窗中命中末行，核对原文折叠、独立滚动、改词和重新试读。
+    @Test public void ocrLongResultsKeepFirstHitInView() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        Bitmap image = Bitmap.createBitmap(680, 1600, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.drawColor(Color.WHITE);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(66);
+        paint.setTextAlign(Paint.Align.CENTER);
+        String[] labels = {"首页", "通知", "日历", "设置", "文件管理", "备忘录", "相册", "音乐", "时钟",
+                "计算器", "应用商店", "天气", "地图", "联系人", "王者荣耀"};
+        for (int i = 0; i < labels.length; i++) canvas.drawText(labels[i], 340, 88 + 103 * i, paint);
+        try {
+            ui(() -> {
+                ImagePickerPreview preview = ImagePickerPreview.forOcr(dayContext(app), image,
+                        new OcrTestOptions(77, "", "王者", false), false, selection -> fail());
+                preview.show();
+            });
+            View preview = FloatWindow.getView(ImagePickerPreview.class.getName());
+            awaitUi(preview::isShown);
+            org.junit.Assume.assumeTrue(preview.findViewById(R.id.ocrModel).isEnabled());
+            ui(() -> preview.findViewById(R.id.switchButton).performClick());
+            TextView original = preview.findViewById(R.id.ocrRaw);
+            View details = preview.findViewById(R.id.ocrDetails);
+            awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled() && details.getHeight() > 0);
+            ui(() -> {
+                assertTrue(raw(preview), raw(preview).split("\n").length > 8);
+                assertTrue(raw(preview), hit(preview).contains("王者荣耀"));
+                assertFalse(status(preview).contains("首页"));
+                assertTrue(details.isShown());
+                assertFalse(original.isShown());
+                saveView(preview, "ocr-query-compact");
+                details.performClick();
+            });
+            awaitUi(() -> original.isShown() && original.canScrollVertically(1));
+            ui(() -> {
+                assertTrue(original.getHeight() <= original.getLineHeight() * 7 + original.getPaddingTop()
+                        + original.getPaddingBottom());
+                saveView(preview, "ocr-query-expanded");
+                // 触摸从窗口父容器分发，确保滑动原文不会被悬浮窗拖动拦截。
+                int[] point = new int[2];
+                int[] rootPoint = new int[2];
+                View root = preview.getRootView();
+                root.getLocationOnScreen(rootPoint);
+                original.getLocationOnScreen(point);
+                float x = point[0] - rootPoint[0] + original.getWidth() / 2f;
+                long start = android.os.SystemClock.uptimeMillis();
+                for (int i = 0; i <= 5; i++) {
+                    int action = i == 0 ? MotionEvent.ACTION_DOWN : i == 5 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+                    float y = point[1] - rootPoint[1] + original.getHeight() * (0.9f - i * 0.16f);
+                    MotionEvent event = MotionEvent.obtain(start, start + 30L * i, action, x, y, 0);
+                    root.dispatchTouchEvent(event);
+                    event.recycle();
+                }
+                assertTrue("原文区未滚动", original.getScrollY() > 0);
+                ((EditText) preview.findViewById(R.id.ocrQuery)).setText("未出现的文字");
+            });
+            awaitUi(() -> status(preview).equals(app.getString(R.string.ocr_query_miss)));
+            ui(() -> {
+                assertTrue(hit(preview).isEmpty());
+                assertTrue(original.isShown() && original.getScrollY() > 0);
+                details.performClick();
+                assertFalse(original.isShown());
+                ((Slider) preview.findViewById(R.id.timeSlider)).setValue(80);
+                assertFalse(details.isShown());
+                assertEquals("", raw(preview));
+            });
+        } finally {
+            ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));
         }
     }
 
@@ -788,6 +867,45 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 深浅主题、横竖屏都检查限高和底栏，纯识别直接显示原文。
+    private static void checkOcrResultsLayout(Context context, boolean landscape) {
+        List<ModelResult> rows = new java.util.ArrayList<>();
+        for (int i = 1; i <= 36; i++) rows.add(new ModelResult("识别文字 " + i, 0.85f));
+        var result = OcrTestPanel.Recognized.filter(rows, 77);
+        for (String query : new String[]{"文字 36", null}) {
+            ImagePickerPreview preview = new ImagePickerPreview(context, null, null);
+            ViewGroup box = preview.findViewById(R.id.ocrBox);
+            box.setVisibility(View.VISIBLE);
+            var panel = new OcrTestPanel(preview, box, new OcrTestOptions(77, "", query, false), () -> fail());
+            var b = panel.binding;
+            panel.accept(new OcrTestPanel.Readout(result, query, result.find(query)));
+            if (query != null) {
+                assertEquals(View.GONE, b.ocrRaw.getVisibility());
+                assertEquals(View.VISIBLE, b.ocrDetails.getVisibility());
+                assertEquals(context.getString(R.string.ocr_show_text, 36), b.ocrDetails.getText().toString());
+                assertTrue(b.ocrHit.getText().toString().contains(query));
+                b.ocrDetails.performClick();
+            } else {
+                assertEquals(View.GONE, b.ocrDetails.getVisibility());
+                assertEquals(View.GONE, b.ocrQueryBox.getVisibility());
+            }
+            int maxHeight = landscape ? 640 : 1600;
+            preview.measure(View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
+            preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
+            assertEquals(View.VISIBLE, b.ocrRaw.getVisibility());
+            assertTrue(b.ocrRaw.canScrollVertically(1));
+            assertTrue(box.getHeight() > 0);
+            assertTrue(preview.findViewById(R.id.footer).getBottom() <= maxHeight);
+            if (landscape) assertTrue(box.canScrollVertically(1));
+            if (query != null) {
+                assertTrue(b.ocrDetails.getWidth() <= box.getWidth());
+                assertTrue(b.ocrHit.getLineCount() > 0);
+                assertEquals(0, b.ocrHit.getLayout().getEllipsisCount(0));
+            }
+        }
+    }
+
     // 使用真实布局生成不含私人数据的图例，同时检查横竖屏和深浅主题。
     @Test public void ordinaryAndTestLayouts() throws Exception {
         ui(() -> {
@@ -799,6 +917,7 @@ public class PickerTargetDeviceTest {
                     config.orientation = orientation;
                     config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
                     Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
+                    checkOcrResultsLayout(ctx, orientation == Configuration.ORIENTATION_LANDSCAPE);
                     var color = new PinColor.ColorInfo(Color.rgb(255, 130, 172), 0, 30000);
                     var plain = new ColorPickerPreview(ctx, null, color);
                     var gesture = new PinTouchPath(java.util.List.of(new PinTouchPath.PathPart(0, 50, 320),

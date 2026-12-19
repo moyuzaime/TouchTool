@@ -1,15 +1,15 @@
 package top.bogey.touch_tool.ui.blueprint.picker;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.StyleSpan;
+import android.text.method.ScrollingMovementMethod;
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -42,7 +42,8 @@ final class OcrTestPanel {
     private final Runnable matchDraft = this::matchDraft;
     private final BasePicker<?> picker;
     private String query;
-    private List<ModelResult> rows;
+    private Recognized recognized;
+    private boolean expanded;
     private int revision;
     private int index;
 
@@ -51,6 +52,7 @@ final class OcrTestPanel {
         this.picker = picker;
         Context context = container.getContext();
         binding = FloatPickerOcrPanelBinding.inflate(LayoutInflater.from(context), container, true);
+        initResults(container);
         query = options.query();
         if (query != null) {
             binding.ocrQueryBox.setVisibility(View.VISIBLE);
@@ -60,7 +62,7 @@ final class OcrTestPanel {
                 @Override
                 public void afterTextChanged(Editable s) {
                     query = s.toString();
-                    if (rows != null) scheduleMatch();
+                    if (recognized != null) scheduleMatch();
                 }
             });
             binding.ocrQuery.setOnEditorActionListener((v, action, event) -> {
@@ -106,26 +108,96 @@ final class OcrTestPanel {
         return query;
     }
 
+    // 原文在自己的六行范围内滚动，窄屏时也允许滚动外层面板，标题仍可拖动悬浮窗。
+    @SuppressLint("ClickableViewAccessibility")
+    private void initResults(ViewGroup container) {
+        binding.ocrRaw.setMovementMethod(ScrollingMovementMethod.getInstance());
+        View.OnTouchListener scroll = (v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    && (v.canScrollVertically(-1) || v.canScrollVertically(1))) {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        };
+        binding.ocrRaw.setOnTouchListener(scroll);
+        container.setOnTouchListener(scroll);
+        binding.ocrDetails.setOnClickListener(v -> {
+            endEditing();
+            showDetails(!expanded);
+        });
+    }
+
     // 换图、调整识别参数或退出时，旧结果和排队中的匹配一并失效。
     void clearResults() {
         revision++;
         main.removeCallbacks(matchDraft);
-        rows = null;
+        recognized = null;
+        expanded = false;
+        binding.ocrHitBox.setVisibility(View.GONE);
+        binding.ocrDetails.setVisibility(View.GONE);
+        binding.ocrRaw.setVisibility(View.GONE);
+        binding.ocrRaw.setText(null);
+        binding.ocrHit.setText(null);
     }
 
-    // 识别期间也允许输入。结果返回后按最新草稿判断，只保留文字和置信度等识别数据。
+    // 识别期间也允许输入。原文只绑定一次，后续输入只更新命中摘要。
     void accept(Readout result) {
-        if (result == null || result.text().length() == 0) {
+        if (result == null) {
             binding.status.setText(R.string.picker_match_missing);
             return;
         }
-        if (query != null) rows = result.rows();
+        recognized = result.recognized();
+        int count = recognized.rows().size();
+        if (count == 0) {
+            recognized = null;
+            binding.status.setText(query == null ? R.string.picker_match_missing : R.string.ocr_query_no_text);
+            return;
+        }
+        if (query == null && recognized.shortText()) {
+            binding.status.setText(recognized.text());
+            return;
+        }
+        binding.ocrRaw.setGravity(recognized.shortText() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+        binding.ocrRaw.setText(recognized.text());
+        binding.ocrRaw.scrollTo(0, 0);
+        if (query == null) {
+            binding.status.setText(picker.getContext().getString(R.string.ocr_result_count, count));
+            binding.ocrRaw.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (!recognized.shortText()) {
+            showDetails(false);
+            binding.ocrDetails.setVisibility(View.VISIBLE);
+        }
         if (Objects.equals(query, result.query())) {
-            binding.status.setText(result.text());
+            showMatch(result.hit());
         } else {
             binding.status.setText(R.string.ocr_query_matching);
             scheduleMatch();
         }
+    }
+
+    // 查找结果始终放在输入框下，单条短文本直接展示，无需再展开一遍。
+    private void showMatch(ModelResult hit) {
+        Context context = picker.getContext();
+        binding.ocrHitBox.setVisibility(hit == null ? View.GONE : View.VISIBLE);
+        if (hit == null) {
+            binding.ocrHit.setText(null);
+            binding.status.setText(query.isEmpty() ? R.string.ocr_query_skipped : R.string.ocr_query_miss);
+        } else {
+            binding.status.setText(context.getString(R.string.ocr_query_hit, (int) (hit.getValue() * 100)));
+            binding.ocrHit.setText(context.getString(R.string.ocr_hit_text, hit.getText()));
+        }
+        if (recognized.shortText()) binding.ocrRaw.setVisibility(hit == null ? View.VISIBLE : View.GONE);
+    }
+
+    // 展开状态跟随本次图片或选区，改搜索词时保留原文的滚动位置。
+    private void showDetails(boolean show) {
+        expanded = show;
+        binding.ocrDetails.setText(picker.getContext().getString(show ? R.string.ocr_hide_text : R.string.ocr_show_text,
+                recognized.rows().size()));
+        binding.ocrDetails.setIconResource(show ? R.drawable.icon_keyboard_arrow_up : R.drawable.icon_keyboard_arrow_down);
+        binding.ocrRaw.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     // 合并连续输入，只匹配最近一次识别的文字，不重复截图或调用模型。
@@ -139,26 +211,31 @@ final class OcrTestPanel {
     // 正则匹配放到后台，过期结果不能覆盖下一次编辑。
     private void matchDraft() {
         int id = revision;
-        int level = confidence();
         String text = query;
-        List<ModelResult> results = rows;
+        Recognized results = recognized;
         try {
             ThreadUtil.getExecutorService().execute(() -> {
                 try {
-                    CharSequence message = describe(MainApplication.getInstance(), results, level, text);
+                    ModelResult hit = results.find(text);
                     main.post(() -> {
-                        if (id == revision) binding.status.setText(message);
+                        if (id == revision) showMatch(hit);
                     });
                 } catch (RuntimeException error) {
                     AppLog.e(error);
                     main.post(() -> {
-                        if (id == revision) binding.status.setText(R.string.vision_preview_error);
+                        if (id == revision) matchFailed(R.string.vision_preview_error);
                     });
                 }
             });
         } catch (RejectedExecutionException busy) {
-            binding.status.setText(R.string.vision_busy);
+            matchFailed(R.string.vision_busy);
         }
+    }
+
+    // 重匹配失败时仍能查看原文，但不能继续显示上一个条件的命中。
+    private void matchFailed(int message) {
+        binding.ocrHitBox.setVisibility(View.GONE);
+        binding.status.setText(message);
     }
 
     boolean hasModel() {
@@ -182,7 +259,35 @@ final class OcrTestPanel {
         return models.isEmpty() ? null : new Request(models.get(index), confidence(), query);
     }
 
-    record Readout(List<ModelResult> rows, String query, CharSequence text) {}
+    // 过滤只在试读完成后执行一次，保留模型原始顺序，重新匹配时不再拼接整屏文字。
+    record Recognized(List<ModelResult> rows, String text) {
+        static Recognized filter(List<ModelResult> results, int confidence) {
+            List<ModelResult> rows = new ArrayList<>();
+            StringBuilder text = new StringBuilder();
+            for (ModelResult result : results) {
+                if (result.getValue() * 100 < confidence) continue;
+                rows.add(result);
+                text.append(result.getText()).append('\n');
+            }
+            return new Recognized(rows, text.toString().trim());
+        }
+
+        // 与运行时一致，逐条查找且仅取首个命中。
+        ModelResult find(String query) {
+            if (query == null || query.isEmpty()) return null;
+            for (ModelResult row : rows) {
+                if (AppUtil.isStringContains(row.getText(), query)) return row;
+            }
+            return null;
+        }
+
+        // 多条或可能换行的长文本始终可以查看完整原文。
+        boolean shortText() {
+            return rows.size() == 1 && text.length() <= 16 && !text.contains("\n");
+        }
+    }
+
+    record Readout(Recognized recognized, String query, ModelResult hit) {}
 
     record Request(LiteRTModel model, int confidence, String query) {
         // 图片与选区共用同一份识别结果，查找时无需再运行一次模型。
@@ -192,31 +297,8 @@ final class OcrTestPanel {
             synchronized (model) {
                 results = model.execute(MainApplication.getInstance(), image, confidence / 100f);
             }
-            return new Readout(results, query, describe(MainApplication.getInstance(), results, confidence, query));
+            Recognized recognized = Recognized.filter(results, confidence);
+            return new Readout(recognized, query, recognized.find(query));
         }
-    }
-
-    // 和两张查找卡一样，逐条过滤置信度，按模型返回顺序只取首个命中。
-    static CharSequence describe(Context context, List<ModelResult> results, int confidence, String query) {
-        StringBuilder text = new StringBuilder();
-        boolean search = query != null && !query.isEmpty();
-        ModelResult hit = null;
-        for (ModelResult result : results) {
-            if (result.getValue() * 100 < confidence) continue;
-            if (search && hit == null && AppUtil.isStringContains(result.getText(), query)) {
-                hit = result;
-                text.append("✓ ");
-            }
-            text.append(result.getText()).append('\n');
-        }
-        String raw = text.toString().trim();
-        if (query == null) return raw;
-        String title;
-        if (!search) title = context.getString(R.string.ocr_query_skipped);
-        else if (hit == null) title = context.getString(R.string.ocr_query_miss);
-        else title = context.getString(R.string.ocr_query_hit, (int) (hit.getValue() * 100));
-        SpannableStringBuilder message = new SpannableStringBuilder(title);
-        message.setSpan(new StyleSpan(Typeface.BOLD), 0, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return message.append('\n').append(raw.isEmpty() ? context.getString(R.string.ocr_query_no_text) : raw);
     }
 }
