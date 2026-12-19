@@ -3,6 +3,8 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.text.Editable;
 import android.view.LayoutInflater;
@@ -23,6 +25,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private final Rect area;
     private boolean test;
     public record Selection(Rect area, int confidence, PinSingleSelect model, String query) {}
+    private record Trial(OcrTestPanel.Readout result, Bitmap thumbnail) {}
     private OcrTestPanel ocr;
 
     public AreaPickerPreview(@NonNull Context context, ResultCallback<Rect> callback, Rect rect) {
@@ -85,12 +88,14 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     // 切换页面、调整区域或识别参数后需要重新取屏。
     private void resetOcr() {
         ocr.clearResults();
+        binding.ocrPreview.setImageDrawable(null);
+        binding.ocrPreview.setVisibility(GONE);
         ocr.binding.status.setText(R.string.picker_match_ready);
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        if (ocr != null) ocr.clearResults();
+        if (ocr != null) resetOcr();
         super.onDetachedFromWindow();
     }
 
@@ -104,7 +109,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
 
     // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
-        ocr = new OcrTestPanel(this, binding.testBox, options, this::resetOcr);
+        ocr = new OcrTestPanel(this, binding.testBox, binding.ocrPreview, options, this::resetOcr);
         PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
@@ -132,16 +137,34 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private void recognize(PickerScreenTest screen, OcrTestPanel.Request request) {
         if (request == null) return;
         ocr.endEditing();
-        ocr.clearResults();
+        resetOcr();
+        float density = getResources().getDisplayMetrics().density;
         screen.read(bitmap -> {
             Bitmap clip = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
             if (clip == null) return null;
             try {
-                return request.recognize(clip);
+                var result = request.recognize(clip);
+                return new Trial(result, request.query() == null ? null : thumbnail(clip, density));
             } finally {
                 if (clip != bitmap) clip.recycle();
             }
-        }, ocr::accept);
+        }, trial -> {
+            if (trial != null && trial.thumbnail() != null) {
+                binding.ocrPreview.setImageBitmap(trial.thumbnail());
+                binding.ocrPreview.setVisibility(VISIBLE);
+            }
+            ocr.accept(trial == null ? null : trial.result());
+        });
+    }
+
+    // 只保留本次选区的独立缩略图，截图帧和裁剪图释放后仍能随输入重画红框。
+    private static Bitmap thumbnail(Bitmap clip, float density) {
+        float scale = Math.min(1f, Math.min(240 * density / clip.getWidth(), 96 * density / clip.getHeight()));
+        int width = Math.max(1, Math.round(clip.getWidth() * scale));
+        int height = Math.max(1, Math.round(clip.getHeight() * scale));
+        Bitmap preview = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        new Canvas(preview).drawBitmap(clip, null, new Rect(0, 0, width, height), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return preview;
     }
 
     private int toInt(Editable s) {

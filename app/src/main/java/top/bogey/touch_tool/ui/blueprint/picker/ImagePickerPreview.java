@@ -107,7 +107,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // OCR 与找图入口互斥，普通选图不初始化模型列表。
     private void initOcr(OcrTestOptions options, boolean linked, ResultCallback<OcrSelection> save) {
         editable = options.query() != null;
-        ocr = new OcrTestPanel(this, binding.ocrBox, options, this::resetOcr);
+        ocr = new OcrTestPanel(this, binding.ocrBox, binding.current, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
         binding.switchButton.setVisibility(VISIBLE);

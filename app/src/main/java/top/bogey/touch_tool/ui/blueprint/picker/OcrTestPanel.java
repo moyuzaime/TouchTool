@@ -13,6 +13,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.widget.ImageView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,8 @@ final class OcrTestPanel {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable matchDraft = this::matchDraft;
     private final BasePicker<?> picker;
+    private final ImageView preview;
+    private OcrHitFrame frame;
     private String query;
     private Recognized recognized;
     private boolean expanded;
@@ -48,8 +51,9 @@ final class OcrTestPanel {
     private int index;
 
     // 按模型名回显，只修改本地草稿。没有模型时仍可保存选取内容和置信度。
-    OcrTestPanel(BasePicker<?> picker, ViewGroup container, OcrTestOptions options, Runnable changed) {
+    OcrTestPanel(BasePicker<?> picker, ViewGroup container, ImageView preview, OcrTestOptions options, Runnable changed) {
         this.picker = picker;
+        this.preview = preview;
         Context context = container.getContext();
         binding = FloatPickerOcrPanelBinding.inflate(LayoutInflater.from(context), container, true);
         query = options.query();
@@ -140,6 +144,8 @@ final class OcrTestPanel {
         revision++;
         main.removeCallbacks(matchDraft);
         recognized = null;
+        if (frame != null) frame.show(null);
+        frame = null;
         expanded = false;
         binding.ocrHitBox.setVisibility(View.GONE);
         binding.ocrDetails.setVisibility(View.GONE);
@@ -174,6 +180,7 @@ final class OcrTestPanel {
             binding.ocrRaw.setVisibility(View.VISIBLE);
             return;
         }
+        frame = new OcrHitFrame(preview, result.width(), result.height());
         if (!recognized.shortText()) {
             showDetails(false);
             binding.ocrDetails.setVisibility(View.VISIBLE);
@@ -189,6 +196,7 @@ final class OcrTestPanel {
     // 查找结果始终放在输入框下，单条短文本直接展示，无需再展开一遍。
     private void showMatch(ModelResult hit) {
         Context context = picker.getContext();
+        frame.show(hit);
         binding.ocrHitBox.setVisibility(hit == null ? View.GONE : View.VISIBLE);
         if (hit == null) {
             binding.ocrHit.setText(null);
@@ -213,6 +221,7 @@ final class OcrTestPanel {
     // 合并连续输入，只匹配最近一次识别的文字，不重复截图或调用模型。
     private void scheduleMatch() {
         revision++;
+        frame.show(null);
         main.removeCallbacks(matchDraft);
         // 保持结果区高度，避免连续输入时悬浮窗反复收缩。
         main.postDelayed(matchDraft, 100);
@@ -297,7 +306,7 @@ final class OcrTestPanel {
         }
     }
 
-    record Readout(Recognized recognized, String query, ModelResult hit) {}
+    record Readout(Recognized recognized, String query, ModelResult hit, int width, int height) {}
 
     record Request(LiteRTModel model, int confidence, String query) {
         // 图片与选区共用同一份识别结果，查找时无需再运行一次模型。
@@ -308,7 +317,7 @@ final class OcrTestPanel {
                 results = model.execute(MainApplication.getInstance(), image, confidence / 100f);
             }
             Recognized recognized = Recognized.filter(results, confidence);
-            return new Readout(recognized, query, recognized.find(query));
+            return new Readout(recognized, query, recognized.find(query), image.getWidth(), image.getHeight());
         }
     }
 }
