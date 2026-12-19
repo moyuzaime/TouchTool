@@ -234,6 +234,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // 相机临时态：手势/动画期间只改 offset、不搬子 View（dispatchDraw 整体 translate），一次临时态一对
     // begin/commit；期间卡片坐标就是提交时的基准，谁也不能再 updateCardsPos，否则平移量会被叠两次
     private boolean cameraTransient = false;
+    // 隔离包按画布对照 R7i 逐帧计算与 R7j 平移复用，互不影响其它窗口。
+    boolean reusePanCoverage = true;
     private boolean panCoverageReady;
 
     // 同一次临时平移中所有子层共用一个变换，只有内容、尺寸、倍率或层级变化需要重算遮挡。
@@ -3781,7 +3783,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         if (!capturing && !layers.isEmpty() && (!cameraTransient || !panCoverageReady)) {
             BlueprintRenderer.prepareCoverage(this);
-            panCoverageReady = cameraTransient;
+            panCoverageReady = reusePanCoverage && cameraTransient;
         }
         super.dispatchDraw(canvas);
         canvas.restore();
