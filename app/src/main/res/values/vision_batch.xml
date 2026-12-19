@@ -3,6 +3,10 @@
     <string name="find_image_batch_action">批量识别图片</string>
     <string name="find_image_batch_action_desc">在同一帧按顺序查找多张目标图片，每张取最佳匹配</string>
     <string name="vision_targets">目标列表</string>
+    <string name="vision_batch_preview_hint">批量识别图片（%1$d, %2$d）\n只替换当前图片，识别参数由该卡全部目标共用。运行时连线值优先。</string>
+    <string name="vision_batch_preview_save">保存当前图片和批量识别参数</string>
+    <string name="vision_batch_preview_changed">列表或识别卡已变化，未保存。请重新打开选图。</string>
+    <string name="vision_batch_preview_card">%1$s（%2$d, %3$d）</string>
     <string name="vision_indices">目标下标</string>
     <string name="vision_scores">相似度列表</string>
     <string name="vision_regions">区域列表</string>

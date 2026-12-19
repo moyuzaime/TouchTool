@@ -31,17 +31,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
+import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
+import top.bogey.touch_tool.bean.action.list.MakeListAction;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinApplications;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinNodeFilterList;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskInfoSummary;
+import top.bogey.touch_tool.ui.blueprint.card.CreateListActionCard;
 import top.bogey.touch_tool.ui.blueprint.code.TaskCodeActionPicker;
 import top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.selecter.multi_select.NodeFilterListDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_app.SelectAppDialog;
 import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.ui.display.ScreenActivity;
+import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 在实际弹窗中校验选择回调，所有针脚均为临时对象。
 @RunWith(AndroidJUnit4.class)
@@ -150,6 +157,54 @@ public class ChoiceUiDeviceTest {
                 assertEquals(1, view.get().getConditionList().size());
             });
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        }
+    }
+
+    // 同一图片列表接入两张识别卡时，只向实际选中的卡片写入参数。
+    @Test public void chooseBatchForImageList() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("visionOverlay")));
+        try (var scenario = ActivityScenario.launch(ScreenActivity.class)) {
+            var task = new Task() { @Override public void save() {} };
+            var list = new MakeListAction();
+            task.addAction(list);
+            var first = new FindImageBatchAction();
+            var second = new FindImageBatchAction();
+            first.setPos(36, 18);
+            second.setPos(36, 52);
+            for (var batch : new FindImageBatchAction[]{first, second}) {
+                task.addAction(batch);
+                var target = batch.getPins().stream().filter(batch.imageOptions()::isTemplate).findFirst().orElseThrow();
+                list.getListPin().mutualAddLink(task, target);
+            }
+            AtomicReference<View> button = new AtomicReference<>();
+            scenario.onActivity(activity -> {
+                list.setExpandType(Action.ExpandType.FULL);
+                var card = new CreateListActionCard(activity, task, list);
+                card.setNeedDraw(true);
+                card.ensureWidgets();
+                new MaterialAlertDialogBuilder(activity).setView(card).show();
+                button.set(card.getPinView(list.getDynamicPins().get(0).getId()).findViewById(R.id.pickButton));
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> button.get().performClick());
+            find("批量识别图片（36, 18）");
+            screenshot("vision-batch-choice");
+            click("批量识别图片（36, 52）");
+            scenario.onActivity(activity -> {
+                var picker = (ImagePickerPreview) FloatWindow.getView(ImagePickerPreview.class.getName());
+                assertNotNull(picker);
+                try {
+                    picker.findViewById(R.id.switchButton).performClick();
+                    picker.findViewById(R.id.threshold).performClick();
+                    ((EditText) picker.findViewById(R.id.thresholdInput)).setText("96");
+                    picker.findViewById(R.id.applyButton).performClick();
+                    picker.findViewById(R.id.saveButton).performClick();
+                    assertEquals(80, first.imageOptions().resolve(null, ImageMatchPins.Mode.SMART).similarity());
+                    assertEquals(96, second.imageOptions().resolve(null, ImageMatchPins.Mode.SMART).similarity());
+                } finally {
+                    picker.dismiss();
+                }
+            });
         }
     }
 

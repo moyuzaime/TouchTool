@@ -60,6 +60,12 @@ public class FindImageBatchAction extends FindExecuteAction implements ImageMatc
         return options;
     }
 
+    // 只认目标列表的双向直连，排除断线后残留的单侧记录。
+    public boolean usesTargetsFrom(Pin output) {
+        return getId().equals(output.getLinks().get(templatePin.getId()))
+                && output.getOwnerId().equals(templatePin.getLinks().get(output.getId()));
+    }
+
     @Override
     public boolean find(TaskRunnable runnable) {
         PinList positions = indices.getValue(), areas = areasPin.getValue(), scores = similaritiesPin.getValue();

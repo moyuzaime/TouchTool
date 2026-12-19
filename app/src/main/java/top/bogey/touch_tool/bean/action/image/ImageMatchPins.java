@@ -256,16 +256,21 @@ public final class ImageMatchPins {
         }
     }
 
-    // 只收集当前方式生效的本地值。连线在运行时仍优先，隐藏项保留卡片原值。
+    // 单模板直接写目标针脚，批量识别只替换上游列表里正在编辑的那张图。
     public Map<Pin, PinBase> previewValues(Preview applied, Bitmap image, Rect area) {
+        return previewValues(applied, image, area, template);
+    }
+
+    // 只收集当前方式生效的本地值。连线在运行时仍优先，隐藏项保留卡片原值。
+    public Map<Pin, PinBase> previewValues(Preview applied, Bitmap image, Rect area, Pin imagePin) {
         ImageMatchPins draft = applied.pins;
-        if (draft.action != action || !(template.getValue() instanceof PinImage current))
+        if (draft.action != action || !(imagePin.getValue() instanceof PinImage current))
             throw new IllegalArgumentException("预览与目标图片不匹配");
         Map<Pin, PinBase> values = new LinkedHashMap<>();
         if (current.getImage() != image) {
             PinImage replacement = (PinImage) current.copy();
             replacement.setImage(image);
-            values.put(template, replacement);
+            values.put(imagePin, replacement);
         }
         values.put(mode, draft.mode.getValue());
         values.put(similarity, draft.similarity.getValue());

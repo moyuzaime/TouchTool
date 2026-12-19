@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.view.LayoutInflater;
+import android.widget.Toast;
 
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -16,11 +17,20 @@ import com.google.android.material.imageview.ShapeableImageView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
+import top.bogey.touch_tool.bean.action.list.MakeListAction;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.PinWidgetImageBinding;
 import top.bogey.touch_tool.ui.MainActivity;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
@@ -29,6 +39,7 @@ import top.bogey.touch_tool.ui.blueprint.undo.PinValuesCommand;
 import top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_icon.SelectIconDialog;
+import top.bogey.touch_tool.ui.custom.ChoiceMenu;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
 @SuppressLint("ViewConstructor")
@@ -98,24 +109,71 @@ public class PinWidgetImage extends PinWidget<PinImage> {
         var action = card.getAction();
         var task = card.getTask();
         var pin = pinView.getPin();
+        CardLayoutView layout = card.getParent() instanceof CardLayoutView parent ? parent : null;
         if (action instanceof ImageMatchPins.Owner owner && owner.imageOptions().isTemplate(pin)) {
-            CardLayoutView layout = card.getParent() instanceof CardLayoutView parent ? parent : null;
             PinView.commitActiveValueEdit();
             ImagePickerPreview.forTemplate(getContext(), pinBase.getImage(), owner.imageOptions(), values -> {
                 if (task.getAction(action.getId()) != action || action.isLocked()) return;
-                if (layout != null) {
-                    if (layout.getTask() == task) layout.applyPinValues(action, values);
-                } else {
-                    new PinValuesCommand(task, action, values).redo();
-                }
+                applyValues(task, layout, values);
             }).show();
             return;
         }
+        if (action instanceof MakeListAction list && list.getPinById(pin.getId()) == pin
+                && openBatchPicker(task, layout, list, pin)) return;
         new ImagePickerPreview(getContext(), image -> {
             pinBase.setImage(image);
             pin.notifyValueUpdated(task);
             binding.image.setImageBitmap(image);
         }, pinBase.getImage()).show();
+    }
+
+    // 每次打开都重查连线。同一列表可供多张卡使用，按画布位置列出可编辑的目标卡。
+    private boolean openBatchPicker(Task task, CardLayoutView layout, MakeListAction list, Pin item) {
+        Pin output = list.getListPin();
+        List<FindImageBatchAction> batches = new ArrayList<>();
+        for (String id : output.getLinks().values()) {
+            if (task.getAction(id) instanceof FindImageBatchAction batch
+                    && !batch.isLocked() && batch.usesTargetsFrom(output)) batches.add(batch);
+        }
+        if (batches.isEmpty()) return false;
+        PinView.commitActiveValueEdit();
+        if (batches.size() == 1) {
+            showBatchPreview(task, layout, list, item, batches.get(0));
+        } else {
+            batches.sort(Comparator.comparingInt((FindImageBatchAction batch) -> batch.getPos().y)
+                    .thenComparingInt(batch -> batch.getPos().x).thenComparing(FindImageBatchAction::getId));
+            List<String> names = new ArrayList<>();
+            for (var batch : batches) {
+                names.add(getContext().getString(R.string.vision_batch_preview_card,
+                        batch.getValidDescription(), batch.getPos().x, batch.getPos().y));
+            }
+            ChoiceMenu.show(binding.pickButton, names, -1,
+                    index -> showBatchPreview(task, layout, list, item, batches.get(index)));
+        }
+        return true;
+    }
+
+    // 以针脚对象定位图片，重排不影响保存。断线、删卡或锁定后不再写入任何一端。
+    private void showBatchPreview(Task task, CardLayoutView layout, MakeListAction list, Pin item, FindImageBatchAction batch) {
+        Context context = getContext();
+        PinImage original = pinBase;
+        if (item.getValue() != original) return;
+        ImagePickerPreview.forListItem(context, item, batch, values -> {
+            if (task.getAction(list.getId()) != list || task.getAction(batch.getId()) != batch
+                    || list.getPinById(item.getId()) != item || item.getValue() != original
+                    || list.isLocked() || batch.isLocked() || !batch.usesTargetsFrom(list.getListPin())
+                    || (layout != null && layout.getTask() != task)) {
+                Toast.makeText(context, R.string.vision_batch_preview_changed, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            applyValues(task, layout, values);
+        }).show();
+    }
+
+    // 图片和参数共用一次保存与撤销，未挂到画布的卡片直接通知针脚。
+    private static void applyValues(Task task, CardLayoutView layout, Map<Pin, PinBase> values) {
+        if (layout == null) new PinValuesCommand(task, values).redo();
+        else if (layout.getTask() == task) layout.applyPinValues(values);
     }
 
     @Override

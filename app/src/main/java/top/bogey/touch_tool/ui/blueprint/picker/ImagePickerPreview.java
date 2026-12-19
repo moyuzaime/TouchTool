@@ -19,10 +19,12 @@ import java.util.concurrent.RejectedExecutionException;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.databinding.FloatPickerImagePreviewBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
@@ -49,11 +51,21 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private boolean scopeRegion;
     private Rect testArea;
 
-    // 只有识图卡片的单张模板入口会回传整组参数，普通选图保留原回调。
+    // 单模板直接从识图卡片读写图片和参数。
     public static ImagePickerPreview forTemplate(Context context, Bitmap image, ImageMatchPins options,
                                                   ResultCallback<Map<Pin, PinBase>> save) {
         ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
-        picker.initTest(options, save);
+        picker.initTest(options, null, save);
+        return picker;
+    }
+
+    // 单张试识别沿用下游卡片的参数，图片仍属于上游列表的原针脚。
+    public static ImagePickerPreview forListItem(Context context, Pin item, FindImageBatchAction batch,
+                                                  ResultCallback<Map<Pin, PinBase>> save) {
+        ImagePickerPreview picker = new ImagePickerPreview(context, null, item.getValue(PinImage.class).getImage());
+        picker.initTest(batch.imageOptions(), item, save);
+        picker.binding.linkedHint.setText(context.getString(R.string.vision_batch_preview_hint,
+                batch.getPos().x, batch.getPos().y));
         return picker;
     }
 
@@ -79,14 +91,17 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     }
 
     // 只有能写回识别参数的目标图片针脚才开放找图测试。
-    private void initTest(ImageMatchPins options, ResultCallback<Map<Pin, PinBase>> save) {
+    private void initTest(ImageMatchPins options, Pin item, ResultCallback<Map<Pin, PinBase>> save) {
         editable = true;
         binding.switchButton.setVisibility(VISIBLE);
-        String label = getContext().getString(R.string.vision_preview_save_card);
+        String label = getContext().getString(item == null ? R.string.vision_preview_save_card : R.string.vision_batch_preview_save);
         binding.saveButton.setContentDescription(label);
         androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
         binding.saveButton.setOnClickListener(v -> {
-            save.onResult(options.previewValues(preview, template, scopeRegion ? testArea : null));
+            Rect area = scopeRegion ? testArea : null;
+            if (item == null) save.onResult(options.previewValues(preview, template, area));
+            else if (item.getValue() instanceof PinImage) save.onResult(options.previewValues(preview, template, area, item));
+            else Toast.makeText(getContext(), R.string.vision_batch_preview_changed, Toast.LENGTH_SHORT).show();
             dismiss();
         });
         preview = new ImageMatchPins.Preview(options);
@@ -96,7 +111,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         testArea = initial.area();
         scopeRegion = testArea != null;
         binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, initial.similarity()));
-        binding.linkedHint.setVisibility(options.hasLinkedInputs() ? VISIBLE : GONE);
+        binding.linkedHint.setVisibility(item != null || options.hasLinkedInputs() ? VISIBLE : GONE);
 
         binding.switchButton.setOnClickListener(v -> {
             requestId++;

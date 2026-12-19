@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.TextView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -20,17 +21,21 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.ui.blueprint.card.CreateListActionCard;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.action.image.FindImagesAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.action.image.IsImageExistAction;
 import top.bogey.touch_tool.bean.action.image.ResizeImageAction;
 import top.bogey.touch_tool.bean.action.image.TouchImageAction;
+import top.bogey.touch_tool.bean.action.list.MakeListAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
@@ -97,7 +102,7 @@ public class ImagePreviewSaveDeviceTest {
                 ImageMatchPins source = options(action);
                 Rect area = new Rect(16, 40, 160, 300);
                 ImagePickerPreview picker = ImagePickerPreview.forTemplate(context, image, source,
-                        values -> layout.applyPinValues(action, values));
+                        layout::applyPinValues);
                 assertEquals(View.VISIBLE, picker.findViewById(R.id.switchButton).getVisibility());
                 picker.findViewById(R.id.switchButton).performClick();
                 picker.selectMode(ImageMatchPins.Mode.CUSTOM, "高级组合");
@@ -136,7 +141,7 @@ public class ImagePreviewSaveDeviceTest {
                 assertEquals(area, source.resolve(null, source.selected()).area());
                 assertEquals(93, source.resolve(null, source.selected()).similarity());
                 ImagePickerPreview full = ImagePickerPreview.forTemplate(context, image, source,
-                        values -> layout.applyPinValues(action, values));
+                        layout::applyPinValues);
                 full.findViewById(R.id.switchButton).performClick();
                 full.findViewById(R.id.scopeFullButton).performClick();
                 full.findViewById(R.id.saveButton).performClick();
@@ -168,7 +173,7 @@ public class ImagePreviewSaveDeviceTest {
             }
             Pin region = pin(action, R.string.vision_area);
             region.getLinks().put("source", "output");
-            var command = new PinValuesCommand(task, action, source.previewValues(draft, null, new Rect(2,3,40,50)));
+            var command = new PinValuesCommand(task, source.previewValues(draft, null, new Rect(2,3,40,50)));
             command.redo();
             assertEquals("output", region.getLinks().get("source"));
             assertEquals(new Rect(2,3,40,50), region.getValue(PinArea.class).getRegionOrNull());
@@ -188,6 +193,135 @@ public class ImagePreviewSaveDeviceTest {
             assertEquals("output", region.getLinks().get("source"));
             assertNull(region.getValue(PinArea.class).getRegionOrNull());
         }
+    }
+
+    // 通过真实连线确定列表类型，按添加针脚模板增加第二张图片。
+    private static MakeListAction imageList(Task task, FindImageBatchAction batch) {
+        MakeListAction list = new MakeListAction();
+        task.addAction(list);
+        task.addAction(batch);
+        list.getListPin().mutualAddLink(task, template(batch));
+        Pin add = pin(list, R.string.pin_add_pin);
+        Pin second = add.getValue(PinAdd.class).getPin().newCopy();
+        second.setDynamic(true);
+        list.addPin(add, second);
+        list.setExpandType(Action.ExpandType.FULL);
+        return list;
+    }
+
+    // 同一列表的两张图片各自保存，批量参数和当前图片只占一条历史。
+    @Test public void batchImageAndSettingsUndoTogether() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context ctx = context(Configuration.UI_MODE_NIGHT_NO, Configuration.ORIENTATION_PORTRAIT);
+            Probe task = new Probe();
+            var batch = new FindImageBatchAction();
+            var list = imageList(task, batch);
+            var secondBatch = new FindImageBatchAction();
+            task.addAction(secondBatch);
+            list.getListPin().mutualAddLink(task, template(secondBatch));
+            Pin first = list.getDynamicPins().get(0), second = list.getDynamicPins().get(1);
+            Bitmap firstImage = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+            first.getValue(PinImage.class).setImage(firstImage);
+            Bitmap next = Bitmap.createBitmap(18, 16, Bitmap.Config.ARGB_8888);
+            next.eraseColor(Color.BLUE);
+            var layout = new CardLayoutView(ctx, null);
+            var history = new BlueprintUndoManager();
+            layout.setTask(task);
+            layout.setUndoManager(history);
+            var source = batch.imageOptions();
+            var draft = new ImageMatchPins.Preview(source);
+            draft.select(ImageMatchPins.Mode.MULTI);
+            draft.setThreshold(94);
+            field(draft, R.string.vision_scales).getValue(PinMultiSelect.class).add(new PinInteger(120));
+            Rect area = new Rect(11, 22, 300, 400);
+            layout.applyPinValues(source.previewValues(draft, next, area, second));
+            assertSame(firstImage, first.getValue(PinImage.class).getImage());
+            assertSame(next, second.getValue(PinImage.class).getImage());
+            assertEquals(80, options(secondBatch).resolve(null, options(secondBatch).selected()).similarity());
+            Task reopened = GsonUtil.gson.fromJson(task.saved, Task.class);
+            var restoredList = (MakeListAction) reopened.getAction(list.getId());
+            var restoredBatch = (FindImageBatchAction) reopened.getAction(batch.getId());
+            assertTrue(restoredBatch.usesTargetsFrom(restoredList.getListPin()));
+            assertEquals(8, restoredList.getDynamicPins().get(0).getValue(PinImage.class).getImage().getWidth());
+            assertEquals(18, restoredList.getDynamicPins().get(1).getValue(PinImage.class).getImage().getWidth());
+            var loaded = restoredBatch.imageOptions();
+            assertEquals(ImageMatchPins.Mode.MULTI, loaded.selected());
+            var params = loaded.resolve(null, loaded.selected());
+            assertEquals(94, params.similarity());
+            assertEquals(area, params.area());
+            assertArrayEquals(new double[]{1.2}, params.scales(), 0.001);
+            assertTrue(layout.undo());
+            assertFalse(history.canUndo());
+            assertNull(second.getValue(PinImage.class).getImage());
+            assertEquals(ImageMatchPins.Mode.SMART, source.selected());
+            assertNull(source.resolve(null, source.selected()).area());
+            assertTrue(layout.redo());
+            assertSame(next, second.getValue(PinImage.class).getImage());
+            assertEquals(94, source.resolve(null, source.selected()).similarity());
+            assertTrue(batch.usesTargetsFrom(list.getListPin()));
+            assertTrue(secondBatch.usesTargetsFrom(list.getListPin()));
+        });
+    }
+
+    // 从同一个列表控件反复打开，检查断线、锁定和重连能立即改变入口。
+    @Test public void batchPickerChecksLiveLinks() throws Exception {
+        awaitService();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context ctx = ThemeUtil.wrap(MainApplication.getInstance().getService());
+            Probe task = new Probe();
+            var batch = new FindImageBatchAction();
+            var list = imageList(task, batch);
+            var layout = new CardLayoutView(ctx, null);
+            layout.setTask(task);
+            layout.setUndoManager(new BlueprintUndoManager());
+            var card = new CreateListActionCard(ctx, task, list);
+            layout.addView(card);
+            card.setNeedDraw(true);
+            card.ensureWidgets();
+            Pin output = list.getListPin();
+            try {
+                ImagePickerPreview picker = openItem(card, list.getDynamicPins().get(1), true);
+                picker.findViewById(R.id.switchButton).performClick();
+                picker.selectMode(ImageMatchPins.Mode.EDGE, "边缘识别");
+                picker.findViewById(R.id.parametersButton).performClick();
+                ((EditText) picker.findViewById(R.id.thresholdInput)).setText("91");
+                picker.findViewById(R.id.applyButton).performClick();
+                picker.findViewById(R.id.saveButton).performClick();
+                assertEquals(ImageMatchPins.Mode.EDGE, batch.imageOptions().selected());
+                Pin first = list.getDynamicPins().get(0);
+                picker = openItem(card, first, true);
+                assertEquals("阈值 91%", ((TextView) picker.findViewById(R.id.threshold)).getText().toString());
+                picker.findViewById(R.id.switchButton).performClick();
+                picker.selectMode(ImageMatchPins.Mode.FAST, "快速识别");
+                output.mutualRemoveLink(task, template(batch));
+                picker.findViewById(R.id.saveButton).performClick();
+                assertEquals(ImageMatchPins.Mode.EDGE, batch.imageOptions().selected());
+                openItem(card, first, false).dismiss();
+                output.mutualAddLink(task, template(batch));
+                batch.setLocked(true);
+                openItem(card, first, false).dismiss();
+                batch.setLocked(false);
+                picker = openItem(card, first, true);
+                picker.selectMode(ImageMatchPins.Mode.FAST, "快速识别");
+                picker.findViewById(R.id.backButton).performClick();
+                assertEquals(ImageMatchPins.Mode.EDGE, batch.imageOptions().selected());
+                assertTrue(layout.undo());
+                assertEquals(ImageMatchPins.Mode.SMART, batch.imageOptions().selected());
+            } finally {
+                FloatWindow.dismiss(ImagePickerPreview.class.getName());
+            }
+        });
+    }
+
+    // 从图片行打开实际悬浮窗，确认测试按钮及回调一致。
+    private static ImagePickerPreview openItem(CreateListActionCard card, Pin item, boolean test) {
+        assertTrue(card.getPinView(item.getId()).findViewById(R.id.pickButton).performClick());
+        var window = (ImagePickerPreview) FloatWindow.getView(ImagePickerPreview.class.getName());
+        assertNotNull(window);
+        View entry = window.findViewById(R.id.switchButton);
+        assertEquals(test ? View.VISIBLE : View.GONE, entry.getVisibility());
+        assertEquals(test, entry.hasOnClickListeners());
+        return window;
     }
 
     // 只在显式启用悬浮窗测试时等待真机无障碍服务。
@@ -295,6 +429,21 @@ public class ImagePreviewSaveDeviceTest {
                     assertTrue(save.getWidth() > 0 && save.getHeight() > 0);
                     picker.findViewById(R.id.backButton).performClick();
                     assertEquals(ImageMatchPins.Mode.SMART, options(action).selected());
+
+                    var batch = new FindImageBatchAction();
+                    var item = imageList(new Probe(), batch).getDynamicPins().get(0);
+                    var shared = ImagePickerPreview.forListItem(ctx, item, batch, values -> fail());
+                    shared.findViewById(R.id.switchButton).performClick();
+                    shared.measure(View.MeasureSpec.makeMeasureSpec(840, View.MeasureSpec.AT_MOST),
+                            View.MeasureSpec.makeMeasureSpec(orientation == Configuration.ORIENTATION_LANDSCAPE ? 640 : 1600, View.MeasureSpec.AT_MOST));
+                    shared.layout(0, 0, shared.getMeasuredWidth(), shared.getMeasuredHeight());
+                    assertTrue(shared.findViewById(R.id.testBox).getHeight() > 0);
+                    assertTrue(shared.findViewById(R.id.linkedHint).getHeight() > 0);
+                    View batchSave = shared.findViewById(R.id.saveButton);
+                    assertEquals(ctx.getString(R.string.vision_batch_preview_save), batchSave.getContentDescription());
+                    assertTrue(batchSave.getHeight() > 0 && batchSave.getWidth() > 0);
+                    shared.findViewById(R.id.backButton).performClick();
+
                     AtomicReference<Bitmap> result = new AtomicReference<>();
                     var plain = new ImagePickerPreview(ctx, result::set, image);
                     View entry = plain.findViewById(R.id.switchButton);

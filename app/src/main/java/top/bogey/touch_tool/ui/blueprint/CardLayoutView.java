@@ -4028,10 +4028,10 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     // ===== 撤销记录点 =====
 
     // 多针脚编辑作为一次操作提交，覆盖已物化及自绘卡片。
-    public void applyPinValues(Action action, Map<Pin, PinBase> values) {
-        if (!editable || task == null || task.getAction(action.getId()) != action || action.isLocked()) return;
+    public void applyPinValues(Map<Pin, PinBase> values) {
+        if (!editable || task == null) return;
         PinView.commitActiveValueEdit();
-        PinValuesCommand command = new PinValuesCommand(task, action, values);
+        PinValuesCommand command = new PinValuesCommand(task, values);
         if (command.isEmpty()) return;
         command.redo();
         if (undoManager != null) undoManager.record(command);

@@ -456,7 +456,7 @@
 | [<img src="ui/images/vision-picker-plain.png" alt="普通选图的底部操作栏" width="220">](ui/images/vision-picker-plain.png) | [<img src="ui/images/vision-picker-target.png" alt="目标图片右上角的找图测试入口" width="220">](ui/images/vision-picker-target.png) |
 
 1. 「缩放图片」「裁剪图片」的输入图片和识图卡的「图片（默认全屏）」都使用普通选图。底部从左到右可返回、保存图片或重新取图，右上角不显示「找图测试」。
-2. 只有「识别图片」「识别所有匹配图片」「图片是否存在」「点击图片」的目标图片针脚显示右上角的双箭头。点击进入「找图测试」，再次点击可回到选图页。
+2. 「识别图片」「识别所有匹配图片」「图片是否存在」「点击图片」的目标图片，以及下方介绍的批量识别目标列表中的图片，右上角都有双箭头。点击进入「找图测试」，再次点击可回到选图页。
 
 [<img src="ui/images/vision-preview.png" alt="图片目标测试预览" width="396">](ui/images/vision-preview.png)
 
@@ -477,6 +477,16 @@
 1. 将图片列表接入「目标列表」，设置相似度和结果选择。
 2. 「目标下标」「区域列表」「相似度列表」按位置一一对应，目标下标从 0 起算。
 3. 完全展开可设置识别偏好、引擎及自研算子线程限制。详见[批量识别图片](卡片使用说明.md#card-FIND_IMAGE_BATCH)。
+
+[<img src="ui/images/vision-batch-choice.png" alt="从新建列表的图片行选择批量识别卡片" width="450">](ui/images/vision-batch-choice.png)
+
+1. 将「新建列表」的输出直接连到「批量识别图片」的「目标列表」。点任意图片行的选图按钮，都可以用右上角双箭头测试这张图片。普通列表和断开连接的列表不显示双箭头。
+2. 只连接一张可编辑的批量识别卡时，直接打开选图窗口。连接多张时，先按备注或画布坐标选择要调参的卡片。锁定的卡片不参与选择。
+
+[<img src="ui/images/vision-batch-preview.png" alt="逐张试识别时的共享参数提示与保存按钮" width="340">](ui/images/vision-batch-preview.png)
+
+1. 在「找图测试」里核对批量识别卡的坐标。预览只测试当前图片，使用该卡的识别方式、相似度和查找区域。点「应用并识别」可试用新参数。
+2. 点底部中间的「保存」，只替换当前行的图片，并将识别参数写入所选批量识别卡。该卡的所有目标共用这组参数。返回放弃本次编辑，保存后可一次撤销图片和参数。
 
 [<img src="ui/images/vision-smart.png" alt="智能识别的两个偏好选项" width="340">](ui/images/vision-smart.png)
 

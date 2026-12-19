@@ -11,6 +11,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -41,14 +42,18 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
+import top.bogey.touch_tool.ui.blueprint.card.CreateListActionCard;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
+import top.bogey.touch_tool.bean.action.image.FindImageBatchAction;
 import top.bogey.touch_tool.bean.action.image.FindImagesAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.action.image.IsImageExistAction;
 import top.bogey.touch_tool.bean.action.image.TouchImageAction;
+import top.bogey.touch_tool.bean.action.list.MakeListAction;
 import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
@@ -60,7 +65,7 @@ public class ImagePickerPreviewDeviceTest {
     }
 
     private static Action[] cards() {
-        return new Action[]{new FindImageAction(), new FindImagesAction(), new top.bogey.touch_tool.bean.action.image.FindImageBatchAction(), new IsImageExistAction(), new TouchImageAction()};
+        return new Action[]{new FindImageAction(), new FindImagesAction(), new FindImageBatchAction(), new IsImageExistAction(), new TouchImageAction()};
     }
 
     private static Pin pin(Action action, int title) {
@@ -116,6 +121,24 @@ public class ImagePickerPreviewDeviceTest {
                 strategy.notifyValueUpdated(task);
                 assertEquals(View.VISIBLE, card.getPinView(pin(action, R.string.vision_levels).getId()).getVisibility());
                 assertEquals(View.GONE, card.getPinView(pin(action, R.string.vision_speed).getId()).getVisibility());
+                if (action instanceof FindImageBatchAction batch) {
+                    MakeListAction list = new MakeListAction();
+                    task.addAction(list);
+                    list.getListPin().mutualAddLink(task, pin(batch, R.string.vision_targets));
+                    batch.setPos(36, 18);
+                    Pin item = list.getDynamicPins().get(0);
+                    Bitmap target = icon();
+                    item.getValue(PinImage.class).setImage(target);
+                    var picker = ImagePickerPreview.forListItem(ctx, item, batch, values -> fail());
+                    picker.findViewById(R.id.switchButton).performClick();
+                    Bitmap frame = solid(320, 480, Color.WHITE);
+                    new Canvas(frame).drawBitmap(target, 64, 64, null);
+                    var params = options(batch).resolve(null, options(batch).selected());
+                    picker.showResult(ImagePreviewResult.search(frame, target, params, null, 2f));
+                    assertNotNull(((ImageView) picker.findViewById(R.id.matchedImage)).getDrawable());
+                    assertEquals(View.VISIBLE, picker.findViewById(R.id.linkedHint).getVisibility());
+                    saveView(picker, "vision-batch-preview");
+                }
                 if (action instanceof FindImageAction) {
                     NormalActionCard custom = new NormalActionCard(ctx, task, action);
                     custom.setNeedDraw(true);
@@ -302,6 +325,82 @@ public class ImagePickerPreviewDeviceTest {
             assertFalse(preview.findViewById(R.id.matchButton).isEnabled());
             assertFalse(preview.findViewById(R.id.touchButton).isEnabled());
         });
+    }
+
+    // 在测试图层上框选当前列表项，实际截图匹配后同时保存图片和阈值。
+    @Test public void pickAndMatchBatchItemOnDevice() {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("visionOverlay")));
+        var instrument = InstrumentationRegistry.getInstrumentation();
+        var app = MainApplication.getInstance();
+        awaitUi(() -> app.getService() != null && app.getService().isEnabled());
+        String tag = "vision-batch-target";
+        var batch = new FindImageBatchAction();
+        var list = new MakeListAction();
+        var item = list.getDynamicPins().get(0);
+        try {
+            instrument.runOnMainSync(() -> {
+                Context ctx = ThemeUtil.wrap(app.getService());
+                var layer = new ImageView(ctx);
+                layer.setImageBitmap(icon());
+                layer.setScaleType(ImageView.ScaleType.CENTER);
+                layer.setBackgroundColor(Color.WHITE);
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
+                Task task = new Task() { @Override public void save() {} };
+                task.addAction(list);
+                task.addAction(batch);
+                list.getListPin().mutualAddLink(task, pin(batch, R.string.vision_targets));
+                list.setExpandType(Action.ExpandType.FULL);
+                var card = new CreateListActionCard(ctx, task, list);
+                card.setNeedDraw(true);
+                card.ensureWidgets();
+                card.getPinView(item.getId()).findViewById(R.id.pickButton).performClick();
+            });
+            var preview = (ImagePickerPreview) FloatWindow.getView(ImagePickerPreview.class.getName());
+            awaitUi(preview::isShown);
+            instrument.runOnMainSync(() -> preview.findViewById(R.id.pickerButton).performClick());
+            var picker = (ImagePicker) FloatWindow.getView(ImagePicker.class.getName());
+            awaitUi(() -> picker.isShown() && picker.screenInfo != null && picker.screenInfo.getScreenShot() != null);
+            instrument.runOnMainSync(() -> {
+                Rect layer = screenBounds(FloatWindow.getView(tag)), box = screenBounds(picker);
+                int x = layer.centerX() - box.left, y = layer.centerY() - box.top;
+                for (int event : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP}) {
+                    long now = SystemClock.uptimeMillis();
+                    int delta = event == MotionEvent.ACTION_DOWN ? -60 : 60;
+                    MotionEvent touch = MotionEvent.obtain(now, now, event, x + delta, y + delta, 0);
+                    picker.onTouchEvent(touch);
+                    touch.recycle();
+                }
+                picker.findViewById(R.id.saveButton).performClick();
+                assertNull(item.getValue(PinImage.class).getImage());
+                var picked = (ImageView) preview.findViewById(R.id.current);
+                assertNotNull("取图窗口未回传图片", picked.getDrawable());
+                var bitmap = ((android.graphics.drawable.BitmapDrawable) picked.getDrawable()).getBitmap();
+                assertEquals(120, bitmap.getWidth());
+                assertEquals("框选区域没有覆盖测试图层", Color.BLUE, bitmap.getPixel(64, 60));
+            });
+            // 取图窗口摘除时才会重新显示预览，不能在隐藏状态提前点击测试。
+            awaitUi(() -> !picker.isAttachedToWindow() && preview.isShown());
+            instrument.runOnMainSync(() -> preview.findViewById(R.id.switchButton).performClick());
+            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.matchButton).isEnabled());
+            instrument.runOnMainSync(() -> {
+                assertNotNull(((TextView) preview.findViewById(R.id.similarity)).getText().toString(),
+                        ((ImageView) preview.findViewById(R.id.matchedImage)).getDrawable());
+                preview.findViewById(R.id.threshold).performClick();
+                ((EditText) preview.findViewById(R.id.thresholdInput)).setText("89");
+                preview.findViewById(R.id.applyButton).performClick();
+                preview.findViewById(R.id.saveButton).performClick();
+                assertEquals(120, item.getValue(PinImage.class).getImage().getWidth());
+                assertEquals(89, batch.imageOptions().resolve(null, batch.imageOptions().selected()).similarity());
+                assertTrue(batch.usesTargetsFrom(list.getListPin()));
+            });
+        } finally {
+            instrument.runOnMainSync(() -> {
+                FloatWindow.dismiss(ImagePicker.class.getName());
+                FloatWindow.dismiss(ImagePickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
     }
 
     // 显式指定 -e visionOverlay true 时，用独立测试层接收真实手势，不点击桌面或其他应用。
