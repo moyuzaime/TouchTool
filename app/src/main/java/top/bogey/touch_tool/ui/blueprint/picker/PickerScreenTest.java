@@ -12,6 +12,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import top.bogey.touch_tool.MainApplication;
@@ -75,6 +77,19 @@ final class PickerScreenTest {
 
     // 每次试点重新识别，不复用上一次命中的位置。
     void run(boolean touch, Function<Bitmap, Result> match) {
+        capture(match, (service, result) -> showResult(requestId, service, result, touch));
+    }
+
+    // OCR 需要保留逐条识别结果，交给原测试面板在主线程接收。
+    <T> void read(Function<Bitmap, T> recognize, Consumer<T> display) {
+        capture(recognize, (service, result) -> {
+            display.accept(result);
+            finish(requestId, 0);
+        });
+    }
+
+    // 共用隐藏窗口、取屏和释放帧的流程，过期请求不触发回调。
+    private <T> void capture(Function<Bitmap, T> match, BiConsumer<MainAccessibilityService, T> ready) {
         if (running || !picker.isAttachedToWindow()) return;
         running = true;
         int id = ++requestId;
@@ -91,8 +106,10 @@ final class PickerScreenTest {
                             main.post(() -> finish(id, R.string.vision_preview_error));
                             return;
                         }
-                        Result result = match.apply(screen);
-                        main.post(() -> showResult(id, service, result, touch));
+                        T result = match.apply(screen);
+                        main.post(() -> {
+                            if (current(id)) ready.accept(service, result);
+                        });
                     } catch (RuntimeException e) {
                         AppLog.e(e);
                         main.post(() -> finish(id, R.string.vision_preview_error));

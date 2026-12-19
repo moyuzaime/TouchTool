@@ -35,6 +35,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
@@ -113,7 +114,7 @@ final class PickerTestPins {
         return true;
     }
 
-    // 图片输入和上游区域使用同一组 OCR 参数，查找文字和结果针脚不参与写入。
+    // 图片输入和上游区域使用同一组 OCR 参数，查找卡只写入本地文本，不动连线和输出。
     private record OcrInputs(Pin image, Pin confidence, Pin model, Pin query) {
         static OcrInputs from(Action action) {
             boolean get = action instanceof GetOcrTextAction;
@@ -135,10 +136,13 @@ final class PickerTestPins {
         }
 
         // 没有可用模型时保留卡片原有的模型值。
-        Map<Pin, PinBase> values(int level, PinSingleSelect selected) {
+        Map<Pin, PinBase> values(int level, PinSingleSelect selected, String text) {
             Map<Pin, PinBase> values = new LinkedHashMap<>();
             values.put(confidence, new PinInteger(level));
             if (selected != null) values.put(model, selected);
+            if (query != null && text != null && !text.equals(query.getValue().toString())) {
+                values.put(query, new PinSingleLineString(text));
+            }
             return values;
         }
     }
@@ -150,7 +154,7 @@ final class PickerTestPins {
         PinView.commitActiveValueEdit();
         boolean linked = pin.isLinked() || inputs.confidence().isLinked() || inputs.model().isLinked();
         ImagePickerPreview.forOcr(context, image.getImage(), inputs.options(), linked, result -> {
-            Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model());
+            Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model(), result.query());
             if (result.image() != image.getImage()) {
                 PinImage replacement = (PinImage) image.copy();
                 replacement.setImage(result.image());
@@ -200,7 +204,7 @@ final class PickerTestPins {
                 && action.getId().equals(image.getLinks().get(output.getId()));
     }
 
-    // 区域留在来源卡，模型和置信度写到选中的 OCR 卡。
+    // 区域留在来源卡，识别参数和待查文本写到选中的 OCR 卡。
     private void showOcr(Pin output, Action target) {
         OcrInputs inputs = OcrInputs.from(target);
         AreaPickerPreview.forOcr(context, ((PinArea) original).getValue(),
@@ -209,7 +213,7 @@ final class PickerTestPins {
                         Toast.makeText(context, R.string.picker_target_changed, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model());
+                    Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model(), result.query());
                     values.put(pin, new PinArea(result.area()));
                     save(values);
                 }).show();

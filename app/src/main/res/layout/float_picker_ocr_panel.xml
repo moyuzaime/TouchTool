@@ -11,27 +11,6 @@
         android:text="@string/picker_ocr_image_link"
         android:visibility="gone" />
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/ocrQueryBox"
-        style="?attr/materialCardViewFilledStyle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginVertical="?attr/defaultOffset"
-        android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/ocrQuery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="?attr/defaultPadding"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:textColor="?attr/colorOnSurface" />
-
-    </com.google.android.material.card.MaterialCardView>
-
     <com.google.android.material.button.MaterialButtonGroup
         style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
         android:layout_width="match_parent"
@@ -71,6 +50,28 @@
         android:value="60"
         android:valueFrom="0"
         android:valueTo="100" />
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/ocrQueryBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        android:hint="@string/ocr_query_label"
+        android:visibility="gone"
+        app:endIconMode="clear_text"
+        app:expandedHintEnabled="false"
+        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/ocrQuery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone"
+            android:inputType="textNoSuggestions"
+            android:singleLine="true"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+    </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/status"

@@ -15,6 +15,8 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -25,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.Test;
 
@@ -238,13 +241,18 @@ public class PickerTargetDeviceTest {
                     ((EditText) preview.findViewById(R.id.leftEdit)).setText("51");
                     preview.findViewById(R.id.switchButton).performClick();
                     assertEquals(search ? View.VISIBLE : View.GONE, preview.findViewById(R.id.ocrQueryBox).getVisibility());
-                    if (search) assertTrue(((TextView) preview.findViewById(R.id.ocrQuery)).getText().toString().contains("区域目标"));
+                    if (search) {
+                        EditText edit = preview.findViewById(R.id.ocrQuery);
+                        assertEquals("区域目标", edit.getText().toString());
+                        edit.setText("改过的目标");
+                    }
                     Slider slider = preview.findViewById(R.id.timeSlider);
                     assertEquals(66, (int) slider.getValue());
                     slider.setValue(78);
                     if (!keep) output.mutualRemoveLink(f.task, source);
                     preview.findViewById(R.id.saveButton).performClick();
                     assertEquals(keep ? 78 : 66, level.getValue(PinInteger.class).intValue());
+                    if (search) assertEquals(keep ? "改过的目标" : "区域目标", input(target, R.string.pin_string).getValue().toString());
                     assertEquals(keep ? 51 : 0, area.getValue(PinArea.class).getValue().left);
                     if (!keep) output.mutualAddLink(f.task, source);
                 }
@@ -252,10 +260,12 @@ public class PickerTargetDeviceTest {
                 Action restored = loaded.getAction(target.getId());
                 assertEquals(78, restored.getPinById(level.getId()).getValue(PinInteger.class).intValue());
                 assertTrue(restored.getPinById(source.getId()).isLinked());
+                if (search) assertEquals("改过的目标", input(restored, R.string.pin_string).getValue().toString());
                 assertEquals(51, loaded.getAction(action.getId()).getPinById(area.getId()).getValue(PinArea.class).getValue().left);
                 assertTrue(f.layout.undo());
                 assertFalse(f.history.canUndo());
                 assertEquals(66, level.getValue(PinInteger.class).intValue());
+                if (search) assertEquals("区域目标", input(target, R.string.pin_string).getValue().toString());
                 assertEquals(0, area.getValue(PinArea.class).getValue().left);
                 assertTrue(output.isLinked());
             }
@@ -400,7 +410,16 @@ public class PickerTargetDeviceTest {
                 assertTrue(text, text.contains("2026") && text.contains("✓ "));
                 assertEquals(55, (int) ((Slider) preview[0].findViewById(R.id.timeSlider)).getValue());
                 saveView(preview[0], "ocr-query-area");
+                // 底图改变后，输入只匹配上一次读到的文字。
+                ((TextView) FloatWindow.getView(tag)).setText("TOUCH 2030");
+                ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2030");
             });
+            awaitUi(() -> status(preview[0]).startsWith(app.getString(R.string.ocr_query_miss)));
+            ui(() -> {
+                assertTrue(status(preview[0]).contains("2026"));
+                ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2026");
+            });
+            awaitUi(() -> status(preview[0]).contains("✓ "));
         } finally {
             ui(() -> {
                 FloatWindow.dismiss(AreaPickerPreview.class.getName());
@@ -409,7 +428,7 @@ public class PickerTargetDeviceTest {
         }
     }
 
-    // 三种 OCR 卡只开放文字测试，调参、取消和保存不会改动查找文字或输入连线。
+    // 保存时写入待查文本和参数，取消不写入，已有图片连线不变。
     @Test public void ocrImageInputsSaveOnlyThisCard() throws Exception {
         overlay();
         ui(() -> {
@@ -436,7 +455,11 @@ public class PickerTargetDeviceTest {
                     assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrBox).getVisibility());
                     assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrLink).getVisibility());
                     assertEquals(get ? View.GONE : View.VISIBLE, preview.findViewById(R.id.ocrQueryBox).getVisibility());
-                    if (!get) assertTrue(((TextView) preview.findViewById(R.id.ocrQuery)).getText().toString().contains("查找原文"));
+                    if (!get) {
+                        EditText edit = preview.findViewById(R.id.ocrQuery);
+                        assertEquals("查找原文", edit.getText().toString());
+                        edit.setText(" 新文本 ");
+                    }
                     assertEquals(View.GONE, preview.findViewById(R.id.testBox).getVisibility());
                     assertEquals(View.GONE, preview.findViewById(R.id.parametersButton).getVisibility());
                     assertFalse(preview.findViewById(R.id.testButton).isEnabled());
@@ -447,19 +470,22 @@ public class PickerTargetDeviceTest {
                     String name = selector.getText().toString();
                     preview.findViewById(R.id.switchButton).performClick();
                     assertEquals(67, confidence.getValue(PinInteger.class).intValue());
+                    if (!get) assertEquals("查找原文", input(action, R.string.pin_string).getValue().toString());
                     preview.findViewById(save ? R.id.saveButton : R.id.backButton).performClick();
                     assertEquals(save ? 82 : 67, confidence.getValue(PinInteger.class).intValue());
                     if (save && selector.isEnabled()) assertEquals(name, model.getValue(PinSingleSelect.class).getValue());
-                    if (!get) assertEquals("查找原文", input(action, R.string.pin_string).getValue(PinSingleLineString.class).getValue());
+                    if (!get) assertEquals(save ? " 新文本 " : "查找原文", input(action, R.string.pin_string).getValue().toString());
                     assertTrue(image.isLinked());
                     assertEquals(save, f.history.canUndo());
                 }
                 assertTrue(f.layout.undo());
                 assertFalse(f.history.canUndo());
                 assertEquals(67, confidence.getValue(PinInteger.class).intValue());
+                if (!get) assertEquals("查找原文", input(action, R.string.pin_string).getValue().toString());
                 assertTrue(image.isLinked());
                 assertTrue(f.layout.redo());
                 assertEquals(82, confidence.getValue(PinInteger.class).intValue());
+                if (!get) assertEquals(" 新文本 ", input(action, R.string.pin_string).getValue().toString());
             }
         });
     }
@@ -594,14 +620,64 @@ public class PickerTargetDeviceTest {
                 target.getValue(PinSingleLineString.class).setValue(value);
                 View view = f.open(input(action, R.string.pin_image), ImagePickerPreview.class, true);
                 view.findViewById(R.id.switchButton).performClick();
-                String expected = value.isEmpty() ? view.getContext().getString(R.string.ocr_query_from_link)
-                        : view.getContext().getString(R.string.ocr_query_local, value);
-                assertEquals(expected, ((TextView) view.findViewById(R.id.ocrQuery)).getText().toString());
+                EditText edit = view.findViewById(R.id.ocrQuery);
+                TextInputLayout box = view.findViewById(R.id.ocrQueryBox);
+                assertEquals(value, edit.getText().toString());
+                assertEquals(view.getContext().getString(R.string.ocr_query_local), box.getHelperText());
+                edit.setText("仅本地");
                 view.findViewById(R.id.saveButton).performClick();
-                assertEquals(value, target.getValue().toString());
+                assertEquals("仅本地", target.getValue().toString());
+                assertTrue(output.isLinked());
                 assertTrue(target.isLinked());
             }
         });
+    }
+
+    // 真机点击悬浮窗输入框，通过输入连接提交文本，完成输入不等于保存卡片。
+    @Test public void ocrQueryKeyboardEditsOnlyDraft() throws Exception {
+        overlay();
+        var action = new FindOcrTextAction();
+        Pin text = input(action, R.string.pin_string);
+        try {
+            ui(() -> new Fixture(action).open(input(action, R.string.pin_image), ImagePickerPreview.class, true));
+            View preview = FloatWindow.getView(ImagePickerPreview.class.getName());
+            awaitUi(preview::isShown);
+            ui(() -> preview.findViewById(R.id.switchButton).performClick());
+            EditText edit = preview.findViewById(R.id.ocrQuery);
+            awaitUi(() -> edit.isShown() && edit.getWidth() > 0);
+            ui(() -> {
+                long now = android.os.SystemClock.uptimeMillis();
+                for (int event : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                    MotionEvent tap = MotionEvent.obtain(now, now, event, edit.getWidth() / 2f, edit.getHeight() / 2f, 0);
+                    edit.dispatchTouchEvent(tap);
+                    tap.recycle();
+                }
+            });
+            awaitUi(() -> edit.hasWindowFocus() && edit.isFocused()
+                    && edit.getContext().getSystemService(InputMethodManager.class).isActive(edit));
+            ui(() -> {
+                var info = new EditorInfo();
+                var connection = edit.onCreateInputConnection(info);
+                assertNotNull(connection);
+                assertEquals(EditorInfo.IME_ACTION_DONE, info.imeOptions & EditorInfo.IME_MASK_ACTION);
+                assertTrue(connection.commitText("查找2026", 1));
+                assertTrue(connection.performEditorAction(EditorInfo.IME_ACTION_DONE));
+            });
+            awaitUi(() -> !edit.hasWindowFocus());
+            ui(() -> {
+                assertEquals("查找2026", edit.getText().toString());
+                assertEquals("", text.getValue().toString());
+                preview.findViewById(R.id.saveButton).performClick();
+                assertEquals("查找2026", text.getValue().toString());
+            });
+        } finally {
+            ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));
+        }
+    }
+
+    // 从实际预览读取匹配结果。
+    private static String status(View preview) {
+        return ((TextView) preview.findViewById(R.id.status)).getText().toString();
     }
 
     // 测试图只含固定文字。真机从两张卡的图片输入分别验证命中、未命中和改参数后清空旧结果。
@@ -623,8 +699,10 @@ public class PickerTargetDeviceTest {
             Pin source = input(action, R.string.pin_image);
             source.getValue(PinImage.class).setImage(image);
             try {
+                Fixture[] fixture = new Fixture[1];
                 ui(() -> {
-                    new Fixture(action, dayContext(app)).open(source, ImagePickerPreview.class, true);
+                    fixture[0] = new Fixture(action, dayContext(app));
+                    fixture[0].open(source, ImagePickerPreview.class, true);
                 });
                 View preview = FloatWindow.getView(ImagePickerPreview.class.getName());
                 awaitUi(preview::isShown);
@@ -637,12 +715,44 @@ public class PickerTargetDeviceTest {
                     assertEquals(value, find, value.contains("✓ "));
                     if (!find) assertTrue(value, value.startsWith(app.getString(R.string.ocr_query_miss)));
                     saveView(preview, find ? "ocr-query-hit" : "ocr-query-miss");
+                });
+                EditText edit = preview.findViewById(R.id.ocrQuery);
+                ui(() -> {
+                    assertTrue(((ImagePickerPreview) preview).editable);
+                    edit.setText("不匹配");
+                    edit.setText("20\\d{2}");
+                });
+                awaitUi(() -> status(preview).contains("✓ "));
+                ui(() -> edit.setText("2031"));
+                awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_miss)));
+                ui(() -> edit.setText(""));
+                awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_skipped)));
+                ui(() -> {
+                    assertTrue(status(preview).contains("2026"));
+                    edit.setText("2026");
                     ((Slider) preview.findViewById(R.id.timeSlider)).setValue(73);
-                    assertEquals(app.getString(R.string.picker_match_ready),
-                            ((TextView) preview.findViewById(R.id.status)).getText().toString());
-                    preview.findViewById(R.id.saveButton).performClick();
+                    edit.setText("2031");
+                    assertEquals(app.getString(R.string.picker_match_ready), status(preview));
+                    preview.findViewById(R.id.testButton).performClick();
+                    // 识别尚未返回时改条件，以最后一次输入为准。
+                    edit.setText("20\\d{2}");
+                });
+                awaitUi(() -> status(preview).contains("✓ "));
+                ui(() -> {
                     assertEquals(query, target.getValue().toString());
+                    String saved = find ? "20\\d{2}" : "";
+                    edit.setText(saved);
+                    preview.findViewById(R.id.saveButton).performClick();
+                    assertEquals(saved, target.getValue().toString());
                     assertSame(image, source.getValue(PinImage.class).getImage());
+                    Fixture f = fixture[0];
+                    Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
+                    assertEquals(saved, input(loaded.getAction(action.getId()), R.string.pin_string).getValue().toString());
+                    assertTrue(f.layout.undo());
+                    assertFalse(f.history.canUndo());
+                    assertEquals(query, target.getValue().toString());
+                    assertTrue(f.layout.redo());
+                    assertEquals(saved, target.getValue().toString());
                 });
             } finally {
                 ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));

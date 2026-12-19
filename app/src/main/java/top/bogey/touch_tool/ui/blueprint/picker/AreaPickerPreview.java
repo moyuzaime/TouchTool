@@ -22,7 +22,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private final FloatPickerAreaPreviewBinding binding;
     private final Rect area;
     private boolean test;
-    public record Selection(Rect area, int confidence, PinSingleSelect model) {}
+    public record Selection(Rect area, int confidence, PinSingleSelect model, String query) {}
     private OcrTestPanel ocr;
 
     public AreaPickerPreview(@NonNull Context context, ResultCallback<Rect> callback, Rect rect) {
@@ -69,14 +69,29 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             dismiss();
         });
 
-        binding.pickerButton.setOnClickListener(v -> new AreaPicker(context, result -> {
-            if (result == null) return;
-            binding.leftEdit.setText(String.valueOf(result.left));
-            binding.topEdit.setText(String.valueOf(result.top));
-            binding.rightEdit.setText(String.valueOf(result.right));
-            binding.bottomEdit.setText(String.valueOf(result.bottom));
-            if (test) ocr.binding.status.setText(R.string.picker_match_ready);
-        }, area).show());
+        binding.pickerButton.setOnClickListener(v -> {
+            if (ocr != null) ocr.endEditing();
+            new AreaPicker(context, result -> {
+                if (result == null) return;
+                binding.leftEdit.setText(String.valueOf(result.left));
+                binding.topEdit.setText(String.valueOf(result.top));
+                binding.rightEdit.setText(String.valueOf(result.right));
+                binding.bottomEdit.setText(String.valueOf(result.bottom));
+                if (test) resetOcr();
+            }, area).show();
+        });
+    }
+
+    // 切换页面、调整区域或识别参数后需要重新取屏。
+    private void resetOcr() {
+        ocr.clearResults();
+        ocr.binding.status.setText(R.string.picker_match_ready);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (ocr != null) ocr.clearResults();
+        super.onDetachedFromWindow();
     }
 
     // 普通区域不查询模型，直连 OCR 卡后才初始化模型名与置信度。
@@ -89,38 +104,44 @@ public class AreaPickerPreview extends BasePicker<Rect> {
 
     // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
-        ocr = new OcrTestPanel(binding.testBox, options,
-                () -> ocr.binding.status.setText(R.string.picker_match_ready));
+        ocr = new OcrTestPanel(this, binding.testBox, options, this::resetOcr);
         PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
+            ocr.endEditing();
             test = !test;
             binding.title.setText(test ? R.string.picker_ocr_test : R.string.picker_area_title);
             binding.contentBox.setVisibility(test ? GONE : VISIBLE);
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
             binding.testBox.scrollTo(0, 0);
-            screen.clear();
+            resetOcr();
         });
         ocr.binding.testButton.setOnClickListener(v -> recognize(screen, ocr.request()));
+        if (options.query() != null) {
+            String label = getContext().getString(R.string.ocr_query_area_save);
+            binding.saveButton.setContentDescription(label);
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
+        }
         binding.saveButton.setOnClickListener(v -> {
-            save.onResult(new Selection(new Rect(area), ocr.confidence(), ocr.selectedModel()));
+            save.onResult(new Selection(new Rect(area), ocr.confidence(), ocr.selectedModel(), ocr.query()));
             dismiss();
         });
     }
 
-    // 测试当前屏幕裁剪内容，不执行上游任务，也不改 OCR 卡的待查文字。
+    // 仅测试当前屏幕裁剪内容，修改待查文本时复用这次结果。
     private void recognize(PickerScreenTest screen, OcrTestPanel.Request request) {
         if (request == null) return;
-        screen.run(false, bitmap -> {
+        ocr.endEditing();
+        ocr.clearResults();
+        screen.read(bitmap -> {
             Bitmap clip = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
             if (clip == null) return null;
             try {
-                CharSequence value = request.recognize(clip);
-                return value.length() == 0 ? null : new PickerScreenTest.Result(value, null, null, null);
+                return request.recognize(clip);
             } finally {
                 if (clip != bitmap) clip.recycle();
             }
-        });
+        }, ocr::accept);
     }
 
     private int toInt(Editable s) {

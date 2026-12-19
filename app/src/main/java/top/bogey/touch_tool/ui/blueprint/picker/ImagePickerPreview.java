@@ -85,6 +85,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         }
         binding.pickerButton.setOnClickListener(v -> {
             requestId++;
+            if (ocr != null) ocr.endEditing();
             new ImagePicker(context, result -> {
                 if (result != null) setTemplate(result);
                 if (test && ocr != null) runOcr();
@@ -93,9 +94,9 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         });
     }
 
-    public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model) {}
+    public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model, String query) {}
 
-    // OCR 只测试当前选取的图片，切换页面和重新选图保留模型、置信度草稿。
+    // OCR 只测试当前选取的图片，切换页面和重新选图保留参数和文本草稿。
     public static ImagePickerPreview forOcr(Context context, Bitmap image, OcrTestOptions options,
                                             boolean linked, ResultCallback<OcrSelection> save) {
         ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
@@ -105,7 +106,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
 
     // OCR 与找图入口互斥，普通选图不初始化模型列表。
     private void initOcr(OcrTestOptions options, boolean linked, ResultCallback<OcrSelection> save) {
-        ocr = new OcrTestPanel(binding.ocrBox, options, this::resetOcr);
+        editable = options.query() != null;
+        ocr = new OcrTestPanel(this, binding.ocrBox, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
         binding.switchButton.setVisibility(VISIBLE);
@@ -119,13 +121,17 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             if (test) {
                 binding.ocrBox.scrollTo(0, 0);
                 runOcr();
-            } else resetOcr();
+            } else {
+                ocr.endEditing();
+                resetOcr();
+            }
         });
-        String label = getContext().getString(R.string.picker_ocr_image_save);
+        String label = getContext().getString(options.query() == null
+                ? R.string.picker_ocr_image_save : R.string.ocr_query_image_save);
         binding.saveButton.setContentDescription(label);
         androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
         binding.saveButton.setOnClickListener(v -> {
-            save.onResult(new OcrSelection(template, ocr.confidence(), ocr.selectedModel()));
+            save.onResult(new OcrSelection(template, ocr.confidence(), ocr.selectedModel(), ocr.query()));
             dismiss();
         });
     }
@@ -133,6 +139,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 换图、换模型或调置信度时，使上次识别结果失效。
     private void resetOcr() {
         requestId++;
+        ocr.clearResults();
         boolean ready = template != null && !template.isRecycled();
         ocr.binding.status.setText(!ready ? R.string.picker_ocr_image_empty
                 : ocr.hasModel() ? R.string.picker_match_ready : R.string.check_need_ocr_module_error);
@@ -152,24 +159,24 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             ThreadUtil.getExecutorService().execute(() -> {
                 if (requestId != id) return;
                 try {
-                    CharSequence result = request.recognize(image);
-                    main.post(() -> finishOcr(id, result, R.string.picker_match_missing));
+                    OcrTestPanel.Readout result = request.recognize(image);
+                    main.post(() -> finishOcr(id, result, 0));
                 } catch (RuntimeException error) {
                     AppLog.e(error);
-                    main.post(() -> finishOcr(id, "", R.string.vision_preview_error));
+                    main.post(() -> finishOcr(id, null, R.string.vision_preview_error));
                 }
             });
         } catch (RejectedExecutionException busy) {
-            finishOcr(id, "", R.string.vision_busy);
+            finishOcr(id, null, R.string.vision_busy);
         }
     }
 
     // 窗口已关闭或参数已变更时，不让旧结果覆盖新一轮试读。
-    private void finishOcr(int id, CharSequence result, int emptyMessage) {
+    private void finishOcr(int id, OcrTestPanel.Readout result, int error) {
         if (!isCurrent(id)) return;
         ocr.binding.testButton.setEnabled(true);
-        if (result.length() == 0) ocr.binding.status.setText(emptyMessage);
-        else ocr.binding.status.setText(result);
+        if (error != 0) ocr.binding.status.setText(error);
+        else ocr.accept(result);
     }
 
     // 只有能写回识别参数的目标图片针脚才开放找图测试。
@@ -298,6 +305,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     @Override
     protected void onDetachedFromWindow() {
         requestId++;
+        if (ocr != null) ocr.clearResults();
         main.removeCallbacksAndMessages(null);
         super.onDetachedFromWindow();
     }
