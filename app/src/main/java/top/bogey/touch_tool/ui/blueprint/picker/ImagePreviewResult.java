@@ -13,7 +13,7 @@ import top.bogey.touch_tool.vision.VisionEngine;
 import top.bogey.touch_tool.utils.MatchResult;
 
 // 预览仅保留缩略图和屏幕坐标，不把整张截图带回主线程。
-record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String details) {
+record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String details, java.util.List<PickerTarget> targets) {
     // 预览持有截图租约，使用与卡片相同的色域转换和原始区域坐标。
     static ImagePreviewResult search(Bitmap screen, Bitmap target, VisionEngine.Options params,
                                      Rect area, float density) {
@@ -69,7 +69,7 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String
         }
         MatchResult best = result.first();
         Bitmap preview = best == null ? null : thumbnail(screen, bounds, best.area, density);
-        return new ImagePreviewResult(result, preview, details);
+        return new ImagePreviewResult(result, preview, details, PickerTarget.previews(screen, PickerTarget.images(result.hits())));
     }
 
     // 比较所有返回项，包括多目标的顺序和比例。
@@ -94,11 +94,11 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String
     // 截图和区域错误尚未进入识别阶段，不计耗时。
     static ImagePreviewResult failure(int message) {
         return new ImagePreviewResult(new VisionEngine.Outcome(Collections.emptyList(), 0,
-                MainApplication.getInstance().getString(message)), null, "");
+                MainApplication.getInstance().getString(message)), null, "", java.util.List.of());
     }
 
     // 缩略图保留命中处的原始内容，红框单独显示在屏幕上。
-    private static Bitmap thumbnail(Bitmap frame, Rect bounds, Rect hit, float density) {
+    static Bitmap thumbnail(Bitmap frame, Rect bounds, Rect hit, float density) {
         int padding = Math.round(16 * density);
         Rect crop = new Rect(hit);
         crop.inset(-padding, -padding);

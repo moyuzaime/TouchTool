@@ -77,9 +77,30 @@ final class PickerScreenTest {
                 preview, rect, node);
     }
 
-    // 每次试点重新识别，不复用上一次命中的位置。
-    void run(boolean touch, Function<Bitmap, Result> match) {
-        capture(match, (service, result) -> showResult(requestId, service, result, touch));
+    private record Visual(java.util.List<PickerTarget> hits, int index, Result result) {}
+
+    // 找色和文字试点都要重新取屏，只允许点击仍在原位置的匹配项。
+    void run(boolean touch, PickerLiveTest.Probe probe) {
+        PickerTarget previous = live.currentHit();
+        capture(bitmap -> {
+            var hits = probe.match().apply(bitmap);
+            if (hits == null) hits = java.util.List.of();
+            if (image != null) hits = PickerTarget.previews(bitmap, hits);
+            int index = PickerTarget.locate(hits, previous);
+            if (!touch && index < 0 && !hits.isEmpty()) index = 0;
+            Rect area = index < 0 ? null : hits.get(index).area();
+            Result result = area == null ? null : image == null ? new Result("", null, area, null) : mark(bitmap, area, null);
+            return new Visual(hits, index, result);
+        }, (service, trial) -> {
+            if (trial.index() < 0) {
+                live.present(null, 0);
+                if (touch && previous != null) status.setText("当前目标已变化，已取消试点");
+                finish(requestId, 0);
+                return;
+            }
+            live.present(trial.hits(), trial.index());
+            showResult(requestId, service, trial.result(), touch);
+        });
     }
 
     // 试点前重新定位当前项，目标丢失时禁止回退到其他控件。
@@ -152,9 +173,9 @@ final class PickerScreenTest {
             finish(id, R.string.picker_match_missing);
             return;
         }
-        status.setText(result.text());
+        if (result.text().length() > 0) status.setText(result.text());
         if (image != null) image.setImageBitmap(result.preview());
-        live.mark(result.area());
+        if (result.node() != null) live.mark(result.area());
         if (!touch) {
             finish(id, 0);
             return;
@@ -187,7 +208,10 @@ final class PickerScreenTest {
     private void finish(int id, int message) {
         if (!current(id)) return;
         running = false;
-        if (message != 0) status.setText(message);
+        if (live.currentHit() != null && (message == R.string.vision_preview_touch_done
+                || message == R.string.vision_preview_touch_failed)) {
+            status.append(" · " + picker.getContext().getString(message));
+        } else if (message != 0) status.setText(message);
         FloatWindow.show(picker.tag);
     }
 }

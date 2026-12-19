@@ -12,6 +12,8 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.View;
 
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -26,8 +28,8 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 一个测试窗只持有一个标记层。收起时串行取最新画面，展开后继续保留最后一次命中。
 final class PickerLiveTest {
-    record Probe(Function<Bitmap, Rect> match, Supplier<NodeMatches> nodes, Integer color) {
-        static Probe screen(Function<Bitmap, Rect> match) {
+    record Probe(Function<Bitmap, List<PickerTarget>> match, Supplier<NodeMatches> nodes, Integer color) {
+        static Probe screen(Function<Bitmap, List<PickerTarget>> match) {
             return new Probe(match, null, null);
         }
 
@@ -42,6 +44,63 @@ final class PickerLiveTest {
     private final Runnable tick = this::poll;
     private PickerHitFrame frame;
     private Probe probe;
+    private android.widget.TextView next;
+    private Consumer<PickerTarget> display;
+    private List<PickerTarget> hits = List.of();
+    private int selected;
+
+    // 展开、手动识别和收起跟随使用同一份选择。
+    void bind(android.widget.TextView button, Consumer<PickerTarget> display) {
+        this.next = button;
+        this.display = display;
+        button.setOnClickListener(v -> {
+            if (hits.size() < 2) return;
+            selected = (selected + 1) % hits.size();
+            render();
+        });
+    }
+
+    boolean tracking() {
+        return probe != null;
+    }
+
+    PickerTarget currentHit() {
+        return hits.isEmpty() ? null : hits.get(selected);
+    }
+
+    // 实时跟随丢失旧目标时选中首个可见项，试点则必须先通过位置复核。
+    void present(List<PickerTarget> results, int index) {
+        hits = results == null ? List.of() : results;
+        selected = Math.max(0, index);
+        render();
+    }
+
+    private void render() {
+        if (next == null) return;
+        next.setVisibility(hits.size() > 1 ? View.VISIBLE : View.GONE);
+        if (hits.size() > 1) {
+            String label = "红框 " + (selected + 1) + "/" + hits.size() + "  ·  下一项";
+            if (!label.contentEquals(next.getText())) next.setText(label);
+        }
+        PickerTarget hit = currentHit();
+        if (hit == null || hit.area() == null) draw(null);
+        else {
+            var others = new java.util.ArrayList<Rect>();
+            for (PickerTarget item : hits) {
+                if (item == hit || item.area() == null) continue;
+                Rect box = new Rect(item.area());
+                if (tracking()) {
+                    int pad = Math.round(DisplayUtil.dp2px(owner.getContext(), 3));
+                    box.inset(-pad, -pad);
+                }
+                others.add(box);
+            }
+            if (frame == null) frame = new PickerHitFrame(owner);
+            frame.show(new RectF(hit.area()), probe != null, others);
+        }
+        display.accept(hit);
+    }
+
     private volatile int generation;
     private boolean busy;
     private Bitmap colorBuffer;
@@ -77,12 +136,6 @@ final class PickerLiveTest {
         if (probe == null) draw(hit == null ? null : new RectF(hit));
     }
 
-    void markText(RectF hit, RectF region, int width, int height) {
-        if (probe != null) return;
-        var size = DisplayUtil.getScreenSize(owner.getContext());
-        draw(PickerHitFrame.map(hit, width, height, region, size.getWidth(), size.getHeight()));
-    }
-
     void syncVisibility() {
         if (frame != null) frame.syncVisibility();
     }
@@ -92,6 +145,8 @@ final class PickerLiveTest {
     }
 
     void clear() {
+        hits = List.of();
+        if (next != null) next.setVisibility(View.GONE);
         if (frame != null) frame.dismiss();
         frame = null;
     }
@@ -122,7 +177,7 @@ final class PickerLiveTest {
         PowerManager power = owner.getContext().getSystemService(PowerManager.class);
         if (service == null || !service.isEnabled() || (power != null && !power.isInteractive())) {
             if (owner instanceof NodePickerPreview picker) picker.present(NodeMatches.failure("控件识别已暂停"));
-            else draw(null);
+            else present(null, 0);
             releaseBuffer();
             main.postDelayed(tick, 750);
             return;
@@ -134,7 +189,7 @@ final class PickerLiveTest {
         int[] location = new int[2];
         owner.getLocationOnScreen(location);
         Rect button = new Rect(location[0], location[1], location[0] + owner.getWidth(), location[1] + owner.getHeight());
-        RectF outline = task.color() == null || frame == null ? null : frame.outline();
+        List<RectF> outline = task.color() == null || frame == null ? List.of() : frame.outlines();
         busy = true;
         try {
             ThreadUtil.getExecutorService().execute(() -> {
@@ -156,12 +211,12 @@ final class PickerLiveTest {
     }
 
     // 空结果表示本轮未命中；没有新帧时不更新标记。
-    private record Sample(Rect hit, NodeMatches nodes) {
-        Sample(Rect hit) { this(hit, null); }
+    private record Sample(List<PickerTarget> hit, NodeMatches nodes) {
+        Sample(List<PickerTarget> hit) { this(hit, null); }
     }
 
     // 录屏在静止画面上可能没有新帧，不重复调用模型。无障碍截图失败时不能使用旧缓存。
-    private Sample capture(int id, MainAccessibilityService service, Probe task, Rect button, RectF outline) {
+    private Sample capture(int id, MainAccessibilityService service, Probe task, Rect button, List<RectF> outline) {
         long requested = SystemClock.uptimeMillis();
         try (var lease = service.acquireScreenFrame()) {
             Bitmap bitmap = lease.bitmap();
@@ -176,13 +231,14 @@ final class PickerLiveTest {
             var size = DisplayUtil.getScreenSize(owner.getContext());
             if (size.getWidth() != bitmap.getWidth() || size.getHeight() != bitmap.getHeight()) return new Sample(null);
             if (task.color() != null) return new Sample(findColor(bitmap, task, button, outline));
-            Rect hit = task.match().apply(bitmap);
-            return new Sample(hit != null && !button.contains(hit) ? hit : null);
+            var hits = task.match().apply(bitmap);
+            return new Sample(hits == null ? null : hits.stream()
+                    .filter(hit -> hit.area() != null && !button.contains(hit.area())).toList());
         }
     }
 
     // 共享截图不能写入。在找色专用副本上用与目标明度相反的颜色遮掉按钮和上一轮描边。
-    private Rect findColor(Bitmap screen, Probe task, Rect button, RectF outline) {
+    private List<PickerTarget> findColor(Bitmap screen, Probe task, Rect button, List<RectF> outline) {
         if (colorBuffer == null || colorBuffer.getWidth() != screen.getWidth() || colorBuffer.getHeight() != screen.getHeight()) {
             releaseBuffer();
             colorBuffer = screen.copy(Bitmap.Config.ARGB_8888, true);
@@ -195,10 +251,10 @@ final class PickerLiveTest {
         int value = Math.max(Color.red(rgb), Math.max(Color.blue(rgb), Color.green(rgb)));
         mask.setColor(value >= 128 ? Color.BLACK : Color.WHITE);
         canvas.drawRect(button, mask);
-        if (outline != null) {
+        if (!outline.isEmpty()) {
             mask.setStrokeWidth(Math.max(3f, DisplayUtil.dp2px(owner.getContext(), 2)) + 3);
             mask.setStyle(Paint.Style.STROKE);
-            canvas.drawRect(outline, mask);
+            for (RectF box : outline) canvas.drawRect(box, mask);
         }
         return task.match().apply(colorBuffer);
     }
@@ -219,7 +275,7 @@ final class PickerLiveTest {
         if (id == generation && sample != null) {
             if (owner instanceof NodePickerPreview picker) {
                 picker.present(sample.nodes() == null ? NodeMatches.failure("读取控件失败") : sample.nodes());
-            } else draw(sample.hit() == null ? null : new RectF(sample.hit()));
+            } else present(sample.hit(), sample.hit() == null ? 0 : PickerTarget.locate(sample.hit(), currentHit()));
         }
         main.postDelayed(tick, id == generation ? Math.max(32, next - SystemClock.uptimeMillis()) : 100);
     }

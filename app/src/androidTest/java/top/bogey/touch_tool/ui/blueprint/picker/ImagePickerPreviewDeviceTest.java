@@ -85,7 +85,7 @@ public class ImagePickerPreviewDeviceTest {
     }
 
     // 与问题复现使用同一张 96 像素模板。
-    private static Bitmap icon() {
+    static Bitmap icon() {
         Bitmap icon = solid(96, 96, Color.WHITE);
         Paint paint = new Paint();
         Canvas canvas = new Canvas(icon);
@@ -464,7 +464,6 @@ public class ImagePickerPreviewDeviceTest {
             });
             assertTrue("目标层未收到手势", tapped.await(8, TimeUnit.SECONDS));
             awaitUi(() -> preview.isShown() && visibleFrame() != null);
-            String title = ((TextView) preview.findViewById(R.id.resultTitle)).getText().toString();
             instrument.runOnMainSync(() -> PickerTargetDeviceTest.tapButton(preview, R.id.collapseButton));
             awaitUi(() -> PickerTargetDeviceTest.isButtonOnly(preview));
             PickerTargetDeviceTest.moveAside(preview);
@@ -486,6 +485,8 @@ public class ImagePickerPreviewDeviceTest {
             });
             awaitUi(() -> preview.findViewById(R.id.testBox).isShown() && preview.getWidth() > 300);
             instrument.runOnMainSync(() -> {
+                android.graphics.RectF mark = ((PickerHitFrame) visibleFrame()).outline();
+                String title = preview.getContext().getString(R.string.vision_preview_hit, (int) mark.centerX(), (int) mark.centerY());
                 assertEquals(title, ((TextView) preview.findViewById(R.id.resultTitle)).getText().toString());
                 assertNotNull(visibleFrame());
                 preview.findViewById(R.id.switchButton).performClick();

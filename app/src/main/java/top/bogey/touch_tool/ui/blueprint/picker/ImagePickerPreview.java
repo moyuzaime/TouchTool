@@ -119,6 +119,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         ocr = new OcrTestPanel(panel, binding.ocrBox, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
+        ocr.enableTouch(() -> ocr.liveProbe(null, captureRegion));
         panel.enableCollapse(binding.ocrBox, R.drawable.icon_text_fields, () -> ocr.liveProbe(null, captureRegion));
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setContentDescription(getContext().getString(R.string.picker_ocr_test));
@@ -192,6 +193,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 只有能写回识别参数的目标图片针脚才开放找图测试。
     private void initTest(ImageMatchPins options, Pin item, ResultCallback<Map<Pin, PinBase>> save) {
         editable = true;
+        panel.live.bind(binding.nextHit, this::showTarget);
         panel.enableCollapse(binding.testBox, R.drawable.icon_image, this::imageProbe);
         binding.settings.collapseSettingsButton.setOnClickListener(v -> panel.collapse());
         binding.switchButton.setVisibility(VISIBLE);
@@ -313,18 +315,24 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         retestAfterPicker();
     }
 
-    // 只搜索一次当前模板，按已应用的参数与查找区域取最佳命中，不生成缩略图或触发手势。
+    // 测试页取引擎支持的最多 100 个命中，不改变运行时卡片的数量限制。
+    private VisionEngine.Options testOptions() {
+        var o = preview.resolve();
+        return new VisionEngine.Options(o.similarity(), o.downsample(), o.scales(), o.levels(), o.algorithm(),
+                o.sensitivity(), o.review(), o.smart(), 100, o.area(), o.openCv(), o.lowPower());
+    }
+
+    // 实时跟随只读目标位置，不生成缩略图或触发手势。
     private PickerLiveTest.Probe imageProbe() {
         Bitmap target = template;
         if (target == null || target.isRecycled()) return null;
-        var params = preview.resolve();
+        var params = testOptions();
         Rect selected = scopeRegion && testArea != null ? new Rect(testArea) : null;
         return PickerLiveTest.Probe.screen(screen -> {
             Rect bounds = new Rect(0, 0, screen.getWidth(), screen.getHeight());
             if (selected != null && !bounds.intersect(selected)) return null;
             var local = params.withEngine(bounds, params.openCv());
-            var best = VisionEngine.search(new VisionEngine.Request(screen, target, local, null, () -> false)).first();
-            return best == null ? null : best.area;
+            return PickerTarget.images(VisionEngine.search(new VisionEngine.Request(screen, target, local, null, () -> false)).hits());
         });
     }
 
@@ -432,7 +440,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             showResult(ImagePreviewResult.failure(R.string.vision_preview_empty));
             return;
         }
-        VisionEngine.Options params = preview.resolve();
+        PickerTarget previous = panel.live.currentHit();
+        VisionEngine.Options params = count == 1 ? testOptions() : preview.resolve();
         Rect area = scopeRegion ? testArea : null;
         float density = getResources().getDisplayMetrics().density;
         setRunning(true);
@@ -453,10 +462,10 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                                 count, capture, () -> id != requestId, done -> main.post(() -> {
                                     if (isCurrent(id)) binding.similarity.setText(done + " / " + count);
                                 }));
-                        main.post(() -> finishTest(id, result, touch, service));
+                        main.post(() -> finishTest(id, result, touch, service, previous));
                     } catch (RuntimeException e) {
                         AppLog.e(e);
-                        main.post(() -> finishTest(id, ImagePreviewResult.failure(R.string.vision_preview_error), touch, service));
+                        main.post(() -> finishTest(id, ImagePreviewResult.failure(R.string.vision_preview_error), touch, service, previous));
                     }
                 });
             } catch (RejectedExecutionException busy) {
@@ -467,10 +476,18 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     }
 
     // 只有本次重新截屏命中的位置才可以点击。
-    private void finishTest(int id, ImagePreviewResult result, boolean touch, MainAccessibilityService service) {
+    private void finishTest(int id, ImagePreviewResult result, boolean touch, MainAccessibilityService service, PickerTarget previous) {
         if (!isCurrent(id)) return;
-        showResult(result);
-        MatchResult best = result.outcome().first();
+        var hits = result.targets();
+        int index = PickerTarget.locate(hits, previous);
+        if (touch && previous != null && index < 0) {
+            showResult(ImagePreviewResult.failure(R.string.picker_match_missing));
+            binding.similarity.setText("当前目标已变化，已取消试点");
+            FloatWindow.show(tag);
+            return;
+        }
+        showResult(result, Math.max(0, index));
+        MatchResult best = hits.isEmpty() ? null : hits.get(Math.max(0, index)).image();
         if (!touch || best == null) {
             if (!isShown()) FloatWindow.show(tag);
             return;
@@ -506,25 +523,45 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
 
     // 命中和失败都替换上次的图片与说明。
     void showResult(ImagePreviewResult result) {
+        showResult(result, 0);
+    }
+
+    private int elapsed;
+
+    private void showResult(ImagePreviewResult result, int index) {
+        var hits = result.targets();
         setRunning(false);
-        panel.live.mark(null);
-        binding.timings.setText(result.details());
-        binding.timings.setVisibility(result.details().isEmpty() ? GONE : VISIBLE);
-        if (result.thumbnail() == null) binding.matchedImage.setImageDrawable(null);
-        else binding.matchedImage.setImageBitmap(result.thumbnail());
         VisionEngine.Outcome outcome = result.outcome();
-        MatchResult best = outcome.first();
-        if (best == null) {
+        elapsed = outcome.elapsed();
+        panel.live.present(hits, index);
+        if (index == 0 && result.thumbnail() != null) binding.matchedImage.setImageBitmap(result.thumbnail());
+        binding.timings.setText(result.details());
+        binding.timings.setVisibility(index != 0 || result.details().isEmpty() ? GONE : VISIBLE);
+        if (hits.isEmpty()) {
             binding.resultTitle.setText(R.string.vision_preview_miss);
             binding.similarity.setText(outcome.elapsed() == 0 ? outcome.reason()
                     : getResources().getString(R.string.vision_preview_failed, outcome.reason(), outcome.elapsed()));
+        }
+    }
+
+    // 切换时同步更新缩略图和坐标，隐藏只对应首项的测速摘要。
+    private void showTarget(PickerTarget hit) {
+        if (hit == null || hit.preview() == null) binding.matchedImage.setImageDrawable(null);
+        else binding.matchedImage.setImageBitmap(hit.preview());
+        binding.timings.setVisibility(GONE);
+        if (hit == null) {
+            binding.resultTitle.setText(R.string.vision_preview_miss);
+            binding.similarity.setText(null);
             return;
         }
-        panel.live.mark(best.area);
+        if (panel.live.tracking()) elapsed = -1;
+        MatchResult best = hit.image();
         if (binding.testBox.getVisibility() != VISIBLE) panel.live.hideFrame();
         binding.resultTitle.setText(getResources().getString(R.string.vision_preview_hit,
                 best.area.centerX(), best.area.centerY()));
-        binding.similarity.setText(getResources().getString(R.string.vision_preview_info,
-                (int) (best.value * 100), outcome.elapsed(), best.scale));
+        binding.similarity.setText(elapsed < 0
+                ? String.format(java.util.Locale.ROOT, "相似度 %d%%  ·  ×%.2f", (int) (best.value * 100), best.scale)
+                : getResources().getString(R.string.vision_preview_info,
+                (int) (best.value * 100), elapsed, best.scale));
     }
 }

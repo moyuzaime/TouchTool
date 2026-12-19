@@ -121,6 +121,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
         ocr = new OcrTestPanel(panel, binding.testBox, options, this::resetOcr);
         PickerScreenTest screen = new PickerScreenTest(panel, ocr.binding.status, null);
+        ocr.enableTouch(() -> ocr.liveProbe(new Rect(area), null));
         panel.enableCollapse(binding.testBox, R.drawable.icon_text_fields, () -> ocr.liveProbe(new Rect(area), null));
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {

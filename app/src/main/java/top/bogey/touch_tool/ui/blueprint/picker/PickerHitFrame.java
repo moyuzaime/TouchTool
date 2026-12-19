@@ -103,6 +103,16 @@ final class PickerHitFrame extends View {
                 pos[0] + getWidth() - half, pos[1] + getHeight() - half) ? stroke : null;
     }
 
+    // 找色时同时排除蓝色候选框和红色当前框。
+    List<RectF> outlines() {
+        RectF primary = outline();
+        if (primary == null) return List.of();
+        var boxes = new java.util.ArrayList<RectF>();
+        boxes.add(primary);
+        for (Rect rect : extra) boxes.add(new RectF(rect));
+        return boxes;
+    }
+
     // 选取和试点时保持隐藏，测试页重新显示后再挂载，避免旧标记进入截图。
     void syncVisibility() {
         if (hitArea == null || !owner.isShown()) {

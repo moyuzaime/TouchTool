@@ -235,6 +235,14 @@
 
                 </com.google.android.material.card.MaterialCardView>
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/nextHit"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="下一项"
+                    android:visibility="gone" />
+
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/similarity"
                     style="@style/VisionPreviewLabel"

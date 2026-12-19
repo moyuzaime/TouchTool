@@ -100,6 +100,30 @@
       ]
     },
     {
+      "source": "picker-multi-image.png",
+      "out": "picker-multi-image.png",
+      "boxes": [
+        {"n": 1, "x": 39, "y": 479, "w": 497, "h": 81},
+        {"n": 2, "x": 292, "y": 705, "w": 244, "h": 79}
+      ]
+    },
+    {
+      "source": "picker-multi-color.png",
+      "out": "picker-multi-color.png",
+      "boxes": [
+        {"n": 1, "x": 40, "y": 254, "w": 479, "h": 80},
+        {"n": 2, "x": 449, "y": 405, "w": 73, "h": 71}
+      ]
+    },
+    {
+      "source": "picker-multi-ocr.png",
+      "out": "picker-multi-ocr.png",
+      "boxes": [
+        {"n": 1, "x": 39, "y": 668, "w": 481, "h": 80},
+        {"n": 2, "x": 39, "y": 763, "w": 481, "h": 81}
+      ]
+    },
+    {
       "source": "vision-screen-hit.png",
       "out": "vision-screen-hit.png",
       "boxes": [

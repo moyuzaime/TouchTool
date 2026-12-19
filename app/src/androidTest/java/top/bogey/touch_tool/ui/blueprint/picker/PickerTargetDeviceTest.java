@@ -423,6 +423,113 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 只在专用测试浮层上发送试点，检查三种识别的实际点击位置。
+    @Test public void cycleVisualTargets() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        for (String mode : List.of("color", "image", "ocr")) cycleVisualTargets(mode);
+    }
+
+    private static void cycleVisualTargets(String mode) throws Exception {
+        var app = MainApplication.getInstance();
+        String tag = "picker-two-" + mode;
+        boolean ocr = mode.equals("ocr");
+        int[] clicks = new int[2];
+        BasePicker<?>[] active = new BasePicker<?>[1];
+        try {
+            ui(() -> {
+                Context ctx = dayContext(app);
+                FrameLayout layer = new FrameLayout(ctx);
+                layer.setBackgroundColor(Color.WHITE);
+                layer.setClickable(true);
+                Bitmap icon = ImagePickerPreviewDeviceTest.icon();
+                icon.setDensity(Bitmap.DENSITY_NONE);
+                for (int i = 0; i < 2; i++) {
+                    View patch;
+                    if (ocr) {
+                        TextView text = new TextView(ctx);
+                        text.setText("TOUCH 2026");
+                        text.setTextColor(Color.BLACK);
+                        text.setGravity(Gravity.CENTER);
+                        text.setTextSize(42);
+                        patch = text;
+                    } else if (mode.equals("image")) {
+                        ImageView image = new ImageView(ctx);
+                        image.setScaleType(ImageView.ScaleType.CENTER);
+                        image.setImageBitmap(icon);
+                        patch = image;
+                    } else {
+                        patch = new View(ctx);
+                        patch.setBackgroundColor(Color.RED);
+                    }
+                    int index = i;
+                    patch.setOnClickListener(v -> clicks[index]++);
+                    patch.setTranslationY(i == 0 ? -215 : 215);
+                    layer.addView(patch, new FrameLayout.LayoutParams(ocr ? 800 : 140, 160, Gravity.CENTER));
+                }
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(-1, -1).show());
+                Rect bounds = DisplayUtil.getScreenArea(app);
+                int x = bounds.centerX(), y = bounds.centerY();
+                active[0] = switch (mode) {
+                    case "ocr" -> AreaPickerPreview.forOcr(ctx, new Rect(x - 500, y - 410, x + 500, y + 410),
+                            new OcrTestOptions(50, "", "2026", false), r -> fail());
+                    case "image" -> ImagePickerPreview.forTemplate(ctx, icon, new FindImageAction().imageOptions(), r -> fail());
+                    default -> ColorPickerPreview.forTarget(ctx, new PinColor.ColorInfo(Color.RED, 0, Integer.MAX_VALUE),
+                            95, true, null, r -> fail());
+                };
+                active[0].setFloatCallback(null);
+                active[0].show();
+            });
+            var picker = active[0];
+            FrameLayout layer = (FrameLayout) FloatWindow.getView(tag);
+            awaitUi(picker::isShown);
+            View next = picker.findViewById(ocr ? R.id.ocrNextHit : R.id.nextHit);
+            ui(() -> {
+                picker.findViewById(R.id.switchButton).performClick();
+                if (ocr) picker.findViewById(R.id.testButton).performClick();
+            });
+            try {
+                awaitUi(() -> picker.isShown() && next.isShown() && visibleFrame() != null);
+            } catch (AssertionError error) {
+                TextView result = picker.findViewById(mode.equals("image") ? R.id.similarity : R.id.status);
+                throw new AssertionError(mode + " " + result.getText(), error);
+            }
+            int[] selected = new int[1];
+            ui(() -> {
+                Rect first = screenFrame();
+                assertFalse(screenFrame(true).isEmpty());
+                next.performClick();
+                Rect second = screenFrame();
+                assertFalse(mode, Rect.intersects(first, second));
+                assertTrue(mode, screenFrame(true).contains(first.centerX(), first.centerY()));
+                selected[0] = second.centerY() > screenBounds(layer).centerY() ? 1 : 0;
+                assertTrue(mode, screenBounds(layer.getChildAt(selected[0])).contains(second.centerX(), second.centerY()));
+                picker.findViewById(ocr ? R.id.ocrTouchButton : R.id.touchButton).performClick();
+            });
+            awaitUi(() -> picker.isShown() && clicks[selected[0]] == 1);
+            ui(() -> {
+                assertEquals(mode, 0, clicks[1 - selected[0]]);
+                if (!ocr) assertNotNull(((ImageView) picker.findViewById(R.id.matchedImage)).getDrawable());
+                saveView(picker, "picker-multi-" + mode);
+                layer.getChildAt(selected[0]).setVisibility(View.INVISIBLE);
+            });
+            android.os.SystemClock.sleep(600);
+            ui(() -> picker.findViewById(ocr ? R.id.ocrTouchButton : R.id.touchButton).performClick());
+            awaitUi(() -> picker.isShown() && ((TextView) picker.findViewById(mode.equals("image")
+                    ? R.id.similarity : R.id.status)).getText().toString().contains("取消试点"));
+            ui(() -> {
+                assertEquals(mode, 0, clicks[1 - selected[0]]);
+                assertEquals(mode, 1, clicks[selected[0]]);
+            });
+        } finally {
+            ui(() -> {
+                if (active[0] != null) active[0].dismiss();
+                FloatWindow.dismiss(tag);
+            });
+        }
+    }
+
     // 连续移动红色目标，覆盖红框自匹配、消失与重新出现，展开后必须停止检测。
     @Test public void liveColorTracksUntilRestore() throws Exception {
         overlay();
@@ -1068,11 +1175,11 @@ public class PickerTargetDeviceTest {
         var result = OcrTestPanel.Recognized.filter(rows, 75);
         assertEquals("TOUCH 2026\nTOUCH 2027", result.text());
         assertEquals(2, result.rows().size());
-        assertSame(rows.get(1), result.find("touch 20\\d{2}"));
-        assertNull(result.find("2026\\s+TOUCH"));
-        assertNull(result.find("2024"));
-        assertNull(result.find(""));
-        assertNull(result.find(null));
+        assertSame(rows.get(1), result.findAll("touch 20\\d{2}").get(0));
+        assertTrue(result.findAll("2026\\s+TOUCH").isEmpty());
+        assertTrue(result.findAll("2024").isEmpty());
+        assertTrue(result.findAll("").isEmpty());
+        assertTrue(result.findAll(null).isEmpty());
         assertTrue(OcrTestPanel.Recognized.filter(rows, 100).rows().isEmpty());
     }
 
@@ -1702,7 +1809,7 @@ public class PickerTargetDeviceTest {
             var panel = new OcrTestPanel((PickerPanel) preview.getChildAt(0), box,
                     new OcrTestOptions(77, "", query, false), () -> fail());
             var b = panel.binding;
-            panel.accept(new OcrTestPanel.Readout(result, query, result.find(query), 640, 320), null);
+            panel.accept(new OcrTestPanel.Readout(result, query, result.findAll(query), 640, 320), null);
             if (query != null) {
                 assertEquals(View.GONE, b.ocrRaw.getVisibility());
                 assertEquals(View.VISIBLE, b.ocrDetails.getVisibility());

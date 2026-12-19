@@ -134,6 +134,12 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
     private void bindTarget(int similarity, boolean filterSize, PinArea area, ResultCallback<Selection> save) {
         useSize = filterSize;
         screen = new PickerScreenTest(panel, binding.status, binding.matchedImage);
+        panel.live.bind(binding.nextHit, hit -> {
+            if (hit == null || hit.preview() == null) binding.matchedImage.setImageDrawable(null);
+            else binding.matchedImage.setImageBitmap(hit.preview());
+            binding.status.setText(hit == null ? getContext().getString(R.string.picker_match_missing)
+                    : getContext().getString(R.string.picker_match_found, hit.area().centerX(), hit.area().centerY()));
+        });
         panel.enableCollapse(binding.testBox, R.drawable.icon_palette, this::colorProbe);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
@@ -189,18 +195,17 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         Rect bounds = region == null ? null : new Rect(region);
         return new PickerLiveTest.Probe(bitmap -> {
             List<Rect> matches = DisplayUtil.matchColor(bitmap, color, bounds, similarity);
-            if (matches == null) return null;
-            for (Rect rect : matches) {
+            if (matches == null) return List.of();
+            return matches.stream().filter(rect -> {
                 int size = rect.width() * rect.height();
-                if (!useSize || (size >= min && size <= max)) return rect;
-            }
-            return null;
+                return !useSize || (size >= min && size <= max);
+            }).map(rect -> new PickerTarget(new Rect(rect), null, null)).toList();
         }, null, color);
     }
 
     private void match(boolean touch) {
         var probe = colorProbe();
-        screen.run(touch, bitmap -> screen.mark(bitmap, probe.match().apply(bitmap), null));
+        screen.run(touch, probe);
     }
 
     @SuppressLint("DefaultLocale")
