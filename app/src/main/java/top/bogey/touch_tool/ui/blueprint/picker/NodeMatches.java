@@ -2,6 +2,7 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import top.bogey.touch_tool.bean.other.NodeInfo;
@@ -11,6 +12,18 @@ import top.bogey.touch_tool.utils.AppUtil;
 
 // 每次只读一棵窗口树。正则按层展开，普通身份保留卡片原有的宽松回退。
 record NodeMatches(List<NodeInfo> hits, String message, boolean error) {
+    // 以窗口和无障碍节点标识跟踪选择，列表复用同一视图展示其他内容时拒绝误点。
+    int indexOf(NodeInfo target) {
+        if (target == null || target.node == null) return -1;
+        for (int i = 0; i < hits.size(); i++) {
+            NodeInfo n = hits.get(i);
+            if (target.node.equals(n.node) && Objects.equals(target.id, n.id)
+                    && Objects.equals(target.clazz, n.clazz) && Objects.equals(target.text, n.text)
+                    && Objects.equals(target.desc, n.desc)) return i;
+        }
+        return -1;
+    }
+
     static NodeMatches failure(String reason) {
         return new NodeMatches(List.of(), reason, true);
     }

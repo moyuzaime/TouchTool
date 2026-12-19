@@ -2,7 +2,7 @@ package top.bogey.touch_tool.ui.custom;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Rect;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckedTextView;
@@ -46,11 +46,10 @@ public final class ChoiceMenu {
         popup.setModal(true);
         popup.setAdapter(adapter);
         popup.setBackgroundDrawable(background(context));
-        Rect frame = new Rect();
-        anchor.getWindowVisibleDisplayFrame(frame);
+        PopupBounds bounds = new PopupBounds(anchor);
         int limit = (int) DisplayUtil.dp2px(context, 320);
         int gutter = (int) DisplayUtil.dp2px(context, 8);
-        if (frame.width() > 2 * gutter) limit = Math.min(limit, frame.width() - 2 * gutter);
+        limit = Math.min(limit, bounds.width());
         int width = Math.max(anchor.getWidth(), (int) DisplayUtil.dp2px(context, 180));
         int spec = View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST);
         FrameLayout parentView = new FrameLayout(context);
@@ -60,14 +59,28 @@ public final class ChoiceMenu {
             row.measure(spec, View.MeasureSpec.UNSPECIFIED);
             width = Math.max(width, row.getMeasuredWidth() + 2 * gutter);
         }
-        popup.setWidth(Math.min(limit, width));
+        // 首次显示前同时确定尺寸和位置，长菜单在可用空间较大的一侧滚动。
+        width = Math.min(limit, width);
+        int height = 2 * gutter;
+        int rowWidth = View.MeasureSpec.makeMeasureSpec(Math.max(1, width - 2 * gutter), View.MeasureSpec.EXACTLY);
+        for (int i = 0; i < labels.size() && height < bounds.height(); i++) {
+            row = adapter.getView(i, row, parentView);
+            row.measure(rowWidth, View.MeasureSpec.UNSPECIFIED);
+            height += row.getMeasuredHeight();
+        }
+        height = Math.min(bounds.height(), height);
+        popup.setWidth(width);
+        popup.setHeight(height);
+        popup.setDropDownGravity(Gravity.LEFT);
+        popup.setHorizontalOffset(bounds.x(width, 0));
+        popup.setVerticalOffset(bounds.y(height, 0));
         popup.setOnItemClickListener((parent, view, position, id) -> {
             // 找图等操作会立即截图，先关闭菜单。
             popup.dismiss();
             choose.accept(position);
         });
         popup.show();
-        if (fitBelowAnchor) anchor.post(() -> {
+        if (fitBelowAnchor && bounds.y(height, 0) >= 0) anchor.post(() -> {
             if (popup.isShowing() && anchor.isAttachedToWindow()) DisplayUtil.setListPopupWindowAutoHeight(popup);
         });
         ListView list = popup.getListView();

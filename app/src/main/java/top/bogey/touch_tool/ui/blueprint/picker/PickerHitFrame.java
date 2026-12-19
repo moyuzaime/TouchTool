@@ -29,6 +29,7 @@ final class PickerHitFrame extends View {
     private int width;
     private int height;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint secondary;
     private RectF hitArea;
     private List<Rect> extra = List.of();
     private final int[] origin = new int[2];
@@ -39,6 +40,9 @@ final class PickerHitFrame extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(Color.RED);
         paint.setStrokeWidth(Math.max(3f, DisplayUtil.dp2px(getContext(), 2)));
+        secondary = new Paint(paint);
+        secondary.setColor(Color.rgb(0, 150, 255));
+        secondary.setStrokeWidth(paint.getStrokeWidth() * .65f);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
@@ -130,13 +134,14 @@ final class PickerHitFrame extends View {
         RectF box = map(hitArea, width, height, null, size.getWidth(), size.getHeight());
         if (box == null) return;
         getLocationOnScreen(origin);
-        float half = paint.getStrokeWidth() / 2;
-        drawBox(canvas, box, half);
-        for (Rect rect : extra) drawBox(canvas, new RectF(rect), half);
+        // 当前项最后绘制，共边时保留完整的红色轮廓。
+        for (Rect rect : extra) drawBox(canvas, new RectF(rect), secondary);
+        drawBox(canvas, box, paint);
     }
 
-    private void drawBox(Canvas canvas, RectF box, float half) {
+    private void drawBox(Canvas canvas, RectF box, Paint pen) {
+        float half = pen.getStrokeWidth() / 2;
         box.offset(-origin[0], -origin[1]);
-        if (box.intersect(half, half, getWidth() - half, getHeight() - half)) canvas.drawRect(box, paint);
+        if (box.intersect(half, half, getWidth() - half, getHeight() - half)) canvas.drawRect(box, pen);
     }
 }

@@ -82,16 +82,19 @@ final class PickerScreenTest {
         capture(match, (service, result) -> showResult(requestId, service, result, touch));
     }
 
-    // 手动测试保留首项截图和试点行为，其他匹配只用于标记与查看属性。
-    private record Nodes(NodeMatches matches, Result first) {}
+    // 试点前重新定位当前项，目标丢失时禁止回退到其他控件。
+    private record Nodes(NodeMatches matches, Result chosen) {}
 
-    void runNodes(boolean touch, java.util.function.Supplier<NodeMatches> find, Consumer<NodeMatches> display) {
+    void runNodes(boolean touch, NodeInfo previous, java.util.function.Supplier<NodeMatches> find, Consumer<NodeMatches> display) {
         capture(bitmap -> {
             NodeMatches matches = find.get();
-            NodeInfo first = matches.hits().isEmpty() ? null : matches.hits().get(0);
-            return new Nodes(matches, first == null ? null : mark(bitmap, first.area, first));
+            int index = matches.indexOf(previous);
+            if (touch && previous != null && index < 0 && !matches.error())
+                return new Nodes(NodeMatches.failure("所选控件已消失或内容已变，请重新识别"), null);
+            NodeInfo chosen = matches.hits().isEmpty() ? null : matches.hits().get(Math.max(0, index));
+            return new Nodes(matches, chosen == null ? null : mark(bitmap, chosen.area, chosen));
         }, (service, nodes) -> {
-            showResult(requestId, service, nodes.first(), touch);
+            showResult(requestId, service, nodes.chosen(), touch);
             display.accept(nodes.matches());
         });
     }

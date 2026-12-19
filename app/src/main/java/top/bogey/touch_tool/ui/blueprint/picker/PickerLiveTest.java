@@ -58,15 +58,18 @@ final class PickerLiveTest {
         if (frame != null) frame.show(hit, probe != null);
     }
 
-    // 多个控件在同一个透明窗口标记，首项保留给试点。
-    void markNodes(NodeMatches result) {
+    // 多个控件在同一个透明窗口标记，当前项单独绘制红框。
+    void markNodes(NodeMatches result, int selected) {
         if (result.hits().isEmpty()) {
             draw(null);
             return;
         }
         if (frame == null) frame = new PickerHitFrame(owner);
-        var areas = result.hits().stream().map(n -> new Rect(n.area)).toList();
-        frame.show(new RectF(areas.get(0)), false, areas.subList(1, areas.size()));
+        var others = new java.util.ArrayList<Rect>();
+        for (int i = 0; i < result.hits().size(); i++) {
+            if (i != selected) others.add(new Rect(result.hits().get(i).area));
+        }
+        frame.show(new RectF(result.hits().get(selected).area), false, others);
     }
 
     // 手动测试的迟到回调不能覆盖收起后的实时位置。

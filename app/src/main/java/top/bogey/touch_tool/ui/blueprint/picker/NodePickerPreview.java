@@ -116,6 +116,7 @@ public class NodePickerPreview extends BasePicker<String> {
         b.nextHit.setOnClickListener(v -> {
             b.matchedImage.setImageDrawable(null);
             preview.selected = (preview.selected + 1) % preview.matches.hits().size();
+            preview.panel.live.markNodes(preview.matches, preview.selected);
             preview.summary();
         });
         preview.panel.enableCollapse(b.testBox, R.drawable.icon_widgets, preview::liveProbe);
@@ -197,18 +198,23 @@ public class NodePickerPreview extends BasePicker<String> {
         return PickerLiveTest.Probe.node(query());
     }
 
+    // 选中项跨刷新保留，修改匹配条件后重新选择。
+    private NodeInfo current() {
+        return matches == null || matches.hits().isEmpty() ? null : matches.hits().get(selected);
+    }
+
     // 同一轮匹配同时驱动红框、计数与属性。收起时通过颜色和图标区分三种状态。
     void present(NodeMatches result) {
+        selected = Math.max(0, result.indexOf(current()));
         matches = result;
-        selected = 0;
-        panel.live.markNodes(result);
+        panel.live.markNodes(result, selected);
         boolean hit = !result.hits().isEmpty();
         int bg = result.error() ? com.google.android.material.R.attr.colorErrorContainer
                 : hit ? com.google.android.material.R.attr.colorTertiary : com.google.android.material.R.attr.colorSurfaceVariant;
         int fg = result.error() ? com.google.android.material.R.attr.colorOnErrorContainer
                 : hit ? com.google.android.material.R.attr.colorOnTertiary : com.google.android.material.R.attr.colorOnSurfaceVariant;
         MaterialButton button = findViewById(R.id.restorePickerButton);
-        String status = result.message() + (result.hits().size() > 1 ? " · 试点只点首项" : "");
+        String status = result.message() + (result.hits().size() > 1 ? " · 红框为当前项，蓝框为其他项" : "");
         if (!status.contentEquals(binding.status.getText())) {
             binding.status.setText(status);
             button.setBackgroundTintList(ColorStateList.valueOf(DisplayUtil.getAttrColor(getContext(), bg)));
@@ -235,11 +241,11 @@ public class NodePickerPreview extends BasePicker<String> {
         return s == null || s.isEmpty() ? "—" : s;
     }
 
-    // 试点始终重新读取控件树，只操作首项。
+    // 试点始终重新读取控件树，只操作当前项。
     private void match(boolean touch) {
         cancelEdit();
         binding.nodeDetails.setVisibility(GONE);
-        screen.runNodes(touch, query(), result -> {
+        screen.runNodes(touch, current(), query(), result -> {
             CharSequence feedback = binding.status.getText();
             present(result);
             if (touch && !result.hits().isEmpty()) binding.status.append(" · " + feedback);

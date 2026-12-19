@@ -18,6 +18,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownBinding;
 import top.bogey.touch_tool.databinding.PopupPinMultiSelectDropdownItemBinding;
 import top.bogey.touch_tool.ui.blueprint.pin_widget.PinWidgetMultiSelectDropdownAdapter;
+import top.bogey.touch_tool.ui.custom.PopupBounds;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
@@ -89,7 +90,9 @@ public final class MultiSelectPopup {
         });
 
         refreshChrome();
-        popup.showAsDropDown(anchor, 0, (int) DisplayUtil.dp2px(context, 4));
+        PopupBounds bounds = new PopupBounds(anchor);
+        popup.showAsDropDown(anchor, bounds.x(popupWidth, 0),
+                bounds.y(popup.getHeight(), (int) DisplayUtil.dp2px(context, 4)), android.view.Gravity.LEFT);
     }
 
     // 打开时按最长选项测一次宽度和整行高度，搜索期间保持宽度不变。
@@ -105,7 +108,7 @@ public final class MultiSelectPopup {
         rowHeight = row.getRoot().getMeasuredHeight() + margins.topMargin + margins.bottomMargin;
         int contentWidth = row.getRoot().getMeasuredWidth() + (int) Math.ceil(longest)
                 + binding.content.getPaddingLeft() + binding.content.getPaddingRight();
-        int available = context.getResources().getDisplayMetrics().widthPixels - (int) DisplayUtil.dp2px(context, 32);
+        int available = new PopupBounds(anchor).width();
         int width = Math.clamp(contentWidth, (int) DisplayUtil.dp2px(context, MIN_WIDTH_DP),
                 (int) DisplayUtil.dp2px(context, MAX_WIDTH_DP));
         popupWidth = Math.min(width, Math.max(1, available));
@@ -152,7 +155,8 @@ public final class MultiSelectPopup {
         root.measure(View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         // 横屏和分屏时让列表在锚点可用空间内滚动，保留搜索栏。
-        int available = popup.getMaxAvailableHeight(anchor, (int) DisplayUtil.dp2px(context, 4));
+        PopupBounds bounds = new PopupBounds(anchor);
+        int available = bounds.height();
         int height = root.getMeasuredHeight();
         if (available > 0 && height > available && binding.selectionBox.getVisibility() == View.VISIBLE) {
             var params = binding.selectionBox.getLayoutParams();
@@ -161,7 +165,8 @@ public final class MultiSelectPopup {
             height = available;
         }
         if (popup.isShowing()) {
-            popup.update(popupWidth, height);
+            popup.update(anchor, bounds.x(popupWidth, 0), bounds.y(height, (int) DisplayUtil.dp2px(context, 4)),
+                    popupWidth, height);
         } else {
             popup.setHeight(height);
         }

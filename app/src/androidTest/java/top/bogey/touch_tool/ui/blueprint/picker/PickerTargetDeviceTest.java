@@ -504,11 +504,93 @@ public class PickerTargetDeviceTest {
         return null;
     }
 
-    // 用独立的应用浮层提供真实无障碍节点。移动和移除控件均不发送点击。
+    // 右边缘的长菜单上下都要能完整显示，末项滚动后可选。
+    @Test public void edgeChoicesStayOnScreen() throws Exception {
+        overlay();
+        var app = MainApplication.getInstance();
+        String tag = "picker-edge-menu";
+        for (int mode : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
+            try {
+                Configuration config = new Configuration(app.getResources().getConfiguration());
+                config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | mode;
+                Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
+                String[] labels = ctx.getResources().getStringArray(R.array.picker_node_filter);
+                int[] chosen = {-1};
+                ui(() -> {
+                    FrameLayout layer = new FrameLayout(ctx);
+                    TextView anchor = new TextView(ctx);
+                    anchor.setText(labels[0]);
+                    layer.addView(anchor, new FrameLayout.LayoutParams(180, 120, Gravity.END | Gravity.CENTER_VERTICAL));
+                    assertTrue(FloatWindow.with(app).setLayout(layer).setTag(tag).setSpecial(true)
+                            .setDragAble(false).setSize(-1, -1).show());
+                });
+                FrameLayout layer = (FrameLayout) FloatWindow.getView(tag);
+                awaitUi(() -> layer.getWidth() > 0);
+                ui(() -> top.bogey.touch_tool.ui.custom.ChoiceMenu.show(layer.getChildAt(0),
+                        java.util.Arrays.asList(labels), 0, i -> chosen[0] = i));
+                android.widget.ListView[] menu = new android.widget.ListView[1];
+                awaitUi(() -> {
+                    for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                        View item = root.findViewById(R.id.choiceMenuItem);
+                        if (item != null && item.getWidth() > 0) {
+                            menu[0] = (android.widget.ListView) item.getParent();
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                int last = labels.length - 1;
+                ui(() -> {
+                    Rect box = screenBounds(menu[0].getRootView());
+                    Rect safe = DisplayUtil.getSafeArea(app);
+                    assertTrue(box + " / " + safe, safe.contains(box));
+                    menu[0].setSelection(last);
+                });
+                awaitUi(() -> menu[0].getLastVisiblePosition() == last);
+                // 等待弹窗入场动画结束再采集图例。
+                if ("true".equals(InstrumentationRegistry.getArguments().getString("visionDocs")))
+                    android.os.SystemClock.sleep(500);
+                ui(() -> {
+                    View row = menu[0].getChildAt(last - menu[0].getFirstVisiblePosition());
+                    assertTrue(screenBounds(menu[0]).contains(screenBounds(row)));
+                    if (mode == Configuration.UI_MODE_NIGHT_NO) saveEdgeMenu(layer.getChildAt(0), menu[0].getRootView());
+                    menu[0].performItemClick(row, last, last);
+                    assertEquals(last, chosen[0]);
+                });
+            } finally {
+                ui(() -> FloatWindow.dismiss(tag));
+            }
+        }
+    }
+
+    // 在原位置绘制锚点和弹窗，避免重新测量改变正在滚动的列表。
+    private static void saveEdgeMenu(View anchor, View popup) {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("visionDocs"))) return;
+        Rect box = screenBounds(popup);
+        box.union(screenBounds(anchor));
+        box.inset(-12, -12);
+        Bitmap image = Bitmap.createBitmap(box.width(), box.height(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.drawColor(Color.WHITE);
+        for (View view : new View[]{anchor, popup}) {
+            Rect pos = screenBounds(view);
+            canvas.save();
+            canvas.translate(pos.left - box.left, pos.top - box.top);
+            view.draw(canvas);
+            canvas.restore();
+        }
+        ImageView screen = new ImageView(anchor.getContext());
+        screen.setImageBitmap(image);
+        saveView(screen, "picker-node-menu");
+        image.recycle();
+    }
+
+    // 只试点独立应用浮层中的测试节点，验证目标切换与消失保护。
     @Test public void liveNodeFollowsVisibleTarget() throws Exception {
         overlay();
         var app = MainApplication.getInstance();
         org.junit.Assume.assumeTrue(android.provider.Settings.canDrawOverlays(app));
+        int[] clicks = new int[2];
         String tag = "picker-live-node";
         String label = "TouchToolLiveTarget";
         NodePickerPreview[] preview = new NodePickerPreview[1];
@@ -520,6 +602,7 @@ public class PickerTargetDeviceTest {
                 TextView patch = new TextView(ctx);
                 patch.setId(R.id.restorePickerButton);
                 patch.setText(label);
+                patch.setOnClickListener(v -> clicks[0]++);
                 patch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
                 layer.addView(patch, new FrameLayout.LayoutParams(300, 120, Gravity.CENTER));
                 assertTrue(FloatWindow.with(app).setLayout(layer).setTag(tag).setSpecial(true)
@@ -561,9 +644,11 @@ public class PickerTargetDeviceTest {
             ui(() -> {
                 picker.dismiss();
                 layer.setBackgroundColor(Color.WHITE);
+                ((TextView) patch).setText("第一个目标");
                 TextView second = new TextView(layer.getContext());
                 second.setId(R.id.restorePickerButton);
                 second.setText("第二个目标");
+                second.setOnClickListener(v -> clicks[1]++);
                 second.setTranslationX(260);
                 second.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
                 layer.addView(second, new FrameLayout.LayoutParams(300, 120, Gravity.CENTER));
@@ -579,10 +664,18 @@ public class PickerTargetDeviceTest {
             ui(() -> multi.findViewById(R.id.switchButton).performClick());
             awaitUi(() -> multi.isShown() && status(multi).contains("2 个") && visibleFrame() != null);
             ui(() -> {
-                assertTrue(screenFrame().width() > 700);
+                assertTrue(follows(patch));
                 multi.findViewById(R.id.nextHit).performClick();
                 assertTrue(((TextView) multi.findViewById(R.id.nodeSummary)).getText().toString().contains("第二个目标"));
+                assertTrue(follows(layer.getChildAt(1)));
+                Rect other = screenBounds(patch);
+                assertTrue(screenFrame(true).contains(other.centerX(), other.centerY()));
                 saveView(multi, "picker-node-multi");
+                multi.findViewById(R.id.touchButton).performClick();
+            });
+            awaitUi(() -> multi.isShown() && clicks[1] == 1 && follows(layer.getChildAt(1)));
+            ui(() -> {
+                assertEquals(0, clicks[0]);
                 multi.findViewById(R.id.nodeInfo).performClick();
             });
             String infoTag = NodeInfoFloatView.class.getName();
@@ -594,6 +687,15 @@ public class PickerTargetDeviceTest {
                 saveView(info, "picker-node-details");
                 info.findViewById(R.id.allFields).performClick();
                 info.findViewById(R.id.closeButton).performClick();
+                layer.getChildAt(1).setVisibility(View.GONE);
+            });
+            android.os.SystemClock.sleep(300);
+            ui(() -> multi.findViewById(R.id.touchButton).performClick());
+            awaitUi(() -> status(multi).contains("消失"));
+            ui(() -> {
+                assertEquals(0, clicks[0]);
+                assertEquals(1, clicks[1]);
+                layer.getChildAt(1).setVisibility(View.VISIBLE);
                 ((EditText) multi.findViewById(R.id.pathEdit)).setText(".*\n[");
             });
             awaitUi(() -> status(multi).contains("第 2 层正则") && visibleFrame() == null);
@@ -605,8 +707,13 @@ public class PickerTargetDeviceTest {
             assertNotEquals(error, miss);
             ui(() -> ((EditText) multi.findViewById(R.id.pathEdit)).setText(both));
             awaitUi(() -> status(multi).contains("2 个") && visibleFrame() != null);
-            ui(() -> multi.findViewById(R.id.collapseButton).performClick());
-            awaitUi(() -> isButtonOnly(multi) && visibleFrame() != null && screenFrame().width() > 700);
+            ui(() -> {
+                multi.findViewById(R.id.nextHit).performClick();
+                multi.findViewById(R.id.collapseButton).performClick();
+            });
+            awaitUi(() -> isButtonOnly(multi) && follows(layer.getChildAt(1)));
+            moveAside(multi);
+            ui(() -> saveScreenHit(layer, multi, "picker-node-highlight"));
             assertNotEquals(miss, button.getBackgroundTintList().getDefaultColor());
             ui(() -> patch.setVisibility(View.GONE));
             awaitUi(() -> status(multi).contains("1 个") && follows(layer.getChildAt(1)));
@@ -1099,6 +1206,10 @@ public class PickerTargetDeviceTest {
 
     // 核对实际红色像素包围盒，按半分辨率取样减少测试内存。
     static Rect screenFrame() {
+        return screenFrame(false);
+    }
+
+    private static Rect screenFrame(boolean blue) {
         View frame = visibleFrame();
         assertNotNull(frame);
         var params = (android.view.WindowManager.LayoutParams) frame.getRootView().getLayoutParams();
@@ -1117,7 +1228,9 @@ public class PickerTargetDeviceTest {
         Rect bounds = new Rect();
         for (int i = 0; i < pixels.length; i++) {
             int color = pixels[i];
-            if (Color.alpha(color) < 150 || Color.red(color) < 210 || Color.green(color) > 80 || Color.blue(color) > 80) continue;
+            if (Color.alpha(color) < 150) continue;
+            if (blue ? Color.blue(color) < 210 || Color.red(color) > 80
+                    : Color.red(color) < 210 || Color.green(color) > 80 || Color.blue(color) > 80) continue;
             int x = pos[0] + i % w * 2, y = pos[1] + i / w * 2;
             bounds.union(x, y, x + 2, y + 2);
         }

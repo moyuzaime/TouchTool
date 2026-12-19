@@ -13,6 +13,7 @@ import androidx.annotation.StringRes;
 
 import top.bogey.touch_tool.databinding.PopupScreenMenuBinding;
 import top.bogey.touch_tool.databinding.PopupScreenRowBinding;
+import top.bogey.touch_tool.ui.custom.PopupBounds;
 
 // 管理页、屏幕卡片和应用操作共用设置页的菜单行样式。
 final class ScreenMenu {
@@ -51,13 +52,15 @@ final class ScreenMenu {
 
     // 按锚点上下可用空间限制高度，横屏及小窗仍能滚动到末项。
     void show(View anchor) {
-        int available = popup.getMaxAvailableHeight(anchor) - ui.dp(8);
-        menu.getRoot().measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        // END 定位会在首次布局前使用窗口宽度，保留 WRAP_CONTENT 会让菜单贴到屏幕边缘。
-        popup.setWidth(menu.getRoot().getMeasuredWidth());
-        int height = menu.getRoot().getMeasuredHeight();
-        popup.setHeight(available > 0 ? Math.min(height, available) : height);
+        PopupBounds bounds = new PopupBounds(anchor);
+        menu.getRoot().measure(View.MeasureSpec.makeMeasureSpec(bounds.width(), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.UNSPECIFIED);
+        int width = Math.min(bounds.width(), menu.getRoot().getMeasuredWidth());
+        int height = Math.min(bounds.height(), menu.getRoot().getMeasuredHeight());
+        popup.setWidth(width);
+        popup.setHeight(height);
         int inset = anchor instanceof androidx.appcompat.widget.Toolbar ? ui.dp(8) : 0;
-        popup.showAsDropDown(anchor, -inset, 0, Gravity.END);
+        int offset = anchor.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? inset : anchor.getWidth() - width - inset;
+        popup.showAsDropDown(anchor, bounds.x(width, offset), bounds.y(height, 0), Gravity.LEFT);
     }
 }
