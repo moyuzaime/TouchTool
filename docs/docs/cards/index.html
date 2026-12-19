@@ -1243,6 +1243,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>虚拟屏</strong>：通过 Root 或 Shizuku 在任务当前虚拟屏执行，按目标屏宽高换算录制点，保留轨迹的拐点、多指状态和时长。
 </li>
+<li><strong>选取与测试</strong>　选取手势时可点回放，在当前屏幕试放录制的轨迹。普通手势值不显示回放按钮。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/TOUCH.png"><img src="../../cards/TOUCH.png" loading="lazy" alt="执行手势卡片" width="216" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -1262,6 +1264,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-TOUCH_POINT" style="margin-top:2rem;">点击位置（<code>ActionType.TOUCH_POINT</code>）</h3>
 <ul>
 <li><strong>用途</strong>：在指定坐标处点击（或长按），支持无障碍与 Shell 两种点击方式、随机偏移与随机按压时长。
+</li>
+<li><strong>选取与测试</strong>　点位置针脚打开选择窗，试点按钮会在当前屏幕实际点击一次。普通位置输入只保留选取和保存。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/TOUCH_POINT.png"><img src="../../cards/TOUCH_POINT.png" loading="lazy" alt="点击位置卡片" width="324" /></a>
 </li>
@@ -1334,6 +1338,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：截取当前屏幕，查找指定颜色（按面积范围过滤）的区域并点击（或长按），可一次点击所有匹配区域；找不到时走「未达成」针脚。Android 11 以下需要在任务里配合「屏幕录制开关」动作截屏。
 </li>
+<li><strong>选取与测试</strong>　点颜色针脚右上角的双箭头，可调相似度、框选区域或恢复全屏。试点会重新找色，只点首个符合面积和区域限制的色块中心。保存同步颜色、相似度和区域限制。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/TOUCH_COLOR.png"><img src="../../cards/TOUCH_COLOR.png" loading="lazy" alt="点击颜色卡片" width="360" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -1361,6 +1367,8 @@ return String(n + 1);</code></pre>
 <li><strong>用途</strong>：按录制路径执行单指或多指滑动，支持时长倍率、随机偏移；轨迹显示受本卡针脚控制，开启时无视全局开关强制显示。
 </li>
 <li><strong>虚拟屏</strong>：使用目标屏坐标执行滑动，轨迹提示仅在主屏任务中显示。首次按下失败时按本章的虚拟屏手势规则回退，任务日志显示实际通道和失败阶段。
+</li>
+<li><strong>选取与测试</strong>　选取手势时可在当前屏幕回放原始轨迹。试放不会执行后续卡片。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/GESTURE.png"><img src="../../cards/GESTURE.png" loading="lazy" alt="手势滑动卡片" width="228" /></a>
 </li>
@@ -2949,6 +2957,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：用所选 OCR 模型识别图片中的文字。输出全部识别文字按行拼接的文本，并逐条输出每条文字的文本、区域与置信度；未安装 OCR 模型时检查报错。
 </li>
+<li><strong>选取与测试</strong>　图片由「获取屏幕界面」或「裁剪图片」直接提供时，在来源卡的区域选择窗点双箭头，可用本卡模型和置信度试读屏幕文字。保存后可一次撤销两张卡的修改。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/GET_OCR_TEXT.png"><img src="../../cards/GET_OCR_TEXT.png" loading="lazy" alt="OCR识别文本卡片" width="288" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -2976,6 +2986,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：在图片中查找指定文字。按检查间隔反复执行 OCR 查找，找到后输出命中区域、识别文本与置信度并走「执行」，超时走「未达成」。
 </li>
+<li><strong>选取与测试</strong>　图片由「获取屏幕界面」或「裁剪图片」直接提供时，在来源卡的区域选择窗点双箭头，可用本卡模型和置信度试读屏幕文字。保存后可一次撤销两张卡的修改。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/FIND_OCR_TEXT.png"><img src="../../cards/FIND_OCR_TEXT.png" loading="lazy" alt="OCR查找文本卡片" width="336" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -3002,6 +3014,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-IS_OCR_TEXT_EXIST" style="margin-top:2rem;">OCR文本是否存在（<code>ActionType.IS_OCR_TEXT_EXIST</code>）</h3>
 <ul>
 <li><strong>用途</strong>：判断图片中是否存在指定文字。识别后按置信度过滤，任一识别文本包含目标文字（支持正则、忽略大小写）时结果置真，否则保持假。
+</li>
+<li><strong>选取与测试</strong>　图片由「获取屏幕界面」或「裁剪图片」直接提供时，在来源卡的区域选择窗点双箭头，可用本卡模型和置信度试读屏幕文字。保存后可一次撤销两张卡的修改。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/IS_OCR_TEXT_EXIST.png"><img src="../../cards/IS_OCR_TEXT_EXIST.png" loading="lazy" alt="OCR文本是否存在卡片" width="264" /></a>
 </li>
@@ -3217,6 +3231,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：「身份」「正则路径」方式查全部窗口，其余方式查当前活动窗口。
 </li>
+<li><strong>选取与测试</strong>　在「身份」针脚点双箭头可测试控件，保存同时写入身份路径和「精确身份」。切到「正则路径」后逐层匹配，预览和试点取首个命中，不改「精确身份」。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/FIND_NODE.png"><img src="../../cards/FIND_NODE.png" loading="lazy" alt="查找控件卡片" width="300" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -3275,6 +3291,8 @@ return String(n + 1);</code></pre>
 <li><strong>何时用</strong>：需要先判断界面有没有某个控件再分支时，例如弹窗出现就点掉、没出现就跳过。
 </li>
 <li><strong>前提</strong>：同「查找控件」——「身份」「正则路径」方式查全部窗口，其余方式查当前活动窗口。
+</li>
+<li><strong>选取与测试</strong>　在「身份」针脚点双箭头可测试控件，保存同时写入身份路径和「精确身份」。切到「正则路径」后逐层匹配，预览和试点取首个命中，不改「精确身份」。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/IS_NODE_EXIST.png"><img src="../../cards/IS_NODE_EXIST.png" loading="lazy" alt="控件是否存在卡片" width="288" /></a>
 </li>
@@ -3512,6 +3530,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：只想「找到就点」、不需要拿到控件对象时，用一张卡完成查找与点击；页面没加载出来时走「未达成」重试。
 </li>
+<li><strong>选取与测试</strong>　选择坐标定位后，位置选择窗可在当前屏幕试点一次。试点使用短按。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/TOUCH_NODE_FIND.png"><img src="../../cards/TOUCH_NODE_FIND.png" loading="lazy" alt="查找并点击卡片" width="252" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -3617,6 +3637,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>用途</strong>：获取当前屏幕指定区域的图片。执行时对当前屏幕截图并按「区域」裁剪，输出图片与区域左上角坐标；开启实时模式后不参与执行链，由输入针脚变化触发刷新。
 </li>
+<li><strong>选取与测试</strong>　图片输出直接连到「OCR识别文本」「OCR查找文本」或「OCR文本是否存在」后，区域选择窗可测试当前屏幕的选区。保存同时更新本卡区域和所选 OCR 卡的模型、置信度。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/GET_IMAGE.png"><img src="../../cards/GET_IMAGE.png" loading="lazy" alt="获取屏幕界面卡片" width="384" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -3656,6 +3678,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-CROP_IMAGE" style="margin-top:2rem;">裁剪图片（<code>ActionType.CROP_IMAGE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：裁剪图片。按「区域」从输入图片中裁剪，输出裁剪出的图片与裁剪区域左上角的偏移坐标。
+</li>
+<li><strong>选取与测试</strong>　图片输出直接连到「OCR识别文本」「OCR查找文本」或「OCR文本是否存在」后，区域选择窗可测试当前屏幕的选区。保存同时更新本卡区域和所选 OCR 卡的模型、置信度。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/CROP_IMAGE.png"><img src="../../cards/CROP_IMAGE.png" loading="lazy" alt="裁剪图片卡片" width="384" /></a>
 </li>
@@ -3932,6 +3956,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：识别指定颜色在图片中的所有区域。按检查间隔反复查找，把面积在颜色设定范围内的色块输出为区域列表并走「执行」，超时走「未达成」。
 </li>
+<li><strong>选取与测试</strong>　从颜色针脚进入测试，用当前屏幕和卡片的相似度试找，预览第一个面积合适的色块。保存同时写入颜色和相似度。运行时仍按图片针脚的连线取图。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/FIND_COLORS.png"><img src="../../cards/FIND_COLORS.png" loading="lazy" alt="识别颜色卡片" width="348" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -3982,6 +4008,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断指定颜色是否存在。对来源图片（不连线时截屏）做颜色匹配，找到即输出结果为真（颜色的面积范围不参与判断）。
 </li>
+<li><strong>选取与测试</strong>　从颜色针脚测试当前屏幕，任一色块匹配即可，忽略面积限制。保存同时写入颜色和相似度。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/IS_COLOR_EXIST.png"><img src="../../cards/IS_COLOR_EXIST.png" loading="lazy" alt="颜色是否存在卡片" width="324" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -4000,6 +4028,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-COLOR_EQUAL" style="margin-top:2rem;">颜色比较（<code>ActionType.COLOR_EQUAL</code>）</h3>
 <ul>
 <li><strong>用途</strong>：判断两个颜色是否相似。按所选「距离算法」计算两色距离，距离不超过「RGB偏移」时结果为真。
+</li>
+<li><strong>选取与测试</strong>　这两个颜色输入用于互相比较，选取时不显示屏幕找色测试。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/COLOR_EQUAL.png"><img src="../../cards/COLOR_EQUAL.png" loading="lazy" alt="颜色比较卡片" width="312" /></a>
 </li>
@@ -4245,6 +4275,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-POINT_OFFSET" style="margin-top:2rem;">位置偏移（<code>ActionType.POINT_OFFSET</code>）</h3>
 <ul>
 <li><strong>用途</strong>：将位置进行偏移。把输入位置与偏移坐标逐轴相加，结果写入结果针脚。
+</li>
+<li><strong>选取与测试</strong>　这里的位置用于计算偏移，选择窗不显示试点按钮。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/POINT_OFFSET.png"><img src="../../cards/POINT_OFFSET.png" loading="lazy" alt="位置偏移卡片" width="336" /></a>
 </li>

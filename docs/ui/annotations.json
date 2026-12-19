@@ -44,9 +44,47 @@
       "source": "color-picker-preview.png",
       "out": "color-picker-preview.png",
       "boxes": [
-        {"n": 1, "x": 22, "y": 279, "w": 460, "h": 156},
-        {"n": 2, "x": 22, "y": 446, "w": 460, "h": 219},
-        {"n": 3, "x": 22, "y": 679, "w": 460, "h": 129}
+        {"n": 1, "x": 24, "y": 145, "w": 412, "h": 133},
+        {"n": 2, "x": 24, "y": 282, "w": 410, "h": 132},
+        {"n": 3, "x": 67, "y": 417, "w": 296, "h": 71}
+      ]
+    },
+    {
+      "source": "picker-color-test.png",
+      "out": "picker-color-test.png",
+      "boxes": [
+        {"n": 1, "x": 42, "y": 110, "w": 474, "h": 229},
+        {"n": 2, "x": 344, "y": 398, "w": 184, "h": 84}
+      ]
+    },
+    {
+      "source": "picker-node-test.png",
+      "out": "picker-node-test.png",
+      "boxes": [
+        {"n": 1, "x": 22, "y": 114, "w": 507, "h": 87},
+        {"n": 2, "x": 346, "y": 263, "w": 181, "h": 86}
+      ]
+    },
+    {
+      "source": "picker-ocr-test.png",
+      "out": "picker-ocr-test.png",
+      "boxes": [
+        {"n": 1, "x": 27, "y": 113, "w": 501, "h": 96},
+        {"n": 2, "x": 43, "y": 210, "w": 469, "h": 133}
+      ]
+    },
+    {
+      "source": "picker-point-plain.png",
+      "out": "picker-point-plain.png",
+      "boxes": [
+        {"n": 1, "x": 25, "y": 171, "w": 247, "h": 75}
+      ]
+    },
+    {
+      "source": "picker-gesture-plain.png",
+      "out": "picker-gesture-plain.png",
+      "boxes": [
+        {"n": 1, "x": 32, "y": 333, "w": 270, "h": 82}
       ]
     },
     {

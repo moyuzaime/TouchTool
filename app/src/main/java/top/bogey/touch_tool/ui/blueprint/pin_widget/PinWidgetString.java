@@ -254,11 +254,14 @@ public class PinWidgetString extends PinWidget<PinString> {
                 binding.editText.setText(nodePath.getSimpleValue());
                 binding.pickButton.setIconResource(R.drawable.icon_widgets);
                 binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_path));
-                binding.pickButton.setOnClickListener(v -> new NodePickerPreview(getContext(), result -> {
-                    nodePath.setValue(result);
-                    pinView.getPin().notifyValueUpdated(card.getTask());
-                    binding.editText.setText(nodePath.getSimpleValue());
-                }, nodePath.getValue()).show());
+                binding.pickButton.setOnClickListener(v -> {
+                    if (new PickerTestPins(card, pinView).openNode()) return;
+                    new NodePickerPreview(getContext(), result -> {
+                        nodePath.setValue(result);
+                        pinView.getPin().notifyValueUpdated(card.getTask());
+                        binding.editText.setText(nodePath.getSimpleValue());
+                    }, nodePath.getValue()).show();
+                });
             }
             case NODE_PATH_TEXT -> {
                 PinNodePathTextString nodePath = (PinNodePathTextString) pinBase;
@@ -275,13 +278,16 @@ public class PinWidgetString extends PinWidget<PinString> {
                 });
                 binding.pickButton.setIconResource(R.drawable.icon_text_fields);
                 binding.pickButton.setContentDescription(getContext().getString(R.string.control_pin_text));
-                binding.pickButton.setOnClickListener(v -> new NodePickerPreview(getContext(), result -> {
-                    nodePath.setValue(result);
-                    String regex = AppUtil.formatRegex(nodePath.getValue());
-                    nodePath.setValue(regex);
-                    pinView.getPin().notifyValueUpdated(card.getTask());
-                    binding.editText.setText(regex);
-                }, null).show());
+                binding.pickButton.setOnClickListener(v -> {
+                    if (new PickerTestPins(card, pinView).openNode()) return;
+                    new NodePickerPreview(getContext(), result -> {
+                        nodePath.setValue(result);
+                        String regex = AppUtil.formatRegex(nodePath.getValue());
+                        nodePath.setValue(regex);
+                        pinView.getPin().notifyValueUpdated(card.getTask());
+                        binding.editText.setText(regex);
+                    }, null).show();
+                });
             }
             case TASK_ID, ALL_TASK_ID -> {
                 Task task = TaskSaver.getInstance().upFindTask(card.getTask(), pinBase.getValue());

@@ -43,7 +43,7 @@ public class PinWidgetTouch extends PinWidget<PinTouchPath> {
             pinBase.setAnchor(result.getAnchor());
             pinView.getPin().notifyValueUpdated(card.getTask());
             binding.pathView.setPath(result.getPathParts());
-        }, pinBase).show());
+        }, pinBase, new PickerTestPins(card, pinView).canPlay()).show());
     }
 
     @Override

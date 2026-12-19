@@ -2,10 +2,7 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,13 +13,11 @@ import androidx.annotation.NonNull;
 
 import java.util.List;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.databinding.FloatPickerColorPreviewBinding;
-import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.ui.custom.float_view.KeepAliveFloatView;
-import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
 import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.DisplayUtil;
@@ -33,7 +28,13 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 @SuppressLint("ViewConstructor")
 public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
     private final FloatPickerColorPreviewBinding binding;
+    private final PinColor.ColorInfo colorInfo;
     private boolean test;
+    private boolean useSize;
+    private Rect region;
+    private boolean regionChanged;
+
+    public record Selection(PinColor.ColorInfo color, int similarity, Rect region, boolean regionChanged) {}
 
     public static void showPicker(ResultCallback<PinColor.ColorInfo> callback, int value) {
         KeepAliveFloatView keepView = (KeepAliveFloatView) FloatWindow.getView(KeepAliveFloatView.class.getName());
@@ -50,7 +51,7 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
 
         binding = FloatPickerColorPreviewBinding.inflate(LayoutInflater.from(context), this, true);
 
-        PinColor.ColorInfo colorInfo = new PinColor.ColorInfo(color.getColor(), color.getMinArea(), color.getMaxArea());
+        colorInfo = new PinColor.ColorInfo(color.getColor(), color.getMinArea(), color.getMaxArea());
 
         int colorValue = colorInfo.getColor();
         binding.redEdit.setText(String.valueOf(Color.red(colorValue)));
@@ -84,21 +85,6 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         binding.copyRgbButton.setOnClickListener(v -> AppUtil.copyToClipboard(context, binding.colorRgbText.getText().toString()));
         binding.copyHexButton.setOnClickListener(v -> AppUtil.copyToClipboard(context, binding.colorHexText.getText().toString()));
 
-        binding.switchButton.setVisibility(VISIBLE);
-        binding.switchButton.setOnClickListener(v -> {
-            test = !test;
-            binding.title.setText(test ? R.string.picker_test_title : R.string.picker_color_title);
-            binding.contentBox.setVisibility(test ? GONE : VISIBLE);
-            binding.testBox.setVisibility(test ? VISIBLE : GONE);
-            if (test) {
-                FloatWindow.hide(tag);
-                postDelayed(() -> {
-                    matchImage(colorInfo);
-                    FloatWindow.show(tag);
-                }, 100);
-            }
-        });
-
         binding.backButton.setOnClickListener(v -> dismiss());
 
         binding.saveButton.setOnClickListener(v -> {
@@ -117,42 +103,88 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
             binding.blueEdit.setText(String.valueOf(Color.blue(resultColor)));
 
             refreshColorInfo(colorInfo);
-        }, colorInfo).show());
+            if (test) post(() -> binding.matchButton.performClick());
+        }, colorInfo, (int) binding.timeSlider.getValue()).show());
+    }
 
-        binding.timeSlider.setLabelFormatter(value -> getContext().getString(R.string.picker_color_offset, (int) value));
-        binding.matchButton.setOnClickListener(v -> {
-            FloatWindow.hide(tag);
-            postDelayed(() -> {
-                matchImage(colorInfo);
-                FloatWindow.show(tag);
-            }, 100);
+    // 只给屏幕找色目标开放测试，查找区域仅对应点击颜色卡。
+    public static ColorPickerPreview forTarget(Context context, PinColor.ColorInfo color, int similarity,
+                                                boolean filterSize, PinArea area, ResultCallback<Selection> save) {
+        ColorPickerPreview preview = new ColorPickerPreview(context, null, color);
+        preview.bindTarget(similarity, filterSize, area, save);
+        return preview;
+    }
+
+    // 调整的参数和选取的颜色均留在本窗口，返回时全部放弃。
+    private void bindTarget(int similarity, boolean filterSize, PinArea area, ResultCallback<Selection> save) {
+        useSize = filterSize;
+        PickerScreenTest screen = new PickerScreenTest(this, binding.status, binding.matchedImage);
+        binding.switchButton.setVisibility(VISIBLE);
+        binding.switchButton.setOnClickListener(v -> {
+            test = !test;
+            binding.title.setText(test ? R.string.picker_color_test : R.string.picker_color_title);
+            binding.contentBox.setVisibility(test ? GONE : VISIBLE);
+            binding.testBox.setVisibility(test ? VISIBLE : GONE);
+            if (test) binding.matchButton.performClick();
         });
+        binding.timeSlider.setValue(Math.clamp(similarity, 0, 100));
+        binding.timeSlider.setLabelFormatter(value -> getContext().getString(R.string.picker_color_offset, (int) value));
+        binding.level.setText(getContext().getString(R.string.picker_color_offset, (int) binding.timeSlider.getValue()));
+        binding.timeSlider.addOnChangeListener((slider, value, user) -> {
+            binding.level.setText(getContext().getString(R.string.picker_color_offset, (int) value));
+            screen.clear();
+        });
+        if (area != null) {
+            binding.regionBox.setVisibility(VISIBLE);
+            setRegion(area.getRegionOrNull());
+            binding.fullButton.setOnClickListener(v -> {
+                regionChanged = true;
+                setRegion(null);
+                screen.clear();
+            });
+            binding.regionButton.setOnClickListener(v -> new AreaPicker(getContext(), result -> {
+                if (result == null) return;
+                regionChanged = true;
+                setRegion(new PinArea(result).getRegionOrNull());
+                screen.clear();
+            }, region == null ? DisplayUtil.getScreenArea(getContext()) : region).show());
+        }
+        binding.matchButton.setOnClickListener(v -> match(screen, false));
+        binding.touchButton.setOnClickListener(v -> match(screen, true));
+        binding.saveButton.setOnClickListener(v -> {
+            save.onResult(new Selection(colorInfo, (int) binding.timeSlider.getValue(), region, regionChanged));
+            dismiss();
+        });
+    }
 
-        binding.touchButton.setOnClickListener(v -> {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            if (service != null && service.isEnabled()) {
-                FloatWindow.hide(tag);
-                postDelayed(() -> {
-                    Bitmap bitmap = service.tryGetScreenShot();
-                    FloatWindow.show(tag);
-                    if (bitmap != null) {
-                        int offset = (int) binding.timeSlider.getValue();
-                        List<Rect> rectList = DisplayUtil.matchColor(bitmap, colorInfo.getColor(), null, offset);
-                        if (rectList == null || rectList.isEmpty()) return;
-                        Rect rect = rectList.get(0);
-                        int x = rect.left + rect.width() / 2;
-                        int y = rect.top + rect.height() / 2;
-                        service.runGesture(x, y, 50, null);
-                        TouchPathFloatView.showGesture(x, y);
-                    }
-                }, 100);
+    // 全屏与框选区域互斥，重选时沿用上次矩形。
+    private void setRegion(Rect value) {
+        region = value;
+        binding.fullButton.setEnabled(region != null);
+        binding.regionButton.setText(region == null ? R.string.picker_test_region_select : R.string.picker_test_region_reselect);
+    }
+
+    // 找色和点击按面积过滤；颜色是否存在只判断是否有匹配的色块。
+    private void match(PickerScreenTest screen, boolean touch) {
+        int similarity = (int) binding.timeSlider.getValue();
+        screen.run(touch, bitmap -> {
+            List<Rect> matches = DisplayUtil.matchColor(bitmap, colorInfo.getColor(), region, similarity);
+            if (matches == null) return null;
+            for (Rect rect : matches) {
+                int size = rect.width() * rect.height();
+                if (!useSize || (size >= colorInfo.getMinArea() && size <= colorInfo.getMaxArea())) {
+                    return screen.mark(bitmap, rect, null);
+                }
             }
+            return null;
         });
     }
 
     @SuppressLint("DefaultLocale")
     private void refreshColorInfo(PinColor.ColorInfo colorInfo) {
-        binding.color.setBackgroundColor(colorInfo.getColor());
+        // 新建颜色的面积上下限均为零。手输 RGB 时先允许所有面积，已框定的范围原样保留。
+        if (useSize && colorInfo.getMinArea() == 0 && colorInfo.getMaxArea() == 0) colorInfo.setMaxArea(Integer.MAX_VALUE);
+        binding.color.setCardBackgroundColor(colorInfo.getColor());
         binding.colorRgbText.setText(String.format("%d,%d,%d", Color.red(colorInfo.getColor()), Color.green(colorInfo.getColor()), Color.blue(colorInfo.getColor())));
         binding.colorHexText.setText(String.format("#%06X", 0xFFFFFF & colorInfo.getColor()));
     }
@@ -165,42 +197,6 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         } catch (NumberFormatException e) {
             AppLog.e(e);
             return 0;
-        }
-    }
-
-    private void matchImage(PinColor.ColorInfo colorInfo) {
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service == null || !service.isEnabled()) return;
-
-        Bitmap bitmap = service.tryGetScreenShot();
-        if (bitmap != null) {
-            int offset = (int) binding.timeSlider.getValue();
-            List<Rect> rectList = DisplayUtil.matchColor(bitmap, colorInfo.getColor(), null, offset);
-            if (rectList == null || rectList.isEmpty()) binding.matchedImage.setImageDrawable(null);
-            else {
-                Rect rect = rectList.get(0);
-                for (Rect r : rectList) {
-                    int areaSize = r.width() * r.height();
-                    if (areaSize >= colorInfo.getMinArea() && areaSize <= colorInfo.getMaxArea()) {
-                        rect = r;
-                        break;
-                    }
-                }
-
-                int px = (int) DisplayUtil.dp2px(getContext(), 16);
-                Rect area = DisplayUtil.safeClipBitmapArea(bitmap, rect.left - px, rect.top - px, rect.width() + px * 2, rect.height() + px * 2);
-                if (area == null) return;
-                Bitmap clipBitmap = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-                if (clipBitmap == null) return;
-                Paint paint = new Paint();
-                paint.setColor(Color.RED);
-                paint.setStrokeWidth(2);
-                paint.setStyle(Paint.Style.STROKE);
-                Canvas canvas = new Canvas(clipBitmap);
-                canvas.translate(rect.left - area.left, rect.top - area.top);
-                canvas.drawRect(new Rect(0, 0, rect.width(), rect.height()), paint);
-                binding.matchedImage.setImageBitmap(clipBitmap);
-            }
         }
     }
 }

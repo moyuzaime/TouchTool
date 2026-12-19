@@ -26,7 +26,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
-                android:contentDescription="@string/control_preview"
+                android:visibility="gone"
+                android:contentDescription="@string/picker_ocr_test"
                 style="?attr/iconButtonFilled"
                 app:icon="@drawable/icon_swap_horiz" />
 
@@ -132,7 +133,7 @@
 
             <LinearLayout
                 android:id="@+id/testBox"
-                android:layout_width="match_parent"
+                android:layout_width="240dp"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
@@ -145,7 +146,11 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/spinner"
-                        style="?attr/iconButtonOutlined"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:layout_gravity="center_vertical"
                         android:layout_weight="1" />
 
@@ -157,26 +162,31 @@
 
                 </com.google.android.material.button.MaterialButtonGroup>
 
-                <FrameLayout
-                    android:layout_width="192dp"
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/level"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:paddingHorizontal="-12dp">
+                    android:gravity="center"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
 
-                    <com.google.android.material.slider.Slider
-                        android:id="@+id/timeSlider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:stepSize="1"
-                        android:value="60"
-                        android:valueFrom="1"
-                        android:valueTo="100"
-                        app:thumbHeight="?attr/iconButtonSize"
-                        app:trackColorInactive="?attr/colorSurface" />
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/timeSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="1"
+                    android:value="60"
+                    android:valueFrom="0"
+                    android:valueTo="100" />
 
-                </FrameLayout>
-
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="4"
+                    android:text="@string/picker_match_ready"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
             </LinearLayout>
 

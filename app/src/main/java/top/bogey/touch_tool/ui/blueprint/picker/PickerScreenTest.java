@@ -1,0 +1,157 @@
+package top.bogey.touch_tool.ui.blueprint.picker;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Function;
+
+import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.other.NodeInfo;
+import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.ui.custom.float_view.MarkTargetFloatView;
+import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
+import top.bogey.touch_tool.utils.AppLog;
+import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.ThreadUtil;
+import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
+
+// 先隐藏选取窗，再在后台读取本次屏幕。只有原窗口仍在时才显示结果或执行试点。
+final class PickerScreenTest {
+    record Result(String text, Bitmap preview, Rect area, NodeInfo node) {}
+
+    private final BasePicker<?> picker;
+    private final TextView status;
+    private final ImageView image;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean running;
+    private int requestId;
+
+    PickerScreenTest(BasePicker<?> picker, TextView status, ImageView image) {
+        this.picker = picker;
+        this.status = status;
+        this.image = image;
+    }
+
+    // 调整参数后清掉旧截图和命中提示。
+    void clear() {
+        status.setText(R.string.picker_match_ready);
+        if (image != null) image.setImageDrawable(null);
+    }
+
+    // 生成独立缩略图，避免给共享截图画框，整屏控件也只分配预览尺寸。
+    Result mark(Bitmap screen, Rect rect, NodeInfo node) {
+        if (rect == null || rect.isEmpty()) return null;
+        float density = picker.getResources().getDisplayMetrics().density;
+        int pad = (int) (16 * density);
+        Rect crop = DisplayUtil.safeClipBitmapArea(screen, rect.left - pad, rect.top - pad,
+                rect.width() + pad * 2, rect.height() + pad * 2);
+        if (crop == null) return null;
+        float scale = Math.min(1f, 200 * density / Math.max(crop.width(), crop.height()));
+        int w = Math.max(1, Math.round(crop.width() * scale));
+        int h = Math.max(1, Math.round(crop.height() * scale));
+        Bitmap preview = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(preview);
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        canvas.drawBitmap(screen, crop, new Rect(0, 0, w, h), paint);
+        canvas.scale(scale, scale);
+        canvas.translate(-crop.left, -crop.top);
+        paint.setColor(Color.RED);
+        paint.setStrokeWidth(Math.max(2, density / scale));
+        paint.setStyle(Paint.Style.STROKE);
+        canvas.drawRect(rect, paint);
+        return new Result(picker.getContext().getString(R.string.picker_match_found, rect.centerX(), rect.centerY()),
+                preview, rect, node);
+    }
+
+    // 每次试点重新识别，不复用上一次命中的位置。
+    void run(boolean touch, Function<Bitmap, Result> match) {
+        if (running || !picker.isAttachedToWindow()) return;
+        running = true;
+        int id = ++requestId;
+        clear();
+        FloatWindow.hide(picker.tag);
+        main.postDelayed(() -> {
+            if (!current(id)) return;
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            try {
+                ThreadUtil.getExecutorService().execute(() -> {
+                    try (var frame = service == null || !service.isEnabled() ? null : service.acquireScreenFrame()) {
+                        Bitmap screen = frame == null ? null : frame.bitmap();
+                        if (screen == null) {
+                            main.post(() -> finish(id, R.string.vision_preview_error));
+                            return;
+                        }
+                        Result result = match.apply(screen);
+                        main.post(() -> showResult(id, service, result, touch));
+                    } catch (RuntimeException e) {
+                        AppLog.e(e);
+                        main.post(() -> finish(id, R.string.vision_preview_error));
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                finish(id, R.string.vision_busy);
+            }
+        }, 100);
+    }
+
+    // 同名窗口重新打开后，旧请求不能再执行手势或操作新窗口。
+    private boolean current(int id) {
+        return id == requestId && running && picker.isAttachedToWindow() && FloatWindow.getView(picker.tag) == picker;
+    }
+
+    // 控件走无障碍节点点击，颜色按实际命中区域的中心点击。
+    private void showResult(int id, MainAccessibilityService service, Result result, boolean touch) {
+        if (!current(id)) return;
+        if (result == null) {
+            finish(id, R.string.picker_match_missing);
+            return;
+        }
+        status.setText(result.text());
+        if (image != null) image.setImageBitmap(result.preview());
+        if (!touch) {
+            finish(id, 0);
+            return;
+        }
+        try {
+            if (!service.isEnabled()) {
+                finish(id, R.string.vision_preview_touch_failed);
+            } else if (result.node() != null) {
+                AccessibilityNodeInfo node = result.node().node;
+                boolean success = node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (success) MarkTargetFloatView.showTargetArea(result.area());
+                finish(id, success ? R.string.vision_preview_touch_done : R.string.vision_preview_touch_failed);
+            } else {
+                int x = result.area().centerX(), y = result.area().centerY();
+                Runnable timeout = () -> finish(id, R.string.vision_preview_touch_failed);
+                main.postDelayed(timeout, 1500);
+                service.runGesture(x, y, 50, success -> {
+                    main.removeCallbacks(timeout);
+                    if (!current(id)) return;
+                    if (success) TouchPathFloatView.showGesture(x, y);
+                    finish(id, success ? R.string.vision_preview_touch_done : R.string.vision_preview_touch_failed);
+                });
+            }
+        } catch (RuntimeException e) {
+            AppLog.e(e);
+            finish(id, R.string.vision_preview_touch_failed);
+        }
+    }
+
+    // 识别失败、手势超时也恢复预览窗。
+    private void finish(int id, int message) {
+        if (!current(id)) return;
+        running = false;
+        if (message != 0) status.setText(message);
+        FloatWindow.show(picker.tag);
+    }
+}

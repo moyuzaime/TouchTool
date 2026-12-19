@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_node_test">控件测试</string>
+    <string name="picker_regex_test">正则路径测试</string>
+    <string name="picker_color_test">颜色测试</string>
+    <string name="picker_ocr_test">OCR 测试</string>
+    <string name="picker_match_ready">待识别</string>
+    <string name="picker_match_missing">未找到匹配结果</string>
+    <string name="picker_match_found">已找到（%1$d, %2$d）</string>
+    <string name="picker_target_changed">卡片或连线已变化，请重新选取</string>
+</resources>

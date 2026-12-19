@@ -64,13 +64,16 @@ public class PinWidgetArea extends PinWidget<PinArea> {
             }
         });
 
-        binding.pickButton.setOnClickListener(v -> new AreaPickerPreview(getContext(), result -> {
-            area.set(result);
-            binding.leftEdit.setText(String.valueOf(area.left));
-            binding.topEdit.setText(String.valueOf(area.top));
-            binding.rightEdit.setText(String.valueOf(area.right));
-            binding.bottomEdit.setText(String.valueOf(area.bottom));
-        }, area).show());
+        binding.pickButton.setOnClickListener(v -> {
+            if (new PickerTestPins(card, pinView).openArea(v)) return;
+            new AreaPickerPreview(getContext(), result -> {
+                area.set(result);
+                binding.leftEdit.setText(String.valueOf(area.left));
+                binding.topEdit.setText(String.valueOf(area.top));
+                binding.rightEdit.setText(String.valueOf(area.right));
+                binding.bottomEdit.setText(String.valueOf(area.bottom));
+            }, area).show();
+        });
     }
 
     @Override

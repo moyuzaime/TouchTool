@@ -470,7 +470,7 @@ public class ImagePickerPreviewDeviceTest {
     }
 
     // 在主线程读取悬浮窗状态，避免按固定延时猜测截图和匹配的完成时间。
-    private static void awaitUi(BooleanSupplier condition) {
+    static void awaitUi(BooleanSupplier condition) {
         long deadline = SystemClock.uptimeMillis() + 10000;
         AtomicBoolean done = new AtomicBoolean();
         while (SystemClock.uptimeMillis() < deadline) {
@@ -481,7 +481,7 @@ public class ImagePickerPreviewDeviceTest {
         fail("等待真机测试条件超时");
     }
 
-    private static void saveView(View view, String name) {
+    static void saveView(View view, String name) {
         if (!"true".equals(InstrumentationRegistry.getArguments().getString("visionDocs"))) return;
         int spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         view.measure(View.MeasureSpec.makeMeasureSpec(850, View.MeasureSpec.AT_MOST), spec);

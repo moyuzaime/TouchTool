@@ -77,7 +77,7 @@ public class PinWidgetPoint extends PinWidget<PinPoint> {
             }
 
             // 定位按钮同样先取当前值，只改被选中的点
-            new PointPickerPreview(getContext(), this::applyPickedPoint, pinBase.getValue()).show();
+            new PointPickerPreview(getContext(), this::applyPickedPoint, pinBase.getValue(), new PickerTestPins(card, pinView).canPlay()).show();
         });
     }
 

@@ -30,15 +30,18 @@ public class PinWidgetColor extends PinWidget<PinColor> {
         binding.colorText.setText(colorInfo.getColorString());
         binding.color.setBackgroundColor(colorInfo.getColor());
 
-        binding.pickButton.setOnClickListener(v -> new ColorPickerPreview(getContext(), result -> {
-            colorInfo.setColor(result.getColor());
-            colorInfo.setMinArea(result.getMinArea());
-            colorInfo.setMaxArea(result.getMaxArea());
-            pinView.getPin().notifyValueUpdated(card.getTask());
-            binding.colorText.setText(colorInfo.getColorString());
-            binding.colorText.setTextColor(DisplayUtil.getTextColor(colorInfo.getColor()));
-            binding.color.setBackgroundColor(colorInfo.getColor());
-        }, colorInfo).show());
+        binding.pickButton.setOnClickListener(v -> {
+            if (new PickerTestPins(card, pinView).openColor()) return;
+            new ColorPickerPreview(getContext(), result -> {
+                colorInfo.setColor(result.getColor());
+                colorInfo.setMinArea(result.getMinArea());
+                colorInfo.setMaxArea(result.getMaxArea());
+                pinView.getPin().notifyValueUpdated(card.getTask());
+                binding.colorText.setText(colorInfo.getColorString());
+                binding.colorText.setTextColor(DisplayUtil.getTextColor(colorInfo.getColor()));
+                binding.color.setBackgroundColor(colorInfo.getColor());
+            }, colorInfo).show();
+        });
     }
 
     @Override

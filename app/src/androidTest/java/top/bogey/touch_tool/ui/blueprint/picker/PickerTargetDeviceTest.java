@@ -1,0 +1,453 @@
+package top.bogey.touch_tool.ui.blueprint.picker;
+
+import static org.junit.Assert.*;
+import static top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreviewDeviceTest.awaitUi;
+import static top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreviewDeviceTest.saveView;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.appcompat.view.ContextThemeWrapper;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.slider.Slider;
+
+import org.junit.Test;
+
+import java.util.concurrent.FutureTask;
+
+import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.image.ColorEqualAction;
+import top.bogey.touch_tool.bean.action.image.CropImageAction;
+import top.bogey.touch_tool.bean.action.image.FindColorsAction;
+import top.bogey.touch_tool.bean.action.image.GetImageAction;
+import top.bogey.touch_tool.bean.action.image.IsColorExistAction;
+import top.bogey.touch_tool.bean.action.image.TouchColorAction;
+import top.bogey.touch_tool.bean.action.node.FindNodeAction;
+import top.bogey.touch_tool.bean.action.node.IsNodeExistAction;
+import top.bogey.touch_tool.bean.action.point.GestureAction;
+import top.bogey.touch_tool.bean.action.point.PointOffsetAction;
+import top.bogey.touch_tool.bean.action.point.TouchAction;
+import top.bogey.touch_tool.bean.action.point.TouchPointAction;
+import top.bogey.touch_tool.bean.action.string.FindOcrTextAction;
+import top.bogey.touch_tool.bean.action.string.GetOcrTextAction;
+import top.bogey.touch_tool.bean.action.string.IsOcrTextExistAction;
+import top.bogey.touch_tool.bean.other.NodeInfo;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathString;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
+import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
+import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
+import top.bogey.touch_tool.ui.blueprint.undo.BlueprintUndoManager;
+import top.bogey.touch_tool.utils.GsonUtil;
+import top.bogey.touch_tool.utils.ThemeUtil;
+import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
+
+public class PickerTargetDeviceTest {
+    // 只验证内存任务和序列化结果，不写入用户任务库。
+    private static final class Probe extends Task {
+        transient String saved;
+        @Override public void save() { saved = GsonUtil.gson.toJson(this, Task.class); }
+    }
+
+    private static Pin input(Action action, int title) {
+        return action.getPins().stream().filter(pin -> !pin.isOut() && pin.getTitleId() == title).findFirst().orElseThrow();
+    }
+
+    // 从实际卡片针脚拉起选取窗。
+    private static class Fixture {
+        final Probe task = new Probe();
+        final BlueprintUndoManager history = new BlueprintUndoManager();
+        final CardLayoutView layout;
+        final NormalActionCard card;
+
+        Fixture(Action action) {
+            Context context = ThemeUtil.wrap(MainApplication.getInstance().getService());
+            task.addAction(action);
+            action.setExpandType(Action.ExpandType.FULL);
+            layout = new CardLayoutView(context, null);
+            layout.setTask(task);
+            layout.setUndoManager(history);
+            card = new NormalActionCard(context, task, action);
+            layout.addView(card);
+            card.setNeedDraw(true);
+            card.ensureWidgets();
+        }
+
+        View open(Pin pin, Class<?> type, boolean test) {
+            assertTrue(card.getPinView(pin.getId()).findViewById(R.id.pickButton).performClick());
+            View preview = FloatWindow.getView(type.getName());
+            assertNotNull(preview);
+            View button = preview.findViewById(R.id.switchButton);
+            if (button == null) button = preview.findViewById(R.id.playButton);
+            assertEquals(test ? View.VISIBLE : View.GONE, button.getVisibility());
+            assertEquals(test, button.hasOnClickListeners());
+            return preview;
+        }
+    }
+
+    private static void ui(Runnable block) throws Exception {
+        FutureTask<Void> task = new FutureTask<>(block, null);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(task);
+        task.get();
+    }
+
+    // 仅在显式要求真实悬浮窗时运行。
+    private static void overlay() {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("visionOverlay")));
+        var app = MainApplication.getInstance();
+        awaitUi(() -> app.getService() != null && app.getService().isEnabled());
+    }
+
+    @Test public void colorDraftCancelSaveUndoAndRegion() throws Exception {
+        overlay();
+        ui(() -> {
+            for (Action action : new Action[]{new ColorEqualAction(), new FindColorsAction(), new IsColorExistAction(), new TouchColorAction()}) {
+                boolean touch = action instanceof TouchColorAction;
+                Pin target = input(action, touch ? R.string.touch_color_action_template : R.string.find_colors_action_template);
+                if (action instanceof ColorEqualAction) {
+                    new Fixture(action).open(target, ColorPickerPreview.class, false).findViewById(R.id.backButton).performClick();
+                    continue;
+                }
+                Pin level = input(action, touch ? R.string.touch_color_action_similarity : R.string.find_colors_action_similarity);
+                level.getValue(PinInteger.class).setValue(72);
+                Rect region = new Rect(10, 20, 200, 300);
+                if (touch) input(action, R.string.touch_color_action_area).getValue(PinArea.class).setValue(region);
+                var f = new Fixture(action);
+                for (boolean save : new boolean[]{false, true}) {
+                    View preview = f.open(target, ColorPickerPreview.class, true);
+                    ((EditText) preview.findViewById(R.id.redEdit)).setText("203");
+                    preview.findViewById(R.id.switchButton).performClick();
+                    Slider slider = preview.findViewById(R.id.timeSlider);
+                    assertEquals(72, (int) slider.getValue());
+                    slider.setValue(93);
+                    assertEquals(touch ? View.VISIBLE : View.GONE, preview.findViewById(R.id.regionBox).getVisibility());
+                    if (touch) preview.findViewById(R.id.fullButton).performClick();
+                    assertEquals(72, level.getValue(PinInteger.class).intValue());
+                    preview.findViewById(save ? R.id.saveButton : R.id.backButton).performClick();
+                    assertEquals(save ? 93 : 72, level.getValue(PinInteger.class).intValue());
+                    assertEquals(save ? 203 : 0, Color.red(target.getValue(PinColor.class).getValue().getColor()));
+                    assertEquals(save, f.history.canUndo());
+                }
+                if (touch) assertNull(input(action, R.string.touch_color_action_area).getValue(PinArea.class).getRegionOrNull());
+                Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
+                assertEquals(93, loaded.getAction(action.getId()).getPinById(level.getId()).getValue(PinInteger.class).intValue());
+                if (!(action instanceof IsColorExistAction)) assertTrue(target.getValue(PinColor.class).getValue().getMaxArea() > 0);
+                assertTrue(f.layout.undo());
+                assertFalse(f.history.canUndo());
+                assertEquals(72, level.getValue(PinInteger.class).intValue());
+                if (touch) assertEquals(region, input(action, R.string.touch_color_action_area).getValue(PinArea.class).getRegionOrNull());
+                assertTrue(f.layout.redo());
+                assertEquals(93, level.getValue(PinInteger.class).intValue());
+            }
+        });
+    }
+
+    @Test public void exactAndRegexAreIndependent() throws Exception {
+        overlay();
+        ui(() -> {
+            for (Action action : new Action[]{new FindNodeAction(), new IsNodeExistAction()}) {
+                boolean find = action instanceof FindNodeAction;
+                Pin exact = input(action, find ? R.string.find_node_action_full_path : R.string.is_node_exist_action_full_path);
+                exact.getValue(PinBoolean.class).setValue(false);
+                var f = new Fixture(action);
+                View preview = f.open(input(action, find ? R.string.find_node_action_path : R.string.is_node_exist_action_path),
+                        NodePickerPreview.class, true);
+                preview.findViewById(R.id.switchButton).performClick();
+                MaterialSwitch check = preview.findViewById(R.id.exactSwitch);
+                assertFalse(check.isChecked());
+                check.setChecked(true);
+                preview.findViewById(R.id.saveButton).performClick();
+                assertTrue(exact.getValue(PinBoolean.class).getValue());
+                assertTrue(f.layout.undo());
+                assertFalse(exact.getValue(PinBoolean.class).getValue());
+            }
+            var regex = new FindNodeAction();
+            input(regex, R.string.find_node_action_type).getValue(PinSingleSelect.class).setIndex(3);
+            String pattern = ".*TextView\\[\\d+\\]";
+            Pin path = input(regex, R.string.find_node_action_regex_path);
+            path.getValue(PinNodePathTextString.class).setValue(pattern);
+            View preview = new Fixture(regex).open(path, NodePickerPreview.class, true);
+            preview.findViewById(R.id.switchButton).performClick();
+            assertEquals(View.GONE, preview.findViewById(R.id.exactSwitch).getVisibility());
+            preview.findViewById(R.id.saveButton).performClick();
+            assertEquals(pattern, path.getValue(PinNodePathTextString.class).getValue());
+        });
+    }
+
+    @Test public void directOcrLinkRequiredAtOpenAndSave() throws Exception {
+        overlay();
+        ui(() -> {
+            for (Action target : new Action[]{new GetOcrTextAction(), new FindOcrTextAction(), new IsOcrTextExistAction()}) {
+                Action action = target instanceof FindOcrTextAction ? new CropImageAction() : new GetImageAction();
+                Pin area = input(action, R.string.pin_area);
+                Pin output = action.getPins().stream().filter(pin -> pin.isOut() && pin.getTitleId() == R.string.pin_image).findFirst().orElseThrow();
+                Pin source = input(target, R.string.pin_image);
+                Pin level = input(target, target instanceof GetOcrTextAction ? R.string.get_ocr_text_action_similar :
+                        target instanceof FindOcrTextAction ? R.string.find_ocr_text_action_similar : R.string.is_ocr_text_exist_action_similar);
+                level.getValue(PinInteger.class).setValue(66);
+                var f = new Fixture(action);
+                f.task.addAction(target);
+                f.open(area, AreaPickerPreview.class, false).findViewById(R.id.backButton).performClick();
+                output.mutualAddLink(f.task, source);
+                target.setLocked(true);
+                f.open(area, AreaPickerPreview.class, false).findViewById(R.id.backButton).performClick();
+                target.setLocked(false);
+                for (boolean keep : new boolean[]{false, true}) {
+                    View preview = f.open(area, AreaPickerPreview.class, true);
+                    ((EditText) preview.findViewById(R.id.leftEdit)).setText("51");
+                    preview.findViewById(R.id.switchButton).performClick();
+                    Slider slider = preview.findViewById(R.id.timeSlider);
+                    assertEquals(66, (int) slider.getValue());
+                    slider.setValue(78);
+                    if (!keep) output.mutualRemoveLink(f.task, source);
+                    preview.findViewById(R.id.saveButton).performClick();
+                    assertEquals(keep ? 78 : 66, level.getValue(PinInteger.class).intValue());
+                    assertEquals(keep ? 51 : 0, area.getValue(PinArea.class).getValue().left);
+                    if (!keep) output.mutualAddLink(f.task, source);
+                }
+                Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
+                Action restored = loaded.getAction(target.getId());
+                assertEquals(78, restored.getPinById(level.getId()).getValue(PinInteger.class).intValue());
+                assertTrue(restored.getPinById(source.getId()).isLinked());
+                assertEquals(51, loaded.getAction(action.getId()).getPinById(area.getId()).getValue(PinArea.class).getValue().left);
+                assertTrue(f.layout.undo());
+                assertFalse(f.history.canUndo());
+                assertEquals(66, level.getValue(PinInteger.class).intValue());
+                assertEquals(0, area.getValue(PinArea.class).getValue().left);
+                assertTrue(output.isLinked());
+            }
+        });
+    }
+
+    @Test public void replayOnlyOnTouchInputs() throws Exception {
+        overlay();
+        ui(() -> {
+            for (Action action : new Action[]{new PointOffsetAction(), new TouchPointAction(), new GestureAction(), new TouchAction()}) {
+                boolean point = action instanceof PointOffsetAction || action instanceof TouchPointAction;
+                int title = point ? R.string.pin_point : action instanceof GestureAction ? R.string.gesture_action_path : R.string.pin_touch;
+                new Fixture(action).open(input(action, title), point ? PointPickerPreview.class : TouchPickerPreview.class,
+                        !(action instanceof PointOffsetAction)).findViewById(R.id.backButton).performClick();
+            }
+        });
+    }
+
+    // 仅截取合成色块，验证面积不符时不会退回第一个结果。测试不向其他应用发送手势。
+    @Test public void matchScreenAndRejectWrongSize() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        String tag = "picker-test-patch";
+        ColorPickerPreview[] preview = new ColorPickerPreview[1];
+        int rgb = Color.RED;
+        try {
+            ui(() -> {
+                Context context = ThemeUtil.wrap(app.getService());
+                var layer = new FrameLayout(context);
+                layer.setBackgroundColor(Color.WHITE);
+                var patch = new View(context);
+                patch.setBackgroundColor(rgb);
+                layer.addView(patch, new FrameLayout.LayoutParams(160, 160, Gravity.CENTER));
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
+            });
+            awaitUi(() -> FloatWindow.getView(tag).getWidth() > 0);
+            // 等待测试层完成合成，避免读到上一帧。
+            android.os.SystemClock.sleep(350);
+            for (boolean valid : new boolean[]{true, false}) {
+                ui(() -> {
+                    var color = new PinColor.ColorInfo(rgb, 10000, valid ? 40000 : 10100);
+                    preview[0] = ColorPickerPreview.forTarget(ThemeUtil.wrap(app.getService()), color, 90, true, null, result -> fail());
+                    preview[0].setFloatCallback(null);
+                    preview[0].show();
+                });
+                awaitUi(preview[0]::isShown);
+                ui(() -> preview[0].findViewById(R.id.switchButton).performClick());
+                awaitUi(() -> preview[0].isShown() && !((TextView) preview[0].findViewById(R.id.status))
+                        .getText().toString().equals(app.getString(R.string.picker_match_ready)));
+                ui(() -> {
+                    ImageView image = preview[0].findViewById(R.id.matchedImage);
+                    assertEquals(((TextView) preview[0].findViewById(R.id.status)).getText().toString(), valid, image.getDrawable() != null);
+                    preview[0].dismiss();
+                });
+            }
+        } finally {
+            ui(() -> {
+                FloatWindow.dismiss(ColorPickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
+    }
+
+    // 仅查找主屏上的窗口根节点，既不点击也不把屏幕内容写入图例。
+    @Test public void matchCurrentWindowByIdentityAndRegex() throws Exception {
+        overlay();
+        var app = MainApplication.getInstance();
+        NodeInfo root = NodeInfo.getWindows().stream().filter(n -> n.area != null && !n.area.isEmpty()).findFirst().orElseThrow();
+        var literal = new PinNodePathString();
+        literal.setValue(root);
+        for (boolean regex : new boolean[]{false, true}) {
+            NodePickerPreview[] preview = new NodePickerPreview[1];
+            String path = regex ? NodePickerPreview.regexPath(root) : literal.getValue();
+            try {
+                ui(() -> {
+                    preview[0] = NodePickerPreview.forTarget(ThemeUtil.wrap(app.getService()), path, regex, true, (value, full) -> fail());
+                    preview[0].setFloatCallback(null);
+                    preview[0].show();
+                });
+                awaitUi(preview[0]::isShown);
+                ui(() -> preview[0].findViewById(R.id.switchButton).performClick());
+                awaitUi(() -> preview[0].isShown() && !((TextView) preview[0].findViewById(R.id.status))
+                        .getText().toString().equals(app.getString(R.string.picker_match_ready)));
+                ui(() -> assertNotNull(((ImageView) preview[0].findViewById(R.id.matchedImage)).getDrawable()));
+            } finally {
+                ui(() -> FloatWindow.dismiss(NodePickerPreview.class.getName()));
+            }
+        }
+    }
+
+    // 本机有 OCR 模型时，读取测试层的固定文字并验证区域、置信度和模型。
+    @Test public void recognizeFixtureText() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        String tag = "picker-ocr-fixture";
+        AreaPickerPreview[] preview = new AreaPickerPreview[1];
+        try {
+            ui(() -> {
+                Context ctx = ThemeUtil.wrap(app.getService());
+                TextView layer = new TextView(ctx);
+                layer.setText("TOUCH 2026");
+                layer.setTextColor(Color.BLACK);
+                layer.setBackgroundColor(Color.WHITE);
+                layer.setGravity(Gravity.CENTER);
+                layer.setTextSize(32);
+                assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
+                        .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
+            });
+            awaitUi(() -> FloatWindow.getView(tag).getWidth() > 0);
+            ui(() -> {
+                View layer = FloatWindow.getView(tag);
+                int[] pos = new int[2];
+                layer.getLocationOnScreen(pos);
+                int y = pos[1] + layer.getHeight() / 2;
+                Rect rect = new Rect(pos[0], y - 190, pos[0] + layer.getWidth(), y + 190);
+                preview[0] = AreaPickerPreview.forOcr(ThemeUtil.wrap(app.getService()), rect, 55, "", result -> fail());
+                preview[0].setFloatCallback(null);
+                preview[0].show();
+            });
+            awaitUi(preview[0]::isShown);
+            org.junit.Assume.assumeTrue(preview[0].findViewById(R.id.testButton).isEnabled());
+            ui(() -> {
+                preview[0].findViewById(R.id.switchButton).performClick();
+                preview[0].findViewById(R.id.testButton).performClick();
+            });
+            awaitUi(() -> preview[0].isShown() && !((TextView) preview[0].findViewById(R.id.status))
+                    .getText().toString().equals(app.getString(R.string.picker_match_ready)));
+            ui(() -> {
+                String text = ((TextView) preview[0].findViewById(R.id.status)).getText().toString();
+                assertTrue(text, text.contains("2026"));
+            });
+        } finally {
+            ui(() -> {
+                FloatWindow.dismiss(AreaPickerPreview.class.getName());
+                FloatWindow.dismiss(tag);
+            });
+        }
+    }
+
+    // 数字输入框在挂窗后才完成光标及提示动画，待布局稳定再采集这两张图。
+    @Test public void attachedInputFields() throws Exception {
+        overlay();
+        var app = MainApplication.getInstance();
+        BasePicker<?>[] preview = new BasePicker<?>[1];
+        for (boolean color : new boolean[]{true, false}) {
+            try {
+                ui(() -> {
+                    Configuration config = new Configuration(app.getResources().getConfiguration());
+                    config.densityDpi = 320;
+                    config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
+                    Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
+                    preview[0] = color ? new ColorPickerPreview(ctx, null, new PinColor.ColorInfo(Color.rgb(255, 130, 172), 0, 30000))
+                            : new PointPickerPreview(ctx, null, new android.graphics.Point(120, 360), false);
+                    preview[0].setFloatCallback(null);
+                    preview[0].show();
+                });
+                awaitUi(() -> preview[0].isShown() && preview[0].getWidth() > 0);
+                android.os.SystemClock.sleep(300);
+                ui(() -> {
+                    EditText input = preview[0].findViewById(color ? R.id.redEdit : R.id.xEdit);
+                    assertEquals(color ? "255" : "120", input.getText().toString());
+                    assertTrue(input.getLayout().getLineWidth(0) > 0);
+                    saveView(preview[0], color ? "color-picker-preview" : "picker-point-plain");
+                });
+            } finally {
+                ui(() -> preview[0].dismiss());
+            }
+        }
+    }
+
+    // 使用真实布局生成不含私人数据的图例，同时检查横竖屏和深浅主题。
+    @Test public void ordinaryAndTestLayouts() throws Exception {
+        ui(() -> {
+            var app = MainApplication.getInstance();
+            for (int night : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
+                for (int orientation : new int[]{Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE}) {
+                    Configuration config = new Configuration(app.getResources().getConfiguration());
+                    config.densityDpi = 320;
+                    config.orientation = orientation;
+                    config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
+                    Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
+                    var color = new PinColor.ColorInfo(Color.rgb(255, 130, 172), 0, 30000);
+                    var plain = new ColorPickerPreview(ctx, null, color);
+                    var gesture = new PinTouchPath(java.util.List.of(new PinTouchPath.PathPart(0, 50, 320),
+                            new PinTouchPath.PathPart(80, 140, 265), new PinTouchPath.PathPart(80, 180, 170),
+                            new PinTouchPath.PathPart(80, 240, 100), new PinTouchPath.PathPart(80, 340, 70)));
+                    View[] views = {plain, new NodePickerPreview(ctx, null, null), new AreaPickerPreview(ctx, null, new Rect()),
+                            new TouchPickerPreview(ctx, null, gesture, false),
+                            new PointPickerPreview(ctx, null, new android.graphics.Point(120, 360), false),
+                            ColorPickerPreview.forTarget(ctx, color, 92, true, new PinArea(new Rect(10, 20, 300, 400)), r -> fail()),
+                            NodePickerPreview.forTarget(ctx, "", false, true, (path, exact) -> fail()),
+                            AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), 75, "", r -> fail())};
+                    String[] names = {null, null, null, "picker-gesture-plain", null,
+                            "picker-color-test", "picker-node-test", "picker-ocr-test"};
+                    for (int i = 0; i < views.length; i++) {
+                        View v = views[i];
+                        View entry = v.findViewById(R.id.switchButton);
+                        if (entry == null) entry = v.findViewById(R.id.playButton);
+                        assertEquals(i < 5 ? View.GONE : View.VISIBLE, entry.getVisibility());
+                        assertEquals(i >= 5, entry.hasOnClickListeners());
+                        if (i >= 5) entry.performClick();
+                        int spec = View.MeasureSpec.makeMeasureSpec(640, View.MeasureSpec.AT_MOST);
+                        v.measure(spec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+                        assertTrue(v.findViewById(R.id.saveButton).getWidth() > 0);
+                        assertTrue(v.getHeight() <= 720);
+                        if (names[i] != null && night == Configuration.UI_MODE_NIGHT_NO && orientation == Configuration.ORIENTATION_PORTRAIT) {
+                            saveView(v, names[i]);
+                        }
+                    }
+                }
+            }
+        });
+    }
+}

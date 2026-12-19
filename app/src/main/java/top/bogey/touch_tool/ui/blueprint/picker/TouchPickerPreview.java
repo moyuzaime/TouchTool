@@ -20,7 +20,7 @@ public class TouchPickerPreview extends BasePicker<PinTouchPath> {
     private final FloatPickerTouchPreviewBinding binding;
     private final PinTouchPath touchPath;
 
-    public TouchPickerPreview(@NonNull Context context, ResultCallback<PinTouchPath> callback, PinTouchPath path) {
+    public TouchPickerPreview(@NonNull Context context, ResultCallback<PinTouchPath> callback, PinTouchPath path, boolean canPlay) {
         super(context, callback);
         touchPath = new PinTouchPath(path);
 
@@ -28,7 +28,8 @@ public class TouchPickerPreview extends BasePicker<PinTouchPath> {
 
         binding.pathView.setPath(touchPath.getPathParts());
 
-        binding.playButton.setOnClickListener(v -> {
+        if (!canPlay) binding.playButton.setVisibility(GONE);
+        else binding.playButton.setOnClickListener(v -> {
             MainAccessibilityService service = MainApplication.getInstance().getService();
             if (service != null && service.isEnabled()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

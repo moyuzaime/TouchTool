@@ -684,6 +684,16 @@ public class DisplayUtil {
         }
     }
 
+    // 取色的 getPixel 返回 sRGB，原生找色直接读截图通道。只转换目标色，避免转换整张 P3 截图。
+    private static int[] targetRgb(Bitmap bitmap, int color) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.getColorSpace() != null
+                && !bitmap.getColorSpace().isSrgb()) {
+            Color target = Color.valueOf(color).convert(bitmap.getColorSpace());
+            return new int[]{Math.round(target.red() * 255), Math.round(target.green() * 255), Math.round(target.blue() * 255)};
+        }
+        return new int[]{Color.red(color), Color.green(color), Color.blue(color)};
+    }
+
     public static synchronized List<Rect> matchColor(Bitmap bitmap, int color, Rect area, int similarity) {
         if (bitmap == null) return null;
         if (area == null) area = new Rect();
@@ -694,11 +704,9 @@ public class DisplayUtil {
             if (bitmap == null) return null;
         }
 
-        int[] rgb = {Color.red(color), Color.green(color), Color.blue(color)};
-
         List<MatchResult> matchResults;
         try {
-            matchResults = nativeMatchColor(bitmap, rgb, similarity);
+            matchResults = nativeMatchColor(bitmap, targetRgb(bitmap, color), Math.clamp(similarity, 1, 100));
         } finally {
             // 不可变位图整图裁剪可以返回原对象，只释放新创建的裁剪图。
             recycleExtra(source, bitmap);

@@ -2,106 +2,96 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Rect;
 import android.view.LayoutInflater;
-import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.NonNull;
 
-import top.bogey.touch_tool.MainApplication;
+import java.util.function.BiConsumer;
+
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.other.NodeInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathString;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
 import top.bogey.touch_tool.databinding.FloatPickerNodePreviewBinding;
-import top.bogey.touch_tool.service.MainAccessibilityService;
-import top.bogey.touch_tool.ui.custom.float_view.MarkTargetFloatView;
 import top.bogey.touch_tool.utils.AppUtil;
-import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.callback.StringResultCallback;
-import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 @SuppressLint("ViewConstructor")
 public class NodePickerPreview extends BasePicker<String> {
     private final FloatPickerNodePreviewBinding binding;
     private final PinNodePathString nodePath;
     private boolean test;
+    private boolean regex;
 
-    @SuppressLint("DefaultLocale")
     public NodePickerPreview(@NonNull Context context, StringResultCallback callback, String path) {
         super(context, callback);
         binding = FloatPickerNodePreviewBinding.inflate(LayoutInflater.from(context), this, true);
         nodePath = new PinNodePathString(path);
-
-        binding.switchButton.setVisibility(VISIBLE);
-        binding.switchButton.setOnClickListener(v -> {
-            test = !test;
-            binding.title.setText(test ? R.string.picker_test_title : R.string.picker_node_title);
-            binding.pathText.setVisibility(test ? GONE : VISIBLE);
-            binding.testBox.setVisibility(test ? VISIBLE : GONE);
-            if (test) matchImage();
-        });
-
-        binding.pathText.setText(path);
-
+        binding.pathText.setText(nodePath.getSimpleValue(10, true));
         binding.backButton.setOnClickListener(v -> dismiss());
-
         binding.saveButton.setOnClickListener(v -> {
             if (callback != null) callback.onResult(nodePath.getValue());
             dismiss();
         });
-
         binding.pickerButton.setOnClickListener(v -> new NodePicker(context, result -> {
-            nodePath.setValue(result);
+            if (result == null) return;
+            if (regex) nodePath.setValue(regexPath(result));
+            else nodePath.setValue(result);
             binding.pathText.setText(nodePath.getSimpleValue(10, true));
-        }, nodePath.getValue()).show());
-
-        binding.copyButton.setOnClickListener(v -> AppUtil.copyToClipboard(getContext(), nodePath.getValue()));
-
-        binding.matchButton.setOnClickListener(v -> {
-            FloatWindow.hide(tag);
-            postDelayed(() -> {
-                matchImage();
-                FloatWindow.show(tag);
-            }, 100);
-        });
-
-        binding.touchButton.setOnClickListener(v -> {
-            NodeInfo nodeInfo = nodePath.findNode(NodeInfo.getWindows(), true);
-            if (nodeInfo == null) return;
-            MarkTargetFloatView.showTargetArea(nodeInfo.area);
-            nodeInfo.node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        });
+            if (test) post(() -> binding.matchButton.performClick());
+        }, regex ? null : nodePath.getValue()).show());
+        binding.copyButton.setOnClickListener(v -> AppUtil.copyToClipboard(context, nodePath.getValue()));
     }
 
-    private void matchImage() {
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service == null || !service.isEnabled()) return;
-        Bitmap bitmap = service.tryGetScreenShot();
-        if (bitmap != null) {
-            NodeInfo nodeInfo = nodePath.findNode(NodeInfo.getWindows(), true);
-            // 控件不存在或区域为空（宽高为零，如已移除的控件）时无法截取，清空预览
-            if (nodeInfo == null || nodeInfo.area == null || nodeInfo.area.isEmpty()) {
-                binding.matchedImage.setImageDrawable(null);
-                return;
-            }
-            Rect rect = nodeInfo.area;
-            int px = (int) DisplayUtil.dp2px(getContext(), 16);
-            Rect area = DisplayUtil.safeClipBitmapArea(bitmap, rect.left - px, rect.top - px, rect.width() + px * 2, rect.height() + px * 2);
-            if (area == null) return;
-            Bitmap clipBitmap = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            if (clipBitmap == null) return;
-            Paint paint = new Paint();
-            paint.setColor(Color.RED);
-            paint.setStrokeWidth(2);
-            paint.setStyle(Paint.Style.STROKE);
-            Canvas canvas = new Canvas(clipBitmap);
-            canvas.translate(rect.left - area.left, rect.top - area.top);
-            canvas.drawRect(new Rect(0, 0, rect.width(), rect.height()), paint);
-            binding.matchedImage.setImageBitmap(clipBitmap);
+    // 正则匹配读取 getPath，不含祖先继承的 ID。只转义新选的路径。
+    static String regexPath(NodeInfo node) {
+        StringBuilder path = new StringBuilder();
+        for (int i = 0; node != null && i < Byte.MAX_VALUE; i++, node = node.getParent()) {
+            path.insert(0, node.getPath() + "\n");
         }
+        return AppUtil.formatRegex(path.toString().trim());
+    }
+
+    // 普通路径读取精确身份，正则路径使用与运行时相同的逐层匹配。
+    public static NodePickerPreview forTarget(Context context, String path, boolean regex, boolean exact,
+                                              BiConsumer<String, Boolean> save) {
+        NodePickerPreview preview = new NodePickerPreview(context, null, path);
+        preview.regex = regex;
+        var b = preview.binding;
+        PickerScreenTest screen = new PickerScreenTest(preview, b.status, b.matchedImage);
+        b.exactSwitch.setVisibility(regex ? GONE : VISIBLE);
+        b.exactSwitch.setChecked(exact);
+        b.exactSwitch.setOnCheckedChangeListener((button, checked) -> screen.clear());
+        b.switchButton.setVisibility(VISIBLE);
+        b.switchButton.setOnClickListener(v -> {
+            preview.test = !preview.test;
+            b.title.setText(preview.test ? (regex ? R.string.picker_regex_test : R.string.picker_node_test) : R.string.picker_node_title);
+            b.contentBox.setVisibility(preview.test ? GONE : VISIBLE);
+            b.testBox.setVisibility(preview.test ? VISIBLE : GONE);
+            if (preview.test) b.matchButton.performClick();
+        });
+        b.matchButton.setOnClickListener(v -> preview.match(screen, false));
+        b.touchButton.setOnClickListener(v -> preview.match(screen, true));
+        b.saveButton.setOnClickListener(v -> {
+            save.accept(preview.nodePath.getValue(), b.exactSwitch.isChecked());
+            preview.dismiss();
+        });
+        return preview;
+    }
+
+    // 正则可能命中多个节点，预览和试点均使用首项。
+    private void match(PickerScreenTest screen, boolean touch) {
+        String path = nodePath.getValue();
+        boolean exact = binding.exactSwitch.isChecked();
+        screen.run(touch, bitmap -> {
+            NodeInfo node;
+            if (regex) {
+                var nodes = new PinNodePathTextString(path).findNodes(NodeInfo.getWindows());
+                node = nodes == null || nodes.isEmpty() ? null : nodes.get(0);
+            } else {
+                node = new PinNodePathString(path).findNode(NodeInfo.getWindows(), exact);
+            }
+            return node == null ? null : screen.mark(bitmap, node.area, node);
+        });
     }
 }

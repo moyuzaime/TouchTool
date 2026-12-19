@@ -20,7 +20,7 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 public class PointPickerPreview extends BasePicker<Point> {
     private final FloatPickerPointPreviewBinding binding;
 
-    public PointPickerPreview(@NonNull Context context, ResultCallback<Point> callback, Point p) {
+    public PointPickerPreview(@NonNull Context context, ResultCallback<Point> callback, Point p, boolean canPlay) {
         super(context, callback);
         editable = true;
         binding = FloatPickerPointPreviewBinding.inflate(LayoutInflater.from(context), this, true);
@@ -42,8 +42,10 @@ public class PointPickerPreview extends BasePicker<Point> {
             }
         });
 
-        binding.playButton.setOnClickListener(v -> {
+        if (!canPlay) binding.playButton.setVisibility(GONE);
+        else binding.playButton.setOnClickListener(v -> {
             MainAccessibilityService service = MainApplication.getInstance().getService();
+            if (service == null || !service.isEnabled()) return;
             service.runGesture(point.x, point.y, 50, null);
             TouchPathFloatView.showGesture(point.x, point.y);
         });

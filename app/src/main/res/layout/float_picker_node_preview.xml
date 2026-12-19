@@ -26,7 +26,8 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
-                android:contentDescription="@string/control_preview"
+                android:visibility="gone"
+                android:contentDescription="@string/picker_node_test"
                 style="?attr/iconButtonFilled"
                 app:icon="@drawable/icon_swap_horiz" />
 
@@ -38,6 +39,7 @@
             android:orientation="vertical">
 
             <FrameLayout
+                android:id="@+id/contentBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -47,6 +49,8 @@
                     android:layout_height="wrap_content"
                     android:breakStrategy="simple"
                     android:maxWidth="240dp"
+                    android:maxLines="10"
+                    android:paddingEnd="44dp"
                     android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
 
                 <com.google.android.material.button.MaterialButton
@@ -58,40 +62,58 @@
 
             </FrameLayout>
 
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/testBox"
-                android:layout_width="match_parent"
+                android:layout_width="240dp"
                 android:layout_height="wrap_content"
+                android:orientation="vertical"
                 android:visibility="gone">
 
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/matchedImage"
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/exactSwitch"
                     android:layout_width="match_parent"
-                    android:layout_height="96dp"
-                    android:layout_gravity="center"
-                    android:scaleType="fitCenter"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/find_node_action_full_path" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:text="@string/picker_match_ready"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="end">
+                    android:gravity="center_vertical">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/matchedImage"
+                        android:layout_width="0dp"
+                        android:layout_height="64dp"
+                        android:layout_weight="1"
+                        android:scaleType="fitCenter"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/matchButton"
-                        android:contentDescription="@string/control_test_match"
                         style="?attr/iconButtonFilled"
+                        android:contentDescription="@string/control_test_match"
                         app:icon="@drawable/icon_image" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/touchButton"
-                        android:contentDescription="@string/control_test_touch"
                         style="?attr/iconButtonFilled"
+                        android:contentDescription="@string/control_test_touch"
                         app:icon="@drawable/icon_touch_app" />
 
                 </LinearLayout>
 
-            </FrameLayout>
+            </LinearLayout>
 
         </LinearLayout>
 

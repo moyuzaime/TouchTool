@@ -26,6 +26,7 @@ import top.bogey.touch_tool.utils.callback.ResultCallback;
 public class ColorPicker extends FullScreenPicker<PinColor.ColorInfo> {
     private final FloatPickerColorBinding binding;
     private final PinColor.ColorInfo colorInfo;
+    private final int similarity;
     private final Paint bitmapPaint;
     private final Paint markPaint;
 
@@ -34,8 +35,9 @@ public class ColorPicker extends FullScreenPicker<PinColor.ColorInfo> {
     private float lastX, lastY;
     private boolean picking = false;
 
-    public ColorPicker(@NonNull Context context, ResultCallback<PinColor.ColorInfo> callback, PinColor.ColorInfo color) {
+    public ColorPicker(@NonNull Context context, ResultCallback<PinColor.ColorInfo> callback, PinColor.ColorInfo color, int similarity) {
         super(context, callback);
+        this.similarity = similarity;
         binding = FloatPickerColorBinding.inflate(LayoutInflater.from(context), this, true);
         colorInfo = new PinColor.ColorInfo(color.getColor(), color.getMinArea(), color.getMaxArea());
 
@@ -123,7 +125,7 @@ public class ColorPicker extends FullScreenPicker<PinColor.ColorInfo> {
     private void matchColor(int color, int minArea, int maxArea) {
         if (screenInfo.getScreenShot() == null) return;
 
-        pickList = DisplayUtil.matchColor(screenInfo.getScreenShot(), color, new Rect(), 80);
+        pickList = DisplayUtil.matchColor(screenInfo.getScreenShot(), color, new Rect(), similarity);
 
         if (pickList != null && !pickList.isEmpty()) {
             colorInfo.setColor(color);
