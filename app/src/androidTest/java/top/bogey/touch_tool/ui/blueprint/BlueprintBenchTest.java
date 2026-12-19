@@ -43,6 +43,7 @@ public class BlueprintBenchTest {
     private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
     private final int rounds = Integer.parseInt(Bench.args.getString("rounds", "10"));
     private final String only = Bench.args.getString("only", "");
+    private final String coverage = Bench.args.getString("panCoverage", "");
     private Activity activity;
     private Probe layout;
 
@@ -57,6 +58,11 @@ public class BlueprintBenchTest {
         Bench.require("blueprint");
         activity = Bench.foreground(false);
         Bench.environment();
+        if (!coverage.isEmpty()) {
+            assertTrue("未知遮挡策略", coverage.equals("R7i") || coverage.equals("R7j"));
+            assertEquals("T10", only);
+            assertTrue("需要启用自绘和遮挡裁剪", BlueprintRenderer.enabled() && BlueprintRenderer.CLIP_OVERLAP);
+        }
         if (only.isEmpty() || only.equals("T09"))
             for (int n : new int[]{100, 1000, 3000, 10000}) series("T09", n, rounds);
         if (only.isEmpty() || only.equals("T10"))
@@ -90,6 +96,7 @@ public class BlueprintBenchTest {
     private void mount() throws Exception {
         layout = ui(() -> {
             Probe view = new Probe(activity);
+            if (!coverage.isEmpty()) view.reusePanCoverage = coverage.equals("R7j");
             view.setBackgroundColor(0xff303030);
             activity.addContentView(view, new ViewGroup.LayoutParams(-1, -1));
             return view;
@@ -122,6 +129,7 @@ public class BlueprintBenchTest {
                 try {
                     row.put("before", Bench.resources());
                     if (layout == null) mount();
+                    if (!coverage.isEmpty()) row.put("coverage", layout.reusePanCoverage ? "R7j" : "R7i");
                     sample(row, (i & 1) == 0 ? file : other, dense, swap);
                     row.put("resources", Bench.resources());
                 } catch (Exception | AssertionError e) {
@@ -207,13 +215,22 @@ public class BlueprintBenchTest {
     private void frames(String mode, Action action, JSONObject row) throws Exception {
         var done = new java.util.concurrent.CompletableFuture<JSONArray>();
         ui(() -> {
+            // 在采样窗口外读取显示刷新率，避免把降频轮次混入高刷统计。
+            if (!coverage.isEmpty()) row.put(mode + "StartHz", layout.getDisplay().getRefreshRate());
             Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
                 final JSONArray samples = new JSONArray();
                 long previous;
-                int step;
+                int step, duplicates;
                 @Override public void doFrame(long now) {
                     if (done.isDone()) return;
                     try {
+                        // 同一 VSYNC 时间戳可能重复回调。保留次数，但不推进手势或记为零耗时帧。
+                        if (previous > 0 && previous == now) {
+                            row.put(mode + "RepeatedVsync", ++duplicates);
+                            Choreographer.getInstance().postFrameCallback(this);
+                            return;
+                        }
+                        if (now < previous) throw new AssertionError("帧时间戳倒退");
                         if (previous > 0) samples.put(now - previous);
                         previous = now;
                         switch (mode) {
@@ -232,6 +249,7 @@ public class BlueprintBenchTest {
         });
         try {
             row.put(mode + "FramesNs", done.get(8, TimeUnit.SECONDS));
+            if (!coverage.isEmpty()) row.put(mode + "EndHz", ui(() -> layout.getDisplay().getRefreshRate()));
         } finally {
             done.cancel(false);
         }

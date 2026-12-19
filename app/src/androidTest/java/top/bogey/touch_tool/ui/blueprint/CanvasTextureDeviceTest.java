@@ -206,6 +206,15 @@ public class CanvasTextureDeviceTest {
 
     // 在真实相机平移期间把遮挡者替换成原生编辑器。必须先恢复下层，再绘制下一帧。
     @Test public void editDuringPan() throws Exception {
+        editDuringPan(true);
+    }
+
+    // 逐帧计算时也要在平移中恢复遮挡区域。
+    @Test public void editDuringPanWithoutReuse() throws Exception {
+        editDuringPan(false);
+    }
+
+    private void editDuringPan(boolean reuse) throws Exception {
         Task task = Bench.chain(100, false);
         for (int i = 0; i < task.getActions().size(); i++) {
             Action item = task.getActions().get(i);
@@ -225,13 +234,17 @@ public class CanvasTextureDeviceTest {
                 var second = (BlueprintRenderer.Layer) find(layout, b);
                 var lower = layout.indexOfChild(first) < layout.indexOfChild(second) ? first : second;
                 assertFalse(lower.getClipToOutline());
+                layout.reusePanCoverage = reuse;
                 layout.panBy(42, 16);
                 return lower;
             });
+            var active = CardLayoutView.class.getDeclaredField("cameraTransient");
+            active.setAccessible(true);
             var ready = CardLayoutView.class.getDeclaredField("panCoverageReady");
             ready.setAccessible(true);
-            await(() -> ready.getBoolean(layout));
+            await(() -> active.getBoolean(layout) && ready.getBoolean(layout) == reuse);
             ui(() -> {
+                assertTrue(active.getBoolean(layout));
                 Action upper = back.action == a ? b : a;
                 assertSame(upper, layout.getActionCard(upper).getAction());
                 assertFalse(ready.getBoolean(layout));
