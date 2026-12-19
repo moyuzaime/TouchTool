@@ -1,13 +1,10 @@
 # -*- coding: utf-8 -*-
 """验证指定张数任务是否 OOM/ANR：用法 python test_n.py <N>"""
 import subprocess, time, re, sys
-from lxml import etree
+import xml.etree.ElementTree as etree
 
 SERIAL = "dae279cb"
 ADB = ["adb", "-s", SERIAL]
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
-TITLE = f"压测-{N}"
-LOAD_RE = re.compile(r"BlueprintPerf\s*:\s*load\s+" + re.escape(TITLE) + r"\s*:\s*(\d+)\s*ms,\s*cards=(\d+)")
 
 def sh(*a, t=120):
     try:
@@ -39,47 +36,54 @@ def center_of(xml, text):
 def pid_alive():
     return bool(sh("shell", "pidof", "top.bogey.touch_tool.debug").strip())
 
-sh("shell", "monkey", "-p", "top.bogey.touch_tool.debug", "-c", "android.intent.category.LAUNCHER", "1")
-time.sleep(3)
 
-c = None
-for _ in range(12):
-    c = center_of(dump(), TITLE)
-    if c and 200 < c[1] < 2950:
-        break
-    sh("shell", "input", "swipe", "720", "1800", "720", "1100", "300")
-    time.sleep(0.4)
+# 仅显式运行时读取参数并调用设备，允许 unittest 安全发现测试。
+if __name__ == "__main__":
+    N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
+    TITLE = f"压测-{N}"
+    LOAD_RE = re.compile(r"BlueprintPerf\s*:\s*load\s+" + re.escape(TITLE) + r"\s*:\s*(\d+)\s*ms,\s*cards=(\d+)")
 
-print(f"定位 {TITLE}:", c)
-if c:
-    sh("logcat", "-c")
-    tap(*c)
-    start = time.time()
-    oom = False
-    load = None
-    while time.time() - start < 280:
-        log = sh("logcat", "-d")
-        if "OutOfMemoryError" in log or "Process: top.bogey.touch_tool" in log:
-            oom = True
-            print(f"[!] 进程 OOM/崩溃，用时 {int(time.time()-start)}s")
-            for line in log.splitlines():
-                if "OutOfMemoryError" in line or "FATAL" in line:
-                    print("   ", line[:180])
+    sh("shell", "monkey", "-p", "top.bogey.touch_tool.debug", "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(3)
+
+    c = None
+    for _ in range(12):
+        c = center_of(dump(), TITLE)
+        if c and 200 < c[1] < 2950:
             break
-        m = LOAD_RE.search(log)
-        if m:
-            load = {"cards": int(m.group(2)), "ms": int(m.group(1))}
-            break
-        if not pid_alive():
-            print(f"[!] 进程已死，用时 {int(time.time()-start)}s")
-            oom = True
-            break
-        time.sleep(1)
-    if load:
-        # 测得内存
-        mem = sh("shell", "dumpsys", "meminfo", "top.bogey.touch_tool.debug")
-        mt = re.search(r"TOTAL PSS:\s+(\d+)", mem)
-        heap = re.search(r"Java Heap:\s+(\d+)", mem)
-        print(f"加载结果: {load}  PSS={mt.group(1) if mt else '?'}KB  JavaHeap={heap.group(1) if heap else '?'}KB")
-    else:
-        print("未加载完成 / OOM:", oom)
+        sh("shell", "input", "swipe", "720", "1800", "720", "1100", "300")
+        time.sleep(0.4)
+
+    print(f"定位 {TITLE}:", c)
+    if c:
+        sh("logcat", "-c")
+        tap(*c)
+        start = time.time()
+        oom = False
+        load = None
+        while time.time() - start < 280:
+            log = sh("logcat", "-d")
+            if "OutOfMemoryError" in log or "Process: top.bogey.touch_tool" in log:
+                oom = True
+                print(f"[!] 进程 OOM/崩溃，用时 {int(time.time()-start)}s")
+                for line in log.splitlines():
+                    if "OutOfMemoryError" in line or "FATAL" in line:
+                        print("   ", line[:180])
+                break
+            m = LOAD_RE.search(log)
+            if m:
+                load = {"cards": int(m.group(2)), "ms": int(m.group(1))}
+                break
+            if not pid_alive():
+                print(f"[!] 进程已死，用时 {int(time.time()-start)}s")
+                oom = True
+                break
+            time.sleep(1)
+        if load:
+            # 测得内存
+            mem = sh("shell", "dumpsys", "meminfo", "top.bogey.touch_tool.debug")
+            mt = re.search(r"TOTAL PSS:\s+(\d+)", mem)
+            heap = re.search(r"Java Heap:\s+(\d+)", mem)
+            print(f"加载结果: {load}  PSS={mt.group(1) if mt else '?'}KB  JavaHeap={heap.group(1) if heap else '?'}KB")
+        else:
+            print("未加载完成 / OOM:", oom)

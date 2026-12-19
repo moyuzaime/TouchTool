@@ -35,6 +35,7 @@ def frames(samples, refresh_hz):
             raise ValueError("手势采样缺失或耗时无效 " + motion)
         times = [t for r in samples for t in r[key]]
         stats = r0.quantiles(times)
+        stats["repeatedVsync"] = sum(r.get(motion + "RepeatedVsync", 0) for r in samples)
         for name, limit in (("framePeriod", 1e9 / refresh_hz), ("8.3ms", 8300000),
                             ("12ms", 12000000), ("16.7ms", 16700000)):
             count = sum(t > limit for t in times)

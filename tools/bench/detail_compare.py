@@ -11,7 +11,7 @@ import r0
 MODES = ("oldOff", "oldOn", "fastOn", "fastOff")
 
 
-def analyze(folder, rounds, rust=False):
+def analyze(folder, rounds, rust=False, short_rounds=None):
     """确认样本顺序、读回、资源释放和失败记录。关闭路径单独作退化检查。"""
     result = {}
     pids = set()
@@ -43,7 +43,7 @@ def analyze(folder, rounds, rust=False):
                     or (r["mode"] == "fastOn" and r["unchanged"] < n)):
                 raise ValueError("日志校验失败")
         expected = [(n, i, MODES[(i + (j if order == 0 else 3 - j)) % 4])
-                    for n in (50, 1000) for i in range(-2, rounds) for j in range(4)]
+                    for n in (50, 1000) for i in range(-2, (short_rounds or rounds) if n == 50 else rounds) for j in range(4)]
         if [(r["n"], r["round"], r["mode"]) for r in main] != expected:
             raise ValueError("采样顺序不完整")
         for n in (50, 1000):
@@ -73,11 +73,15 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=30)
     parser.add_argument("--rust", action="store_true")
+    parser.add_argument("--short-rounds", type=int)
     opt = parser.parse_args()
+    if opt.rounds < 1 or (opt.short_rounds is not None and opt.short_rounds < opt.rounds):
+        parser.error("短链次数不可低于长链，均应为正数")
     if opt.serial:
         r0.SUITES["detail"] = "perf.DetailLogBenchTest"
         for i in range(2):
             time.sleep(3)
             r0.run(argparse.Namespace(serial=opt.serial, suite="detail", rounds=opt.rounds,
-                                      seconds=0, only=("rust" if opt.rust else "fast") + str(i), out=opt.out / str(i)))
-    analyze(opt.out, opt.rounds, opt.rust)
+                                      seconds=0, short_rounds=opt.short_rounds,
+                                      only=("rust" if opt.rust else "fast") + str(i), out=opt.out / str(i)))
+    analyze(opt.out, opt.rounds, opt.rust, opt.short_rounds)
