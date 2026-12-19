@@ -101,7 +101,14 @@
       "source": "ocr-query-expanded.png",
       "out": "ocr-query-expanded.png",
       "boxes": [
-        {"n": 3, "x": 31, "y": 857, "w": 513, "h": 248}
+        {"n": 3, "x": 23, "y": 971, "w": 115, "h": 40}
+      ]
+    },
+    {
+      "source": "ocr-query-picked.png",
+      "out": "ocr-query-picked.png",
+      "boxes": [
+        {"n": 4, "x": 32, "y": 536, "w": 512, "h": 240}
       ]
     },
     {

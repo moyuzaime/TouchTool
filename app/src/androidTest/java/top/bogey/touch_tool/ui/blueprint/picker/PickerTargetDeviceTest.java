@@ -11,6 +11,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.text.Spannable;
+import android.text.Spanned;
+import android.text.style.ClickableSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -413,10 +416,12 @@ public class PickerTargetDeviceTest {
                 ((TextView) FloatWindow.getView(tag)).setText("TOUCH 2030");
                 ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2030");
             });
-            awaitUi(() -> status(preview[0]).startsWith(app.getString(R.string.ocr_query_miss)));
+            awaitUi(() -> status(preview[0]).startsWith(app.getString(R.string.ocr_query_miss))
+                    && preview[0].findViewById(R.id.ocrRaw).getHeight() > 0);
             ui(() -> {
                 assertTrue(raw(preview[0]).contains("2026"));
-                ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2026");
+                tapOriginal(preview[0].findViewById(R.id.ocrRaw), 0);
+                assertEquals(raw(preview[0]), ((EditText) preview[0].findViewById(R.id.ocrQuery)).getText().toString());
             });
             awaitUi(() -> hit(preview[0]).contains("2026"));
         } finally {
@@ -765,6 +770,48 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 从悬浮窗根部派发点击，按实际换行、内边距和滚动位置找可见文字。
+    private static void tapOriginal(TextView text, int line) {
+        int[] location = new int[2], origin = new int[2];
+        View root = text.getRootView();
+        root.getLocationOnScreen(origin);
+        text.getLocationOnScreen(location);
+        var layout = text.getLayout();
+        float x = location[0] - origin[0] + text.getTotalPaddingLeft()
+                + (layout.getLineLeft(line) + layout.getLineRight(line)) / 2;
+        float y = location[1] - origin[1] + text.getTotalPaddingTop() - text.getScrollY()
+                + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f;
+        long start = android.os.SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(start, start + action * 40L, action, x, y, 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+    }
+
+    // 文字换行后点击续行也应取完整条目，保留空格和正则字符。
+    @Test public void tapWrappedOcrTextSelectsWholeResult() throws Exception {
+        ui(() -> {
+            String value = "  测试很长的原文 20\\d{2}  ";
+            TextView view = new TextView(dayContext(MainApplication.getInstance()));
+            String[] picked = new String[1];
+            view.setMovementMethod(new OcrRowMovement());
+            view.setText(OcrRowMovement.links(List.of(new ModelResult(value, 1f),
+                    new ModelResult("第三条", 1f)), item -> picked[0] = item));
+            view.measure(View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+            assertTrue(view.getLayout().getLineEnd(0) < value.length());
+            tapOriginal(view, 1);
+            assertEquals(value, picked[0]);
+            Spannable buffer = (Spannable) view.getText();
+            var spans = buffer.getSpans(0, buffer.length(), ClickableSpan.class);
+            assertEquals(2, spans.length);
+            spans[1].onClick(view);
+            assertEquals("第三条", picked[0]);
+        });
+    }
+
     // 用纵向长图在真实悬浮窗中命中末行，核对原文折叠、独立滚动、改词和重新试读。
     @Test public void ocrLongResultsKeepFirstHitInView() throws Exception {
         overlay();
@@ -779,16 +826,23 @@ public class PickerTargetDeviceTest {
         String[] labels = {"首页", "通知", "日历", "设置", "文件管理", "备忘录", "相册", "音乐", "时钟",
                 "计算器", "应用商店", "天气", "地图", "联系人", "王者荣耀"};
         for (int i = 0; i < labels.length; i++) canvas.drawText(labels[i], 340, 88 + 103 * i, paint);
+        var action = new FindOcrTextAction();
+        Pin target = input(action, R.string.pin_string);
+        Fixture[] fixture = new Fixture[1];
         try {
             ui(() -> {
-                ImagePickerPreview preview = ImagePickerPreview.forOcr(dayContext(app), image,
-                        new OcrTestOptions(77, "", "王者", false), false, selection -> fail());
-                preview.show();
+                target.getValue(PinSingleLineString.class).setValue("王者");
+                input(action, R.string.find_ocr_text_action_similar).getValue(PinInteger.class).setValue(77);
+                Pin source = input(action, R.string.pin_image);
+                source.getValue(PinImage.class).setImage(image);
+                fixture[0] = new Fixture(action, dayContext(app));
+                fixture[0].open(source, ImagePickerPreview.class, true);
             });
             View preview = FloatWindow.getView(ImagePickerPreview.class.getName());
             awaitUi(preview::isShown);
             org.junit.Assume.assumeTrue(preview.findViewById(R.id.ocrModel).isEnabled());
             ui(() -> preview.findViewById(R.id.switchButton).performClick());
+            EditText edit = preview.findViewById(R.id.ocrQuery);
             TextView original = preview.findViewById(R.id.ocrRaw);
             View details = preview.findViewById(R.id.ocrDetails);
             awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled() && details.getHeight() > 0);
@@ -806,6 +860,16 @@ public class PickerTargetDeviceTest {
                 assertTrue(original.getHeight() <= original.getLineHeight() * 7 + original.getPaddingTop()
                         + original.getPaddingBottom());
                 saveView(preview, "ocr-query-expanded");
+                tapOriginal(original, 2);
+                assertEquals("日历", edit.getText().toString());
+                assertEquals("王者", target.getValue().toString());
+            });
+            awaitUi(() -> hit(preview).contains("日历"));
+            int[] scroll = new int[1];
+            String[] picked = new String[1];
+            ui(() -> {
+                assertTrue(original.isShown());
+                saveView(preview, "ocr-query-picked");
                 // 触摸从窗口父容器分发，确保滑动原文不会被悬浮窗拖动拦截。
                 int[] point = new int[2];
                 int[] rootPoint = new int[2];
@@ -815,24 +879,41 @@ public class PickerTargetDeviceTest {
                 float x = point[0] - rootPoint[0] + original.getWidth() / 2f;
                 long start = android.os.SystemClock.uptimeMillis();
                 for (int i = 0; i <= 5; i++) {
-                    int action = i == 0 ? MotionEvent.ACTION_DOWN : i == 5 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
+                    int gesture = i == 0 ? MotionEvent.ACTION_DOWN : i == 5 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
                     float y = point[1] - rootPoint[1] + original.getHeight() * (0.9f - i * 0.16f);
-                    MotionEvent event = MotionEvent.obtain(start, start + 30L * i, action, x, y, 0);
+                    MotionEvent event = MotionEvent.obtain(start, start + 30L * i, gesture, x, y, 0);
                     root.dispatchTouchEvent(event);
                     event.recycle();
                 }
                 assertTrue("原文区未滚动", original.getScrollY() > 0);
-                ((EditText) preview.findViewById(R.id.ocrQuery)).setText("未出现的文字");
+                assertEquals("日历", edit.getText().toString());
+                scroll[0] = original.getScrollY();
+                int line = original.getLayout().getLineForVertical(scroll[0]) + 2;
+                picked[0] = raw(preview).split("\n")[line];
+                tapOriginal(original, line);
+                assertEquals(picked[0], edit.getText().toString());
+            });
+            awaitUi(() -> hit(preview).contains(picked[0]));
+            ui(() -> {
+                assertEquals(scroll[0], original.getScrollY());
+                edit.setText("未出现的文字");
             });
             awaitUi(() -> status(preview).equals(app.getString(R.string.ocr_query_miss)));
             ui(() -> {
                 assertTrue(hit(preview).isEmpty());
                 assertTrue(original.isShown() && original.getScrollY() > 0);
+                tapOriginal(original, original.getLayout().getLineForVertical(original.getScrollY()) + 2);
+                assertEquals(picked[0], edit.getText().toString());
                 details.performClick();
                 assertFalse(original.isShown());
                 ((Slider) preview.findViewById(R.id.timeSlider)).setValue(80);
                 assertFalse(details.isShown());
                 assertEquals("", raw(preview));
+                assertEquals("王者", target.getValue().toString());
+                preview.findViewById(R.id.saveButton).performClick();
+                assertEquals(picked[0], target.getValue().toString());
+                assertTrue(fixture[0].layout.undo());
+                assertEquals("王者", target.getValue().toString());
             });
         } finally {
             ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));
@@ -895,6 +976,9 @@ public class PickerTargetDeviceTest {
             preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
             assertEquals(View.VISIBLE, b.ocrRaw.getVisibility());
             assertTrue(b.ocrRaw.canScrollVertically(1));
+            Spanned text = (Spanned) b.ocrRaw.getText();
+            assertEquals(query == null ? 0 : 36, text.getSpans(0, text.length(), ClickableSpan.class).length);
+            assertEquals(query == null ? View.GONE : View.VISIBLE, b.ocrPickHint.getVisibility());
             assertTrue(box.getHeight() > 0);
             assertTrue(preview.findViewById(R.id.footer).getBottom() <= maxHeight);
             if (landscape) assertTrue(box.canScrollVertically(1));

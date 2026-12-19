@@ -52,8 +52,8 @@ final class OcrTestPanel {
         this.picker = picker;
         Context context = container.getContext();
         binding = FloatPickerOcrPanelBinding.inflate(LayoutInflater.from(context), container, true);
-        initResults(container);
         query = options.query();
+        initResults(container);
         if (query != null) {
             binding.ocrQueryBox.setVisibility(View.VISIBLE);
             if (options.queryLinked()) binding.ocrQueryBox.setHelperText(context.getString(R.string.ocr_query_local));
@@ -111,7 +111,7 @@ final class OcrTestPanel {
     // 原文在自己的六行范围内滚动，窄屏时也允许滚动外层面板，标题仍可拖动悬浮窗。
     @SuppressLint("ClickableViewAccessibility")
     private void initResults(ViewGroup container) {
-        binding.ocrRaw.setMovementMethod(ScrollingMovementMethod.getInstance());
+        binding.ocrRaw.setMovementMethod(query == null ? ScrollingMovementMethod.getInstance() : new OcrRowMovement());
         View.OnTouchListener scroll = (v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN
                     && (v.canScrollVertically(-1) || v.canScrollVertically(1))) {
@@ -127,6 +127,14 @@ final class OcrTestPanel {
         });
     }
 
+    // 点选和手动输入共用匹配逻辑，保留展开状态和原文位置，保存前只修改草稿。
+    private void pickText(String text) {
+        if (recognized == null || query == null || !binding.ocrRaw.isShown()) return;
+        endEditing();
+        binding.ocrQuery.setText(text);
+        binding.ocrQuery.setSelection(binding.ocrQuery.length());
+    }
+
     // 换图、调整识别参数或退出时，旧结果和排队中的匹配一并失效。
     void clearResults() {
         revision++;
@@ -135,6 +143,7 @@ final class OcrTestPanel {
         expanded = false;
         binding.ocrHitBox.setVisibility(View.GONE);
         binding.ocrDetails.setVisibility(View.GONE);
+        binding.ocrPickHint.setVisibility(View.GONE);
         binding.ocrRaw.setVisibility(View.GONE);
         binding.ocrRaw.setText(null);
         binding.ocrHit.setText(null);
@@ -158,7 +167,7 @@ final class OcrTestPanel {
             return;
         }
         binding.ocrRaw.setGravity(recognized.shortText() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
-        binding.ocrRaw.setText(recognized.text());
+        binding.ocrRaw.setText(query == null ? recognized.text() : OcrRowMovement.links(recognized.rows(), this::pickText));
         binding.ocrRaw.scrollTo(0, 0);
         if (query == null) {
             binding.status.setText(picker.getContext().getString(R.string.ocr_result_count, count));
@@ -197,6 +206,7 @@ final class OcrTestPanel {
         binding.ocrDetails.setText(picker.getContext().getString(show ? R.string.ocr_hide_text : R.string.ocr_show_text,
                 recognized.rows().size()));
         binding.ocrDetails.setIconResource(show ? R.drawable.icon_keyboard_arrow_up : R.drawable.icon_keyboard_arrow_down);
+        binding.ocrPickHint.setVisibility(show ? View.VISIBLE : View.GONE);
         binding.ocrRaw.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 

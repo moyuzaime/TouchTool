@@ -114,6 +114,13 @@
         android:visibility="gone" />
 
     <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/ocrPickHint"
+        style="@style/VisionPreviewLabel"
+        android:text="@string/ocr_pick_hint"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone" />
+
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/ocrRaw"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -126,6 +133,7 @@
         android:scrollbars="vertical"
         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
         android:textColor="?attr/colorOnSurface"
+        android:textColorLink="?attr/colorPrimary"
         android:visibility="gone" />
 
 </LinearLayout>
