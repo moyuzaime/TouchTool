@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -13,7 +14,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.ImageView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +42,6 @@ final class OcrTestPanel {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable matchDraft = this::matchDraft;
     private final BasePicker<?> picker;
-    private final ImageView preview;
     private OcrHitFrame frame;
     private String query;
     private Recognized recognized;
@@ -51,9 +50,8 @@ final class OcrTestPanel {
     private int index;
 
     // 按模型名回显，只修改本地草稿。没有模型时仍可保存选取内容和置信度。
-    OcrTestPanel(BasePicker<?> picker, ViewGroup container, ImageView preview, OcrTestOptions options, Runnable changed) {
+    OcrTestPanel(BasePicker<?> picker, ViewGroup container, OcrTestOptions options, Runnable changed) {
         this.picker = picker;
-        this.preview = preview;
         Context context = container.getContext();
         binding = FloatPickerOcrPanelBinding.inflate(LayoutInflater.from(context), container, true);
         query = options.query();
@@ -139,12 +137,17 @@ final class OcrTestPanel {
         binding.ocrQuery.setSelection(binding.ocrQuery.length());
     }
 
+    // 标记随测试窗显示和隐藏。
+    void syncFrameVisibility() {
+        if (frame != null) frame.syncVisibility();
+    }
+
     // 换图、调整识别参数或退出时，旧结果和排队中的匹配一并失效。
     void clearResults() {
         revision++;
         main.removeCallbacks(matchDraft);
         recognized = null;
-        if (frame != null) frame.show(null);
+        if (frame != null) frame.dismiss();
         frame = null;
         expanded = false;
         binding.ocrHitBox.setVisibility(View.GONE);
@@ -156,7 +159,7 @@ final class OcrTestPanel {
     }
 
     // 识别期间也允许输入。原文只绑定一次，后续输入只更新命中摘要。
-    void accept(Readout result) {
+    void accept(Readout result, RectF region) {
         if (result == null) {
             binding.status.setText(R.string.picker_match_missing);
             return;
@@ -180,7 +183,7 @@ final class OcrTestPanel {
             binding.ocrRaw.setVisibility(View.VISIBLE);
             return;
         }
-        frame = new OcrHitFrame(preview, result.width(), result.height());
+        frame = new OcrHitFrame(picker, region, result.width(), result.height());
         if (!recognized.shortText()) {
             showDetails(false);
             binding.ocrDetails.setVisibility(View.VISIBLE);

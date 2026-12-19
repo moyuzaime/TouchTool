@@ -2,6 +2,7 @@ package top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.RectF;
 import android.util.Base64;
 
 import androidx.annotation.NonNull;
@@ -23,6 +24,8 @@ import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.GsonUtil;
 
 public class PinImage extends PinScaleAble<String> {
+    // OCR 测试选图时记录的屏幕相对范围。无来源的图片不写入此字段。
+    private RectF captureRegion;
     private transient Bitmap image;
     private transient boolean serialized = true;
 
@@ -42,6 +45,9 @@ public class PinImage extends PinScaleAble<String> {
     public PinImage(JsonObject jsonObject) {
         super(jsonObject);
         value = GsonUtil.getAsString(jsonObject, "value", null);
+        RectF region = GsonUtil.getAsObject(jsonObject, "captureRegion", RectF.class, null);
+        if (region != null && region.left >= 0 && region.top >= 0 && region.right <= 1 && region.bottom <= 1
+                && region.width() > 0 && region.height() > 0) captureRegion = region;
     }
 
     @Override
@@ -49,6 +55,7 @@ public class PinImage extends PinScaleAble<String> {
         PinImage pinImage = new PinImage(getSubType());
         pinImage.setScreen(screen);
         pinImage.setAnchor(anchor);
+        pinImage.captureRegion = getCaptureRegion();
         pinImage.image = image;
         pinImage.serialized = serialized;
         pinImage.value = value;
@@ -72,8 +79,18 @@ public class PinImage extends PinScaleAble<String> {
         return image;
     }
 
+    public RectF getCaptureRegion() {
+        return captureRegion == null ? null : new RectF(captureRegion);
+    }
+
     public void setImage(Bitmap image) {
+        setImage(image, null);
+    }
+
+    // 来源和图片一起替换，防止旧截图的偏移被新图沿用。
+    public void setImage(Bitmap image, RectF region) {
         setScale();
+        captureRegion = image == null || region == null ? null : new RectF(region);
         this.image = image;
         if (image == null) {
             value = null;
@@ -88,6 +105,7 @@ public class PinImage extends PinScaleAble<String> {
         super.reset();
         value = null;
         image = null;
+        captureRegion = null;
     }
 
     @Override
@@ -95,6 +113,7 @@ public class PinImage extends PinScaleAble<String> {
         super.sync(value);
 
         if (value instanceof PinImage pinImage) {
+            captureRegion = pinImage.getCaptureRegion();
             image = pinImage.image;
             serialized = pinImage.serialized;
         }
@@ -126,6 +145,15 @@ public class PinImage extends PinScaleAble<String> {
         return getValue();
     }
 
+    // 直接写入编码图片没有屏幕位置。
+    @Override
+    public void setValue(String value) {
+        super.setValue(value);
+        captureRegion = null;
+        image = null;
+        serialized = true;
+    }
+
     @Override
     public void setValue(EAnchor anchor, String value) {
         setValue(value);
@@ -140,6 +168,7 @@ public class PinImage extends PinScaleAble<String> {
             jsonObject.addProperty("screen", src.getScreen());
             jsonObject.addProperty("anchor", src.getAnchor().name());
             jsonObject.addProperty("value", src.getValue());
+            if (src.captureRegion != null) jsonObject.add("captureRegion", context.serialize(src.captureRegion));
             return jsonObject;
         }
     }

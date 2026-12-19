@@ -90,6 +90,14 @@
       ]
     },
     {
+      "source": "ocr-screen-hit.png",
+      "out": "ocr-screen-hit.png",
+      "boxes": [
+        {"n": 1, "x": 75, "y": 385, "w": 218, "h": 62},
+        {"n": 2, "x": 164, "y": 819, "w": 8, "h": 8}
+      ]
+    },
+    {
       "source": "ocr-query-compact.png",
       "out": "ocr-query-compact.png",
       "boxes": [

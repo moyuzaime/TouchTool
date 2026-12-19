@@ -4,9 +4,11 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -46,6 +48,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private Bitmap template;
     private boolean test;
     private OcrTestPanel ocr;
+    private RectF captureRegion;
     private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
     private volatile int requestId;
@@ -90,16 +93,21 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                 if (result != null) setTemplate(result);
                 if (test && ocr != null) runOcr();
                 else if (test) retestAfterPicker();
-            }, template).show();
+            }, template, area -> {
+                if (ocr == null || ocr.query() == null) return;
+                var size = DisplayUtil.getScreenSize(context);
+                captureRegion = OcrHitFrame.region(area, size.getWidth(), size.getHeight());
+            }).show();
         });
     }
 
-    public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model, String query) {}
+    public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model, String query, RectF captureRegion) {}
 
     // OCR 只测试当前选取的图片，切换页面和重新选图保留参数和文本草稿。
-    public static ImagePickerPreview forOcr(Context context, Bitmap image, OcrTestOptions options,
+    public static ImagePickerPreview forOcr(Context context, Bitmap image, RectF captureRegion, OcrTestOptions options,
                                             boolean linked, ResultCallback<OcrSelection> save) {
         ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
+        picker.captureRegion = captureRegion;
         picker.initOcr(options, linked, save);
         return picker;
     }
@@ -107,7 +115,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // OCR 与找图入口互斥，普通选图不初始化模型列表。
     private void initOcr(OcrTestOptions options, boolean linked, ResultCallback<OcrSelection> save) {
         editable = options.query() != null;
-        ocr = new OcrTestPanel(this, binding.ocrBox, binding.current, options, this::resetOcr);
+        ocr = new OcrTestPanel(this, binding.ocrBox, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
         binding.switchButton.setVisibility(VISIBLE);
@@ -131,7 +139,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.saveButton.setContentDescription(label);
         androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.saveButton, label);
         binding.saveButton.setOnClickListener(v -> {
-            save.onResult(new OcrSelection(template, ocr.confidence(), ocr.selectedModel(), ocr.query()));
+            save.onResult(new OcrSelection(template, ocr.confidence(), ocr.selectedModel(), ocr.query(), captureRegion));
             dismiss();
         });
     }
@@ -176,7 +184,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         if (!isCurrent(id)) return;
         ocr.binding.testButton.setEnabled(true);
         if (error != 0) ocr.binding.status.setText(error);
-        else ocr.accept(result);
+        else ocr.accept(result, captureRegion);
     }
 
     // 只有能写回识别参数的目标图片针脚才开放找图测试。
@@ -299,7 +307,15 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     @Override
     public void dismiss() {
         requestId++;
+        if (ocr != null) ocr.clearResults();
         super.dismiss();
+    }
+
+    // 选取窗临时被隐藏时，同步隐藏屏幕标记。
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (ocr != null) ocr.syncFrameVisibility();
     }
 
     @Override

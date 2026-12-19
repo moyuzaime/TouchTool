@@ -44,6 +44,11 @@ public class ImagePicker extends FullScreenPicker<Bitmap> {
     private int moveMode = MODE_NONE;
 
     public ImagePicker(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image) {
+        this(context, callback, image, null);
+    }
+
+    // OCR 测试需要知道截图在屏幕中的位置。取消或裁剪失败时保留原图的位置。
+    ImagePicker(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image, ResultCallback<Rect> capturedArea) {
         super(context, callback);
         binding = FloatPickerAreaBinding.inflate(LayoutInflater.from(context), this, true);
         this.bitmap = image;
@@ -72,6 +77,11 @@ public class ImagePicker extends FullScreenPicker<Bitmap> {
                 callback.onResult(null);
             } else {
                 Bitmap bitmap = DisplayUtil.safeClipBitmap(screenInfo.getScreenShot(), area.left, area.top, area.width(), area.height());
+                if (bitmap != null && capturedArea != null) {
+                    int left = Math.max(0, location[0]) + area.left;
+                    int top = Math.max(0, location[1]) + area.top;
+                    capturedArea.onResult(new Rect(left, top, left + bitmap.getWidth(), top + bitmap.getHeight()));
+                }
                 callback.onResult(bitmap);
             }
             dismiss();

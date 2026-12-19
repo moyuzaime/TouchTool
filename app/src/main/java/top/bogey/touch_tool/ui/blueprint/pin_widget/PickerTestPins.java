@@ -153,11 +153,11 @@ final class PickerTestPins {
         if (inputs == null || inputs.image() != pin || !(original instanceof PinImage image)) return false;
         PinView.commitActiveValueEdit();
         boolean linked = pin.isLinked() || inputs.confidence().isLinked() || inputs.model().isLinked();
-        ImagePickerPreview.forOcr(context, image.getImage(), inputs.options(), linked, result -> {
+        ImagePickerPreview.forOcr(context, image.getImage(), image.getCaptureRegion(), inputs.options(), linked, result -> {
             Map<Pin, PinBase> values = inputs.values(result.confidence(), result.model(), result.query());
             if (result.image() != image.getImage()) {
                 PinImage replacement = (PinImage) image.copy();
-                replacement.setImage(result.image());
+                replacement.setImage(result.image(), result.captureRegion());
                 values.put(pin, replacement);
             }
             save(values);

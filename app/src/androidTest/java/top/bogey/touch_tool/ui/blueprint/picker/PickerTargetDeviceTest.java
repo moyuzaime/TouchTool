@@ -10,7 +10,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.text.Spannable;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
@@ -72,6 +74,8 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.undo.BlueprintUndoManager;
+import top.bogey.touch_tool.utils.DisplayUtil;
+import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.ThemeUtil;
 import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
@@ -406,15 +410,27 @@ public class PickerTargetDeviceTest {
                 preview[0].findViewById(R.id.switchButton).performClick();
                 preview[0].findViewById(R.id.testButton).performClick();
             });
-            awaitUi(() -> preview[0].isShown() && preview[0].findViewById(R.id.ocrPreview).getWidth() > 0);
+            awaitUi(() -> preview[0].isShown() && preview[0].findViewById(R.id.ocrPreview).getWidth() > 0
+                    && visibleFrame() != null);
+            ui(() -> FloatWindow.setLocation(preview[0].tag, EAnchor.TOP_LEFT, EAnchor.TOP_LEFT, new Point(60, 90)));
+            awaitUi(() -> {
+                int[] pos = new int[2];
+                preview[0].getLocationOnScreen(pos);
+                return pos[1] < 400;
+            });
             ui(() -> {
                 assertTrue(status(preview[0]), hit(preview[0]).contains("2026"));
                 assertEquals(55, (int) ((Slider) preview[0].findViewById(R.id.timeSlider)).getValue());
+                View layer = FloatWindow.getView(tag);
+                saveScreenHit(layer, preview[0]);
                 saveView(preview[0], "ocr-query-area");
                 ImageView thumbnail = preview[0].findViewById(R.id.ocrPreview);
                 assertTrue(thumbnail.isShown());
-                Rect frame = redFrame(thumbnail);
-                assertTrue(frame.toString(), frame.contains(thumbnail.getWidth() / 2, thumbnail.getHeight() / 2));
+                assertNull(thumbnail.getForeground());
+                int[] pos = new int[2];
+                layer.getLocationOnScreen(pos);
+                Rect frame = screenFrame();
+                assertTrue(frame.toString(), frame.contains(pos[0] + layer.getWidth() / 2, pos[1] + layer.getHeight() / 2));
                 // 底图改变后，输入只匹配上一次读到的文字。
                 ((TextView) FloatWindow.getView(tag)).setText("TOUCH 2030");
                 ((EditText) preview[0].findViewById(R.id.ocrQuery)).setText("2030");
@@ -423,15 +439,16 @@ public class PickerTargetDeviceTest {
                     && preview[0].findViewById(R.id.ocrRaw).getHeight() > 0);
             ui(() -> {
                 assertTrue(raw(preview[0]).contains("2026"));
-                assertTrue(redFrame(preview[0].findViewById(R.id.ocrPreview)).isEmpty());
+                assertNull(visibleFrame());
                 tapOriginal(preview[0].findViewById(R.id.ocrRaw), 0);
                 assertEquals(raw(preview[0]), ((EditText) preview[0].findViewById(R.id.ocrQuery)).getText().toString());
             });
             awaitUi(() -> hit(preview[0]).contains("2026"));
             ui(() -> {
                 ImageView thumbnail = preview[0].findViewById(R.id.ocrPreview);
-                assertFalse(redFrame(thumbnail).isEmpty());
+                assertNotNull(visibleFrame());
                 preview[0].findViewById(R.id.switchButton).performClick();
+                assertTrue(FloatWindow.getViews(OcrHitFrame.class).isEmpty());
                 assertFalse(thumbnail.isShown());
                 assertNull(thumbnail.getDrawable());
                 assertNull(thumbnail.getForeground());
@@ -508,14 +525,28 @@ public class PickerTargetDeviceTest {
 
     // 从空图片进入测试后实际框选固定文字。换掉屏幕内容后再次试读，验证始终以本地图片为准。
     @Test public void pickOcrImageAndSaveTogether() throws Exception {
+        checkPickedImage(false);
+    }
+
+    // 真实框选局部图，保存后再打开，文字框仍要落在原选区内。
+    @Test public void pickedOcrHitKeepsScreenOrigin() throws Exception {
+        checkPickedImage(true);
+    }
+
+    private static void checkPickedImage(boolean search) throws Exception {
         overlay();
         System.loadLibrary("native");
         var app = MainApplication.getInstance();
         String tag = "ocr-image-source";
-        var action = new GetOcrTextAction();
+        Action action = search ? new FindOcrTextAction() : new GetOcrTextAction();
+        if (search) input(action, R.string.pin_string).getValue(PinSingleLineString.class).setValue("2026");
+        int threshold = search ? R.string.find_ocr_text_action_similar : R.string.get_ocr_text_action_similar;
+        int type = search ? R.string.find_ocr_text_action_type : R.string.get_ocr_text_action_type;
+        RectF selected = new RectF();
+        Rect mark = new Rect();
         Pin image = input(action, R.string.pin_image);
-        Pin confidence = input(action, R.string.get_ocr_text_action_similar);
-        Pin model = input(action, R.string.get_ocr_text_action_type);
+        Pin confidence = input(action, threshold);
+        Pin model = input(action, type);
         Fixture[] fixture = new Fixture[1];
         try {
             ui(() -> {
@@ -556,6 +587,9 @@ public class PickerTargetDeviceTest {
                     picker.onTouchEvent(touch);
                     touch.recycle();
                 }
+                var size = DisplayUtil.getScreenSize(app);
+                selected.set(OcrHitFrame.region(new Rect(origin[0] + x - half, origin[1] + y - 160,
+                        origin[0] + x + half, origin[1] + y + 160), size.getWidth(), size.getHeight()));
                 layer.setText("OTHER");
                 picker.findViewById(R.id.saveButton).performClick();
                 assertNull(image.getValue(PinImage.class).getImage());
@@ -563,16 +597,22 @@ public class PickerTargetDeviceTest {
             awaitUi(() -> window.isShown() && window.findViewById(R.id.testButton).isEnabled());
             ui(() -> {
                 TextView status = window.findViewById(R.id.status);
-                assertTrue(status.getText().toString(), status.getText().toString().contains("2026"));
+                assertTrue(status.getText().toString(), (search ? hit(window) : status.getText().toString()).contains("2026"));
                 ((Slider) window.findViewById(R.id.timeSlider)).setValue(72);
                 assertEquals(app.getString(R.string.picker_match_ready), status.getText().toString());
                 window.findViewById(R.id.testButton).performClick();
             });
-            awaitUi(() -> window.findViewById(R.id.testButton).isEnabled());
+            awaitUi(() -> window.findViewById(R.id.testButton).isEnabled() && (!search || visibleFrame() != null));
             ui(() -> {
                 String text = ((TextView) window.findViewById(R.id.status)).getText().toString();
-                assertTrue(text, text.contains("2026"));
-                saveView(window, "picker-image-ocr");
+                assertTrue(text, (search ? hit(window) : text).contains("2026"));
+                if (search) {
+                    mark.set(screenFrame());
+                    assertTrue(mark.toString(), mark.height() > 20 && mark.height() < 320);
+                } else {
+                    assertNull(visibleFrame());
+                    saveView(window, "picker-image-ocr");
+                }
                 String name = ((TextView) window.findViewById(R.id.ocrModel)).getText().toString();
                 assertEquals(60, confidence.getValue(PinInteger.class).intValue());
                 window.findViewById(R.id.saveButton).performClick();
@@ -583,16 +623,33 @@ public class PickerTargetDeviceTest {
                 Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
                 Action restored = loaded.getAction(action.getId());
                 assertEquals(320, input(restored, R.string.pin_image).getValue(PinImage.class).getImage().getHeight());
-                assertEquals(name, input(restored, R.string.get_ocr_text_action_type).getValue(PinSingleSelect.class).getValue());
-                assertEquals(72, input(restored, R.string.get_ocr_text_action_similar).getValue(PinInteger.class).intValue());
+                assertEquals(search ? selected : null, input(restored, R.string.pin_image).getValue(PinImage.class).getCaptureRegion());
+                assertTrue(FloatWindow.getViews(OcrHitFrame.class).isEmpty());
+                assertEquals(name, input(restored, type).getValue(PinSingleSelect.class).getValue());
+                assertEquals(72, input(restored, threshold).getValue(PinInteger.class).intValue());
                 assertTrue(f.layout.undo());
                 assertFalse(f.history.canUndo());
                 assertNull(image.getValue(PinImage.class).getImage());
+                assertNull(image.getValue(PinImage.class).getCaptureRegion());
                 assertEquals(60, confidence.getValue(PinInteger.class).intValue());
                 assertTrue(f.layout.redo());
                 assertEquals(320, image.getValue(PinImage.class).getImage().getHeight());
                 assertEquals(72, confidence.getValue(PinInteger.class).intValue());
+                assertEquals(search ? selected : null, image.getValue(PinImage.class).getCaptureRegion());
             });
+            if (search) {
+                awaitUi(() -> !window.isAttachedToWindow());
+                ui(() -> fixture[0].open(image, ImagePickerPreview.class, true));
+                View reopened = FloatWindow.getView(ImagePickerPreview.class.getName());
+                awaitUi(reopened::isShown);
+                ui(() -> reopened.findViewById(R.id.switchButton).performClick());
+                awaitUi(() -> visibleFrame() != null);
+                ui(() -> {
+                    assertEquals(mark, screenFrame());
+                    reopened.findViewById(R.id.backButton).performClick();
+                    assertTrue(FloatWindow.getViews(OcrHitFrame.class).isEmpty());
+                });
+            }
         } finally {
             ui(() -> {
                 FloatWindow.dismiss(ImagePicker.class.getName());
@@ -703,57 +760,77 @@ public class PickerTargetDeviceTest {
         return ((TextView) preview.findViewById(R.id.ocrRaw)).getText().toString();
     }
 
-    // 在黑白测试图的实际绘制结果中取红色像素包围盒，验证预览位置和清除时机。
-    private static Rect redFrame(ImageView preview) {
-        int w = preview.getWidth(), h = preview.getHeight();
+    // 只读取已挂载的屏幕标记，不使用预览图来推断实际位置。
+    private static View visibleFrame() {
+        return FloatWindow.getViews(OcrHitFrame.class).stream()
+                .filter(v -> v.isShown() && v.getWidth() > 0 && v.getHeight() > 0).findFirst().orElse(null);
+    }
+
+    // 文档只画测试底图和两个真实窗口，按屏幕坐标合成，避免截入用户界面。
+    private static void saveScreenHit(View layer, View picker) {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("visionDocs"))) return;
+        var size = DisplayUtil.getScreenSize(layer.getContext());
+        int bottom = Math.min(size.getHeight(), screenFrame().bottom + 160);
+        Bitmap image = Bitmap.createBitmap(size.getWidth() / 2, bottom / 2, Bitmap.Config.ARGB_8888);
+        image.setDensity(picker.getResources().getDisplayMetrics().densityDpi);
+        Canvas canvas = new Canvas(image);
+        canvas.drawColor(Color.WHITE);
+        canvas.scale(.5f, .5f);
+        for (View view : new View[]{layer, picker, visibleFrame()}) {
+            canvas.setDensity(view.getResources().getDisplayMetrics().densityDpi);
+            int[] pos = new int[2];
+            view.getLocationOnScreen(pos);
+            canvas.save();
+            canvas.translate(pos[0], pos[1]);
+            view.draw(canvas);
+            canvas.restore();
+        }
+        image.setDensity(picker.getResources().getDisplayMetrics().densityDpi);
+        ImageView screen = new ImageView(picker.getContext());
+        screen.setImageBitmap(image);
+        saveView(screen, "ocr-screen-hit");
+        image.recycle();
+    }
+
+    // 核对实际红色像素包围盒，按半分辨率取样减少测试内存。
+    private static Rect screenFrame() {
+        View frame = visibleFrame();
+        assertNotNull(frame);
+        var params = (android.view.WindowManager.LayoutParams) frame.getRootView().getLayoutParams();
+        assertTrue((params.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0);
+        assertTrue((params.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+        int[] pos = new int[2];
+        frame.getLocationOnScreen(pos);
+        int w = frame.getWidth() / 2, h = frame.getHeight() / 2;
         Bitmap rendered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        preview.draw(new Canvas(rendered));
+        Canvas canvas = new Canvas(rendered);
+        canvas.scale(.5f, .5f);
+        frame.draw(canvas);
         int[] pixels = new int[w * h];
         rendered.getPixels(pixels, 0, w, 0, 0, w, h);
         rendered.recycle();
         Rect bounds = new Rect();
         for (int i = 0; i < pixels.length; i++) {
             int color = pixels[i];
-            if (Color.alpha(color) < 180 || Color.red(color) < 210 || Color.green(color) > 80 || Color.blue(color) > 80) continue;
-            int x = i % w, y = i / w;
-            bounds.union(x, y, x + 1, y + 1);
+            if (Color.alpha(color) < 150 || Color.red(color) < 210 || Color.green(color) > 80 || Color.blue(color) > 80) continue;
+            int x = pos[0] + i % w * 2, y = pos[1] + i / w * 2;
+            bounds.union(x, y, x + 2, y + 2);
         }
         return bounds;
     }
 
-    // 模拟低分辨率缩略图及不同图片密度，核对留白、内边距、重排、越界和缺少坐标。
-    @Test public void ocrFrameMapsSourceToDisplayedImage() throws Exception {
-        ui(() -> {
-            ImageView preview = new ImageView(dayContext(MainApplication.getInstance()));
-            preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            preview.setPadding(10, 20, 30, 40);
-            Bitmap image = Bitmap.createBitmap(100, 50, Bitmap.Config.ARGB_8888);
-            image.eraseColor(Color.WHITE);
-            image.setDensity(160);
-            preview.setImageBitmap(image);
-            preview.layout(0, 0, 440, 460);
-            var frame = new OcrHitFrame(preview, 1000, 500);
-            var hit = new ModelResult("目标", .99f);
-            hit.getArea().set(250, 100, 500, 300);
-            frame.show(hit);
-            Rect wide = redFrame(preview);
-            assertEquals(160, wide.centerX(), 2);
-            assertEquals(200, wide.centerY(), 2);
-            assertTrue(wide.toString(), wide.width() >= 100 && wide.width() < 115);
-            preview.layout(0, 0, 640, 260);
-            Rect tall = redFrame(preview);
-            assertEquals(260, tall.centerX(), 2);
-            assertEquals(100, tall.centerY(), 2);
-            hit.getArea().set(-50, -40, 100, 50);
-            frame.show(hit);
-            assertTrue(redFrame(preview).contains(120, 24));
-            assertEquals(-50, hit.getArea().left, 0);
-            hit.getArea().set(1010, 0, 1050, 20);
-            frame.show(hit);
-            assertTrue(redFrame(preview).isEmpty());
-            frame.show(new ModelResult("无区域", .95f));
-            assertTrue(redFrame(preview).isEmpty());
-        });
+    // 局部截图、整屏旧图、横屏缩放和越界结果都按实际屏幕坐标计算。
+    @Test public void ocrFrameMapsSourceToScreen() {
+        RectF region = OcrHitFrame.region(new Rect(100, 50, 500, 250), 800, 400);
+        RectF hit = new RectF(20, 10, 100, 60);
+        assertEquals(new RectF(240, 120, 400, 220), OcrHitFrame.map(hit, 400, 200, region, 1600, 800));
+        assertEquals(new RectF(40, 40, 200, 240), OcrHitFrame.map(hit, 400, 200, null, 800, 800));
+        hit.set(-10, -5, 100, 60);
+        assertEquals(new RectF(100, 50, 200, 110), OcrHitFrame.map(hit, 400, 200, region, 800, 400));
+        assertEquals(-10, hit.left, 0);
+        assertNull(OcrHitFrame.map(new RectF(450, 0, 500, 10), 400, 200, region, 800, 400));
+        assertNull(OcrHitFrame.map(null, 400, 200, region, 800, 400));
+        assertNull(OcrHitFrame.map(hit, 0, 200, region, 800, 400));
     }
 
     // 测试图只含固定文字。真机从两张卡的图片输入分别验证命中、未命中和改参数后清空旧结果。
@@ -778,7 +855,8 @@ public class PickerTargetDeviceTest {
             Pin target = input(action, R.string.pin_string);
             target.getValue(PinSingleLineString.class).setValue(query);
             Pin source = input(action, R.string.pin_image);
-            source.getValue(PinImage.class).setImage(image);
+            RectF region = new RectF(.1f, .05f, .7f, .35f);
+            source.getValue(PinImage.class).setImage(image, region);
             try {
                 Fixture[] fixture = new Fixture[1];
                 ui(() -> {
@@ -789,15 +867,19 @@ public class PickerTargetDeviceTest {
                 awaitUi(preview::isShown);
                 org.junit.Assume.assumeTrue(preview.findViewById(R.id.ocrModel).isEnabled());
                 ui(() -> preview.findViewById(R.id.switchButton).performClick());
-                awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled());
+                awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled() && (!find || visibleFrame() != null));
                 ui(() -> {
                     assertEquals(status(preview), find, hit(preview).contains("2026"));
                     assertTrue(raw(preview).contains("2026"));
                     if (!find) assertEquals(app.getString(R.string.ocr_query_miss), status(preview));
                     saveView(preview, find ? "ocr-query-hit" : "ocr-query-miss");
-                    ImageView picture = preview.findViewById(R.id.current);
-                    Rect frame = redFrame(picture);
-                    assertEquals(frame.toString(), find, frame.contains(picture.getWidth() / 2, picture.getHeight() / 2));
+                    assertNull(preview.findViewById(R.id.current).getForeground());
+                    assertEquals(find, visibleFrame() != null);
+                    if (find) {
+                        var size = DisplayUtil.getScreenSize(preview.getContext());
+                        Rect frame = screenFrame();
+                        assertTrue(frame.toString(), frame.contains((int) (.4f * size.getWidth()), (int) (.2f * size.getHeight())));
+                    }
                 });
                 EditText edit = preview.findViewById(R.id.ocrQuery);
                 ui(() -> {
@@ -805,19 +887,22 @@ public class PickerTargetDeviceTest {
                     edit.setText("不匹配");
                     edit.setText("20\\d{2}");
                 });
-                ImageView picture = preview.findViewById(R.id.current);
-                awaitUi(() -> hit(preview).contains("2026") && picture.getForeground() != null);
+                awaitUi(() -> hit(preview).contains("2026") && visibleFrame() != null);
                 ui(() -> {
-                    assertFalse(redFrame(picture).isEmpty());
+                    assertFalse(screenFrame().isEmpty());
+                    FloatWindow.hide(ImagePickerPreview.class.getName());
+                    assertNull(visibleFrame());
+                    FloatWindow.show(ImagePickerPreview.class.getName());
+                    assertNotNull(visibleFrame());
                     edit.setText("2031");
-                    assertTrue(redFrame(picture).isEmpty());
+                    assertNull(visibleFrame());
                 });
                 awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_miss)));
                 ui(() -> edit.setText(""));
                 awaitUi(() -> status(preview).startsWith(app.getString(R.string.ocr_query_skipped)));
                 ui(() -> {
                     assertTrue(raw(preview).contains("2026"));
-                    assertTrue(redFrame(picture).isEmpty());
+                    assertNull(visibleFrame());
                     edit.setText("2026");
                     ((Slider) preview.findViewById(R.id.timeSlider)).setValue(73);
                     edit.setText("2031");
@@ -834,11 +919,13 @@ public class PickerTargetDeviceTest {
                     preview.findViewById(R.id.saveButton).performClick();
                     assertEquals(saved, target.getValue().toString());
                     assertSame(image, source.getValue(PinImage.class).getImage());
-                    assertTrue("预览标记不能改动原图像素", unchanged.sameAs(image));
+                    assertTrue(FloatWindow.getViews(OcrHitFrame.class).isEmpty());
+                    assertTrue("屏幕标记不能改动原图像素", unchanged.sameAs(image));
                     Fixture f = fixture[0];
                     Task loaded = GsonUtil.gson.fromJson(f.task.saved, Task.class);
                     assertEquals(saved, input(loaded.getAction(action.getId()), R.string.pin_string).getValue().toString());
                     Pin restored = input(loaded.getAction(action.getId()), R.string.pin_image);
+                    assertEquals(region, restored.getValue(PinImage.class).getCaptureRegion());
                     assertTrue("任务保存的图片不应带框", encoded.equals(restored.getValue(PinImage.class).getValue()));
                     assertTrue(f.layout.undo());
                     assertFalse(f.history.canUndo());
@@ -927,7 +1014,7 @@ public class PickerTargetDeviceTest {
             EditText edit = preview.findViewById(R.id.ocrQuery);
             TextView original = preview.findViewById(R.id.ocrRaw);
             View details = preview.findViewById(R.id.ocrDetails);
-            awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled() && details.getHeight() > 0);
+            awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled() && details.getHeight() > 0 && visibleFrame() != null);
             ui(() -> {
                 assertTrue(raw(preview), raw(preview).split("\n").length > 8);
                 assertTrue(raw(preview), hit(preview).contains("王者荣耀"));
@@ -935,10 +1022,10 @@ public class PickerTargetDeviceTest {
                 assertTrue(details.isShown());
                 assertFalse(original.isShown());
                 saveView(preview, "ocr-query-compact");
-                ImageView picture = preview.findViewById(R.id.current);
-                Rect last = redFrame(picture);
-                assertEquals(picture.getWidth() / 2f, last.exactCenterX(), 5f);
-                assertTrue(last.toString(), last.top > picture.getHeight() * .85);
+                var size = DisplayUtil.getScreenSize(preview.getContext());
+                Rect last = screenFrame();
+                assertEquals(size.getWidth() / 2f, last.exactCenterX(), size.getWidth() * .04f);
+                assertTrue(last.toString(), last.top > size.getHeight() * .85);
                 details.performClick();
             });
             awaitUi(() -> original.isShown() && original.canScrollVertically(1));
@@ -956,10 +1043,9 @@ public class PickerTargetDeviceTest {
             ui(() -> {
                 assertTrue(original.isShown());
                 saveView(preview, "ocr-query-picked");
-                ImageView picture = preview.findViewById(R.id.current);
-                Rect third = redFrame(picture);
+                Rect third = screenFrame();
                 assertFalse(third.isEmpty());
-                assertTrue(third.toString(), third.bottom < picture.getHeight() * .25);
+                assertTrue(third.toString(), third.bottom < DisplayUtil.getScreenSize(app).getHeight() * .25);
                 // 触摸从窗口父容器分发，确保滑动原文不会被悬浮窗拖动拦截。
                 int[] point = new int[2];
                 int[] rootPoint = new int[2];
@@ -998,7 +1084,7 @@ public class PickerTargetDeviceTest {
                 assertFalse(original.isShown());
                 ((Slider) preview.findViewById(R.id.timeSlider)).setValue(80);
                 assertFalse(details.isShown());
-                assertTrue(redFrame(preview.findViewById(R.id.current)).isEmpty());
+                assertNull(visibleFrame());
                 assertEquals("", raw(preview));
                 assertEquals("王者", target.getValue().toString());
                 preview.findViewById(R.id.saveButton).performClick();
@@ -1051,10 +1137,10 @@ public class PickerTargetDeviceTest {
             ImagePickerPreview preview = new ImagePickerPreview(context, null, image);
             ViewGroup box = preview.findViewById(R.id.ocrBox);
             box.setVisibility(View.VISIBLE);
-            var panel = new OcrTestPanel(preview, box, preview.findViewById(R.id.current),
+            var panel = new OcrTestPanel(preview, box,
                     new OcrTestOptions(77, "", query, false), () -> fail());
             var b = panel.binding;
-            panel.accept(new OcrTestPanel.Readout(result, query, result.find(query), 640, 320));
+            panel.accept(new OcrTestPanel.Readout(result, query, result.find(query), 640, 320), null);
             if (query != null) {
                 assertEquals(View.GONE, b.ocrRaw.getVisibility());
                 assertEquals(View.VISIBLE, b.ocrDetails.getVisibility());
@@ -1070,7 +1156,7 @@ public class PickerTargetDeviceTest {
                     View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
             preview.layout(0, 0, preview.getMeasuredWidth(), preview.getMeasuredHeight());
             assertEquals(View.VISIBLE, b.ocrRaw.getVisibility());
-            assertEquals(query == null, redFrame(preview.findViewById(R.id.current)).isEmpty());
+            assertNull(preview.findViewById(R.id.current).getForeground());
             assertTrue(b.ocrRaw.canScrollVertically(1));
             Spanned text = (Spanned) b.ocrRaw.getText();
             assertEquals(query == null ? 0 : 36, text.getSpans(0, text.length(), ClickableSpan.class).length);
@@ -1109,7 +1195,7 @@ public class PickerTargetDeviceTest {
                             ColorPickerPreview.forTarget(ctx, color, 92, true, new PinArea(new Rect(10, 20, 300, 400)), r -> fail()),
                             NodePickerPreview.forTarget(ctx, "", false, true, (path, exact) -> fail()),
                             AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), new OcrTestOptions(75, ""), r -> fail()),
-                            ImagePickerPreview.forOcr(ctx, null, new OcrTestOptions(60, "", "待查文字", true), true, r -> fail())};
+                            ImagePickerPreview.forOcr(ctx, null, null, new OcrTestOptions(60, "", "待查文字", true), true, r -> fail())};
                     String[] names = {null, null, null, "picker-gesture-plain", null,
                             "picker-color-test", "picker-node-test", "picker-ocr-test", null};
                     for (int i = 0; i < views.length; i++) {

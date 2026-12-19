@@ -6,8 +6,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.text.Editable;
 import android.view.LayoutInflater;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 
@@ -25,7 +27,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private final Rect area;
     private boolean test;
     public record Selection(Rect area, int confidence, PinSingleSelect model, String query) {}
-    private record Trial(OcrTestPanel.Readout result, Bitmap thumbnail) {}
+    private record Trial(OcrTestPanel.Readout result, Bitmap thumbnail, RectF region) {}
     private OcrTestPanel ocr;
 
     public AreaPickerPreview(@NonNull Context context, ResultCallback<Rect> callback, Rect rect) {
@@ -93,6 +95,20 @@ public class AreaPickerPreview extends BasePicker<Rect> {
         ocr.binding.status.setText(R.string.picker_match_ready);
     }
 
+    // 保存和返回时立即移除标记，无需等待系统卸载窗口。
+    @Override
+    public void dismiss() {
+        if (ocr != null) ocr.clearResults();
+        super.dismiss();
+    }
+
+    // 选取窗临时被隐藏时，同步隐藏屏幕标记。
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (ocr != null) ocr.syncFrameVisibility();
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         if (ocr != null) resetOcr();
@@ -109,7 +125,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
 
     // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
-        ocr = new OcrTestPanel(this, binding.testBox, binding.ocrPreview, options, this::resetOcr);
+        ocr = new OcrTestPanel(this, binding.testBox, options, this::resetOcr);
         PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
@@ -139,12 +155,15 @@ public class AreaPickerPreview extends BasePicker<Rect> {
         ocr.endEditing();
         resetOcr();
         float density = getResources().getDisplayMetrics().density;
+        Rect selected = new Rect(area);
         screen.read(bitmap -> {
-            Bitmap clip = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            if (clip == null) return null;
+            Rect crop = DisplayUtil.safeClipBitmapArea(bitmap, selected.left, selected.top, selected.width(), selected.height());
+            if (crop == null) return null;
+            Bitmap clip = Bitmap.createBitmap(bitmap, crop.left, crop.top, crop.width(), crop.height());
             try {
                 var result = request.recognize(clip);
-                return new Trial(result, request.query() == null ? null : thumbnail(clip, density));
+                return new Trial(result, request.query() == null ? null : thumbnail(clip, density),
+                        OcrHitFrame.region(crop, bitmap.getWidth(), bitmap.getHeight()));
             } finally {
                 if (clip != bitmap) clip.recycle();
             }
@@ -153,11 +172,11 @@ public class AreaPickerPreview extends BasePicker<Rect> {
                 binding.ocrPreview.setImageBitmap(trial.thumbnail());
                 binding.ocrPreview.setVisibility(VISIBLE);
             }
-            ocr.accept(trial == null ? null : trial.result());
+            ocr.accept(trial == null ? null : trial.result(), trial == null ? null : trial.region());
         });
     }
 
-    // 只保留本次选区的独立缩略图，截图帧和裁剪图释放后仍能随输入重画红框。
+    // 只保留本次选区的独立缩略图，红框单独绘制在实际屏幕上。
     private static Bitmap thumbnail(Bitmap clip, float density) {
         float scale = Math.min(1f, Math.min(240 * density / clip.getWidth(), 96 * density / clip.getHeight()));
         int width = Math.max(1, Math.round(clip.getWidth() * scale));
