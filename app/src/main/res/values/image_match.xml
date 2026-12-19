@@ -62,6 +62,7 @@
     <string name="vision_legacy_scales">旧版多尺度优先，缩放加速不生效</string>
     <string name="vision_legacy_level">旧版指定层数会启用金字塔，忽略整体降采样</string>
     <string name="vision_preview_link">连线值在运行时确定，预览使用卡片本地值和当前屏幕</string>
+    <string name="vision_preview_save_card">保存图片和当前识别参数到卡片</string>
     <string name="vision_preview_title">找图测试</string>
     <string name="vision_preview_info">相似度 %1$d%%  ·  %2$d ms  ·  ×%3$.2f</string>
     <string name="vision_preview_target">目标图片</string>

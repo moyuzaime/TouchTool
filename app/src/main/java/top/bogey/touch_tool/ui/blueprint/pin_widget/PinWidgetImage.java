@@ -23,7 +23,9 @@ import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.databinding.PinWidgetImageBinding;
 import top.bogey.touch_tool.ui.MainActivity;
+import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.ActionCard;
+import top.bogey.touch_tool.ui.blueprint.undo.PinValuesCommand;
 import top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreview;
 import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_icon.SelectIconDialog;
@@ -64,12 +66,7 @@ public class PinWidgetImage extends PinWidget<PinImage> {
         });
 
         switch (pinBase.getSubType()) {
-            case NORMAL -> binding.pickButton.setOnClickListener(v -> new ImagePickerPreview(getContext(), image -> {
-                pinBase.setImage(image);
-                pinView.getPin().notifyValueUpdated(card.getTask());
-                binding.image.setImageBitmap(image);
-            }, pinBase.getImage(), card.getAction() instanceof ImageMatchPins.Owner owner
-                    && owner.imageOptions().isTemplate(pinView.getPin()) ? owner.imageOptions() : null).show());
+            case NORMAL -> binding.pickButton.setOnClickListener(v -> openPicker());
             case WITH_ICON -> binding.pickButton.setOnClickListener(v -> new SelectIconDialog(getContext(), result -> {
                 pinBase.setImage(result);
                 pinView.getPin().notifyValueUpdated(card.getTask());
@@ -94,6 +91,31 @@ public class PinWidgetImage extends PinWidget<PinImage> {
                 }, ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE);
             });
         }
+    }
+
+    // 在打开时捕获来源，悬浮窗关闭时卡片可能已被画布回收。
+    private void openPicker() {
+        var action = card.getAction();
+        var task = card.getTask();
+        var pin = pinView.getPin();
+        if (action instanceof ImageMatchPins.Owner owner && owner.imageOptions().isTemplate(pin)) {
+            CardLayoutView layout = card.getParent() instanceof CardLayoutView parent ? parent : null;
+            PinView.commitActiveValueEdit();
+            ImagePickerPreview.forTemplate(getContext(), pinBase.getImage(), owner.imageOptions(), values -> {
+                if (task.getAction(action.getId()) != action || action.isLocked()) return;
+                if (layout != null) {
+                    if (layout.getTask() == task) layout.applyPinValues(action, values);
+                } else {
+                    new PinValuesCommand(task, action, values).redo();
+                }
+            }).show();
+            return;
+        }
+        new ImagePickerPreview(getContext(), image -> {
+            pinBase.setImage(image);
+            pin.notifyValueUpdated(task);
+            binding.image.setImageBitmap(image);
+        }, pinBase.getImage(), null).show();
     }
 
     @Override

@@ -125,7 +125,7 @@ public class ImagePickerPreviewDeviceTest {
                     smart.findViewById(R.id.parametersButton).performClick();
                     assertNotNull(smart.findViewWithTag(R.string.vision_preference));
                     saveView(smart, "vision-smart");
-                    ImagePickerPreview preview = new ImagePickerPreview(ctx, null, icon(), options(action));
+                    ImagePickerPreview preview = ImagePickerPreview.forTemplate(ctx, icon(), options(action), values -> fail());
                     preview.findViewById(R.id.switchButton).performClick();
                     assertEquals("高级组合", ((TextView) preview.findViewById(R.id.spinner)).getText().toString());
                     Bitmap frame = solid(320, 480, Color.WHITE);

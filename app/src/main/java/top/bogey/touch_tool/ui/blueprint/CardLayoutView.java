@@ -89,6 +89,7 @@ import top.bogey.touch_tool.ui.blueprint.undo.PinAddRemoveCommand;
 import top.bogey.touch_tool.ui.blueprint.undo.PinLinkSnapshot;
 import top.bogey.touch_tool.ui.blueprint.undo.PinReorderCommand;
 import top.bogey.touch_tool.ui.blueprint.undo.PinValueCommand;
+import top.bogey.touch_tool.ui.blueprint.undo.PinValuesCommand;
 import top.bogey.touch_tool.ui.blueprint.undo.PropertyCommand;
 import top.bogey.touch_tool.ui.blueprint.undo.RemoveCardsCommand;
 import top.bogey.touch_tool.utils.AppUtil;
@@ -4025,6 +4026,17 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     }
 
     // ===== 撤销记录点 =====
+
+    // 多针脚编辑作为一次操作提交，覆盖已物化及自绘卡片。
+    public void applyPinValues(Action action, Map<Pin, PinBase> values) {
+        if (!editable || task == null || task.getAction(action.getId()) != action || action.isLocked()) return;
+        PinView.commitActiveValueEdit();
+        PinValuesCommand command = new PinValuesCommand(task, action, values);
+        if (command.isEmpty()) return;
+        command.redo();
+        if (undoManager != null) undoManager.record(command);
+        afterHistoryChange();
+    }
 
     public void recordPinValue(Pin pin, PinBase before, PinBase after) {
         if (undoManager == null || task == null) return;

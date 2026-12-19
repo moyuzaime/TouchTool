@@ -7,7 +7,9 @@ import android.view.Display;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 import top.bogey.touch_tool.MainApplication;
@@ -24,6 +26,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
@@ -251,6 +254,30 @@ public final class ImageMatchPins {
         public VisionEngine.Options resolve() {
             return pins.resolve(null, pins.selected());
         }
+    }
+
+    // 只收集当前方式生效的本地值。连线在运行时仍优先，隐藏项保留卡片原值。
+    public Map<Pin, PinBase> previewValues(Preview applied, Bitmap image, Rect area) {
+        ImageMatchPins draft = applied.pins;
+        if (draft.action != action || !(template.getValue() instanceof PinImage current))
+            throw new IllegalArgumentException("预览与目标图片不匹配");
+        Map<Pin, PinBase> values = new LinkedHashMap<>();
+        if (current.getImage() != image) {
+            PinImage replacement = (PinImage) current.copy();
+            replacement.setImage(image);
+            values.put(template, replacement);
+        }
+        values.put(mode, draft.mode.getValue());
+        values.put(similarity, draft.similarity.getValue());
+        if (!java.util.Objects.equals(region.getValue(PinArea.class).getRegionOrNull(), area))
+            values.put(region, area == null ? new PinArea() : new PinArea(new Rect(area)));
+        List<Pin> fields = previewOptions();
+        List<Pin> inputs = draft.previewOptions();
+        for (int i = 0; i < inputs.size(); i++) {
+            Pin input = inputs.get(i);
+            if (input.showAble(null)) values.put(fields.get(i), input.getValue());
+        }
+        return values;
     }
 
     // 仅求值当前分支，避免隐藏的旧参数触发连线上的计算卡。

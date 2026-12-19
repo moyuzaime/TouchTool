@@ -14,12 +14,15 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.image.FindImageAction;
 import top.bogey.touch_tool.bean.action.image.ImageMatchPins;
+import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.databinding.FloatPickerImagePreviewBinding;
 import top.bogey.touch_tool.service.MainAccessibilityService;
@@ -47,6 +50,18 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     private boolean measuring;
     private boolean scopeRegion;
     private Rect testArea;
+    private ResultCallback<Map<Pin, PinBase>> saveValues;
+
+    // 只有识图卡片的单张模板入口会回传整组参数，普通选图保留原回调。
+    public static ImagePickerPreview forTemplate(Context context, Bitmap image, ImageMatchPins options,
+                                                  ResultCallback<Map<Pin, PinBase>> save) {
+        ImagePickerPreview picker = new ImagePickerPreview(context, null, image, options);
+        picker.saveValues = save;
+        String label = context.getString(R.string.vision_preview_save_card);
+        picker.binding.saveButton.setContentDescription(label);
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(picker.binding.saveButton, label);
+        return picker;
+    }
 
     public ImagePickerPreview(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image,
                               ImageMatchPins cardOptions) {
@@ -77,7 +92,11 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         });
         binding.backButton.setOnClickListener(v -> dismiss());
         binding.saveButton.setOnClickListener(v -> {
-            if (callback != null) callback.onResult(template);
+            if (saveValues != null) {
+                saveValues.onResult(options.previewValues(preview, template, scopeRegion ? testArea : null));
+            } else if (callback != null) {
+                callback.onResult(template);
+            }
             dismiss();
         });
         binding.pickerButton.setOnClickListener(v -> {
@@ -93,10 +112,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         if (mode == ImageMatchPins.Mode.LEGACY) modes.add(getResources().getString(R.string.vision_legacy));
         binding.spinner.setText(modes.get(mode.ordinal()));
         binding.spinner.setOnClickListener(v -> ChoiceMenu.show(v, modes, mode.ordinal(), position -> {
-            mode = ImageMatchPins.Mode.values()[position];
-            preview.select(mode);
-            binding.spinner.setText(modes.get(position));
-            runTest();
+            selectMode(ImageMatchPins.Mode.values()[position], modes.get(position));
         }));
         binding.threshold.setOnClickListener(v -> openSettings());
         binding.parametersButton.setOnClickListener(v -> openSettings());
@@ -134,7 +150,15 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.touchButton.setOnClickListener(v -> runTest(true));
     }
 
-    // 选图与测试共用同一张模板，保存时只回传图片。
+    // 切换方式只更新当前预览，退出时由保存按钮决定是否提交。
+    void selectMode(ImageMatchPins.Mode selected, String title) {
+        mode = selected;
+        preview.select(mode);
+        binding.spinner.setText(title);
+        runTest();
+    }
+
+    // 选图与测试共用同一张模板，切换页面保留已应用的参数。
     private void setTemplate(Bitmap image) {
         template = image;
         binding.current.setImageBitmap(image);
@@ -199,7 +223,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     }
 
     // 框选和粘贴一致地把整屏区域还原为全屏模式。
-    private void updateArea(Rect value) {
+    void updateArea(Rect value) {
         Rect screen = DisplayUtil.getScreenArea(getContext());
         testArea = value == null || value.isEmpty() || (value.left <= 0 && value.top <= 0
                 && value.right >= screen.width() - 2 && value.bottom >= screen.height() - 2) ? null : new Rect(value);
