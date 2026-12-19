@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.view.LayoutInflater;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 
@@ -27,9 +28,11 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 @SuppressLint("ViewConstructor")
 public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
+    private final PickerPanel panel = new PickerPanel(this);
     private final FloatPickerColorPreviewBinding binding;
     private final PinColor.ColorInfo colorInfo;
     private boolean test;
+    private PickerScreenTest screen;
     private boolean useSize;
     private Rect region;
     private boolean regionChanged;
@@ -49,7 +52,7 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         super(context, callback);
         editable = true;
 
-        binding = FloatPickerColorPreviewBinding.inflate(LayoutInflater.from(context), this, true);
+        binding = FloatPickerColorPreviewBinding.inflate(LayoutInflater.from(context), panel, true);
 
         colorInfo = new PinColor.ColorInfo(color.getColor(), color.getMinArea(), color.getMaxArea());
 
@@ -107,6 +110,25 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
         }, colorInfo, (int) binding.timeSlider.getValue()).show());
     }
 
+    // 进入其他选取窗时隐藏红框，关闭后不再恢复。
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (screen != null) screen.syncFrameVisibility();
+    }
+
+    @Override
+    public void dismiss() {
+        if (screen != null) screen.close();
+        super.dismiss();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (screen != null) screen.close();
+        super.onDetachedFromWindow();
+    }
+
     // 只给屏幕找色目标开放测试，查找区域仅对应点击颜色卡。
     public static ColorPickerPreview forTarget(Context context, PinColor.ColorInfo color, int similarity,
                                                 boolean filterSize, PinArea area, ResultCallback<Selection> save) {
@@ -118,7 +140,8 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
     // 调整的参数和选取的颜色均留在本窗口，返回时全部放弃。
     private void bindTarget(int similarity, boolean filterSize, PinArea area, ResultCallback<Selection> save) {
         useSize = filterSize;
-        PickerScreenTest screen = new PickerScreenTest(this, binding.status, binding.matchedImage);
+        screen = new PickerScreenTest(this, binding.status, binding.matchedImage);
+        panel.enableCollapse(binding.testBox, R.drawable.icon_palette);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             test = !test;
@@ -126,6 +149,7 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
             binding.contentBox.setVisibility(test ? GONE : VISIBLE);
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
             if (test) binding.matchButton.performClick();
+            else screen.close();
         });
         binding.timeSlider.setValue(Math.clamp(similarity, 0, 100));
         binding.timeSlider.setLabelFormatter(value -> getContext().getString(R.string.picker_color_offset, (int) value));
@@ -149,8 +173,8 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
                 screen.clear();
             }, region == null ? DisplayUtil.getScreenArea(getContext()) : region).show());
         }
-        binding.matchButton.setOnClickListener(v -> match(screen, false));
-        binding.touchButton.setOnClickListener(v -> match(screen, true));
+        binding.matchButton.setOnClickListener(v -> match(false));
+        binding.touchButton.setOnClickListener(v -> match(true));
         binding.saveButton.setOnClickListener(v -> {
             save.onResult(new Selection(colorInfo, (int) binding.timeSlider.getValue(), region, regionChanged));
             dismiss();
@@ -165,7 +189,7 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
     }
 
     // 找色和点击按面积过滤；颜色是否存在只判断是否有匹配的色块。
-    private void match(PickerScreenTest screen, boolean touch) {
+    private void match(boolean touch) {
         int similarity = (int) binding.timeSlider.getValue();
         screen.run(touch, bitmap -> {
             List<Rect> matches = DisplayUtil.matchColor(bitmap, colorInfo.getColor(), region, similarity);

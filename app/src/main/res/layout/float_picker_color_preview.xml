@@ -25,6 +25,14 @@
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/collapseButton"
+                style="?attr/iconButton"
+                android:contentDescription="@string/control_collapse_window"
+                android:tooltipText="@string/control_collapse_window"
+                android:visibility="gone"
+                app:icon="@drawable/icon_zoom_in_map" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
                 android:visibility="gone"
                 android:contentDescription="@string/picker_color_test"
@@ -34,234 +42,241 @@
         </LinearLayout>
 
 
-        <LinearLayout
+        <ScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_weight="1">
 
             <LinearLayout
-                android:id="@+id/contentBox"
-                android:layout_width="192dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
                 android:orientation="vertical">
 
-                <com.google.android.material.card.MaterialCardView
-                    style="?attr/materialCardViewFilledStyle"
-                    android:id="@+id/color"
-                    android:layout_width="match_parent"
-                    android:layout_height="?attr/iconButtonSize"
-                    android:layout_margin="?attr/defaultOffset"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small" />
-
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/contentBox"
+                    android:layout_width="192dp"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:gravity="center_vertical">
+                    android:layout_gravity="center"
+                    android:orientation="vertical">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:layout_width="0dp"
+                    <com.google.android.material.card.MaterialCardView
+                        style="?attr/materialCardViewFilledStyle"
+                        android:id="@+id/color"
+                        android:layout_width="match_parent"
+                        android:layout_height="?attr/iconButtonSize"
+                        android:layout_margin="?attr/defaultOffset"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_weight="1"
-                        android:clipChildren="false"
-                        app:expandedHintEnabled="false"
-                        android:hint="@string/color_red"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+                        android:baselineAligned="false"
+                        android:gravity="center_vertical">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/redEdit"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:gravity="center"
-                            android:inputType="numberSigned"
-                            android:paddingHorizontal="?attr/defaultPadding"
-                            android:paddingVertical="0dp"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_weight="1"
+                            android:clipChildren="false"
+                            app:expandedHintEnabled="false"
+                            android:hint="@string/color_red"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
 
-                    </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/redEdit"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:gravity="center"
+                                android:inputType="numberSigned"
+                                android:paddingHorizontal="?attr/defaultPadding"
+                                android:paddingVertical="0dp"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:layout_width="0dp"
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_weight="1"
+                            android:clipChildren="false"
+                            app:expandedHintEnabled="false"
+                            android:hint="@string/color_green"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/greenEdit"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:gravity="center"
+                                android:inputType="numberSigned"
+                                android:paddingHorizontal="?attr/defaultPadding"
+                                android:paddingVertical="0dp"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+
+                        </com.google.android.material.textfield.TextInputLayout>
+
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_horizontal"
+                            android:layout_weight="1"
+                            android:clipChildren="false"
+                            app:expandedHintEnabled="false"
+                            android:hint="@string/color_blue"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/blueEdit"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:gravity="center"
+                                android:inputType="numberSigned"
+                                android:paddingHorizontal="?attr/defaultPadding"
+                                android:paddingVertical="0dp"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_weight="1"
-                        android:clipChildren="false"
-                        app:expandedHintEnabled="false"
-                        android:hint="@string/color_green"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+                        android:gravity="center_vertical">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/greenEdit"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/colorRgbText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
                             android:gravity="center"
-                            android:inputType="numberSigned"
-                            android:paddingHorizontal="?attr/defaultPadding"
-                            android:paddingVertical="0dp"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
-                    </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/copyRgbButton"
+                            android:contentDescription="@string/control_copy_rgb"
+                            style="?attr/iconButton"
+                            app:icon="@drawable/icon_copy" />
 
+                    </LinearLayout>
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:layout_width="0dp"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_weight="1"
-                        android:clipChildren="false"
-                        app:expandedHintEnabled="false"
-                        android:hint="@string/color_blue"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+                        android:gravity="center_vertical">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/blueEdit"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/colorHexText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
                             android:gravity="center"
-                            android:inputType="numberSigned"
-                            android:paddingHorizontal="?attr/defaultPadding"
-                            android:paddingVertical="0dp"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
-                    </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/copyHexButton"
+                            android:contentDescription="@string/control_copy_hex"
+                            style="?attr/iconButton"
+                            app:icon="@drawable/icon_copy" />
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/testBox"
+                    android:layout_width="240dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/colorRgbText"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/copyRgbButton"
-                        android:contentDescription="@string/control_copy_rgb"
-                        style="?attr/iconButton"
-                        app:icon="@drawable/icon_copy" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/colorHexText"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/copyHexButton"
-                        android:contentDescription="@string/control_copy_hex"
-                        style="?attr/iconButton"
-                        app:icon="@drawable/icon_copy" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/testBox"
-                android:layout_width="240dp"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/level"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/timeSlider"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="1"
-                    android:value="80"
-                    android:valueFrom="0"
-                    android:valueTo="100" />
-
-                <LinearLayout
-                    android:id="@+id/regionBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
+                    android:orientation="vertical"
                     android:visibility="gone">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/fullButton"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/level"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/picker_test_scope_full" />
+                        android:gravity="center"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/regionButton"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/timeSlider"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="?attr/defaultOffset"
-                        android:text="@string/picker_test_region_select" />
+                        android:stepSize="1"
+                        android:value="80"
+                        android:valueFrom="0"
+                        android:valueTo="100" />
 
-                </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/regionBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:visibility="gone">
 
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="2"
-                    android:text="@string/picker_match_ready"
-                    android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/fullButton"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/picker_test_scope_full" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/regionButton"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="?attr/defaultOffset"
+                            android:text="@string/picker_test_region_select" />
 
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/matchedImage"
-                        android:layout_width="0dp"
-                        android:layout_height="64dp"
-                        android:layout_weight="1"
-                        android:scaleType="fitCenter"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+                    </LinearLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/matchButton"
-                        style="?attr/iconButtonFilled"
-                        android:contentDescription="@string/control_test_match"
-                        app:icon="@drawable/icon_image" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:text="@string/picker_match_ready"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/touchButton"
-                        style="?attr/iconButtonFilled"
-                        android:contentDescription="@string/control_test_touch"
-                        app:icon="@drawable/icon_touch_app" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/matchedImage"
+                            android:layout_width="0dp"
+                            android:layout_height="64dp"
+                            android:layout_weight="1"
+                            android:scaleType="fitCenter"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/matchButton"
+                            style="?attr/iconButtonFilled"
+                            android:contentDescription="@string/control_test_match"
+                            app:icon="@drawable/icon_image" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/touchButton"
+                            style="?attr/iconButtonFilled"
+                            android:contentDescription="@string/control_test_touch"
+                            app:icon="@drawable/icon_touch_app" />
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
             </LinearLayout>
-
-        </LinearLayout>
+        </ScrollView>
 
         <com.google.android.material.button.MaterialButtonGroup
+            android:id="@+id/footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"

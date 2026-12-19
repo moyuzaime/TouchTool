@@ -43,11 +43,13 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 @SuppressLint("ViewConstructor")
 public class ImagePickerPreview extends BasePicker<Bitmap> {
+    private final PickerPanel panel = new PickerPanel(this);
     private final FloatPickerImagePreviewBinding binding;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Bitmap template;
     private boolean test;
     private OcrTestPanel ocr;
+    private PickerHitFrame matchFrame;
     private RectF captureRegion;
     private ImageMatchPins.Preview preview;
     private ImageMatchPins.Mode mode;
@@ -77,7 +79,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 普通图片只提供预览、重新取图和保存，不创建识别参数。
     public ImagePickerPreview(@NonNull Context context, ResultCallback<Bitmap> callback, Bitmap image) {
         super(context, callback);
-        binding = FloatPickerImagePreviewBinding.inflate(LayoutInflater.from(context), this, true);
+        binding = FloatPickerImagePreviewBinding.inflate(LayoutInflater.from(context), panel, true);
         setTemplate(image);
         binding.backButton.setOnClickListener(v -> dismiss());
         if (callback != null) {
@@ -96,7 +98,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             }, template, area -> {
                 if (ocr == null || ocr.query() == null) return;
                 var size = DisplayUtil.getScreenSize(context);
-                captureRegion = OcrHitFrame.region(area, size.getWidth(), size.getHeight());
+                captureRegion = PickerHitFrame.region(area, size.getWidth(), size.getHeight());
             }).show();
         });
     }
@@ -118,6 +120,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         ocr = new OcrTestPanel(this, binding.ocrBox, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
+        panel.enableCollapse(binding.ocrBox, R.drawable.icon_text_fields);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setContentDescription(getContext().getString(R.string.picker_ocr_test));
         binding.switchButton.setOnClickListener(v -> {
@@ -190,6 +193,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 只有能写回识别参数的目标图片针脚才开放找图测试。
     private void initTest(ImageMatchPins options, Pin item, ResultCallback<Map<Pin, PinBase>> save) {
         editable = true;
+        panel.enableCollapse(binding.testBox, R.drawable.icon_image);
+        binding.settings.collapseSettingsButton.setOnClickListener(v -> panel.collapse());
         binding.switchButton.setVisibility(VISIBLE);
         String label = getContext().getString(item == null ? R.string.vision_preview_save_card : R.string.vision_batch_preview_save);
         binding.saveButton.setContentDescription(label);
@@ -220,6 +225,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
             binding.parametersButton.setVisibility(test ? VISIBLE : GONE);
             if (test) runTest();
+            else clearMatchFrame();
         });
 
         List<String> modes = new ArrayList<>();
@@ -286,6 +292,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         settings.edit(preview.copy(), mode);
         binding.header.setVisibility(GONE);
         binding.testBox.setVisibility(GONE);
+        syncMatchFrame();
         binding.footer.setVisibility(GONE);
         binding.settings.getRoot().setVisibility(VISIBLE);
     }
@@ -298,15 +305,32 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.header.setVisibility(VISIBLE);
         binding.testBox.setVisibility(VISIBLE);
         binding.footer.setVisibility(VISIBLE);
-        if (result == null) return;
+        if (result == null) {
+            syncMatchFrame();
+            return;
+        }
         preview = result;
         binding.threshold.setText(getResources().getString(R.string.vision_preview_threshold, preview.resolve().similarity()));
         retestAfterPicker();
     }
 
+    // 收起为单按钮时保留命中框，进入参数页或再次选图才隐藏。
+    private void syncMatchFrame() {
+        if (matchFrame == null) return;
+        if (binding.testBox.getVisibility() == VISIBLE) matchFrame.syncVisibility();
+        else matchFrame.setVisibility(INVISIBLE);
+    }
+
+    // 重新截图前先移除上次的红框，测试页与参数页之间切换只临时隐藏。
+    private void clearMatchFrame() {
+        if (matchFrame != null) matchFrame.dismiss();
+        matchFrame = null;
+    }
+
     @Override
     public void dismiss() {
         requestId++;
+        clearMatchFrame();
         if (ocr != null) ocr.clearResults();
         super.dismiss();
     }
@@ -316,11 +340,13 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         if (ocr != null) ocr.syncFrameVisibility();
+        syncMatchFrame();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         requestId++;
+        clearMatchFrame();
         if (ocr != null) ocr.clearResults();
         main.removeCallbacksAndMessages(null);
         super.onDetachedFromWindow();
@@ -381,6 +407,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
         binding.touchButton.setEnabled(ready);
         binding.progress.setVisibility(running ? VISIBLE : GONE);
         if (running) {
+            clearMatchFrame();
             binding.timings.setVisibility(GONE);
             binding.matchedImage.setImageDrawable(null);
             binding.resultTitle.setText(R.string.vision_preview_result);
@@ -487,6 +514,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     // 命中和失败都替换上次的图片与说明。
     void showResult(ImagePreviewResult result) {
         setRunning(false);
+        clearMatchFrame();
         binding.timings.setText(result.details());
         binding.timings.setVisibility(result.details().isEmpty() ? GONE : VISIBLE);
         if (result.thumbnail() == null) binding.matchedImage.setImageDrawable(null);
@@ -499,6 +527,8 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
                     : getResources().getString(R.string.vision_preview_failed, outcome.reason(), outcome.elapsed()));
             return;
         }
+        matchFrame = PickerHitFrame.mark(this, best.area);
+        syncMatchFrame();
         binding.resultTitle.setText(getResources().getString(R.string.vision_preview_hit,
                 best.area.centerX(), best.area.centerY()));
         binding.similarity.setText(getResources().getString(R.string.vision_preview_info,

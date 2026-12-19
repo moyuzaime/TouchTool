@@ -35,6 +35,14 @@
                 app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/collapseButton"
+                style="?attr/iconButton"
+                android:contentDescription="@string/control_collapse_window"
+                android:tooltipText="@string/control_collapse_window"
+                android:visibility="gone"
+                app:icon="@drawable/icon_zoom_in_map" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
                 style="?attr/iconButtonFilled"
                 android:contentDescription="@string/vision_preview_title"

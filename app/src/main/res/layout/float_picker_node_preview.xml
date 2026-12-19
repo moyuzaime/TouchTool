@@ -7,7 +7,7 @@
 
     <LinearLayout
         android:layout_width="wrap_content"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="?attr/defaultPadding">
 
@@ -25,6 +25,14 @@
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/collapseButton"
+                style="?attr/iconButton"
+                android:contentDescription="@string/control_collapse_window"
+                android:tooltipText="@string/control_collapse_window"
+                android:visibility="gone"
+                app:icon="@drawable/icon_zoom_in_map" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/switchButton"
                 android:visibility="gone"
                 android:contentDescription="@string/picker_node_test"
@@ -33,92 +41,98 @@
 
         </LinearLayout>
 
-        <LinearLayout
+        <ScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:id="@+id/contentBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/pathText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:breakStrategy="simple"
-                    android:maxWidth="240dp"
-                    android:maxLines="10"
-                    android:paddingEnd="44dp"
-                    android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/copyButton"
-                    android:contentDescription="@string/control_node_copy"
-                    style="?attr/iconButtonFilled"
-                    android:layout_gravity="end"
-                    app:icon="@drawable/icon_content_copy" />
-
-            </FrameLayout>
+            android:layout_weight="1">
 
             <LinearLayout
-                android:id="@+id/testBox"
-                android:layout_width="240dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                android:orientation="vertical">
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/exactSwitch"
+                <FrameLayout
+                    android:id="@+id/contentBox"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/find_node_action_full_path" />
+                    android:layout_height="wrap_content">
 
-                <com.google.android.material.textview.MaterialTextView
-                    android:id="@+id/status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="2"
-                    android:text="@string/picker_match_ready"
-                    android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/pathText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:breakStrategy="simple"
+                        android:maxWidth="240dp"
+                        android:maxLines="10"
+                        android:paddingEnd="44dp"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/copyButton"
+                        android:contentDescription="@string/control_node_copy"
+                        style="?attr/iconButtonFilled"
+                        android:layout_gravity="end"
+                        app:icon="@drawable/icon_content_copy" />
+
+                </FrameLayout>
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/testBox"
+                    android:layout_width="240dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/matchedImage"
-                        android:layout_width="0dp"
-                        android:layout_height="64dp"
-                        android:layout_weight="1"
-                        android:scaleType="fitCenter"
-                        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/exactSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/find_node_action_full_path" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/matchButton"
-                        style="?attr/iconButtonFilled"
-                        android:contentDescription="@string/control_test_match"
-                        app:icon="@drawable/icon_image" />
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:text="@string/picker_match_ready"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/touchButton"
-                        style="?attr/iconButtonFilled"
-                        android:contentDescription="@string/control_test_touch"
-                        app:icon="@drawable/icon_touch_app" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/matchedImage"
+                            android:layout_width="0dp"
+                            android:layout_height="64dp"
+                            android:layout_weight="1"
+                            android:scaleType="fitCenter"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/matchButton"
+                            style="?attr/iconButtonFilled"
+                            android:contentDescription="@string/control_test_match"
+                            app:icon="@drawable/icon_image" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/touchButton"
+                            style="?attr/iconButtonFilled"
+                            android:contentDescription="@string/control_test_touch"
+                            app:icon="@drawable/icon_touch_app" />
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
             </LinearLayout>
-
-        </LinearLayout>
-
+        </ScrollView>
 
         <com.google.android.material.button.MaterialButtonGroup
+            android:id="@+id/footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"

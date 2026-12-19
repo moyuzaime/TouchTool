@@ -2,10 +2,8 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.RectF;
 
 import java.util.Collections;
 
@@ -99,7 +97,7 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String
                 MainApplication.getInstance().getString(message)), null, "");
     }
 
-    // 直接缩绘到预览尺寸，红框按缩略图像素描边，贴边命中也能看清。
+    // 缩略图保留命中处的原始内容，红框单独显示在屏幕上。
     private static Bitmap thumbnail(Bitmap frame, Rect bounds, Rect hit, float density) {
         int padding = Math.round(16 * density);
         Rect crop = new Rect(hit);
@@ -113,13 +111,6 @@ record ImagePreviewResult(VisionEngine.Outcome outcome, Bitmap thumbnail, String
         Canvas canvas = new Canvas(image);
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         canvas.drawBitmap(frame, crop, new Rect(0, 0, width, height), paint);
-        float sx = (float) width / crop.width(), sy = (float) height / crop.height();
-        RectF box = new RectF((hit.left - crop.left) * sx, (hit.top - crop.top) * sy,
-                (hit.right - crop.left) * sx, (hit.bottom - crop.top) * sy);
-        paint.setColor(Color.RED);
-        paint.setStrokeWidth(Math.max(2f, density));
-        paint.setStyle(Paint.Style.STROKE);
-        canvas.drawRect(box, paint);
         return image;
     }
 }

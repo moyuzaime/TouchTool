@@ -1,6 +1,8 @@
 package top.bogey.touch_tool.ui.blueprint.picker;
 
 import static org.junit.Assert.*;
+import static top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest.visibleFrame;
+import static top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest.screenFrame;
 
 import android.app.Instrumentation;
 import android.content.Context;
@@ -290,6 +292,7 @@ public class ImagePickerPreviewDeviceTest {
                 new Rect(400, 500, 420, 520), 2f).outcome().first());
         result = ImagePreviewResult.search(target, target, params, null, 2f);
         assertNotSame(target, result.thumbnail());
+        assertEquals(Color.WHITE, result.thumbnail().getPixel(0, 0));
         assertNotNull(result.outcome().first());
         assertEquals(Color.WHITE, target.getPixel(0, 0));
     }
@@ -382,11 +385,17 @@ public class ImagePickerPreviewDeviceTest {
             // 取图窗口摘除时才会重新显示预览，不能在隐藏状态提前点击测试。
             awaitUi(() -> !picker.isAttachedToWindow() && preview.isShown());
             instrument.runOnMainSync(() -> preview.findViewById(R.id.switchButton).performClick());
-            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.matchButton).isEnabled());
+            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.matchButton).isEnabled() && visibleFrame() != null);
             instrument.runOnMainSync(() -> {
                 assertNotNull(((TextView) preview.findViewById(R.id.similarity)).getText().toString(),
                         ((ImageView) preview.findViewById(R.id.matchedImage)).getDrawable());
+                Rect target = screenBounds(FloatWindow.getView(tag));
+                Rect red = screenFrame();
+                assertEquals(target.centerX(), red.centerX(), 4);
+                assertEquals(target.centerY(), red.centerY(), 4);
+                assertEquals(120, red.width(), 14);
                 preview.findViewById(R.id.threshold).performClick();
+                assertNull(visibleFrame());
                 ((EditText) preview.findViewById(R.id.thresholdInput)).setText("89");
                 preview.findViewById(R.id.applyButton).performClick();
                 preview.findViewById(R.id.saveButton).performClick();
@@ -430,7 +439,7 @@ public class ImagePickerPreviewDeviceTest {
             ImagePickerPreview preview = window[0];
             awaitUi(preview::isShown);
             instrument.runOnMainSync(() -> preview.findViewById(R.id.switchButton).performClick());
-            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled());
+            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled() && visibleFrame() != null);
             instrument.runOnMainSync(() -> {
                 preview.findViewById(R.id.threshold).performClick();
                 ((EditText) preview.findViewById(R.id.thresholdInput)).setText("87");
@@ -444,16 +453,34 @@ public class ImagePickerPreviewDeviceTest {
                 assertTrue("阈值文本超出输入框", left >= 0 && right <= input.getWidth() && right > left);
                 preview.findViewById(R.id.applyButton).performClick();
             });
-            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled());
+            awaitUi(() -> preview.isShown() && preview.findViewById(R.id.touchButton).isEnabled() && visibleFrame() != null);
             instrument.runOnMainSync(() -> {
                 assertNotNull(((ImageView) preview.findViewById(R.id.matchedImage)).getDrawable());
                 assertEquals(1, tapped.getCount());
                 Rect layer = screenBounds(FloatWindow.getView(tag)), box = screenBounds(preview);
                 assertTrue(box.contains(layer.centerX(), layer.centerY()));
+                assertTrue(screenFrame().contains(layer.centerX(), layer.centerY()));
                 preview.findViewById(R.id.touchButton).performClick();
             });
             assertTrue("目标层未收到手势", tapped.await(8, TimeUnit.SECONDS));
-            awaitUi(preview::isShown);
+            awaitUi(() -> preview.isShown() && visibleFrame() != null);
+            String title = ((TextView) preview.findViewById(R.id.resultTitle)).getText().toString();
+            instrument.runOnMainSync(() -> PickerTargetDeviceTest.tapButton(preview, R.id.collapseButton));
+            awaitUi(() -> PickerTargetDeviceTest.isButtonOnly(preview));
+            PickerTargetDeviceTest.moveAside(preview);
+            instrument.runOnMainSync(() -> {
+                Rect layer = screenBounds(FloatWindow.getView(tag));
+                assertTrue(screenFrame().contains(layer.centerX(), layer.centerY()));
+                PickerTargetDeviceTest.saveScreenHit(FloatWindow.getView(tag), preview, "vision-screen-hit");
+                PickerTargetDeviceTest.tapButton(preview, R.id.restorePickerButton);
+            });
+            awaitUi(() -> preview.findViewById(R.id.testBox).isShown() && preview.getWidth() > 300);
+            instrument.runOnMainSync(() -> {
+                assertEquals(title, ((TextView) preview.findViewById(R.id.resultTitle)).getText().toString());
+                assertNotNull(visibleFrame());
+                preview.findViewById(R.id.switchButton).performClick();
+                assertTrue(FloatWindow.getViews(PickerHitFrame.class).isEmpty());
+            });
         } finally {
             instrument.runOnMainSync(() -> {
                 if (window[0] != null) window[0].dismiss();

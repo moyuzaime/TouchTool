@@ -3,6 +3,7 @@ package top.bogey.touch_tool.ui.blueprint.picker;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 
@@ -18,14 +19,16 @@ import top.bogey.touch_tool.utils.callback.StringResultCallback;
 
 @SuppressLint("ViewConstructor")
 public class NodePickerPreview extends BasePicker<String> {
+    private final PickerPanel panel = new PickerPanel(this);
     private final FloatPickerNodePreviewBinding binding;
     private final PinNodePathString nodePath;
     private boolean test;
+    private PickerScreenTest screen;
     private boolean regex;
 
     public NodePickerPreview(@NonNull Context context, StringResultCallback callback, String path) {
         super(context, callback);
-        binding = FloatPickerNodePreviewBinding.inflate(LayoutInflater.from(context), this, true);
+        binding = FloatPickerNodePreviewBinding.inflate(LayoutInflater.from(context), panel, true);
         nodePath = new PinNodePathString(path);
         binding.pathText.setText(nodePath.getSimpleValue(10, true));
         binding.backButton.setOnClickListener(v -> dismiss());
@@ -43,6 +46,25 @@ public class NodePickerPreview extends BasePicker<String> {
         binding.copyButton.setOnClickListener(v -> AppUtil.copyToClipboard(context, nodePath.getValue()));
     }
 
+    // 进入其他选取窗时隐藏红框，关闭后不再恢复。
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (screen != null) screen.syncFrameVisibility();
+    }
+
+    @Override
+    public void dismiss() {
+        if (screen != null) screen.close();
+        super.dismiss();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (screen != null) screen.close();
+        super.onDetachedFromWindow();
+    }
+
     // 正则匹配读取 getPath，不含祖先继承的 ID。只转义新选的路径。
     static String regexPath(NodeInfo node) {
         StringBuilder path = new StringBuilder();
@@ -58,10 +80,11 @@ public class NodePickerPreview extends BasePicker<String> {
         NodePickerPreview preview = new NodePickerPreview(context, null, path);
         preview.regex = regex;
         var b = preview.binding;
-        PickerScreenTest screen = new PickerScreenTest(preview, b.status, b.matchedImage);
+        preview.screen = new PickerScreenTest(preview, b.status, b.matchedImage);
         b.exactSwitch.setVisibility(regex ? GONE : VISIBLE);
         b.exactSwitch.setChecked(exact);
-        b.exactSwitch.setOnCheckedChangeListener((button, checked) -> screen.clear());
+        b.exactSwitch.setOnCheckedChangeListener((button, checked) -> preview.screen.clear());
+        preview.panel.enableCollapse(b.testBox, R.drawable.icon_widgets);
         b.switchButton.setVisibility(VISIBLE);
         b.switchButton.setOnClickListener(v -> {
             preview.test = !preview.test;
@@ -69,9 +92,10 @@ public class NodePickerPreview extends BasePicker<String> {
             b.contentBox.setVisibility(preview.test ? GONE : VISIBLE);
             b.testBox.setVisibility(preview.test ? VISIBLE : GONE);
             if (preview.test) b.matchButton.performClick();
+            else preview.screen.close();
         });
-        b.matchButton.setOnClickListener(v -> preview.match(screen, false));
-        b.touchButton.setOnClickListener(v -> preview.match(screen, true));
+        b.matchButton.setOnClickListener(v -> preview.match(false));
+        b.touchButton.setOnClickListener(v -> preview.match(true));
         b.saveButton.setOnClickListener(v -> {
             save.accept(preview.nodePath.getValue(), b.exactSwitch.isChecked());
             preview.dismiss();
@@ -80,7 +104,7 @@ public class NodePickerPreview extends BasePicker<String> {
     }
 
     // 正则可能命中多个节点，预览和试点均使用首项。
-    private void match(PickerScreenTest screen, boolean touch) {
+    private void match(boolean touch) {
         String path = nodePath.getValue();
         boolean exact = binding.exactSwitch.isChecked();
         screen.run(touch, bitmap -> {

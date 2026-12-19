@@ -42,7 +42,7 @@ final class OcrTestPanel {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable matchDraft = this::matchDraft;
     private final BasePicker<?> picker;
-    private OcrHitFrame frame;
+    private PickerHitFrame frame;
     private String query;
     private Recognized recognized;
     private boolean expanded;
@@ -183,7 +183,7 @@ final class OcrTestPanel {
             binding.ocrRaw.setVisibility(View.VISIBLE);
             return;
         }
-        frame = new OcrHitFrame(picker, region, result.width(), result.height());
+        frame = new PickerHitFrame(picker, region, result.width(), result.height());
         if (!recognized.shortText()) {
             showDetails(false);
             binding.ocrDetails.setVisibility(View.VISIBLE);
@@ -199,7 +199,7 @@ final class OcrTestPanel {
     // 查找结果始终放在输入框下，单条短文本直接展示，无需再展开一遍。
     private void showMatch(ModelResult hit) {
         Context context = picker.getContext();
-        frame.show(hit);
+        frame.show(hit == null ? null : hit.getArea());
         binding.ocrHitBox.setVisibility(hit == null ? View.GONE : View.VISIBLE);
         if (hit == null) {
             binding.ocrHit.setText(null);

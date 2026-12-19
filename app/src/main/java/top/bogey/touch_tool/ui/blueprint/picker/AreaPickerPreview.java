@@ -23,6 +23,7 @@ import top.bogey.touch_tool.utils.listener.TextChangedListener;
 
 @SuppressLint("ViewConstructor")
 public class AreaPickerPreview extends BasePicker<Rect> {
+    private final PickerPanel panel = new PickerPanel(this);
     private final FloatPickerAreaPreviewBinding binding;
     private final Rect area;
     private boolean test;
@@ -35,7 +36,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
         editable = true;
 
         area = new Rect(rect);
-        binding = FloatPickerAreaPreviewBinding.inflate(LayoutInflater.from(context), this, true);
+        binding = FloatPickerAreaPreviewBinding.inflate(LayoutInflater.from(context), panel, true);
 
         binding.leftEdit.setText(String.valueOf(area.left));
         binding.topEdit.setText(String.valueOf(area.top));
@@ -127,6 +128,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
         ocr = new OcrTestPanel(this, binding.testBox, options, this::resetOcr);
         PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
+        panel.enableCollapse(binding.testBox, R.drawable.icon_text_fields);
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setOnClickListener(v -> {
             ocr.endEditing();
@@ -163,7 +165,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             try {
                 var result = request.recognize(clip);
                 return new Trial(result, request.query() == null ? null : thumbnail(clip, density),
-                        OcrHitFrame.region(crop, bitmap.getWidth(), bitmap.getHeight()));
+                        PickerHitFrame.region(crop, bitmap.getWidth(), bitmap.getHeight()));
             } finally {
                 if (clip != bitmap) clip.recycle();
             }

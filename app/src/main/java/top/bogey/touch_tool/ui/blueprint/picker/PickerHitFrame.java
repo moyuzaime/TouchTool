@@ -15,7 +15,6 @@ import androidx.annotation.NonNull;
 import java.util.UUID;
 
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.bean.save.model.ModelResult;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
@@ -23,9 +22,9 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 测试窗独占的透明标记层，不抢触摸、键盘或悬浮窗返回顺序。
 @SuppressLint("ViewConstructor")
-final class OcrHitFrame extends View {
+final class PickerHitFrame extends View {
     private final String tag = UUID.randomUUID().toString();
-    private final BasePicker<?> owner;
+    private final View owner;
     private final RectF region;
     private final int width;
     private final int height;
@@ -33,7 +32,7 @@ final class OcrHitFrame extends View {
     private RectF hitArea;
     private final int[] origin = new int[2];
 
-    OcrHitFrame(BasePicker<?> owner, RectF region, int width, int height) {
+    PickerHitFrame(View owner, RectF region, int width, int height) {
         super(owner.getContext());
         this.owner = owner;
         this.region = region;
@@ -64,15 +63,37 @@ final class OcrHitFrame extends View {
         return result.intersect(0, 0, screenWidth, screenHeight) ? result : null;
     }
 
+    // 找图、控件和颜色返回的已经是屏幕坐标。小色块也要留出可见的框内空间。
+    static PickerHitFrame mark(View owner, Rect hit) {
+        if (!owner.isAttachedToWindow() || hit == null || hit.isEmpty()) return null;
+        var size = DisplayUtil.getScreenSize(owner.getContext());
+        RectF area = new RectF(hit);
+        if (!area.intersect(0, 0, size.getWidth(), size.getHeight())) return null;
+        var frame = new PickerHitFrame(owner, null, size.getWidth(), size.getHeight());
+        float min = frame.paint.getStrokeWidth() * 4;
+        area.inset(Math.min(0, (area.width() - min) / 2), Math.min(0, (area.height() - min) / 2));
+        frame.show(area);
+        return frame;
+    }
+
     // 一次试读只建一个窗口，改词时更新位置，未命中立即隐藏。
-    void show(ModelResult hit) {
-        RectF area = hit == null ? null : hit.getArea();
+    void show(RectF area) {
         if (area == null || area.isEmpty() || !area.intersects(0, 0, width, height) || !owner.isAttachedToWindow()) {
             hitArea = null;
             setVisibility(INVISIBLE);
             return;
         }
         hitArea = new RectF(area);
+        syncVisibility();
+        invalidate();
+    }
+
+    // 选取和试点时保持隐藏，测试页重新显示后再挂载，避免旧标记进入截图。
+    void syncVisibility() {
+        if (hitArea == null || !owner.isShown()) {
+            setVisibility(INVISIBLE);
+            return;
+        }
         if (FloatWindow.getView(tag) == null) {
             FloatWindow.with(MainApplication.getInstance().getService())
                     .setLayout(this).setTag(tag).setSpecial(true).setDragAble(false)
@@ -82,13 +103,7 @@ final class OcrHitFrame extends View {
                     .setHideByScreenshot(SettingSaver.MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT.get())
                     .show();
         }
-        syncVisibility();
-        invalidate();
-    }
-
-    // 重新框选、打开其他选取窗时也要隐藏，避免下一张截图带入旧标记。
-    void syncVisibility() {
-        setVisibility(hitArea != null && owner.isShown() ? VISIBLE : INVISIBLE);
+        setVisibility(VISIBLE);
     }
 
     void dismiss() {
