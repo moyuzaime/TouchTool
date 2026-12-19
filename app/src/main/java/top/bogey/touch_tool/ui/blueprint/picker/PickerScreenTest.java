@@ -27,7 +27,7 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 先隐藏选取窗，再在后台读取本次屏幕。只有原窗口仍在时才显示结果或执行试点。
 final class PickerScreenTest {
-    record Result(String text, Bitmap preview, Rect area, NodeInfo node) {}
+    record Result(CharSequence text, Bitmap preview, Rect area, NodeInfo node) {}
 
     private final BasePicker<?> picker;
     private final TextView status;

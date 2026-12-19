@@ -96,20 +96,17 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     public record OcrSelection(Bitmap image, int confidence, PinSingleSelect model) {}
 
     // OCR 只测试当前选取的图片，切换页面和重新选图保留模型、置信度草稿。
-    public static ImagePickerPreview forOcr(Context context, Bitmap image, int confidence, String model,
+    public static ImagePickerPreview forOcr(Context context, Bitmap image, OcrTestOptions options,
                                             boolean linked, ResultCallback<OcrSelection> save) {
         ImagePickerPreview picker = new ImagePickerPreview(context, null, image);
-        picker.initOcr(confidence, model, linked, save);
+        picker.initOcr(options, linked, save);
         return picker;
     }
 
     // OCR 与找图入口互斥，普通选图不初始化模型列表。
-    private void initOcr(int confidence, String model, boolean linked, ResultCallback<OcrSelection> save) {
-        ocr = new OcrTestPanel(binding.ocrBox, confidence, model, this::resetOcr);
+    private void initOcr(OcrTestOptions options, boolean linked, ResultCallback<OcrSelection> save) {
+        ocr = new OcrTestPanel(binding.ocrBox, options, this::resetOcr);
         ocr.binding.ocrLink.setVisibility(linked ? VISIBLE : GONE);
-        // 图片页在滚动区内显示完整结果，长文本不挤走底部保存按钮。
-        ocr.binding.status.setEllipsize(null);
-        ocr.binding.status.setMaxLines(Integer.MAX_VALUE);
         ocr.binding.testButton.setOnClickListener(v -> runOcr());
         binding.switchButton.setVisibility(VISIBLE);
         binding.switchButton.setContentDescription(getContext().getString(R.string.picker_ocr_test));
@@ -155,7 +152,7 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
             ThreadUtil.getExecutorService().execute(() -> {
                 if (requestId != id) return;
                 try {
-                    String result = request.recognize(image);
+                    CharSequence result = request.recognize(image);
                     main.post(() -> finishOcr(id, result, R.string.picker_match_missing));
                 } catch (RuntimeException error) {
                     AppLog.e(error);
@@ -168,10 +165,10 @@ public class ImagePickerPreview extends BasePicker<Bitmap> {
     }
 
     // 窗口已关闭或参数已变更时，不让旧结果覆盖新一轮试读。
-    private void finishOcr(int id, String result, int emptyMessage) {
+    private void finishOcr(int id, CharSequence result, int emptyMessage) {
         if (!isCurrent(id)) return;
         ocr.binding.testButton.setEnabled(true);
-        if (result.isEmpty()) ocr.binding.status.setText(emptyMessage);
+        if (result.length() == 0) ocr.binding.status.setText(emptyMessage);
         else ocr.binding.status.setText(result);
     }
 

@@ -11,4 +11,12 @@
     <string name="picker_ocr_image_empty">请先选取图片</string>
     <string name="picker_ocr_image_save">保存图片、模型和置信度</string>
     <string name="picker_ocr_image_link">预览使用所选图片和本地参数，运行时连线优先</string>
+    <string name="ocr_query_label">待查文本　%1$s</string>
+    <string name="ocr_query_local">待查文本（本地值）　%1$s\n运行时以连线为准</string>
+    <string name="ocr_query_from_link">待查文本由连线提供，运行时确定</string>
+    <string name="ocr_query_empty">卡片未填写待查文本</string>
+    <string name="ocr_query_skipped">未判断匹配</string>
+    <string name="ocr_query_miss">未匹配</string>
+    <string name="ocr_query_hit">已匹配 · 置信度 %1$d%%</string>
+    <string name="ocr_query_no_text">没有达到置信度要求的文字</string>
 </resources>

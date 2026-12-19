@@ -6,7 +6,10 @@ import static top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreviewDeviceT
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -25,6 +28,7 @@ import com.google.android.material.slider.Slider;
 
 import org.junit.Test;
 
+import java.util.List;
 import java.util.concurrent.FutureTask;
 
 import top.bogey.touch_tool.MainApplication;
@@ -57,6 +61,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinNodePathTextString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
+import top.bogey.touch_tool.bean.save.model.ModelResult;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
@@ -115,6 +120,14 @@ public class PickerTargetDeviceTest {
         FutureTask<Void> task = new FutureTask<>(block, null);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(task);
         task.get();
+    }
+
+    // 统一选取窗图例的密度和主题。
+    private static Context dayContext(Context app) {
+        Configuration config = new Configuration(app.getResources().getConfiguration());
+        config.densityDpi = 320;
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
+        return new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
     }
 
     // 仅在显式要求真实悬浮窗时运行。
@@ -211,6 +224,8 @@ public class PickerTargetDeviceTest {
                 Pin level = input(target, target instanceof GetOcrTextAction ? R.string.get_ocr_text_action_similar :
                         target instanceof FindOcrTextAction ? R.string.find_ocr_text_action_similar : R.string.is_ocr_text_exist_action_similar);
                 level.getValue(PinInteger.class).setValue(66);
+                boolean search = !(target instanceof GetOcrTextAction);
+                if (search) input(target, R.string.pin_string).getValue(PinSingleLineString.class).setValue("区域目标");
                 var f = new Fixture(action);
                 f.task.addAction(target);
                 f.open(area, AreaPickerPreview.class, false).findViewById(R.id.backButton).performClick();
@@ -222,6 +237,8 @@ public class PickerTargetDeviceTest {
                     View preview = f.open(area, AreaPickerPreview.class, true);
                     ((EditText) preview.findViewById(R.id.leftEdit)).setText("51");
                     preview.findViewById(R.id.switchButton).performClick();
+                    assertEquals(search ? View.VISIBLE : View.GONE, preview.findViewById(R.id.ocrQueryBox).getVisibility());
+                    if (search) assertTrue(((TextView) preview.findViewById(R.id.ocrQuery)).getText().toString().contains("区域目标"));
                     Slider slider = preview.findViewById(R.id.timeSlider);
                     assertEquals(66, (int) slider.getValue());
                     slider.setValue(78);
@@ -331,7 +348,7 @@ public class PickerTargetDeviceTest {
         }
     }
 
-    // 本机有 OCR 模型时，读取测试层的固定文字并验证区域、置信度和模型。
+    // 从真实截图卡的选区打开下游 OCR 测试，验证模型、置信度和正则条件。
     @Test public void recognizeFixtureText() throws Exception {
         overlay();
         System.loadLibrary("native");
@@ -357,9 +374,18 @@ public class PickerTargetDeviceTest {
                 layer.getLocationOnScreen(pos);
                 int y = pos[1] + layer.getHeight() / 2;
                 Rect rect = new Rect(pos[0], y - 190, pos[0] + layer.getWidth(), y + 190);
-                preview[0] = AreaPickerPreview.forOcr(ThemeUtil.wrap(app.getService()), rect, 55, "", result -> fail());
-                preview[0].setFloatCallback(null);
-                preview[0].show();
+                var source = new GetImageAction();
+                var target = new IsOcrTextExistAction();
+                Pin area = input(source, R.string.pin_area);
+                area.getValue(PinArea.class).setValue(rect);
+                input(target, R.string.pin_string).getValue(PinSingleLineString.class).setValue("20\\d{2}");
+                input(target, R.string.is_ocr_text_exist_action_similar).getValue(PinInteger.class).setValue(55);
+                var f = new Fixture(source, dayContext(app));
+                f.task.addAction(target);
+                Pin output = source.getPins().stream().filter(p -> p.isOut() && p.getTitleId() == R.string.pin_image)
+                        .findFirst().orElseThrow();
+                output.mutualAddLink(f.task, input(target, R.string.pin_image));
+                preview[0] = (AreaPickerPreview) f.open(area, AreaPickerPreview.class, true);
             });
             awaitUi(preview[0]::isShown);
             org.junit.Assume.assumeTrue(preview[0].findViewById(R.id.testButton).isEnabled());
@@ -371,7 +397,9 @@ public class PickerTargetDeviceTest {
                     .getText().toString().equals(app.getString(R.string.picker_match_ready)));
             ui(() -> {
                 String text = ((TextView) preview[0].findViewById(R.id.status)).getText().toString();
-                assertTrue(text, text.contains("2026"));
+                assertTrue(text, text.contains("2026") && text.contains("✓ "));
+                assertEquals(55, (int) ((Slider) preview[0].findViewById(R.id.timeSlider)).getValue());
+                saveView(preview[0], "ocr-query-area");
             });
         } finally {
             ui(() -> {
@@ -407,6 +435,8 @@ public class PickerTargetDeviceTest {
                     preview.findViewById(R.id.switchButton).performClick();
                     assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrBox).getVisibility());
                     assertEquals(View.VISIBLE, preview.findViewById(R.id.ocrLink).getVisibility());
+                    assertEquals(get ? View.GONE : View.VISIBLE, preview.findViewById(R.id.ocrQueryBox).getVisibility());
+                    if (!get) assertTrue(((TextView) preview.findViewById(R.id.ocrQuery)).getText().toString().contains("查找原文"));
                     assertEquals(View.GONE, preview.findViewById(R.id.testBox).getVisibility());
                     assertEquals(View.GONE, preview.findViewById(R.id.parametersButton).getVisibility());
                     assertFalse(preview.findViewById(R.id.testButton).isEnabled());
@@ -456,11 +486,7 @@ public class PickerTargetDeviceTest {
                 layer.setTextSize(28);
                 assertTrue(FloatWindow.with(app.getService()).setLayout(layer).setTag(tag).setSpecial(true)
                         .setDragAble(false).setSize(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).show());
-                Configuration config = new Configuration(app.getResources().getConfiguration());
-                config.densityDpi = 320;
-                config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
-                fixture[0] = new Fixture(action, new ContextThemeWrapper(app.createConfigurationContext(config),
-                        R.style.Theme_TouchTool_DayNight));
+                fixture[0] = new Fixture(action, dayContext(app));
                 fixture[0].open(image, ImagePickerPreview.class, true);
             });
             var window = (ImagePickerPreview) FloatWindow.getView(ImagePickerPreview.class.getName());
@@ -534,6 +560,96 @@ public class PickerTargetDeviceTest {
         }
     }
 
+    // 使用确定的识别结果，覆盖置信度边界、正则、跨条误命中和空目标。
+    @Test public void ocrQueryUsesFirstEligibleItem() {
+        Context ctx = MainApplication.getInstance();
+        var rows = List.of(new ModelResult("TOUCH 2024", 0.49f),
+                new ModelResult("TOUCH 2026", 0.75f), new ModelResult("TOUCH 2027", 0.98f));
+        String result = OcrTestPanel.describe(ctx, rows, 75, "touch 20\\d{2}").toString();
+        assertEquals(ctx.getString(R.string.ocr_query_hit, 75) + "\n✓ TOUCH 2026\nTOUCH 2027", result);
+        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "2026\\s+TOUCH").toString()
+                .startsWith(ctx.getString(R.string.ocr_query_miss)));
+        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "2024").toString()
+                .startsWith(ctx.getString(R.string.ocr_query_miss)));
+        assertTrue(OcrTestPanel.describe(ctx, rows, 100, "TOUCH").toString()
+                .endsWith(ctx.getString(R.string.ocr_query_no_text)));
+        assertTrue(OcrTestPanel.describe(ctx, rows, 75, "").toString()
+                .startsWith(ctx.getString(R.string.ocr_query_skipped)));
+        assertEquals("TOUCH 2026\nTOUCH 2027", OcrTestPanel.describe(ctx, rows, 75, null).toString());
+    }
+
+    // 上游未执行时保留本地文本，连线输入为空不能视为未匹配。
+    @Test public void linkedOcrQueryDoesNotExecuteOrReplaceUpstream() throws Exception {
+        overlay();
+        ui(() -> {
+            var action = new IsOcrTextExistAction();
+            var f = new Fixture(action);
+            var other = new GetOcrTextAction();
+            f.task.addAction(other);
+            Pin target = input(action, R.string.pin_string);
+            Pin output = other.getPins().stream().filter(p -> p.isOut()
+                    && p.getTitleId() == R.string.get_ocr_text_action_text).findFirst().orElseThrow();
+            output.mutualAddLink(f.task, target);
+            for (String value : new String[]{"", "2026"}) {
+                target.getValue(PinSingleLineString.class).setValue(value);
+                View view = f.open(input(action, R.string.pin_image), ImagePickerPreview.class, true);
+                view.findViewById(R.id.switchButton).performClick();
+                String expected = value.isEmpty() ? view.getContext().getString(R.string.ocr_query_from_link)
+                        : view.getContext().getString(R.string.ocr_query_local, value);
+                assertEquals(expected, ((TextView) view.findViewById(R.id.ocrQuery)).getText().toString());
+                view.findViewById(R.id.saveButton).performClick();
+                assertEquals(value, target.getValue().toString());
+                assertTrue(target.isLinked());
+            }
+        });
+    }
+
+    // 测试图只含固定文字。真机从两张卡的图片输入分别验证命中、未命中和改参数后清空旧结果。
+    @Test public void ocrQueryOnSelectedImage() throws Exception {
+        overlay();
+        System.loadLibrary("native");
+        var app = MainApplication.getInstance();
+        Bitmap image = Bitmap.createBitmap(800, 210, Bitmap.Config.ARGB_8888);
+        image.eraseColor(Color.WHITE);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(92);
+        paint.setTextAlign(Paint.Align.CENTER);
+        new Canvas(image).drawText("TOUCH 2026", 400, 138, paint);
+        for (Action action : new Action[]{new FindOcrTextAction(), new IsOcrTextExistAction()}) {
+            boolean find = action instanceof FindOcrTextAction;
+            String query = find ? "2026" : "2030";
+            Pin target = input(action, R.string.pin_string);
+            target.getValue(PinSingleLineString.class).setValue(query);
+            Pin source = input(action, R.string.pin_image);
+            source.getValue(PinImage.class).setImage(image);
+            try {
+                ui(() -> {
+                    new Fixture(action, dayContext(app)).open(source, ImagePickerPreview.class, true);
+                });
+                View preview = FloatWindow.getView(ImagePickerPreview.class.getName());
+                awaitUi(preview::isShown);
+                org.junit.Assume.assumeTrue(preview.findViewById(R.id.ocrModel).isEnabled());
+                ui(() -> preview.findViewById(R.id.switchButton).performClick());
+                awaitUi(() -> preview.findViewById(R.id.testButton).isEnabled());
+                ui(() -> {
+                    String value = ((TextView) preview.findViewById(R.id.status)).getText().toString();
+                    assertTrue(value, value.contains("2026"));
+                    assertEquals(value, find, value.contains("✓ "));
+                    if (!find) assertTrue(value, value.startsWith(app.getString(R.string.ocr_query_miss)));
+                    saveView(preview, find ? "ocr-query-hit" : "ocr-query-miss");
+                    ((Slider) preview.findViewById(R.id.timeSlider)).setValue(73);
+                    assertEquals(app.getString(R.string.picker_match_ready),
+                            ((TextView) preview.findViewById(R.id.status)).getText().toString());
+                    preview.findViewById(R.id.saveButton).performClick();
+                    assertEquals(query, target.getValue().toString());
+                    assertSame(image, source.getValue(PinImage.class).getImage());
+                });
+            } finally {
+                ui(() -> FloatWindow.dismiss(ImagePickerPreview.class.getName()));
+            }
+        }
+    }
+
     // 数字输入框在挂窗后才完成光标及提示动画，待布局稳定再采集这两张图。
     @Test public void attachedInputFields() throws Exception {
         overlay();
@@ -542,10 +658,7 @@ public class PickerTargetDeviceTest {
         for (boolean color : new boolean[]{true, false}) {
             try {
                 ui(() -> {
-                    Configuration config = new Configuration(app.getResources().getConfiguration());
-                    config.densityDpi = 320;
-                    config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
-                    Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
+                    Context ctx = dayContext(app);
                     preview[0] = color ? new ColorPickerPreview(ctx, null, new PinColor.ColorInfo(Color.rgb(255, 130, 172), 0, 30000))
                             : new PointPickerPreview(ctx, null, new android.graphics.Point(120, 360), false);
                     preview[0].setFloatCallback(null);
@@ -586,8 +699,8 @@ public class PickerTargetDeviceTest {
                             new PointPickerPreview(ctx, null, new android.graphics.Point(120, 360), false),
                             ColorPickerPreview.forTarget(ctx, color, 92, true, new PinArea(new Rect(10, 20, 300, 400)), r -> fail()),
                             NodePickerPreview.forTarget(ctx, "", false, true, (path, exact) -> fail()),
-                            AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), 75, "", r -> fail()),
-                            ImagePickerPreview.forOcr(ctx, null, 60, "", true, r -> fail())};
+                            AreaPickerPreview.forOcr(ctx, new Rect(50, 50, 300, 300), new OcrTestOptions(75, ""), r -> fail()),
+                            ImagePickerPreview.forOcr(ctx, null, new OcrTestOptions(60, "", "待查文字", true), true, r -> fail())};
                     String[] names = {null, null, null, "picker-gesture-plain", null,
                             "picker-color-test", "picker-node-test", "picker-ocr-test", null};
                     for (int i = 0; i < views.length; i++) {

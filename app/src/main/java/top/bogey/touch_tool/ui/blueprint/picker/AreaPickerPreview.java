@@ -80,16 +80,16 @@ public class AreaPickerPreview extends BasePicker<Rect> {
     }
 
     // 普通区域不查询模型，直连 OCR 卡后才初始化模型名与置信度。
-    public static AreaPickerPreview forOcr(Context context, Rect area, int confidence, String model,
+    public static AreaPickerPreview forOcr(Context context, Rect area, OcrTestOptions options,
                                            ResultCallback<Selection> save) {
         AreaPickerPreview preview = new AreaPickerPreview(context, null, area);
-        preview.bindOcr(confidence, model, save);
+        preview.bindOcr(options, save);
         return preview;
     }
 
     // 区域测试截取当前主屏，参数来自直连的 OCR 卡片。
-    private void bindOcr(int confidence, String model, ResultCallback<Selection> save) {
-        ocr = new OcrTestPanel(binding.testBox, confidence, model,
+    private void bindOcr(OcrTestOptions options, ResultCallback<Selection> save) {
+        ocr = new OcrTestPanel(binding.testBox, options,
                 () -> ocr.binding.status.setText(R.string.picker_match_ready));
         PickerScreenTest screen = new PickerScreenTest(this, ocr.binding.status, null);
         binding.switchButton.setVisibility(VISIBLE);
@@ -98,6 +98,7 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             binding.title.setText(test ? R.string.picker_ocr_test : R.string.picker_area_title);
             binding.contentBox.setVisibility(test ? GONE : VISIBLE);
             binding.testBox.setVisibility(test ? VISIBLE : GONE);
+            binding.testBox.scrollTo(0, 0);
             screen.clear();
         });
         ocr.binding.testButton.setOnClickListener(v -> recognize(screen, ocr.request()));
@@ -114,8 +115,8 @@ public class AreaPickerPreview extends BasePicker<Rect> {
             Bitmap clip = DisplayUtil.safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
             if (clip == null) return null;
             try {
-                String value = request.recognize(clip);
-                return value.isEmpty() ? null : new PickerScreenTest.Result(value, null, null, null);
+                CharSequence value = request.recognize(clip);
+                return value.length() == 0 ? null : new PickerScreenTest.Result(value, null, null, null);
             } finally {
                 if (clip != bitmap) clip.recycle();
             }

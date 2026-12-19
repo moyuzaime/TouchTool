@@ -66,6 +66,30 @@
       ]
     },
     {
+      "source": "ocr-query-hit.png",
+      "out": "ocr-query-hit.png",
+      "boxes": [
+        {"n": 1, "x": 105, "y": 301, "w": 367, "h": 82},
+        {"n": 2, "x": 88, "y": 610, "w": 400, "h": 73}
+      ]
+    },
+    {
+      "source": "ocr-query-miss.png",
+      "out": "ocr-query-miss.png",
+      "boxes": [
+        {"n": 1, "x": 105, "y": 301, "w": 367, "h": 82},
+        {"n": 2, "x": 88, "y": 610, "w": 400, "h": 73}
+      ]
+    },
+    {
+      "source": "ocr-query-area.png",
+      "out": "ocr-query-area.png",
+      "boxes": [
+        {"n": 1, "x": 91, "y": 113, "w": 376, "h": 72},
+        {"n": 2, "x": 95, "y": 418, "w": 365, "h": 70}
+      ]
+    },
+    {
       "source": "picker-image-ocr.png",
       "out": "picker-image-ocr.png",
       "boxes": [
