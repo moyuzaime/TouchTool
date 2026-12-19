@@ -332,25 +332,14 @@
                             app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
 
 
-                            <com.google.android.material.card.MaterialCardView
-                                android:id="@+id/dragSpace"
-                                style="?attr/materialCardViewFilledStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                            <View
+                                android:id="@+id/dragButton"
+                                android:layout_width="21dp"
+                                android:layout_height="48dp"
                                 android:layout_gravity="end|center_vertical"
-                                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.LargeIncreased">
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/dragButton"
-                                    android:importantForAccessibility="no"
-                                    android:focusable="false"
-                                    android:clickable="false"
-                                    style="?attr/iconButton"
-                                    android:textScaleX="0"
-                                    app:icon="@drawable/icon_keyboard_arrow_left"
-                                    app:iconGravity="textStart" />
-
-                            </com.google.android.material.card.MaterialCardView>
+                                android:alpha="0.62"
+                                android:background="@drawable/manual_play_handle"
+                                android:importantForAccessibility="no" />
 
                             <FrameLayout
                                 android:id="@+id/singleButton"

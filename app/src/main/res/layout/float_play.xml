@@ -37,22 +37,14 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/dragSpace"
-        style="?attr/materialCardViewFilledStyle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:visibility="gone"
-        app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/dragSpaceButton"
-            android:contentDescription="@string/control_play_expand"
-            style="?attr/iconButton"
-            android:textScaleX="0"
-            app:icon="@drawable/icon_keyboard_arrow_left"
-            app:iconGravity="textStart" />
-
-    </com.google.android.material.card.MaterialCardView>
+    <View
+        android:id="@+id/dragSpaceButton"
+        android:layout_width="21dp"
+        android:layout_height="48dp"
+        android:background="@drawable/manual_play_handle"
+        android:contentDescription="@string/control_play_expand"
+        android:focusable="true"
+        android:stateListAnimator="@animator/manual_play_handle"
+        android:visibility="gone" />
 
 </FrameLayout>

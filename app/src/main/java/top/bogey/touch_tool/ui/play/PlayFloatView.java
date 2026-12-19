@@ -11,7 +11,6 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
-import com.google.android.material.shape.CornerFamily;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.HashSet;
@@ -19,7 +18,6 @@ import java.util.List;
 import java.util.Set;
 
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
@@ -53,6 +51,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     private final Handler handler;
     private final int padding = SettingSaver.MANUAL_PLAY_VIEW_PADDING.get() * UNIT_DP_SIZE;
 
+    private boolean transitioning;
     private int runningTaskCount = 0;
 
     public static void showActions(List<TaskInfoSummary.ManualExecuteInfo> actions) {
@@ -118,32 +117,15 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         int px = (int) DisplayUtil.dp2px(context, buttonDpSize + growDpSize * (size - 1));
         DisplayUtil.setViewWidth(binding.dragSpaceButton, px);
 
-        binding.dragSpaceButton.setOnClickListener(v -> {
-            if (NOT_PLAY_HIDE) {
-                playHide(false);
-                playHide(true);
-            } else {
-                refreshExpand(true);
-                refreshCorner(false);
-                toDockSide();
-            }
-        });
+        refreshExpand(SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get());
+        binding.dragSpaceButton.setOnClickListener(v -> animateExpand(true));
 
         binding.dragSpaceButton.setOnLongClickListener(v -> {
             hide(SettingSaver.MANUAL_PLAY_VIEW_HIDE_TYPE.get());
             return true;
         });
 
-        binding.closeButton.setOnClickListener(v -> {
-            if (NOT_PLAY_HIDE) {
-                playHide(false);
-                playHide(true);
-            } else {
-                refreshExpand(false);
-                refreshCorner(false);
-                toDockSide();
-            }
-        });
+        binding.closeButton.setOnClickListener(v -> animateExpand(false));
 
         binding.closeButton.setOnLongClickListener(v -> {
             hide(SettingSaver.MANUAL_PLAY_VIEW_HIDE_TYPE.get());
@@ -225,58 +207,61 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
             itemView.setVisibility(isHideNotRunningPlayItem() ? View.GONE : View.VISIBLE);
             binding.buttonBox.addView(itemView);
         }
-        if (expand) refreshExpand(true);
+        if (expand && binding.playButtonBox.getVisibility() != VISIBLE) refreshExpand(true);
 
         needRemove.forEach(PlayFloatItemView::tryRemoveFromParent);
     }
 
+    // 切换实际窗口尺寸，收起后只保留可调宽度的触摸区。
     private void refreshExpand(boolean expand) {
-        SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(expand);
-        binding.playButtonBox.setVisibility(expand ? VISIBLE : GONE);
-        binding.dragSpace.setVisibility(expand ? GONE : VISIBLE);
-        binding.dragSpaceButton.setIconResource(inLeft() ? R.drawable.icon_keyboard_arrow_right : R.drawable.icon_keyboard_arrow_left);
-    }
-
-    private void refreshCorner(boolean dragging) {
-        boolean expand = SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get();
-        int buttonDpSize = BUTTON_DP_SIZE * 2 / 3;
-        float cornerSize = DisplayUtil.dp2px(getContext(), expand ? BUTTON_DP_SIZE / 2f : buttonDpSize / 2f);
-        if (dragging) {
-            ShapeAppearanceModel appearanceModel = ShapeAppearanceModel.builder()
-                    .setTopLeftCorner(CornerFamily.ROUNDED, cornerSize)
-                    .setTopRightCorner(CornerFamily.ROUNDED, cornerSize)
-                    .setBottomLeftCorner(CornerFamily.ROUNDED, cornerSize)
-                    .setBottomRightCorner(CornerFamily.ROUNDED, cornerSize)
-                    .build();
-
-            if (padding == 0) binding.playButtonBox.setShapeAppearanceModel(appearanceModel);
-            binding.dragSpace.setShapeAppearanceModel(appearanceModel);
-        } else {
-            if (inLeft()) {
-                ShapeAppearanceModel appearanceModel = ShapeAppearanceModel.builder()
-                        .setTopLeftCorner(CornerFamily.CUT, 0)
-                        .setTopRightCorner(CornerFamily.ROUNDED, cornerSize)
-                        .setBottomLeftCorner(CornerFamily.CUT, 0)
-                        .setBottomRightCorner(CornerFamily.ROUNDED, cornerSize)
-                        .build();
-                if (padding == 0) binding.playButtonBox.setShapeAppearanceModel(appearanceModel);
-                binding.dragSpace.setShapeAppearanceModel(appearanceModel);
-            } else {
-                ShapeAppearanceModel appearanceModel = ShapeAppearanceModel.builder()
-                        .setTopLeftCorner(CornerFamily.ROUNDED, cornerSize)
-                        .setTopRightCorner(CornerFamily.CUT, 0)
-                        .setBottomLeftCorner(CornerFamily.ROUNDED, cornerSize)
-                        .setBottomRightCorner(CornerFamily.CUT, 0)
-                        .build();
-                if (padding == 0) binding.playButtonBox.setShapeAppearanceModel(appearanceModel);
-                binding.dragSpace.setShapeAppearanceModel(appearanceModel);
-            }
+        if (SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get() != expand) {
+            SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(expand);
         }
+        binding.playButtonBox.setVisibility(expand ? VISIBLE : GONE);
+        binding.dragSpaceButton.setVisibility(expand ? GONE : VISIBLE);
     }
 
-    private void toDockSide() {
-        FloatWindowHelper helper = FloatWindow.getHelper(PlayFloatView.class.getName());
-        if (helper != null) helper.viewParent.toDockSide();
+    // 从贴边的上角缩放，收起动画完成后再释放面板占用的区域。
+    private void animateExpand(boolean expand) {
+        if (transitioning) return;
+        transitioning = true;
+        playHide(false);
+        View panel = binding.playButtonBox;
+        boolean left = inLeft();
+        if (expand) {
+            panel.setScaleX(0.12f);
+            panel.setScaleY(0.65f);
+            panel.setAlpha(0f);
+            refreshExpand(true);
+        }
+        panel.setPivotY(0);
+        panel.setPivotX(left ? 0 : panel.getWidth());
+        panel.animate().scaleX(expand ? 1f : 0.12f).scaleY(expand ? 1f : 0.65f)
+                .alpha(expand ? 1f : 0f).setDuration(expand ? 220 : 170)
+                .withEndAction(() -> {
+                    if (!expand) {
+                        refreshExpand(false);
+                        panel.setScaleX(1);
+                        panel.setScaleY(1);
+                        panel.setAlpha(1);
+                    }
+                    transitioning = false;
+                    playHide(true);
+                }).start();
+    }
+
+    // 细条随停靠侧翻转，触摸区始终朝屏幕内部延伸。
+    private void refreshCorner(boolean dragging) {
+        boolean left = inLeft();
+        binding.dragSpaceButton.setScaleX(left ? -1f : 1f);
+        if (padding != 0) return;
+        float radius = DisplayUtil.dp2px(getContext(), BUTTON_DP_SIZE / 2f);
+        float leftRadius = left && !dragging ? 0 : radius;
+        float rightRadius = !left && !dragging ? 0 : radius;
+        binding.playButtonBox.setShapeAppearanceModel(ShapeAppearanceModel.builder()
+                .setTopLeftCornerSize(leftRadius).setBottomLeftCornerSize(leftRadius)
+                .setTopRightCornerSize(rightRadius).setBottomRightCornerSize(rightRadius)
+                .build());
     }
 
     private void refreshPlayButton() {
@@ -310,10 +295,21 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (changed) {
-            refreshExpand(SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get());
-            toDockSide();
-        }
+        if (!changed) return;
+        boolean leftEdge = inLeft();
+        if (transitioning) binding.playButtonBox.setPivotX(leftEdge ? 0 : binding.playButtonBox.getWidth());
+        if (isLaidOut()) post(() -> alignToEdge(leftEdge));
+    }
+
+    // 等窗口接收新尺寸后再贴边，让触摸坐标与屏幕上的细条同步。
+    private void alignToEdge(boolean leftEdge) {
+        String tag = PlayFloatView.class.getName();
+        if (!isAttachedToWindow() || FloatWindow.getView(tag) != this) return;
+        Point pos = FloatWindow.getLocation(tag);
+        if (pos == null) return;
+        pos.x = leftEdge ? -DisplayUtil.getScreenSize(getContext()).getWidth() : 0;
+        FloatWindow.setLocation(tag, EAnchor.TOP_LEFT, EAnchor.CENTER_RIGHT, pos);
+        refreshCorner(false);
     }
 
     @Override

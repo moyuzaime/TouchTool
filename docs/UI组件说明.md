@@ -1107,10 +1107,15 @@
 
 ### 手动执行悬浮窗
 
+[<img src="ui/images/manual-panel.png" alt="展开时的收起箭头" width="145">](ui/images/manual-panel.png)
+[<img src="ui/images/manual-handle.png" alt="右侧收起后的细条" width="145">](ui/images/manual-handle.png)
+
+轻点 ① 顶部箭头，任务面板向停靠侧缩成 ② 圆头细条。按下细条会变亮，轻点即可展开。拖动细条或面板，松手后自动贴到较近的一侧。要让细条更容易点中，可在设置中调大「悬浮窗收起宽度」。这只会加宽触摸区，细条保持原来的粗细。
+
 [<img src="ui/images/manual-hide-options.png" alt="隐藏悬浮窗的三个选项和关闭按钮" width="300">](ui/images/manual-hide-options.png)
 [<img src="ui/images/manual-hide-options-land.png" alt="深色横屏下选择隐藏方式" width="300">](ui/images/manual-hide-options-land.png)
 
-轻点手动执行悬浮窗顶部的箭头可收起面板。将「隐藏悬浮窗」设为「手动选择」后，长按箭头打开选项列表。点 ① 关闭列表，不执行隐藏。点 ② 中的「隐藏一次」「当前应用」或「隐藏三分钟」立即应用对应规则。窗口高度不足时可滚动选项。「隐藏三分钟」当前按 150 秒计时。
+将「隐藏悬浮窗」设为「手动选择」后，长按箭头或细条打开选项列表。点 ① 关闭列表，不执行隐藏。点 ② 中的「隐藏一次」「当前应用」或「隐藏三分钟」立即应用对应规则。窗口高度不足时可滚动选项。「隐藏三分钟」当前按 150 秒计时。
 
 ### 控件与手势拾取
 
