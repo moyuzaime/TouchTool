@@ -26,14 +26,14 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 // 一个测试窗只持有一个标记层。收起时串行取最新画面，展开后继续保留最后一次命中。
 final class PickerLiveTest {
-    record Probe(Function<Bitmap, Rect> match, boolean needsScreen, Integer color) {
+    record Probe(Function<Bitmap, Rect> match, Supplier<NodeMatches> nodes, Integer color) {
         static Probe screen(Function<Bitmap, Rect> match) {
-            return new Probe(match, true, null);
+            return new Probe(match, null, null);
         }
 
         // 控件跟随只读当前无障碍树，无需申请截图或执行点击。
-        static Probe node(Supplier<Rect> find) {
-            return new Probe(ignored -> find.get(), false, null);
+        static Probe node(Supplier<NodeMatches> find) {
+            return new Probe(null, find, null);
         }
     }
 
@@ -56,6 +56,17 @@ final class PickerLiveTest {
     private void draw(RectF hit) {
         if (frame == null && hit != null && !hit.isEmpty()) frame = new PickerHitFrame(owner);
         if (frame != null) frame.show(hit, probe != null);
+    }
+
+    // 多个控件在同一个透明窗口标记，首项保留给试点。
+    void markNodes(NodeMatches result) {
+        if (result.hits().isEmpty()) {
+            draw(null);
+            return;
+        }
+        if (frame == null) frame = new PickerHitFrame(owner);
+        var areas = result.hits().stream().map(n -> new Rect(n.area)).toList();
+        frame.show(new RectF(areas.get(0)), false, areas.subList(1, areas.size()));
     }
 
     // 手动测试的迟到回调不能覆盖收起后的实时位置。
@@ -107,7 +118,8 @@ final class PickerLiveTest {
         MainAccessibilityService service = MainApplication.getInstance().getService();
         PowerManager power = owner.getContext().getSystemService(PowerManager.class);
         if (service == null || !service.isEnabled() || (power != null && !power.isInteractive())) {
-            draw(null);
+            if (owner instanceof NodePickerPreview picker) picker.present(NodeMatches.failure("控件识别已暂停"));
+            else draw(null);
             releaseBuffer();
             main.postDelayed(tick, 750);
             return;
@@ -115,7 +127,7 @@ final class PickerLiveTest {
         Probe task = probe;
         int id = generation;
         long start = SystemClock.uptimeMillis();
-        int interval = !task.needsScreen() ? 120 : service.isCaptureEnabled() ? 150 : 350;
+        int interval = task.nodes() != null ? 65 : service.isCaptureEnabled() ? 150 : 350;
         int[] location = new int[2];
         owner.getLocationOnScreen(location);
         Rect button = new Rect(location[0], location[1], location[0] + owner.getWidth(), location[1] + owner.getHeight());
@@ -126,8 +138,8 @@ final class PickerLiveTest {
                 Sample sample = new Sample(null);
                 try {
                     if (id == generation) {
-                        sample = task.needsScreen() ? capture(id, service, task, button, outline)
-                                : new Sample(task.match().apply(null));
+                        sample = task.nodes() == null ? capture(id, service, task, button, outline)
+                                : new Sample(null, task.nodes().get());
                     }
                 } catch (RuntimeException e) {
                     if (id == generation) AppLog.e(e);
@@ -141,7 +153,9 @@ final class PickerLiveTest {
     }
 
     // 空结果表示本轮未命中；没有新帧时不更新标记。
-    private record Sample(Rect hit) {}
+    private record Sample(Rect hit, NodeMatches nodes) {
+        Sample(Rect hit) { this(hit, null); }
+    }
 
     // 录屏在静止画面上可能没有新帧，不重复调用模型。无障碍截图失败时不能使用旧缓存。
     private Sample capture(int id, MainAccessibilityService service, Probe task, Rect button, RectF outline) {
@@ -199,7 +213,11 @@ final class PickerLiveTest {
             releaseBuffer();
             return;
         }
-        if (id == generation && sample != null) draw(sample.hit() == null ? null : new RectF(sample.hit()));
+        if (id == generation && sample != null) {
+            if (owner instanceof NodePickerPreview picker) {
+                picker.present(sample.nodes() == null ? NodeMatches.failure("读取控件失败") : sample.nodes());
+            } else draw(sample.hit() == null ? null : new RectF(sample.hit()));
+        }
         main.postDelayed(tick, id == generation ? Math.max(32, next - SystemClock.uptimeMillis()) : 100);
     }
 }

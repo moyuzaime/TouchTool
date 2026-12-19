@@ -75,6 +75,7 @@ import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.ui.blueprint.CardLayoutView;
 import top.bogey.touch_tool.ui.blueprint.card.NormalActionCard;
 import top.bogey.touch_tool.ui.blueprint.undo.BlueprintUndoManager;
+import top.bogey.touch_tool.ui.custom.float_view.NodeInfoFloatView;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.EAnchor;
 import top.bogey.touch_tool.utils.GsonUtil;
@@ -206,8 +207,11 @@ public class PickerTargetDeviceTest {
                 MaterialSwitch check = preview.findViewById(R.id.exactSwitch);
                 assertFalse(check.isChecked());
                 check.setChecked(true);
+                ((EditText) preview.findViewById(R.id.pathEdit)).setText("android.view.View[2]");
                 preview.findViewById(R.id.saveButton).performClick();
                 assertTrue(exact.getValue(PinBoolean.class).getValue());
+                assertEquals("android.view.View[2]", input(action, find ? R.string.find_node_action_path
+                        : R.string.is_node_exist_action_path).getValue(PinNodePathString.class).getValue());
                 assertTrue(f.layout.undo());
                 assertFalse(exact.getValue(PinBoolean.class).getValue());
             }
@@ -219,6 +223,8 @@ public class PickerTargetDeviceTest {
             View preview = new Fixture(regex).open(path, NodePickerPreview.class, true);
             preview.findViewById(R.id.switchButton).performClick();
             assertEquals(View.GONE, preview.findViewById(R.id.exactSwitch).getVisibility());
+            pattern = ".*FrameLayout.*\n.*TextView.*";
+            ((EditText) preview.findViewById(R.id.pathEdit)).setText(pattern);
             preview.findViewById(R.id.saveButton).performClick();
             assertEquals(pattern, path.getValue(PinNodePathTextString.class).getValue());
         });
@@ -550,8 +556,63 @@ public class PickerTargetDeviceTest {
             awaitUi(() -> visibleFrame() == null);
             ui(() -> patch.setVisibility(View.VISIBLE));
             awaitUi(() -> follows(patch));
+            String regex = NodePickerPreview.regexPath(target);
+            String both = regex.substring(0, regex.lastIndexOf('\n') + 1) + ".*TextView.*restorePickerButton.*";
+            ui(() -> {
+                picker.dismiss();
+                layer.setBackgroundColor(Color.WHITE);
+                TextView second = new TextView(layer.getContext());
+                second.setId(R.id.restorePickerButton);
+                second.setText("第二个目标");
+                second.setTranslationX(260);
+                second.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                layer.addView(second, new FrameLayout.LayoutParams(300, 120, Gravity.CENTER));
+            });
+            awaitUi(() -> !picker.isAttachedToWindow());
+            ui(() -> {
+                preview[0] = NodePickerPreview.forTarget(dayContext(app), both, true, false, (v, exact) -> fail());
+                preview[0].setFloatCallback(null);
+                preview[0].show();
+            });
+            var multi = preview[0];
+            awaitUi(multi::isShown);
+            ui(() -> multi.findViewById(R.id.switchButton).performClick());
+            awaitUi(() -> multi.isShown() && status(multi).contains("2 个") && visibleFrame() != null);
+            ui(() -> {
+                assertTrue(screenFrame().width() > 700);
+                multi.findViewById(R.id.nextHit).performClick();
+                assertTrue(((TextView) multi.findViewById(R.id.nodeSummary)).getText().toString().contains("第二个目标"));
+                saveView(multi, "picker-node-multi");
+                multi.findViewById(R.id.nodeInfo).performClick();
+            });
+            String infoTag = NodeInfoFloatView.class.getName();
+            awaitUi(() -> FloatWindow.getView(infoTag) != null && FloatWindow.getView(infoTag).isShown());
+            View info = FloatWindow.getView(infoTag);
+            awaitUi(() -> info.findViewById(R.id.recyclerView).getHeight() > 0);
+            ui(() -> {
+                assertTrue(DisplayUtil.getSafeArea(app).contains(screenBounds(info)));
+                saveView(info, "picker-node-details");
+                info.findViewById(R.id.allFields).performClick();
+                info.findViewById(R.id.closeButton).performClick();
+                ((EditText) multi.findViewById(R.id.pathEdit)).setText(".*\n[");
+            });
+            awaitUi(() -> status(multi).contains("第 2 层正则") && visibleFrame() == null);
+            var button = (com.google.android.material.button.MaterialButton) multi.findViewById(R.id.restorePickerButton);
+            int error = button.getBackgroundTintList().getDefaultColor();
+            ui(() -> ((EditText) multi.findViewById(R.id.pathEdit)).setText(".*\nNO_SUCH_NODE_XYZ"));
+            awaitUi(() -> status(multi).contains("第 2 层未匹配"));
+            int miss = button.getBackgroundTintList().getDefaultColor();
+            assertNotEquals(error, miss);
+            ui(() -> ((EditText) multi.findViewById(R.id.pathEdit)).setText(both));
+            awaitUi(() -> status(multi).contains("2 个") && visibleFrame() != null);
+            ui(() -> multi.findViewById(R.id.collapseButton).performClick());
+            awaitUi(() -> isButtonOnly(multi) && visibleFrame() != null && screenFrame().width() > 700);
+            assertNotEquals(miss, button.getBackgroundTintList().getDefaultColor());
+            ui(() -> patch.setVisibility(View.GONE));
+            awaitUi(() -> status(multi).contains("1 个") && follows(layer.getChildAt(1)));
         } finally {
             ui(() -> {
+                FloatWindow.dismiss(NodeInfoFloatView.class.getName());
                 FloatWindow.dismiss(NodePickerPreview.class.getName());
                 FloatWindow.dismiss(tag);
             });

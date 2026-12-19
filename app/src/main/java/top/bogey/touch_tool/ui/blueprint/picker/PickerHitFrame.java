@@ -12,6 +12,7 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 
+import java.util.List;
 import java.util.UUID;
 
 import top.bogey.touch_tool.MainApplication;
@@ -29,6 +30,7 @@ final class PickerHitFrame extends View {
     private int height;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private RectF hitArea;
+    private List<Rect> extra = List.of();
     private final int[] origin = new int[2];
 
     PickerHitFrame(View owner) {
@@ -61,6 +63,13 @@ final class PickerHitFrame extends View {
 
     // 同一窗口连续更新屏幕坐标。小色块留出可见空间，实时框画在目标外，避免遮住模板边缘。
     void show(RectF hit, boolean tracking) {
+        show(hit, tracking, List.of());
+    }
+
+    // 多目标共用一层，只有边界变化时重绘。
+    void show(RectF hit, boolean tracking, List<Rect> others) {
+        boolean changed = !extra.equals(others);
+        extra = others;
         var size = DisplayUtil.getScreenSize(getContext());
         width = size.getWidth();
         height = size.getHeight();
@@ -73,7 +82,7 @@ final class PickerHitFrame extends View {
         float min = paint.getStrokeWidth() * 4;
         float pad = tracking ? -paint.getStrokeWidth() * 1.5f : 0;
         area.inset(Math.min(pad, (area.width() - min) / 2), Math.min(pad, (area.height() - min) / 2));
-        if (area.equals(hitArea) && isShown()) return;
+        if (!changed && area.equals(hitArea) && isShown()) return;
         hitArea = area;
         syncVisibility();
         invalidate();
@@ -122,6 +131,11 @@ final class PickerHitFrame extends View {
         if (box == null) return;
         getLocationOnScreen(origin);
         float half = paint.getStrokeWidth() / 2;
+        drawBox(canvas, box, half);
+        for (Rect rect : extra) drawBox(canvas, new RectF(rect), half);
+    }
+
+    private void drawBox(Canvas canvas, RectF box, float half) {
         box.offset(-origin[0], -origin[1]);
         if (box.intersect(half, half, getWidth() - half, getHeight() - half)) canvas.drawRect(box, paint);
     }

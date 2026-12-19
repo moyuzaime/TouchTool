@@ -12,27 +12,27 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="64dp"
+            android:layout_width="68dp"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:gravity="start|center_vertical"
+            android:paddingStart="10dp"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall.Emphasized" />
-
-        <com.google.android.material.divider.MaterialDivider
-            android:layout_width="1dp"
-            android:layout_height="match_parent" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/content"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="?attr/defaultPadding"
+            android:paddingVertical="8dp"
+            android:breakStrategy="simple"
             android:layout_weight="1"
             android:textAppearance="@style/TextAppearance.Material3.LabelSmall" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
-            android:layout_width="?attr/minTouchTargetSize"
-            android:layout_height="?attr/minTouchTargetSize"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             style="@style/Theme.TouchTool.IconButton.Compact"
             android:contentDescription="@string/copy"
             app:icon="@drawable/icon_content_copy" />

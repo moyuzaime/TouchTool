@@ -61,8 +61,25 @@
       "source": "picker-node-test.png",
       "out": "picker-node-test.png",
       "boxes": [
-        {"n": 1, "x": 22, "y": 114, "w": 507, "h": 87},
-        {"n": 2, "x": 346, "y": 263, "w": 181, "h": 86}
+        {"n": 1, "x": 32, "y": 308, "w": 592, "h": 79},
+        {"n": 2, "x": 462, "y": 475, "w": 158, "h": 88}
+      ]
+    },
+    {
+      "source": "picker-node-multi.png",
+      "out": "picker-node-multi.png",
+      "boxes": [
+        {"n": 1, "x": 32, "y": 110, "w": 592, "h": 190},
+        {"n": 2, "x": 460, "y": 324, "w": 8, "h": 8},
+        {"n": 3, "x": 28, "y": 575, "w": 580, "h": 92}
+      ]
+    },
+    {
+      "source": "picker-node-details.png",
+      "out": "picker-node-details.png",
+      "boxes": [
+        {"n": 1, "x": 56, "y": 155, "w": 795, "h": 155},
+        {"n": 2, "x": 59, "y": 1604, "w": 770, "h": 112}
       ]
     },
     {

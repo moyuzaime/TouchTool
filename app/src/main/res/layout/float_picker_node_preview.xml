@@ -77,10 +77,29 @@
 
                 <LinearLayout
                     android:id="@+id/testBox"
-                    android:layout_width="240dp"
+                    android:layout_width="288dp"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:visibility="gone">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/pathBox"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        app:endIconMode="clear_text">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/pathEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="start|top"
+                            android:inputType="textMultiLine|textNoSuggestions"
+                            android:lines="3"
+                            android:scrollbars="vertical"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+                    </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/exactSwitch"
@@ -94,10 +113,58 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:gravity="center"
-                        android:maxLines="2"
+                        android:gravity="start|center_vertical"
+                        android:minHeight="32dp"
+                        android:maxLines="3"
                         android:text="@string/picker_match_ready"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/nodeDetails"
+                        style="?attr/materialCardViewFilledStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="?attr/colorSurface">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="8dp">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:id="@+id/nodeSummary"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:maxLines="6"
+                                android:ellipsize="end"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/nodeInfo"
+                                    style="?attr/materialButtonTonalStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_weight="1"
+                                    android:layout_height="wrap_content"
+                                    android:text="查看属性" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/nextHit"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="0dp"
+                                    android:layout_weight="1"
+                                    android:layout_height="wrap_content"
+                                    android:text="下一项" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
                     <LinearLayout
                         android:layout_width="match_parent"

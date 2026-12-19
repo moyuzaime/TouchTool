@@ -195,7 +195,7 @@ public class ColorPickerPreview extends BasePicker<PinColor.ColorInfo> {
                 if (!useSize || (size >= min && size <= max)) return rect;
             }
             return null;
-        }, true, color);
+        }, null, color);
     }
 
     private void match(boolean touch) {

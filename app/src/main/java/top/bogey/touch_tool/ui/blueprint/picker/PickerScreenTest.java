@@ -82,6 +82,20 @@ final class PickerScreenTest {
         capture(match, (service, result) -> showResult(requestId, service, result, touch));
     }
 
+    // 手动测试保留首项截图和试点行为，其他匹配只用于标记与查看属性。
+    private record Nodes(NodeMatches matches, Result first) {}
+
+    void runNodes(boolean touch, java.util.function.Supplier<NodeMatches> find, Consumer<NodeMatches> display) {
+        capture(bitmap -> {
+            NodeMatches matches = find.get();
+            NodeInfo first = matches.hits().isEmpty() ? null : matches.hits().get(0);
+            return new Nodes(matches, first == null ? null : mark(bitmap, first.area, first));
+        }, (service, nodes) -> {
+            showResult(requestId, service, nodes.first(), touch);
+            display.accept(nodes.matches());
+        });
+    }
+
     // OCR 需要保留逐条识别结果，交给原测试面板在主线程接收。
     <T> void read(Function<Bitmap, T> recognize, Consumer<T> display) {
         capture(recognize, (service, result) -> {

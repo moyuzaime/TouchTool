@@ -2,6 +2,9 @@ package top.bogey.touch_tool.ui.custom.float_view;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Rect;
+import android.view.MotionEvent;
+import android.view.WindowManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
@@ -31,7 +34,7 @@ import top.bogey.touch_tool.utils.float_window_manager.FloatWindow;
 
 @SuppressLint("ViewConstructor")
 public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
-    private final ResultCallback<NodeInfo> callback;
+    private ResultCallback<NodeInfo> callback;
     private final FloatNodeInfoBinding binding;
     private final NodeInfoFloatViewAdapter adapter;
 
@@ -49,6 +52,8 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 nodeInfoView = new NodeInfoFloatView(keepView.getThemeContext(), callback);
                 nodeInfoView.show();
             }
+            nodeInfoView.callback = callback;
+            if (!nodeInfoView.expanded) nodeInfoView.binding.expandButton.performClick();
             nodeInfoView.innerShowToast(nodeInfo);
         });
     }
@@ -59,6 +64,17 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
         binding = FloatNodeInfoBinding.inflate(LayoutInflater.from(context), this, true);
         adapter = new NodeInfoFloatViewAdapter();
         binding.recyclerView.setAdapter(adapter);
+        binding.recyclerView.setItemAnimator(null);
+        binding.recyclerView.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
+        binding.allFields.setOnClickListener(v -> {
+            adapter.all = !adapter.all;
+            binding.allFields.setText(adapter.all ? "常用属性" : "全部属性");
+            adapter.refreshRows();
+            binding.recyclerView.scrollToPosition(0);
+        });
 
         binding.parentButton.setOnClickListener(v -> {
             NodeInfo parent = nodeInfo.getParent();
@@ -112,6 +128,33 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
         });
     }
 
+    // 留出可操作的屏幕空间，横屏自动压低列表，标题与层级导航固定。
+    @Override
+    protected void onMeasure(int w, int h) {
+        if (expanded) {
+            Rect safe = DisplayUtil.getSafeArea(getContext());
+            int maxWidth = Math.min(safe.width(), Math.round(DisplayUtil.dp2px(getContext(), 324)));
+            int maxHeight = Math.min(safe.height(), Math.round(DisplayUtil.dp2px(getContext(), 486)));
+            w = MeasureSpec.makeMeasureSpec(resolveSize(maxWidth, w), MeasureSpec.EXACTLY);
+            h = MeasureSpec.makeMeasureSpec(resolveSize(maxHeight, h), MeasureSpec.EXACTLY);
+        }
+        super.onMeasure(w, h);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (changed) post(() -> {
+            String tag = NodeInfoFloatView.class.getName();
+            var helper = FloatWindow.getHelper(tag);
+            if (helper == null || FloatWindow.getView(tag) != this ||
+                    !(getRootView().getLayoutParams() instanceof WindowManager.LayoutParams params)) return;
+            Rect bars = DisplayUtil.getSystemBarInsets(getContext());
+            bars.top = Math.max(0, bars.top - DisplayUtil.getStatusBarHeight(getRootView(), params));
+            helper.setBorder(bars);
+        });
+    }
+
     // 节点层级深度：从当前节点往上数父节点
     private int getNodeDepth(NodeInfo nodeInfo) {
         int depth = 0;
@@ -123,8 +166,13 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
         return depth;
     }
     private void innerShowToast(NodeInfo nodeInfo) {
-        this.nodeInfo = nodeInfo;
         if (nodeInfo == null) return;
+        this.nodeInfo = nodeInfo;
+        String label = nodeInfo.text;
+        if (label == null || label.isBlank()) label = nodeInfo.desc;
+        binding.nodeTitle.setText(label == null || label.isBlank() ? "控件属性" : label);
+        binding.nodeLocation.setText("第 " + (getNodeDepth(nodeInfo) + 1) + " 层  ·  中心 (" +
+                nodeInfo.area.centerX() + ", " + nodeInfo.area.centerY() + ")");
         NodeInfo parent = nodeInfo.getParent();
         binding.parentButton.setVisibility(parent == null ? INVISIBLE : VISIBLE);
         binding.childButton.setVisibility(nodeInfo.getChildCount() == 0 ? INVISIBLE : VISIBLE);
@@ -141,7 +189,7 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 case 3 -> nodeInfo.text != null ? nodeInfo.text : "";
                 case 4 -> nodeInfo.desc != null ? nodeInfo.desc : "";
                 case 5 -> String.valueOf(nodeInfo.index);
-                case 6 -> String.valueOf(nodeInfo.usable);
+                case 6 -> String.valueOf(nodeInfo.clickable);
                 case 7 -> String.valueOf(nodeInfo.visible);
                 case 8 -> getContext().getString(R.string.area_left) + ": " + nodeInfo.area.left + ", "
                         + getContext().getString(R.string.area_top) + ": " + nodeInfo.area.top + ", "
@@ -150,9 +198,10 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 case 9 -> nodeInfo.area.width() + " × " + nodeInfo.area.height();
                 case 10 -> parent == null ? "" : parent.toString();
                 case 11 -> String.valueOf(nodeInfo.getChildCount() != 0);
-                case 12 -> nodeInfo.node == null ? "" : String.valueOf(nodeInfo.node.getPackageName());
+                case 12 -> nodeInfo.node != null ? String.valueOf(nodeInfo.node.getPackageName())
+                        : nodeInfo.id != null && nodeInfo.id.contains(":") ? nodeInfo.id.substring(0, nodeInfo.id.indexOf(':')) : "";
                 case 13 -> String.valueOf(nodeInfo.longClickable);
-                case 14 -> String.valueOf(nodeInfo.node != null && nodeInfo.node.isScrollable());
+                case 14 -> nodeInfo.node == null ? "" : String.valueOf(nodeInfo.node.isScrollable());
                 case 15 -> String.valueOf(nodeInfo.focusable);
                 case 16 -> String.valueOf(nodeInfo.editable);
                 case 17 -> String.valueOf(nodeInfo.selected);
@@ -198,7 +247,7 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                     pathString.setValue(nodeInfo);
                     yield pathString.getValue();
                 }
-                case 7 -> nodeInfo.area.toString();
+                case 8 -> nodeInfo.area.toString();
                 case 10 -> {
                     if (parent == null) yield "";
                     PinNodePathString pathString = new PinNodePathString();
@@ -207,9 +256,15 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
                 }
                 default -> content;
             };
+            // 布尔状态以中文展示，复制保留原值。文本本身的 true/false 不做替换。
+            if (i == 6 || i == 7 || i == 11 || (i >= 13 && i <= 20)) {
+                if ("true".equals(content)) content = "是";
+                else if ("false".equals(content)) content = "否";
+            }
             contents.add(new NodeInfoContent(array[i], content, copyValue));
         }
         adapter.setContents(contents);
+        binding.recyclerView.scrollToPosition(0);
         callback.onResult(nodeInfo);
     }
 
@@ -230,6 +285,19 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
 
     private static class NodeInfoFloatViewAdapter extends RecyclerView.Adapter<NodeInfoFloatViewViewHolder> {
         private List<NodeInfoContent> contents = new ArrayList<>();
+        private final List<NodeInfoContent> rows = new ArrayList<>();
+        private boolean all;
+
+        // 保留原始字段下标给异步布局扫描，展示顺序独立处理。
+        @SuppressLint("NotifyDataSetChanged")
+        private void refreshRows() {
+            rows.clear();
+            if (all) rows.addAll(contents);
+            else for (int index : new int[]{3, 4, 1, 0, 6, 7, 8, 9, 2, 5}) {
+                if (index < contents.size()) rows.add(contents.get(index));
+            }
+            notifyDataSetChanged();
+        }
 
         @NonNull
         @Override
@@ -239,26 +307,27 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
 
         @Override
         public void onBindViewHolder(@NonNull NodeInfoFloatViewViewHolder holder, int position) {
-            holder.refresh(contents.get(position));
+            holder.refresh(rows.get(position));
         }
 
         @Override
         public int getItemCount() {
-            return contents.size();
+            return rows.size();
         }
 
         public void setContents(List<NodeInfoContent> contents) {
-            int size = this.contents.size();
             this.contents = contents;
-            if (size == 0) notifyItemRangeInserted(0, contents.size());
-            else notifyItemRangeChanged(0, size);
+            refreshRows();
         }
 
         // 后台算出结果后回填单行（如来源布局扫描）
         public void updateContent(int index, NodeInfoContent content) {
             if (index < 0 || index >= contents.size()) return;
             contents.set(index, content);
-            notifyItemChanged(index);
+            if (all) {
+                rows.set(index, content);
+                notifyItemChanged(index);
+            }
         }
     }
 
@@ -275,7 +344,10 @@ public class NodeInfoFloatView extends FrameLayout implements FloatInterface {
         public void refresh(NodeInfoContent content) {
             this.content = content;
             binding.title.setText(content.key);
-            binding.content.setText(content.value);
+            String value = content.value;
+            boolean empty = value == null || value.isEmpty();
+            binding.content.setText(empty ? "—" : value);
+            binding.copyButton.setVisibility(empty ? INVISIBLE : VISIBLE);
         }
     }
 
