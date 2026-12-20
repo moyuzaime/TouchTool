@@ -141,11 +141,14 @@ public class ScriptApi {
         CountDownLatch latch = new CountDownLatch(1);
         Task finalTask = task;
         ManualStartAction finalStartAction = startAction;
-        new Handler(Looper.getMainLooper()).post(() -> {
-            try {
-                started.set(service.runTask(finalTask, finalStartAction, (top.bogey.touch_tool.service.ITaskListener) null) != null);
-            } finally {
-                latch.countDown();
+        // 让回调留在独立类，避免 R8 在脚本绑定对象上生成 Rhino 可见的公开合成方法。
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override public void run() {
+                try {
+                    started.set(service.runTask(finalTask, finalStartAction, (top.bogey.touch_tool.service.ITaskListener) null) != null);
+                } finally {
+                    latch.countDown();
+                }
             }
         });
         try {

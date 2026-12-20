@@ -180,6 +180,25 @@ final class PlanCache<V, P extends PlanCache.Plan> implements AutoCloseable {
 
     synchronized long cachedBytes() { return bytes; }
 
+    // 新帧请求即使随后回退也取代早先编译的发布资格。只返回只读版本，不借用原生句柄。
+    synchronized V beginFrameLookup(String task) {
+        pending.remove(task);
+        Entry<V, P> entry = cache.get(task);
+        return entry == null ? null : entry.version;
+    }
+
+    // 退出受限图时只淘汰本次观察到的版本。不能误伤并发发布或仍在编译中的新图。
+    void discardHint(String task, V hint) {
+        List<P> dispose = new ArrayList<>(1);
+        synchronized (this) {
+            Entry<V, P> current = cache.get(task);
+            if (current == null || current.version != hint) return;
+            cache.remove(task);
+            retire(current, dispose);
+        }
+        release(dispose);
+    }
+
     void invalidate(String task) {
         List<P> dispose = new ArrayList<>();
         synchronized (this) {

@@ -34,6 +34,18 @@ import java.util.Collections;
  * 复用/重算端点、按内容视口裁剪、按颜色合并成少数几个 Path 后一次 drawPath。
  */
 final class LinkScene {
+    // 仅隔离测试画布传入。普通窗口和后台导出不启用探针，测试策略不随应用打包。
+    interface DrawProbe {
+        void begin();
+        void append(Path bucket, Path source);
+        void grouped(int candidates, int gradients);
+        void draw(Canvas canvas, Paint paint, Path bucket);
+        void recorded();
+        void coverage(boolean recompute);
+        void children();
+        void finish();
+    }
+
     /** 一条连线：端点视图 + 内容坐标下的路径缓存 */
     private static final class Item {
         private final LinkEndpoint start;
@@ -310,6 +322,13 @@ final class LinkScene {
     void draw(Canvas canvas, Paint linkPaint, float gridSize, RectF viewport,
               Set<ActionCard> selected, PathEffect cornerEffect, ColorFilter selectedFilter,
               boolean capturing, Pin movingPin) {
+        draw(canvas, linkPaint, gridSize, viewport, selected, cornerEffect, selectedFilter, capturing, movingPin, null);
+    }
+
+    // 两种诊断提交方式共用命中范围、几何、颜色顺序及选中状态。
+    void draw(Canvas canvas, Paint linkPaint, float gridSize, RectF viewport,
+              Set<ActionCard> selected, PathEffect cornerEffect, ColorFilter selectedFilter,
+              boolean capturing, Pin movingPin, DrawProbe probe) {
         if (items.isEmpty()) {
             // 一条线都没有时也要把 paint 还原成「画完连线」的样子：这个 paint 是画布共用的，
             // 留着默认线宽 0 会让后面用它画的虚框/临时线变成发丝线
@@ -348,21 +367,23 @@ final class LinkScene {
                     buckets.put(item.color, bucket);
                 }
                 bucket.addPath(item.path);
+                if (probe != null) probe.append(bucket, item.path);
             }
         }
 
+        if (probe != null) probe.grouped(visible.size(), gradientNormal.size() + gradientSelected.size());
         linkPaint.setPathEffect(cornerEffect);
         // 常规连线：细线
         linkPaint.setStrokeWidth(gridSize / 4f);
         linkPaint.setShader(null);
         linkPaint.setColorFilter(null);
-        drawBuckets(canvas, linkPaint, normalBuckets);
+        drawBuckets(canvas, linkPaint, normalBuckets, probe);
         drawGradients(canvas, linkPaint, gradientNormal);
 
         // 选中卡片相关连线：加粗 + 加亮，画在常规线之上
         linkPaint.setStrokeWidth(gridSize / 2f);
         linkPaint.setColorFilter(selectedFilter);
-        drawBuckets(canvas, linkPaint, selectedBuckets);
+        drawBuckets(canvas, linkPaint, selectedBuckets, probe);
         drawGradients(canvas, linkPaint, gradientSelected);
 
         linkPaint.setShader(null);
@@ -394,12 +415,13 @@ final class LinkScene {
         }
     }
 
-    private void drawBuckets(Canvas canvas, Paint paint, SparseArray<Path> buckets) {
+    private void drawBuckets(Canvas canvas, Paint paint, SparseArray<Path> buckets, DrawProbe probe) {
         for (int i = 0, size = buckets.size(); i < size; i++) {
             Path path = buckets.valueAt(i);
             if (path.isEmpty()) continue;
             paint.setColor(buckets.keyAt(i));
-            canvas.drawPath(path, paint);
+            if (probe == null) canvas.drawPath(path, paint);
+            else probe.draw(canvas, paint, path);
         }
     }
 

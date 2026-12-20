@@ -70,6 +70,12 @@ public final class TaskFrames implements AutoCloseable {
         RustHandle start(Task copy, String entry, long[] table, int first);
     }
 
+    // 仅固定图试验交付只读槽位，普通图仍走原完整预检与编译。
+    @FunctionalInterface
+    public interface LayoutStarter {
+        RustHandle start(Task copy, String entry, long[] table, int first, FixedLayout layout);
+    }
+
     // 直接调用以及关闭缓存时保留原有一次性建帧路径。
     public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry) {
         return prepare(task, run, entry, (copy, id, table, first) -> RustFrames.open(table, first));
@@ -80,8 +86,20 @@ public final class TaskFrames implements AutoCloseable {
         return prepare(task, run, entry, starter, false);
     }
 
-    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
     public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry, Starter starter, boolean fixedCopy) {
+        return prepare(task, run, entry, starter, fixedCopy, null, null);
+    }
+
+    // 失配时保留一次性建帧能力，任何时候都不能把原任务交给调度器执行。
+    public static TaskFrames prepareLayout(Task task, TaskRunnable run, StartAction entry,
+                                           FixedLayout previous, LayoutStarter starter) {
+        return prepare(task, run, entry, (copy, id, table, first) -> starter.start(copy, id, table, first, null),
+                false, previous, starter);
+    }
+
+    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
+    private static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry, Starter starter,
+                                      boolean fixedCopy, FixedLayout previous, LayoutStarter layoutStarter) {
         if (entry instanceof InnerStartAction inner && inner.getBranch() != null) {
             Branch branch = inner.getBranch();
             TaskFrames frames = new TaskFrames(branch.graph, task, run, inner);
@@ -108,12 +126,33 @@ public final class TaskFrames implements AutoCloseable {
         }
         if (!needsFrames) return null;
         FramePlan.checkTree(task);
+        if (layoutStarter != null) {
+            Task fixed = FrameCopy.fixed(task);
+            if (fixed != null) return bindFixed(fixed, run, entry, previous, layoutStarter);
+        }
         Task copy = fixedCopy ? FrameCopy.tryCopy(task) : null;
         if (copy == null) copy = copyTask(task);
         ManualStartAction start = (ManualStartAction) copy.getAction(entry.getId());
         FramePlan graph = new FramePlan();
         TaskFrames frames = new TaskFrames(graph, copy, run, start);
         frames.handle = graph.compile(copy, start, starter);
+        return frames;
+    }
+
+    // 热启动重建可写状态和完整出口表。冷启动或布局变化时先执行标准编译，再冻结验证过的行。
+    private static TaskFrames bindFixed(Task copy, TaskRunnable run, StartAction entry,
+                                        FixedLayout previous, LayoutStarter starter) {
+        ManualStartAction start = (ManualStartAction) copy.getAction(entry.getId());
+        FixedLayout.Bound bound = previous == null ? null : previous.bind(copy, start);
+        if (bound != null) {
+            TaskFrames frames = new TaskFrames(previous.graph, copy, run, start);
+            frames.handle = starter.start(copy, start.getId(), bound.table(), bound.first(), previous);
+            return frames;
+        }
+        FramePlan graph = new FramePlan();
+        TaskFrames frames = new TaskFrames(graph, copy, run, start);
+        frames.handle = graph.compile(copy, start, (task, id, table, first) -> starter.start(task, id, table, first,
+                new FixedLayout(graph, table.length, copy.getActions().indexOf(start))));
         return frames;
     }
 

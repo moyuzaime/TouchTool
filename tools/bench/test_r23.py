@@ -122,6 +122,16 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(before, len(self.shell.mock_calls))
         self.spawn.assert_called_once()
 
+    def test_offline_verification_never_rewrites_archived_summary(self):
+        self.worker.run(self.args)
+        summary = self.args.out / "data/summary.json"
+        self.assertTrue(summary.is_file())
+        with mock.patch.object(r0, "write_json", side_effect=AssertionError("离线复核禁止写入")):
+            r23.check(self.args.out)
+            summary.unlink()
+            r23.check(self.args.out)
+            self.assertFalse(summary.exists())
+
     def test_disconnect_does_not_dispatch_again_on_reconnect(self):
         self.code = 1
         self.run_failure()
@@ -347,7 +357,8 @@ class CollectorTest(unittest.TestCase):
             r23.receipt(path, r23.MAX_ROWS)
 
     def test_ambiguous_json_fields_rejected(self):
-        for data in (b'{"r23Pid": 1, "r23Pid": 2}', b'{"state": "failed", "state": "verified"}', b'[]'):
+        for data in (b'{"r23Pid": 1, "r23Pid": 2}', b'{"state": "failed", "state": "verified"}', b'[]',
+                     b'{"sample": [NaN]}', b'{"total": Infinity}', b'{"n": -Infinity}', b'{"ms": 1e9999}'):
             with self.assertRaises(ValueError):
                 r23.read_record(data)
 

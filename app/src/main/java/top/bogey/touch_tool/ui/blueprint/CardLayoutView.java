@@ -252,6 +252,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private ValueAnimator offsetAnimator;                   // 当前平移动画，用于打断上一次
     // 连线场景：内容坐标 + 场景索引 + 同色合并；只在成员变化时重建（见 LinkScene）
     private final LinkScene linkScene = new LinkScene();
+    // 每个隔离测试窗口独立设置，默认不计时、不改变合批和遮挡策略。
+    LinkScene.DrawProbe linkProbe;
     private final BlueprintRenderer renderer = new BlueprintRenderer();
     private final BlueprintHitTester hitTester = new BlueprintHitTester();
     private final BlueprintEditorOverlay editors = new BlueprintEditorOverlay(this);
@@ -3717,8 +3719,11 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             previewInk.setPathEffect(linkCornerEffect);
             offscreenLinks.draw(canvas, previewInk, linkViewport, task, overview, movingLinkPin);
         }
+        LinkScene.DrawProbe probe = capturing ? null : linkProbe;
+        if (probe != null) probe.begin();
         linkScene.draw(canvas, linkPaint, contentGrid, linkViewport, selectedCards,
-                linkCornerEffect, selectedLinkFilter, capturing, movingLinkPin);
+                linkCornerEffect, selectedLinkFilter, capturing, movingLinkPin, probe);
+        if (probe != null) probe.recorded();
         canvas.restore();
         if (!capturing && showPanPreviews()) drawPanPreviews(canvas, scaledGrid);
 
@@ -3782,11 +3787,15 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
             linkPaint.setColorFilter(null);
         }
 
-        if (!capturing && !layers.isEmpty() && (!cameraTransient || !panCoverageReady)) {
+        boolean recompute = !capturing && !layers.isEmpty() && (!cameraTransient || !panCoverageReady);
+        if (probe != null) probe.coverage(recompute);
+        if (recompute) {
             BlueprintRenderer.prepareCoverage(this);
             panCoverageReady = reusePanCoverage && cameraTransient;
         }
+        if (probe != null) probe.children();
         super.dispatchDraw(canvas);
+        if (probe != null) probe.finish();
         canvas.restore();
 
         // 按下态高亮：画在卡片之上、框选虚框之下

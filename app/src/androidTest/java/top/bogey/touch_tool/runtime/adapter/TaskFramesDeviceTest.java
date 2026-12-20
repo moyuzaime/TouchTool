@@ -329,17 +329,32 @@ public class TaskFramesDeviceTest {
         assertNull(FrameCopy.tryCopy(task));
     }
 
-    // 原有帧计划对照不启用树复制。副本试验两侧都启用帧计划，单独考察副本开销。
-    @Test public void framePlanReuse() throws Exception { measureFrames(false); }
-    @Test public void frameCopyReuse() throws Exception { measureFrames(true); }
+    private enum Probe { PLAN, COPY, LAYOUT }
 
-    private static void configureProbe(boolean copyTrial, boolean enabled) {
-        if (copyTrial) EngineOptions.configure(EnumSet.allOf(EngineOptions.Feature.class), enabled);
-        else configureFrames(enabled);
+    // 原有帧计划和树副本单独测量。只读槽位直接对常规无帧缓存，不能跨组相加推算收益。
+    @Test public void framePlanReuse() throws Exception { measureFrames(Probe.PLAN); }
+    @Test public void frameCopyReuse() throws Exception { measureFrames(Probe.COPY); }
+    @Test public void frameLayoutReuse() throws Exception { measureFrames(Probe.LAYOUT); }
+
+    private static void configureProbe(Probe probe, boolean enabled) {
+        switch (probe) {
+            case PLAN -> configureFrames(enabled);
+            case COPY -> EngineOptions.configure(EnumSet.allOf(EngineOptions.Feature.class), enabled);
+            case LAYOUT -> {
+                if (enabled) EngineOptions.configureFrameLayout(EnumSet.allOf(EngineOptions.Feature.class));
+                else EngineOptions.configure(true);
+            }
+        }
     }
 
     // 等量预热，两组各按相反次序交错。每个区段单独清空计划并记录冷准备和连续一百次启动。
-    private void measureFrames(boolean copyTrial) throws Exception {
+    private void measureFrames(Probe probe) throws Exception {
+        boolean copyTrial = probe == Probe.COPY;
+        String kind = switch (probe) {
+            case PLAN -> "framePlan";
+            case COPY -> "frameCopy";
+            case LAYOUT -> "frameLayout";
+        };
         assertTrue(RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN));
         Task root = frameProbe();
         var start = (ManualStartAction) root.getActions().get(0);
@@ -348,14 +363,15 @@ public class TaskFramesDeviceTest {
         try {
             RustCore.DIAGNOSTICS = true;
             for (boolean enabled : new boolean[]{false, true}) {
-                configureProbe(copyTrial, enabled);
+                configureProbe(probe, enabled);
                 for (int i = 0; i < 25; i++) assertEquals(2, execute(root, start).getProgress());
             }
             boolean[] order = {false, true, true, false};
             for (int block = 0; block < order.length; block++) {
                 boolean cache = copyTrial || order[block];
                 boolean compact = copyTrial && order[block];
-                configureProbe(copyTrial, order[block]);
+                boolean layout = probe == Probe.LAYOUT && order[block];
+                configureProbe(probe, order[block]);
                 var before = EngineDiagnostics.snapshot();
                 TaskRunnable first = execute(root, start);
                 assertEquals(first.getExecutionFallback(), "RUST_FRAMES", first.getExecutionPath());
@@ -371,6 +387,7 @@ public class TaskFramesDeviceTest {
                 long calls = RustCore.jniCalls();
                 long jniNs = RustCore.jniNanos();
                 long beforeCopies = FrameCopy.completed();
+                long beforeLayouts = EngineOptions.layoutHits();
                 long allocation = Bench.art("bytes-allocated");
                 for (int i = 0; i < times.length; i++) {
                     long begin = System.nanoTime();
@@ -393,9 +410,12 @@ public class TaskFramesDeviceTest {
                 assertEquals(0, EngineOptions.leasedBytes());
                 JSONObject after = Bench.resources();
                 long copies = FrameCopy.completed() - beforeCopies;
+                long layouts = EngineOptions.layoutHits() - beforeLayouts;
                 assertEquals(compact ? 100 : 0, copies);
-                Bench.emit(new JSONObject().put("kind", copyTrial ? "frameCopy" : "framePlan").put("cache", cache)
+                assertEquals(layout ? 100 : 0, layouts);
+                Bench.emit(new JSONObject().put("kind", kind).put("cache", cache)
                         .put("compact", compact).put("copies", copies)
+                        .put("layout", layout).put("layoutHits", layouts)
                         .put("block", block).put("order", block < 2 ? "off-on" : "on-off")
                         .put("coldCompileNs", cold.compileNanos() - before.compileNanos())
                         .put("coldPrepareNs", cold.prepareNanos() - before.prepareNanos())
@@ -429,6 +449,154 @@ public class TaskFramesDeviceTest {
         assertEquals(run.getExecutionFallback(), "RUST_FRAMES", run.getExecutionPath());
         assertEquals(expected.length, run.waits.size());
         for (int i = 0; i < expected.length; i++) assertEquals(expected[i], run.waits.get(i).longValue());
+    }
+
+    // 两个隔离试验都应拒绝异常形状，不应在构造器按类型恢复时掩盖错位。
+    private static void assertRejectedCopy(Task root) {
+        assertNull(FrameCopy.tryCopy(root));
+        assertNull(FrameCopy.fixed(root));
+    }
+
+    @Test public void frameLayoutRejectsReorderedPinsAndInvalidIds() {
+        Task task = frameProbe();
+        var conditions = task.getActions().get(1).getPins();
+        Collections.swap(conditions, 1, 3);
+        assertRejectedCopy(task);
+        task = frameProbe();
+        Collections.swap(task.getActions().get(0).getPins(), 9, 10);
+        assertRejectedCopy(task);
+        task = frameProbe();
+        Collections.swap(task.getActions().get(2).getPins(), 0, 1);
+        assertRejectedCopy(task);
+        task = frameProbe();
+        var pins = task.getActions().get(1).getPins();
+        pins.get(3).setUid(pins.get(1).getUid());
+        assertRejectedCopy(task);
+        task = frameProbe();
+        pins = task.getActions().get(1).getPins();
+        pins.get(3).setId(pins.get(1).getId());
+        assertRejectedCopy(task);
+        task = frameProbe();
+        task.getActions().get(0).getPins().get(0).setUid("");
+        assertRejectedCopy(task);
+        task = frameProbe();
+        task.getActions().get(2).getPins().get(2).setOwnerId("other");
+        assertRejectedCopy(task);
+        task = frameProbe();
+        task.getActions().get(1).getPins().get(2).setOut(true);
+        assertRejectedCopy(task);
+        task = frameProbe();
+        task.getActions().get(0).getPins().get(4).getLinks().put("dangling", "other");
+        assertRejectedCopy(task);
+        task = frameProbe();
+        Pin duration = ((DelayAction) task.getActions().get(2)).getDelay();
+        for (var range : new PinValueArea[]{new PinValueArea(1, 2), new PinValueArea(8, 1),
+                new PinValueArea(-1, -1), new PinValueArea(Integer.MIN_VALUE, Integer.MAX_VALUE)}) {
+            duration.setValue(range);
+            long unchanged = range.packedEndpoints();
+            assertRejectedCopy(task);
+            assertEquals(unchanged, range.packedEndpoints());
+        }
+        duration.setValue(new PinValueArea(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        Task copy = FrameCopy.fixed(task);
+        assertNotNull(copy);
+        assertTrue(TaskSnapshot.capture(TaskFrames.copyTask(task)).sameProgram(TaskSnapshot.capture(copy)));
+    }
+
+    // 持有旧实例进入随机范围的一次性帧，再回到定值图并触发预检拒绝，确保没有跨路径复用租约。
+    @Test public void frameLayoutFallbackRetiresOldLease() {
+        EngineOptions.configureFrameLayout(EnumSet.allOf(EngineOptions.Feature.class));
+        Task root = frameProbe();
+        ManualStartAction start = (ManualStartAction) root.getActions().get(0);
+        Pin duration = ((DelayAction) root.getActions().get(2)).getDelay();
+        long hits = EngineOptions.layoutHits();
+        Observed old = new Observed(root, start);
+        try (EngineSession session = EngineSession.open(root, old, start)) {
+            assertEquals("RUST_FRAMES", old.getExecutionPath());
+            long weight = EngineDiagnostics.snapshot().cachedBytes();
+            assertTrue(weight > 0);
+            duration.setValue(new PinValueArea(1, 2));
+            checkWaits(root, start, 1);
+            checkWaits(root, start, 1);
+            assertEquals(0, EngineDiagnostics.snapshot().cachedBytes());
+            assertEquals(weight, EngineOptions.leasedBytes());
+            assertEquals(hits, EngineOptions.layoutHits());
+            duration.setValue(new PinValueArea(6, 6));
+            checkWaits(root, start, 6);
+            checkWaits(root, start, 6);
+            assertEquals(hits + 1, EngineOptions.layoutHits());
+            start.getExecutePin().getLinks().put("dangling", "other");
+            Observed rejected = new Observed(root, start);
+            try (EngineSession ignored = EngineSession.open(root, rejected, start)) {
+                assertEquals("JAVA_FALLBACK", rejected.getExecutionPath());
+                assertEquals(0, EngineDiagnostics.snapshot().cachedBytes());
+                assertEquals(weight, EngineOptions.leasedBytes());
+            }
+            assertTrue(session.execute(ok -> assertTrue(ok)));
+            assertEquals(Collections.singletonList(0L), old.waits);
+        }
+        assertEquals(0, EngineOptions.leasedBytes());
+        assertEquals(handles, RustCore.activeHandles());
+    }
+
+    // 先比对常规副本，再测试热命中、参数变化、换线、槽位改变、退租和旧图隔离。
+    @Test public void frameLayoutContract() {
+        Task root = frameProbe();
+        ManualStartAction start = (ManualStartAction) root.getActions().get(0);
+        IfConditionAction condition = (IfConditionAction) root.getActions().get(1);
+        DelayAction tail = (DelayAction) root.getActions().get(2);
+        condition.setTitle("存档原名");
+        condition.setDescription("旧备注");
+        condition.setLocked(true);
+        condition.getOutPin().setTitle("真出口");
+        condition.getOutPin().setHide(true);
+        Task normal = TaskFrames.copyTask(root);
+        Task fixed = FrameCopy.fixed(root);
+        assertNotNull(fixed);
+        assertEquals(GsonUtil.gson.toJsonTree(normal.getActions()), GsonUtil.gson.toJsonTree(fixed.getActions()));
+        assertTrue(TaskSnapshot.capture(normal).sameProgram(TaskSnapshot.capture(fixed)));
+        var fixedCondition = (IfConditionAction) fixed.getActions().get(1);
+        assertNotSame(condition.getOutPin().getLinks(), fixedCondition.getOutPin().getLinks());
+        fixedCondition.getOutPin().clearLinks(fixed);
+        fixedCondition.getPins().get(2).getValue(PinBoolean.class).setValue(false);
+        assertTrue(condition.getOutPin().isLinked());
+        assertTrue(condition.getPins().get(2).getValue(PinBoolean.class).getValue());
+        tail.getDelay().setDynamic(true);
+        assertNull(FrameCopy.fixed(root));
+        tail.getDelay().setDynamic(false);
+
+        EngineOptions.configureFrameLayout(EnumSet.allOf(EngineOptions.Feature.class));
+        long hits = EngineOptions.layoutHits();
+        long compiles = EngineDiagnostics.snapshot().compiles();
+        Observed old = new Observed(root, start);
+        try (EngineSession session = EngineSession.open(root, old, start)) {
+            assertEquals(old.getExecutionFallback(), "RUST_FRAMES", old.getExecutionPath());
+            long weight = EngineDiagnostics.snapshot().cachedBytes();
+            assertTrue(weight > TaskSnapshot.capture(normal).size());
+            condition.setDescription("新备注");
+            condition.setPos(30, -5);
+            checkWaits(root, start, 0);
+            assertEquals(1, EngineOptions.layoutHits() - hits);
+            condition.getPins().get(2).getValue(PinBoolean.class).setValue(false);
+            checkWaits(root, start);
+            assertEquals(weight, EngineOptions.leasedBytes());
+            tail.getDelay().setValue(new PinValueArea(4, 4));
+            condition.getOutPin().clearLinks(root);
+            Pin alternate = condition.getPins().get(3);
+            alternate.mutualAddLink(root, tail.getInPin());
+            checkWaits(root, start, 4);
+            alternate.setUid("new-output-uid");
+            checkWaits(root, start, 4);
+            assertEquals(4, EngineDiagnostics.snapshot().compiles() - compiles);
+            assertEquals(1, EngineOptions.layoutHits() - hits);
+            EngineOptions.trim();
+            assertEquals(0, EngineDiagnostics.snapshot().cachedBytes());
+            assertEquals(weight, EngineOptions.leasedBytes());
+            assertTrue(session.execute(ok -> assertTrue(ok)));
+            assertEquals(Collections.singletonList(0L), old.waits);
+        }
+        assertEquals(0, EngineOptions.leasedBytes());
+        assertEquals(handles, RustCore.activeHandles());
     }
 
     // 子任务常量变化、动态重排和连线变化都须重编。已打开的实例在清缓存和禁用后仍执行旧版本。

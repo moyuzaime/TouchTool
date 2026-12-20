@@ -58,6 +58,21 @@ public class EngineOptionsTest {
         }
     }
 
+    // 只读槽位试验依赖帧缓存，并与原始逐卡树复制试验独立。
+    @Test public void layoutRequiresDedicatedSwitch() {
+        var all = EnumSet.allOf(Feature.class);
+        EngineOptions.configureFrameLayout(all);
+        assertTrue(EngineOptions.mode().fixedLayout());
+        assertFalse(EngineOptions.mode().fixedFrameCopy());
+        EngineOptions.configure(all, true);
+        assertFalse(EngineOptions.mode().fixedLayout());
+        EngineOptions.configure(all);
+        assertFalse(EngineOptions.mode().fixedLayout());
+        all.remove(Feature.RUST_FRAME_PLAN_CACHE);
+        EngineOptions.configureFrameLayout(all);
+        assertFalse(EngineOptions.mode().fixedLayout());
+    }
+
     // 参数变动和后一次配置都不应覆盖已选定的能力。
     @Test public void independentAndFrozenModes() {
         EnumSet<Feature> enabled = EnumSet.allOf(Feature.class);

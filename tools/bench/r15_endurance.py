@@ -42,7 +42,8 @@ def canvas(rows):
     return dict(cycles=previous, durationMs=rows[-1]["elapsedMs"], peakLive=max(x["live"] for x in rows))
 
 
-def verify(root, name, manifest):
+def verify(root, name, manifest, *, publish=True):
+    """离线复核可禁止改写既有报告。"""
     if name in engine_soak.DURATION:
         folder = root / "engine"
         meta = json.loads((folder / (name + "-env.json")).read_text("utf8"))
@@ -70,7 +71,8 @@ def verify(root, name, manifest):
         result = r0.analyze(folder)["groups"]["T12/28800"]
     else:
         raise ValueError("无效长测阶段")
-    r0.write_json(folder / "summary.json", result)
+    if publish:
+        r0.write_json(folder / "summary.json", result)
 
 
 def run(args):

@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.concurrent.atomic.AtomicLong;
 
+import top.bogey.touch_tool.runtime.adapter.FixedLayout;
 import top.bogey.touch_tool.runtime.engine.TaskSnapshot.Program;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCompiler;
@@ -16,21 +17,34 @@ public final class EngineOptions {
     private static final long CACHE_BYTES = 16L * 1024 * 1024;
 
     private static final AtomicLong LEASED_BYTES = new AtomicLong();
+    static final AtomicLong LAYOUT_HITS = new AtomicLong();
+
+    // 仅在只读槽位、完整载荷以及原生计划共同复用时计数。
+    public static long layoutHits() { return LAYOUT_HITS.get(); }
 
     private EngineOptions() { }
 
     // 每套开关独占一个缓存。TTD1 中 Java 引用只记槽号，故还需比较实际解析出的跨任务出口表。
     record Version(Program payload, String entry, long[] frames, int first, int semantics,
-                   RustCapabilities capabilities) {
+                   RustCapabilities capabilities, FixedLayout layout) {
         // 协议与能力按本次原生库实际公布的集合绑定，Java 编码和适配行为变更时更新语义号。
         private static final int SEMANTICS = 1;
 
         Version(Program payload, String entry, long[] frames, int first) {
-            this(payload, entry, frames, first, SEMANTICS, RustCore.capabilities());
+            this(payload, entry, frames, first, SEMANTICS, RustCore.capabilities(), null);
+        }
+
+        Version(Program payload, String entry, long[] frames, int first, int semantics, RustCapabilities capabilities) {
+            this(payload, entry, frames, first, semantics, capabilities, null);
+        }
+
+        Version(Program payload, String entry, long[] frames, int first, FixedLayout layout) {
+            this(payload, entry, frames, first, SEMANTICS, RustCore.capabilities(), layout);
         }
 
         boolean same(Version other) {
             return semantics == other.semantics && capabilities.equals(other.capabilities)
+                    && (layout == null) == (other.layout == null)
                     && first == other.first && entry.equals(other.entry)
                     && Arrays.equals(frames, other.frames) && payload.same(other.payload);
         }
@@ -76,7 +90,8 @@ public final class EngineOptions {
         }
         @Override public long retainedBytes(Version version) {
             return version.payload.size() + 256L + 2L * version.entry.length()
-                    + (version.frames == null ? 0 : Long.BYTES * (long) version.frames.length);
+                    + (version.frames == null ? 0 : Long.BYTES * (long) version.frames.length)
+                    + (version.layout == null ? 0 : version.layout.retainedBytes());
         }
     };
 
@@ -86,7 +101,7 @@ public final class EngineOptions {
     }
 
     record Mode(boolean isolated, boolean compute, boolean complex, boolean fixedFrameCopy,
-                TaskSnapshot.FrameEncoder frameEncoder,
+                boolean fixedLayout, TaskSnapshot.FrameEncoder frameEncoder,
                 PlanCache<Version, Plan> plans) { }
     private static volatile Mode current;
 
@@ -112,6 +127,15 @@ public final class EngineOptions {
 
     // 固定小图副本只供隔离压测，显式要求帧计划缓存。启用全部 Feature 仍保留常规副本。
     public static void configure(EnumSet<Feature> requested, boolean fixedFrameCopy) {
+        configure(requested, fixedFrameCopy, false);
+    }
+
+    // 仅在专用试验中使用只读槽位。与树副本试验互斥，常规开发配置始终关闭。
+    public static void configureFrameLayout(EnumSet<Feature> requested) {
+        configure(requested, false, true);
+    }
+
+    private static void configure(EnumSet<Feature> requested, boolean fixedFrameCopy, boolean fixedLayout) {
         EnumSet<Feature> features = requested.clone();
         boolean enabled = features.contains(Feature.RUST_DATA) && features.contains(Feature.RUST_COMPILER)
                 && features.contains(Feature.RUST_VM);
@@ -124,7 +148,7 @@ public final class EngineOptions {
         synchronized (EngineOptions.class) {
             old = current;
             current = enabled ? new Mode(isolated, compute, complex, frames && fixedFrameCopy,
-                    frames ? new TaskSnapshot.FrameEncoder() : null,
+                    frames && fixedLayout, frames ? new TaskSnapshot.FrameEncoder() : null,
                     new PlanCache<>(capacity, VERSIONS, LEASED_BYTES)) : null;
         }
         if (old != null) {

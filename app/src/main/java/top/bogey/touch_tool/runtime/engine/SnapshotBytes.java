@@ -87,11 +87,25 @@ final class SnapshotBytes {
 
     // 只在结构和参数都确定后合成一份连续快照。
     static byte[] join(SnapshotBytes... sections) {
+        return joinOrReuse(null, sections);
+    }
+
+    // 仅复用已完全相同的不可变载荷。逐段按写入长度比较，空段、末段和字段边界均不省略。
+    static byte[] joinOrReuse(byte[] previous, SnapshotBytes... sections) {
         long total = 0;
         for (SnapshotBytes section : sections) total += section.size;
         if (total > MAX) throw new IllegalArgumentException("任务快照含协议头超过 64 MiB");
+        if (previous != null && previous.length == total && matches(previous, sections)) return previous;
         SnapshotBytes result = new SnapshotBytes((int) total);
         for (SnapshotBytes section : sections) result.append(section.buffer, section.size);
         return result.buffer;
+    }
+
+    private static boolean matches(byte[] previous, SnapshotBytes[] sections) {
+        int offset = 0;
+        for (SnapshotBytes section : sections)
+            for (int i = 0; i < section.size; i++)
+                if (section.buffer[i] != previous[offset++]) return false;
+        return true;
     }
 }

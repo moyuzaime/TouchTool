@@ -13,12 +13,13 @@ from r0 import quantiles
 ORDERS = ("off-on", "on-off")
 SWITCHES = (False, True, True, False)
 CASES = {"framePlan": "cache", "frameSnapshot": "reuse"}
+TRIALS = {"frameCopy": "compact", "frameLayout": "layout"}
 COPY_COUNTERS = ("javaBytes", "nativeBytes", "pssKiB", "gc", "gcMs", "blockingGcMs")
 
 
 def summarize(rows, kind):
     """两种顺序单列，保留各段资源、编译与 JNI 计数。"""
-    flag = "compact" if kind == "frameCopy" else CASES[kind]
+    flag = TRIALS[kind] if kind in TRIALS else CASES[kind]
     require([row.get("block") for row in rows] == list(range(4)), kind + " 区段缺失、重复或错序")
     blocks = []
     for i, row in enumerate(rows):
@@ -47,6 +48,12 @@ def summarize(rows, kind):
             require(row.get("copies") == (100 if enabled else 0)
                     and all(row[key] == rows[0][key] for key in ("cachedBytes", "jniCalls", "bytes")),
                     "固定图副本计数、版本大小或 JNI 工作量不同")
+        if kind == "frameLayout":
+            require(row.get("layoutHits") == row["hits"] and row.get("copies") == 0
+                    and row.get("compact") is False and row["jniCalls"] == rows[0]["jniCalls"]
+                    and all(row[k] == rows[1 if enabled else 0][k] for k in ("cachedBytes", "bytes")),
+                    "只读槽位命中、缓存大小、探针开关或 JNI 工作量不符")
+        if kind in TRIALS:
             before, after = row["before"], row["after"]
             require(all(before.get(k, -1) > 0 and after.get(k, -1) > 0 for k in COPY_COUNTERS[:3])
                     and 0 <= before.get("blockingGcMs", -1) <= after.get("blockingGcMs", -1),
@@ -58,7 +65,7 @@ def summarize(rows, kind):
         delta = {k + "Ns": on["runNs"][k] - off["runNs"][k] for k in ("p50", "p95", "p99", "max")}
         fields = ("alloc", "prepareNs", "compileNs", "jniCalls", "jniNs", "bytes") if kind != "frameSnapshot" else ("alloc",)
         delta.update({k: on[k] - off[k] for k in fields})
-        if kind == "frameCopy":
+        if kind in TRIALS:
             delta.update({k: on["resourceDelta"][k] - off["resourceDelta"][k] for k in COPY_COUNTERS})
         deltas[order] = delta
     return dict(blocks=blocks, onMinusOff=deltas)
@@ -81,14 +88,16 @@ def read_run(path):
     return tests[0], rows
 
 
-def analyze(path, copy_only=False):
+def analyze(path, copy_only=False, layout_only=False):
     tests, rows = read_run(path)
     counts = Counter(r["kind"] for r in rows)
     # 保留原帧计划和快照联合验收，也允许显式复核只跑完整控制帧测试类的采集。
-    kinds = ["frameCopy"] if copy_only else list(CASES)
-    if not copy_only and counts["frameCopy"]:
-        kinds.append("frameCopy")
-    if copy_only and counts["framePlan"]:
+    require(not (copy_only and layout_only), "副本试验和只读槽位试验只能指定一个必需项目")
+    kinds = ["frameLayout"] if layout_only else ["frameCopy"] if copy_only else list(CASES)
+    for trial in TRIALS:
+        if trial not in kinds and counts[trial]:
+            kinds.append(trial)
+    if (copy_only or layout_only) and counts["framePlan"]:
         kinds.append("framePlan")
     return dict(tests=tests, counts=counts,
                 **{kind: summarize([r for r in rows if r["kind"] == kind], kind) for kind in kinds})
@@ -98,5 +107,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
     parser.add_argument("--copy-only", action="store_true", help="只要求固定图副本试验，允许没有快照分项")
+    parser.add_argument("--layout-only", action="store_true", help="要求只读槽位与常规路径直接对照，允许没有快照分项")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.log, args.copy_only), indent=2))
+    print(json.dumps(analyze(args.log, args.copy_only, args.layout_only), indent=2))

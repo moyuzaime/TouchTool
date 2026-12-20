@@ -4,11 +4,16 @@ import static org.junit.Assert.*;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Point;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -26,6 +31,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -44,6 +50,8 @@ public class BlueprintBenchTest {
     private final int rounds = Integer.parseInt(Bench.args.getString("rounds", "10"));
     private final String only = Bench.args.getString("only", "");
     private final String coverage = Bench.args.getString("panCoverage", "");
+    private final String linkBatch = Bench.args.getString("linkBatch", "");
+    private LinkBatchProbe probe;
     private Activity activity;
     private Probe layout;
     private BlueprintPhases diagnostics;
@@ -56,10 +64,15 @@ public class BlueprintBenchTest {
     }
 
     @Test public void blueprint() throws Exception {
+        if ("linkPixels".equals(Bench.args.getString("suite"))) {
+            linkPixels();
+            return;
+        }
         if ("blueprintPhases".equals(Bench.args.getString("suite"))) {
             phases();
             return;
         }
+        assertTrue("正式矩阵不得带诊断参数", linkBatch.isEmpty());
         Bench.require("blueprint");
         activity = Bench.foreground(false);
         Bench.environment();
@@ -80,6 +93,10 @@ public class BlueprintBenchTest {
         Bench.require("blueprintPhases");
         String group = Bench.args.getString("group", "");
         boolean dense = only.equals("T10");
+        if (!linkBatch.isEmpty()) {
+            assertTrue(dense && group.equals("C") && coverage.equals("R7j"));
+            assertTrue(linkBatch.equals("0") || linkBatch.equals("8"));
+        }
         assertTrue(dense || only.equals("T09"));
         assertTrue(group.equals("C") || group.equals("E"));
         assertTrue(coverage.isEmpty() || dense && (coverage.equals("R7i") || coverage.equals("R7j")));
@@ -266,14 +283,141 @@ public class BlueprintBenchTest {
         row.put("ns", System.nanoTime() - start);
         SystemClock.sleep(450);
         assertTrue("重定位", ui(() -> layout.visible(layout.getActionCard(search))));
+        if ("linkPixels".equals(Bench.args.getString("suite"))) return;
         if (!swap) {
             if (diagnostics != null && dense) {
+                if (!linkBatch.isEmpty()) probe = new LinkBatchProbe(Integer.parseInt(linkBatch));
                 try (var trace = diagnostics.observe(activity.getWindow())) {
                     frames("pan", target, row);
                     trace.awaitLastFrame();
+                } finally {
+                    if (probe != null) {
+                        ui(() -> { layout.linkProbe = null; return null; });
+                        probe.save(row);
+                        probe = null;
+                    }
                 }
             } else frames("pan", target, row);
             frames("zoom", target, row);
+        }
+    }
+
+    // 只在隔离包的真实窗口检测非整数偏移。测试结束销毁该窗口，不回写任务。
+    private void linkPixels() throws Exception {
+        Bench.require("linkPixels");
+        assertEquals("C", Bench.args.getString("group"));
+        assertEquals("R7j", coverage);
+        activity = Bench.foreground(false);
+        Bench.environment();
+        assertTrue(BlueprintRenderer.enabled() && BlueprintRenderer.CLIP_OVERLAP);
+        File file = fixture(1000, true);
+        JSONObject row = new JSONObject().put("kind", "linkPixels").put("n", 1000);
+        try {
+            mount();
+            sample(row, file, true, false);
+            // 先完成搜索高亮和相机动画，保留选中层。
+            SystemClock.sleep(1400);
+            JSONArray comparisons = new JSONArray();
+            row.put("comparisons", comparisons);
+            for (int i = 0; i < 2; i++) {
+                int step = i;
+                ui(() -> {
+                    if (step == 0) {
+                        var begin = CardLayoutView.class.getDeclaredMethod("beginCameraTransient");
+                        begin.setAccessible(true);
+                        begin.invoke(layout);
+                    }
+                    Field x = CardLayoutView.class.getDeclaredField("offsetX");
+                    Field y = CardLayoutView.class.getDeclaredField("offsetY");
+                    x.setAccessible(true);
+                    y.setAccessible(true);
+                    float dx = step == 0 ? 0 : -3 * layout.getScaleGridSize();
+                    x.setFloat(layout, (float) Math.floor(x.getFloat(layout) + dx) + (step == 0 ? .375f : .625f));
+                    y.setFloat(layout, (float) Math.floor(y.getFloat(layout)) + (step == 0 ? .25f : .875f));
+                    return null;
+                });
+                comparisons.put(compareLinks());
+            }
+            for (int i = 0; i < comparisons.length(); i++) {
+                JSONObject result = comparisons.getJSONObject(i);
+                assertEquals("原路径帧不稳定", 0, result.getInt("repeatOriginal"));
+                assertEquals("分批帧不稳定", 0, result.getInt("repeatSplit"));
+                assertEquals("两组连线数不同", result.getInt("originalLines"), result.getInt("splitLines"));
+                assertTrue("未实际拆批", result.getInt("splitCalls") > result.getInt("originalCalls"));
+                assertEquals("改变合批后有像素差异", 0, result.getInt("changed"));
+            }
+        } finally {
+            detach();
+            Files.deleteIfExists(file.toPath());
+            Bench.emit(row);
+        }
+    }
+
+    // 等待当前画布提交后直接读取同位置的窗口，不导出用户图片。
+    private Bitmap copyLinks(LinkBatchProbe probe) throws Exception {
+        var committed = new CompletableFuture<Void>();
+        ui(() -> {
+            layout.linkProbe = probe;
+            layout.getViewTreeObserver().registerFrameCommitCallback(() -> committed.complete(null));
+            layout.invalidate();
+            return null;
+        });
+        committed.get(4, TimeUnit.SECONDS);
+        var done = new CompletableFuture<Integer>();
+        Bitmap bitmap = ui(() -> {
+            int[] xy = new int[2];
+            layout.getLocationInWindow(xy);
+            int w = layout.getWidth(), h = layout.getHeight();
+            Bitmap pixels = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(activity.getWindow(), new Rect(xy[0], xy[1], xy[0] + w, xy[1] + h),
+                    pixels, done::complete, new Handler(Looper.getMainLooper()));
+            return pixels;
+        });
+        int status = done.get(4, TimeUnit.SECONDS);
+        if (status != PixelCopy.SUCCESS) bitmap.recycle();
+        assertEquals(PixelCopy.SUCCESS, status);
+        return bitmap;
+    }
+
+    // 逐行比较所有像素，单通道差 1 也记录。逐次释放中间帧。
+    private static int changed(Bitmap first, Bitmap second) {
+        int w = first.getWidth(), h = first.getHeight(), count = 0;
+        assertEquals(w, second.getWidth());
+        assertEquals(h, second.getHeight());
+        int[] a = new int[w], b = new int[w];
+        for (int y = 0; y < h; y++) {
+            first.getPixels(a, 0, w, 0, y, w, 1);
+            second.getPixels(b, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) if (a[x] != b[x]) count++;
+        }
+        return count;
+    }
+
+    // 对每组取两次相同偏移的像素，差异和实际合批数一起报告。
+    private JSONObject compareLinks() throws Exception {
+        LinkBatchProbe normal = new LinkBatchProbe(0), split = new LinkBatchProbe(8);
+        Bitmap original = null, candidate = null, repeat = null;
+        try {
+            original = copyLinks(normal);
+            repeat = copyLinks(normal);
+            int a = changed(original, repeat);
+            repeat.recycle();
+            repeat = null;
+            candidate = copyLinks(split);
+            int difference = changed(original, candidate);
+            original.recycle();
+            original = null;
+            repeat = copyLinks(split);
+            return new JSONObject().put("width", candidate.getWidth()).put("height", candidate.getHeight())
+                    .put("repeatOriginal", a).put("repeatSplit", changed(candidate, repeat))
+                    .put("originalLines", normal.peakSolids()).put("splitLines", split.peakSolids())
+                    .put("originalCalls", normal.peakCalls()).put("splitCalls", split.peakCalls())
+                    .put("changed", difference);
+        } finally {
+            if (original != null) original.recycle();
+            if (candidate != null) candidate.recycle();
+            if (repeat != null) repeat.recycle();
+            ui(() -> { layout.linkProbe = null; return null; });
         }
     }
 
@@ -312,7 +456,14 @@ public class BlueprintBenchTest {
                         if (now < previous) throw new AssertionError("帧时间戳倒退");
                         if (previous > 0) samples.put(now - previous);
                         previous = now;
-                        if (diagnostics != null && mode.equals("pan")) diagnostics.vsync(step, now);
+                        if (diagnostics != null && mode.equals("pan")) {
+                            diagnostics.vsync(step, now);
+                            if (probe != null) {
+                                if (step == 0) layout.linkProbe = probe;
+                                probe.interval(step, now);
+                                if (step == 12) layout.linkProbe = null;
+                            }
+                        }
                         switch (mode) {
                             case "drag" -> layout.drag(action, step);
                             case "zoom" -> layout.setScaleValue(0.75f + Math.min(step, 12 - step) * 0.015f);

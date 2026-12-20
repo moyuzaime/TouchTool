@@ -1,0 +1,1849 @@
+{
+  "schema": 1,
+  "revision": "bb97df4aab2705f3c13039dc7948c1e525ee24ad",
+  "comparison": {
+    "candidateFrozen": false,
+    "formalRuns": 0,
+    "sources": {
+      "docs/核心性能架构升级开发方案.md": "b86a26bf64df4d31c2044666bcf4f7f93132811b689a8bf47736bbd3e59b0f63",
+      "tools/bench/R0.md": "d744cfd595e26a44a14987ffc40271549645040a8354a0a267854c8b97f555e0",
+      "tools/bench/R15.md": "76f9aaf48d31c661dc4026ac3e4b28e3df0482147c9b1f6fd47b3e9be8e5d795",
+      "tools/bench/r15_matrix.py": "0f19a241e9b66e056444d56cfe9bf9aa4ea33d7637e4108ab23b5b33c9fc4100"
+    },
+    "order": [
+      "ABCDE",
+      "EDCBA"
+    ],
+    "sameApks": "CDE",
+    "warmups": 1,
+    "minRuns": 10,
+    "minChainSegmentDynamic": 30,
+    "startsAndSwitches": 100,
+    "detailProcesses": 2,
+    "detailPerMode": 30,
+    "maxTempDeltaC": 3,
+    "p": [
+      50,
+      95,
+      99
+    ],
+    "detailVisibleP95ms": 100,
+    "detailLost": 0,
+    "investigateRepeatRegressionPct": 5,
+    "basicGoals": [
+      [
+        "100 张首次可交互",
+        "≤ 300 ms"
+      ],
+      [
+        "1000 张首次可交互",
+        "≤ 800 ms"
+      ],
+      [
+        "3000 张首次可交互",
+        "≤ 1500 ms"
+      ],
+      [
+        "10000 张首次可交互",
+        "≤ 3000 ms"
+      ],
+      [
+        "千卡视口补齐耗时降幅",
+        "≥ 40%"
+      ],
+      [
+        "万卡空间查询耗时降幅",
+        "≥ 70%"
+      ],
+      [
+        "千卡增量内存降幅",
+        "≥ 30%"
+      ],
+      [
+        "普通卡片 View 数降幅",
+        "≥ 80%"
+      ],
+      [
+        "60 Hz 平移帧耗时 P95",
+        "≤ 16.7 ms"
+      ],
+      [
+        "120 Hz 平移帧耗时 P95",
+        "≤ 12 ms"
+      ],
+      [
+        "连续切换任务",
+        "100 次"
+      ],
+      [
+        "零延迟链耗时降幅",
+        "≥ 40%"
+      ],
+      [
+        "数值运算、变量读写吞吐",
+        "≥ 2 倍"
+      ],
+      [
+        "基础复制耗时降幅",
+        "≥ 60%"
+      ],
+      [
+        "针脚查询耗时降幅",
+        "≥ 50%"
+      ],
+      [
+        "连线解析耗时降幅",
+        "≥ 70%"
+      ],
+      [
+        "大型任务重复启动耗时降幅",
+        "≥ 50%"
+      ],
+      [
+        "高频任务临时分配降幅",
+        "≥ 50%"
+      ],
+      [
+        "GC 累计停顿降幅",
+        "≥ 30%"
+      ],
+      [
+        "T11 详细日志附加耗时降幅（P50、P95，含排空）",
+        "≥ 30%"
+      ],
+      [
+        "T11 详细日志附加分配降幅（P50，含后台写入）",
+        "≥ 30%"
+      ],
+      [
+        "顺序长链",
+        "50000 步"
+      ]
+    ],
+    "budgets": [
+      [
+        "首屏",
+        "T09 千卡补齐 P95 ≤ R0 的 60%，其它规模不超过 R0 的 105%。首次交互按方案 100/1000/3000/10000 张依次 ≤ 300/800/1500/3000 ms。"
+      ],
+      [
+        "编译与启动",
+        "首次编译 P95 千卡 ≤ 100 ms、万卡 ≤ 800 ms。T13 热启动含复制到首动作 P95 ≤ R0 的 50%，进程冷启动另测，P95 增幅 ≤ 5%。"
+      ],
+      [
+        "缓存",
+        "总览位图 ≤ 32 MiB，空间索引 ≤ 8 MiB，计划缓存 ≤ 16 MiB，三项合计 ≤ 56 MiB。内存回收后释放所有可丢弃缓存。"
+      ],
+      [
+        "总内存",
+        "同规模采样 PSS 峰值 ≤ R0 的 105%，Java 已用堆 ≤ 设备堆上限的 85%。连续切换后较起点保留 PSS 增量 ≤ 32 MiB。T12 末 30 分钟 PSS 中位数较第 2 小时末 30 分钟增加 ≤ 16 MiB。"
+      ],
+      [
+        "温度与功耗",
+        "T12 同负载、同亮度、同供电，整机每千次有效循环能量增幅 ≤ 5%，温升增加 ≤ 3 ℃。用外部功率计或稳定离电放电数据复测，接电净电流不能判定通过。"
+      ],
+      [
+        "包体与原生",
+        "同 ABI、签名和构建类型 APK 增量 ≤ 4 MiB。预留 `jniCalls/jniNs/nativeHandles/nativeAllocBytes/nativeRetainedBytes`，JNI 时间 ≤ 执行时间 10%，退出后未归还句柄为 0，原生保留增量 ≤ 8 MiB。未接入的指标留空。"
+      ]
+    ],
+    "formalLoads": [
+      [
+        "L1",
+        "画布",
+        "30 分钟",
+        "千卡、三千卡切换、释放、平移缩放"
+      ],
+      [
+        "L2",
+        "详细日志",
+        "30 分钟",
+        "顺序、父子关系、延迟、排空及丢失"
+      ],
+      [
+        "L3",
+        "数学",
+        "30 分钟",
+        "有效步数、结果、资源趋势"
+      ],
+      [
+        "L4",
+        "变量",
+        "30 分钟",
+        "读写、通知、隔离和释放"
+      ],
+      [
+        "L5",
+        "识图联合",
+        "2 小时",
+        "持续计算与 C++ 模板匹配并行，核对命中和工作量"
+      ],
+      [
+        "L6",
+        "并行任务",
+        "2 小时",
+        "2/4/8 分支、停止、超时与回收"
+      ],
+      [
+        "L7",
+        "虚拟屏",
+        "2 小时",
+        "私有屏交替色帧与 Rust 千步链，逐分钟核对"
+      ],
+      [
+        "L8",
+        "T12 基准挂机",
+        "8 小时",
+        "每秒复制任务并累加 100 次，保持原口径"
+      ],
+      [
+        "L9",
+        "真实业务综合挂机",
+        "8 小时",
+        "真实截图、找图找色、OCR、点击滑动、集合、子任务和日志。480 个有效分钟，48 次停止重启，核对操作与页面变化"
+      ]
+    ]
+  },
+  "fixtures": {
+    "docs/examples/virtual-screen-examples.tt": "8cbabafccc4d5af837e8f4e88d9a3489e44626ccbf2b1dacae57f0950e9d7133",
+    "app/src/androidTest/assets/r16/legacy-open.tt": "af6afdb8590e87dffd1c496bb91349dc519c2b7ca753383b443deff17e8df1c8",
+    "app/src/androidTest/assets/r16/ttcr-ttd1-v1.bin": "823fb6c963e6d59dc2e47bcc656ed93ee42da8f01d996d3ca78fea79398095a1"
+  },
+  "sources": {
+    "top.bogey.touch_tool.bean.action.ActionContractsDeviceTest": "28b0460a72240b41c5548842542fec3b69a6807844d63adaad73226574cb2047",
+    "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest": "935ec1cb31425c14731588f140181004555cd800ab00d6d434d4941aa6697c4a",
+    "top.bogey.touch_tool.runtime.engine.LegacyReplayDeviceTest": "4189719252508dd161ffbd7e91b2a60b14b3f2226df6b440349714b20fb9205b",
+    "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest": "3398236ea9fad2a66e0cdff97ae2d1cf6f8caf157fd046c6c920678eae0628b1",
+    "top.bogey.touch_tool.runtime.engine.PilotDeviceTest": "dadb9b0c503b79d7f5631e0e328787ffc5128bdba0df550a8bc57401024fb7c9",
+    "top.bogey.touch_tool.runtime.nativecore.RustWireDeviceTest": "2b531ea67198edfcbddf9cd896eb08627be86048dd88f0741283e529f7f832a2",
+    "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest": "84fc1e93607f9a79f04ebbd8c6f9f712144852c5f00fef17bfcbe1450d3c80a0",
+    "top.bogey.touch_tool.runtime.engine.MixedFrameDeviceTest": "5bbb8b7f0be4169f17d82394d413ea8152532df94aed618e5b87cf45b09d549e",
+    "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest": "36dc1e0605ddddcc02f9e5f4a56d050c6eab12c18d024a670eaad4d823e86f25",
+    "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest": "c1302b6187d478cba494142ac806f10593c104d8cc74bf4f0bcd9b0c224eca42",
+    "top.bogey.touch_tool.runtime.engine.EngineAdapterDeviceTest": "96120ffb1d731d59dd9a457c820828c2dfe042cd844a0a5a7ff41d79469a6592",
+    "top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest": "75d80e99de9838ead9cdf15394514dd90287f6f076c75721435b94adcc7c50f5",
+    "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest": "e250e114df229364ccd37d9ef68b4728c288e3fca21727934a6c647a4ef1110d",
+    "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest": "129b47f9d211ebc85c6aba3d18fd2b0861999c604fee56f1df88339c4c5e9c7d",
+    "top.bogey.touch_tool.runtime.engine.EngineFallbackDeviceTest": "9688e27ed9379a77820aae0b04784c2063158f1a32f1f333505ef3e575c5fc5b",
+    "top.bogey.touch_tool.runtime.engine.EngineScopeDeviceTest": "ec3a8201dd055bb47c4e8916627940ef28e9b4a2e0e435a83989e9e365e5819d",
+    "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest": "3e7ea66bdbed94381ccf443654316e02c6e94194a63952eefb9590b489b5e6ed",
+    "top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest": "ea3fff8a7b6f1963fc63e95d947a5bb2693790b486112f8c6680495e91aa2a6c",
+    "top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest": "6dc0b13c7a7488d8ed9acff4665681e1f1f3c77f5d968780bb801d8e7ef06ce4",
+    "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest": "9220db9e9c82e211ee5276a5a9dffdce96d0fd4c2da4515c2a6f45a83173cca2",
+    "top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest": "2b6c1d8ff737ffbb5f689a6ed949d972e4c9b9a1f936edcdb1810f390cec571f",
+    "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest": "4818bb6db0c557a351d439fbe83fb5bb0719ee7d62f5d12c1e1814f997288106",
+    "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest": "b7f244310a08ba62bdd8de0a0544d1ab8f883fb6ef81c4c45f11814c1a66c131",
+    "top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest": "5ab521c7c4269a60b36f03f06e46d09a411f1e1c42c24ccfe8384cab59bb24e0",
+    "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest": "e37c3a92669e884b523b46d540e63d42e28078b5d965c40121c945a87605c8f9",
+    "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest": "67c3954c61b18ac62d702fb2de82f918e63e2c9653bea5fa004c3d72d7eceaac",
+    "top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest": "d8a4ae014ed8efe19b479e0cc4f9a7efddfc444c675db05141a4d0e6abbb3a0a",
+    "top.bogey.touch_tool.runtime.nativecore.RustCoreDeviceTest": "61232f795150bf801f5bbcd832ec6ed8b94d3af99c4b9bfc6d032162b803b7b9",
+    "top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest": "1ede81d0d6de82fc5f15ad77d670efe117dbd5e9ccd61621381c88939d9c8528"
+  },
+  "builds": {
+    "settings1": {
+      "manifest": "settings1/manifest.json",
+      "manifestSha256": "de84ea167f12d050f992d2a04df918b5b544ee4f1f86a22927c4c5179ff6b8fb",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "cb49ee0c676d08c2ace873223c16d848e826f344b39b3f8dccdae8e70803b845",
+        "top.bogey.touch_tool.r0.test": "5e9b283179a620a2e365d7b118ae4c488518572fe8f4774af0c08f6e23bd987d"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:17:06.242531+08:00"
+    },
+    "baseline": {
+      "manifest": "baseline/manifest.json",
+      "manifestSha256": "9d2ebe6888445ff69818ccbe7b6b2f6d860c117100e469fc6dfef159606a5ce2",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "d6ac9b4ed3263f805229c7c6670c388903242a1fd5047a929d08a06517e4b208",
+        "top.bogey.touch_tool.r0.test": "7290f161cc0aa2b4d0edf10d323cefa587b809cfe5b3104d1b8a4318ec97cb40"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:03:14.570101+08:00"
+    },
+    "edits/before": {
+      "manifest": "edits/before/manifest.json",
+      "manifestSha256": "3e2d50a1b495a1cf0baec25e7327377e99658dc3490f14c02dce0cde05b0f5df",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "ffaae2b6bf7aae2dd6e682ceadd695dde32733d3181da524aec646ca63e6542b",
+        "top.bogey.touch_tool.r0.test": "77ea46cc3e427c522f6c3a0a520008592cc27af31ca4a800662fd93a4b8162d4"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:14:12.061722+08:00"
+    },
+    "causal": {
+      "manifest": "causal/manifest.json",
+      "manifestSha256": "56a4c6eb7d83c529c0e3969d75e3d7ebd4d2a6975533be58014a086c88968749",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "3d39111188e6497a157ab54b7daadba62aedc32e6b99aa30bf9438950202e904",
+        "top.bogey.touch_tool.r0.test": "059785884f2bef4d80521515cf425e4b0e276c53088f8792b66863a2444005b3"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:09:12.175816+08:00"
+    },
+    "detail1": {
+      "manifest": "detail1/manifest.json",
+      "manifestSha256": "bbb139fcf09d979de20eef6ccb885d1de83f14b05e9a5c5f951827707c8149e7",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "c10b95088a44f83db1ca29c78645a28646b75059dcad22503b675d9361d499fc",
+        "top.bogey.touch_tool.r0.test": "5b451f7a0fab535360759b325d0307b7695340a189d2f29e3f6d3fd6dd2603dc"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:00:28.511147+08:00"
+    },
+    "settings": {
+      "manifest": "settings/manifest.json",
+      "manifestSha256": "de84ea167f12d050f992d2a04df918b5b544ee4f1f86a22927c4c5179ff6b8fb",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "cb49ee0c676d08c2ace873223c16d848e826f344b39b3f8dccdae8e70803b845",
+        "top.bogey.touch_tool.r0.test": "5e9b283179a620a2e365d7b118ae4c488518572fe8f4774af0c08f6e23bd987d"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:17:06.242531+08:00"
+    },
+    "pilot1": {
+      "manifest": "pilot1/manifest.json",
+      "manifestSha256": "35e87e5c579bc3164bdcc85b047615c5721388aee03e96a39a710519db290e5d",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "53805d37fb9caf213fab0ca358fa934d3862d6b7059edf4648fe16f07c1ee066",
+        "top.bogey.touch_tool.r0.test": "a69b4ddd1762ad10ca634062f8307a023df5aee4877ae89e33e632d9f766bada"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:06:54.340766+08:00"
+    },
+    "epoch1": {
+      "manifest": "epoch1/manifest.json",
+      "manifestSha256": "a5512212f0efb06a4d676d560140456593c1acebcedb242a1c2ee33284f4bb5e",
+      "sha256": {
+        "top.bogey.touch_tool.r0": "6dbbea9971e4c8d8051c6a79049e1634039b99d8e28ee30da5353c18ccb109f9",
+        "top.bogey.touch_tool.r0.test": "3c075f9d2d2605210e054e7e8fd698fc4360f7b954198455d8dede0b57316b4d"
+      },
+      "model": "23113RKC6C",
+      "serial": "dae279cb",
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "time": "2026-12-20T19:13:23.455595+08:00"
+    }
+  },
+  "batches": {
+    "contracts": {
+      "build": "settings1",
+      "log": "contracts.log.gz",
+      "logSha256": "b5bdefef4bebd76ae6b5aaea081cc2408485313c80f2314749ee923ebee6613a",
+      "args": "-e suite contracts -e class top.bogey.touch_tool.bean.action.ActionContractsDeviceTest",
+      "count": 1,
+      "rows": 245,
+      "tests": {
+        "top.bogey.touch_tool.bean.action.ActionContractsDeviceTest#exportContracts": {
+          "rows": 245,
+          "semanticSha256": "acbea6f608a9035a96ff97c101ba8a132b3fa46347753176afb036d057b06290"
+        }
+      }
+    },
+    "baseline": {
+      "build": "baseline",
+      "log": "baseline/baseline.log.gz",
+      "logSha256": "b8b049b9f1074e58c403cf87f66f0049220254b277cebe19498e4148044be295",
+      "args": "-e suite baseline -e class top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest,top.bogey.touch_tool.runtime.engine.LegacyReplayDeviceTest",
+      "count": 4,
+      "rows": 17,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#overlappingRoots": {
+          "rows": 8,
+          "semanticSha256": "18100f8a1f24e2f273755c5928acf2e07ffefd7e2ff22ac3ea56868b999ce0d5"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#numericBatchAndMessages": {
+          "rows": 2,
+          "semanticSha256": "5de9b19e82e1da4b5cf3b64637dee1937255d780f2fab3bb5ad36d9ce18a5193"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#seededInputsAndShortCircuit": {
+          "rows": 4,
+          "semanticSha256": "6c083b7a4e2bad8dcd0ba80b1b4edbbc4db75ee8698a18d2940912631cacbe8c"
+        },
+        "top.bogey.touch_tool.runtime.engine.LegacyReplayDeviceTest#oldPackage": {
+          "rows": 3,
+          "semanticSha256": "a81b1a02b334594e5a2b1f765faba424f3082dace11ab0c2ad248151bbc5a647"
+        }
+      }
+    },
+    "replay": {
+      "build": "baseline",
+      "log": "baseline/replay.log.gz",
+      "logSha256": "ee393e7205834901357f62d289bf9ce6c3093f8a7c26d71e443ccb6bff18fcba",
+      "args": "-e suite replay -e class top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest",
+      "count": 7,
+      "rows": 21,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#emptyList": {
+          "rows": 3,
+          "semanticSha256": "2bced92e46b42d7f55e6a67e13ae67660f7ce6cb8a7b00bb7bacff280386c06c"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listWrite": {
+          "rows": 3,
+          "semanticSha256": "ad4bc553da6736cf31c293cddda343042dc565efad498e6caa4a9aa0139ddf64"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#textJson": {
+          "rows": 3,
+          "semanticSha256": "8f0c3e905bb2248627b3ad91f55a76caad727d481846cef17d36d64a338c725d"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listFilter": {
+          "rows": 3,
+          "semanticSha256": "cda5ebf267578fbcac03192626c8824b809ffb5608b4a858d604475cf92efc4e"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#mapWrite": {
+          "rows": 3,
+          "semanticSha256": "382973b97751e8bffaecf897f2bd8a23ea616b2e3b2abc14e45cef94499fdba1"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listReturn": {
+          "rows": 3,
+          "semanticSha256": "863e877440b247eae02870e7897b303f179c589cb497e0ca4c29ab7c76562de6"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#mapReturn": {
+          "rows": 3,
+          "semanticSha256": "4da237349cdeedf002a2e1f95b86de7d1e3b57a3ec7f24f50cd79e1a23a72f09"
+        }
+      }
+    },
+    "engine": {
+      "build": "settings1",
+      "log": "settings1/regression.log.gz",
+      "logSha256": "41e34a7c1a0bbd2c1691f556cb2542b209ce9702569354cb66962d0f8e1e2390",
+      "args": "-e suite engine -e class top.bogey.touch_tool.runtime.engine.PilotDeviceTest,top.bogey.touch_tool.runtime.nativecore.RustWireDeviceTest,top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest,top.bogey.touch_tool.runtime.engine.MixedFrameDeviceTest,top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest,top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest,top.bogey.touch_tool.runtime.engine.EngineAdapterDeviceTest,top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest,top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest,top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest,top.bogey.touch_tool.runtime.engine.EngineFallbackDeviceTest,top.bogey.touch_tool.runtime.engine.EngineScopeDeviceTest,top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest,top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest,top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest,top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest,top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest,top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest,top.bogey.touch_tool.bean.action.CardSmokeDeviceTest",
+      "count": 84,
+      "rows": 36,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.PilotDeviceTest#phases": {
+          "rows": 2,
+          "semanticSha256": "267ce7f3933346f38f6b08512e9393a6d749ebb82325a8e750c8a4982cbe252a"
+        },
+        "top.bogey.touch_tool.runtime.engine.PilotDeviceTest#file": {
+          "rows": 2,
+          "semanticSha256": "756a930df4b12997d377dbe4aee958c7f178a05b19b7b0aac6662d5ad94be396"
+        },
+        "top.bogey.touch_tool.runtime.engine.PilotDeviceTest#unary": {
+          "rows": 4,
+          "semanticSha256": "43f9d2ef036d909f3b5b632c87e838a1048cf31e5da6f0b66c73f2614c236dbd"
+        },
+        "top.bogey.touch_tool.runtime.nativecore.RustWireDeviceTest#sharedContract": {
+          "rows": 1,
+          "semanticSha256": "c25c427238427b899fac2dba6810dd668e11b732b8cfbf4da122572bc5ec510d"
+        },
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#editUndoWhileRunning": {
+          "rows": 1,
+          "semanticSha256": "e104197cf90146b43cd4f584fd0a70afd494c969c2c08abf3570a894aaf035e4"
+        },
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#rejectBeforeBusiness": {
+          "rows": 1,
+          "semanticSha256": "cc28e1d71202ff67a59dd612d2cd466dd0796157278b0bd02bdb3719de3cc51d"
+        },
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#exactVersionKey": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.MixedFrameDeviceTest#sameInstance": {
+          "rows": 2,
+          "semanticSha256": "4b1336461119c7890584490607eb972292a7c8f24a61f5beca49b6013797c529"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#nativeForkTimeoutIsNotSuccess": {
+          "rows": 2,
+          "semanticSha256": "3fc71dae3c4c8f0ef9fa74010ad3acfc9a65e0b23c9e2539e171e9a485493bfc"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#stopWhileWaitingOrPaused": {
+          "rows": 2,
+          "semanticSha256": "65b98341cb1a39bbda9dc28db4109b63cd191e0a11da1824c70dea3302c9e6f7"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#twoBranchesParentFinishesFirst": {
+          "rows": 2,
+          "semanticSha256": "040d9356297b311576864229c06168469e0e8b07ae50d9ae50ecf7a79448ade6"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#failuresCannotReplay": {
+          "rows": 5,
+          "semanticSha256": "31fb27f7ebbd87000dc299ad59334994d0dee45732a70d314f647b96687dd2bf"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#parentStopsPausedBranch": {
+          "rows": 1,
+          "semanticSha256": "9137fe690b6c98da04a832ac0b20fa2f40960a207988af49e8b50cc99f04188c"
+        },
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#pausedReplyAndDuplicate": {
+          "rows": 3,
+          "semanticSha256": "acd7b309c81670238200120c5bc8160e4f9e494e78a7bfadd300182c73e65b09"
+        },
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#vmBeforeSubmit": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#javaBeforeSubmit": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#framesBeforeSubmit": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineAdapterDeviceTest#staleWaitOnSameAction": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineAdapterDeviceTest#alternateAndNoReplay": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineAdapterDeviceTest#registeredRequests": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest#fileAndLogExactlyOnce": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest#touchRejectedBeforeInjection": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest#localCropAndOffset": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineBusinessDeviceTest#emptyServiceAndMissingTargets": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#arithmeticBoundaries": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#isolatedMidBatchPauseEditAndStop": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#mixedLoop": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#nonFiniteResults": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#interleavedNotifications": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#notificationText": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#dynamicInputOrder": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest#aliasAndFallback": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest#comparisonModes": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest#roundingAndNarrowing": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest#dynamicInputs": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineLeavesDeviceTest#dynamicClockAndRandom": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineFallbackDeviceTest#featureRollback": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineFallbackDeviceTest#unavailableAndDisabled": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineScopeDeviceTest#repeatedLocalAndGlobalReads": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineScopeDeviceTest#collectionAliases": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineScopeDeviceTest#globalWriteAndShadowing": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#detailedLog": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#childStructurePerInstance": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#taskCodeRestoresConstants": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#neverReplayAfterSideEffects": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#longChainAndLimit": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#versionsAndLeases": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#undoRedoChangesVersion": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#longLogAndDisabled": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#wholeTaskFallback": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineSequenceDeviceTest#pauseResumeAndStop": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest#isolatedAndCompatible": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest#stopDuringDelayWithoutFuture": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayContextDeviceTest#stopAtFirstAction": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest#fallbackBeforeExecution": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest#frozenProgram": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.DelayGraphDeviceTest#validTargetAndCycle": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#rawValues": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#imageAndNodeLifetime": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#primitiveDefaultsAndLimits": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#frameSnapshotCost": {
+          "rows": 4,
+          "semanticSha256": "68f7184c0cc227bd1a305e69a930c84ee86bb84ba372d331faf4b857dd560864"
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#frameSnapshotExactAndBounded": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#registeredPins": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#resourceOwner": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#largeTaskAndVersions": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#changesAndDanglingLinks": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotDeviceTest#frameSnapshotConcurrent": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest#dynamicPinOrder": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.engine.TaskSnapshotOrderDeviceTest#validMinimumTarget": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#orderedDynamicInputsAndShortCircuit": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#branchMatrix": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#framePlanReuse": {
+          "rows": 4,
+          "semanticSha256": "a6e0e6d730c1d19dd97e196da0ebb0a6e4209ce154e57d406c27cdd55c8c08c3"
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#rejectRecursionBeforeStart": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#staleCallbacks": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#frameEditsAndActiveLease": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#nestedReturn": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#sequenceLoopsAndBreak": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#frameHandleBoundaries": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#stringCards": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#executeCardsRun": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#linkedTaskComputesOnDemand": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#numberCards": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#ifCardRoutesBranches": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#boolJsonListMapCards": {
+          "rows": 0
+        }
+      }
+    },
+    "edits": {
+      "build": "edits/before",
+      "log": "edits/before/edits.log.gz",
+      "logSha256": "3e29e94c2e319dd0dfc221bbb587d34613a53c90a84b0e825313b9867f530572",
+      "args": "-e suite engineEdits -e class top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest",
+      "count": 2,
+      "rows": 2,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest#importAndDelete": {
+          "rows": 1,
+          "semanticSha256": "2558aa901e91c3529c19737c3fb0cdaedba57451a454474e42710947523d09fb"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest#variableEdits": {
+          "rows": 1,
+          "semanticSha256": "fcd4c041fc1ca44a736b55f096e533b11f7eb31e26fbdee5b3b2498f4558a751"
+        }
+      }
+    },
+    "causal": {
+      "build": "causal",
+      "log": "causal/causal.log.gz",
+      "logSha256": "e9f6b2bc2ac85bebc8fc87b414b6e8a79feeb0af48b0f64434111dd76d77164a",
+      "args": "-e suite causal -e class top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest",
+      "count": 3,
+      "rows": 12,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#oppositeSiblingCompletion": {
+          "rows": 6,
+          "semanticSha256": "1116eac2ba58510160dd58bef9bfc21913b0c0ebf5aade5928fd9ad3b13b9497"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#computeAndNotifications": {
+          "rows": 2,
+          "semanticSha256": "03710a0c90039e13149592b8f83e50d21ac76d837b9b283ca7b8a5709e3f432d"
+        },
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#debugAndObserverFailure": {
+          "rows": 4,
+          "semanticSha256": "fbddb2ddc985f56d6080ce6411ff88b9f6f09790ce35021a808af15aae3d7891"
+        }
+      }
+    },
+    "detail": {
+      "build": "detail1",
+      "log": "detail1/failures.log.gz",
+      "logSha256": "a63b5982384860f82c82373293facfe47c713cdaec91bed8d32d2210d5918fb3",
+      "args": "-e suite detailFailure -e class top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest",
+      "count": 7,
+      "rows": 0,
+      "tests": {
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#clearDuringFailedFinishKeepsReplacement": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#clearWhileWritingAndRejectLateFinish": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#recoverCountAndResetGeneration": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#recoverFailedRootWithoutOverwritingNext": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#pressureAndOversizeRoundTrip": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#unavailableStorageDoesNotBreakCleanup": {
+          "rows": 0
+        },
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#clearDuringFreezeSuppressesStaleNotification": {
+          "rows": 0
+        }
+      }
+    },
+    "settings": {
+      "build": "settings",
+      "log": "settings/settings.log.gz",
+      "logSha256": "acd6676bfd5b44e5b738bb80098d6b3cd1cdf29c178e3229d4a156a1290dbda6",
+      "args": "-e suite settings -e class top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest",
+      "count": 2,
+      "rows": 9,
+      "tests": {
+        "top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest#explicitChannels": {
+          "rows": 4,
+          "semanticSha256": "c48424524adf31228fd1bb44bbc20338a232531b13b88e479db94af9e065f017"
+        },
+        "top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest#automaticAndStopped": {
+          "rows": 5,
+          "semanticSha256": "3d5a4491e22a5b994143aa743aa67e43cae79de2f2c3a332728860927368d463"
+        }
+      }
+    },
+    "native": {
+      "build": "pilot1",
+      "log": "pilot1/contract.log.gz",
+      "logSha256": "6eeb0aadece79753bbbe40d7d0e3f84721a4f2825ce3651105e09cd241def7ed",
+      "args": "-e expectRust true -e class top.bogey.touch_tool.runtime.nativecore.RustCoreDeviceTest#contract",
+      "count": 1,
+      "rows": 1,
+      "tests": {
+        "top.bogey.touch_tool.runtime.nativecore.RustCoreDeviceTest#contract": {
+          "rows": 1,
+          "semanticSha256": "6efa00d054a634dd7498c2d62b52c49e9b71c759d8666735f6dfad87475a5ec9"
+        }
+      }
+    },
+    "send": {
+      "build": "epoch1",
+      "log": "epoch1/send.log.gz",
+      "logSha256": "27379ffe9cdf6c6e929a2437fa13d7a1d31f022a874e693dd2278bb59bf51024",
+      "args": "-e suite restart -e class top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#send",
+      "count": 1,
+      "rows": 1,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#send": {
+          "rows": 1,
+          "semanticSha256": "7f655b2fe3ec61c12128dde9947dc248884b4f3fbc5b5a5e4a96c0251ad2aac2"
+        }
+      }
+    },
+    "receive": {
+      "build": "epoch1",
+      "log": "epoch1/receive.log.gz",
+      "logSha256": "f6eb88ba37ff8964b40f9ee4db4ff616b51140c1787e7a24fa7e57addba44c95",
+      "args": "-e suite restart -e class top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#receive",
+      "count": 1,
+      "rows": 1,
+      "tests": {
+        "top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#receive": {
+          "rows": 1,
+          "semanticSha256": "5e7c4f1fa7bec35cbff974dc4ea9528c4156cacf3e7d4f5fa85d65a574ad18f8"
+        }
+      }
+    }
+  },
+  "scenarios": {
+    "registry": [
+      [
+        "contracts",
+        "top.bogey.touch_tool.bean.action.ActionContractsDeviceTest#exportContracts"
+      ]
+    ],
+    "A1": [
+      [
+        "baseline",
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#numericBatchAndMessages"
+      ],
+      [
+        "baseline",
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#seededInputsAndShortCircuit"
+      ]
+    ],
+    "A2": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.MixedFrameDeviceTest#sameInstance"
+      ]
+    ],
+    "A3": [
+      [
+        "baseline",
+        "top.bogey.touch_tool.runtime.engine.LegacyReplayDeviceTest#oldPackage"
+      ]
+    ],
+    "A4": [
+      [
+        "baseline",
+        "top.bogey.touch_tool.runtime.engine.EngineBaselineDeviceTest#overlappingRoots"
+      ],
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listReturn"
+      ],
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#mapReturn"
+      ],
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listWrite"
+      ],
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#mapWrite"
+      ]
+    ],
+    "A5": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#nativeForkTimeoutIsNotSuccess"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#twoBranchesParentFinishesFirst"
+      ]
+    ],
+    "A6": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#editUndoWhileRunning"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#frameEditsAndActiveLease"
+      ],
+      [
+        "edits",
+        "top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest#importAndDelete"
+      ],
+      [
+        "edits",
+        "top.bogey.touch_tool.runtime.engine.EngineEditDeviceTest#variableEdits"
+      ]
+    ],
+    "A7": [
+      [
+        "native",
+        "top.bogey.touch_tool.runtime.nativecore.RustCoreDeviceTest#contract"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.EngineFallbackDeviceTest#unavailableAndDisabled"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#failuresCannotReplay"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#rejectBeforeBusiness"
+      ],
+      [
+        "send",
+        "top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#send"
+      ],
+      [
+        "receive",
+        "top.bogey.touch_tool.runtime.engine.RestartRequestDeviceTest#receive"
+      ]
+    ],
+    "A8": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.PilotDeviceTest#file"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.PilotDeviceTest#unary"
+      ]
+    ],
+    "filter": [
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#listFilter"
+      ],
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#emptyList"
+      ]
+    ],
+    "text": [
+      [
+        "replay",
+        "top.bogey.touch_tool.runtime.engine.EngineReplayDeviceTest#textJson"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.bean.action.CardSmokeDeviceTest#boolJsonListMapCards"
+      ]
+    ],
+    "stop": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#javaBeforeSubmit"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#vmBeforeSubmit"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.DispatchStopDeviceTest#framesBeforeSubmit"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.AsyncDispatchDeviceTest#parentStopsPausedBranch"
+      ]
+    ],
+    "log": [
+      [
+        "causal",
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#debugAndObserverFailure"
+      ],
+      [
+        "detail",
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#recoverFailedRootWithoutOverwritingNext"
+      ],
+      [
+        "detail",
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#clearWhileWritingAndRejectLateFinish"
+      ],
+      [
+        "detail",
+        "top.bogey.touch_tool.bean.save.log.DetailFailureDeviceTest#pressureAndOversizeRoundTrip"
+      ]
+    ],
+    "order": [
+      [
+        "causal",
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#oppositeSiblingCompletion"
+      ],
+      [
+        "causal",
+        "top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest#computeAndNotifications"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.EngineComputeDeviceTest#interleavedNotifications"
+      ]
+    ],
+    "settings": [
+      [
+        "settings",
+        "top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest#explicitChannels"
+      ],
+      [
+        "settings",
+        "top.bogey.touch_tool.bean.action.system.SystemSettingDeviceTest#automaticAndStopped"
+      ]
+    ],
+    "wire": [
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.nativecore.RustWireDeviceTest#sharedContract"
+      ],
+      [
+        "engine",
+        "top.bogey.touch_tool.runtime.engine.EnginePreflightDeviceTest#exactVersionKey"
+      ]
+    ]
+  },
+  "registry": {
+    "sha256": "841ba6986be221611162cf2127052eb9cd89f0ae318916e98e5ad4311647643d",
+    "registrySha256": "a7746b28b467ac0fc68644c91f7062a0b5b8774b1abde666e736db2f86380358",
+    "pins": 1412,
+    "paths": {
+      "B": 22,
+      "D": 209,
+      "parent": 1,
+      "A/B": 9,
+      "C": 2
+    },
+    "structureSha256": "0e0e7e6be3bafdcdeae49d5b1f7896fe76b6bb604ad2a2f273a84fb33c4b4d70",
+    "registered": 242,
+    "internal": 1,
+    "conditions": 0,
+    "helpers": 59,
+    "profiles": 58,
+    "open": {
+      "grant": {
+        "reason": "授权、服务启用或路径可达性依系统和运行配置",
+        "actions": [
+          "TIME_START",
+          "NOTIFICATION_START",
+          "NETWORK_START",
+          "BLUETOOTH_START",
+          "COUNTDOWN_START",
+          "SUNRISE_SUNSET_START",
+          "LOGCAT_START",
+          "CRON_TRIGGER",
+          "SWITCH_TASK",
+          "CHOICE_LOGIC",
+          "WAIT_NODE",
+          "WAIT_SCREEN_CHANGE",
+          "LOG",
+          "STICK",
+          "CLOSE_STICK",
+          "SELECTION_DIALOG",
+          "INPUT_CONFIG",
+          "MARK_AREA",
+          "OPEN_APP",
+          "OPEN_URI_SCHEME",
+          "OPEN_SHORTCUT",
+          "GET_CURRENT_APPLICATION",
+          "WAIT_FREEFORM",
+          "MOVE_APP_DISPLAY",
+          "CAST_APP",
+          "SHELL",
+          "SHARE_TO",
+          "SYSTEM_KEY",
+          "SEND_GAMEPAD_INPUT",
+          "SEND_NOTIFICATION",
+          "SEND_BROADCAST",
+          "WRITE_TO_CLIPBOARD",
+          "READ_FROM_CLIPBOARD",
+          "SWITCH_SCREEN",
+          "SCREEN_OFF",
+          "SWITCH_CAPTURE",
+          "CHECK_CAPTURE_READY",
+          "GET_WIFI_INFO",
+          "GET_BLUETOOTH_DEVICES",
+          "CONNECT_WIFI",
+          "CONNECT_BLUETOOTH",
+          "HTTP_REQUEST",
+          "SYSTEM_SETTING",
+          "NOTIFICATION_REPLY",
+          "NOTIFICATION_BUTTON",
+          "NOTIFICATION_CLEAR",
+          "READ_SCREEN_TEXT",
+          "SPEECH_RECOGNIZE",
+          "FIND_NODE",
+          "IS_NODE_EXIST",
+          "GET_WINDOWS",
+          "NODE_TOUCH",
+          "EDITTEXT_INPUT",
+          "EDITTEXT_PASTE",
+          "PICK_NODE",
+          "SCROLL_CONTAINER",
+          "TOUCH_NODE_FIND",
+          "GET_VIEW_TEXT",
+          "EXPORT_UI_TREE",
+          "GET_IMAGE",
+          "SAVE_IMAGE",
+          "FIND_IMAGE",
+          "FIND_IMAGES",
+          "IS_IMAGE_EXIST",
+          "TOUCH_IMAGE",
+          "PARSE_BARCODE",
+          "YOLO_DETECT",
+          "GET_COLOR",
+          "FIND_COLORS",
+          "FIND_MULTI_COLORS",
+          "IS_COLOR_EXIST",
+          "TOUCH_COLOR",
+          "PICK_AREA",
+          "TOUCH",
+          "TOUCH_POINT",
+          "GESTURE",
+          "MULTI_TOUCH_GESTURE",
+          "LIST_CHOICE",
+          "READ_FILE",
+          "WRITE_FILE",
+          "FILE_EXISTS",
+          "DELETE_FILE",
+          "LIST_DIR",
+          "COPY_FILE",
+          "READ_FILE_LINE",
+          "READ_ALL_FILE_LINES",
+          "WRITE_FILE_LINE",
+          "CREATE_FILE",
+          "ZIP_ARCHIVE",
+          "HOME_TAKEOVER",
+          "FIND_IMAGE_BATCH"
+        ]
+      },
+      "delivery": {
+        "reason": "事件、中间件或系统回调实际到达顺序",
+        "actions": [
+          "MANUAL_START",
+          "APPLICATION_START",
+          "APPLICATION_QUIT_START",
+          "APPLICATION_FREEFORM_START",
+          "TIME_START",
+          "NOTIFICATION_START",
+          "NETWORK_START",
+          "BATTERY_START",
+          "SCREEN_START",
+          "INVERT_START",
+          "BLUETOOTH_START",
+          "RECEIVED_SHARE_START",
+          "BROADCAST_START",
+          "OUT_CALL_START",
+          "UDP_RECEIVE_START",
+          "VARIABLE_CHANGE_START",
+          "HTTP_SERVER_START",
+          "COUNTDOWN_START",
+          "SUNRISE_SUNSET_START",
+          "SENSOR_START",
+          "VOLUME_KEY_START",
+          "MEDIA_BUTTON_START",
+          "GAMEPAD_START",
+          "APPLICATION_INSTALLED_START",
+          "LOGCAT_START",
+          "CRON_TRIGGER",
+          "SWITCH_TASK",
+          "SET_VARIABLE",
+          "GET_OR_SET_VARIABLE",
+          "CHOICE_LOGIC",
+          "WAIT_NODE",
+          "LOG",
+          "STICK",
+          "CLOSE_STICK",
+          "SELECTION_DIALOG",
+          "INPUT_CONFIG",
+          "MARK_AREA",
+          "OPEN_APP",
+          "OPEN_URI_SCHEME",
+          "OPEN_SHORTCUT",
+          "GET_CURRENT_APPLICATION",
+          "WAIT_IN_APPLICATION",
+          "SHARE_TO",
+          "TEXT_TO_SPEECH",
+          "SEND_NOTIFICATION",
+          "SEND_BROADCAST",
+          "SEND_TOAST",
+          "READ_FROM_CLIPBOARD",
+          "GET_SCREEN_STATUS",
+          "INVERT_STATE",
+          "SWITCH_CAPTURE",
+          "CHECK_CAPTURE_READY",
+          "GET_BATTERY_STATUS",
+          "GET_NETWORK_STATUS",
+          "GET_BLUETOOTH_DEVICES",
+          "HTTP_REQUEST",
+          "HTTP_SERVER_RESPONSE",
+          "NOTIFICATION_REPLY",
+          "NOTIFICATION_BUTTON",
+          "NOTIFICATION_CLEAR",
+          "LLM_QUERY",
+          "WS_CONNECT",
+          "WS_SEND",
+          "WS_RECEIVE",
+          "WS_CLOSE",
+          "FIND_NODE",
+          "IS_NODE_EXIST",
+          "PICK_NODE",
+          "TOUCH_NODE_FIND",
+          "TOUCH_IMAGE",
+          "TOUCH_COLOR",
+          "PICK_AREA",
+          "TOUCH_POINT",
+          "MULTI_TOUCH_GESTURE",
+          "LIST_CHOICE"
+        ]
+      },
+      "inflight": {
+        "reason": "业务已开始后停止，外部结果及资源释放时机",
+        "actions": [
+          "SENSOR_WATCH",
+          "LOGCAT_START",
+          "SWITCH_TASK",
+          "WAIT_IF_LOGIC",
+          "CHOICE_LOGIC",
+          "DELAY",
+          "WAIT_SCREEN_CHANGE",
+          "LOG",
+          "SELECTION_DIALOG",
+          "INPUT_CONFIG",
+          "OPEN_APP",
+          "WAIT_IN_APPLICATION",
+          "WAIT_FREEFORM",
+          "MOVE_APP_DISPLAY",
+          "SHELL",
+          "TEXT_TO_SPEECH",
+          "SEND_TOAST",
+          "SCREEN_OFF",
+          "SWITCH_CAPTURE",
+          "CONNECT_WIFI",
+          "CONNECT_BLUETOOTH",
+          "HTTP_REQUEST",
+          "UDP_SEND",
+          "SYSTEM_SETTING",
+          "LLM_QUERY",
+          "WS_CONNECT",
+          "WS_RECEIVE",
+          "WS_CLOSE",
+          "FIND_OCR_TEXT",
+          "READ_SCREEN_TEXT",
+          "SPEECH_RECOGNIZE",
+          "FIND_NODE",
+          "NODE_TOUCH",
+          "EDITTEXT_INPUT",
+          "EDITTEXT_PASTE",
+          "PICK_NODE",
+          "SCROLL_CONTAINER",
+          "TOUCH_NODE_FIND",
+          "GET_IMAGE",
+          "CROP_IMAGE",
+          "SAVE_IMAGE",
+          "FIND_IMAGE",
+          "FIND_IMAGES",
+          "IS_IMAGE_EXIST",
+          "TOUCH_IMAGE",
+          "PARSE_BARCODE",
+          "YOLO_DETECT",
+          "GET_COLOR",
+          "FIND_COLORS",
+          "FIND_MULTI_COLORS",
+          "IS_COLOR_EXIST",
+          "TOUCH_COLOR",
+          "PICK_AREA",
+          "TOUCH",
+          "TOUCH_POINT",
+          "GESTURE",
+          "MULTI_TOUCH_GESTURE",
+          "LIST_CHOICE",
+          "READ_FILE",
+          "WRITE_FILE",
+          "FILE_EXISTS",
+          "DELETE_FILE",
+          "LIST_DIR",
+          "COPY_FILE",
+          "READ_FILE_LINE",
+          "READ_ALL_FILE_LINES",
+          "WRITE_FILE_LINE",
+          "CREATE_FILE",
+          "ZIP_ARCHIVE",
+          "FIND_IMAGE_BATCH"
+        ]
+      },
+      "scope": {
+        "reason": "实际变量作用域、持久化目标、子图或对象共享关系",
+        "actions": [
+          "CUSTOM_START",
+          "CUSTOM_END",
+          "EXECUTE_TASK",
+          "GET_VARIABLE",
+          "SET_VARIABLE",
+          "GET_OR_SET_VARIABLE"
+        ]
+      },
+      "race": {
+        "reason": "分支、等待和取消竞争的实际交错",
+        "actions": [
+          "INNER_START",
+          "STOP_TASK",
+          "SWITCH_TASK",
+          "PARALLEL_LOGIC",
+          "MUTEX_LOCK",
+          "MUTEX_UNLOCK",
+          "ATOMIC_ADD",
+          "ASYNC",
+          "AWAIT_ASYNC",
+          "CANCEL_ASYNC",
+          "IS_TASK_RUNNING",
+          "GET_ALL_RUNNING_TASK"
+        ]
+      },
+      "hardware": {
+        "reason": "厂商、传感器、屏幕及输入设备差异",
+        "actions": [
+          "SENSOR_WATCH",
+          "GAMEPAD_START",
+          "WAIT_NODE",
+          "WAIT_SCREEN_CHANGE",
+          "OPEN_APP",
+          "WAIT_FREEFORM",
+          "MOVE_APP_DISPLAY",
+          "CAST_APP",
+          "SYSTEM_KEY",
+          "SEND_GAMEPAD_INPUT",
+          "PLAY_RINGTONE",
+          "STOP_RINGTONE",
+          "VIBRATE",
+          "GET_VOLUME",
+          "SET_VOLUME",
+          "READ_SCREEN_TEXT",
+          "FIND_NODE",
+          "IS_NODE_EXIST",
+          "GET_NODE_INFO",
+          "GET_NODE_CHILDREN",
+          "GET_NODE_PARENT",
+          "GET_WINDOWS",
+          "CHECK_NODE_VALID",
+          "NODE_TOUCH",
+          "EDITTEXT_INPUT",
+          "EDITTEXT_PASTE",
+          "PICK_NODE",
+          "SCROLL_CONTAINER",
+          "TOUCH_NODE_FIND",
+          "GET_VIEW_TEXT",
+          "EXPORT_UI_TREE",
+          "GET_IMAGE",
+          "FIND_IMAGE",
+          "FIND_IMAGES",
+          "IS_IMAGE_EXIST",
+          "TOUCH_IMAGE",
+          "PARSE_BARCODE",
+          "YOLO_DETECT",
+          "GET_COLOR",
+          "FIND_COLORS",
+          "FIND_MULTI_COLORS",
+          "IS_COLOR_EXIST",
+          "TOUCH_COLOR",
+          "TOUCH",
+          "TOUCH_POINT",
+          "GESTURE",
+          "MULTI_TOUCH_GESTURE",
+          "HOME_TAKEOVER",
+          "FIND_IMAGE_BATCH"
+        ]
+      },
+      "backend": {
+        "reason": "具体模型、识别服务和内部线程实现",
+        "actions": [
+          "GET_OCR_TEXT",
+          "FIND_OCR_TEXT",
+          "IS_OCR_TEXT_EXIST",
+          "READ_SCREEN_TEXT",
+          "SPEECH_RECOGNIZE",
+          "YOLO_DETECT"
+        ]
+      },
+      "dynamic": {
+        "reason": "脚本或命令内容决定的能力和副作用",
+        "actions": [
+          "SCRIPT",
+          "SHELL"
+        ]
+      },
+      "links": {
+        "reason": "动态输入、连线对端或分支决定实际求值次数",
+        "actions": [
+          "MANUAL_START",
+          "APPLICATION_START",
+          "APPLICATION_QUIT_START",
+          "APPLICATION_FREEFORM_START",
+          "TIME_START",
+          "NOTIFICATION_START",
+          "NETWORK_START",
+          "BATTERY_START",
+          "SCREEN_START",
+          "INVERT_START",
+          "BLUETOOTH_START",
+          "RECEIVED_SHARE_START",
+          "BROADCAST_START",
+          "OUT_CALL_START",
+          "INNER_START",
+          "UDP_RECEIVE_START",
+          "VARIABLE_CHANGE_START",
+          "HTTP_SERVER_START",
+          "COUNTDOWN_START",
+          "SUNRISE_SUNSET_START",
+          "SENSOR_START",
+          "SENSOR_WATCH",
+          "VOLUME_KEY_START",
+          "MEDIA_BUTTON_START",
+          "GAMEPAD_START",
+          "APPLICATION_INSTALLED_START",
+          "LOGCAT_START",
+          "CRON_TRIGGER",
+          "CUSTOM_START",
+          "CUSTOM_END",
+          "EXECUTE_TASK",
+          "STOP_TASK",
+          "SWITCH_TASK",
+          "SET_VARIABLE",
+          "GET_OR_SET_VARIABLE",
+          "IF_LOGIC",
+          "WAIT_IF_LOGIC",
+          "SWITCH_LOGIC",
+          "CHOICE_LOGIC",
+          "FOR_LOGIC",
+          "WHILE_LOGIC",
+          "SEQUENCE_LOGIC",
+          "RANDOM_LOGIC",
+          "PARALLEL_LOGIC",
+          "WAIT_NODE",
+          "SCRIPT",
+          "DELAY",
+          "WAIT_SCREEN_CHANGE",
+          "LOG",
+          "STICK",
+          "CLOSE_STICK",
+          "SELECTION_DIALOG",
+          "INPUT_CONFIG",
+          "MARK_AREA",
+          "MUTEX_LOCK",
+          "MUTEX_UNLOCK",
+          "ATOMIC_ADD",
+          "AWAIT_ASYNC",
+          "CANCEL_ASYNC",
+          "OPEN_APP",
+          "OPEN_URI_SCHEME",
+          "CHECK_IN_APPLICATION",
+          "STRING_TO_APP",
+          "WAIT_IN_APPLICATION",
+          "WAIT_FREEFORM",
+          "MOVE_APP_DISPLAY",
+          "CAST_APP",
+          "SHELL",
+          "SHARE_TO",
+          "SYSTEM_KEY",
+          "SEND_GAMEPAD_INPUT",
+          "PLAY_RINGTONE",
+          "STOP_RINGTONE",
+          "TEXT_TO_SPEECH",
+          "VIBRATE",
+          "SEND_NOTIFICATION",
+          "SEND_BROADCAST",
+          "SEND_TOAST",
+          "WRITE_TO_CLIPBOARD",
+          "SWITCH_SCREEN",
+          "SWITCH_CAPTURE",
+          "CONNECT_WIFI",
+          "CONNECT_BLUETOOTH",
+          "GET_CURRENT_DATE",
+          "GET_CURRENT_TIME",
+          "GET_VOLUME",
+          "SET_VOLUME",
+          "HTTP_REQUEST",
+          "UDP_SEND",
+          "HTTP_SERVER_RESPONSE",
+          "SYSTEM_SETTING",
+          "NOTIFICATION_REPLY",
+          "NOTIFICATION_BUTTON",
+          "NOTIFICATION_CLEAR",
+          "LLM_QUERY",
+          "WS_CONNECT",
+          "WS_SEND",
+          "WS_RECEIVE",
+          "WS_CLOSE",
+          "NUMBER_ADD",
+          "NUMBER_SUB",
+          "NUMBER_MUL",
+          "NUMBER_DIV",
+          "NUMBER_MOD",
+          "NUMBER_ABS",
+          "NUMBER_GREATER",
+          "NUMBER_RANDOM",
+          "NUMBER_TO_INT",
+          "CHECK_NUMBER_IN_VALUE_AREA",
+          "NUMBER_TO_VALUE_AREA",
+          "MATH_EXPRESSION",
+          "STRING_FROM_OBJECT",
+          "STRING_TO_NUMBER",
+          "STRING_APPEND",
+          "STRING_SUBSTRING",
+          "STRING_REGEX",
+          "STRING_SPLIT",
+          "STRING_EQUAL",
+          "STRING_REPLACE",
+          "GET_OCR_TEXT",
+          "FIND_OCR_TEXT",
+          "IS_OCR_TEXT_EXIST",
+          "PARSE_JSON",
+          "STRING_ENCODE",
+          "STRING_DECODE",
+          "STRING_ENCRYPT",
+          "CRYPTO",
+          "STRING_TO_SINGLE_SELECT",
+          "SPEECH_RECOGNIZE",
+          "BOOLEAN_AND",
+          "BOOLEAN_NOT",
+          "FIND_NODE",
+          "IS_NODE_EXIST",
+          "GET_NODE_INFO",
+          "GET_NODE_CHILDREN",
+          "GET_NODE_PARENT",
+          "CHECK_NODE_VALID",
+          "NODE_TOUCH",
+          "EDITTEXT_INPUT",
+          "EDITTEXT_PASTE",
+          "SCROLL_CONTAINER",
+          "TOUCH_NODE_FIND",
+          "GET_VIEW_TEXT",
+          "GET_IMAGE",
+          "CROP_IMAGE",
+          "RESIZE_IMAGE",
+          "SAVE_IMAGE",
+          "FIND_IMAGE",
+          "FIND_IMAGES",
+          "IS_IMAGE_EXIST",
+          "TOUCH_IMAGE",
+          "CREATE_QRCODE",
+          "PARSE_QRCODE",
+          "PARSE_BARCODE",
+          "YOLO_DETECT",
+          "GET_COLOR",
+          "FIND_COLORS",
+          "FIND_MULTI_COLORS",
+          "IS_COLOR_EXIST",
+          "COLOR_EQUAL",
+          "TOUCH_COLOR",
+          "AREA_TO_INT",
+          "AREA_FROM_INT",
+          "AREA_OFFSET",
+          "CHECK_AREA_CONTAIN_POS",
+          "CHECK_AREA_RELATION",
+          "GET_AREA_INTERSECTION",
+          "GET_AREA_CENTER",
+          "GET_AREA_RANDOM",
+          "POINT_FROM_INT",
+          "POINT_TO_INT",
+          "POINT_OFFSET",
+          "POINT_TO_TOUCH",
+          "POINTS_TO_TOUCH",
+          "TOUCH",
+          "TOUCH_POINT",
+          "GESTURE",
+          "MULTI_TOUCH_GESTURE",
+          "LIST_MAKE",
+          "LIST_SIZE",
+          "LIST_IS_EMPTY",
+          "LIST_CONTAIN",
+          "LIST_ADD",
+          "LIST_REMOVE",
+          "LIST_REMOVE_OBJECT",
+          "LIST_APPEND",
+          "LIST_CLEAR",
+          "LIST_GET",
+          "LIST_CHOICE",
+          "LIST_SET",
+          "LIST_INDEX_OF",
+          "LIST_SUBLIST",
+          "LIST_FOREACH",
+          "LIST_SORT",
+          "LIST_REVERSE",
+          "MAP_MAKE",
+          "MAP_SIZE",
+          "MAP_IS_EMPTY",
+          "MAP_CONTAIN_KEY",
+          "MAP_CONTAIN_VALUE",
+          "MAP_REMOVE",
+          "MAP_APPEND",
+          "MAP_CLEAR",
+          "MAP_GET",
+          "MAP_SET",
+          "MAP_KEYS",
+          "MAP_VALUES",
+          "MAP_FOREACH",
+          "READ_FILE",
+          "WRITE_FILE",
+          "FILE_EXISTS",
+          "DELETE_FILE",
+          "LIST_DIR",
+          "COPY_FILE",
+          "READ_FILE_LINE",
+          "READ_ALL_FILE_LINES",
+          "WRITE_FILE_LINE",
+          "CREATE_FILE",
+          "ZIP_ARCHIVE",
+          "HOME_TAKEOVER",
+          "FIND_IMAGE_BATCH"
+        ]
+      }
+    }
+  },
+  "history": {
+    "repeats": [
+      {
+        "log": "combined/regression.log.gz",
+        "logSha256": "a3c65385b0338afb41933914351c26da7aca50f04fa96364d3b761705c446f9e",
+        "apk": {
+          "top.bogey.touch_tool.r0": "a07503b165fe19e74d93cdc12e049c9209e36f54eabdd08f6a416a9e6afff09c",
+          "top.bogey.touch_tool.r0.test": "95315646d511289ba2348756e38d687dea046eb0f47ee833c4b5028d637b388b"
+        },
+        "target": "engine",
+        "methods": 67,
+        "differentSampling": [
+          "top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest#framePlanReuse"
+        ],
+        "pausedClockNs": []
+      },
+      {
+        "log": "frames/regression.log.gz",
+        "logSha256": "abb3d37cc5ff0824072e0598e8f9b7b01333fe82ca559ca178fe046b7459deb4",
+        "apk": {
+          "top.bogey.touch_tool.r0": "720816f5e505aa963795e41b41b1941edcd5189919a1fc5c3bde6c89332d345d",
+          "top.bogey.touch_tool.r0.test": "bceaad065b7bbdb6f4abdf99b617bebe863f3388f4c2fa4ce5c00ec121029d2d"
+        },
+        "target": "engine",
+        "methods": 70,
+        "differentSampling": [],
+        "pausedClockNs": []
+      },
+      {
+        "log": "async5/regression.log.gz",
+        "logSha256": "6c6aa2cae01d52ab847e74dd9611dc72b3aa3b2b0452c57b669cefdc4236c3e4",
+        "apk": {
+          "top.bogey.touch_tool.r0": "7e245b86315809edd4badf6e327687b4d6292df40a5ee9140d8415405d6f7f21",
+          "top.bogey.touch_tool.r0.test": "b34dd8c40f145a6d31d163b0b4b9d487c8089d030789a1fe65012771c397ac3e"
+        },
+        "target": "engine",
+        "methods": 77,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "async5/repeat.log.gz",
+        "logSha256": "7ccf4dc16b4f3a67702f2d60368b73e7ed5d43d28fd05a5141b563d14e2d1277",
+        "apk": {
+          "top.bogey.touch_tool.r0": "7e245b86315809edd4badf6e327687b4d6292df40a5ee9140d8415405d6f7f21",
+          "top.bogey.touch_tool.r0.test": "b34dd8c40f145a6d31d163b0b4b9d487c8089d030789a1fe65012771c397ac3e"
+        },
+        "target": "engine",
+        "methods": 15,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "detail1/regression.log.gz",
+        "logSha256": "1137bc652eaded8b67851856353fbbe3c3cc9bf7a27189b4faea0df748d28480",
+        "apk": {
+          "top.bogey.touch_tool.r0": "c10b95088a44f83db1ca29c78645a28646b75059dcad22503b675d9361d499fc",
+          "top.bogey.touch_tool.r0.test": "5b451f7a0fab535360759b325d0307b7695340a189d2f29e3f6d3fd6dd2603dc"
+        },
+        "target": "engine",
+        "methods": 77,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "pilot2/failure.log.gz",
+        "logSha256": "6e602ebe1f364e4076ad646117bcb5f9cb6d97563168c41c705a579dedeae723",
+        "apk": {
+          "top.bogey.touch_tool.r0": "3d39111188e6497a157ab54b7daadba62aedc32e6b99aa30bf9438950202e904",
+          "top.bogey.touch_tool.r0.test": "059785884f2bef4d80521515cf425e4b0e276c53088f8792b66863a2444005b3"
+        },
+        "target": "engine",
+        "methods": 10,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "preflight/regression.log.gz",
+        "logSha256": "da1503dde6fcbb07fd83072814d456f2835330b14fe3f169b9e3083030ae2ff0",
+        "apk": {
+          "top.bogey.touch_tool.r0": "53805d37fb9caf213fab0ca358fa934d3862d6b7059edf4648fe16f07c1ee066",
+          "top.bogey.touch_tool.r0.test": "a69b4ddd1762ad10ca634062f8307a023df5aee4877ae89e33e632d9f766bada"
+        },
+        "target": "engine",
+        "methods": 83,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "epoch1/regression.log.gz",
+        "logSha256": "ee5593500a25909566ee9760329c028bd8c347dca0d0db9740c7ce786a87136d",
+        "apk": {
+          "top.bogey.touch_tool.r0": "6dbbea9971e4c8d8051c6a79049e1634039b99d8e28ee30da5353c18ccb109f9",
+          "top.bogey.touch_tool.r0.test": "3c075f9d2d2605210e054e7e8fd698fc4360f7b954198455d8dede0b57316b4d"
+        },
+        "target": "engine",
+        "methods": 83,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          0,
+          16000000000
+        ]
+      },
+      {
+        "log": "cap1/regression.log.gz",
+        "logSha256": "615d03f76b7e39e6114c3b53ab820e8ada4a96cb1abd46bc7bdbba55d39553b4",
+        "apk": {
+          "top.bogey.touch_tool.r0": "ca5ddfe173d22565383de989e639c2a51d1a9539c3301152b693f89c808c929b",
+          "top.bogey.touch_tool.r0.test": "059785884f2bef4d80521515cf425e4b0e276c53088f8792b66863a2444005b3"
+        },
+        "target": "engine",
+        "methods": 83,
+        "differentSampling": [],
+        "pausedClockNs": [
+          16000000000,
+          16000000000,
+          16000000000
+        ]
+      },
+      {
+        "log": "replay/replay.log.gz",
+        "logSha256": "d722785a21bbcd4ad9e3d89c3a9313fe0e1b323ac7fc14b9eb7bd3247a8ef512",
+        "apk": {
+          "top.bogey.touch_tool.r0": "9125ba3dd2b2abb0abb2809fa7fd2ac92b79ea542a4c03b782d3c8ea3e9e3869",
+          "top.bogey.touch_tool.r0.test": "57d561501ed8fa3e4083a721b721f320d510ea2c530dd1318556bd610322ba8b"
+        },
+        "target": "replay",
+        "methods": 7,
+        "differentSampling": [],
+        "pausedClockNs": []
+      },
+      {
+        "log": "detail1/replay.log.gz",
+        "logSha256": "b9bb8ee723bf6fcdfcc03b0cdb9fe8d642e168019f15987454bf05f352b45914",
+        "apk": {
+          "top.bogey.touch_tool.r0": "c10b95088a44f83db1ca29c78645a28646b75059dcad22503b675d9361d499fc",
+          "top.bogey.touch_tool.r0.test": "5b451f7a0fab535360759b325d0307b7695340a189d2f29e3f6d3fd6dd2603dc"
+        },
+        "target": "replay",
+        "methods": 7,
+        "differentSampling": [],
+        "pausedClockNs": []
+      }
+    ],
+    "historicalFailures": [
+      {
+        "log": "before-stop.log.gz",
+        "logSha256": "5184bf4cfc20c81358a3581632beebd240fa96e38fcb4eaf4de78c7a375c1367",
+        "apk": {
+          "top.bogey.touch_tool.r0": "0090a2b578ddbb5b300f58087d59753fc97d73d04777c53159ea97363544a1ef",
+          "top.bogey.touch_tool.r0.test": "321760ec7ed85ce16f612c9adfde4868db3890c3db433a244deef9ab54101f76"
+        },
+        "tests": 3,
+        "failures": 3
+      },
+      {
+        "log": "combined/panel.log.gz",
+        "logSha256": "7b9bb552d36fc47fd617180af14305f026b432b126a1fcc8a3062cdb00432769",
+        "apk": {
+          "top.bogey.touch_tool.r0": "a07503b165fe19e74d93cdc12e049c9209e36f54eabdd08f6a416a9e6afff09c",
+          "top.bogey.touch_tool.r0.test": "95315646d511289ba2348756e38d687dea046eb0f47ee833c4b5028d637b388b"
+        },
+        "tests": 1,
+        "failures": 1
+      },
+      {
+        "log": "async2/async.log.gz",
+        "logSha256": "3a6ab1a85c60901a8d9a1624d89178b2db1a7b99965bf3943387874844a253c0",
+        "apk": {
+          "top.bogey.touch_tool.r0": "11c8d9bf0265087fe1cf86d8b382b1370e9f9350356386221f67525cedb2458d",
+          "top.bogey.touch_tool.r0.test": "466a3819ebbe44c40886fdac1d2cea0d28f9c95314b3d52fa3d650646a7a3d2c"
+        },
+        "tests": 5,
+        "failures": 2
+      },
+      {
+        "log": "async3/async.log.gz",
+        "logSha256": "4161ce07a8e0b91b94db34a0b432ba7b921a6043c8b38ff938fdb6bc7fd9774e",
+        "apk": {
+          "top.bogey.touch_tool.r0": "cb5781efd8a1dc4bd26c61d154fe643ec8023f08c36837d4af8555d83d80c546",
+          "top.bogey.touch_tool.r0.test": "eb5d0414a922c8cc52b33256f7d160acb235979affd89d6b4824547894cb922e"
+        },
+        "tests": 6,
+        "failures": 1
+      },
+      {
+        "log": "async4/regression.log.gz",
+        "logSha256": "a76f089cdb824d422d9485487336842d68f8e6d351cf520ea1237054467738f0",
+        "apk": {
+          "top.bogey.touch_tool.r0": "4d4c5967b662c66d7d7aade646990b7beeabda99480ba8dc491b35ddbe4689d8",
+          "top.bogey.touch_tool.r0.test": "eb5d0414a922c8cc52b33256f7d160acb235979affd89d6b4824547894cb922e"
+        },
+        "tests": 76,
+        "failures": 1
+      }
+    ]
+  }
+}

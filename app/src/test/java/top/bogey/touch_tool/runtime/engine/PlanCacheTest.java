@@ -61,6 +61,82 @@ public class PlanCacheTest {
         assertThrows(IllegalStateException.class, () -> cache.acquire("task", "a", v -> a));
     }
 
+    // 提示只提供版本，不持有租约，更不能在删除后把已关闭的句柄当命中返回。
+    @Test public void versionHintDoesNotBorrowPlan() {
+        var cache = cache(10);
+        var first = new MockPlan();
+        assertNull(cache.beginFrameLookup("task"));
+        try (var lease = cache.acquire("task", "a", value -> first)) {
+            assertFalse(lease.reused());
+        }
+        String hint = cache.beginFrameLookup("task");
+        assertEquals("a", hint);
+        cache.invalidate("task");
+        assertNull(cache.beginFrameLookup("task"));
+        assertEquals(1, first.closed.get());
+        try (var lease = cache.acquire("task", hint, value -> new MockPlan())) {
+            assertFalse(lease.reused());
+            assertNotSame(first, lease.plan());
+        }
+        cache.close();
+        assertNull(cache.beginFrameLookup("task"));
+    }
+
+    // 迟到的回退只淘汰当时看到的版本。新旧版本即使内容相同，也不能跨代次释放。
+    @Test public void rejectedFrameRetiresOnlyObservedVersion() {
+        var leased = new AtomicLong();
+        var cache = cache(10, leased);
+        MockPlan first = new MockPlan(), second = new MockPlan();
+        String key = new String("a");
+        try (var old = cache.acquire("task", key, v -> first)) {
+            String observed = cache.beginFrameLookup("task");
+            cache.discardHint("task", observed);
+            assertEquals(10, leased.get());
+            assertEquals(0, cache.cachedBytes());
+            assertSame(first, old.plan());
+            try (var fresh = cache.acquire("task", new String("a"), v -> second)) {
+                cache.discardHint("task", observed);
+                assertSame(second, fresh.plan());
+                assertEquals(10, cache.cachedBytes());
+                assertEquals(0, second.closed.get());
+            }
+        }
+        assertEquals(1, first.closed.get());
+        assertEquals(0, leased.get());
+        cache.close();
+        assertEquals(1, second.closed.get());
+    }
+
+    // 新请求可能因预检拒绝而根本不调用 acquire，之前的在途编译仍不应重新填回缓存。
+    @Test public void rejectedFrameSupersedesPendingCompile() throws Exception {
+        var cache = cache(10);
+        var worker = Executors.newSingleThreadExecutor();
+        var started = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        MockPlan old = new MockPlan();
+        try {
+            var result = worker.submit(() -> cache.acquire("task", "a", v -> {
+                started.countDown();
+                try {
+                    assertTrue(resume.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException e) { throw new AssertionError(e); }
+                return old;
+            }));
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            assertNull(cache.beginFrameLookup("task"));
+            resume.countDown();
+            try (var lease = result.get(5, TimeUnit.SECONDS)) {
+                assertSame(old, lease.plan());
+                assertEquals(0, cache.cachedBytes());
+            }
+            assertEquals(1, old.closed.get());
+        } finally {
+            resume.countDown();
+            worker.shutdownNow();
+            cache.close();
+        }
+    }
+
     // 迟到的编译结果不能穿过失效边界。
     @Test public void trimDuringCompile() throws Exception {
         var cache = cache(10);

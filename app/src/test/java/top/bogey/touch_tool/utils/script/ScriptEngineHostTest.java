@@ -8,13 +8,33 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import top.bogey.touch_tool.script.api.ScriptApi;
 import top.bogey.touch_tool.script.api.TestApi;
 
 // 脚本沙箱（C2 安全评审清单）：死循环中止、反射/文件/进程逃逸被拒、普通脚本可用、指令与时间双上限
 public class ScriptEngineHostTest {
+    // 使用真实脚本宿主，确认只读入口保留原有返回值且没有额外公开的编译器回调。
+    @Test
+    public void previewBlocksSideEffectsAndGeneratedEntries() {
+        for (var method : ScriptApi.class.getDeclaredMethods()) {
+            assertFalse(method.getName(), Modifier.isPublic(method.getModifiers()) && method.isSynthetic());
+        }
+        var logs = new ArrayList<String>();
+        var result = ScriptEngineHost.executeFunction(
+                "api.log('probe'); const x = [1,2,3].map(n => n*2);"
+                        + "return [x.join(','),api.setVariable('', ''),api.runTask(''),api.httpPost('', '')===null].join('|');",
+                Map.of("api", ScriptApi.preview(10000, logs::add)), 3000, null);
+        assertTrue(result.error, result.success());
+        assertEquals("2,4,6|false|false|true", result.value);
+        assertEquals(List.of("probe", "试运行只读：不允许写变量", "试运行只读：不允许执行任务", "试运行只读：不允许 POST"), logs);
+    }
+
     // 简单脚本可用，返回值为字符串
     @Test
     public void simpleScriptReturnsValue() {

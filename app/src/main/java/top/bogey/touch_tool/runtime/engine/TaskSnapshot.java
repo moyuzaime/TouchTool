@@ -128,7 +128,10 @@ public final class TaskSnapshot {
         private long generation;
 
         // 仍按 TTD1 全量编码，只跳过帧执行无需的反向调试数组。返回的载荷始终由版本独占。
-        Program capture(Task task) {
+        Program capture(Task task) { return capture(task, null); }
+
+        // previous 只提供不可变字节，是否能借用计划仍由 PlanCache 核对全部版本字段。
+        Program capture(Task task, Program previous) {
             boolean small = task.getTasks().isEmpty() && task.getActions().size() <= 16
                     && task.getVariables().size() <= 16;
             Builder source = null;
@@ -144,7 +147,8 @@ public final class TaskSnapshot {
             source.index(task);
             source.resolve();
             if (source.missing != 0) throw new EngineSession.Rejected(source.brokenLink);
-            Program result = new Program(source.encode());
+            byte[] data = source.encode(previous == null ? null : previous.data);
+            Program result = previous != null && data == previous.data ? previous : new Program(data);
             if (small && source.resetIfSmall()) {
                 synchronized (this) {
                     if (ticket == generation && spare == null) spare = source;
@@ -201,7 +205,9 @@ public final class TaskSnapshot {
         }
 
         // 三种提取入口共享唯一的二进制契约。
-        private byte[] encode() {
+        private byte[] encode() { return encode(null); }
+
+        private byte[] encode(byte[] previous) {
             header.word(0x31445454);
             header.word(names.size());
             header.word(tasks.size());
@@ -210,7 +216,7 @@ public final class TaskSnapshot {
             header.word(variableCount);
             header.word(links.size() / 4);
             header.word(types.size() / 12);
-            return SnapshotBytes.join(header, strings, taskTable, actionTable, pinTable,
+            return SnapshotBytes.joinOrReuse(previous, header, strings, taskTable, actionTable, pinTable,
                     variableTable, links, types, parameters);
         }
 

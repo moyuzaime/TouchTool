@@ -4,6 +4,7 @@ import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.FixedLayout;
 import top.bogey.touch_tool.runtime.adapter.TaskFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
@@ -40,9 +41,21 @@ public final class EngineSession implements AutoCloseable {
             long begin = System.nanoTime();
             try {
                 if (!branch) checkEntry(task, runnable, entry);
-                if (branch || mode.complex()) {
+                if (!branch && mode.fixedLayout() && RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
+                    String taskId = task.getId();
+                    var hint = mode.plans().beginFrameLookup(taskId);
+                    try {
+                        session.frames = TaskFrames.prepareLayout(task, runnable, entry, hint == null ? null : hint.layout(),
+                                (copy, id, table, first, layout) ->
+                                        session.startFrames(mode, copy, id, table, first, layout, hint));
+                    } finally {
+                        // 原图不再支持或预检拒绝时，旧版本只供在途实例使用。普通顺序计划不受影响。
+                        if (session.lease == null && hint != null && hint.layout() != null)
+                            mode.plans().discardHint(taskId, hint);
+                    }
+                } else if (branch || mode.complex()) {
                     session.frames = TaskFrames.prepare(task, runnable, entry,
-                            (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first),
+                            (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first, null, null),
                             !branch && mode.fixedFrameCopy());
                 }
                 if (session.frames == null) {
@@ -93,8 +106,10 @@ public final class EngineSession implements AutoCloseable {
     }
 
     // 先按本次工作副本完成全部预检及参数同步，再借用只读控制计划。分支由父帧 fork，不另借计划。
-    private RustHandle startFrames(EngineOptions.Mode mode, Task copy, String entry, long[] table, int first) {
-        if (mode.frameEncoder() == null || !RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
+    private RustHandle startFrames(EngineOptions.Mode mode, Task copy, String entry, long[] table, int first,
+                                   FixedLayout layout, EngineOptions.Version hint) {
+        if (mode.frameEncoder() == null || (mode.fixedLayout() && layout == null)
+                || !RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
             long begin = System.nanoTime();
             EngineDiagnostics.COMPILES.incrementAndGet();
             try {
@@ -104,10 +119,16 @@ public final class EngineSession implements AutoCloseable {
             }
         }
         long capture = timed ? System.nanoTime() : 0;
-        var version = new EngineOptions.Version(mode.frameEncoder().capture(copy), entry, table, first);
+        // 借用旧快照仅免除完全相同的合并分配，命中仍按本次实际的完整载荷、入口和控制表决定。
+        boolean rebound = layout != null && hint != null && hint.layout() == layout;
+        var program = mode.frameEncoder().capture(copy, rebound ? hint.payload() : null);
+        var version = new EngineOptions.Version(program, entry, table, first, layout);
         if (timed) EngineDiagnostics.SNAPSHOT_NS.addAndGet(System.nanoTime() - capture);
         lease = mode.plans().acquire(copy.getId(), version, key -> EngineOptions.Plan.compile(key, null));
-        if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
+        if (lease.reused()) {
+            EngineDiagnostics.HITS.incrementAndGet();
+            if (rebound && program == hint.payload()) EngineOptions.LAYOUT_HITS.incrementAndGet();
+        }
         long bind = timed ? System.nanoTime() : 0;
         try {
             return RustFrames.start(lease.plan().handle);

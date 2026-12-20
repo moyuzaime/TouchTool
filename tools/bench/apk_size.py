@@ -77,6 +77,45 @@ def signatures(lines):
     return declarations
 
 
+def registered_entries(classes, rows):
+    """用真实动作能力表检查卡片构造签名和继承链声明类，避免只看到类名就视为入口仍在。"""
+    owners = {}
+    for descriptor in classes:
+        if descriptor.startswith(PREFIX + "bean/action/") and "$" not in descriptor:
+            short = descriptor.rsplit("/", 1)[1][:-1]
+            if short in owners:
+                raise ValueError("动作名称重复 " + short)
+            owners[short] = descriptor
+    methods, cards, missing = set(), set(), set()
+    signature = f"({PREFIX}service/TaskRunnable;{PREFIX}bean/pin/Pin;)V"
+    card_ctor = f"(Landroid/content/Context;{PREFIX}bean/task/Task;{PREFIX}bean/action/Action;)V"
+    for row in rows:
+        if row["implementation"] not in owners:
+            missing.add(row["implementation"])
+        if "card" in row:
+            owner = PREFIX + "ui/blueprint/card/" + row["card"] + ";"
+            cards.add(owner)
+            if "PUBLIC" not in classes.get(owner, {}).get(("<init>", card_ctor), ()):
+                missing.add(owner + " " + card_ctor)
+        for name in ("execute", "calculate", "resetReturnValue"):
+            owner = row[name]
+            methods.add((owner, name))
+            if "PUBLIC" not in classes.get(owners.get(owner), {}).get((name, signature), ()):
+                missing.add(owner + "." + name + signature)
+    return len(cards), len(methods), sorted(missing)
+
+
+def script_method(owner, flags):
+    """区分脚本绑定对象和独立回调，绑定对象上的公开合成方法也可能被 Rhino 看见。"""
+    if "PUBLIC" not in flags or not owner.startswith(PREFIX + "script/api/"):
+        return None
+    if owner == PREFIX + "script/api/ScriptApi;" and "SYNTHETIC" in flags:
+        return "exposed"
+    if "SYNTHETIC" in flags or "$$ExternalSynthetic" in owner or re.search(r"\$\d+;$", owner):
+        return "callback"
+    return "declaration"
+
+
 def contracts(classes, symbols, benchmark=True):
     """检查动作、针脚、JNI 构造器，生成静态数据模型字段及脚本方法的差分摘要。"""
     failures, native, fields, script = [], [], [], []
@@ -93,6 +132,13 @@ def contracts(classes, symbols, benchmark=True):
     actions = engine_matrix.text("bean/action/ActionInfo.java")
     owners = imports(actions)
     registered = re.findall(r"new ActionInfo\(ActionType\.\w+,\s*(\w+)\.class,", actions)
+    table = Path(__file__).resolve().parents[2] / "docs/reports/performance/R16/contracts.jsonl"
+    metadata, *rows = map(json.loads, table.read_bytes().splitlines())
+    if (metadata["registered"] != len(registered) or metadata["internal"] != 1 or
+            sorted(r["implementation"] for r in rows) != sorted(registered + ["InnerStartAction"])):
+        raise ValueError("动作能力表与源码注册不符，请先复核 contracts.jsonl")
+    cards, entries, missing = registered_entries(classes, rows)
+    failures.extend(missing)
     json_ctor = "(Lcom/google/gson/JsonObject;)V"
     for name in registered:
         constructor(owners[name], json_ctor)
@@ -146,10 +192,13 @@ def contracts(classes, symbols, benchmark=True):
             if (owner.startswith(PREFIX + "bean/") and not descriptor.startswith("(")
                     and not flags.intersection({"STATIC", "TRANSIENT", "SYNTHETIC"})):
                 fields.append(key)
-            if owner.startswith(PREFIX + "script/api/") and descriptor.startswith("(") and "PUBLIC" in flags:
-                if "SYNTHETIC" in flags or "$$ExternalSynthetic" in owner:
+            if descriptor.startswith("("):
+                role = script_method(owner, flags)
+                if role == "exposed":
+                    failures.append("ScriptApi 公开合成入口 " + key)
+                if role in ("exposed", "callback"):
                     generated.append(key)
-                else:
+                elif role == "declaration":
                     script.append(key)
 
     def summary(keys):
@@ -157,7 +206,8 @@ def contracts(classes, symbols, benchmark=True):
 
     if not all((registered, registered_pins, native, fields, script)):
         raise ValueError("缺少注册项或 DEX 声明")
-    return dict(actions=len(registered), pins=len(registered_pins), modelFields=summary(fields),
+    return dict(actions=len(registered), pins=len(registered_pins), cards=cards, entries=entries,
+                modelFields=summary(fields),
                 scriptMethods=summary(script), generatedPublic=sorted(generated), nativeMethods=summary(native),
                 omittedBenchProbes=sorted(probes), missing=sorted(failures))
 
@@ -201,7 +251,7 @@ def comparison(base, candidate):
         return {name: row["sha256"] for name, row in item["members"].items()}
 
     old, new = base["contracts"], candidate["contracts"]
-    contract_keys = ("actions", "pins", "modelFields", "scriptMethods", "nativeMethods")
+    contract_keys = ("actions", "pins", "cards", "entries", "modelFields", "scriptMethods", "nativeMethods")
     return dict(bytes=candidate["bytes"] - base["bytes"],
                 containerBytes=candidate["containerBytes"] - base["containerBytes"],
                 groups={k: candidate["groups"][k]["packed"] - base["groups"][k]["packed"] for k in GROUPS},

@@ -38,7 +38,21 @@ final class FramePlan {
         }
     }
 
-    private final List<Entry> entries = new ArrayList<>();
+    private final List<Entry> entries;
+
+    FramePlan() { entries = new ArrayList<>(); }
+
+    // 已验证的固定图仅冻结字符串和出口序号，不带运行副本、回调或服务引用。
+    private FramePlan(List<Entry> entries) { this.entries = entries; }
+
+    FramePlan freeze() {
+        List<Entry> rows = new ArrayList<>(entries.size());
+        for (Entry row : entries)
+            rows.add(new Entry(row.task, row.action, row.input, Collections.unmodifiableList(new ArrayList<>(row.outputs))));
+        return new FramePlan(Collections.unmodifiableList(rows));
+    }
+
+    int size() { return entries.size(); }
 
     Entry at(int index) { return entries.get(index); }
 

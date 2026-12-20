@@ -26,7 +26,7 @@ class ApkSizeTest(unittest.TestCase):
             z.writestr(size.ABI + "libnative.so", body, compress_type=method)
         result = size.sizes(self.path)
         result["package"] = "sample"
-        result["contracts"] = dict(actions=1, pins=1, modelFields={}, scriptMethods={}, nativeMethods={},
+        result["contracts"] = dict(actions=1, pins=1, cards=1, entries=3, modelFields={}, scriptMethods={}, nativeMethods={},
                                    generatedPublic=[], missing=[])
         return result
 
@@ -71,3 +71,29 @@ class ApkSizeTest(unittest.TestCase):
         self.assertTrue(size.comparison(base, other)["sameDeclaredContracts"])
         other["contracts"]["missing"].append("constructor")
         self.assertFalse(size.comparison(base, other)["sameDeclaredContracts"])
+
+    def test_registered_card_and_inherited_entry(self):
+        prefix = size.PREFIX
+        row = dict(implementation="SampleAction", card="SampleCard", execute="SampleAction",
+                   calculate="Action", resetReturnValue="Action")
+        signature = f"({prefix}service/TaskRunnable;{prefix}bean/pin/Pin;)V"
+        constructor = f"(Landroid/content/Context;{prefix}bean/task/Task;{prefix}bean/action/Action;)V"
+        classes = {
+            prefix + "bean/action/Action;": {("calculate", signature): {"PUBLIC"},
+                                              ("resetReturnValue", signature): {"PUBLIC"}},
+            prefix + "bean/action/sample/SampleAction;": {("execute", signature): {"PUBLIC"}},
+            prefix + "ui/blueprint/card/SampleCard;": {("<init>", constructor): {"PUBLIC"}},
+        }
+        self.assertEqual((1, 3, []), size.registered_entries(classes, [row]))
+        classes[prefix + "bean/action/Action;"]["calculate", signature] = {"PRIVATE"}
+        del classes[prefix + "ui/blueprint/card/SampleCard;"]
+        self.assertEqual(2, len(size.registered_entries(classes, [row])[-1]))
+
+
+    def test_synthetic_method_on_script_api_is_an_extra_entry(self):
+        owner = size.PREFIX + "script/api/ScriptApi"
+        self.assertEqual("exposed", size.script_method(owner + ";", {"PUBLIC", "STATIC", "SYNTHETIC"}))
+        self.assertEqual("declaration", size.script_method(owner + ";", {"PUBLIC", "STATIC"}))
+        self.assertEqual("callback", size.script_method(owner + "$1;", {"PUBLIC"}))
+        self.assertEqual("callback", size.script_method(owner + "$$ExternalSyntheticLambda0;", {"PUBLIC"}))
+        self.assertIsNone(size.script_method(owner + ";", {"PRIVATE", "SYNTHETIC"}))

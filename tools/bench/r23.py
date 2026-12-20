@@ -52,7 +52,15 @@ def unique(pairs):
 
 def read_record(data):
     """主机状态和两份样本均只能是单个 JSON 对象。"""
-    record = json.loads(data, object_pairs_hook=unique)
+    def invalid(value):
+        raise ValueError("记录有非有限数值 " + value)
+
+    def finite(value):
+        number = float(value)
+        require(math.isfinite(number), "记录有超界浮点数")
+        return number
+
+    record = json.loads(data, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite)
     require(isinstance(record, dict), "记录不是对象")
     return record
 
@@ -217,7 +225,7 @@ class Collector:
                     r0.SUITES[phase] = endurance.TESTS[phase]
                 r0.run(opts)
             require(identity == endurance.identify(args.serial, args.candidate), "测试结束后设备或构建变化")
-            verify(self.root, self.state)
+            verify(self.root, self.state, publish=True)
 
     def run(self, args):
         """原子创建新目录，任何失败都不重复进入采集。"""
@@ -240,7 +248,7 @@ class Collector:
             raise
 
 
-def verify(root, status):
+def verify(root, status, *, publish=False):
     """复算负载、原始记录摘要、设备端同轮副本和时长。离线运行不接触设备。"""
     phase, smoke = status["phase"], status["smoke"]
     require(phase in PHASES and type(smoke) is bool and (not smoke or phase in SMOKE), "阶段或模式不符")
@@ -251,7 +259,10 @@ def verify(root, status):
     seconds = 28800 if phase in ("business", "soak") else engine_soak.DURATION.get(phase, 1800)
     if phase == "business":
         import business_soak
-        business_soak.report(folder, smoke)
+        if publish:
+            business_soak.report(folder, smoke)
+        else:
+            business_soak.load(folder, smoke)
         meta = folder / "env.json"
         raw = folder / "business.partial"
         packed = folder / "business.jsonl.gz"
@@ -266,9 +277,10 @@ def verify(root, status):
         seconds = result["seconds"]
         meta = folder / "engine" / (name + "-env.json")
         raw, packed = meta.with_name(name + ".partial"), meta.with_name(name + ".jsonl.gz")
-        r0.write_json(folder / "summary.json", result)
+        if publish:
+            r0.write_json(folder / "summary.json", result)
     else:
-        endurance.verify(folder, phase, status)
+        endurance.verify(folder, phase, status, publish=publish)
         meta = folder / phase / (phase + "-env.json")
         raw, packed = meta.with_name(phase + ".jsonl"), None
     env = read_record(meta.read_bytes())

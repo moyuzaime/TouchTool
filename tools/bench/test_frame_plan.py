@@ -61,6 +61,29 @@ class FramePlanTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 frame_plan.summarize([rows[0], dict(rows[1], **edit), *rows[2:]], "frameCopy")
 
+    def test_layout_requires_exact_hits_and_direct_pair(self):
+        rows = self.rows("framePlan")
+        for i, row in enumerate(rows):
+            row.update(kind="frameLayout", layout=frame_plan.SWITCHES[i],
+                       layoutHits=row["hits"], copies=0, compact=False)
+            for side in ("before", "after"):
+                row[side].update(javaBytes=800, nativeBytes=700, pssKiB=500, blockingGcMs=0)
+        result = frame_plan.summarize(rows, "frameLayout")
+        self.assertEqual(-20, result["onMinusOff"]["on-off"]["bytes"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "layout.log"
+            log = "INSTRUMENTATION_STATUS_CODE: 1\n"
+            log += "".join("INSTRUMENTATION_STATUS: r0=" + json.dumps(row) + "\nINSTRUMENTATION_STATUS_CODE: 2\n"
+                           for row in rows)
+            path.write_text(log + "INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n", "utf8")
+            self.assertEqual(result, frame_plan.analyze(path, layout_only=True)["frameLayout"])
+            with self.assertRaises(ValueError):
+                frame_plan.analyze(path, copy_only=True)
+        for edit in (dict(layoutHits=99), dict(copies=1), dict(compact=True), dict(cache=False),
+                     dict(bytes=41), dict(jniCalls=4), dict(cachedBytes=41)):
+            with self.assertRaises(ValueError):
+                frame_plan.summarize([rows[0], rows[1], dict(rows[2], **edit), rows[3]], "frameLayout")
+
     def test_invalid_data(self):
         for case in frame_plan.CASES:
             samples = self.rows(case)

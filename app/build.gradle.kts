@@ -38,7 +38,7 @@ val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmp
 val r0Benchmark = providers.gradleProperty("r0Benchmark").orNull == "true"
 // 减包试验只允许显式指定的 .r0 变体，默认发布和调试配置保持原样。
 val sizeProbe = providers.gradleProperty("r23Apk").orNull
-val sizeProbes = setOf("compressed", "r8", "r8Resources", "r8ResourcesCompressed")
+val sizeProbes = setOf("compressed", "r8", "r8Resources", "r8ResourcesCompressed", "r8ResourcesScoped")
 require(sizeProbe == null || (r0Benchmark && sizeProbe in sizeProbes)) {
     "请仅在 -Pr0Benchmark=true 时指定 -Pr23Apk= 及以下选项 $sizeProbes"
 }
@@ -110,7 +110,9 @@ configure<ApplicationExtension> {
             isMinifyEnabled = sizeProbe?.startsWith("r8") == true
             if (isMinifyEnabled) {
                 isShrinkResources = sizeProbe?.startsWith("r8Resources") == true
-                proguardFiles("r23-probe.pro")
+                proguardFiles("r23-probe.pro", "r23-bridge.pro",
+                        if (sizeProbe == "r8ResourcesScoped") "r23-scoped.pro" else "r23-all.pro")
+                testProguardFiles("r23-test.pro")
             }
             // -PappIdSuffix=.rel 时以「点击助手Rel」并存安装；默认仍是「点击助手」
             if (r0Benchmark) {
