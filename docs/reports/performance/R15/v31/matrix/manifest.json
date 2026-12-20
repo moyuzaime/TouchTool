@@ -1,0 +1,22 @@
+{
+  "order": [
+    "ABCDE",
+    "EDCBA"
+  ],
+  "serial": "dae279cb",
+  "apk": {
+    "A": [
+      "e44eb9994e50dfa5eaadb171d6b5da5dfe099775de0cc12d12e999f806802f21",
+      "09c342cc96b12ffea506852ab0484c78de7a30c26c25ca1b4befca038495536c"
+    ],
+    "B": [
+      "be210865128ebf329e1aacf41c3eb3ce3de7bad79532162c919321c6bdfb7c6f",
+      "39bb24265991c3a4a24131588e7d7cb7d1ccc730892637ecd629bfbba072e020"
+    ],
+    "candidate": [
+      "559e245eadd2191fc500f269b558a86891a055bf38ce3fdc2eb515514302ec70",
+      "33a727bd3d8a8657a9f766ad1ee175c377ce2ff5ab5c3b5e531d0244827c0675"
+    ]
+  },
+  "rounds": 10
+}
