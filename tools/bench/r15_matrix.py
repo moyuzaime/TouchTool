@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 
 import r0
@@ -55,6 +56,26 @@ def check_suite(folder, group, suite, manifest):
     return env, rows
 
 
+class Sequence:
+    """按采集顺序核验已完成进程，阻止拷贝首轮和跨组混用。"""
+    def __init__(self):
+        self.seen = set()
+        self.finished = None
+        self.pins = None
+
+    def accept(self, folder, group, suite, manifest):
+        env, rows = check_suite(folder, group, suite, manifest)
+        start, finish = (datetime.fromisoformat(env[k]) for k in ("started", "finished"))
+        if env["sha256"] in self.seen or finish < start or (self.finished and start < self.finished):
+            raise ValueError("原始样本重复或采集顺序异常 " + str(folder))
+        pins = {k: env[k] for k in r15.PINS}
+        if self.pins is not None and pins != self.pins:
+            raise ValueError("设备或显示参数变化 " + str(folder))
+        self.seen.add(env["sha256"])
+        self.finished, self.pins = finish, pins
+        return rows
+
+
 def run(args):
     if args.serial.startswith("emulator-"):
         raise ValueError("请指定真机")
@@ -72,6 +93,7 @@ def run(args):
         if any(out.iterdir()):
             raise ValueError("续测缺少原始清单")
         r0.write_json(manifest, meta)
+    sequence = Sequence()
     for i, order in enumerate(ORDER):
         for group in order:
             folder = out / str(i) / group
@@ -81,7 +103,7 @@ def run(args):
                 if (folder / (suite + ".partial")).exists():
                     raise ValueError("先保留中断现场并核验 " + str(folder))
                 if any((folder / (suite + ext)).exists() for ext in (".jsonl", ".jsonl.gz")):
-                    check_suite(folder, group, suite, meta)
+                    sequence.accept(folder, group, suite, meta)
                     print(i, group, suite, "已校验原始记录", flush=True)
                     continue
                 if any((folder / (suite + ext)).exists() for ext in ("-env.json", ".log")):
@@ -96,7 +118,7 @@ def run(args):
                 print(i, group, suite, flush=True)
                 r0.run(argparse.Namespace(serial=args.serial, suite=suite, out=folder, rounds=args.rounds,
                                          only="", seconds=0, apk=hashes(meta, group), group=group if key == "candidate" else None))
-                check_suite(folder, group, suite, meta)
+                sequence.accept(folder, group, suite, meta)
             if args.through == str(i) + group:
                 return
 
@@ -148,7 +170,7 @@ def report(root, through=None):
     if (manifest["order"] != list(ORDER) or manifest["rounds"] < 10 or
             len({hashes(manifest, g)[r0.PKG] for g in "ABC"}) != 3):
         raise ValueError("顺序异常")
-    frozen = None
+    sequence = Sequence()
     for i, order in enumerate(ORDER):
         sets = {}
         for group in order:
@@ -159,18 +181,14 @@ def report(root, through=None):
             if not all(r["complete"] for r in result["groups"].values()):
                 raise ValueError("短测样本量不足 " + str(folder))
             for suite in SUITES:
-                env, rows = check_suite(folder, group, suite, manifest)
-                pins = {k: env[k] for k in r15.PINS}
-                if frozen is None:
-                    frozen = pins
-                if pins != frozen or env["serial"] != manifest["serial"]:
-                    raise ValueError("设备或显示参数变化 " + str(folder))
+                rows = sequence.accept(folder, group, suite, manifest)
                 if suite == "runtime":
                     paths = collections.defaultdict(collections.Counter)
                     for r in rows:
                         if r["round"] >= 0:
                             key = f'{r["case"]}/{r["n"]}'
-                            paths[key]["failed" if r.get("error") else r.get("engine", "java")] += 1
+                            failed = r.get("error") or r.get("actual") != r["expected"] or r.get("ns", 0) <= 0
+                            paths[key]["failed" if failed else r.get("engine", "java")] += 1
                     result["paths"] = dict(paths)
                     if group in ("C", "D", "E"):
                         result["diagnostics"] = native_metrics(rows)

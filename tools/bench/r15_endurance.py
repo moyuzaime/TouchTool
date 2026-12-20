@@ -97,6 +97,8 @@ def run(args):
                 if not (folder / (name + ".jsonl.gz")).exists():
                     engine_soak.collect(argparse.Namespace(serial=args.serial, out=folder), name, False)
             elif not r0.read_suite(root / name, name):
+                if any((root / name / (name + ext)).exists() for ext in (".partial", "-env.json", ".log")):
+                    raise ValueError("请先保留中断记录 " + name)
                 if name in TESTS:
                     r0.SUITES[name] = TESTS[name]
                 r0.run(argparse.Namespace(serial=args.serial, suite=name, out=root / name, rounds=1, apk=manifest["apk"],

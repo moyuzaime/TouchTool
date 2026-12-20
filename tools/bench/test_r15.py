@@ -122,3 +122,35 @@ class ReleaseReportTest(unittest.TestCase):
                     r15_endurance.run(args)
                 identify.assert_not_called()
             self.assertFalse((root / "manifest.json").exists())
+
+    def test_matrix_cannot_replay_first_round_or_reverse_samples(self):
+        folder = r0.ROOT / "docs/reports/performance/R0"
+        env, rows = r0.read_suite(folder, "runtime")
+        sequence = r15_matrix.Sequence()
+        with mock.patch.object(r15_matrix, "check_suite", return_value=(env, rows)):
+            sequence.accept(folder, "A", "runtime", {})
+            with self.assertRaisesRegex(ValueError, "采集顺序"):
+                sequence.accept(folder, "A", "runtime", {})
+        with mock.patch.object(r15_matrix, "check_suite", return_value=(dict(env, sha256="different"), rows)):
+            with self.assertRaisesRegex(ValueError, "采集顺序"):
+                sequence.accept(folder, "B", "runtime", {})
+        next_env = dict(env, sha256="different", started=env["finished"])
+        with mock.patch.object(r15_matrix, "check_suite", return_value=(next_env, rows)):
+            sequence.accept(folder, "B", "runtime", {})
+
+    def test_interrupted_canvas_keeps_prior_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / "canvas7"
+            folder.mkdir()
+            log = folder / "canvas7.log"
+            log.write_text("stopped", encoding="utf8")
+            args = argparse.Namespace(serial="device", out=root, candidate=root)
+            manifest = dict(serial="device", phases=list(r15_endurance.PHASES),
+                            apk={r0.PKG:"a"*64, r0.PKG+".test":"b"*64})
+            r0.write_json(root / "manifest.json", manifest)
+            with mock.patch.object(r15_endurance, "identify", return_value=manifest), mock.patch.object(r0, "run") as run:
+                with self.assertRaisesRegex(ValueError, "中断记录"):
+                    r15_endurance.run(args)
+                run.assert_not_called()
+                self.assertEqual("stopped", log.read_text("utf8"))
