@@ -127,12 +127,13 @@ public abstract class PinBase implements Copyable {
                 PinMap pinMap = new PinMap();
                 map.forEach((key, v) -> {
                     PinBase pinKey = parseValue(key);
-                    PinBase pinValue = parseValue(v);
+                    // 类型模板只读转换结果。嵌套对象的成员也只转换一次。
+                    PinObject pinValue = (PinObject) parseValue(v);
                     if (pinMap.isDynamic()) {
                         pinMap.setKeyType(getTypeValue((PinObject) pinKey));
-                        pinMap.setValueType(getTypeValue((PinObject) pinValue));
+                        pinMap.setValueType(getTypeValue(pinValue));
                     }
-                    pinMap.put(new PinString(String.valueOf(key)), (PinObject) parseValue(v));
+                    pinMap.put(new PinString(String.valueOf(key)), pinValue);
                 });
                 return pinMap;
             }

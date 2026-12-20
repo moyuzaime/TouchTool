@@ -31,6 +31,13 @@ public class StringToNumberAction extends CalculateAction {
         reAddPins(textPin, numberPin, numbersPin);
     }
 
+    // 原列表可能已经传给下游，下一轮使用新容器和独立的首项。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        numbersPin.setValue(new PinList(new PinDouble()));
+        numberPin.setValue(new PinDouble());
+    }
+
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
         PinObject text = getPinValue(runnable, textPin);
@@ -46,7 +53,7 @@ public class StringToNumberAction extends CalculateAction {
             pinList.add(new PinDouble(Double.parseDouble(matcher.group())));
         }
         if (!pinList.isEmpty()) {
-            numberPin.setValue(pinList.get(0));
+            numberPin.setValue(new PinDouble(((PinDouble) pinList.get(0)).doubleValue()));
         }
     }
 }

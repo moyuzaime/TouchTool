@@ -1,0 +1,699 @@
+{
+  "logSha256": "24d649fbd3c0fceb30459842b3c99c5d99dbedb8c27359a4ef6ffd8d755e48ff",
+  "device": {
+    "sha256": {
+      "top.bogey.touch_tool.r0": "7eb197d2c7ddf68b7eab3cf523e29120cab96f05185d445f51a33c05d06928d0",
+      "top.bogey.touch_tool.r0.test": "1efcda2269eb05726e0759c911d168466384e72450bba9db48e65a9459a10896"
+    },
+    "model": "23113RKC6C",
+    "serial": "dae279cb",
+    "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+    "time": "2026-12-20T21:05:22.219527+08:00"
+  },
+  "limit": 4096,
+  "rounds": 6,
+  "contracts": {
+    "precisionDuplicatesAndFailures": [
+      {
+        "kind": "jsonContract",
+        "mode": "FRESH",
+        "rootRejected": 3,
+        "nestedLast": 2,
+        "numeric": 3,
+        "arraySize": 2
+      },
+      {
+        "kind": "jsonContract",
+        "mode": "SHARED",
+        "rootRejected": 3,
+        "nestedLast": 2,
+        "numeric": 3,
+        "arraySize": 2
+      },
+      {
+        "kind": "jsonContract",
+        "mode": "TREE",
+        "rootRejected": 3,
+        "nestedLast": 2,
+        "numeric": 3,
+        "arraySize": 2
+      }
+    ],
+    "depthAndSingleConversion": [
+      {
+        "kind": "jsonDepth",
+        "mode": "FRESH",
+        "depth": 255,
+        "rejected": 256,
+        "visits": 1,
+        "largeChars": 262155,
+        "largeParses": 2
+      },
+      {
+        "kind": "jsonDepth",
+        "mode": "SHARED",
+        "depth": 255,
+        "rejected": 256,
+        "visits": 1,
+        "largeChars": 262155,
+        "largeParses": 2
+      },
+      {
+        "kind": "jsonDepth",
+        "mode": "TREE",
+        "depth": 255,
+        "rejected": 256,
+        "visits": 1,
+        "largeChars": 262155,
+        "largeParses": 2
+      }
+    ],
+    "linkedValuesAndIsolation": [
+      {
+        "kind": "jsonIsolation",
+        "mode": "FRESH",
+        "linkedReads": 4,
+        "parses": 5,
+        "freshItems": 4
+      },
+      {
+        "kind": "jsonIsolation",
+        "mode": "SHARED",
+        "linkedReads": 4,
+        "parses": 5,
+        "freshItems": 4
+      },
+      {
+        "kind": "jsonIsolation",
+        "mode": "TREE",
+        "linkedReads": 4,
+        "parses": 4,
+        "freshItems": 4
+      }
+    ]
+  },
+  "warmups": 12,
+  "measurements": 72,
+  "results": {
+    "single": {
+      "runs": 64,
+      "fields": 1,
+      "chars": 116,
+      "modes": {
+        "FRESH": {
+          "ns": {
+            "count": 6,
+            "max": 6066250,
+            "p50": 4133958,
+            "p95": 6066250,
+            "p99": 6066250
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 111452312,
+            "p50": 101441112,
+            "p95": 111452312,
+            "p99": 111452312
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 112615576,
+            "p50": 102587992,
+            "p95": 112615576,
+            "p99": 112615576
+          },
+          "parses": 64,
+          "nsPerReadP50": 64593.09,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "SHARED": {
+          "ns": {
+            "count": 6,
+            "max": 4036146,
+            "p50": 2674948,
+            "p95": 4036146,
+            "p99": 4036146
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 112763096,
+            "p50": 102751896,
+            "p95": 112763096,
+            "p99": 112763096
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 113631448,
+            "p50": 103603864,
+            "p95": 113631448,
+            "p99": 113631448
+          },
+          "parses": 64,
+          "nsPerReadP50": 41796.06,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "TREE": {
+          "ns": {
+            "count": 6,
+            "max": 3726354,
+            "p50": 2504531,
+            "p95": 3726354,
+            "p99": 3726354
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 110436440,
+            "p50": 100425240,
+            "p95": 110436440,
+            "p99": 110436440
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 111304792,
+            "p50": 101277208,
+            "p95": 111304792,
+            "p99": 111304792
+          },
+          "parses": 64,
+          "nsPerReadP50": 39133.3,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        }
+      },
+      "ratiosP50": {
+        "FRESH/SHARED": {
+          "ns": 1.5454,
+          "alloc": null
+        },
+        "SHARED/TREE": {
+          "ns": 1.068,
+          "alloc": null
+        }
+      }
+    },
+    "four": {
+      "runs": 32,
+      "fields": 4,
+      "chars": 116,
+      "modes": {
+        "FRESH": {
+          "ns": {
+            "count": 6,
+            "max": 5701250,
+            "p50": 4930782,
+            "p95": 5701250,
+            "p99": 5701250
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 148678104,
+            "p50": 131900312,
+            "p95": 148678104,
+            "p99": 148678104
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 150955480,
+            "p50": 134177688,
+            "p95": 150955480,
+            "p99": 150955480
+          },
+          "parses": 128,
+          "nsPerReadP50": 38521.73,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "SHARED": {
+          "ns": {
+            "count": 6,
+            "max": 3569688,
+            "p50": 3032031,
+            "p95": 3569688,
+            "p99": 3569688
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 151070232,
+            "p50": 134308824,
+            "p95": 151070232,
+            "p99": 151070232
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 152757784,
+            "p50": 135979992,
+            "p95": 152757784,
+            "p99": 152757784
+          },
+          "parses": 128,
+          "nsPerReadP50": 23687.74,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "TREE": {
+          "ns": {
+            "count": 6,
+            "max": 2801510,
+            "p50": 2366823,
+            "p95": 2801510,
+            "p99": 2801510
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 147285400,
+            "p50": 130507608,
+            "p95": 147285400,
+            "p99": 147285400
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 148546968,
+            "p50": 131785560,
+            "p95": 148546968,
+            "p99": 148546968
+          },
+          "parses": 32,
+          "nsPerReadP50": 18490.8,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        }
+      },
+      "ratiosP50": {
+        "FRESH/SHARED": {
+          "ns": 1.6262,
+          "alloc": null
+        },
+        "SHARED/TREE": {
+          "ns": 1.2811,
+          "alloc": null
+        }
+      }
+    },
+    "repeated": {
+      "runs": 8,
+      "fields": 64,
+      "chars": 116,
+      "modes": {
+        "FRESH": {
+          "ns": {
+            "count": 6,
+            "max": 15927239,
+            "p50": 14004635,
+            "p95": 15927239,
+            "p99": 15927239
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 280374040,
+            "p50": 218900696,
+            "p95": 280374040,
+            "p99": 280374040
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 289434392,
+            "p50": 227977432,
+            "p95": 289434392,
+            "p99": 289434392
+          },
+          "parses": 512,
+          "nsPerReadP50": 27352.8,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "SHARED": {
+          "ns": {
+            "count": 6,
+            "max": 9962708,
+            "p50": 8591302,
+            "p95": 9962708,
+            "p99": 9962708
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 289532760,
+            "p50": 228059416,
+            "p95": 289532760,
+            "p99": 289532760
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 296184664,
+            "p50": 234711320,
+            "p95": 296184664,
+            "p99": 296184664
+          },
+          "parses": 512,
+          "nsPerReadP50": 16779.89,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "TREE": {
+          "ns": {
+            "count": 6,
+            "max": 6898229,
+            "p50": 6122031,
+            "p95": 6898229,
+            "p99": 6898229
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 275786456,
+            "p50": 214313112,
+            "p95": 275786456,
+            "p99": 275786456
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 280275672,
+            "p50": 218802328,
+            "p95": 280275672,
+            "p99": 280275672
+          },
+          "parses": 8,
+          "nsPerReadP50": 11957.09,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        }
+      },
+      "ratiosP50": {
+        "FRESH/SHARED": {
+          "ns": 1.6301,
+          "alloc": null
+        },
+        "SHARED/TREE": {
+          "ns": 1.4033,
+          "alloc": null
+        }
+      }
+    },
+    "large": {
+      "runs": 2,
+      "fields": 4,
+      "chars": 65648,
+      "modes": {
+        "FRESH": {
+          "ns": {
+            "count": 6,
+            "max": 10282500,
+            "p50": 9100052,
+            "p95": 10282500,
+            "p99": 10282500
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 450515160,
+            "p50": 168699672,
+            "p95": 450515160,
+            "p99": 450515160
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 435023256,
+            "p50": 184067864,
+            "p95": 435023256,
+            "p99": 435023256
+          },
+          "parses": 8,
+          "nsPerReadP50": 1137506.5,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "SHARED": {
+          "ns": {
+            "count": 6,
+            "max": 11568698,
+            "p50": 8927864,
+            "p95": 11568698,
+            "p99": 11568698
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 388820248,
+            "p50": 184149848,
+            "p95": 388820248,
+            "p99": 388820248
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 404155672,
+            "p50": 199485272,
+            "p95": 404155672,
+            "p99": 404155672
+          },
+          "parses": 8,
+          "nsPerReadP50": 1115983.0,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        },
+        "TREE": {
+          "ns": {
+            "count": 6,
+            "max": 10057969,
+            "p50": 8878750,
+            "p95": 10057969,
+            "p99": 10057969
+          },
+          "alloc": null,
+          "gc": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gcMs": {
+            "count": 6,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "heapBefore": {
+            "count": 6,
+            "max": 435105240,
+            "p50": 153282264,
+            "p95": 435105240,
+            "p99": 435105240
+          },
+          "heapAfter": {
+            "count": 6,
+            "max": 450433144,
+            "p50": 168617688,
+            "p95": 450433144,
+            "p99": 450433144
+          },
+          "parses": 8,
+          "nsPerReadP50": 1109843.75,
+          "bytesPerReadP50": null,
+          "gcTotal": 0,
+          "gcMsTotal": 0
+        }
+      },
+      "ratiosP50": {
+        "FRESH/SHARED": {
+          "ns": 1.0193,
+          "alloc": null
+        },
+        "SHARED/TREE": {
+          "ns": 1.0055,
+          "alloc": null
+        }
+      }
+    }
+  },
+  "allocationValid": false,
+  "missingAllocation": [
+    {
+      "sample": 73,
+      "case": "large",
+      "mode": "FRESH",
+      "round": 2
+    },
+    {
+      "sample": 74,
+      "case": "large",
+      "mode": "SHARED",
+      "round": 2
+    }
+  ],
+  "warning": "ART 分配缺测，整组禁用于分配结论"
+}

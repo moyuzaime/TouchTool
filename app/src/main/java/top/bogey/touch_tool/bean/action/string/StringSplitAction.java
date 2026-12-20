@@ -32,6 +32,12 @@ public class StringSplitAction extends CalculateAction {
         reAddPins(textPin, separatorPin, emptyPin, regexPin, resultPin);
     }
 
+    // 原列表可能已经传给下游，下一轮使用新容器。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        resultPin.setValue(new PinList(new PinString()));
+    }
+
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
         PinList value = resultPin.getValue(PinList.class);

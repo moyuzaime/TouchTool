@@ -30,10 +30,16 @@ public class StringSubStringAction extends CalculateAction {
 
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
-        PinObject text = getPinValue(runnable, textPin);
+        PinObject input = getPinValue(runnable, textPin);
+        String text = input.toString();
+        // 空串没有合法的一基索引，不触发起止位置的上游求值。
+        if (text.isEmpty()) {
+            resultPin.getValue(PinString.class).setValue("");
+            return;
+        }
         PinNumber<?> start = getPinValue(runnable, startPin);
         PinNumber<?> end = getPinValue(runnable, endPin);
-        int max = text.toString().length();
+        int max = text.length();
         int startPos = start.intValue();
         if (startPos < 0) {
             startPos = Math.max(0, max + startPos + 1);
@@ -50,11 +56,6 @@ public class StringSubStringAction extends CalculateAction {
             endPos = temp;
         }
 
-        if (text.toString().isEmpty()) {
-            resultPin.getValue(PinString.class).setValue("");
-        } else {
-            String result = text.toString().substring(startPos - 1, endPos);
-            resultPin.getValue(PinString.class).setValue(result);
-        }
+        resultPin.getValue(PinString.class).setValue(text.substring(startPos - 1, endPos));
     }
 }

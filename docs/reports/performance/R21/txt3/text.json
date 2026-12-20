@@ -1,0 +1,77 @@
+{
+  "sha256": "02ef2e838c2146c8655ba0b9525d712aea16549794e7b2848e0b3815f395db57",
+  "methods": 8,
+  "rows": 108,
+  "pairs": 54,
+  "steps": 637,
+  "evaluations": 1145,
+  "expectedErrors": 3,
+  "frameJni": 1130,
+  "frameBytes": 62480,
+  "batches": [
+    {
+      "utf16": 32,
+      "iterations": 1,
+      "JAVA": {
+        "elapsedMedianNs": 1830468.5,
+        "inputMedianNs": 67813.0,
+        "allocationMedian": 688128.0,
+        "missingAllocations": 0
+      },
+      "RUST_FRAMES": {
+        "elapsedMedianNs": 2065026.0,
+        "inputMedianNs": 71640.5,
+        "allocationMedian": 671744.0,
+        "missingAllocations": 0
+      }
+    },
+    {
+      "utf16": 32,
+      "iterations": 32,
+      "JAVA": {
+        "elapsedMedianNs": 3117734.5,
+        "inputMedianNs": 889610.0,
+        "allocationMedian": 761856.0,
+        "missingAllocations": 0
+      },
+      "RUST_FRAMES": {
+        "elapsedMedianNs": 3286927.0,
+        "inputMedianNs": 935884.0,
+        "allocationMedian": 770048.0,
+        "missingAllocations": 0
+      }
+    },
+    {
+      "utf16": 32768,
+      "iterations": 1,
+      "JAVA": {
+        "elapsedMedianNs": 6025521.0,
+        "inputMedianNs": 3526354.0,
+        "allocationMedian": 3072000.0,
+        "missingAllocations": 0
+      },
+      "RUST_FRAMES": {
+        "elapsedMedianNs": 6232369.5,
+        "inputMedianNs": 3485338.5,
+        "allocationMedian": 3231744.0,
+        "missingAllocations": 0
+      }
+    },
+    {
+      "utf16": 32768,
+      "iterations": 32,
+      "JAVA": {
+        "elapsedMedianNs": 114874635.0,
+        "inputMedianNs": 112040130.0,
+        "allocationMedian": 48390144.0,
+        "missingAllocations": 0
+      },
+      "RUST_FRAMES": {
+        "elapsedMedianNs": 114531692.5,
+        "inputMedianNs": 111275053.0,
+        "allocationMedian": 48582656.0,
+        "missingAllocations": 0
+      }
+    }
+  ]
+}

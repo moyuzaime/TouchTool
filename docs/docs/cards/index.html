@@ -2781,6 +2781,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：提取文本中的数值。用正则 <code>-?\d+(\.\d+)?</code> 找出文本中所有整数与小数（含负号），第一个数值写入「数值」，全部数值写入「数值列表」；文本为空时不计算。
 </li>
+<li><strong>求值规则</strong>　按十进制片段提取，指数部分单独匹配。首个数字和列表独立输出，旧列表不被下一次执行清空。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_NUMBER.png"><img src="../../cards/STRING_TO_NUMBER.png" loading="lazy" alt="文本转数值卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -2816,6 +2818,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-STRING_SUBSTRING" style="margin-top:2rem;">文本截取（<code>ActionType.STRING_SUBSTRING</code>）</h3>
 <ul>
 <li><strong>用途</strong>：将文本截取为指定范围的文本。按从 1 起算的起始/结束位置截取（含起始、不含结束），负数表示从末尾倒数；越界位置自动收敛到文本范围，起始大于结束时自动交换。
+</li>
+<li><strong>求值规则</strong>　按 Java UTF-16 的一基闭区间截取。空输入直接返回空文本，不读取起止位置。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/STRING_SUBSTRING.png"><img src="../../cards/STRING_SUBSTRING.png" loading="lazy" alt="文本截取卡片" width="221" /></a>
 </li>
@@ -2857,6 +2861,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-STRING_SPLIT" style="margin-top:2rem;">文本分割（<code>ActionType.STRING_SPLIT</code>）</h3>
 <ul>
 <li><strong>用途</strong>：将文本按分割符分割为多个文本。分割符留空时按单个字符拆分；开启正则模式时分割符按正则处理，否则作为普通文本（特殊字符自动转义）；开启剔除空字符时每段先去除首尾空白、空段丢弃。
+</li>
+<li><strong>求值规则</strong>　空分隔符按 Unicode 码点拆分，非空分隔符遵循 Java split 的尾空字段规则。每次执行产生独立列表。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/STRING_SPLIT.png"><img src="../../cards/STRING_SPLIT.png" loading="lazy" alt="文本分割卡片" width="240" /></a>
 </li>
@@ -3086,6 +3092,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-PARSE_JSON" style="margin-top:2rem;">JSON解析（<code>ActionType.PARSE_JSON</code>）</h3>
 <ul>
 <li><strong>用途</strong>：解析 JSON 字符串。以 <code>{</code> 开头解析为字典（键值对），以 <code>[</code> 开头解析为列表，写入结果针脚；输入针脚可直接选取文件内容。
+</li>
+<li><strong>求值规则</strong>　沿用 Gson 数值和重复键规则。嵌套成员只转换一次，每次输出的集合均可独立修改。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/PARSE_JSON.png"><img src="../../cards/PARSE_JSON.png" loading="lazy" alt="JSON解析卡片" width="230" /></a>
 </li>

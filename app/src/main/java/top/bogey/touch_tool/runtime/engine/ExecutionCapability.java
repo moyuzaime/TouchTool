@@ -40,6 +40,14 @@ public enum ExecutionCapability {
             case CHECK_NUMBER_IN_VALUE_AREA -> actual == top.bogey.touch_tool.bean.action.number.CheckNumberInValueArea.class ? VALUE : JAVA;
             case NUMBER_TO_VALUE_AREA -> actual == top.bogey.touch_tool.bean.action.number.NumberToValueArea.class ? VALUE : JAVA;
             case MATH_EXPRESSION -> actual == top.bogey.touch_tool.bean.action.number.MathExpressionAction.class ? VALUE : JAVA;
+            case STRING_FROM_OBJECT -> actual == top.bogey.touch_tool.bean.action.string.StringFromObjectAction.class ? VALUE : JAVA;
+            case STRING_TO_NUMBER -> actual == top.bogey.touch_tool.bean.action.string.StringToNumberAction.class ? VALUE : JAVA;
+            case STRING_APPEND -> actual == top.bogey.touch_tool.bean.action.string.StringAppendAction.class ? VALUE : JAVA;
+            case STRING_SUBSTRING -> actual == top.bogey.touch_tool.bean.action.string.StringSubStringAction.class ? VALUE : JAVA;
+            case STRING_SPLIT -> actual == top.bogey.touch_tool.bean.action.string.StringSplitAction.class ? VALUE : JAVA;
+            case STRING_EQUAL -> actual == top.bogey.touch_tool.bean.action.string.StringEqualAction.class ? VALUE : JAVA;
+            case STRING_REPLACE -> actual == top.bogey.touch_tool.bean.action.string.StringReplaceAction.class ? VALUE : JAVA;
+            case PARSE_JSON -> actual == top.bogey.touch_tool.bean.action.string.ParseJsonAction.class ? VALUE : JAVA;
             case READ_SCREEN_TEXT -> actual == top.bogey.touch_tool.bean.action.string.ReadScreenTextAction.class ? HOST : JAVA;
             case BOOLEAN_AND -> actual == top.bogey.touch_tool.bean.action.bool.BooleanAndAction.class ? VALUE : JAVA;
             case BOOLEAN_NOT -> actual == top.bogey.touch_tool.bean.action.bool.BooleanNotAction.class ? VALUE : JAVA;
