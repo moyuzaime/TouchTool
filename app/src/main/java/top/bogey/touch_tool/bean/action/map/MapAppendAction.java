@@ -14,9 +14,10 @@ import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinAdd;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
+import top.bogey.touch_tool.runtime.adapter.CollectionWrite;
 import top.bogey.touch_tool.service.TaskRunnable;
 
-public class MapAppendAction extends MapExecuteAction implements DynamicPinsAction {
+public class MapAppendAction extends MapExecuteAction implements DynamicPinsAction, CollectionWrite {
     private final static Pin morePin = new Pin(new PinMap());
 
     private final transient Pin addPin = new Pin(new PinAdd(morePin), R.string.pin_add_pin);
@@ -37,6 +38,13 @@ public class MapAppendAction extends MapExecuteAction implements DynamicPinsActi
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        performWrite(runnable);
+        executeNext(runnable, outPin);
+    }
+
+    // 仅完成本卡的取值与写入，保留集合和成员原有的引用关系。
+    @Override
+    public void performWrite(TaskRunnable runnable) {
         PinMap result = resultPin.getValue(PinMap.class);
         for (Pin p : runnable.inputPins(this)) {
             PinMap map = getPinValue(runnable, p);
@@ -44,7 +52,6 @@ public class MapAppendAction extends MapExecuteAction implements DynamicPinsActi
                 result.putAll(map);
             }
         }
-        executeNext(runnable, outPin);
     }
 
     @Override

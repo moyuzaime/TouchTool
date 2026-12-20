@@ -372,7 +372,7 @@ public class EngineReplayDeviceTest {
         List<Pin> values = call.getDynamicPins().stream().filter(p -> !p.isVertical()).toList();
         assertEquals(4, values.size());
         String name = (map ? "map" : "list") + (mutate ? "-child-write" : "-child-return");
-        replay(name, root, mutate ? "JAVA_FALLBACK" : "RUST_FRAMES", mutate ? 5 : 4, copy -> {
+        replay(name, root, "RUST_FRAMES", mutate ? 5 : 4, copy -> {
             PinObject runtime = copy.getVariable(source.getId()).getSaveValue();
             Action caller = copy.getAction(call.getId());
             for (Pin p : values) assertSame(runtime, caller.getPinByUid(p.getUid()).getValue());

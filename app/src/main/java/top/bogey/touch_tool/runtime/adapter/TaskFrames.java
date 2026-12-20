@@ -377,6 +377,9 @@ public final class TaskFrames implements AutoCloseable {
         } else if (action instanceof SetVariableAction set) {
             set.assign(run);
             output = set.getOutPin();
+        } else if (action instanceof CollectionWrite write) {
+            write.performWrite(run);
+            output = write.getOutPin();
         } else {
             output = ((BusinessAction) action).dispatch(run, event.ticket(), event.steps());
             if (output == null) {

@@ -12,6 +12,7 @@ import java.util.Map;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
@@ -51,8 +52,9 @@ public class MapForeachAction extends MapExecuteAction {
                 if (runnable.isCurrentInterrupt()) return;
                 if (!startAction.equals(runnable.getAction())) return;
                 if (isBreak) break;
-                keyPin.setValue(returnValue(entry.getKey()));
-                valuePin.setValue(returnValue(entry.getValue()));
+                PinObject key = entry.getKey(), value = entry.getValue();
+                keyPin.setValue(key == null ? CollectionOutput.empty(map.getKeyType()) : returnValue(key));
+                valuePin.setValue(value == null ? CollectionOutput.empty(map.getValueType()) : returnValue(value));
                 executeNext(runnable, outPin);
             }
             executeNext(runnable, completePin);
@@ -72,6 +74,8 @@ public class MapForeachAction extends MapExecuteAction {
     @Override
     public void resetReturnValue(TaskRunnable runnable, Pin pin) {
         if (pin == inPin) {
+            CollectionOutput.detach(keyPin);
+            CollectionOutput.detach(valuePin);
             super.resetReturnValue(runnable, pin);
         }
     }

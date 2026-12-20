@@ -57,7 +57,9 @@ public class MakeMapAction extends MapCalculateAction implements DynamicPinsActi
 
     @Override
     public void resetReturnValue(TaskRunnable runnable, Pin pin) {
-        mapPin.getValue().reset();
+        // 新构造不能覆盖上次已交付的字典。
+        PinMap previous = mapPin.getValue();
+        mapPin.setValue(new PinMap(previous.getKeyType(), previous.getValueType()));
     }
 
     @Override

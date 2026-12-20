@@ -25,7 +25,7 @@ public class PinMultiSelectDropdown extends PinMultiSelect {
     public PinMultiSelectDropdown copy() {
         PinMultiSelectDropdown copy = new PinMultiSelectDropdown(getValueType());
         for (PinObject value : this) {
-            copy.add((PinObject) value.copy());
+            copy.add(value == null ? null : (PinObject) value.copy());
         }
         copy.getSelectObjects().addAll(getSelectObjects());
         return copy;

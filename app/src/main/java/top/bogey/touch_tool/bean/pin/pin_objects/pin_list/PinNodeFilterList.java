@@ -48,7 +48,7 @@ public class PinNodeFilterList extends PinList {
     @Override
     public PinNodeFilterList copy() {
         PinNodeFilterList copy = new PinNodeFilterList();
-        for (PinObject row : this) copy.add((PinObject) row.copy());
+        for (PinObject row : this) copy.add(row == null ? null : (PinObject) row.copy());
         return copy;
     }
 }

@@ -31,7 +31,7 @@ public class PinMultiSelect extends PinList {
     @Override
     public PinMultiSelect copy() {
         PinMultiSelect copy = new PinMultiSelect(getValueType());
-        for (PinObject value : this) copy.add((PinObject) value.copy());
+        for (PinObject value : this) copy.add(value == null ? null : (PinObject) value.copy());
         copy.selectObjects.addAll(selectObjects);
         return copy;
     }

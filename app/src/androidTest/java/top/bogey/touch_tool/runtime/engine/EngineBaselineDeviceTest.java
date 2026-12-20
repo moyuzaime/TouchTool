@@ -299,7 +299,7 @@ public class EngineBaselineDeviceTest {
     private static void overlap(boolean map, boolean mutate, boolean candidate) throws Exception {
         Task task = EngineReplayDeviceTest.collectionTask(map, mutate);
         ManualStartAction start = (ManualStartAction) task.getActions().get(0);
-        String path = candidate ? (mutate ? "JAVA_FALLBACK" : "RUST_FRAMES") : "JAVA";
+        String path = candidate ? "RUST_FRAMES" : "JAVA";
         EngineOptions.configure(candidate);
         List<String> order = new ArrayList<>();
         TaskRunnable first = new TaskRunnable(task, start) {

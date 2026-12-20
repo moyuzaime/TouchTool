@@ -1,0 +1,1488 @@
+{
+  "logSha256": "f4dc5f93d1ab2f0f0084b14f6a279d0e77ccab8d7e88a0dbe31570358efd5a77",
+  "device": {
+    "sha256": {
+      "top.bogey.touch_tool.r0": "c6c927e8f2421fec7ba67b1f26ca764d1cdf19f3e6e159cac1201c00d53417d2",
+      "top.bogey.touch_tool.r0.test": "55d67411010289538241c867d3255c40ca5c0ab33bc6cfe76e4558d29facf13d"
+    },
+    "model": "23113RKC6C",
+    "serial": "dae279cb",
+    "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+    "time": "2026-12-20T20:34:03.987992+08:00"
+  },
+  "run": {
+    "kind": "collectionsStart",
+    "schema": 1,
+    "model": "23113RKC6C",
+    "sdk": 37,
+    "package": "top.bogey.touch_tool.r0",
+    "rounds": 4,
+    "apk": "c6c927e8f2421fec7ba67b1f26ca764d1cdf19f3e6e159cac1201c00d53417d2",
+    "testApk": "55d67411010289538241c867d3255c40ca5c0ab33bc6cfe76e4558d29facf13d"
+  },
+  "warmups": 18,
+  "measurements": 72,
+  "releasedRefs": 180,
+  "rustPeakScope": "process-since-load",
+  "heapPeakScope": "2ms-warmup-sampled",
+  "results": {
+    "QUERY/8": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 9737916,
+            "p50": 8255677,
+            "p95": 9737916,
+            "p99": 9737916
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 9831458,
+            "p50": 8329167,
+            "p95": 9831458,
+            "p99": 9831458
+          },
+          "alloc": {
+            "count": 4,
+            "max": 983104,
+            "p50": 966720,
+            "p95": 983104,
+            "p99": 983104
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 29740,
+            "p50": 26770,
+            "p95": 29740,
+            "p99": 29740
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 70212,
+            "p50": 55053,
+            "p95": 70212,
+            "p99": 70212
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 23,
+            "p50": 23,
+            "p95": 23,
+            "p99": 23
+          },
+          "bytes": {
+            "count": 4,
+            "max": 1264,
+            "p50": 1264,
+            "p95": 1264,
+            "p99": 1264
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 640,
+          "warmup": {
+            "javaBefore": 38781912,
+            "nativeBefore": 55907376,
+            "javaPeak": 42271768,
+            "nativePeak": 55941072,
+            "peakSamples": 7
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 8513750,
+            "p50": 6320677,
+            "p95": 8513750,
+            "p99": 8513750
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 54796927,
+            "p50": 7337031,
+            "p95": 54796927,
+            "p99": 54796927
+          },
+          "alloc": {
+            "count": 4,
+            "max": 3244240,
+            "p50": 966720,
+            "p95": 3244240,
+            "p99": 3244240
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 640,
+          "warmup": {
+            "javaBefore": 48776264,
+            "nativeBefore": 56632816,
+            "javaPeak": 49857672,
+            "nativePeak": 56732288,
+            "peakSamples": 6
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.7656,
+        "drainedNs": 0.8809,
+        "alloc": 1.0
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "MUTATE/8": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 8409531,
+            "p50": 4761615,
+            "p95": 8409531,
+            "p99": 8409531
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 8508958,
+            "p50": 4905261,
+            "p95": 8508958,
+            "p99": 8508958
+          },
+          "alloc": {
+            "count": 4,
+            "max": 1064960,
+            "p50": 1048576,
+            "p95": 1064960,
+            "p99": 1064960
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 32448,
+            "p50": 19635,
+            "p95": 32448,
+            "p99": 32448
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 79742,
+            "p50": 47917,
+            "p95": 79742,
+            "p99": 79742
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 36,
+            "p50": 36,
+            "p95": 36,
+            "p99": 36
+          },
+          "bytes": {
+            "count": 4,
+            "max": 2184,
+            "p50": 2184,
+            "p95": 2184,
+            "p99": 2184
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 25465264,
+            "nativeBefore": 67404048,
+            "javaPeak": 26579376,
+            "nativePeak": 67511152,
+            "peakSamples": 4
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 7609843,
+            "p50": 5623333,
+            "p95": 7609843,
+            "p99": 7609843
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 7715573,
+            "p50": 5709323,
+            "p95": 7715573,
+            "p99": 7715573
+          },
+          "alloc": {
+            "count": 4,
+            "max": 1150976,
+            "p50": 1134592,
+            "p95": 1150976,
+            "p99": 1150976
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 26595808,
+            "nativeBefore": 67404352,
+            "javaPeak": 27730400,
+            "nativePeak": 67404352,
+            "peakSamples": 4
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 1.181,
+        "drainedNs": 1.1639,
+        "alloc": 1.082
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "FOREACH/8": {
+      "candidate": "JAVA_FALLBACK",
+      "paths": {
+        "JAVA_FALLBACK": {
+          "ns": {
+            "count": 4,
+            "max": 6389114,
+            "p50": 5467709,
+            "p95": 6389114,
+            "p99": 6389114
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 6496562,
+            "p50": 5563438,
+            "p95": 6496562,
+            "p99": 6496562
+          },
+          "alloc": {
+            "count": 4,
+            "max": 933984,
+            "p50": 933952,
+            "p95": 933984,
+            "p99": 933984
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 22154368,
+            "nativeBefore": 48238496,
+            "javaPeak": 23121088,
+            "nativePeak": 48238560,
+            "peakSamples": 5
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 8156875,
+            "p50": 6376198,
+            "p95": 8156875,
+            "p99": 8156875
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 8283854,
+            "p50": 6489427,
+            "p95": 8283854,
+            "p99": 8283854
+          },
+          "alloc": {
+            "count": 4,
+            "max": 933952,
+            "p50": 933952,
+            "p95": 933952,
+            "p99": 933952
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 23121136,
+            "nativeBefore": 48238672,
+            "javaPeak": 24055120,
+            "nativePeak": 48238672,
+            "peakSamples": 4
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 1.1662,
+        "drainedNs": 1.1664,
+        "alloc": 1.0
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "QUERY/1000": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 38390261,
+            "p50": 33299323,
+            "p95": 38390261,
+            "p99": 38390261
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 38446198,
+            "p50": 33344531,
+            "p95": 38446198,
+            "p99": 38446198
+          },
+          "alloc": {
+            "count": 4,
+            "max": 7303232,
+            "p50": 7286880,
+            "p95": 7303232,
+            "p99": 7303232
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 23437,
+            "p50": 16041,
+            "p95": 23437,
+            "p99": 23437
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 1670418,
+            "p50": 1349502,
+            "p95": 1670418,
+            "p99": 1670418
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 2007,
+            "p50": 2007,
+            "p95": 2007,
+            "p99": 2007
+          },
+          "bytes": {
+            "count": 4,
+            "max": 112368,
+            "p50": 112368,
+            "p95": 112368,
+            "p99": 112368
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "gc": 1,
+          "gcMs": 19,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 22393600,
+            "nativeBefore": 48239584,
+            "javaPeak": 29696832,
+            "nativePeak": 48348544,
+            "peakSamples": 33
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 40392917,
+            "p50": 27250625,
+            "p95": 40392917,
+            "p99": 40392917
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 40399688,
+            "p50": 27305937,
+            "p95": 40399688,
+            "p99": 40399688
+          },
+          "alloc": {
+            "count": 4,
+            "max": 7815248,
+            "p50": 7782464,
+            "p95": 7815248,
+            "p99": 7815248
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 29713264,
+            "nativeBefore": 48242448,
+            "javaPeak": 37495728,
+            "nativePeak": 48351216,
+            "peakSamples": 23
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.8184,
+        "drainedNs": 0.8189,
+        "alloc": 1.068
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "MUTATE/1000": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 29310052,
+            "p50": 17131666,
+            "p95": 29310052,
+            "p99": 29310052
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 29403855,
+            "p50": 17459010,
+            "p95": 29403855,
+            "p99": 29403855
+          },
+          "alloc": {
+            "count": 4,
+            "max": 6320128,
+            "p50": 6303744,
+            "p95": 6320128,
+            "p99": 6320128
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 33333,
+            "p50": 21355,
+            "p95": 33333,
+            "p99": 33333
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 1358560,
+            "p50": 1092067,
+            "p95": 1358560,
+            "p99": 1358560
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 3012,
+            "p50": 3012,
+            "p95": 3012,
+            "p99": 3012
+          },
+          "bytes": {
+            "count": 4,
+            "max": 168840,
+            "p50": 168840,
+            "p95": 168840,
+            "p99": 168840
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 22568520,
+            "nativeBefore": 48259056,
+            "javaPeak": 28905032,
+            "nativePeak": 48260272,
+            "peakSamples": 11
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 19501407,
+            "p50": 17229219,
+            "p95": 19501407,
+            "p99": 19501407
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 19681459,
+            "p50": 17322136,
+            "p95": 19681459,
+            "p99": 19681459
+          },
+          "alloc": {
+            "count": 4,
+            "max": 6688768,
+            "p50": 6656000,
+            "p95": 6688768,
+            "p99": 6688768
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 28921464,
+            "nativeBefore": 48259488,
+            "javaPeak": 35593848,
+            "nativePeak": 48260208,
+            "peakSamples": 10
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 1.0057,
+        "drainedNs": 0.9922,
+        "alloc": 1.0559
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "FOREACH/1000": {
+      "candidate": "JAVA_FALLBACK",
+      "paths": {
+        "JAVA_FALLBACK": {
+          "ns": {
+            "count": 4,
+            "max": 26675573,
+            "p50": 23055313,
+            "p95": 26675573,
+            "p99": 26675573
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 26731563,
+            "p50": 23131615,
+            "p95": 26731563,
+            "p99": 26731563
+          },
+          "alloc": {
+            "count": 4,
+            "max": 8224864,
+            "p50": 8224832,
+            "p95": 8224864,
+            "p99": 8224864
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 1,
+          "gcMs": 18,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 22558328,
+            "nativeBefore": 48264336,
+            "javaPeak": 30832312,
+            "nativePeak": 48387968,
+            "peakSamples": 15
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 29660365,
+            "p50": 20900104,
+            "p95": 29660365,
+            "p99": 29660365
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 29732188,
+            "p50": 20906979,
+            "p95": 29732188,
+            "p99": 29732188
+          },
+          "alloc": {
+            "count": 4,
+            "max": 8208464,
+            "p50": 8192080,
+            "p95": 8208464,
+            "p99": 8208464
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 0,
+          "gcMs": 0,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 30848744,
+            "nativeBefore": 48265424,
+            "javaPeak": 39040808,
+            "nativePeak": 48372432,
+            "peakSamples": 14
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.9065,
+        "drainedNs": 0.9038,
+        "alloc": 0.996
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "QUERY/10000": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 218347031,
+            "p50": 216498437,
+            "p95": 218347031,
+            "p99": 218347031
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 218396979,
+            "p50": 216549531,
+            "p95": 218396979,
+            "p99": 218396979
+          },
+          "alloc": {
+            "count": 4,
+            "max": 63866392,
+            "p50": 63803488,
+            "p95": 63866392,
+            "p99": 63866392
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 19010,
+            "p50": 17240,
+            "p95": 19010,
+            "p99": 19010
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 11300633,
+            "p50": 6203707,
+            "p95": 11300633,
+            "p99": 11300633
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 20007,
+            "p50": 20007,
+            "p95": 20007,
+            "p99": 20007
+          },
+          "bytes": {
+            "count": 4,
+            "max": 1120368,
+            "p50": 1120368,
+            "p95": 1120368,
+            "p99": 1120368
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 648,
+            "p50": 648,
+            "p95": 648,
+            "p99": 648
+          },
+          "gc": 5,
+          "gcMs": 219,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 25337680,
+            "nativeBefore": 48268688,
+            "javaPeak": 89157520,
+            "nativePeak": 48377456,
+            "peakSamples": 105
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 258809843,
+            "p50": 197761510,
+            "p95": 258809843,
+            "p99": 258809843
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 258864062,
+            "p50": 197812656,
+            "p95": 258864062,
+            "p99": 258864062
+          },
+          "alloc": {
+            "count": 4,
+            "max": 68690488,
+            "p50": 68116544,
+            "p95": 68690488,
+            "p99": 68690488
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 5,
+          "gcMs": 245,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 26296592,
+            "nativeBefore": 48270304,
+            "javaPeak": 89170280,
+            "nativePeak": 48377280,
+            "peakSamples": 95
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.9135,
+        "drainedNs": 0.9135,
+        "alloc": 1.0676
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "MUTATE/10000": {
+      "candidate": "RUST_FRAMES",
+      "paths": {
+        "RUST_FRAMES": {
+          "ns": {
+            "count": 4,
+            "max": 144179792,
+            "p50": 142777135,
+            "p95": 144179792,
+            "p99": 144179792
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 144453386,
+            "p50": 143061458,
+            "p95": 144453386,
+            "p99": 144453386
+          },
+          "alloc": {
+            "count": 4,
+            "max": 53153792,
+            "p50": 53125064,
+            "p95": 53153792,
+            "p99": 53153792
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 22916,
+            "p50": 17552,
+            "p95": 22916,
+            "p99": 22916
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 6102519,
+            "p50": 6073243,
+            "p95": 6102519,
+            "p99": 6102519
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 30012,
+            "p50": 30012,
+            "p95": 30012,
+            "p99": 30012
+          },
+          "bytes": {
+            "count": 4,
+            "max": 1680840,
+            "p50": 1680840,
+            "p95": 1680840,
+            "p99": 1680840
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 1536,
+            "p50": 1536,
+            "p95": 1536,
+            "p99": 1536
+          },
+          "gc": 3,
+          "gcMs": 185,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 26852504,
+            "nativeBefore": 48292096,
+            "javaPeak": 79975272,
+            "nativePeak": 48293584,
+            "peakSamples": 58
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 133292968,
+            "p50": 117435104,
+            "p95": 133292968,
+            "p99": 133292968
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 133608125,
+            "p50": 117647239,
+            "p95": 133608125,
+            "p99": 133608125
+          },
+          "alloc": {
+            "count": 4,
+            "max": 55918592,
+            "p50": 55917840,
+            "p95": 55918592,
+            "p99": 55918592
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 3,
+          "gcMs": 108,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 79991704,
+            "nativeBefore": 48292544,
+            "javaPeak": 99206040,
+            "nativePeak": 48404432,
+            "peakSamples": 67
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.8225,
+        "drainedNs": 0.8224,
+        "alloc": 1.0526
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    },
+    "FOREACH/10000": {
+      "candidate": "JAVA_FALLBACK",
+      "paths": {
+        "JAVA_FALLBACK": {
+          "ns": {
+            "count": 4,
+            "max": 205923438,
+            "p50": 185093906,
+            "p95": 205923438,
+            "p99": 205923438
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 205976250,
+            "p50": 185149166,
+            "p95": 205976250,
+            "p99": 205976250
+          },
+          "alloc": {
+            "count": 4,
+            "max": 72507456,
+            "p50": 72476680,
+            "p95": 72507456,
+            "p99": 72507456
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 3,
+          "gcMs": 166,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 26825800,
+            "nativeBefore": 48294384,
+            "javaPeak": 97268872,
+            "nativePeak": 48402096,
+            "peakSamples": 87
+          }
+        },
+        "JAVA": {
+          "ns": {
+            "count": 4,
+            "max": 212920989,
+            "p50": 181093490,
+            "p95": 212920989,
+            "p99": 212920989
+          },
+          "drainedNs": {
+            "count": 4,
+            "max": 212981094,
+            "p50": 181143073,
+            "p95": 212981094,
+            "p99": 212981094
+          },
+          "alloc": {
+            "count": 4,
+            "max": 72491216,
+            "p50": 72486824,
+            "p95": 72491216,
+            "p99": 72491216
+          },
+          "compileNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniNs": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "jniCalls": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "bytes": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustAllocated": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "rustFreed": {
+            "count": 4,
+            "max": 0,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "gc": 4,
+          "gcMs": 176,
+          "rustPeakProcess": 1144,
+          "warmup": {
+            "javaBefore": 32064496,
+            "nativeBefore": 48296048,
+            "javaPeak": 92841008,
+            "nativePeak": 48300352,
+            "peakSamples": 91
+          }
+        }
+      },
+      "javaOverCandidateP50": {
+        "ns": 0.9784,
+        "drainedNs": 0.9784,
+        "alloc": 1.0001
+      },
+      "thermalMax": 0,
+      "tempGapMaxTenthsC": 0
+    }
+  }
+}

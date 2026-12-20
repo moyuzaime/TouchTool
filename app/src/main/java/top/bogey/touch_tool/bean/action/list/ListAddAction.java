@@ -16,9 +16,10 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
+import top.bogey.touch_tool.runtime.adapter.CollectionWrite;
 import top.bogey.touch_tool.service.TaskRunnable;
 
-public class ListAddAction extends ListExecuteAction {
+public class ListAddAction extends ListExecuteAction implements CollectionWrite {
     private final transient Pin listPin = new Pin(new PinList());
     private final transient Pin elementPin = new Pin(new PinObject(PinSubType.DYNAMIC), R.string.pin_object);
     private final transient Pin resultPin = new Pin(new PinBoolean(), R.string.pin_boolean_result, true);
@@ -38,6 +39,13 @@ public class ListAddAction extends ListExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        performWrite(runnable);
+        executeNext(runnable, outPin);
+    }
+
+    // 仅完成本卡的取值与写入，保留集合和成员原有的引用关系。
+    @Override
+    public void performWrite(TaskRunnable runnable) {
         PinList list = getPinValue(runnable, listPin);
         PinObject element = getPinValue(runnable, elementPin);
         PinNumber<?> index = getPinValue(runnable, indexPin);
@@ -53,7 +61,6 @@ public class ListAddAction extends ListExecuteAction {
             added = true;
         }
         resultPin.getValue(PinBoolean.class).setValue(added);
-        executeNext(runnable, outPin);
     }
 
     @NonNull

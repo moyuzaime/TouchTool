@@ -23,6 +23,7 @@ import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.runtime.engine.EngineSession;
 import top.bogey.touch_tool.runtime.engine.ExecutionCapability;
@@ -100,6 +101,8 @@ final class FramePlan {
         if (task.getAction(action.getId()) != action || ExecutionCapability.of(action) == ExecutionCapability.JAVA)
             throw rejected(action);
         if (action instanceof WaitConditionAction wait && !wait.hasFixedWaitPins()) throw rejected(action);
+        if (action instanceof CollectionWrite && !(action instanceof ExecuteAction write && singleExit(write)))
+            throw rejected(action);
         for (Pin pin : action.getPins()) {
             if (!action.getId().equals(pin.getOwnerId()) || action.getPinById(pin.getId()) != pin)
                 throw invalid(task, action, pin);
@@ -110,6 +113,18 @@ final class FramePlan {
                     throw invalid(task, action, pin);
             }
         }
+    }
+
+    // 集合动态输入和成员仍由 Java 按需处理，计划只确认真实执行针脚和唯一后继。
+    private static boolean singleExit(ExecuteAction action) {
+        List<Pin> pins = action.getPins();
+        Pin in = action.getInPin(), out = action.getOutPin();
+        if (ExecutionCapability.of(action) != ExecutionCapability.CONTROL || pins.size() < 2
+                || pins.get(0) != in || pins.get(1) != out || in.isOut() || !out.isOut()
+                || in.isDynamic() || out.isDynamic() || !in.isSameClass(PinExecute.class)
+                || !out.isSameClass(PinExecute.class)) return false;
+        for (int i = 2; i < pins.size(); i++) if (pins.get(i).isVertical()) return false;
+        return true;
     }
 
     private static EngineSession.Rejected invalid(Task task, Action action, Pin pin) {
@@ -185,6 +200,7 @@ final class FramePlan {
                 } else if (action instanceof ExecuteAction execute) {
                     ActionAdapters adapter = ActionAdapters.find(action);
                     if (!(action instanceof DelayAction || action instanceof SetVariableAction
+                            || action instanceof CollectionWrite && singleExit(execute)
                             || adapter != null && adapter.invalidPin(execute) == null)) throw rejected(action);
                     List<Pin> outputs = new ArrayList<>();
                     for (Pin pin : action.getPins()) if (pin.isOut() && pin.isVertical()) outputs.add(pin);

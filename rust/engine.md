@@ -1,5 +1,9 @@
 # 执行引擎对照
 
+## R19 集合
+
+[能力清单](../docs/reports/performance/R19/actions.md) · [批处理与回退](../docs/reports/performance/R19/README.md)。计划语义版本 4。集合对象及资源引用由 Java 持有，控制帧只处理出口。单出口集合写入执行 performWrite 后交还后继。计算输出借出集合、修改输出交出原成员，重置时解除旧引用。切片逐项复制，拼接保留成员共享。遍历和排序仍用原 Java 迭代器及比较器。
+
 ## R18 变量和调度
 
 [能力表](../docs/reports/performance/R18/actions.md) · [K70 复算](../docs/reports/performance/R18/README.md)。计划语义版本 3。无循环直写仅接受局部、同型、保存关闭的常量、GET 和已支持的条件结果。嵌套控制帧的等待条件沿用 Java 取值顺序和时钟，睡眠返回先取值，仍为假且中断时不交付出口。独立等待仍走 Java。分支未处理异常只停止当前分支，不能计入正常完成数。

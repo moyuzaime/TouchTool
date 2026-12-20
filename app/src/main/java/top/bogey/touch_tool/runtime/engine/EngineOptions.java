@@ -28,7 +28,7 @@ public final class EngineOptions {
     record Version(Program payload, String entry, long[] frames, int first, int semantics,
                    RustCapabilities capabilities, FixedLayout layout) {
         // 协议与能力按本次原生库实际公布的集合绑定，Java 编码和适配行为变更时更新语义号。
-        private static final int SEMANTICS = 3;
+        private static final int SEMANTICS = 4;
 
         Version(Program payload, String entry, long[] frames, int first) {
             this(payload, entry, frames, first, SEMANTICS, RustCore.capabilities(), null);

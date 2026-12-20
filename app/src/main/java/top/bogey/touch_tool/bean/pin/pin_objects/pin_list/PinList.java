@@ -74,8 +74,9 @@ public class PinList extends PinObject implements List<PinObject> {
     @Override
     public PinList copy() {
         PinList pinList = new PinList(type, subType, valueType);
+        if (values.size() > 10 && pinList.values instanceof ArrayList<?> array) array.ensureCapacity(values.size());
         for (PinObject value : values) {
-            pinList.values.add((PinObject) value.copy());
+            pinList.values.add(value == null ? null : (PinObject) value.copy());
         }
         return pinList;
     }

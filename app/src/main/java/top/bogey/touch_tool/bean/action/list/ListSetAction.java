@@ -9,15 +9,17 @@ import java.util.List;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
+import top.bogey.touch_tool.runtime.adapter.CollectionWrite;
 import top.bogey.touch_tool.service.TaskRunnable;
 
-public class ListSetAction extends ListExecuteAction {
+public class ListSetAction extends ListExecuteAction implements CollectionWrite {
     private final transient Pin listPin = new Pin(new PinList());
     private final transient Pin indexPin = new Pin(new PinInteger(-1), R.string.list_action_index);
     private final transient Pin elementPin = new Pin(new PinObject(PinSubType.DYNAMIC), R.string.pin_object);
@@ -35,8 +37,22 @@ public class ListSetAction extends ListExecuteAction {
         reAddPin(resultPin, true);
     }
 
+    // 上一次返回的集合仍归其持有者使用。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        if (pin == inPin) CollectionOutput.detachMember(resultPin);
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        performWrite(runnable);
+        executeNext(runnable, outPin);
+    }
+
+    // 仅完成本卡的取值与写入，保留集合和成员原有的引用关系。
+    @Override
+    public void performWrite(TaskRunnable runnable) {
         PinList list = getPinValue(runnable, listPin);
         PinNumber<?> index = getPinValue(runnable, indexPin);
         PinObject element = getPinValue(runnable, elementPin);
@@ -48,7 +64,6 @@ public class ListSetAction extends ListExecuteAction {
         } else if (indexValue < 0 && indexValue >= -size) {
             resultPin.setValue(list.set(size + indexValue, element));
         }
-        executeNext(runnable, outPin);
     }
 
     @NonNull

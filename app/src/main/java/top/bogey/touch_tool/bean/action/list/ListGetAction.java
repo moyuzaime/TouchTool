@@ -9,6 +9,7 @@ import java.util.List;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
@@ -36,6 +37,13 @@ public class ListGetAction extends ListCalculateAction {
         reAddPin(existPin);
     }
 
+    // 上一次返回的集合仍归其持有者使用。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        CollectionOutput.detach(resultPin);
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
         PinList list = getPinValue(runnable, listPin);
@@ -43,13 +51,12 @@ public class ListGetAction extends ListCalculateAction {
         int indexValue = index.intValue();
         if (indexValue == 0) indexValue = 1;
         int size = list.size();
-        if (indexValue >= 1 && indexValue <= size) {
-            existPin.getValue(PinBoolean.class).setValue(true);
-            resultPin.setValue(returnValue(list.get(indexValue - 1)));
-        } else if (indexValue < 0 && indexValue >= -size) {
-            existPin.getValue(PinBoolean.class).setValue(true);
-            resultPin.setValue(returnValue(list.get(size + indexValue)));
-        }
+        int offset = indexValue > 0 ? indexValue - 1 : size + indexValue;
+        if (offset < 0 || offset >= size) return;
+        PinObject item = list.get(offset);
+        if (item == null) return;
+        existPin.getValue(PinBoolean.class).setValue(true);
+        resultPin.setValue(returnValue(item));
     }
 
     @NonNull

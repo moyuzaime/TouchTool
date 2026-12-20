@@ -10,6 +10,7 @@ import java.util.List;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
@@ -49,7 +50,8 @@ public class ListForeachAction extends ListExecuteAction {
                 if (runnable.isCurrentInterrupt()) return;
                 if (!startAction.equals(runnable.getAction())) return;
                 if (isBreak) break;
-                elementPin.setValue(returnValue(list.get(i)));
+                PinObject item = list.get(i);
+                elementPin.setValue(item == null ? CollectionOutput.empty(list.getValueType()) : returnValue(item));
                 indexPin.getValue(PinInteger.class).setValue(i + 1);
                 executeNext(runnable, outPin);
             }
@@ -70,6 +72,7 @@ public class ListForeachAction extends ListExecuteAction {
     @Override
     public void resetReturnValue(TaskRunnable runnable, Pin pin) {
         if (pin == inPin) {
+            CollectionOutput.detach(elementPin);
             super.resetReturnValue(runnable, pin);
         }
     }

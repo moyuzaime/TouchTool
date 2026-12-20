@@ -60,7 +60,8 @@ public class PinMap extends PinObject implements Map<PinObject, PinObject> {
     @Override
     public PinMap copy() {
         PinMap pinMap = new PinMap(keyType, valueType);
-        valueMap.forEach((key, value) -> pinMap.valueMap.put((PinObject) key.copy(), (PinObject) value.copy()));
+        valueMap.forEach((key, value) -> pinMap.valueMap.put(
+                key == null ? null : (PinObject) key.copy(), value == null ? null : (PinObject) value.copy()));
         return pinMap;
     }
 

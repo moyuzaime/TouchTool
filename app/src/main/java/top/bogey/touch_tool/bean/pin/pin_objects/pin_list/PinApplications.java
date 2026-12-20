@@ -43,7 +43,7 @@ public class PinApplications extends PinList {
     public PinList copy() {
         PinApplications pinApplications = new PinApplications(subType);
         for (PinObject pinObject : values) {
-            pinApplications.values.add((PinObject) pinObject.copy());
+            pinApplications.values.add(pinObject == null ? null : (PinObject) pinObject.copy());
         }
         return pinApplications;
     }

@@ -4379,6 +4379,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：遍历列表中的每个元素。每轮把当前元素写入「对象」、把序号（从 1 开始）写入「索引」，并从「执行」输出跑一轮循环体；全部遍历完走「完成」；循环体内连回「跳出循环」可提前结束，之后仍从「完成」继续。
 </li>
+<li><strong>集合行为</strong>　循环中输出的嵌套集合与原成员共享，下一次遍历不会清空已输出的集合。空引用保留索引，按元素类型的默认值输出。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_FOREACH.png"><img src="../../cards/LIST_FOREACH.png" loading="lazy" alt="遍历列表卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -4422,6 +4424,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：从列表中获取元素。按索引把元素写入「对象」；索引从 1 开始，填 0 按 1 处理，负数从末尾倒数（-1 取最后一个），取到元素时「结果」为真，越界时「结果」为假。
 </li>
+<li><strong>集合行为</strong>　索引指向空引用时按未命中处理。读取嵌套列表或字典保留原对象，再次查询不会清空此前返回的集合。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_GET.png"><img src="../../cards/LIST_GET.png" loading="lazy" alt="获取元素卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -4440,6 +4444,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-LIST_CHOICE" style="margin-top:2rem;">手动选择元素（<code>ActionType.LIST_CHOICE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：弹出选择窗口供使用者选择列表的一项。弹窗列出列表各项的文本，用户选中后把该项写入「对象」并从「执行」输出继续；超时未选或窗口被关闭则走「默认」。
+</li>
+<li><strong>集合行为</strong>　空引用不列为选项。选中位置已越界或变为空引用时走默认出口。再次执行不会清空之前选中的集合。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_CHOICE.png"><img src="../../cards/LIST_CHOICE.png" loading="lazy" alt="手动选择元素卡片" width="230" /></a>
 </li>
@@ -4465,6 +4471,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-LIST_SET" style="margin-top:2rem;">设置元素（<code>ActionType.LIST_SET</code>）</h3>
 <ul>
 <li><strong>用途</strong>：向列表中设置元素。把指定索引位置的元素替换为「元素」（索引规则同获取元素，默认 -1 替换最后一个），被替换掉的旧值写入「之前的对象」；索引越界时不处理。
+</li>
+<li><strong>集合行为</strong>　已替换的旧元素如果是集合，再次设置不会清空之前输出的集合。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_SET.png"><img src="../../cards/LIST_SET.png" loading="lazy" alt="设置元素卡片" width="230" /></a>
 </li>
@@ -4538,6 +4546,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-LIST_REMOVE" style="margin-top:2rem;">移除索引元素（<code>ActionType.LIST_REMOVE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：按索引从列表中移除元素。索引规则同获取元素（默认 -1 移除最后一个），被移除的元素写入「对象」，移除成功「结果」为真；索引越界时「结果」为假。
+</li>
+<li><strong>集合行为</strong>　移除的元素如果是集合，再次移除不会清空之前输出的集合。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_REMOVE.png"><img src="../../cards/LIST_REMOVE.png" loading="lazy" alt="移除索引元素卡片" width="202" /></a>
 </li>
@@ -4636,6 +4646,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取列表中指定范围的子列表。取「起始索引」到「结束索引」（均从 1 开始、包含两端）之间的元素组成新列表；负数从末尾倒数，越界自动收拢到列表范围内，起始大于结束时自动交换。
 </li>
+<li><strong>集合行为</strong>　切片保留输入元素类型，空列表返回同类型空切片。每次取出的切片独立保存，保留空引用占用的位置。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_SUBLIST.png"><img src="../../cards/LIST_SUBLIST.png" loading="lazy" alt="获取子列表卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -4654,6 +4666,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-LIST_SORT" style="margin-top:2rem;">列表排序（<code>ActionType.LIST_SORT</code>）</h3>
 <ul>
 <li><strong>用途</strong>：对列表中的元素进行排序。就地使用比较器排序：每次比较把两个元素分别写入两个「对象」针脚，并从「比较」输出执行一次比较分支，分支计算出的「比较结果」小于 0 表示前一个元素排前面、大于 0 排后面、等于 0 视为相等；排序完成后从「执行」输出继续。
+</li>
+<li><strong>空成员</strong>　比较器按元素类型的默认值比较空引用，排序结果仍保留原成员。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/LIST_SORT.png"><img src="../../cards/LIST_SORT.png" loading="lazy" alt="列表排序卡片" width="221" /></a>
 </li>
@@ -4703,6 +4717,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：新建一个字典。执行时把每一对「键」「值」针脚的值写入输出的「字典」针脚，键值针脚的取值类型跟随字典针脚的键/值类型设置。
 </li>
+<li><strong>集合行为</strong>　每次求值新建一个字典，保留键和值的类型。再次构造不会清空前一次结果。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/MAP_MAKE.png"><img src="../../cards/MAP_MAKE.png" loading="lazy" alt="新建字典卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -4721,6 +4737,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-MAP_FOREACH" style="margin-top:2rem;">遍历字典（<code>ActionType.MAP_FOREACH</code>）</h3>
 <ul>
 <li><strong>用途</strong>：遍历字典中的每个键值对：每轮把当前「键」「值」写入输出针脚，并从「执行」输出跑一轮循环体；遍历完走「完成」，循环体内连回「跳出循环」可提前结束。
+</li>
+<li><strong>集合行为</strong>　重新遍历不会清空此前作为键或值输出的嵌套集合。空引用按对应类型的默认值输出。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/MAP_FOREACH.png"><img src="../../cards/MAP_FOREACH.png" loading="lazy" alt="遍历字典卡片" width="163" /></a>
 </li>
@@ -4743,6 +4761,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-MAP_GET" style="margin-top:2rem;">获取值（<code>ActionType.MAP_GET</code>）</h3>
 <ul>
 <li><strong>用途</strong>：从字典中获取指定键的值，并用「结果」针脚输出该键是否存在。
+</li>
+<li><strong>集合行为</strong>　空值按未命中处理，判断键是否存在请用「字典是否包含键」。再次读取不会清空之前取出的集合。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/MAP_GET.png"><img src="../../cards/MAP_GET.png" loading="lazy" alt="获取值卡片" width="173" /></a>
 </li>
@@ -4833,7 +4853,9 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向字典中添加或替换值：键已存在则替换并输出旧值，不存在则新增。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_SET.png"><img src="../../cards/MAP_SET.png" loading="lazy" alt="添加或替换值卡片" width="192" /></a>
+<li><strong>集合行为</strong>　替换前的值如果是集合，后续写入不会把已输出的旧集合清空。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_SET.png"><img src="../../cards/MAP_SET.png" loading="lazy" alt="添加或替换值卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4854,7 +4876,9 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：从字典中移除指定键的键值对，被移除的值写入「之前的值」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_REMOVE.png"><img src="../../cards/MAP_REMOVE.png" loading="lazy" alt="移除键值对卡片" width="192" /></a>
+<li><strong>集合行为</strong>　移除的值如果是集合，再次移除不会清空之前取出的集合。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_REMOVE.png"><img src="../../cards/MAP_REMOVE.png" loading="lazy" alt="移除键值对卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>

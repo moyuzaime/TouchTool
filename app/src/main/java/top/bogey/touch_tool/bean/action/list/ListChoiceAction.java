@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
@@ -54,13 +55,20 @@ public class ListChoiceAction extends ListExecuteAction {
         reAddPin(defaultPin);
     }
 
+    // 上一次返回的集合仍归其持有者使用。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        if (pin == inPin) CollectionOutput.detach(resultPin);
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         PinList list = getPinValue(runnable, listPin);
         List<Choice> choices = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             PinObject pinObject = list.get(i);
-            choices.add(new Choice(String.valueOf(i), pinObject.toString(), null));
+            if (pinObject != null) choices.add(new Choice(String.valueOf(i), pinObject.toString(), null));
         }
 
         PinNumber<?> timeout = getPinValue(runnable, timeoutPin);
@@ -87,9 +95,12 @@ public class ListChoiceAction extends ListExecuteAction {
         String index = resultIndex.get();
         if (index != null) {
             int i = Integer.parseInt(index);
-            resultPin.setValue(returnValue(list.get(i)));
-            executeNext(runnable, outPin);
-            return;
+            PinObject selected = i >= 0 && i < list.size() ? list.get(i) : null;
+            if (selected != null) {
+                resultPin.setValue(returnValue(selected));
+                executeNext(runnable, outPin);
+                return;
+            }
         }
         executeNext(runnable, defaultPin);
     }

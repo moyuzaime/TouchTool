@@ -9,6 +9,7 @@ import java.util.List;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
@@ -42,8 +43,8 @@ public class ListSortAction extends ListExecuteAction {
     public void execute(TaskRunnable runnable, Pin pin) {
         PinList list = getPinValue(runnable, listPin);
         list.sort((element1, element2) -> {
-            elementPin1.setValue(element1.copy());
-            elementPin2.setValue(element2.copy());
+            elementPin1.setValue(element1 == null ? CollectionOutput.empty(list.getValueType()) : element1.copy());
+            elementPin2.setValue(element2 == null ? CollectionOutput.empty(list.getValueType()) : element2.copy());
             executeNext(runnable, comparePin);
             PinNumber<?> value = getPinValue(runnable, resultPin);
             return Double.compare(value.doubleValue(), 0);

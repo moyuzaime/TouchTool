@@ -7,9 +7,18 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R18/actions.md"
+REPORT = ROOT / "docs/reports/performance/R19/actions.md"
 FORMULAS = {"NUMBER_TO_INT", "NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
+COLLECTION_READS = {
+    "LIST_SIZE", "LIST_IS_EMPTY", "LIST_CONTAIN", "LIST_INDEX_OF", "LIST_GET", "LIST_SUBLIST", "LIST_MAKE",
+    "MAP_SIZE", "MAP_IS_EMPTY", "MAP_CONTAIN_KEY", "MAP_CONTAIN_VALUE", "MAP_GET", "MAP_KEYS", "MAP_VALUES", "MAP_MAKE",
+}
+COLLECTION_WRITES = {
+    "LIST_ADD", "LIST_REMOVE", "LIST_REMOVE_OBJECT", "LIST_APPEND", "LIST_CLEAR", "LIST_SET", "LIST_REVERSE",
+    "MAP_REMOVE", "MAP_APPEND", "MAP_CLEAR", "MAP_SET",
+}
 FRAME_LEAVES = {
+    **dict.fromkeys(COLLECTION_READS, "Java 保持集合引用、索引与空值语义"),
     "BOOLEAN_AND": "与、或、短路开启及关闭",
     "BOOLEAN_NOT": "否定结果及真假分支选择",
     "NUMBER_GREATER": "六种比较与双精度带符号零",
@@ -38,7 +47,7 @@ def registry():
                                text("runtime/adapter/ActionAdapters.java")))
     if any(classes.get(key) != cls for key, cls in adapters.items()):
         raise ValueError("业务适配类与卡片注册表不一致")
-    leaves = FORMULAS | FRAME_LEAVES.keys()
+    leaves = FORMULAS | FRAME_LEAVES.keys() | COLLECTION_WRITES
     if not leaves.issubset(classes):
         raise ValueError("控制帧能力缺少对应注册动作")
     # 校验两端的业务形状与公式种类。业务实现和注册须同时存在。
@@ -92,6 +101,10 @@ def classify(key, adapters):
         return "B", "混合帧中沿用 Java 轮询", "WaitCondition", "成功、超时、停止和间隔"
     if key in {"IF_LOGIC", "SEQUENCE_LOGIC"}:
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
+    if key in COLLECTION_WRITES:
+        return "B", "混合帧内 Java 单出口修改", "CollectionWrite", "共享、顺序、停止与修改传播"
+    if key in COLLECTION_READS:
+        return "B", "混合帧内 Java 按需读取", "CollectionRead", FRAME_LEAVES[key]
     if key in FRAME_LEAVES:
         suite = {"NUMBER_TO_VALUE_AREA": "Conditions / ConditionWrite",
                  "CHECK_NUMBER_IN_VALUE_AREA": "Conditions / ConditionWrite",
@@ -150,7 +163,7 @@ def build():
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R18 动作执行路径
+    return f"""# R19 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -173,7 +186,7 @@ if __name__ == "__main__":
         if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
             raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R18 动作路径表与注册信息不一致")
+            raise SystemExit("R19 动作路径表与注册信息不一致")
     else:
         CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)

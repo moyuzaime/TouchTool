@@ -33,6 +33,12 @@ public class ListSubListAction extends ListCalculateAction {
         reAddPin(resultPin, true);
     }
 
+    // calculate 每次创建独立切片，无需重置上次已交给下游的列表。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        resultPin.setValue(new PinList());
+    }
+
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
         PinList list = getPinValue(runnable, listPin);
@@ -40,6 +46,11 @@ public class ListSubListAction extends ListCalculateAction {
         PinNumber<?> endIndex = getPinValue(runnable, endIndexPin);
 
         int size = list.size();
+        PinList result = new PinList(list.getValueType());
+        if (size == 0) {
+            resultPin.setValue(result);
+            return;
+        }
         int start = startIndex.intValue();
         int end = endIndex.intValue();
 
@@ -58,11 +69,10 @@ public class ListSubListAction extends ListCalculateAction {
         int toIndex = end;
         List<PinObject> subList = list.subList(fromIndex, toIndex);
 
-        PinList result = new PinList();
         for (PinObject obj : subList) {
-            result.add((PinObject) obj.copy());
+            result.add(obj == null ? null : (PinObject) obj.copy());
         }
-        resultPin.setValue(returnValue(result));
+        resultPin.setValue(result);
     }
 
     @NonNull

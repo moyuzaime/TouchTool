@@ -10,6 +10,7 @@ import java.util.List;
 
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
@@ -34,6 +35,13 @@ public class MapGetAction extends MapCalculateAction {
         reAddPin(keyPin, true);
         reAddPin(resultPin, true);
         reAddPin(existPin);
+    }
+
+    // 上一次返回的集合仍归其持有者使用。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        CollectionOutput.detach(resultPin);
+        super.resetReturnValue(runnable, pin);
     }
 
     @Override
