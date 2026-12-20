@@ -75,7 +75,13 @@ public final class BusinessTasks implements AutoCloseable {
         model = models.isEmpty() ? null : models.get(0);
         prepareTasks();
         template = BusinessScreen.template();
-        mlkit = model == null ? new BusinessOcr() : null;
+        try {
+            mlkit = model == null ? new BusinessOcr() : null;
+        } catch (Exception | Error failure) {
+            template.recycle();
+            pool.shutdownNow();
+            throw failure;
+        }
         running = true;
     }
 

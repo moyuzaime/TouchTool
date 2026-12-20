@@ -28,7 +28,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 import top.bogey.touch_tool.MainApplication;
@@ -47,6 +49,8 @@ import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.runtime.adapter.AdapterRequest;
+import top.bogey.touch_tool.runtime.adapter.BusinessCall;
+import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
@@ -93,9 +97,17 @@ public class TaskRunnable implements Runnable {
     private final String runId;
     private final long generation;
     private long requestSequence;
-    private AdapterRequest<Pin> activeRequest;
+    private AdapterRequest<?> activeRequest;
+    // 所有分支与根停止在此处竞争。根正常完成时不关闭仍在运行的异步分支。
+    private final Object businessLock = new Object();
+    private Map<TaskRunnable, AdapterRequest<?>> branchRequests;
+    private volatile boolean businessStopped;
     private long businessNanos;
+    private long businessWaitNanos;
     private long unknownResults;
+    private long failedResults;
+    private long consumedResults;
+    private long cancelledResults;
     private volatile EngineDiagnostics.Path executionPath = EngineDiagnostics.Path.JAVA;
     private volatile String executionFallback = "";
     // 单次运行的步数上限：即使执行链成环，也不会把任务线程一直占着
@@ -244,6 +256,8 @@ public class TaskRunnable implements Runnable {
                     }
                 });
             } catch (Throwable e) {
+                // 并行卡按停止信号判断是否达成完成数。业务失败或结果未知不能当成正常结束。
+                if (!isStopped() && (getFailedResults() != 0 || getUnknownResults() != 0)) stop(false);
                 AppLog.e(e);
 
                 String errorInfo = e.toString();
@@ -299,6 +313,8 @@ public class TaskRunnable implements Runnable {
     // 统一的收尾出口：正常跑完和「取消排队中的运行」都走这里，保证 onFinish 只触发一次
     private void finishOnce() {
         if (!finished.compareAndSet(false, true)) return;
+        // 根停止可能先于分支的首个执行步，通知父卡前必须发布停止状态。
+        if (getRoot().businessStopped) stopSignal.complete(null);
         interrupt = true;
         // 注入通道聚合（B1）：结束时写一行，不逐次刷日志
         reportInjectStats();
@@ -1565,45 +1581,89 @@ public class TaskRunnable implements Runnable {
         return stopSignal.isDone();
     }
 
-    // 登记即提交。和 stop 共用实例锁，锁内不运行任何业务、JNI 或资源回收。
-    public synchronized AdapterRequest<Pin> beginBusiness(Action action, long frame, long step) {
-        checkStatus();
-        if (isCurrentInterrupt() || finished.get() || getRoot().isStopped()) return null;
-        if (activeRequest != null) throw new IllegalStateException("当前分支已有未完成的业务请求");
-        TaskRunnable owner = getRoot();
-        var key = new AdapterRequest.Key(owner.runId, owner.generation, generation, frame, step,
-                Math.incrementExact(requestSequence), action.getId());
-        requestSequence = key.sequence();
-        // 出口针脚由任务副本持有，拒绝回执时不释放卡片。
-        activeRequest = new AdapterRequest<>(key, ignored -> { }, 0L, System::nanoTime);
-        return activeRequest;
+    // 只选择本次运行的业务实现。创建过程中不允许执行外部操作。
+    public BusinessCall<?> prepareBusiness(ExecuteAction action) {
+        return action instanceof BusinessCall.Factory factory ? factory.prepare(this) : null;
     }
 
-    // 暂停期间保留已经送达的结果。停止先于消费时禁止恢复控制流。
-    public synchronized Pin consumeBusiness(AdapterRequest<Pin> request) {
+    // 登记即提交。先取所在分支的实例锁，再取根的业务锁，业务、等待和释放均在锁外。
+    public synchronized <T> AdapterRequest<T> beginBusiness(Action action, long frame, long step,
+            Consumer<T> release, long timeoutNanos, LongSupplier clock) {
+        checkStatus();
+        TaskRunnable owner = getRoot();
+        synchronized (owner.businessLock) {
+            if (isCurrentInterrupt() || finished.get() || owner.businessStopped) return null;
+            if (activeRequest != null) throw new IllegalStateException("当前分支已有未完成的业务请求");
+            var key = new AdapterRequest.Key(owner.runId, owner.generation, generation, frame, step,
+                    Math.incrementExact(requestSequence), action.getId());
+            var request = new AdapterRequest<>(key, release, timeoutNanos, clock);
+            if (owner != this) {
+                if (owner.branchRequests == null) owner.branchRequests = new HashMap<>();
+                owner.branchRequests.put(this, request);
+            }
+            requestSequence = key.sequence();
+            activeRequest = request;
+            return request;
+        }
+    }
+
+    // 暂停期间保留已到达的结果。停止先于消费时禁止恢复控制流。
+    public synchronized <T> T consumeBusiness(AdapterRequest<T> request) {
         if (request != activeRequest) throw new IllegalStateException("业务请求不属于当前分支");
         checkStatus();
-        return isCurrentInterrupt() || getRoot().isStopped() ? null : request.take();
+        TaskRunnable owner = getRoot();
+        synchronized (owner.businessLock) {
+            return isCurrentInterrupt() || owner.businessStopped ? null : request.take();
+        }
     }
 
-    // 调度线程收尾，失败只记录计数，不保存业务正文或异常中的用户参数。
-    public synchronized void finishBusiness(AdapterRequest<Pin> request, boolean unknown) {
+    // 调度线程统一收尾。仅记录结果分类与时间，不保存业务正文。
+    public synchronized void finishBusiness(AdapterRequest<?> request, BusinessCall.Outcome outcome, long wait) {
         if (request != activeRequest) throw new IllegalStateException("重复结束业务请求");
-        activeRequest = null;
+        TaskRunnable owner = getRoot();
+        synchronized (owner.businessLock) {
+            if (owner != this) owner.branchRequests.remove(this);
+            activeRequest = null;
+        }
         businessNanos += request.elapsedNanos();
-        if (unknown) unknownResults++;
+        businessWaitNanos += wait;
+        switch (outcome) {
+            case SUCCESS -> consumedResults++;
+            case UNKNOWN -> unknownResults++;
+            case FAILED -> failedResults++;
+            case CANCELLED -> cancelledResults++;
+        }
     }
 
     public synchronized long getBusinessCalls() { return requestSequence; }
     public synchronized long getBusinessNanos() { return businessNanos; }
+    public synchronized long getBusinessWaitNanos() { return businessWaitNanos; }
     public synchronized long getUnknownResults() { return unknownResults; }
+    public synchronized long getFailedResults() { return failedResults; }
+    public synchronized long getConsumedResults() { return consumedResults; }
+    public synchronized long getCancelledResults() { return cancelledResults; }
 
     public void stop() {
+        stop(true);
+    }
+
+    // 自身已经因异常退出执行时保留 Future，让当前线程完成日志排空和终态通知。
+    private void stop(boolean cancelFuture) {
         boolean needFinish;
         boolean wasPaused;
+        List<TaskRunnable> waiting = null;
         synchronized (this) {
-            interrupt = true;
-            if (activeRequest != null) activeRequest.cancel();
+            synchronized (getRoot().businessLock) {
+                interrupt = true;
+                if (activeRequest != null) activeRequest.cancel();
+                if (isRoot() && !businessStopped) {
+                    businessStopped = true;
+                    if (branchRequests != null && !branchRequests.isEmpty()) {
+                        branchRequests.values().forEach(AdapterRequest::cancel);
+                        waiting = new ArrayList<>(branchRequests.keySet());
+                    }
+                }
+            }
             wasPaused = forcePaused || mainTakeoverPaused || pauseTime >= 0;
             mainTakeoverPaused = false;
             forcePaused = false;
@@ -1613,10 +1673,12 @@ public class TaskRunnable implements Runnable {
             // cancel 对「排队中」和「已在跑」都返回 true，只有还没开始时 run() 不会执行，
             // 必须在这里补一次收尾，否则 onFinish 永远不来（并行 latch、异步句柄都会残留）；
             // 已在跑的任务走 run() 的 finally，不能提前触发 onFinish
-            needFinish = f != null && f.cancel(true) && !started;
+            needFinish = cancelFuture && f != null && f.cancel(true) && !started;
             taskContextStack.forEach(taskContext -> taskContext.setInterrupt(true));
         }
         stopSignal.complete(null);
+        // 唤醒已取得回执、仍处于暂停状态的分支。不能在根锁内调用分支方法。
+        if (waiting != null) for (TaskRunnable branch : waiting) branch.stop();
         if (wasPaused) notifyPauseChanged(false);
         if (needFinish) finishOnce();
         // 根运行被停止后给分支一点宽限，仍未收尾的记一条日志，便于定位死循环分支
@@ -1645,6 +1707,8 @@ public class TaskRunnable implements Runnable {
 
     public synchronized void stopCurrent() {
         taskContextStack.peek().setInterrupt(true);
+        if (activeRequest != null) activeRequest.cancel();
+        notifyAll();
     }
 
     public boolean isInterrupt() {
@@ -1652,13 +1716,13 @@ public class TaskRunnable implements Runnable {
     }
 
     public boolean isCurrentInterrupt() {
-        if (interrupt) return true;
+        if (interrupt || getRoot().businessStopped) return true;
         if (taskContextStack.isEmpty()) return false;
         return taskContextStack.peek().isInterrupt();
     }
 
     private synchronized void checkStatus() {
-        while ((pauseTime >= 0 || isForcePaused()) && !interrupt) {
+        while ((pauseTime >= 0 || isForcePaused()) && !isCurrentInterrupt()) {
             try {
                 if (isForcePaused()) {
                     wait();

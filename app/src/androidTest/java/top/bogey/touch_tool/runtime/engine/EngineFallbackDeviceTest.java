@@ -38,8 +38,13 @@ public class EngineFallbackDeviceTest {
                 verify(chain, 2, off ? "JAVA" : "RUST_VM");
                 verify(loop, 5, off ? "JAVA" : noContext || disabled == EngineOptions.Feature.RUST_COMPUTE
                         ? "JAVA_FALLBACK" : "RUST_COMPUTE");
+                long ordinary = EngineOptions.cachedBytes();
                 verify(conditional, 1, off ? "JAVA" : noContext || disabled == EngineOptions.Feature.RUST_COMPLEX_TASK
                         ? "JAVA_FALLBACK" : "RUST_FRAMES");
+                if (disabled == EngineOptions.Feature.RUST_FRAME_PLAN_CACHE) {
+                    assertTrue(ordinary > 0);
+                    assertEquals(ordinary, EngineOptions.cachedBytes());
+                }
                 if (off || disabled == EngineOptions.Feature.RUST_PLAN_CACHE) assertEquals(0, EngineOptions.cachedBytes());
             }
         } finally {

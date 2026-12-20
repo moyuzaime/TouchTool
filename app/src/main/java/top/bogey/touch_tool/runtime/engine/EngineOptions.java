@@ -70,10 +70,12 @@ public final class EngineOptions {
     };
 
     public enum Feature {
-        RUST_DATA, RUST_COMPILER, RUST_PLAN_CACHE, RUST_VM, RUST_COMPUTE, RUST_CONTEXT, RUST_COMPLEX_TASK
+        RUST_DATA, RUST_COMPILER, RUST_PLAN_CACHE, RUST_VM, RUST_COMPUTE, RUST_CONTEXT, RUST_COMPLEX_TASK,
+        RUST_FRAME_PLAN_CACHE
     }
 
-    record Mode(boolean isolated, boolean compute, boolean complex, boolean cache, PlanCache<Version, Plan> plans) { }
+    record Mode(boolean isolated, boolean compute, boolean complex, TaskSnapshot.FrameEncoder frameEncoder,
+                PlanCache<Version, Plan> plans) { }
     private static volatile Mode current;
 
     static Mode mode() { return current; }
@@ -84,6 +86,8 @@ public final class EngineOptions {
     // 保持压测原有入口。关闭轻量上下文时，顺序链可借用 Java 整任务副本。
     public static void configure(boolean enabled, boolean cache, boolean isolated) {
         EnumSet<Feature> features = enabled ? EnumSet.allOf(Feature.class) : EnumSet.noneOf(Feature.class);
+        // 控制帧的快照开销需要单独对照，常规开发开关只开启顺序链和计算计划缓存。
+        features.remove(Feature.RUST_FRAME_PLAN_CACHE);
         if (!cache) features.remove(Feature.RUST_PLAN_CACHE);
         if (!isolated) features.remove(Feature.RUST_CONTEXT);
         configure(features);
@@ -98,13 +102,17 @@ public final class EngineOptions {
         boolean compute = isolated && features.contains(Feature.RUST_COMPUTE);
         boolean complex = isolated && features.contains(Feature.RUST_COMPLEX_TASK);
         long capacity = features.contains(Feature.RUST_PLAN_CACHE) ? CACHE_BYTES : 0;
+        boolean frames = complex && capacity > 0 && features.contains(Feature.RUST_FRAME_PLAN_CACHE);
         Mode old;
         synchronized (EngineOptions.class) {
             old = current;
-            current = enabled ? new Mode(isolated, compute, complex, capacity > 0,
+            current = enabled ? new Mode(isolated, compute, complex, frames ? new TaskSnapshot.FrameEncoder() : null,
                     new PlanCache<>(capacity, VERSIONS, LEASED_BYTES)) : null;
         }
-        if (old != null) old.plans.close();
+        if (old != null) {
+            if (old.frameEncoder != null) old.frameEncoder.clear();
+            old.plans.close();
+        }
     }
 
     // 删除任务和系统内存回收均在缓存锁外释放句柄。
@@ -115,7 +123,10 @@ public final class EngineOptions {
 
     public static void trim() {
         Mode mode = current;
-        if (mode != null) mode.plans.clear();
+        if (mode != null) {
+            if (mode.frameEncoder != null) mode.frameEncoder.clear();
+            mode.plans.clear();
+        }
     }
 
     // 单独报告已淘汰但仍有实例借用的计划，跨开关切换统计，和缓存占用不重复。

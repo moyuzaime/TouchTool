@@ -32,6 +32,7 @@ public final class AdapterRequest<T> implements AutoCloseable {
     private final long timeoutNanos;
     private T result;
     private State state = State.PENDING;
+    private boolean held;
 
     // 旧协议只供同步单步的调用方使用，不能拿简化身份完成新协议的请求。
     public AdapterRequest(String runId, long step, Consumer<T> release) {
@@ -60,6 +61,7 @@ public final class AdapterRequest<T> implements AutoCloseable {
         synchronized (this) {
             if (key.equals(reply) && status() == State.PENDING) {
                 result = value;
+                held = true;
                 state = State.READY;
                 notifyAll();
                 return true;
@@ -96,6 +98,7 @@ public final class AdapterRequest<T> implements AutoCloseable {
         if (state != State.READY) throw new IllegalStateException("动作请求失效");
         T value = result;
         result = null;
+        held = false;
         state = State.CONSUMED;
         return value;
     }
@@ -106,7 +109,7 @@ public final class AdapterRequest<T> implements AutoCloseable {
 
     // 停止线程只唤醒等待者。已交回的资源由调度线程 close 统一释放。
     public synchronized void cancel() {
-        if (state == State.PENDING) {
+        if (state == State.PENDING || state == State.READY) {
             state = State.CANCELLED;
             notifyAll();
         }
@@ -116,7 +119,8 @@ public final class AdapterRequest<T> implements AutoCloseable {
         T discard;
         synchronized (this) {
             cancel();
-            if (state != State.READY) return;
+            if (!held) return;
+            held = false;
             discard = result;
             result = null;
             state = State.CANCELLED;

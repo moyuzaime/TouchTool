@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import top.bogey.touch_tool.bean.other.log.LogInfo;
+import top.bogey.touch_tool.utils.AppLog;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.tree.ILazyTreeNodeData;
 import top.bogey.touch_tool.utils.tree.ITreeNodeDataLoader;
@@ -19,30 +20,42 @@ public class LogSave implements ITreeNodeDataLoader {
     private final DetailWrites writes;
     private volatile long generation;
     private boolean removed;
-    private boolean reportedWriteError;
+    private long reportedFailure;
 
     private long time = System.currentTimeMillis();
 
     public LogSave(String key, String path) {
         this.key = key;
-        writes = new DetailWrites(this::persist);
+        writes = new DetailWrites(this::writeRecord, this::publishCount);
         mmkv = MMKV.mmkvWithID(key, MMKV.MULTI_PROCESS_MODE, null, path);
+        if (mmkv == null) throw new IllegalStateException("无法打开日志存储");
     }
 
     // 只在内存标记执行中，进程重启后历史记录不会一直显示执行中。
     private final Map<String, LogInfo> running = new LinkedHashMap<>();
-    // 所有写入与清空使用同一把锁。计数发布在根记录之后。
-    private boolean persist(String uid, String json, int index) {
-        try {
-            if (mmkv.encode(uid, json) && (index == 0 || mmkv.encode(COUNT, index))) return true;
-        } catch (RuntimeException e) {
-            if (!reportedWriteError) top.bogey.touch_tool.utils.AppLog.e("任务日志", "写入快照异常", e);
+
+    // 两个存储边界分开，计数必须在正文成功后发布。隔离包可逐项注入故障。
+    boolean writeRecord(String uid, String json) {
+        return mmkv.encode(uid, json);
+    }
+
+    boolean publishCount(int index) {
+        if (writes.needsRecovery() && mmkv.decodeInt(COUNT, 0) >= index) return true;
+        return mmkv.encode(COUNT, index);
+    }
+
+    // 只有重复诊断消息限频，累计失败次数与最近一次耗尽记录始终更新。
+    private void reportFailure() {
+        DetailWriteFailure failure = writes.lastFailure();
+        if (failure == null || failure.number() == reportedFailure) return;
+        if (reportedFailure == 0 || Long.highestOneBit(failure.number()) != Long.highestOneBit(reportedFailure)) {
+            AppLog.e("任务日志", "写入重试耗尽 " + failure);
         }
-        if (!reportedWriteError) {
-            reportedWriteError = true;
-            top.bogey.touch_tool.utils.AppLog.e("任务日志", "写入失败，按原编号重试");
-        }
-        return false;
+        reportedFailure = failure.number();
+    }
+
+    public synchronized DetailWriteFailure lastWriteFailure() {
+        return writes.lastFailure();
     }
 
     // 仅用于受控性能对照和错误诊断。
@@ -52,22 +65,25 @@ public class LogSave implements ITreeNodeDataLoader {
 
     public synchronized void drain() {
         writes.drain();
+        reportFailure();
     }
 
     // 起始快照与运行时子节点分开读，界面永远不直接访问任务线程的针脚。
     public LogInfo getLog(String uid) {
         try {
             String json;
+            long epoch;
             List<String> children;
             synchronized (this) {
                 if (removed) return null;
+                epoch = generation;
                 json = writes.get(uid);
                 if (json == null) json = mmkv.decodeString(uid);
                 children = runningChildren(uid, 0);
             }
             LogInfo log = GsonUtil.getAsObject(json, LogInfo.class, null);
             if (log != null && children != null) log.setChildren(children);
-            return log;
+            return epoch == generation ? log : null;
         } catch (Exception e) {
             return null;
         }
@@ -76,29 +92,29 @@ public class LogSave implements ITreeNodeDataLoader {
     public synchronized int getLogCount() {
         if (removed) return 0;
         int reserved = writes.count();
-        return reserved == 0 ? mmkv.decodeInt(COUNT, 0) : reserved;
+        if (reserved != 0 && !writes.needsRecovery()) return reserved;
+        return Math.max(reserved, mmkv.decodeInt(COUNT, 0));
     }
 
     // 父节点已经清空时，新日志从根开始，旧节点收尾不能覆盖复用的序号。
-    void append(LogInfo log, LogInfo parent, boolean executing) {
-        if (log.isFast()) {
-            appendFrozen(log, parent, executing);
-            return;
-        }
+    boolean append(LogInfo log, LogInfo parent, boolean executing) {
+        long epoch = generation;
+        if (log.isFast()) return appendFrozen(log, parent, executing, epoch);
         DetailTrace trace = DetailTrace.active;
         long wait = trace == null ? 0 : System.nanoTime();
         synchronized (this) {
             if (trace != null) trace.add(trace.lock, wait);
-            if (removed) return;
-            writes.drain();
+            if (removed || epoch != generation) return false;
+            drain();
             appendLocked(log, parent, executing, trace);
+            return true;
         }
     }
 
     // 根编号与快照在同一临界区写入，诊断时单列序列化和存储成本。
     private void appendLocked(LogInfo log, LogInfo parent, boolean executing, DetailTrace trace) {
         boolean root = parent == null || running.get(parent.getUid()) != parent;
-        int index = root ? getLogCount() + 1 : 0;
+        int index = root ? writes.nextRoot(getLogCount()) : 0;
         if (root) log.setUid(String.valueOf(index));
         store(log, index, trace);
         if (!root) log.attachTo(parent);
@@ -113,14 +129,22 @@ public class LogSave implements ITreeNodeDataLoader {
         long wait = trace == null ? 0 : System.nanoTime();
         synchronized (this) {
             if (trace != null) trace.add(trace.lock, wait);
-            if (!running.remove(log.getUid(), log)) return false;
-            writes.drain();
-            store(log, 0, trace);
+            if (!removeRunning(log)) return false;
+            drain();
+            store(log, writes.finishIndex(log.getUid(), log.getParent() == null), trace);
             return true;
         }
     }
 
-    // index 为零时仅写记录，子节点和更新操作均不增加根计数。
+    // 编号会复用，即使两个节点按值相等，也只允许入栈时的原对象收尾。
+    private boolean removeRunning(LogInfo log) {
+        String uid = log.getUid();
+        if (running.get(uid) != log) return false;
+        running.remove(uid);
+        return true;
+    }
+
+    // 默认路径也只重试已冻结的 JSON，不重新执行序列化或动作。
     private void store(LogInfo log, int index, DetailTrace trace) {
         long start = trace == null ? 0 : System.nanoTime();
         String json = GsonUtil.toJson(log);
@@ -128,8 +152,7 @@ public class LogSave implements ITreeNodeDataLoader {
             trace.add(trace.serialize, start);
             start = System.nanoTime();
         }
-        mmkv.encode(log.getUid(), json);
-        if (index != 0) mmkv.encode(COUNT, index);
+        if (!writes.persist(log.getUid(), json, index)) reportFailure();
         if (trace != null) {
             trace.add(trace.write, start);
             trace.records.incrementAndGet();
@@ -137,13 +160,12 @@ public class LogSave implements ITreeNodeDataLoader {
     }
 
     // 先在原线程取得完整快照，再分配编号。清空期间在途的旧代次不能进入新序列。
-    private void appendFrozen(LogInfo log, LogInfo parent, boolean executing) {
-        long epoch = generation;
+    private boolean appendFrozen(LogInfo log, LogInfo parent, boolean executing, long epoch) {
         String payload = DetailCodec.freeze(log);
         synchronized (this) {
-            if (removed || epoch != generation) return;
+            if (removed || epoch != generation) return false;
             boolean root = parent == null || running.get(parent.getUid()) != parent;
-            int index = root ? getLogCount() + 1 : 0;
+            int index = root ? writes.nextRoot(getLogCount()) : 0;
             if (root) log.setUid(Integer.toString(index));
             String uid = log.getUid();
             writes.offer(uid, log, DetailCodec.record(log, payload), index);
@@ -155,31 +177,40 @@ public class LogSave implements ITreeNodeDataLoader {
             time = System.currentTimeMillis();
         }
         // 允许同一任务的并发分支合批。不能将崩溃恢复窗口延长到调用返回之后。
+        return drainCurrent(epoch);
+    }
+
+    // 清空跨过解锁窗口时，旧批次既不提交也不通知新代次。
+    private synchronized boolean drainCurrent(long epoch) {
+        if (removed || generation != epoch) return false;
         drain();
+        return true;
     }
 
     // 只在仍是同一运行节点时提交。结束态与入栈态逐字相等且无子节点时无需重写。
     private boolean finishFrozen(LogInfo log) {
+        long epoch = generation;
         String payload;
         try {
             payload = DetailCodec.freeze(log);
         } catch (RuntimeException e) {
             synchronized (this) {
-                running.remove(log.getUid(), log);
+                // 已被清空或重复完成的旧对象不再向新代次投递错误通知。
+                if (epoch != generation || !removeRunning(log)) return false;
             }
             throw e;
         }
         synchronized (this) {
             String uid = log.getUid();
-            if (!running.remove(uid, log)) return false;
-            if (log.unchanged(payload) && !reportedWriteError) {
+            if (epoch != generation || !removeRunning(log)) return false;
+            if (log.unchanged(payload) && !writes.needsRecovery()) {
                 writes.unchanged();
             } else {
-                writes.offer(uid, log, DetailCodec.record(log, payload), 0);
+                int index = writes.finishIndex(uid, log.getParent() == null);
+                writes.offer(uid, log, DetailCodec.record(log, payload), index);
             }
         }
-        drain();
-        return true;
+        return drainCurrent(epoch);
     }
 
     public synchronized boolean isRunning(String uid) {
@@ -230,7 +261,7 @@ public class LogSave implements ITreeNodeDataLoader {
         long current = System.currentTimeMillis();
         if (removed) return true;
         if (running.isEmpty() && current - time > 5 * 60 * 1000) {
-            writes.drain();
+            drain();
             mmkv.close();
             return true;
         }

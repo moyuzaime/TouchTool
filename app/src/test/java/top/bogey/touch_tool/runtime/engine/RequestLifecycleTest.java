@@ -89,6 +89,20 @@ public class RequestLifecycleTest {
         assertEquals(1, released.get());
     }
 
+    // 已到达并暂存的回执不可在取消后取走，由持有者在锁外统一回收。
+    @Test public void cancelBufferedResult() throws Exception {
+        AtomicInteger releases = new AtomicInteger();
+        var request = new AdapterRequest<Integer>(KEY, v -> releases.incrementAndGet(), 0, System::nanoTime);
+        assertTrue(request.complete(KEY, 1));
+        request.cancel();
+        assertEquals(State.CANCELLED, request.await());
+        assertThrows(IllegalStateException.class, request::take);
+        assertEquals(0, releases.get());
+        request.close();
+        request.close();
+        assertEquals(1, releases.get());
+    }
+
     // 完成先于停止时只回收一次。释放异常不得残留一个可再次消费的回执。
     @Test public void closeReadyOutsideLock() {
         AtomicInteger released = new AtomicInteger();

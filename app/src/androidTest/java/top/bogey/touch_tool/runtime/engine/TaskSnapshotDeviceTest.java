@@ -4,12 +4,16 @@ import static org.junit.Assert.*;
 
 import android.graphics.Bitmap;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
@@ -34,6 +38,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.perf.Bench;
+import top.bogey.touch_tool.runtime.adapter.TaskFramesDeviceTest;
 
 public class TaskSnapshotDeviceTest {
     // 遍历注册组合，避免将带附加选项的派生类型当作普通文本或数字。
@@ -119,6 +124,107 @@ public class TaskSnapshotDeviceTest {
         TaskSnapshot nested = TaskSnapshot.capture(task);
         child.addVariable(new Variable(new PinDouble(1)));
         assertFalse(nested.sameStructure(TaskSnapshot.capture(task)));
+    }
+
+    // 同一编码器跨多种图形和参数使用，旧版本仍保有独立的完整 TTD1 载荷。
+    @Test public void frameSnapshotExactAndBounded() throws Exception {
+        Task task = Bench.chain(2, false);
+        var options = java.util.EnumSet.allOf(EngineOptions.Feature.class);
+        EngineOptions.configure(options);
+        try {
+            var encoder = EngineOptions.mode().frameEncoder();
+            var original = TaskSnapshot.capture(task).program();
+            var frozen = encoder.capture(task);
+            assertTrue(original.same(frozen));
+            assertTrue(encoder.idleCapacity() > 0);
+            assertTrue(encoder.idleCapacity() <= 16 * 1024);
+            task.addVariable(new Variable(new PinString("中🙂\ud800")));
+            Variable number = new Variable(new PinDouble(-0.0));
+            task.addVariable(number);
+            number.setValue(new PinDouble(Double.longBitsToDouble(0x7ff8000000000042L)));
+            task.addVariable(new Variable(new PinNode()));
+            assertTrue(TaskSnapshot.capture(task).program().same(encoder.capture(task)));
+            assertFalse(frozen.same(encoder.capture(task)));
+            assertTrue(original.same(frozen));
+            DelayAction a = (DelayAction) task.getActions().get(1);
+            a.getOutPin().getLinks().put("invalid", a.getId());
+            assertThrows(EngineSession.Rejected.class, () -> encoder.capture(task));
+            assertEquals(0, encoder.idleCapacity());
+            a.getOutPin().getLinks().remove("invalid");
+            assertTrue(TaskSnapshot.capture(task).program().same(encoder.capture(task)));
+            Task huge = new Task();
+            huge.addVariable(new Variable(new PinString(new String(new char[10000]))));
+            assertTrue(TaskSnapshot.capture(huge).program().same(encoder.capture(huge)));
+            assertEquals(0, encoder.idleCapacity());
+            Task child = new Task();
+            task.addTask(child);
+            assertTrue(TaskSnapshot.capture(task).program().same(encoder.capture(task)));
+            assertEquals(0, encoder.idleCapacity());
+            assertTrue(TaskSnapshot.capture(child).program().same(encoder.capture(child)));
+            assertTrue(encoder.idleCapacity() > 0);
+            EngineOptions.trim();
+            assertEquals(0, encoder.idleCapacity());
+            encoder.capture(child);
+            EngineOptions.configure(false);
+            assertEquals(0, encoder.idleCapacity());
+            assertTrue(original.same(frozen));
+        } finally {
+            EngineOptions.configure(false);
+        }
+    }
+
+    // 并发启动不共享可写表，内存清理不影响已经生成的载荷。
+    @Test public void frameSnapshotConcurrent() throws Exception {
+        var encoder = new TaskSnapshot.FrameEncoder();
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Task first = Bench.chain(1, false), second = Bench.chain(5, false);
+            var left = TaskSnapshot.capture(first).program();
+            var right = TaskSnapshot.capture(second).program();
+            var a = pool.submit(() -> {
+                for (int i = 0; i < 100; i++) assertTrue(left.same(encoder.capture(first)));
+            });
+            var b = pool.submit(() -> {
+                for (int i = 0; i < 100; i++) {
+                    if (i % 5 == 0) encoder.clear();
+                    assertTrue(right.same(encoder.capture(second)));
+                }
+            });
+            a.get(10, TimeUnit.SECONDS);
+            b.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    // 分离快照开销，沿用旧实现作为基线。两组均逐次核对完整载荷。
+    @Test public void frameSnapshotCost() throws Exception {
+        Bench.require("engine");
+        Task task = TaskFramesDeviceTest.frameProbe();
+        var expected = TaskSnapshot.capture(task).program();
+        var encoder = new TaskSnapshot.FrameEncoder();
+        for (int i = 0; i < 25; i++) {
+            assertTrue(expected.same(TaskSnapshot.capture(task).program()));
+            assertTrue(expected.same(encoder.capture(task)));
+        }
+        boolean[] order = {false, true, true, false};
+        for (int block = 0; block < order.length; block++) {
+            boolean reuse = order[block];
+            long[] times = new long[100];
+            long allocation = Bench.art("bytes-allocated");
+            for (int i = 0; i < times.length; i++) {
+                long begin = System.nanoTime();
+                var result = reuse ? encoder.capture(task) : TaskSnapshot.capture(task).program();
+                assertTrue(expected.same(result));
+                times[i] = System.nanoTime() - begin;
+            }
+            long end = Bench.art("bytes-allocated");
+            Bench.emit(new JSONObject().put("kind", "frameSnapshot").put("block", block)
+                    .put("order", block < 2 ? "off-on" : "on-off").put("reuse", reuse)
+                    .put("runNs", new JSONArray(times)).put("payload", expected.size())
+                    .put("scratchBytes", reuse ? encoder.idleCapacity() : 0)
+                    .put("alloc", allocation < 0 || end < 0 ? -1 : end - allocation));
+        }
     }
 
     // 输出参数位模式与 Java 完全一致，含代理项、负零和 NaN。

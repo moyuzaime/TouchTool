@@ -36,6 +36,16 @@ public class LogSaver {
         return saves.computeIfAbsent(key, k -> new LogSave(key, LOG_DIR));
     }
 
+    // 打开存储失败也只影响本次日志，不能阻断任务、分支收尾或后续重新打开。
+    private LogSave openForWrite(String key) {
+        try {
+            return getLogSave(key);
+        } catch (RuntimeException e) {
+            AppLog.e("任务日志", "打开日志失败 " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     // 预定触发等服务消息独立显示在根层。
     public void addMessage(String key, String message) {
         append(key, new LogInfo(new NormalLog(message)), null, false);
@@ -43,30 +53,37 @@ public class LogSaver {
 
     // 普通日志、计算结果和动作开始共用一个追加入口。
     public void append(String key, LogInfo log, LogInfo parent, boolean executing) {
-        LogSave save = getLogSave(key);
+        LogSave save = openForWrite(key);
+        if (save == null) return;
         try {
-            save.append(log, parent, executing);
-            notifyChanged(save);
+            if (save.append(log, parent, executing)) notifyChanged(save);
         } catch (RuntimeException e) {
             // 针脚快照异常不能阻断当前动作或分支提交。
-            AppLog.e("任务日志", "追加日志失败", e);
+            AppLog.e("任务日志", "追加日志失败 " + e.getClass().getSimpleName());
         }
     }
 
     public void finish(String key, LogInfo log) {
-        LogSave save = getLogSave(key);
+        LogSave save = openForWrite(key);
+        if (save == null) return;
         try {
             if (!save.finish(log)) return;
         } catch (RuntimeException e) {
             // 即使最终快照写入失败，也要刷新执行状态并继续分支收尾。
-            AppLog.e("任务日志", "更新日志失败", e);
+            AppLog.e("任务日志", "更新日志失败 " + e.getClass().getSimpleName());
         }
         notifyChanged(save);
     }
 
     public void clearLog(String key) {
-        LogSave save = getLogSave(key);
-        save.clearLog();
+        LogSave save = openForWrite(key);
+        if (save == null) return;
+        try {
+            save.clearLog();
+        } catch (RuntimeException e) {
+            // 运行节点和代次已清空，仍要通知观察者重读磁盘实际状态。
+            AppLog.e("任务日志", "清空日志失败 " + e.getClass().getSimpleName());
+        }
         notifyChanged(save);
     }
 
@@ -81,7 +98,14 @@ public class LogSaver {
     private void notifyChanged(LogSave save) {
         DetailTrace trace = DetailTrace.active;
         long start = trace == null ? 0 : System.nanoTime();
-        for (LogSaveListener listener : listeners) listener.onLogsChanged(save);
+        for (LogSaveListener listener : listeners) {
+            try {
+                listener.onLogsChanged(save);
+            } catch (RuntimeException e) {
+                // 单个观察者故障不能阻断其余交付，也不重放已通知的回调。
+                AppLog.e("任务日志", "日志通知失败 " + e.getClass().getSimpleName());
+            }
+        }
         if (trace != null) trace.add(trace.notifyUi, start);
     }
 

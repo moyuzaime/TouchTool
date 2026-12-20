@@ -2,36 +2,40 @@ package top.bogey.touch_tool.bean.save.log;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiPredicate;
+import java.util.function.IntPredicate;
 
 /** 每个根任务独立持有。访问都在 LogSave 的监视器内，写入者负责在退出前同步排空。 */
 final class DetailWrites {
     static final int MAX_RECORDS = 64;
     static final int MAX_BYTES = 256 * 1024;
 
-    interface Store {
-        boolean save(String uid, String json, int count);
-    }
-
     private record Record(long generation, long version, Object owner, String json, int count) {}
     private final LinkedHashMap<String, Record> pending = new LinkedHashMap<>();
-    private final Store store;
+    private final BiPredicate<String, String> writeRecord;
+    private final IntPredicate publishCount;
+    private DetailWriteFailure lastFailure;
+    private int failedRoot;
     private long generation, version;
     private int count, bytes;
     private int highRecords, highBytes;
     private long failures, lost, drains, drainNs, skipped;
 
-    DetailWrites(Store store) {
-        this.store = store;
+    DetailWrites(BiPredicate<String, String> writeRecord, IntPredicate publishCount) {
+        this.writeRecord = writeRecord;
+        this.publishCount = publishCount;
     }
 
     // JSON 已冻结，同一对象的新版本可替代尚未提交的旧版本并保留原编号。
     void offer(String key, Object owner, String json, int index) {
         Record old = pending.get(key);
         if (old != null && old.owner != owner) throw new IllegalStateException("日志编号冲突");
-        int size = json.length() * 2;
+        long size = json.length() * 2L;
         int credit = old == null ? 0 : old.json.length() * 2;
         if ((old == null && pending.size() == MAX_RECORDS) || size > MAX_BYTES - bytes + credit) {
             drain();
+            // 更新跨越排空边界且原根提交失败时，仍须携带根计数。
+            if (old != null && old.count > 0 && old.count <= failedRoot) index = old.count;
             old = null;
             credit = 0;
         }
@@ -43,7 +47,7 @@ final class DetailWrites {
         int root = old == null ? index : old.count;
         pending.put(key, new Record(generation, ++version, owner, json, root));
         count = Math.max(root, count);
-        bytes += size - credit;
+        bytes += (int) size - credit;
         highRecords = Math.max(highRecords, pending.size());
         highBytes = Math.max(highBytes, bytes);
     }
@@ -67,23 +71,50 @@ final class DetailWrites {
 
     // 仅重试同一编号和不可变载荷，绝不重新派发业务动作。
     boolean persist(String key, String json, int index) {
-        for (int attempt = 0; attempt < 2; attempt++) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            DetailWriteFailure.Stage stage = DetailWriteFailure.Stage.RECORD;
+            DetailWriteFailure.Reason reason = DetailWriteFailure.Reason.REJECTED;
             try {
-                if (store.save(key, json, index)) return true;
+                if (writeRecord.test(key, json)) {
+                    if (index == 0) return true;
+                    stage = DetailWriteFailure.Stage.COUNT;
+                    if (publishCount.test(index)) return true;
+                }
             } catch (RuntimeException ignored) {
-                // 同一载荷再试一次，失败可由累计指标和错误日志定位。
+                reason = DetailWriteFailure.Reason.EXCEPTION;
             }
             failures++;
+            if (attempt == 2) {
+                failedRoot = Math.max(index, failedRoot);
+                lastFailure = new DetailWriteFailure(++lost, generation, key, index, stage, reason);
+            }
         }
-        lost++;
         return false;
+    }
+
+    // 未发布的编号可能仍有正在执行的分支，不能把新根分配到同一位置。
+    int nextRoot(int visible) {
+        return Math.addExact(Math.max(visible, failedRoot), 1);
+    }
+
+    // 入栈时失败的根在完成时补发计数，已发布的新编号不能回退。
+    int finishIndex(String uid, boolean root) {
+        if (!root || failedRoot == 0) return 0;
+        int index = Integer.parseInt(uid);
+        return index <= failedRoot ? index : 0;
+    }
+
+    DetailWriteFailure lastFailure() { return lastFailure; }
+
+    boolean needsRecovery() {
+        return lastFailure != null && lastFailure.generation() == generation;
     }
 
     // 清空主动撤销旧代次的待写记录。
     void clear() {
         generation++;
         pending.clear();
-        bytes = count = 0;
+        bytes = count = failedRoot = 0;
     }
 
     String get(String key) {

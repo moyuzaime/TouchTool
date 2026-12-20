@@ -17,6 +17,14 @@ final class SnapshotBytes {
         return size;
     }
 
+    int capacity() { return buffer.length; }
+
+    // 缓冲归还前擦除本次数据，未使用的尾部在前次归还时已清零。
+    void clear() {
+        Arrays.fill(buffer, 0, size, (byte) 0);
+        size = 0;
+    }
+
     // 使用 long 做加法，避免大字段造成整型溢出。
     private void reserve(long bytes) {
         long end = size + bytes;

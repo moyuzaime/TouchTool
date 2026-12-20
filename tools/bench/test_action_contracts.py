@@ -1,17 +1,22 @@
 """R16 动作清单离线回归。只使用已脱敏的结构，不运行设备或真实业务。"""
+import argparse
 import copy
 import json
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import action_contracts as report
+
+
+MANIFEST = report.engine_matrix.ROOT / "docs/reports/performance/R16/contracts.jsonl"
 
 
 class ActionContractsTest(unittest.TestCase):
     # 以清单还原协议输入，原始设备日志另由 --check 与两份 APK 复核。
     @classmethod
     def setUpClass(cls):
-        path = report.engine_matrix.ROOT / "docs/reports/performance/R16/contracts.jsonl"
-        cls.meta, *cls.manifest = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        cls.meta, *cls.manifest = [json.loads(line) for line in MANIFEST.read_text(encoding="utf-8").splitlines()]
         cls.header = {k: cls.meta[k] for k in ("kind", "schema", "model", "sdk", "package", "apk", "testApk")}
         cls.rows = [{k: v for k, v in row.items() if k not in ("title", "audit")} for row in cls.manifest]
         cls.groups, cls.entries, cls.adapters = report.catalog()
@@ -32,6 +37,7 @@ class ActionContractsTest(unittest.TestCase):
         header, *rows = [json.loads(line) for line in data.splitlines()]
         self.assertEqual(header["registered"] + 1, len(self.entries))
         self.assertEqual(rows, self.manifest)
+        self.assertEqual(header["review"], self.meta["review"])
         index = {r["type"]: r for r in rows}
         self.assertEqual(index["INNER_START"]["audit"]["path"], "parent")
         self.assertEqual(index["GET_VARIABLE"]["pins"][0]["sub"], "DOUBLE")
@@ -89,6 +95,66 @@ class ActionContractsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NUMBER_ADD"):
                 report.build(self.stream([invalid if item is row else item for item in self.rows]))
 
+    def test_source_evidence_and_unknowns(self):
+        """每个入口均有依据，辅助程序和清单声明必须可复核，未决因素可以双向追溯。"""
+        review = self.meta["review"]
+        profiles = review["profiles"]
+        by_issue = {name: [] for name in review["open"]}
+        for row in self.manifest:
+            key, audit = row["type"], row["audit"]
+            for method in ("execute", "calculate"):
+                self.assertTrue(audit["entrySites"][method].startswith(row[method] + ":"), key)
+            self.assertTrue(audit["effects"] and audit["evaluation"] and audit["stop"], key)
+            if key == "SHOW_TEXT":
+                self.assertFalse(audit["threads"] or audit["routes"])
+            else:
+                self.assertTrue({"owner", "session", "pull"} <= set(audit["routes"]), key)
+            for tag in audit["routes"]:
+                self.assertTrue(profiles[tag]["evidence"], key)
+                self.assertTrue(set(profiles[tag]["open"]) <= set(audit["open"]), key)
+            for issue in audit["open"]:
+                by_issue[issue].append(key)
+        self.assertEqual(by_issue, {k: v["actions"] for k, v in review["open"].items()})
+        self.assertIn("android.permission.BIND_ACCESSIBILITY_SERVICE",
+                      {p["name"] for p in profiles["owner"]["declarations"]})
+        self.assertEqual("service", profiles["notification"]["declarations"][0]["kind"])
+        self.assertIn("android.permission.RECORD_AUDIO", {p["name"] for p in profiles["speech"]["declarations"]})
+        self.assertIn("ACCESS_WIFI_STATE", [p["name"].split(".")[-1] for p in profiles["wifi"]["declarations"]])
+
+    def test_conditional_helper_routes(self):
+        """区分传入图片和取屏、变量通知和原子计数器，避免把候选路径当成一律触发。"""
+        by_type = {row["type"]: row["audit"] for row in self.manifest}
+        self.assertNotIn("capture", by_type["GET_OCR_TEXT"]["routes"])
+        self.assertTrue({"model", "node", "capture"} <= set(by_type["READ_SCREEN_TEXT"]["routes"]))
+        self.assertTrue({"scope", "varEvent"} <= set(by_type["SET_VARIABLE"]["routes"]))
+        self.assertNotIn("varEvent", by_type["ATOMIC_ADD"]["routes"])
+        self.assertIn("mutex", by_type["ATOMIC_ADD"]["routes"])
+        self.assertIn("privilegedClipboard", by_type["EDITTEXT_INPUT"]["routes"])
+        self.assertIn("inflight", by_type["HTTP_REQUEST"]["open"])
+        self.assertIn("stopCurrent", by_type["CUSTOM_END"]["stop"])
+        self.assertIn("短路", by_type["BOOLEAN_AND"]["evaluation"])
+        self.assertIn("动态", by_type["MAP_MAKE"]["evaluation"])
+        self.assertEqual({k for k, v in by_type.items() if "trigger" in v["routes"]},
+                         {row["type"] for row in self.rows if row["calculate"] == "StartAction"} - {"INNER_START"})
+        via = {k for k, v in by_type.items() if "dispatch" in v["routes"]}
+        if "beginBusiness" in report.engine_matrix.text("runtime/adapter/BusinessAction.java"):
+            self.assertEqual(set(self.adapters), via)
+        else:
+            self.assertFalse(via)
+
+    def test_review_rejects_unassigned_actions_and_broken_helpers(self):
+        """拒绝未核实的枚举、重复分类，以及只在注释或字符串中出现的辅助调用。"""
+        review = report.action_semantics.Review(self.entries, report.source)
+        with self.assertRaisesRegex(ValueError, "UNKNOWN_ACTION"):
+            report.action_semantics.index_behavior({**self.entries, "UNKNOWN_ACTION": ()})
+        rules = report.action_semantics.BEHAVIOR
+        with patch.object(report.action_semantics, "BEHAVIOR", [*rules, rules[0]]):
+            with self.assertRaisesRegex(ValueError, "重复"):
+                report.action_semantics.index_behavior(self.entries)
+        review.sources["Helper"] = report.source('class Helper { /* execute(); */ String s = "execute()"; }')
+        with self.assertRaisesRegex(ValueError, "Helper"):
+            review.locate("Helper:execute()")
+
     def test_ignore_comments_and_literals(self):
         """注释和字符串里的模拟调用不应算作真实读取。"""
         code = '/*\ngetPinValue(runnable, no)\n*/ "runnable.sleep(5)" // executeNext(runnable, pin)\n'
@@ -98,4 +164,8 @@ class ActionContractsTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    args, remaining = parser.parse_known_args()
+    MANIFEST = args.manifest
+    unittest.main(argv=[__file__, *remaining])

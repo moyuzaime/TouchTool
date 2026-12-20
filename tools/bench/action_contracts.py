@@ -7,6 +7,7 @@ import re
 from functools import cache
 from pathlib import Path
 
+import action_semantics
 import engine_matrix
 
 ACTIONS = engine_matrix.JAVA / "bean/action"
@@ -132,46 +133,11 @@ def validate(rows, groups, entries):
             raise ValueError("键值联动针脚未加入类型组 " + key)
 
 
-def risk(key, groups):
-    """副作用复核范围。没有列出的间接影响仍按未知处理，不作为原生化许可。"""
-    conditions = {
-        "局部或全局变量读取": "GET_VARIABLE GET_OR_SET_VARIABLE",
-        "屏幕变化与等待": "WAIT_SCREEN_CHANGE",
-        "变量写入、通知或持久化": "SET_VARIABLE GET_OR_SET_VARIABLE ATOMIC_ADD",
-        "集合原位修改": "LIST_ADD LIST_SET LIST_REMOVE LIST_REMOVE_OBJECT LIST_CLEAR LIST_SORT LIST_REVERSE "
-                     "MAP_SET MAP_REMOVE MAP_CLEAR",
-        "蓝图备注": "SHOW_TEXT",
-        "代码或外部命令": "SHELL",
-        "控制流": "WAIT_IF_LOGIC FOR_LOGIC WHILE_LOGIC IF_LOGIC SWITCH_LOGIC SEQUENCE_LOGIC WAIT_NODE",
-        "交互或悬浮窗": "CHOICE_LOGIC LIST_CHOICE SELECTION_DIALOG INPUT_CONFIG PICK_NODE PICK_AREA MARK_AREA "
-                  "STICK CLOSE_STICK",
-        "文件写入": "WRITE_FILE WRITE_FILE_LINE CREATE_FILE DELETE_FILE COPY_FILE ZIP_ARCHIVE SAVE_IMAGE",
-        "外部输入": "NODE_TOUCH EDITTEXT_INPUT EDITTEXT_PASTE SCROLL_CONTAINER TOUCH_NODE_FIND SYSTEM_KEY "
-                "SEND_GAMEPAD_INPUT",
-        "时钟或随机": "DELAY GET_CURRENT_TIME GET_CURRENT_DATE GET_AREA_RANDOM NUMBER_RANDOM RANDOM_LOGIC",
-        "任务调度": "INNER_START CUSTOM_START CUSTOM_END EXECUTE_TASK PARALLEL_LOGIC",
-        "运行日志": "LOG",
-        "脚本调用": "SCRIPT",
-    }
-    categories = {"APP": "应用与屏幕", "SYSTEM": "系统服务", "NETWORK": "网络或连接",
-                  "MESSAGE": "通知或广播", "MEDIA": "媒体或振动", "FILE": "文件系统",
-                  "CLIPBOARD": "剪贴板", "NODE": "无障碍节点", "NODE_OPERATE": "无障碍节点",
-                  "CLICK": "外部输入", "GESTURE": "外部输入", "THREAD": "并发与同步",
-                  "TASK": "任务状态", "EVENT": "事件入口", "START": "开始或子任务",
-                  "IMAGE": "图像资源", "RECOGNIZE": "识别服务", "COLOR": "颜色与图像",
-                  "QRCODE": "二维码和图像", "LIST": "列表引用", "MAP": "字典引用",
-                  "NUMBER": "数值求值", "STRING": "文本或转换", "BOOLEAN": "条件求值",
-                  "POINT": "位置或手势数据", "AREA": "区域数据"}
-    tags = [tag for tag, keys in conditions.items() if key in keys.split()]
-    tags.extend(categories[g] for g in groups if g in categories and categories[g] not in tags)
-    return tags or ["仅核对本地求值点，间接影响未验证"]
-
-
-def audit(row, files, adapters):
-    """沿继承链列出各方法内的取值和出口调用，隐式权限与分支次数另做动态验证。"""
+def audit(row, files, adapters, review):
+    """核实继承链与真实入口，关联逐方法求值点和已审查辅助路径。"""
     cls = row["implementation"]
     key = row["type"]
-    methods, classes, sites = {}, [], {}
+    methods, classes, sites, lines = {}, [], {}, {}
     inputs = {pin["field"] for pin in row["pins"] if not pin["out"] and "field" in pin}
     owners = []
     while cls != "Action":
@@ -190,6 +156,8 @@ def audit(row, files, adapters):
             name, params, code = match.groups()
             if "TaskRunnable" in params:
                 methods.setdefault(name, cls)
+                if name in ("execute", "calculate", "resetReturnValue", "perform", "find", "doAction", "assign", "arguments"):
+                    lines.setdefault(name, cls + ":" + str(body.count("\n", 0, match.start()) + 1))
             elif not name.startswith(("get", "is", "ready")):
                 continue
             calls = []
@@ -210,15 +178,6 @@ def audit(row, files, adapters):
         path, scope = "parent", "跟随父任务，不独立选择执行器"
     else:
         path, scope, _, _ = engine_matrix.classify(key, adapters)
-    rules = {
-        "BOOLEAN_AND": "本地模式和短路开关，再按动态顺序读取条件，命中短路停止",
-        "FOR_LOGIC": "主入口读取起止和步长，跳出入口只设置标记",
-        "WHILE_LOGIC": "主入口读取条件，分支执行后重读，跳出入口只设置标记",
-        "EXECUTE_TASK": "首次同步后按动态顺序读取非执行输入，按 UID 传参",
-        "LIST_SORT": "按比较次数调用出口，返回后读取比较值",
-        "INNER_START": "执行父分支给定的起点",
-        "SHOW_TEXT": "无执行或数据针脚",
-    }
     if "FindExecuteAction" in owners:
         evaluation = "读取超时与间隔，再调用 find，未命中按间隔重试"
     elif "ExecuteOrCalculateAction" in owners and row["execute"] == "ExecuteOrCalculateAction":
@@ -227,11 +186,13 @@ def audit(row, files, adapters):
         evaluation = "按当前动态组顺序及选中分支读取"
     else:
         evaluation = "按 Java 方法及分支求值，不预读连线"
-    return dict(path=path, scope=scope, evaluation=rules.get(key, evaluation), inputAndExitSites=sites,
-                outputs=[i for i, p in enumerate(row["pins"]) if p["out"] and p["type"] not in ("EXECUTE", "ADD")],
-                effects=risk(key, row["groups"]), directPermissionsAndServices=sorted(set(PERMISSIONS.findall(chain))),
-                threads=["TaskRunnable", *sorted(set(THREAD.findall(chain)))],
-                pauseAndStopCalls=sorted(set(STOP.findall(chain))))
+    row["audit"] = dict(
+        path=path, scope=scope, evaluation=evaluation, inputAndExitSites=sites,
+        outputs=[i for i, p in enumerate(row["pins"]) if p["out"] and p["type"] not in ("EXECUTE", "ADD")],
+        entrySites=lines, directPermissionsAndServices=sorted(set(PERMISSIONS.findall(chain))),
+        threads=["TaskRunnable", *sorted(set(THREAD.findall(chain)))],
+        pauseAndStopCalls=sorted(set(STOP.findall(chain))))
+    review.action(row, owners, files)
 
 
 def build(data, apks=None):
@@ -253,10 +214,12 @@ def build(data, apks=None):
                   registered=len(rows) - 1, internal=1,
                   fallback="默认 Java。候选需整图预检，未通过在首次业务之前回退，业务开始后不重放",
                   pause="Java 执行进度检查暂停，执行出口检查中断。卡内等待和停止调用另列，空表不保证可中断",
-                  evidence="真实构造器与顶层标识往返。源码按方法标出调用点，分支、间接权限与副作用未逐卡执行")
+                  evidence="真实构造器与顶层标识往返。源码按方法标出调用点与辅助路径，分支、权限与副作用未逐卡执行")
+    review = action_semantics.Review(entries, source)
     for row in rows:
         row["title"] = entries[row["type"]][1]
-        row["audit"] = audit(row, code, adapters)
+        audit(row, code, adapters, review)
+    header["review"] = review.describe()
     return "".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n" for row in [header, *rows])
 
 
@@ -284,7 +247,9 @@ def main():
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(manifest, encoding="utf-8", newline="\n")
     header = json.loads(manifest.splitlines()[0])
-    print(f"R16 registered={header['registered']} internal={header['internal']} logSha256={header['logSha256']}")
+    review = header["review"]
+    print(f"R16 registered={header['registered']} internal={header['internal']} "
+          f"profiles={len(review['profiles'])} helpers={len(review['helpers'])} logSha256={header['logSha256']}")
 
 
 if __name__ == "__main__":

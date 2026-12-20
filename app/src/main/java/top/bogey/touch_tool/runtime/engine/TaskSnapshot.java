@@ -34,17 +34,7 @@ public final class TaskSnapshot {
     private final int externalCount;
 
     private TaskSnapshot(Builder source) {
-        SnapshotBytes header = new SnapshotBytes(32);
-        header.word(0x31445454);
-        header.word(source.names.size());
-        header.word(source.tasks.size());
-        header.word(source.actionIds.size());
-        header.word(source.pinIds.size());
-        header.word(source.variableCount);
-        header.word(source.links.size() / 4);
-        header.word(source.types.size() / 12);
-        bytes = SnapshotBytes.join(header, source.strings, source.taskTable, source.actionTable,
-                source.pinTable, source.variableTable, source.links, source.types, source.parameters);
+        bytes = source.encode();
         structureEnd = bytes.length - source.parameters.size();
         actions = source.actionIds.toArray(new String[0]);
         pins = source.pinIds.toArray(new String[0]);
@@ -125,6 +115,46 @@ public final class TaskSnapshot {
         return other != null && Arrays.equals(bytes, other.bytes);
     }
 
+    // 每套试验开关只留一个小图编码器。并发借空时直接新建，编解码过程不占锁。
+    static final class FrameEncoder {
+        private Builder spare;
+        private long generation;
+
+        // 仍按 TTD1 全量编码，只跳过帧执行无需的反向调试数组。返回的载荷始终由版本独占。
+        Program capture(Task task) {
+            boolean small = task.getTasks().isEmpty() && task.getActions().size() <= 16
+                    && task.getVariables().size() <= 16;
+            Builder source = null;
+            long ticket = 0;
+            if (small) {
+                synchronized (this) {
+                    source = spare;
+                    spare = null;
+                    ticket = generation;
+                }
+            }
+            if (source == null) source = new Builder(task);
+            source.index(task);
+            source.resolve();
+            if (source.missing != 0) throw new EngineSession.Rejected("任务帧连线失效");
+            Program result = new Program(source.encode());
+            if (small && source.resetIfSmall()) {
+                synchronized (this) {
+                    if (ticket == generation && spare == null) spare = source;
+                }
+            }
+            return result;
+        }
+
+        // 内存回收时同时作废尚未归还的临时空间。
+        synchronized void clear() {
+            generation++;
+            spare = null;
+        }
+
+        synchronized int idleCapacity() { return spare == null ? 0 : spare.capacity(); }
+    }
+
     private static final class Builder {
         final Map<String, Integer> names;
         final ArrayList<Task> tasks = new ArrayList<>();
@@ -133,6 +163,7 @@ public final class TaskSnapshot {
         final Set<String> taskIds = new HashSet<>(), localIds = new HashSet<>();
         final Map<Pin, Integer> pinIndex;
         final Map<PinBase, Integer> external = new IdentityHashMap<>();
+        final SnapshotBytes header = new SnapshotBytes(32);
         final SnapshotBytes strings;
         final SnapshotBytes taskTable = new SnapshotBytes(64);
         final SnapshotBytes actionTable;
@@ -159,6 +190,52 @@ public final class TaskSnapshot {
             links = new SnapshotBytes(Math.max(64, actions * 8));
             types = new SnapshotBytes(Math.max(256, pins * 12));
             parameters = new SnapshotBytes(actions * 8 + 128);
+        }
+
+        // 三种提取入口共享唯一的二进制契约。
+        private byte[] encode() {
+            header.word(0x31445454);
+            header.word(names.size());
+            header.word(tasks.size());
+            header.word(actionIds.size());
+            header.word(pinIds.size());
+            header.word(variableCount);
+            header.word(links.size() / 4);
+            header.word(types.size() / 12);
+            return SnapshotBytes.join(header, strings, taskTable, actionTable, pinTable,
+                    variableTable, links, types, parameters);
+        }
+
+        private int capacity() {
+            return header.capacity() + strings.capacity() + taskTable.capacity() + actionTable.capacity()
+                    + pinTable.capacity() + variableTable.capacity() + links.capacity() + types.capacity()
+                    + parameters.capacity();
+        }
+
+        // 限制实际扩容后的字节表和各索引规模。异常、中断、超限均直接丢弃，不保留任务或针脚引用。
+        private boolean resetIfSmall() {
+            if (tasks.size() != 1 || actionIds.size() > 16 || pinIds.size() > 64 || variableCount > 16
+                    || names.size() > 192 || capacity() > 16 * 1024) return false;
+            names.clear();
+            tasks.clear();
+            taskIds.clear();
+            localIds.clear();
+            pinIndex.clear();
+            external.clear();
+            actionIds.clear();
+            pinIds.clear();
+            variableCount = 0;
+            missing = 0;
+            header.clear();
+            strings.clear();
+            taskTable.clear();
+            actionTable.clear();
+            pinTable.clear();
+            variableTable.clear();
+            links.clear();
+            types.clear();
+            parameters.clear();
+            return true;
         }
 
         private int name(String value) {

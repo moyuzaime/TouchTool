@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -248,9 +249,14 @@ public class TaskFramesDeviceTest {
         }
     }
 
-    // 本包无外部操作。对照一次性建帧与缓存，记录冷编译和连续一百次启动，位置与备注不参与执行版本。
-    @Test public void framePlanReuse() throws Exception {
-        assertTrue(RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN));
+    // 保持普通计划缓存开启，仅切换控制帧计划缓存。
+    private static void configureFrames(boolean cache) {
+        if (cache) EngineOptions.configure(EnumSet.allOf(EngineOptions.Feature.class));
+        else EngineOptions.configure(true);
+    }
+
+    // 快照分项和完整执行使用相同的三卡图。
+    public static Task frameProbe() {
         Task root = new Task();
         ManualStartAction start = new ManualStartAction();
         IfConditionAction condition = new IfConditionAction();
@@ -261,45 +267,73 @@ public class TaskFramesDeviceTest {
         start.getExecutePin().mutualAddLink(root, condition.getInPin());
         condition.getPins().get(2).setValue(new PinBoolean(true));
         condition.getOutPin().mutualAddLink(root, tail.getInPin());
+        return root;
+    }
+
+    // 等量预热，两组各按相反次序交错。每个区段单独清空计划并记录冷准备和连续一百次启动。
+    @Test public void framePlanReuse() throws Exception {
+        assertTrue(RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN));
+        Task root = frameProbe();
+        var start = (ManualStartAction) root.getActions().get(0);
+        Action condition = root.getActions().get(1);
         boolean old = RustCore.DIAGNOSTICS;
         try {
             RustCore.DIAGNOSTICS = true;
             for (boolean cache : new boolean[]{false, true}) {
-                EngineOptions.configure(true, cache, true);
+                configureFrames(cache);
+                for (int i = 0; i < 25; i++) assertEquals(2, execute(root, start).getProgress());
+            }
+            boolean[] order = {false, true, true, false};
+            for (int block = 0; block < order.length; block++) {
+                boolean cache = order[block];
+                configureFrames(cache);
                 var before = EngineDiagnostics.snapshot();
                 TaskRunnable first = execute(root, start);
                 assertEquals(first.getExecutionFallback(), "RUST_FRAMES", first.getExecutionPath());
                 assertEquals(2, first.getProgress());
                 var cold = EngineDiagnostics.snapshot();
                 assertEquals(1, cold.compiles() - before.compiles());
-                condition.setPos(7, 12);
-                condition.setDescription(cache ? "缓存" : "一次性");
+                // 每段冷启动后均变更位置和同长度备注，两者不进入执行版本。
+                condition.setPos(7 + block, 12);
+                condition.setDescription("显示备注" + block);
+                long[] times = new long[100];
                 JSONObject baseline = Bench.resources();
                 long transferred = RustCore.transferBytes();
+                long calls = RustCore.jniCalls();
+                long jniNs = RustCore.jniNanos();
                 long allocation = Bench.art("bytes-allocated");
-                JSONArray times = new JSONArray();
-                for (int i = 0; i < 100; i++) {
+                for (int i = 0; i < times.length; i++) {
                     long begin = System.nanoTime();
                     TaskRunnable run = execute(root, start);
-                    times.put(System.nanoTime() - begin);
+                    times[i] = System.nanoTime() - begin;
                     assertEquals(run.getExecutionFallback(), "RUST_FRAMES", run.getExecutionPath());
                     assertEquals(2, run.getProgress());
                 }
                 long afterAllocation = Bench.art("bytes-allocated");
+                long transferredBytes = RustCore.transferBytes() - transferred;
+                long hotCalls = RustCore.jniCalls() - calls;
+                long hotJniNs = RustCore.jniNanos() - jniNs;
                 var hot = EngineDiagnostics.snapshot();
                 assertEquals(cache ? 100 : 0, hot.planHits() - cold.planHits());
                 assertEquals(cache ? 0 : 100, hot.compiles() - cold.compiles());
                 assertEquals(cache, hot.cachedBytes() > 0);
                 assertTrue(hot.cachedBytes() <= 16L * 1024 * 1024);
                 assertEquals(handles + (cache ? 1 : 0), RustCore.activeHandles());
+                assertEquals(0, hot.activeRuns());
+                assertEquals(0, EngineOptions.leasedBytes());
+                JSONObject after = Bench.resources();
                 Bench.emit(new JSONObject().put("kind", "framePlan").put("cache", cache)
+                        .put("block", block).put("order", block < 2 ? "off-on" : "on-off")
                         .put("coldCompileNs", cold.compileNanos() - before.compileNanos())
                         .put("coldPrepareNs", cold.prepareNanos() - before.prepareNanos())
-                        .put("hits", hot.planHits() - cold.planHits()).put("runNs", times)
+                        .put("hits", hot.planHits() - cold.planHits()).put("runNs", new JSONArray(times))
+                        .put("compiles", hot.compiles() - cold.compiles())
+                        .put("compileNs", hot.compileNanos() - cold.compileNanos())
+                        .put("jniCalls", hotCalls).put("jniNs", hotJniNs)
                         .put("prepareNs", hot.prepareNanos() - cold.prepareNanos())
                         .put("alloc", allocation < 0 || afterAllocation < 0 ? -1 : afterAllocation - allocation)
-                        .put("bytes", RustCore.transferBytes() - transferred).put("cachedBytes", hot.cachedBytes())
-                        .put("before", baseline).put("after", Bench.resources()));
+                        .put("bytes", transferredBytes).put("cachedBytes", hot.cachedBytes())
+                        .put("before", baseline).put("after", after));
             }
         } finally {
             RustCore.DIAGNOSTICS = old;
@@ -326,6 +360,7 @@ public class TaskFramesDeviceTest {
 
     // 子任务常量变化、动态重排和连线变化都须重编。已打开的实例在清缓存和禁用后仍执行旧版本。
     @Test public void frameEditsAndActiveLease() {
+        configureFrames(true);
         Task root = new Task(), child = new Task();
         root.addTask(child);
         ManualStartAction start = new ManualStartAction();
@@ -455,6 +490,7 @@ public class TaskFramesDeviceTest {
 
     // 提交失败与提前完成分别核对。只在隔离构建使用测试服务，不改设备设置。
     @Test public void branchMatrix() throws Exception {
+        configureFrames(true);
         MainApplication app = MainApplication.getInstance();
         assertNull(app.getService());
         BranchService[] slot = new BranchService[1];

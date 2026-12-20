@@ -1,0 +1,73 @@
+"""R16 控制帧短测正反顺序复核。打印开减关的带符号差值，不自动判定发布收益。"""
+import argparse
+from collections import Counter
+import gzip
+import json
+from pathlib import Path
+import re
+
+from engine_report import require
+from r0 import quantiles
+
+
+ORDERS = ("off-on", "on-off")
+SWITCHES = (False, True, True, False)
+CASES = {"framePlan": "cache", "frameSnapshot": "reuse"}
+
+
+def summarize(rows, kind):
+    """两种顺序单列，保留各段资源、编译与 JNI 计数。"""
+    flag = CASES[kind]
+    require([row.get("block") for row in rows] == list(range(4)), kind + " 区段缺失、重复或错序")
+    blocks = []
+    for i, row in enumerate(rows):
+        enabled = SWITCHES[i]
+        require(row.get(flag) is enabled and row.get("order") == ORDERS[i // 2] and not row.get("error"),
+                kind + " 开关与采集顺序不符")
+        times = row["runNs"]
+        require(len(times) == 100 and all(type(t) is int and t > 0 for t in times) and row["alloc"] >= 0,
+                kind + " 轮数、时间或 ART 计数缺失")
+        if kind == "frameSnapshot":
+            require(row["payload"] == rows[0]["payload"] > 0 and 0 <= row["scratchBytes"] <= 16 * 1024
+                    and (row["scratchBytes"] > 0) == enabled, "快照长度或编码表容量不符")
+        else:
+            require(row["hits"] == (100 if enabled else 0) and row["hits"] + row["compiles"] == 100
+                    and 0 <= row["cachedBytes"] <= 16 * 1024 ** 2 and (row["cachedBytes"] > 0) == enabled,
+                    "控制帧编译、命中或计划预算不符")
+            require(row["coldPrepareNs"] >= row["coldCompileNs"] > 0 and row["prepareNs"] > 0
+                    and row["prepareNs"] >= row["compileNs"] >= 0 and (row["compileNs"] == 0) == enabled
+                    and min(row["jniNs"], row["jniCalls"], row["bytes"]) > 0, "准备或 JNI 计数不符")
+            require(all(0 <= row["before"][k] <= row["after"][k] for k in ("gc", "gcMs", "elapsedMs")),
+                    "GC 或进程时间计数异常")
+        blocks.append(dict(row, runNs=quantiles(times)))
+    deltas = {}
+    for order, off, on in zip(ORDERS, (blocks[0], blocks[3]), (blocks[1], blocks[2])):
+        delta = {k + "Ns": on["runNs"][k] - off["runNs"][k] for k in ("p50", "p95", "p99", "max")}
+        fields = ("alloc", "prepareNs", "compileNs", "jniCalls", "jniNs", "bytes") if kind == "framePlan" else ("alloc",)
+        delta.update({k: on[k] - off[k] for k in fields})
+        deltas[order] = delta
+    return dict(blocks=blocks, onMinusOff=deltas)
+
+
+def analyze(path):
+    """只收完整的一次 instrumentation，预热由真机测试在首段前完成。"""
+    data = path.read_bytes()
+    if path.suffix == ".gz":
+        data = gzip.decompress(data)
+    lines = data.decode("utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig").splitlines()
+    tests = [int(m[1]) for line in lines if (m := re.fullmatch(r"OK \((\d+) tests?\)", line))]
+    status = [int(line.split(": ", 1)[1]) for line in lines if line.startswith("INSTRUMENTATION_STATUS_CODE: ")]
+    require(lines.count("INSTRUMENTATION_CODE: -1") == 1 and len(tests) == 1 and tests[0] > 0
+            and [s for s in status if s != 2] == [1, 0] * tests[0]
+            and not any("FAILURES!!!" in line or "INSTRUMENTATION_FAILED:" in line for line in lines),
+            "测试失败、中断或混入多次采集")
+    rows = [json.loads(line.split("=", 1)[1]) for line in lines if line.startswith("INSTRUMENTATION_STATUS: r0=")]
+    require(status.count(2) == len(rows), "分项样本状态数量不符")
+    return dict(tests=tests[0], counts=Counter(r["kind"] for r in rows),
+                **{kind: summarize([r for r in rows if r["kind"] == kind], kind) for kind in CASES})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    print(json.dumps(analyze(parser.parse_args().log), indent=2))

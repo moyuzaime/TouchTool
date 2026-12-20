@@ -23,6 +23,23 @@ public class EngineOptionsTest {
         }
     }
 
+    // 控制帧计划只参与显式试验，同时要求普通计划缓存、轻量上下文和复杂任务。
+    @Test public void frameCacheIsOptIn() {
+        EngineOptions.configure(true);
+        assertNull(EngineOptions.mode().frameEncoder());
+        EngineOptions.configure(true, true, true);
+        assertNull(EngineOptions.mode().frameEncoder());
+        EngineOptions.configure(EnumSet.allOf(Feature.class));
+        assertNotNull(EngineOptions.mode().frameEncoder());
+        for (var feature : new Feature[]{Feature.RUST_CONTEXT, Feature.RUST_PLAN_CACHE,
+                Feature.RUST_COMPLEX_TASK, Feature.RUST_FRAME_PLAN_CACHE}) {
+            var options = EnumSet.allOf(Feature.class);
+            options.remove(feature);
+            EngineOptions.configure(options);
+            assertNull(EngineOptions.mode().frameEncoder());
+        }
+    }
+
     // 参数变动和后一次配置都不应覆盖已选定的能力。
     @Test public void independentAndFrozenModes() {
         EnumSet<Feature> enabled = EnumSet.allOf(Feature.class);

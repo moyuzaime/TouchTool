@@ -2,12 +2,13 @@
 
 ## 启动与回退
 
-默认不接管用户任务。开发包通过 `EngineOptions.configure(true)` 启用全部候选路径，`EngineOptions.configure(false)` 关闭后续启动并释放空闲计划。两个开关都不改存档。单独试验可向 `configure` 传入 `EnumSet<EngineOptions.Feature>`。对运行中实例修改开关不会重放已经开始的业务。
+默认不接管用户任务。开发包通过 `EngineOptions.configure(true)` 启用候选路径，控制帧计划缓存单独试验，`EngineOptions.configure(false)` 关闭后续启动并释放空闲计划。两个开关都不改存档。单独试验可向 `configure` 传入 `EnumSet<EngineOptions.Feature>`。对运行中实例修改开关不会重放已经开始的业务。
 
 | 条件 | 结果 |
 |---|---|
 | 缺少 RUST_DATA、RUST_COMPILER 或 RUST_VM 任一项 | 新启动选 JAVA |
 | 关闭 RUST_PLAN_CACHE | 顺序链和计算使用一次性计划，控制帧直接建运行实例。结束后不保留缓存 |
+| 关闭 RUST_FRAME_PLAN_CACHE（常规开发开关默认关闭此项） | 控制帧每次直接建运行实例。顺序链和计算计划缓存仍由 RUST_PLAN_CACHE 控制 |
 | 关闭 RUST_CONTEXT | 顺序链保留 Java 整任务副本。计算与复杂任务回退 |
 | 关闭 RUST_COMPUTE | 闭合数值循环回退 |
 | 关闭 RUST_COMPLEX_TASK | 系统适配请求、复合控制帧、子任务及并行回退 |
@@ -22,7 +23,9 @@
 
 RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开关只登记每个根任务最近的一个版本。比较入口 ID、入口下标和完整 TTD1 字节，控制帧还比对解析后的完整出口表。后者覆盖只存为 Java 资源槽的调用目标。布局与纯显示备注不进入载荷。原始 ID、UID、类型、针脚顺序、有效连接、标量值改变会触发新计划。资源、参数、位置、控制栈和请求票据仍由本次运行持有。
 
-控制帧先在工作副本同步子任务参数并检查支持范围，再生成快照和控制表。命中时省去控制表跨 JNI 传输与原生解码，Java 仍需准备副本和比对版本。关闭缓存或原生库缺少能力位 2048 时沿用一次性建帧。任务删除、清缓存、切换开关和更新版本使旧计划停止对外借用。在途旧编译仅供自己的实例使用。已启动的分支有独立的原生计划引用。
+控制帧计划复用要求 `EnumSet` 显式包含 RUST_FRAME_PLAN_CACHE、RUST_PLAN_CACHE、RUST_CONTEXT、RUST_COMPLEX_TASK 和三项基础能力。控制帧先在工作副本同步子任务参数并检查支持范围，再生成控制表。启用复用时额外生成完整快照。命中时省去控制表跨 JNI 传输与原生解码，Java 仍需准备副本和比对版本。关闭缓存或原生库缺少能力位 2048 时沿用一次性建帧。任务删除、清缓存、切换开关和更新版本使旧计划停止对外借用。在途旧编译仅供自己的实例使用。已启动的分支有独立的原生计划引用。
+
+每套试验配置最多留一个可清理的小图编码器。无子任务、动作和变量各自不超过 16 个、针脚不超过 64 个、名称不超过 192 个且九张字节表实际容量合计不超过 16 KiB 时，清零写入区并清空全部索引后归还。字节表和索引的开销在计划预算之外，发布的版本载荷独立持有。并发借空时临时新建。编码失败和超限不会归还，内存回收和更换开关作废旧临时空间。
 
 `EngineDiagnostics.snapshot().cachedBytes()` 统计可再次借用的计划。另以 `EngineOptions.leasedBytes()` 统计未进入缓存或已淘汰、仍由 Java 租约持有的计划，每份只计一次。两者均不含实例工作副本、控制栈和分支单独保留的原生引用。后者纳入进程资源和 Rust 堆采样。
 
@@ -37,7 +40,8 @@ RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开
 | suite | 目标 | 检查范围 |
 |---|---|---|
 | engine | package engine | 结构、作用域、计划、执行、等待、停止、回退、业务请求与资源 |
-| engine | class adapter.TaskFramesDeviceTest | 调用、并行、短路、嵌套、过期回调、帧计划版本与释放，framePlanReuse 另报两组各 100 次执行 |
+| engine | class adapter.TaskFramesDeviceTest | 调用、并行、短路、嵌套、过期回调、帧计划版本与释放，framePlanReuse 另报四段各 100 次执行 |
+| engine | class engine.TaskSnapshotDeviceTest | 载荷一致性、异常、并发清理、大小边界，frameSnapshotCost 另报四段各 100 次快照 |
 | engineperf | class engine.EnginePerfDeviceTest#chainMatrix | 清空缓存后编译 10 轮。T01-probe 分别 30、10、10 轮。T13 热启动 100 轮 |
 | engineperf | class engine.EnginePerfDeviceTest#startupAllocation | 交错 Java 与 Rust，每侧 10 轮热启动，仅此组在压栈位置读分配计数 |
 | engineperf | class engine.EnginePerfDeviceTest#nativeMemory | 万卡冷计划 5 轮，总 Native 堆每 5 ms 轮询一次，另列 Rust 采样 |
@@ -58,7 +62,9 @@ python -B tools/bench/engine_report.py equivalent.log --equivalent --out result/
 python -B tools/bench/engine_matrix.py --check
 ```
 
-- `framePlanReuse` 用相同手动入口、条件和零延时图，先关闭缓存再开启。每组先测一次冷准备，再连续执行 100 次。`kind=framePlan` 中 `coldCompileNs` 为一次性建帧或计划编译及读取重量的区间，`runNs` 为逐轮整体时间，`prepareNs`、`alloc` 和 `bytes` 为 100 次累计值，`before`、`after` 为资源快照。此短测验证复用和资源边界，性能发布结论待正式交错对照。
+- `framePlanReuse` 和 `frameSnapshotCost` 共用手动入口、条件和零延时图。两种路径各预热 25 次，按关、开、开、关分四段采集，`block` 从 0 开始。每段 `runNs` 为 100 次逐轮时间，`alloc` 是区段累计 ART 分配。结果数组预分配，结束后才写 JSON。
+- `kind=framePlan` 只切换控制帧计划缓存，每段重新配置并先测一次冷准备。`coldCompileNs` 为一次性建帧或计划编译及读取重量的区间。随后 100 次热执行的 `prepareNs`、`compileNs`、`jniCalls`、`jniNs`、`bytes` 为累计值，`before`、`after` 为资源快照。每段校验路径、进度、命中、编译、句柄、缓存和租约。
+- `kind=frameSnapshot` 单测全量编码和字节比较。`reuse=false` 使用原始快照含调试索引，`reuse=true` 使用控制帧编码器。`payload` 是独立载荷长度，`scratchBytes` 为本路径归还的空闲字节表容量。两种分项仅用于诊断，发布结论待正式对照。
 - `toStackNs` 从构造运行器至压栈，`executeNs` 从压栈至最后一次动作日志出口，`finishNs` 为其余收尾。候选 `prepareNs` 是准备执行器的区间，`compileNs` 仅覆盖原生计划编译和重量查询。区间可能包含彼此，不能相加。整轮相同边界的对照使用 `runNs`。
 - `startupAlloc` 只含构造至压栈。R0 只有整轮 `delta_alloc`，不能据此推算 R0 的独立启动分配。候选本轮整体分配用 `alloc`，按同口径分别列出。
 - `nativeTimeRatio` 是每轮 `jniNs / ns`，包括实际 Rust 执行时间。它是传输费用的保守上界。Rust 内存按请求字节计量，峰值为进程累计峰值。与总 Native 堆有重叠，不相加。

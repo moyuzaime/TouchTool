@@ -77,7 +77,7 @@ public final class EngineSession implements AutoCloseable {
 
     // 先按本次工作副本完成全部预检及参数同步，再借用只读控制计划。分支由父帧 fork，不另借计划。
     private RustHandle startFrames(EngineOptions.Mode mode, Task copy, String entry, long[] table, int first) {
-        if (!mode.cache() || !RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
+        if (mode.frameEncoder() == null || !RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
             long begin = System.nanoTime();
             EngineDiagnostics.COMPILES.incrementAndGet();
             try {
@@ -86,9 +86,7 @@ public final class EngineSession implements AutoCloseable {
                 EngineDiagnostics.COMPILE_NS.addAndGet(System.nanoTime() - begin);
             }
         }
-        TaskSnapshot snapshot = TaskSnapshot.capture(copy);
-        if (snapshot.missingLinks() != 0) throw new Rejected("任务帧连线失效");
-        var version = new EngineOptions.Version(snapshot.program(), entry, table, first);
+        var version = new EngineOptions.Version(mode.frameEncoder().capture(copy), entry, table, first);
         lease = mode.plans().acquire(copy.getId(), version, key -> EngineOptions.Plan.compile(key, null));
         if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
         return RustFrames.start(lease.plan().handle);
