@@ -1,5 +1,12 @@
 # 执行引擎对照
 
+## R17 数值和条件
+
+- 当前[能力表](../docs/reports/performance/R17/actions.md)由 engine_matrix.py 生成。候选开关默认关闭。计算快照只对闭环预检通过的固定 NUMBER_TO_INT 编码 I32 模式，普通快照仍保留选择对象。计划语义版本为 2。取整遵循 Java 的半数向正无穷、long 收窄 int 和 ceil/floor 直接转 int。
+- RustVm.TraceReader 归单个运行所有，只在交付返回后复用等长数组，禁止在回调中重入。外部 trace() 始终返回新数组。末批精确等长，取消、异常与终态不再交付旧记录。有限数运算溢出时保留失败行，Java 发布输出后在复制位置抛错，未完成的变量写入不生效。
+- 数值比较、范围判断、反转、组合条件和随机来源沿用 Java 按需读取。无循环条件直写要求手动入口、可达、局部同型、保存关闭。数学公式仅在控制帧中为不带连线的短固定公式保留一个 exp4j 模板，每次复制后再绑定变量。空白构造错误与解析错误分开处理。
+- [K70 数据与复算](../docs/reports/performance/R17/README.md)分列直接运算、端到端执行和队列排空。小任务不自动切换。
+
 ## 启动与回退
 
 默认不接管用户任务。开发包通过 `EngineOptions.configure(true)` 启用候选路径，控制帧计划缓存单独试验，`EngineOptions.configure(false)` 关闭后续启动并释放空闲计划。两个开关都不改存档。单独试验可向 `configure` 传入 `EnumSet<EngineOptions.Feature>`。对运行中实例修改开关不会重放已经开始的业务。

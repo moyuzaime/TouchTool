@@ -30,6 +30,9 @@ pub enum Operand {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
     Abs,
+    Round,
+    Ceil,
+    Floor,
     Add,
     Sub,
     Mul,
@@ -38,7 +41,15 @@ pub enum Operation {
 }
 
 impl Operation {
-    // 一元运算只有一个输入，现有二元和动态运算的结果仍占第三个槽。
+    // 三种取整使用相同的整数结果槽，其余算术仍输出 double。
+    fn result_slot(self) -> Slot {
+        match self {
+            Self::Round | Self::Ceil | Self::Floor => Slot::Integer(0),
+            _ => Slot::Double(0),
+        }
+    }
+
+    // 绝对值的结果紧随输入。取整的第二槽是固定模式，结果仍占第三槽。
     fn output(self) -> usize {
         match self {
             Self::Abs => 1,
@@ -141,9 +152,9 @@ impl Bindings<'_> {
             let result = s.pins.get(i as usize)?;
             let action = s.actions.get(result.action as usize)?;
             if let Some(id) = self.by_action[result.action as usize] {
-                let output = self.formulas[id as usize].op.output();
-                if i as usize == action.pins.start + output && result.out && !result.vertical {
-                    return Some((Source::Formula(id), Slot::Double(0)));
+                let op = self.formulas[id as usize].op;
+                if i as usize == action.pins.start + op.output() && result.out && !result.vertical {
+                    return Some((Source::Formula(id), op.result_slot()));
                 }
                 return None;
             }
@@ -165,11 +176,20 @@ impl Bindings<'_> {
         }
         if !pins[output].out
             || pins[output].vertical
-            || !matches!(s.values.get(pins[output].value), Some(Value::F64(_)))
+            || !Slot::read(s, pins[output].value).is_some_and(|v| v.same_type(op.result_slot()))
         {
             return Err(error(output));
         }
-        let limit = pins.len() - dynamic as usize;
+        // 取整模式已固化为指令，不作为可连接的数据操作数。输入针脚本身为 double，
+        // 连线的实际值仍由 input 按当前步读取，允许循环当前值和局部整数或双精度变量。
+        let limit = if matches!(op, Operation::Round | Operation::Ceil | Operation::Floor) {
+            if !matches!(s.values.get(pins[0].value), Some(Value::F64(_))) {
+                return Err(error(0));
+            }
+            1
+        } else {
+            pins.len() - dynamic as usize
+        };
         if dynamic && (!pins[limit].links.is_empty() || pins[limit].out) {
             return Err(error(limit));
         }
@@ -294,6 +314,23 @@ pub(super) fn compile(s: &Snapshot) -> Result<TaskPlan> {
             _ => {
                 let op = match kind {
                     "NUMBER_ABS" => Operation::Abs,
+                    "NUMBER_TO_INT" => {
+                        // 仅计算专用快照可把固定、未连接的单选模式写为 I32。
+                        // 通用快照中的 Java 外部引用即使槽号落在 0..=2 也必须拒绝。
+                        if pins.len() != 3 {
+                            return Err(error(0));
+                        }
+                        let mode = &pins[1];
+                        if mode.out || mode.vertical || !mode.links.is_empty() {
+                            return Err(error(1));
+                        }
+                        match s.values.get(mode.value) {
+                            Some(Value::I32(0)) => Operation::Round,
+                            Some(Value::I32(1)) => Operation::Ceil,
+                            Some(Value::I32(2)) => Operation::Floor,
+                            _ => return Err(error(1)),
+                        }
+                    }
                     "NUMBER_ADD" => Operation::Add,
                     "NUMBER_SUB" => Operation::Sub,
                     "NUMBER_MUL" => Operation::Mul,

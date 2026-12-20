@@ -1,0 +1,292 @@
+{
+  "digests": {
+    "baseline": {
+      "app.apk": "2f05cfb21c24324481329e4918bdc249b93d120a0e6c118f5a75bdb5cf233330",
+      "test.apk": "0ccaeb536e72e2fe41ec866db2652a9378411e01cc05dc1b81867693399857ee"
+    },
+    "r8Resources": {
+      "app.apk": "0e6216be6dce1a9f9fbd7e6e105b6d73354c5db5bbab68fd049e0397b85bfa85",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "372bbe519951fb29ee4996ea5a6845efff161a4a9afacb118a6dd79d7c73e1ec"
+    },
+    "r8ResourcesScoped": {
+      "app.apk": "b86d2bdaaa759a867c26bf96f4b8fe396d225363a7b3537abaf77aa805fd4397",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "3dd85bc954bcb21bc92986b7def7dc0b01a35fa5981a86c8ed853b4b9b082757"
+    },
+    "ordinary": {
+      "app.apk": "0023f1036f37a70d7ff788f1bce006b94dd5467ec65745d71c873a96975cd3a2"
+    },
+    "bridgeOnly": {
+      "app.apk": "09fbb26e307aaafdf567e4a0bd1b4483f41cd1b729a826cef0f326250f48a97b",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "e7878ac2e99e57bca8b782db92427561d980db109718841eae5480ebde6e859d"
+    },
+    "candidate": {
+      "app.apk": "51bd2103e2e4d21c27738db23e9bf507aa0b6956b714068f1d6bae3ae68cec0e",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "ad967562a96de397f9028053ffff47072f035174c13ec93719f672b9001216c6"
+    },
+    "registrarsOnly": {
+      "app.apk": "e0a393832bb9a3c5f170b4cd411b07c262fe09af05f2ba061a421b17d31449a6",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "e95e5a34c761f910dfb980c5f0103ad8f324fc611ac272f3180171dce16aeb91"
+    },
+    "full": {
+      "app.apk": "0fe2a7555b09cdc766ccbcd4cdab5be8ccee74fe0e41f3211a0b90a8318c704c",
+      "test.apk": "9965424fa087d6a01412e514399919216459f567d17a952b9eebb259ace8a62b",
+      "mapping.txt": "bc73ff584135dcfa749fae22ae632c387376e96965e679dcf6cd8be9f5824459"
+    }
+  },
+  "rejectedBeforeFix": {
+    "r8Resources": {
+      "bytes": 28890051,
+      "sha256": "a3c8f96580a1c457625cb2cf2e8a5a86efaefc53c31b1d701a344ed03fef6fe0",
+      "findings": [
+        "ScriptApi 公开合成入口 Ltop/bogey/touch_tool/script/api/ScriptApi; $r8$lambda$y45AgyPPvGZn1EISm_ydIzlQULo (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V"
+      ]
+    },
+    "r8ResourcesScoped": {
+      "bytes": 28775363,
+      "sha256": "e78f52aee30ed46633633c6a6420011becb619c77315aa940409a2924a664cbe",
+      "findings": [
+        "ScriptApi 公开合成入口 Ltop/bogey/touch_tool/script/api/ScriptApi; $r8$lambda$y45AgyPPvGZn1EISm_ydIzlQULo (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V"
+      ]
+    }
+  },
+  "fixture": {
+    "engine": "ScriptEngineHost + rhino-1.7.15",
+    "environment": "JBR",
+    "invoked": false,
+    "access": [
+      {
+        "flags": 9,
+        "synthetic": false,
+        "typeof": "function"
+      },
+      {
+        "flags": 4105,
+        "synthetic": true,
+        "typeof": "function"
+      }
+    ]
+  },
+  "stages": {
+    "full": "a2a06314",
+    "candidate": "a2a06314",
+    "registrarsOnly": "f03140f7",
+    "bridgeOnly": "local cross-APK retention before registrar fix",
+    "baseline": "a24d4012",
+    "r8Resources": "a24d4012",
+    "r8ResourcesScoped": "a24d4012",
+    "ordinary": "a24d4012"
+  },
+  "bridges": {
+    "baseline": {
+      "host": 22574,
+      "tests": 4058,
+      "missingTypes": [],
+      "missingResources": 0,
+      "missingRegistrars": [],
+      "missingStartup": []
+    },
+    "r8Resources": {
+      "host": 7006,
+      "tests": 3200,
+      "missingTypes": [
+        "Landroidx/appcompat/R$attr;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter$Completer;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter$Resolver;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter;",
+        "Landroidx/core/os/ConfigurationCompat;",
+        "Lcom/google/android/datatransport/Event;",
+        "Lcom/google/android/datatransport/Transport;",
+        "Lcom/google/android/datatransport/TransportFactory;",
+        "Lcom/google/android/datatransport/runtime/Destination;",
+        "Lcom/google/android/gms/common/internal/Objects;",
+        "Lcom/google/android/gms/common/internal/Preconditions;",
+        "Lcom/google/android/gms/common/internal/TelemetryLogging;",
+        "Lcom/google/android/gms/common/internal/TelemetryLoggingClient;",
+        "Lcom/google/android/gms/common/internal/TelemetryLoggingOptions$Builder;",
+        "Lcom/google/android/gms/common/internal/safeparcel/SafeParcelReader;",
+        "Lcom/google/android/gms/common/internal/safeparcel/SafeParcelWriter;",
+        "Lcom/google/android/gms/dynamic/IObjectWrapper$Stub;",
+        "Lcom/google/android/gms/tasks/Task;",
+        "Lcom/google/android/material/R$attr;",
+        "Lcom/google/android/odml/image/MlImage;",
+        "Lcom/google/firebase/components/Component$Builder;",
+        "Lcom/google/firebase/components/ComponentContainer;",
+        "Lcom/google/firebase/encoders/DataEncoder;",
+        "Lcom/google/firebase/encoders/FieldDescriptor$Builder;",
+        "Lcom/google/firebase/encoders/annotations/Encodable;",
+        "Lcom/google/firebase/encoders/annotations/ExtraProperty;",
+        "Lcom/google/firebase/encoders/config/Configurator;",
+        "Lcom/google/mlkit/common/sdkinternal/LazyInstanceMap;",
+        "Lcom/google/mlkit/common/sdkinternal/MLTask;",
+        "Lcom/google/mlkit/common/sdkinternal/MLTaskInput;",
+        "Lcom/google/mlkit/vision/common/internal/CommonConvertUtils;",
+        "Lcom/google/mlkit/vision/common/internal/ImageConvertUtils;",
+        "Lcom/google/mlkit/vision/common/internal/ImageUtils;",
+        "Lcom/google/mlkit/vision/interfaces/Detector;",
+        "Lkotlin/Deprecated;",
+        "Lkotlin/LazyKt;",
+        "Lkotlin/Metadata;",
+        "Lkotlin/ReplaceWith;",
+        "Lkotlin/Result$Companion;",
+        "Lkotlin/coroutines/ContinuationKt;",
+        "Lkotlin/coroutines/intrinsics/IntrinsicsKt;",
+        "Lkotlin/coroutines/jvm/internal/DebugProbesKt;",
+        "Lkotlin/coroutines/jvm/internal/SuspendFunction;",
+        "Lkotlin/jvm/JvmStatic;",
+        "Lkotlin/jvm/internal/StringCompanionObject;",
+        "Lkotlin/time/Duration$Companion;",
+        "Lkotlin/time/Duration;",
+        "Lkotlin/time/DurationKt;",
+        "Lkotlin/time/DurationUnit;",
+        "Lkotlinx/coroutines/BuildersKt;",
+        "Lkotlinx/coroutines/CancellableContinuation;",
+        "Lkotlinx/coroutines/Deferred;",
+        "Lkotlinx/coroutines/ExecutorsKt;",
+        "Lkotlinx/coroutines/Job$DefaultImpls;",
+        "Lkotlinx/coroutines/MainCoroutineDispatcher;",
+        "Lkotlinx/coroutines/TimeoutKt;"
+      ],
+      "missingResources": 12,
+      "missingRegistrars": [
+        "Lcom/google/mlkit/common/internal/CommonComponentRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/barcode/internal/BarcodeRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/common/internal/VisionCommonRegistrar; <init>()V"
+      ],
+      "missingStartup": [
+        "Landroidx/work/impl/WorkDatabase_Impl; <init>()V",
+        "Landroidx/work/OverwritingInputMerger; <init>()V",
+        "Landroidx/work/ArrayCreatingInputMerger; <init>()V"
+      ]
+    },
+    "r8ResourcesScoped": {
+      "host": 6990,
+      "tests": 3200,
+      "missingTypes": [
+        "Landroidx/appcompat/R$attr;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter$Completer;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter$Resolver;",
+        "Landroidx/concurrent/futures/CallbackToFutureAdapter;",
+        "Landroidx/core/os/ConfigurationCompat;",
+        "Lcom/google/android/datatransport/Event;",
+        "Lcom/google/android/datatransport/Transport;",
+        "Lcom/google/android/datatransport/TransportFactory;",
+        "Lcom/google/android/datatransport/runtime/Destination;",
+        "Lcom/google/android/gms/common/internal/Objects;",
+        "Lcom/google/android/gms/common/internal/Preconditions;",
+        "Lcom/google/android/gms/common/internal/TelemetryLogging;",
+        "Lcom/google/android/gms/common/internal/TelemetryLoggingClient;",
+        "Lcom/google/android/gms/common/internal/TelemetryLoggingOptions$Builder;",
+        "Lcom/google/android/gms/common/internal/safeparcel/SafeParcelReader;",
+        "Lcom/google/android/gms/common/internal/safeparcel/SafeParcelWriter;",
+        "Lcom/google/android/gms/dynamic/IObjectWrapper$Stub;",
+        "Lcom/google/android/gms/tasks/Task;",
+        "Lcom/google/android/material/R$attr;",
+        "Lcom/google/android/odml/image/MlImage;",
+        "Lcom/google/firebase/components/Component$Builder;",
+        "Lcom/google/firebase/components/ComponentContainer;",
+        "Lcom/google/firebase/encoders/DataEncoder;",
+        "Lcom/google/firebase/encoders/FieldDescriptor$Builder;",
+        "Lcom/google/firebase/encoders/annotations/Encodable;",
+        "Lcom/google/firebase/encoders/annotations/ExtraProperty;",
+        "Lcom/google/firebase/encoders/config/Configurator;",
+        "Lcom/google/mlkit/common/sdkinternal/LazyInstanceMap;",
+        "Lcom/google/mlkit/common/sdkinternal/MLTask;",
+        "Lcom/google/mlkit/common/sdkinternal/MLTaskInput;",
+        "Lcom/google/mlkit/vision/common/internal/CommonConvertUtils;",
+        "Lcom/google/mlkit/vision/common/internal/ImageConvertUtils;",
+        "Lcom/google/mlkit/vision/common/internal/ImageUtils;",
+        "Lcom/google/mlkit/vision/interfaces/Detector;",
+        "Lkotlin/Deprecated;",
+        "Lkotlin/LazyKt;",
+        "Lkotlin/Metadata;",
+        "Lkotlin/ReplaceWith;",
+        "Lkotlin/Result$Companion;",
+        "Lkotlin/coroutines/ContinuationKt;",
+        "Lkotlin/coroutines/intrinsics/IntrinsicsKt;",
+        "Lkotlin/coroutines/jvm/internal/DebugProbesKt;",
+        "Lkotlin/coroutines/jvm/internal/SuspendFunction;",
+        "Lkotlin/jvm/JvmStatic;",
+        "Lkotlin/jvm/internal/StringCompanionObject;",
+        "Lkotlin/time/Duration$Companion;",
+        "Lkotlin/time/Duration;",
+        "Lkotlin/time/DurationKt;",
+        "Lkotlin/time/DurationUnit;",
+        "Lkotlinx/coroutines/BuildersKt;",
+        "Lkotlinx/coroutines/CancellableContinuation;",
+        "Lkotlinx/coroutines/Deferred;",
+        "Lkotlinx/coroutines/ExecutorsKt;",
+        "Lkotlinx/coroutines/Job$DefaultImpls;",
+        "Lkotlinx/coroutines/MainCoroutineDispatcher;",
+        "Lkotlinx/coroutines/TimeoutKt;",
+        "Ltop/bogey/touch_tool/R$array;",
+        "Ltop/bogey/touch_tool/R$attr;",
+        "Ltop/bogey/touch_tool/R$color;",
+        "Ltop/bogey/touch_tool/R$drawable;",
+        "Ltop/bogey/touch_tool/R$id;",
+        "Ltop/bogey/touch_tool/R$layout;",
+        "Ltop/bogey/touch_tool/R$string;",
+        "Ltop/bogey/touch_tool/R$style;"
+      ],
+      "missingResources": 337,
+      "missingRegistrars": [
+        "Lcom/google/mlkit/common/internal/CommonComponentRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/barcode/internal/BarcodeRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/common/internal/VisionCommonRegistrar; <init>()V"
+      ],
+      "missingStartup": [
+        "Landroidx/work/impl/WorkDatabase_Impl; <init>()V",
+        "Landroidx/work/OverwritingInputMerger; <init>()V",
+        "Landroidx/work/ArrayCreatingInputMerger; <init>()V"
+      ]
+    },
+    "bridgeOnly": {
+      "host": 7360,
+      "tests": 3200,
+      "missingTypes": [],
+      "missingResources": 0,
+      "missingRegistrars": [
+        "Lcom/google/mlkit/common/internal/CommonComponentRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/barcode/internal/BarcodeRegistrar; <init>()V",
+        "Lcom/google/mlkit/vision/common/internal/VisionCommonRegistrar; <init>()V"
+      ],
+      "missingStartup": [
+        "Landroidx/work/impl/WorkDatabase_Impl; <init>()V",
+        "Landroidx/work/OverwritingInputMerger; <init>()V",
+        "Landroidx/work/ArrayCreatingInputMerger; <init>()V"
+      ]
+    },
+    "registrarsOnly": {
+      "host": 7912,
+      "tests": 3200,
+      "missingTypes": [],
+      "missingResources": 0,
+      "missingRegistrars": [],
+      "missingStartup": [
+        "Landroidx/work/impl/WorkDatabase_Impl; <init>()V",
+        "Landroidx/work/OverwritingInputMerger; <init>()V",
+        "Landroidx/work/ArrayCreatingInputMerger; <init>()V"
+      ]
+    },
+    "candidate": {
+      "host": 7954,
+      "tests": 3200,
+      "missingTypes": [],
+      "missingResources": 0,
+      "missingRegistrars": [],
+      "missingStartup": []
+    },
+    "full": {
+      "host": 7961,
+      "tests": 3200,
+      "missingTypes": [],
+      "missingResources": 0,
+      "missingRegistrars": [],
+      "missingStartup": []
+    }
+  }
+}

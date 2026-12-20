@@ -10,7 +10,10 @@ import java.util.Map;
 import java.util.Set;
 
 import top.bogey.touch_tool.bean.action.Action;
+import top.bogey.touch_tool.bean.action.number.NumberToIntegerAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
@@ -46,7 +49,13 @@ public final class TaskSnapshot {
 
     // 先建立完整树，再按每个动作自己的针脚顺序解析连接，支持前向引用。
     public static TaskSnapshot capture(Task root) {
+        return capture(root, false);
+    }
+
+    // 只有通过闭环预检的计算副本可以展开固定选择。普通快照和帧内业务保留原始选择对象。
+    static TaskSnapshot capture(Task root, boolean compute) {
         Builder source = new Builder(root);
+        source.compute = compute;
         source.index(root);
         source.resolve();
         return new TaskSnapshot(source);
@@ -167,6 +176,7 @@ public final class TaskSnapshot {
     }
 
     private static final class Builder {
+        private boolean compute;
         final Map<String, Integer> names;
         final ArrayList<Task> tasks = new ArrayList<>();
         int variableCount;
@@ -318,7 +328,12 @@ public final class TaskSnapshot {
                                     + " pin=" + p.getId();
                         pinTable.word((links.size() - start) / 4);
                         pinTable.word(current++);
-                        value(p.getValue());
+                        if (compute && action instanceof NumberToIntegerAction && p == action.getPins().get(1)) {
+                            // 取整模式必须进入精确版本，不能把外部槽号当作模式值。
+                            value(new PinInteger(p.getValue(PinSingleSelect.class).getIndex()));
+                        } else {
+                            value(p.getValue());
+                        }
                     }
                 }
             }

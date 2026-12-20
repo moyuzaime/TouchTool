@@ -73,6 +73,17 @@ class ApkProbeTest(unittest.TestCase):
         (self.root / "legacy.log").write_bytes(stream(probe.HISTORY))
         result = probe.verify_suite(self.root)
         self.assertEqual((8, 243), (result["tests"], result["actions"]))
+        self.assertTrue(result["apkFilesChecked"])
+        for name in ("contracts", "probe", "legacy"):
+            (self.root / (name + ".log.gz")).write_bytes(gzip.compress((self.root / (name + ".log")).read_bytes()))
+        evidence = self.root / "evidence.json"
+        pair = {"app.apk": digest[probe.r0.PKG], "test.apk": digest[probe.r0.PKG + ".test"]}
+        evidence.write_text(json.dumps(dict(digests={"baseline": pair})))
+        self.assertFalse(probe.verify_suite(self.root, evidence=evidence)["apkFilesChecked"])
+        pair["test.apk"] = "0" * 64
+        evidence.write_text(json.dumps(dict(digests={"baseline": pair})))
+        with self.assertRaisesRegex(ValueError, "归档摘要"):
+            probe.verify_suite(self.root, evidence=evidence)
         (self.root / "test.apk").write_bytes(b"replacement")
         with self.assertRaisesRegex(ValueError, "归档包"):
             probe.verify_suite(self.root)

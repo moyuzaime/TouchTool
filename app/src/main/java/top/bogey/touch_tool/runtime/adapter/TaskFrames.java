@@ -15,6 +15,7 @@ import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.task.CustomEndAction;
 import top.bogey.touch_tool.bean.action.task.CustomStartAction;
 import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
+import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
@@ -23,6 +24,8 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.bean.task.Variable;
+import top.bogey.touch_tool.runtime.engine.ExecutionCapability;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
@@ -124,7 +127,7 @@ public final class TaskFrames implements AutoCloseable {
                 break;
             }
         }
-        if (!needsFrames) return null;
+        if (!needsFrames && (loops != 0 || !localConditionWrites(task, entry))) return null;
         FramePlan.checkTree(task);
         if (layoutStarter != null) {
             Task fixed = FrameCopy.fixed(task);
@@ -137,6 +140,71 @@ public final class TaskFrames implements AutoCloseable {
         TaskFrames frames = new TaskFrames(graph, copy, run, start);
         frames.handle = graph.compile(copy, start, starter);
         return frames;
+    }
+
+    // 没有条件跳转的直写图只接收一个手动入口。按实际执行边遍历，游离值卡不改变原路由。
+    private static boolean localConditionWrites(Task task, StartAction entry) {
+        if (task.getVariables().isEmpty() || !task.getTasks().isEmpty()
+                || entry.getClass() != ManualStartAction.class) return false;
+        Action source = task.getAction(entry.getId());
+        if (source == null || source.getClass() != ManualStartAction.class) return false;
+        int writes = 0;
+        for (Action action : task.getActions()) {
+            if (action == source) continue;
+            if (action.getClass() == SetVariableAction.class) {
+                writes++;
+            } else if (action.getClass() == GetVariableAction.class) {
+                if (action.getPins().size() != 1
+                        || !localVariable(task, action, ((GetVariableAction) action).getVarId(), 0)) return false;
+            } else {
+                ExecutionCapability capability = ExecutionCapability.of(action);
+                if (capability != ExecutionCapability.VALUE && capability != ExecutionCapability.FORMULA) return false;
+            }
+            for (Pin pin : action.getPins()) if (pin.getValue() == null) return false;
+        }
+
+        if (writes == 0) return false;
+        Pin output = ((ManualStartAction) source).getExecutePin();
+        while (output.isLinked()) {
+            if (--writes < 0 || output.getLinks().size() != 1) return false;
+            Pin input = output.getLinkedPin(task);
+            Action next = input == null ? null : task.getAction(input.getOwnerId());
+            if (next == null || next.getClass() != SetVariableAction.class) return false;
+            SetVariableAction set = (SetVariableAction) next;
+            if (input != set.getInPin() || input.getLinks().size() != 1 || input.getLinkedPin(task) != output
+                    || !conditionWrite(task, set)) return false;
+            output = set.getOutPin();
+        }
+        return writes == 0;
+    }
+
+    // 不读取全局存档。要求变量、UID、声明值与当前值均绑定在同一任务和同一针脚类型上。
+    private static boolean localVariable(Task task, Action action, String id, int slot) {
+        if (id == null || id.isEmpty()) return false;
+        Variable variable = task.getVariable(id);
+        Pin pin = action.getPins().get(slot);
+        return variable != null && variable.getParent() == task && action.getPinByUid(id) == pin
+                && pin.isSameClass(variable.getValue()) && pin.isSameClass(variable.getSaveValue());
+    }
+
+    // 保存开关必须显式关闭。只接受已登记的布尔或范围结果直接连向局部变量。
+    private static boolean conditionWrite(Task task, SetVariableAction set) {
+        var pins = set.getPins();
+        if (pins.size() != 4 || pins.get(0) != set.getInPin() || pins.get(1) != set.getOutPin()
+                || !localVariable(task, set, set.getVarId(), 2)) return false;
+        Pin save = pins.get(3), value = pins.get(2);
+        if (!save.isSameClass(PinBoolean.class) || save.isLinked() || save.getValue(PinBoolean.class).getValue()
+                || value.isOut() || value.getLinks().size() != 1) return false;
+        Pin result = value.getLinkedPin(task);
+        if (result == null || !result.isOut() || !value.isSameClass(result)
+                || !set.getId().equals(result.getLinks().get(value.getId()))) return false;
+        Action leaf = task.getAction(result.getOwnerId());
+        if (leaf == null || ExecutionCapability.of(leaf) != ExecutionCapability.VALUE) return false;
+        return switch (leaf.getType()) {
+            case BOOLEAN_AND, BOOLEAN_NOT, NUMBER_GREATER, CHECK_NUMBER_IN_VALUE_AREA -> value.isSameClass(PinBoolean.class);
+            case NUMBER_TO_VALUE_AREA -> value.isSameClass(PinValueArea.class);
+            default -> false;
+        };
     }
 
     // 热启动重建可写状态和完整出口表。冷启动或布局变化时先执行标准编译，再冻结验证过的行。

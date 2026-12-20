@@ -160,7 +160,7 @@ public final class EngineSession implements AutoCloseable {
             compute = ComputeContext.inspect(runnable, copy);
         }
         long capture = timed ? System.nanoTime() : 0;
-        TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
+        TaskSnapshot snapshot = TaskSnapshot.capture(context.task, compute != null);
         if (timed) EngineDiagnostics.SNAPSHOT_NS.addAndGet(System.nanoTime() - capture);
         snapshot.requireResolved();
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
@@ -208,13 +208,15 @@ public final class EngineSession implements AutoCloseable {
         if (run == null) return false;
         try {
             context.begin(callback);
+            RustVm.TraceReader traces = compute == null ? null
+                    : new RustVm.TraceReader(run, (event, batch) -> compute.commit(context, event, batch));
             while (!(compute != null ? compute.done : dispatch.closed()) && !context.interrupted()) {
                 int budget = context.budget();
-                RustVm.Event event = RustVm.advance(run, budget);
-                if (compute != null) {
-                    compute.commit(context, event, RustVm.trace(run));
+                if (traces != null) {
+                    traces.advance(budget);
                     continue;
                 }
+                RustVm.Event event = RustVm.advance(run, budget);
                 DelayDispatch.Kind kind = switch (event.status()) {
                     case RustVm.YIELD -> DelayDispatch.Kind.YIELD;
                     case RustVm.WAIT -> DelayDispatch.Kind.WAIT;

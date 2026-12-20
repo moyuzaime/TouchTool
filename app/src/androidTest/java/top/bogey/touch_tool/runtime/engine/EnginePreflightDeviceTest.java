@@ -242,10 +242,10 @@ public class EnginePreflightDeviceTest {
         assertFalse(version.same(new EngineOptions.Version(payload, "B", table, 0)));
         assertFalse(version.same(new EngineOptions.Version(payload, "A", table, -1)));
         assertFalse(version.same(new EngineOptions.Version(payload, "A", new long[]{0, 0, 1, 0}, 0)));
-        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, 2, caps)));
-        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, 1,
+        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, version.semantics() + 1, caps)));
+        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, version.semantics(),
                 new RustCapabilities(caps.version() + 1, caps.features()))));
-        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, 1,
+        assertFalse(version.same(new EngineOptions.Version(payload, "A", table, 0, version.semantics(),
                 new RustCapabilities(caps.version(), caps.features() ^ RustCapabilities.FRAME_PLAN))));
     }
 }

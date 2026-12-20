@@ -35,7 +35,10 @@ public enum ExecutionCapability {
             case NUMBER_ABS -> actual == top.bogey.touch_tool.bean.action.number.NumberAbsAction.class ? FORMULA : JAVA;
             case NUMBER_GREATER -> actual == top.bogey.touch_tool.bean.action.number.NumberGreaterAction.class ? VALUE : JAVA;
             case NUMBER_RANDOM -> actual == top.bogey.touch_tool.bean.action.number.NumberRandomAction.class ? VALUE : JAVA;
-            case NUMBER_TO_INT -> actual == top.bogey.touch_tool.bean.action.number.NumberToIntegerAction.class ? VALUE : JAVA;
+            case NUMBER_TO_INT -> actual == top.bogey.touch_tool.bean.action.number.NumberToIntegerAction.class ? FORMULA : JAVA;
+            case CHECK_NUMBER_IN_VALUE_AREA -> actual == top.bogey.touch_tool.bean.action.number.CheckNumberInValueArea.class ? VALUE : JAVA;
+            case NUMBER_TO_VALUE_AREA -> actual == top.bogey.touch_tool.bean.action.number.NumberToValueArea.class ? VALUE : JAVA;
+            case MATH_EXPRESSION -> actual == top.bogey.touch_tool.bean.action.number.MathExpressionAction.class ? VALUE : JAVA;
             case READ_SCREEN_TEXT -> actual == top.bogey.touch_tool.bean.action.string.ReadScreenTextAction.class ? HOST : JAVA;
             case BOOLEAN_AND -> actual == top.bogey.touch_tool.bean.action.bool.BooleanAndAction.class ? VALUE : JAVA;
             case BOOLEAN_NOT -> actual == top.bogey.touch_tool.bean.action.bool.BooleanNotAction.class ? VALUE : JAVA;

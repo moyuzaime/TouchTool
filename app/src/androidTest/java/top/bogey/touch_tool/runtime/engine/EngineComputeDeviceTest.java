@@ -31,6 +31,8 @@ import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.bean.task.VariableChangeBus;
 import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
+import top.bogey.touch_tool.runtime.nativecore.RustError;
+import top.bogey.touch_tool.runtime.nativecore.RustVm;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.TaskRunnable;
 
@@ -120,6 +122,81 @@ public class EngineComputeDeviceTest {
                 assertEquals(whole.toString(), text.format(whole));
             }
         }
+    }
+
+    // 两个运行借用同一计划。相同长度可复用，公开副本、嵌套运行和缩短的末批均不可互相覆盖。
+    @Test public void traceOwnership() {
+        EngineOptions.configure(true);
+        long handles = RustCore.activeHandles();
+        Task task = program(1, 4, 1, new NumberAddAction());
+        try (var plan = TaskSnapshot.capture(task).program().compile();
+             var run = RustVm.start(plan, 0);
+             var peer = RustVm.start(plan, 0)) {
+            long[][] first = new long[2][];
+            List<Integer> lengths = new ArrayList<>();
+            var other = new RustVm.TraceReader(peer, (event, batch) -> {
+                assertNotSame(first[0], batch);
+                if (event.status() == RustVm.YIELD) assertArrayEquals(first[1], batch);
+                else {
+                    assertEquals(RustVm.STOPPED, event.status());
+                    assertEquals(0, batch.length);
+                }
+            });
+            RustVm.TraceReader[] reader = new RustVm.TraceReader[1];
+            reader[0] = new RustVm.TraceReader(run, (event, batch) -> {
+                assertThrows(IllegalStateException.class, () -> reader[0].advance(4));
+                lengths.add(batch.length);
+                if (event.steps() == 4) {
+                    first[0] = batch; // 仅记录数组身份，跨批读取用独立副本。
+                    first[1] = RustVm.trace(run);
+                    assertNotSame(first[0], first[1]);
+                    assertArrayEquals(first[1], batch);
+                } else if (event.steps() == 8) {
+                    assertSame(first[0], batch);
+                    assertEquals(3, batch[0]);
+                    other.advance(4);
+                    assertArrayEquals(RustVm.trace(run), batch);
+                    assertEquals(1, first[1][0]);
+                } else {
+                    assertNotSame(first[0], batch);
+                    assertEquals(RustVm.END, event.status());
+                    assertEquals(9, event.steps());
+                    assertArrayEquals(new long[]{3, 1, Double.doubleToRawLongBits(13), 4}, batch);
+                }
+            });
+            for (int i = 0; i < 3; i++) reader[0].advance(4);
+            assertEquals(List.of(16, 16, 4), lengths);
+            assertThrows(IllegalStateException.class, () -> reader[0].advance(4));
+            RustVm.signal(peer, RustVm.STOP);
+            other.advance(4);
+            assertThrows(IllegalStateException.class, () -> other.advance(4));
+        }
+        assertEquals(handles, RustCore.activeHandles());
+    }
+
+    // 业务提交抛错或运行已被关闭时，禁止跳过失败批次或把上一次的轨迹重新投递。
+    @Test public void traceFailure() {
+        EngineOptions.configure(true);
+        long handles = RustCore.activeHandles();
+        Task task = program(1, 4, 1, new NumberAddAction());
+        List<Long> steps = new ArrayList<>();
+        RustVm.TraceReader stale;
+        try (var plan = TaskSnapshot.capture(task).program().compile();
+             var run = RustVm.start(plan, 0);
+             var peer = RustVm.start(plan, 0)) {
+            var reader = new RustVm.TraceReader(run, (event, batch) -> {
+                steps.add(event.steps());
+                if (event.steps() == 4) throw new IllegalArgumentException("提交失败");
+            });
+            reader.advance(2);
+            assertThrows(IllegalArgumentException.class, () -> reader.advance(2));
+            assertThrows(IllegalStateException.class, () -> reader.advance(2));
+            stale = new RustVm.TraceReader(peer, (event, batch) -> steps.add(event.steps()));
+            stale.advance(2);
+        }
+        assertEquals(RustError.STALE, assertThrows(RustError.class, () -> stale.advance(2)).code());
+        assertEquals(List.of(2L, 4L, 2L), steps);
+        assertEquals(handles, RustCore.activeHandles());
     }
 
     @Test public void mixedLoop() {

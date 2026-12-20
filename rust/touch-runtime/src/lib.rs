@@ -137,7 +137,7 @@ impl ExecutionContext {
             .ok_or(Error::Invalid)
     }
 
-    // 在 JNI 输出前释放锁；只让调度方读该批已经完成的赋值。
+    // 在 JNI 输出前释放锁。末行可能是已计算、尚待 Java 复制校验的非有限结果。
     pub fn trace(&self) -> Result<Vec<i64>, Error> {
         let state = self.state.try_lock().map_err(|_| Error::Busy)?;
         state
@@ -207,8 +207,12 @@ impl ExecutionContext {
                     let Some(frame) = state.compute.as_mut() else {
                         return Ok(state.event(Status::Error, 3));
                     };
-                    let ops = frame.store(plan, pc, index);
-                    state.ops += ops;
+                    let result = frame.store(plan, pc, index);
+                    state.ops += result.ops;
+                    // STOPPED 允许宿主逐行交付至失败点。不能返回 END，或用 ERROR 丢弃已有轨迹。
+                    if result.copy_failed {
+                        return Ok(state.event(Status::Stopped, 0));
+                    }
                     if state.steps > MAX_STEPS {
                         return Ok(state.event(Status::Stopped, 1));
                     }

@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
+import top.bogey.touch_tool.bean.action.number.NumberToIntegerAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
@@ -50,6 +52,7 @@ final class ComputeContext {
         ForLoopAction loop = null;
         for (Action action : task.getActions()) {
             Class<?> type = action.getClass();
+            if (type == NumberToIntegerAction.class) verifyRounding(action);
             if (type == ForLoopAction.class) loop = (ForLoopAction) action;
             else if (type == SetVariableAction.class) verify(task, action, ((SetVariableAction) action).getVarId(), 2);
             else if (type == GetVariableAction.class) verify(task, action, ((GetVariableAction) action).getVarId(), 0);
@@ -58,6 +61,16 @@ final class ComputeContext {
         }
         if (loop == null) throw new EngineSession.Rejected("无闭合循环");
         return new ComputeContext(run, task, loop);
+    }
+
+    // Java 先求数值再求模式。模式来自连线时可能有副作用，不能在启动时读取。
+    private static void verifyRounding(Action action) {
+        var pins = action.getPins();
+        if (pins.size() != 3 || pins.get(1).isLinked() || pins.get(1).isOut()
+                || !(pins.get(1).getValue() instanceof PinSingleSelect select)
+                || select.getClass() != PinSingleSelect.class || select.getOptions().size() != 3
+                || select.getIndex() > 2 || !(pins.get(2).getValue() instanceof PinInteger))
+            throw new EngineSession.Rejected("取整模式需要 Java 求值 action=" + action.getId());
     }
 
     private static void verify(Task task, Action action, String id, int slot) {

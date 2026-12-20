@@ -1,5 +1,9 @@
 package top.bogey.touch_tool.runtime.nativecore;
 
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
+
 /** 执行上下文按批推进。已启动实例允许在关闭新启动入口后继续收尾。 */
 public final class RustVm {
     public static final int YIELD = 0, REQUEST = 1, WAIT = 2, END = 3,
@@ -23,12 +27,44 @@ public final class RustVm {
         return new Event((int) fields[0], (int) fields[1], fields[2], fields[3], fields[4]);
     }
 
-    // 只读取上一批本地计算结果，调度线程在下次推进前完成通知。各行动作、变量、值、循环下标。
+    /** 仅供计算实例的唯一推进方使用。回调内同步消费，跨批持有结果请调用 trace。 */
+    public static final class TraceReader {
+        private final RustHandle run;
+        private final BiConsumer<Event, long[]> commit;
+        private final AtomicBoolean ready = new AtomicBoolean(true);
+        private long[] reusable;
+
+        public TraceReader(RustHandle run, BiConsumer<Event, long[]> commit) {
+            this.run = Objects.requireNonNull(run);
+            this.commit = Objects.requireNonNull(commit);
+        }
+
+        // 直到本批交付完毕才允许下一次推进。终止或抛错后不再交付，也不持有旧轨迹。
+        public void advance(int budget) {
+            if (!ready.compareAndSet(true, false)) throw new IllegalStateException("计算批次交付中或已结束");
+            long[] previous = reusable;
+            reusable = null;
+            Event event = RustVm.advance(run, budget);
+            long[] batch = readTrace(run, previous);
+            commit.accept(event, batch);
+            if (event.status() == YIELD || event.status() == PAUSED) {
+                reusable = batch;
+                ready.set(true);
+            }
+        }
+    }
+
+    // 独立读取上一批计算结果。各行动作、变量、值、循环下标。
     public static long[] trace(RustHandle run) {
+        return readTrace(run, null);
+    }
+
+    // JNI 只接收精确长度。末批、调试单步和取消后的空轨迹不得夹带上一批的尾部。
+    private static long[] readTrace(RustHandle run, long[] previous) {
         int words = Math.toIntExact(RustCore.call("touch-runtime/traceSize", 0, () -> RustBridge.traceSize(run.key())));
         if (words < 0 || words > 4 * 4096 || words % 4 != 0)
             throw new RustError(RustError.BOUNDS, "计算轨迹长度");
-        long[] result = new long[words];
+        long[] result = previous != null && previous.length == words ? previous : new long[words];
         RustCore.call("touch-runtime/trace", words * 8L, () -> RustBridge.trace(run.key(), result));
         return result;
     }

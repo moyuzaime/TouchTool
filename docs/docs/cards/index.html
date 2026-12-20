@@ -2678,6 +2678,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>示例</strong>：数值接「数值相除」的结果、取整方式选「向下取整」，输出接「写入剪贴板」，执行后剪贴板得到整除的商。
 </li>
+<li>输入 −1.5 时，四舍五入和向上取整均得到 −1，向下取整得到 −2。四舍五入沿用 Java 的 Math.round，恰好在两个整数中间时取较大者。
+</li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/number/NumberToIntegerAction.java" target="_blank" rel="noopener noreferrer">NumberToIntegerAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-6">返回本章</a> · <a href="#index">目录</a>
 </li>
 </ul>
@@ -2713,6 +2715,8 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>示例</strong>：数值区域填 0~100、数值接「获取网络状态」的信号强度，结果接「如果」，实现「信号强度在 0~100 内时执行」。
 </li>
+<li>范围为 −1 到 5 时，−1 和 5 都满足条件，5.1 不满足。比较时保留被判断数值的小数部分。
+</li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/number/CheckNumberInValueArea.java" target="_blank" rel="noopener noreferrer">CheckNumberInValueArea.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-6">返回本章</a> · <a href="#index">目录</a>
 </li>
 </ul>
@@ -2730,6 +2734,8 @@ return String(n + 1);</code></pre>
 </ul>
 </li>
 <li><strong>示例</strong>：两个数值分别填 50 与 200，输出连到「数值范围判断」的数值区域，实现动态范围判断。
+</li>
+<li>先分别转成整数，再按大小取上下限。例如输入 5.9 与 −1.9，取用时范围为 −1 到 5。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/number/NumberToValueArea.java" target="_blank" rel="noopener noreferrer">NumberToValueArea.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-6">返回本章</a> · <a href="#index">目录</a>
 </li>
@@ -2750,6 +2756,8 @@ return String(n + 1);</code></pre>
 <li><strong>示例</strong>：公式填 <code>sqrt(a^2+b^2)</code>，变量 a、b 分别接两个「数值相减」的结果，输出接「写入剪贴板」，执行后剪贴板得到两点距离。
 </li>
 <li><strong>图解</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/针脚类型说明.md#文本与选择" target="_blank" rel="noopener noreferrer">公式文本与自动针脚</a>
+</li>
+<li>重复执行时会重新读取每个变量的当前值。固定公式在符合条件的控制帧中可复用已解析的表达式，变量值不共用。
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/number/MathExpressionAction.java" target="_blank" rel="noopener noreferrer">MathExpressionAction.java</a>（卡片类型 <code>NormalActionCard</code>；公式里的变量以动态数值针脚形式出现在卡片上） · <a href="#group-6">返回本章</a> · <a href="#index">目录</a>
 </li>

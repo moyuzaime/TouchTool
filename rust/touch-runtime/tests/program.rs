@@ -1,7 +1,8 @@
 //! 使用内存 TTD1 验证协议到解释器的完整链路，不读写用户存档。
 use std::sync::Arc;
 use touch_compiler::{Reason, TaskPlan};
-use touch_runtime::{ExecutionContext, Signal, Status};
+use touch_data::{Snapshot, Value};
+use touch_runtime::{Error, ExecutionContext, Signal, Status};
 
 fn words(bytes: &mut Vec<u8>, data: &[i32]) {
     for i in data {
@@ -154,6 +155,111 @@ fn forwards_reverse_and_zero_stride() {
             }
             assert_eq!(trace, reference);
         }
+    }
+}
+
+// Java 的 int 加减一步后再比较。即使 abs(MIN_VALUE) 仍为负，也按声明的起止方向判断。
+#[test]
+fn current_wrap_matches_java_before_bound_check() {
+    let hi = i32::MAX;
+    let lo = i32::MIN;
+    for (from, to, step, expected) in [
+        (hi - 1, hi, 1, [hi - 1, hi, lo, lo + 1]),
+        (lo + 1, lo, -1, [lo + 1, lo, hi, hi - 1]),
+        (hi - 1, hi, 2, [hi - 1, lo, lo + 2, lo + 4]),
+        (0, hi, lo, [0, lo, 0, lo]),
+        (0, lo, lo, [0, lo, 0, lo]),
+    ] {
+        let plan = Arc::new(TaskPlan::decode(&sample(from, to, step, false)).unwrap());
+        let run = ExecutionContext::start(plan, 0).unwrap();
+        let mut sum = 0.0;
+        for (i, value) in expected.iter().copied().enumerate() {
+            // 第一次加上 FOR 入口，之后每批恰好跨一轮，验证批次边界的符号扩展。
+            let budget = if i == 0 { 3 } else { 2 };
+            let event = run.advance(budget).unwrap();
+            assert_eq!(event.status, Status::Yield);
+            assert_eq!(event.steps, 3 + 2 * i as u32);
+            let trace = run.trace().unwrap();
+            sum += f64::from(value);
+            let raw = i64::from(value);
+            assert_eq!(
+                &trace[trace.len() - 8..],
+                &[2, 0, raw, raw, 3, 1, sum.to_bits() as i64, raw]
+            );
+        }
+        run.signal(Signal::Stop).unwrap();
+        assert_eq!(run.advance(1).unwrap().status, Status::Stopped);
+    }
+}
+
+// 与 EngineComputeDeviceTest.nonFiniteResults 相同的写入顺序。有限数相加在第二轮才溢出。
+// 保留前一轮、当轮写 i 和失败公式的原值，使 Java 在发布输出后的复制点报错。
+#[test]
+fn overflow_yields_last_output_without_speculative_later_writes() {
+    for sign in [1.0, -1.0] {
+        let mut s = Snapshot::decode(&sample(1, 4, 1, false)).unwrap();
+        s.pins[32].links = 0..0;
+        let term = sign * f64::MAX;
+        assert!(s.values.set(32, Value::F64(term)));
+        let plan = Arc::new(TaskPlan::compile(&s).unwrap());
+        for budget in [1, 3, 4096] {
+            let run = ExecutionContext::start(plan.clone(), 0).unwrap();
+            let mut trace = vec![];
+            let event = loop {
+                let event = run.advance(budget).unwrap();
+                trace.extend(run.trace().unwrap());
+                if event.status != Status::Yield {
+                    break event;
+                }
+            };
+            assert_eq!(
+                (event.status, event.action, event.steps),
+                (Status::Stopped, 3, 5)
+            );
+            assert_eq!(
+                trace,
+                [
+                    1,
+                    -1,
+                    0,
+                    1,
+                    2,
+                    0,
+                    1,
+                    1,
+                    3,
+                    1,
+                    term.to_bits() as i64,
+                    1,
+                    2,
+                    0,
+                    2,
+                    2,
+                    3,
+                    1,
+                    (sign * f64::INFINITY).to_bits() as i64,
+                    2,
+                ]
+            );
+            assert_eq!(run.advance(1), Err(Error::Stale));
+        }
+    }
+}
+
+// 特殊常量可由 TTD1 测试直接提供。它们不属于 Java 正常复制入图之后才产生的算术溢出。
+#[test]
+fn direct_nonfinite_fixture_is_distinct_from_arithmetic_overflow() {
+    for input in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+        let mut s = Snapshot::decode(&sample(1, 1, 1, false)).unwrap();
+        s.pins[32].links = 0..0;
+        assert!(s.values.set(32, Value::F64(input)));
+        let run = ExecutionContext::start(Arc::new(TaskPlan::compile(&s).unwrap()), 0).unwrap();
+        let event = run.advance(8).unwrap();
+        assert_eq!((event.status, event.steps), (Status::End, 3));
+        let trace = run.trace().unwrap();
+        assert_eq!(trace.len(), 12);
+        let value = f64::from_bits(trace[10] as u64);
+        assert!(value == input || value.is_nan() && input.is_nan());
     }
 }
 

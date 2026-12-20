@@ -7,15 +7,17 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R16/actions.md"
-FORMULAS = {"NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
+REPORT = ROOT / "docs/reports/performance/R17/actions.md"
+FORMULAS = {"NUMBER_TO_INT", "NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
 FRAME_LEAVES = {
     "BOOLEAN_AND": "与、或、短路开启及关闭",
     "BOOLEAN_NOT": "否定结果及真假分支选择",
     "NUMBER_GREATER": "六种比较与双精度带符号零",
     "NUMBER_RANDOM": "按需求值次数、取值范围和顺序",
     "GET_CURRENT_TIME": "按需读取时间戳，短路时不读取",
-    "NUMBER_TO_INT": "四舍五入、上取整、下取整及超界",
+    "MATH_EXPRESSION": "Java exp4j 按需读取动态变量，固定公式仅复用未绑定模板",
+    "NUMBER_TO_VALUE_AREA": "端点整数转换与逆序范围",
+    "CHECK_NUMBER_IN_VALUE_AREA": "闭区间、边界与反向端点",
 }
 
 
@@ -42,7 +44,8 @@ def registry():
     # 校验两端的业务形状与公式种类。业务实现和注册须同时存在。
     rust = ROOT / "rust/touch-compiler/src"
     formula = (rust / "compute.rs").read_text(encoding="utf8")
-    if set(re.findall(r'"(\w+)" => Operation::', formula)) != FORMULAS:
+    operations = formula.split("let op = match kind {", 1)[1].split("bindings.bind_formula", 1)[0]
+    if set(re.findall(r'"(\w+)" => (?:Operation::|\{)', operations)) != FORMULAS:
         raise ValueError("原生公式与动作清单不一致")
     table = (rust / "lib.rs").read_text(encoding="utf8").split("fn adapter_pins(", 1)[1].split("_ => None", 1)[0]
     native = {key: count for group, count in re.findall(r'([A-Z_ "|0-9]+)=> Some\((\d+)\)', table)
@@ -88,7 +91,12 @@ def classify(key, adapters):
     if key in {"IF_LOGIC", "SEQUENCE_LOGIC"}:
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
     if key in FRAME_LEAVES:
-        return "B", "控制帧内 Java 按需求值", "Leaves", FRAME_LEAVES[key]
+        suite = {"NUMBER_TO_VALUE_AREA": "Conditions / ConditionWrite",
+                 "CHECK_NUMBER_IN_VALUE_AREA": "Conditions / ConditionWrite",
+                 "MATH_EXPRESSION": "ExpressionMode"}.get(key, "Leaves")
+        return "B", "控制帧内 Java 按需求值", suite, FRAME_LEAVES[key]
+    if key == "NUMBER_TO_INT":
+        return "A/B", "数值闭环固定选择写整数，或帧内 Java 求值", "R17", "取整模式、越界、缓存失效与动态回退"
     if key == "NUMBER_ABS":
         return "A/B", "闭合数值循环或帧内 Java 求值", "Pilot", "一元绝对值及负零"
     if key == "FOR_LOGIC" or key in FORMULAS:
@@ -140,7 +148,7 @@ def build():
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R16 动作执行路径
+    return f"""# R17 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -163,7 +171,7 @@ if __name__ == "__main__":
         if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
             raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R16 动作路径表与注册信息不一致")
+            raise SystemExit("R17 动作路径表与注册信息不一致")
     else:
         CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)

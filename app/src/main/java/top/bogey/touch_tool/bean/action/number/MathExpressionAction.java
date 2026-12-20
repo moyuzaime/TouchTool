@@ -39,6 +39,46 @@ public class MathExpressionAction extends CalculateAction implements DynamicPins
      */
     private final transient Pin resultPin = new Pin(new PinDouble(), R.string.math_expression_action_result, true);
 
+    // 每张运行副本至多保留一个未绑定模板。模板和变量值都不进入存档。
+    private transient volatile Template template;
+
+    private record Template(String formula, List<String> names, Expression parsed) {
+        boolean matches(String text, List<Pin> pins) {
+            if (!formula.equals(text) || names.size() != pins.size()) return false;
+            for (int i = 0; i < names.size(); i++)
+                if (!names.get(i).equals(pins.get(i).getTitle())) return false;
+            return true;
+        }
+    }
+
+    // 只有候选控制帧内的短固定公式可以复用。每次求值使用独立变量表。
+    Expression expression(String text, List<Pin> pins, boolean reuse) {
+        Template prior = reuse ? template : null;
+        if (prior != null && prior.matches(text, pins)) return new Expression(prior.parsed());
+        return parse(text, pins, reuse, builder(text, pins));
+    }
+
+    // 声明阶段沿用旧异常边界，非空的纯空白公式由 exp4j 构造器拒绝。
+    private ExpressionBuilder builder(String text, List<Pin> pins) {
+        ExpressionBuilder builder = new ExpressionBuilder(text);
+        for (Pin pin : pins) builder.variable(pin.getTitle());
+        return builder;
+    }
+
+    private Expression parse(String text, List<Pin> pins, boolean reuse, ExpressionBuilder builder) {
+        Expression parsed = builder.build();
+        boolean cacheable = reuse && text.length() <= 1024 && pins.size() <= 52;
+        if (!cacheable) return parsed;
+        List<String> keys = new ArrayList<>(pins.size());
+        for (Pin pin : pins) {
+            String key = pin.getTitle();
+            if (key == null || key.length() != 1) return parsed;
+            keys.add(key);
+        }
+        template = new Template(text, keys, parsed);
+        return new Expression(parsed);
+    }
+
     public MathExpressionAction() {
         super(ActionType.MATH_EXPRESSION);
         addPins(expressionPin, resultPin);
@@ -64,15 +104,18 @@ public class MathExpressionAction extends CalculateAction implements DynamicPins
         String expressionStr = expression.getValue();
         if (expressionStr == null || expressionStr.isEmpty()) return;
 
-        ExpressionBuilder builder = new ExpressionBuilder(expressionStr);
-        List<Pin> dynamicPins = getDynamicPins();
-        dynamicPins.forEach(dynamicPin -> builder.variable(dynamicPin.getTitle()));
+        List<Pin> dynamicPins = runnable == null ? getDynamicPins() : runnable.inputPins(this);
+        boolean reuse = !expressionPin.isLinked() && runnable != null && "RUST_FRAMES".equals(runnable.getExecutionPath());
+        Template prior = reuse ? template : null;
+        boolean hit = prior != null && prior.matches(expressionStr, dynamicPins);
+        ExpressionBuilder builder = hit ? null : builder(expressionStr, dynamicPins);
         try {
-            Expression exp = builder.build();
-            dynamicPins.forEach(dynamicPin -> {
+            Expression exp = hit ? new Expression(prior.parsed()) : parse(expressionStr, dynamicPins, reuse, builder);
+            for (int i = 0; i < dynamicPins.size(); i++) {
+                Pin dynamicPin = dynamicPins.get(i);
                 PinNumber<?> value = getPinValue(runnable, dynamicPin);
                 exp.setVariable(dynamicPin.getTitle(), value.doubleValue());
-            });
+            }
             double result = exp.evaluate();
             resultPin.getValue(PinDouble.class).setValue(result);
         } catch (Exception e) {
