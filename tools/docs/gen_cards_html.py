@@ -3,7 +3,7 @@
 """把 docs/卡片使用说明.md 渲染成文档站页面 docs/docs/cards/index.html（纯标准库）。
 
 用法：
-  python tools/docs/gen_cards_html.py          # 重新生成 cards/index.html
+  python tools/docs/gen_cards_html.py          # 同步手册预览宽度并生成 cards/index.html
   python tools/docs/gen_cards_html.py --check  # 只比对，不一致返回 1
 
 页面结构沿用手写版（docs/docs/cards/index.html）：固定顶栏 + 目录（#group-N）
@@ -30,7 +30,7 @@ HEAD = """<!DOCTYPE html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>卡片说明 | 点击助手文档</title>
-<meta name="description" content="点击助手全部动作卡片的使用说明：用途、针脚含义、使用示例与真机渲染图。" />
+<meta name="description" content="点击助手全部动作卡片的使用说明：用途、针脚含义、使用示例与默认浅色主题渲染图。" />
 <link rel="icon" href="/TouchTool/icon.svg" />
 <link rel="stylesheet" href="/TouchTool/assets/css/styles.4a572f82.css" />
 <style>
@@ -185,6 +185,12 @@ def parse() -> tuple[list[str], list[dict]]:
         if line.startswith("  ") and current_card is not None:
             current_card["items"].append(("note", line.strip()))
         i += 1
+    for chapter in chapters:
+        for card in chapter["cards"]:
+            expected = f"cards/{card['type']}.png"
+            if not any(m.group(1) == expected for kind, item in card["items"]
+                       if kind == "li" for m in PREVIEW_RE.finditer(item)):
+                raise ValueError(f"卡片缺少默认渲染图 {expected}")
     return header_quotes, chapters
 
 
@@ -245,11 +251,29 @@ def render() -> str:
     return "\n".join(parts)
 
 
+def size_preview(match: re.Match) -> str:
+    """按 PNG 原宽统一缩小预览，保留原图链接。"""
+    path, label, _ = match.groups()
+    with (SRC.parent / path).open("rb") as image:
+        header = image.read(24)
+    if len(header) != 24 or header[12:16] != b"IHDR":
+        raise ValueError(f"无效的卡片 PNG {path}")
+    width = min(320, round(int.from_bytes(header[16:20], "big") * 0.4))
+    return f'[<img src="{path}" alt="{label}" width="{width}">]({path})'
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="只比对生成结果与现有文件")
     args = parser.parse_args()
 
+    source = SRC.read_text(encoding="utf-8")
+    sized = PREVIEW_RE.sub(size_preview, source)
+    if sized != source:
+        if args.check:
+            print("卡片预览尺寸不一致，请执行 python tools/docs/gen_cards_html.py", file=sys.stderr)
+            return 1
+        SRC.write_text(sized, encoding="utf-8", newline="\n")
     rendered = render()
     if args.check:
         if OUT.exists() and OUT.read_text(encoding="utf-8") == rendered:

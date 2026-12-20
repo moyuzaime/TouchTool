@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -34,6 +35,13 @@ import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionInfo;
 import top.bogey.touch_tool.bean.action.ActionMap;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.parent.SyncAction;
+import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
+import top.bogey.touch_tool.bean.action.variable.GetOrSetVariableAction;
+import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
+import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
+import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.PinInfo;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
@@ -45,7 +53,7 @@ import top.bogey.touch_tool.utils.AppLog;
 
 /**
  * debug 专用卡片渲染服务：前台服务里离屏渲染全部动作卡片（无 Activity 焦点，切后台也不中断）。
- * 统一 2 倍密度（densityDpi=320）直渲、不做缩放，出图约 816px 宽。
+ * 统一 2 倍密度（densityDpi=320）直渲、不做缩放，宽高随内容变化。
  * 输出：getExternalFilesDir("cards")/TYPE.png（默认状态）+ TYPE_序号.png（「方式」状态图）
  *      + _pins.csv + _texts.txt + _DONE.txt。
  */
@@ -104,9 +112,16 @@ public class CardRenderService extends Service {
         if (outputDir == null) return;
         if (!outputDir.exists() && !outputDir.mkdirs()) return;
 
-        // 主题上下文：卡片颜色按应用主题解析，不依赖任何 Activity。
-        // 统一用 2 倍密度（densityDpi=320）直渲：出图约 816px 宽、不做任何缩放，站点页按 max-width:480px 显示即 2x 图
-        android.content.res.Configuration configuration = new android.content.res.Configuration(getResources().getConfiguration());
+        File marker = new File(outputDir, "_DONE.txt");
+        if (marker.exists() && !marker.delete()) {
+            stopSelf();
+            return;
+        }
+        // 只覆盖离屏上下文，保持设备设置和活动页的动态配色不变。
+        Configuration configuration = new Configuration(getResources().getConfiguration());
+        configuration.uiMode = (configuration.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | Configuration.UI_MODE_NIGHT_NO;
+        configuration.fontScale = 1f;
         configuration.densityDpi = 320;
         themed = new ContextThemeWrapper(createConfigurationContext(configuration), R.style.Theme_TouchTool_DayNight);
 
@@ -114,6 +129,11 @@ public class CardRenderService extends Service {
         for (ActionMap.ActionGroupType group : ActionMap.ActionGroupType.values()) {
             types.addAll(ActionMap.getTypes(group));
         }
+        // 任务和变量选择窗的专属卡片不在预设分组内。
+        types.add(ActionType.EXECUTE_TASK);
+        types.add(ActionType.GET_VARIABLE);
+        types.add(ActionType.SET_VARIABLE);
+        types.add(ActionType.GET_OR_SET_VARIABLE);
         // 先排每张卡的默认状态图，再排「方式」状态图（同一张卡按不同方式各渲染一张）
         jobs = new java.util.ArrayList<>();
         for (ActionType type : types) jobs.add(new RenderJob(type, -1, 0));
@@ -129,6 +149,35 @@ public class CardRenderService extends Service {
         handler.post(this::renderNext);
     }
 
+    // 选择窗专属卡片使用临时子任务和文本变量。
+    private Action createExample(ActionInfo info, Task task) {
+        return switch (info.getType()) {
+            case EXECUTE_TASK -> {
+                Task target = new Task();
+                target.setTitle("登录流程");
+                task.addTask(target);
+                ExecuteTaskAction execute = new ExecuteTaskAction();
+                execute.setTask(target);
+                execute.sync(task, target);
+                yield execute;
+            }
+            case GET_VARIABLE, SET_VARIABLE, GET_OR_SET_VARIABLE -> {
+                Variable variable = new Variable(new PinString());
+                variable.setTitle("示例文本");
+                task.addVariable(variable);
+                Action example = switch (info.getType()) {
+                    case GET_VARIABLE -> new GetVariableAction(variable);
+                    case SET_VARIABLE -> new SetVariableAction(variable);
+                    default -> new GetOrSetVariableAction(variable);
+                };
+                // 与蓝图挂载时一致，按局部变量补全标题和针脚名。
+                if (example instanceof SyncAction sync) sync.sync(task);
+                yield example;
+            }
+            default -> info.newInstance();
+        };
+    }
+
     private void renderNext() {
         if (renderIndex >= jobs.size()) {
             finishRender();
@@ -136,47 +185,45 @@ public class CardRenderService extends Service {
         }
         RenderJob job = jobs.get(renderIndex++);
         File file = new File(outputDir, job.fileName());
-        ActionInfo info = ActionInfo.getActionInfo(job.type);
-        Action action = info == null ? null : info.newInstance();
-        if (action == null) {
-            failed++;
-            failLog.append(job.fileName()).append(": 无法实例化\n");
-        } else {
-            try {
-                // 先切方式再建卡片：针脚的显隐在创建视图时按当前取值判定
-                if (!job.isDefault() && !applyMode(action, job.titleId, job.modeIndex)) {
-                    throw new IllegalStateException("找不到方式针脚");
-                }
-                Task cardTask = new Task();
-                cardTask.addAction(action);
-                ActionCard card = createCard(themed, cardTask, action);
-                if (job.isDefault()) recordPinColors(info, action, card);
-
-                // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
-                Bitmap bitmap = renderCard(card);
-                if (job.isDefault()) dumpTexts(job.type, card);
-
-                // 默认状态图已存在就跳过（便于补缺），方式状态图每次都覆盖重画
-                if (job.isDefault() && file.exists()) {
-                    success++;
-                    if (bitmap != null) bitmap.recycle();
-                } else if (bitmap == null) {
-                    failed++;
-                    failLog.append(job.fileName()).append(": empty bitmap\n");
-                } else {
-                    try (FileOutputStream stream = new FileOutputStream(file)) {
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream);
-                    }
-                    bitmap.recycle();
-                    success++;
-                }
-            } catch (Throwable e) {
-                failed++;
-                Throwable root = e;
-                while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-                failLog.append(job.fileName()).append(": ").append(root.getClass().getSimpleName()).append(": ").append(root.getMessage()).append("\n");
-                AppLog.e("卡片渲染", "渲染失败 " + job.fileName() + " -> " + root, e);
+        try {
+            ActionInfo info = ActionInfo.getActionInfo(job.type);
+            Task cardTask = new Task();
+            Action action = info == null ? null : createExample(info, cardTask);
+            if (action == null) throw new IllegalStateException("无法实例化");
+            // 先切方式再建卡片：针脚的显隐在创建视图时按当前取值判定
+            if (!job.isDefault() && !applyMode(action, job.titleId, job.modeIndex)) {
+                throw new IllegalStateException("找不到方式针脚");
             }
+            action.setExpandType(Action.ExpandType.FULL);
+            cardTask.addAction(action);
+            ActionCard card = createCard(themed, cardTask, action);
+            card.updateCardPos(0, 0);
+            card.ensureWidgets();
+            if (job.isDefault()) recordPinColors(info, action, card);
+
+            // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
+            Bitmap bitmap = renderCard(card);
+            if (job.isDefault()) dumpTexts(job.type, card);
+
+            if (bitmap == null) {
+                failed++;
+                failLog.append(job.fileName()).append(": empty bitmap\n");
+            } else {
+                try (FileOutputStream stream = new FileOutputStream(file)) {
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        throw new IllegalStateException("PNG 写入失败");
+                    }
+                } finally {
+                    bitmap.recycle();
+                }
+                success++;
+            }
+        } catch (Throwable e) {
+            failed++;
+            Throwable root = e;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            failLog.append(job.fileName()).append(": ").append(root.getClass().getSimpleName()).append(": ").append(root.getMessage()).append("\n");
+            AppLog.e("卡片渲染", "渲染失败 " + job.fileName() + " -> " + root, e);
         }
         handler.post(this::renderNext);
     }

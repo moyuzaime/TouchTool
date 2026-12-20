@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>卡片说明 | 点击助手文档</title>
-<meta name="description" content="点击助手全部动作卡片的使用说明：用途、针脚含义、使用示例与真机渲染图。" />
+<meta name="description" content="点击助手全部动作卡片的使用说明：用途、针脚含义、使用示例与默认浅色主题渲染图。" />
 <link rel="icon" href="/TouchTool/icon.svg" />
 <link rel="stylesheet" href="/TouchTool/assets/css/styles.4a572f82.css" />
 <style>
@@ -68,7 +68,7 @@
 <p><strong>多选菜单</strong>　点「模板比例」「显示类型」等针脚可连续勾选。菜单按选项长度调整宽度，超过五项时可上下滚动。搜索保留原有选择，点搜索框右侧的「清空」可取消全部勾选。</p>
 <p><strong>收起卡片后连线</strong>　将线拖到可见且兼容的针脚上。要连接隐藏的针脚，先点眼睛展开卡片。长按已连线的针脚可挪线，松开到卡片空白处或取消拖动会保留原线。<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/UI组件说明.md#pins" target="_blank" rel="noopener noreferrer">查看「获取时间」示例</a></p>
 <p><strong>选择运行屏幕</strong>　在任务菜单中选「运行屏幕」，默认跟随设置。虚拟屏依赖 Root 或 Shizuku。自动分配首次建屏失败时可能回退主屏，指定屏不可用时停止本次运行。运行点击或输入任务前，先核对目标屏幕。详见<a href="https://github.com/moyuzaime/TouchTool/blob/test/docs/虚拟屏使用说明.md" target="_blank" rel="noopener noreferrer">虚拟屏使用说明</a>。</p>
-<p><strong>按场景选卡</strong>　下列组合按用途排列，连线时请区分执行针脚与数据针脚。点击渲染图可查看原图。</p>
+<p><strong>按场景选卡</strong>　下列组合按用途排列，连线时请区分执行针脚与数据针脚。示例图使用默认浅色主题，点击可查看原图。</p>
 <p><strong>找到就点</strong>　<a href="#card-TOUCH_NODE_FIND">查找并点击</a> 可按文本或 ViewId 定位。找不到时从「未达成」接到<a href="#card-LOG">输出日志</a>。</p>
 <p><strong>检查按钮能否使用</strong>　将<a href="#card-FIND_NODE">查找控件</a>的「控件」接到<a href="#card-GET_NODE_INFO">获取控件信息</a>，再将「是否可用」接到<a href="#card-IF_LOGIC">如果…就…</a>的「条件」。从查找成功的执行出口连到判断卡。</p>
 <p><strong>点击图片中心</strong>　把<a href="#card-FIND_IMAGE">识别图片</a>的「区域」接到<a href="#card-GET_AREA_CENTER">取区域中心</a>，再把「位置」接到<a href="#card-TOUCH_POINT">点击位置</a>。执行线从识别成功的出口直接连到点击卡。</p>
@@ -90,7 +90,7 @@
 <ul>
 <li><strong>用途</strong>：在选中的应用或界面内显示手动执行悬浮窗（集合显示列出任务列表、单独显示为单个任务按钮），点击悬浮窗中的任务即运行；触发执行时输出当前所在的应用与界面。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MANUAL_START.png"><img src="../../cards/MANUAL_START.png" loading="lazy" alt="手动执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MANUAL_START.png"><img src="../../cards/MANUAL_START.png" loading="lazy" alt="手动执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -120,7 +120,7 @@
 <ul>
 <li><strong>用途</strong>：进入设定的应用或界面（包名+界面类名匹配）时自动执行；配合「自动中断」可在离开触发界面时停止任务。触发时输出刚进入的应用与界面。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_START.png"><img src="../../cards/APPLICATION_START.png" loading="lazy" alt="进应用或界面时执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_START.png"><img src="../../cards/APPLICATION_START.png" loading="lazy" alt="进应用或界面时执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -143,7 +143,7 @@
 <ul>
 <li><strong>用途</strong>：离开设定的应用或界面（用上一次所在的应用与界面判定）时自动执行，触发时输出刚退出的应用与界面。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_QUIT_START.png"><img src="../../cards/APPLICATION_QUIT_START.png" loading="lazy" alt="退出应用时执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_QUIT_START.png"><img src="../../cards/APPLICATION_QUIT_START.png" loading="lazy" alt="退出应用时执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -165,7 +165,7 @@
 <ul>
 <li><strong>用途</strong>：选定应用以系统小窗（自由窗口，<code>mode=freeform</code>）出现在主屏时执行一次；只在「进入小窗」的边沿触发，停留在小窗期间不重复触发，离开小窗不触发。检测走特权通道的 <code>dumpsys activity activities</code> 快照，需要 Root 或 Shizuku；分屏、画中画不算小窗。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_FREEFORM_START.png"><img src="../../cards/APPLICATION_FREEFORM_START.png" loading="lazy" alt="应用进入小窗时执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_FREEFORM_START.png"><img src="../../cards/APPLICATION_FREEFORM_START.png" loading="lazy" alt="应用进入小窗时执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -189,7 +189,7 @@
 <ul>
 <li><strong>用途</strong>：在设定的日期时间（经系统闹钟）触发执行，可带重复间隔；启用/修改定时后按「定时日志」开关写一条下次执行时间的日志。使用前需授予精确闹钟权限。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TIME_START.png"><img src="../../cards/TIME_START.png" loading="lazy" alt="定时执行卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TIME_START.png"><img src="../../cards/TIME_START.png" loading="lazy" alt="定时执行卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -213,7 +213,7 @@
 <ul>
 <li><strong>用途</strong>：收到指定来源应用的新通知或 Toast 时执行，输出通知来源应用、文本与完整通知内容，常用于验证码接力等场景。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_START.png"><img src="../../cards/NOTIFICATION_START.png" loading="lazy" alt="收到新通知时执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_START.png"><img src="../../cards/NOTIFICATION_START.png" loading="lazy" alt="收到新通知时执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -238,7 +238,7 @@
 <ul>
 <li><strong>用途</strong>：WIFI、移动数据、VPN 等网络状态发生变化时执行，输出当前生效的网络状态列表；填写「指定WiFi」后只在该 WiFi 已连接时触发。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NETWORK_START.png"><img src="../../cards/NETWORK_START.png" loading="lazy" alt="网络状态变更时执行卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NETWORK_START.png"><img src="../../cards/NETWORK_START.png" loading="lazy" alt="网络状态变更时执行卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -260,7 +260,7 @@
 <ul>
 <li><strong>用途</strong>：电量百分比或充电状态发生变化时执行，输出当前充电状态与电量，适合配合条件卡做低电量/充满提醒。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/BATTERY_START.png"><img src="../../cards/BATTERY_START.png" loading="lazy" alt="电池状态变更时执行卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/BATTERY_START.png"><img src="../../cards/BATTERY_START.png" loading="lazy" alt="电池状态变更时执行卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -282,7 +282,7 @@
 <ul>
 <li><strong>用途</strong>：屏幕亮起、锁屏或解锁等状态变化时执行，输出当前的屏幕状态。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SCREEN_START.png"><img src="../../cards/SCREEN_START.png" loading="lazy" alt="屏幕状态变更时执行卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SCREEN_START.png"><img src="../../cards/SCREEN_START.png" loading="lazy" alt="屏幕状态变更时执行卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -303,7 +303,7 @@
 <ul>
 <li><strong>用途</strong>：蓝牙设备连接或断开时执行，输出设备名与连接状态；可按设备筛选，并只响应连接事件。使用前需授予蓝牙权限。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/BLUETOOTH_START.png"><img src="../../cards/BLUETOOTH_START.png" loading="lazy" alt="蓝牙连接变更时执行卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/BLUETOOTH_START.png"><img src="../../cards/BLUETOOTH_START.png" loading="lazy" alt="蓝牙连接变更时执行卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -327,7 +327,7 @@
 <ul>
 <li><strong>用途</strong>：其他应用把文字或文件「分享到」本应用时执行；分享内容按类型自动写入卡片上同类型的输出针脚（文本→文本、图片→图片、文本文件→文本），多个任务都有该卡时弹出任务选择。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/RECEIVED_SHARE_START.png"><img src="../../cards/RECEIVED_SHARE_START.png" loading="lazy" alt="收到分享时执行卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/RECEIVED_SHARE_START.png"><img src="../../cards/RECEIVED_SHARE_START.png" loading="lazy" alt="收到分享时执行卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -348,7 +348,7 @@
 <ul>
 <li><strong>用途</strong>：收到指定 Action 字符串的广播时执行，输出广播携带的 extras 参数；可与「发送广播」卡跨任务联动。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/BROADCAST_START.png"><img src="../../cards/BROADCAST_START.png" loading="lazy" alt="收到广播时执行卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/BROADCAST_START.png"><img src="../../cards/BROADCAST_START.png" loading="lazy" alt="收到广播时执行卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -370,7 +370,7 @@
 <ul>
 <li><strong>用途</strong>：通过 tt://do_action 链接或桌面快捷方式从外部调用本任务；链接中携带的参数会按名字转换到任务内同名变量，并写入同名动态针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/OUT_CALL_START.png"><img src="../../cards/OUT_CALL_START.png" loading="lazy" alt="外部调用卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/OUT_CALL_START.png"><img src="../../cards/OUT_CALL_START.png" loading="lazy" alt="外部调用卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -393,7 +393,7 @@
 <ul>
 <li><strong>用途</strong>：监听指定端口，收到匹配前缀过滤的 UDP 报文时执行，输出发送方地址与报文内容，适合局域网遥控等场景。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/UDP_RECEIVE_START.png"><img src="../../cards/UDP_RECEIVE_START.png" loading="lazy" alt="UDP 接收卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/UDP_RECEIVE_START.png"><img src="../../cards/UDP_RECEIVE_START.png" loading="lazy" alt="UDP 接收卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -417,7 +417,7 @@
 <ul>
 <li><strong>用途</strong>：指定的全局变量（或任意变量）被运行中的任务赋值后执行，输出变量的新值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/VARIABLE_CHANGE_START.png"><img src="../../cards/VARIABLE_CHANGE_START.png" loading="lazy" alt="变量变化卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/VARIABLE_CHANGE_START.png"><img src="../../cards/VARIABLE_CHANGE_START.png" loading="lazy" alt="变量变化卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -439,7 +439,7 @@
 <ul>
 <li><strong>用途</strong>：在本机监听指定端口，收到匹配路径前缀与鉴权 token 的 HTTP 请求后执行，输出方法、路径、请求头与请求体；配合「服务器响应」卡可对请求回写响应。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_START.png"><img src="../../cards/HTTP_SERVER_START.png" loading="lazy" alt="本地 HTTP 服务器卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_START.png"><img src="../../cards/HTTP_SERVER_START.png" loading="lazy" alt="本地 HTTP 服务器卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -466,7 +466,7 @@
 <ul>
 <li><strong>用途</strong>：从启用时刻起倒计时，到点后执行一次（一次性，不自动循环）；使用前需授予精确闹钟权限。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/COUNTDOWN_START.png"><img src="../../cards/COUNTDOWN_START.png" loading="lazy" alt="倒计时卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/COUNTDOWN_START.png"><img src="../../cards/COUNTDOWN_START.png" loading="lazy" alt="倒计时卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -487,7 +487,7 @@
 <ul>
 <li><strong>用途</strong>：按五段式 cron 表达式（分 时 日 月 周）定时执行。保存或启用时按当前时间预约下一次触发，到点执行后自动重排；「错过策略」决定应用未运行期间错过的触发点是跳过还是补一次。使用前需授予精确闹钟权限，表达式非法时卡片检查报错。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CRON_TRIGGER.png"><img src="../../cards/CRON_TRIGGER.png" loading="lazy" alt="定时任务卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CRON_TRIGGER.png"><img src="../../cards/CRON_TRIGGER.png" loading="lazy" alt="定时任务卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -511,7 +511,7 @@
 <ul>
 <li><strong>用途</strong>：按当前粗略位置计算下一次日出或日落时刻，到点执行并自动排下一轮；支持按分钟偏移提前或延后。需精确闹钟权限与位置信息。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SUNRISE_SUNSET_START.png"><img src="../../cards/SUNRISE_SUNSET_START.png" loading="lazy" alt="日出日落卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SUNRISE_SUNSET_START.png"><img src="../../cards/SUNRISE_SUNSET_START.png" loading="lazy" alt="日出日落卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -533,7 +533,7 @@
 <ul>
 <li><strong>用途</strong>：摇一摇、翻转、接近或光线强度满足条件时执行，输出当前传感器值；翻转可按屏幕朝向变化的方向过滤；阈值留空（0）时用各类型默认值。服务端只挡掉明显无意义的抖动，阈值可以往低调。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SENSOR_START.png"><img src="../../cards/SENSOR_START.png" loading="lazy" alt="传感器卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SENSOR_START.png"><img src="../../cards/SENSOR_START.png" loading="lazy" alt="传感器卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -558,7 +558,7 @@
 <ul>
 <li><strong>用途</strong>：长按音量加或音量减键时执行（经无障碍按键事件兜底；音量减与「音量按键关闭任务」设置互斥）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/VOLUME_KEY_START.png"><img src="../../cards/VOLUME_KEY_START.png" loading="lazy" alt="音量键卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/VOLUME_KEY_START.png"><img src="../../cards/VOLUME_KEY_START.png" loading="lazy" alt="音量键卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -579,7 +579,7 @@
 <ul>
 <li><strong>用途</strong>：按下耳机或蓝牙设备的媒体键（播放暂停/上一曲/下一曲）时执行。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MEDIA_BUTTON_START.png"><img src="../../cards/MEDIA_BUTTON_START.png" loading="lazy" alt="媒体键卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MEDIA_BUTTON_START.png"><img src="../../cards/MEDIA_BUTTON_START.png" loading="lazy" alt="媒体键卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -600,7 +600,7 @@
 <ul>
 <li><strong>用途</strong>：实体手柄的按键、扳机或摇杆动作触发任务。点卡片上的「配置手柄」选择或录入按键；首次添加时摘要显示「请选择按键」，配置完成前不参与触发。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GAMEPAD_START.png"><img src="../../cards/GAMEPAD_START.png" loading="lazy" alt="手柄输入卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GAMEPAD_START.png"><img src="../../cards/GAMEPAD_START.png" loading="lazy" alt="手柄输入卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -649,7 +649,7 @@
 <ul>
 <li><strong>用途</strong>：有应用被安装或卸载时执行，输出被安装/卸载的应用包名。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_INSTALLED_START.png"><img src="../../cards/APPLICATION_INSTALLED_START.png" loading="lazy" alt="应用安装卸载卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/APPLICATION_INSTALLED_START.png"><img src="../../cards/APPLICATION_INSTALLED_START.png" loading="lazy" alt="应用安装卸载卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -671,7 +671,7 @@
 <ul>
 <li><strong>用途</strong>：系统日志出现包含关键字的新行时执行（忽略大小写），输出该行日志；读取系统日志需要 root/Shizuku，未就绪时检查会给出警告。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LOGCAT_START.png"><img src="../../cards/LOGCAT_START.png" loading="lazy" alt="Logcat 日志卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LOGCAT_START.png"><img src="../../cards/LOGCAT_START.png" loading="lazy" alt="Logcat 日志卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -693,7 +693,7 @@
 <ul>
 <li><strong>用途</strong>：任务内有自定义开始才能被其他任务的「执行任务」卡调用；被调用时从「执行」针脚连出的节点开始执行，卡片上的动态针脚作为入口参数被调用方赋值（一个任务只能有一个自定义开始）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CUSTOM_START.png"><img src="../../cards/CUSTOM_START.png" loading="lazy" alt="自定义开始卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CUSTOM_START.png"><img src="../../cards/CUSTOM_START.png" loading="lazy" alt="自定义开始卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -710,7 +710,7 @@
 <ul>
 <li><strong>用途</strong>：结束被调用的自定义任务，并把卡片上各输入针脚的当前值作为结果返回给调用方（按针脚 uid 与「执行任务」卡对应针脚匹配）；同任务内多份自定义结束的针脚保持同步。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CUSTOM_END.png"><img src="../../cards/CUSTOM_END.png" loading="lazy" alt="自定义结束卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CUSTOM_END.png"><img src="../../cards/CUSTOM_END.png" loading="lazy" alt="自定义结束卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -736,7 +736,7 @@
 <ul>
 <li><strong>用途</strong>：按布尔条件分流：条件为真从「执行」输出继续，条件为假走「未达成」输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IF_LOGIC.png"><img src="../../cards/IF_LOGIC.png" loading="lazy" alt="如果…就…卡片" width="180" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IF_LOGIC.png"><img src="../../cards/IF_LOGIC.png" loading="lazy" alt="如果…就…卡片" width="144" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -755,7 +755,7 @@
 <ul>
 <li><strong>用途</strong>：在超时时间内按检查间隔反复检查条件，条件一旦成立立即从「执行」输出继续；超时仍未成立走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WAIT_IF_LOGIC.png"><img src="../../cards/WAIT_IF_LOGIC.png" loading="lazy" alt="等待条件成立卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WAIT_IF_LOGIC.png"><img src="../../cards/WAIT_IF_LOGIC.png" loading="lazy" alt="等待条件成立卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -776,7 +776,7 @@
 <ul>
 <li><strong>用途</strong>：从开始值循环到结束值，每轮把「当前值」写到输出针脚并从「执行」输出跑一轮循环体；循环正常结束走「完成」，也可从循环体内连回「跳出循环」提前终止。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FOR_LOGIC.png"><img src="../../cards/FOR_LOGIC.png" loading="lazy" alt="循环执行…次卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FOR_LOGIC.png"><img src="../../cards/FOR_LOGIC.png" loading="lazy" alt="循环执行…次卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -799,7 +799,7 @@
 <ul>
 <li><strong>用途</strong>：每轮执行前先判断条件，为真则执行循环体，为假走「完成」；循环体内可连回「跳出循环」提前终止。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WHILE_LOGIC.png"><img src="../../cards/WHILE_LOGIC.png" loading="lazy" alt="条件循环执行卡片" width="180" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WHILE_LOGIC.png"><img src="../../cards/WHILE_LOGIC.png" loading="lazy" alt="条件循环执行卡片" width="144" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -819,7 +819,7 @@
 <ul>
 <li><strong>用途</strong>：从所有「执行」分支里随机挑一个执行，共执行「执行次数」次，结束后走「完成」；「允许重复」关闭时被选过的分支不会再次被选中。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/RANDOM_LOGIC.png"><img src="../../cards/RANDOM_LOGIC.png" loading="lazy" alt="随机执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/RANDOM_LOGIC.png"><img src="../../cards/RANDOM_LOGIC.png" loading="lazy" alt="随机执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -841,7 +841,7 @@
 <ul>
 <li><strong>用途</strong>：把「执行」分支按针脚声明顺序依次全部执行，全部走完后从「完成」继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SEQUENCE_LOGIC.png"><img src="../../cards/SEQUENCE_LOGIC.png" loading="lazy" alt="顺序执行卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SEQUENCE_LOGIC.png"><img src="../../cards/SEQUENCE_LOGIC.png" loading="lazy" alt="顺序执行卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -860,7 +860,7 @@
 <ul>
 <li><strong>用途</strong>：把所有已连线的分支同时开跑；完成的分支数达到「完成数」后停掉其余分支并从「完成」继续；超时或任务被停止视为未达成，结果写入「结果」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PARALLEL_LOGIC.png"><img src="../../cards/PARALLEL_LOGIC.png" loading="lazy" alt="并行执行卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PARALLEL_LOGIC.png"><img src="../../cards/PARALLEL_LOGIC.png" loading="lazy" alt="并行执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -885,7 +885,7 @@
 <ul>
 <li><strong>用途</strong>：把「文本」针脚的值与各分支自带的标签文本逐一比对，命中哪个分支就走哪个；都没命中走「默认」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_LOGIC.png"><img src="../../cards/SWITCH_LOGIC.png" loading="lazy" alt="选择执行卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_LOGIC.png"><img src="../../cards/SWITCH_LOGIC.png" loading="lazy" alt="选择执行卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -905,7 +905,7 @@
 <ul>
 <li><strong>用途</strong>：运行到该卡时弹出选择悬浮窗，把每个已连线的分支作为一个选项（可带图标）供使用者手动点选，点中哪个走哪个分支；超时或直接关闭走「默认」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHOICE_LOGIC.png"><img src="../../cards/CHOICE_LOGIC.png" loading="lazy" alt="手动选择执行卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHOICE_LOGIC.png"><img src="../../cards/CHOICE_LOGIC.png" loading="lazy" alt="手动选择执行卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -930,7 +930,7 @@
 <ul>
 <li><strong>用途</strong>：等待一段时间后再继续执行；时长是数值范围，运行时在范围内随机取一个值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/DELAY.png"><img src="../../cards/DELAY.png" loading="lazy" alt="延时卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/DELAY.png"><img src="../../cards/DELAY.png" loading="lazy" alt="延时卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -948,7 +948,7 @@
 <ul>
 <li><strong>用途</strong>：把内容写入任务运行日志，并可同时用悬浮提示把它弹出来。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LOG.png"><img src="../../cards/LOG.png" loading="lazy" alt="输出日志卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LOG.png"><img src="../../cards/LOG.png" loading="lazy" alt="输出日志卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -976,7 +976,7 @@
 <ul>
 <li><strong>用途</strong>：把内容生成一张贴图悬浮窗钉在屏幕上，并返回贴图标志，供「关闭贴图」按标志移除。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STICK.png"><img src="../../cards/STICK.png" loading="lazy" alt="贴图到屏幕上卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STICK.png"><img src="../../cards/STICK.png" loading="lazy" alt="贴图到屏幕上卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -998,7 +998,7 @@
 <ul>
 <li><strong>用途</strong>：按标志关闭对应贴图，或开启「全部」后一次关闭所有贴图。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CLOSE_STICK.png"><img src="../../cards/CLOSE_STICK.png" loading="lazy" alt="关闭贴图卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CLOSE_STICK.png"><img src="../../cards/CLOSE_STICK.png" loading="lazy" alt="关闭贴图卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1017,7 +1017,7 @@
 <ul>
 <li><strong>用途</strong>：阻塞等待控件出现、消失或界面稳定。按「等待模式」反复检查过滤条件（多个条件为 AND 组合），达成后回写「控件」「已达成」并沿「执行」继续；超过「超时」走「未达成」。等待期间任务挂起，停止任务会立即中断。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WAIT_NODE.png"><img src="../../cards/WAIT_NODE.png" loading="lazy" alt="等待控件卡片" width="396" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WAIT_NODE.png"><img src="../../cards/WAIT_NODE.png" loading="lazy" alt="等待控件卡片" width="317" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1046,7 +1046,7 @@
 <ul>
 <li><strong>用途</strong>：按像素级画面变化等待，作为节点等待的补充，适合加载动画、WebView、自绘界面。把当前帧切成 12×24 格比较：达到「变化格阈值」（默认 3 格）算「画面变化」，≥25% 格变化算「页面切换」；同时计算 dHash 感知哈希，同构不同色（轮播广告、主题变色）也能判为变化；「画面稳定」要求画面持续至少 600 毫秒没有变化；虚拟屏切换会话、尺寸或方向后重新采样。达成后沿「执行」继续，超时走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WAIT_SCREEN_CHANGE.png"><img src="../../cards/WAIT_SCREEN_CHANGE.png" loading="lazy" alt="等待屏幕变化卡片" width="360" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WAIT_SCREEN_CHANGE.png"><img src="../../cards/WAIT_SCREEN_CHANGE.png" loading="lazy" alt="等待屏幕变化卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1068,7 +1068,7 @@
 <ul>
 <li><strong>用途</strong>：弹出选择悬浮窗并阻塞任务等待用户选择，选中后把选择结果与序号写到输出针脚并从「执行」继续；超时或手动关闭走「超时」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SELECTION_DIALOG.png"><img src="../../cards/SELECTION_DIALOG.png" loading="lazy" alt="阻塞式选择卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SELECTION_DIALOG.png"><img src="../../cards/SELECTION_DIALOG.png" loading="lazy" alt="阻塞式选择卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1095,7 +1095,7 @@
 </li>
 <li><strong>试运行</strong>：最多 5 秒，使用只读沙箱——不能写变量、执行任务或发 POST；结果显示返回值、耗时与日志，适合先验证语法和 <code>api</code> 调用。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SCRIPT.png"><img src="../../cards/SCRIPT.png" loading="lazy" alt="脚本卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SCRIPT.png"><img src="../../cards/SCRIPT.png" loading="lazy" alt="脚本卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1124,7 +1124,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：运行到该卡时弹出配置面板，让使用者手动填写任务运行需要的参数；确认后参数写入输出针脚（可选保存回任务存档），超时或关闭走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/INPUT_CONFIG.png"><img src="../../cards/INPUT_CONFIG.png" loading="lazy" alt="配置面板卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/INPUT_CONFIG.png"><img src="../../cards/INPUT_CONFIG.png" loading="lazy" alt="配置面板卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1149,7 +1149,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：停止指定任务；任务留空时停止当前任务，开启「除自身所有任务」则停掉除当前任务外的全部任务。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STOP_TASK.png"><img src="../../cards/STOP_TASK.png" loading="lazy" alt="停止任务卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STOP_TASK.png"><img src="../../cards/STOP_TASK.png" loading="lazy" alt="停止任务卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1168,7 +1168,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开或关闭另一个任务的启用状态，改动落在任务存档上；关闭任务后手动执行悬浮窗会刷新。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_TASK.png"><img src="../../cards/SWITCH_TASK.png" loading="lazy" alt="开关任务卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_TASK.png"><img src="../../cards/SWITCH_TASK.png" loading="lazy" alt="开关任务卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1187,7 +1187,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断指定任务当前是否正在运行，结果写入「结果」输出。取值卡，无执行针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IS_TASK_RUNNING.png"><img src="../../cards/IS_TASK_RUNNING.png" loading="lazy" alt="任务是否运行中卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IS_TASK_RUNNING.png"><img src="../../cards/IS_TASK_RUNNING.png" loading="lazy" alt="任务是否运行中卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1204,7 +1204,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把所有正在运行的任务标题收集成一个文本列表输出；普通模式下运行后继续执行，实时模式下作为纯取值卡供其他卡随时读取。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_ALL_RUNNING_TASK.png"><img src="../../cards/GET_ALL_RUNNING_TASK.png" loading="lazy" alt="获取所有运行中的任务卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_ALL_RUNNING_TASK.png"><img src="../../cards/GET_ALL_RUNNING_TASK.png" loading="lazy" alt="获取所有运行中的任务卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1223,7 +1223,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：纯画布备注卡：在蓝图里圈出一块半透明区域写说明文字，右下角可拖动调整大小（最小 10 格），不参与任务运行，始终显示在其他卡片下层。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SHOW_TEXT.png"><img src="../../cards/SHOW_TEXT.png" loading="lazy" alt="区域备注卡片" width="132" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SHOW_TEXT.png"><img src="../../cards/SHOW_TEXT.png" loading="lazy" alt="区域备注卡片" width="106" /></a>
 </li>
 <li><strong>针脚</strong>：无。
 </li>
@@ -1245,7 +1245,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　选取手势时可点回放，在当前屏幕试放录制的轨迹。普通手势值不显示回放按钮。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TOUCH.png"><img src="../../cards/TOUCH.png" loading="lazy" alt="执行手势卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TOUCH.png"><img src="../../cards/TOUCH.png" loading="lazy" alt="执行手势卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1267,7 +1267,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　点位置针脚打开选择窗，试点按钮会在当前屏幕实际点击一次。普通位置输入只保留选取和保存。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_POINT.png"><img src="../../cards/TOUCH_POINT.png" loading="lazy" alt="点击位置卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_POINT.png"><img src="../../cards/TOUCH_POINT.png" loading="lazy" alt="点击位置卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1289,7 +1289,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对传入的控件执行点击或长按；关闭精确点击时会自动向上查找最近可用的可点击父控件，操作失败走「未达成」针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NODE_TOUCH.png"><img src="../../cards/NODE_TOUCH.png" loading="lazy" alt="点击控件卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NODE_TOUCH.png"><img src="../../cards/NODE_TOUCH.png" loading="lazy" alt="点击控件卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1313,7 +1313,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>用途</strong>：截取当前屏幕，在其中查找目标图片并点击（或长按）匹配区域（中心点或随机点）；找不到时走「未达成」针脚。Android 11 以下需要在任务里配合「屏幕录制开关」动作截屏。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_IMAGE.png"><img src="../../cards/TOUCH_IMAGE.png" loading="lazy" alt="点击图片卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_IMAGE.png"><img src="../../cards/TOUCH_IMAGE.png" loading="lazy" alt="点击图片卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1340,7 +1340,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　点颜色针脚右上角的双箭头，可调相似度、框选区域或恢复全屏。红框标出当前符合面积和区域限制的色块，蓝框标出其他候选，点「下一项」切换。收起后红框跟随色块，未命中时消失。试点会重新找色，只点与原框重叠的当前色块中心。保存同步颜色、相似度和区域限制。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_COLOR.png"><img src="../../cards/TOUCH_COLOR.png" loading="lazy" alt="点击颜色卡片" width="360" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_COLOR.png"><img src="../../cards/TOUCH_COLOR.png" loading="lazy" alt="点击颜色卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1370,7 +1370,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　选取手势时可在当前屏幕回放原始轨迹。试放不会执行后续卡片。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GESTURE.png"><img src="../../cards/GESTURE.png" loading="lazy" alt="手势滑动卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GESTURE.png"><img src="../../cards/GESTURE.png" loading="lazy" alt="手势滑动卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1393,7 +1393,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>虚拟屏</strong>：两指起点按目标屏的宽高解析，两个触点同步注入到同一块副屏。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MULTI_TOUCH_GESTURE.png"><img src="../../cards/MULTI_TOUCH_GESTURE.png" loading="lazy" alt="双指手势卡片" width="408" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MULTI_TOUCH_GESTURE.png"><img src="../../cards/MULTI_TOUCH_GESTURE.png" loading="lazy" alt="双指手势卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1424,7 +1424,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开选定的应用。按所选应用/界面、action、启动标志、分类、Uri 数据与参数组装 Intent 并启动目标界面。任务控制虚拟屏时，纯包名由特权通道启动，带 action/界面/Uri/分类/参数的 Intent 通过 <code>am start --display</code> 转发（ActivityOptions 由主屏启动路径使用）。虚拟屏启动失败时改在主屏启动，后续动作也切到主屏并记录原因。目标 App 正在主屏前台时停止本次任务，保留用户正在使用的窗口。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时解除本屏的静音要求。同一应用在其他屏仍需静音时保持静音，单独录制不解除静音。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/OPEN_APP.png"><img src="../../cards/OPEN_APP.png" loading="lazy" alt="打开应用卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/OPEN_APP.png"><img src="../../cards/OPEN_APP.png" loading="lazy" alt="打开应用卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1448,7 +1448,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开 Uri Scheme 链接。用 <code>Intent.parseUri</code> 解析链接并加 NEW_TASK 标志后启动。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/OPEN_URI_SCHEME.png"><img src="../../cards/OPEN_URI_SCHEME.png" loading="lazy" alt="打开链接卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/OPEN_URI_SCHEME.png"><img src="../../cards/OPEN_URI_SCHEME.png" loading="lazy" alt="打开链接卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1466,7 +1466,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开应用的快捷方式。从系统已安装应用提供的快捷方式（Shortcut）中选取一个，执行时按其 Intent 启动。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/OPEN_SHORTCUT.png"><img src="../../cards/OPEN_SHORTCUT.png" loading="lazy" alt="打开快捷方式卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/OPEN_SHORTCUT.png"><img src="../../cards/OPEN_SHORTCUT.png" loading="lazy" alt="打开快捷方式卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1484,7 +1484,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前运行的应用与界面。读取当前前台应用的包名、界面类名与应用显示名称，写入输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_APPLICATION.png"><img src="../../cards/GET_CURRENT_APPLICATION.png" loading="lazy" alt="获取当前应用卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_APPLICATION.png"><img src="../../cards/GET_CURRENT_APPLICATION.png" loading="lazy" alt="获取当前应用卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1501,7 +1501,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断待测应用或界面是否被包含在给定的应用列表中（按包名与界面匹配，支持「通用」排除语义），结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_IN_APPLICATION.png"><img src="../../cards/CHECK_IN_APPLICATION.png" loading="lazy" alt="是否在应用内卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_IN_APPLICATION.png"><img src="../../cards/CHECK_IN_APPLICATION.png" loading="lazy" alt="是否在应用内卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1519,7 +1519,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本转为应用或界面值。用包名与界面类名文本构造应用值，供其他动作使用。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_APP.png"><img src="../../cards/STRING_TO_APP.png" loading="lazy" alt="文本转应用或界面卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_APP.png"><img src="../../cards/STRING_TO_APP.png" loading="lazy" alt="文本转应用或界面卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1537,7 +1537,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：等待当前处于某个应用或界面内。按检查间隔轮询当前前台应用，命中列表则立即继续，超时走「未达成」分支。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WAIT_IN_APPLICATION.png"><img src="../../cards/WAIT_IN_APPLICATION.png" loading="lazy" alt="等待在应用内卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WAIT_IN_APPLICATION.png"><img src="../../cards/WAIT_IN_APPLICATION.png" loading="lazy" alt="等待在应用内卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1558,7 +1558,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：等待选定应用以系统小窗（自由窗口）出现在主屏。按检查间隔查询窗口模式快照（服务端有 1 秒 <code>dumpsys</code> 缓存），命中立即走「执行」，超时走「未达成」；不依赖全局小窗检测开关，但需要 Root 或 Shizuku 特权通道。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WAIT_FREEFORM.png"><img src="../../cards/WAIT_FREEFORM.png" loading="lazy" alt="等待应用进入小窗卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WAIT_FREEFORM.png"><img src="../../cards/WAIT_FREEFORM.png" loading="lazy" alt="等待应用进入小窗卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1579,7 +1579,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：运行中把应用任务在主屏与虚拟屏之间搬移。目标屏确认收到同一个任务后才更新运行路由。切回主屏归还虚拟屏租约，切到虚拟屏按当前任务的有效生命周期租借。未预览时搬入的应用自动静音，搬回主屏恢复原声音设置。失败保持原路由并走「未达成」。移回主屏时可选「接管」（保持前台）或「停放」（把搬走之前用户正在用的 App 恢复回来，并在拆屏后延迟补一次，避免焦点重算把任务顶回前台）。Root 与 Shizuku 优先使用系统搬移命令，并用任务栈核对实际落点。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MOVE_APP_DISPLAY.png"><img src="../../cards/MOVE_APP_DISPLAY.png" loading="lazy" alt="移动应用到屏幕卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MOVE_APP_DISPLAY.png"><img src="../../cards/MOVE_APP_DISPLAY.png" loading="lazy" alt="移动应用到屏幕卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1604,7 +1604,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：直接返回桌面时把刚退出的应用原任务移入虚拟屏，或将托管中的原任务召回主屏。需要 Android 11 及以上、无障碍和 Root 或 Shizuku。托管从主屏执行，后续卡片仍按蓝图原运行屏幕执行。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/HOME_TAKEOVER.png"><img src="../../cards/HOME_TAKEOVER.png" loading="lazy" alt="回桌面时托管应用卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/HOME_TAKEOVER.png"><img src="../../cards/HOME_TAKEOVER.png" loading="lazy" alt="回桌面时托管应用卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1630,7 +1630,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把应用投到虚拟屏并保持运行。屏按「保留到空闲」策略租借，任务结束后屏上应用继续运行。屏上还有应用时续期，空闲超时后回收。需要原页面时用<a href="#card-MOVE_APP_DISPLAY">移动应用到屏幕</a>指定同一应用召回。设置里的「释放所有虚拟屏」会关闭流转应用。流转在目标应用出现在虚拟屏后提交运行路由。各个顶层任务独立用屏。没有可用的屏且已达上限、目标应用在主屏前台或启动失败时走「未达成」。任务控制虚拟屏时，未预览的目标应用自动静音。打开预览、应用回到主屏或任务结束时解除本屏的静音要求。同一应用在其他屏仍需静音时保持静音，单独录制不解除静音。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CAST_APP.png"><img src="../../cards/CAST_APP.png" loading="lazy" alt="应用流转卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CAST_APP.png"><img src="../../cards/CAST_APP.png" loading="lazy" alt="应用流转卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1660,7 +1660,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：通过 root/Shizuku（SuperUser）执行 Shell 命令。执行成功时把命令输出写入「输出」针脚并走「执行」输出，命令失败或超级用户不可用时走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SHELL.png"><img src="../../cards/SHELL.png" loading="lazy" alt="执行Shell命令卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SHELL.png"><img src="../../cards/SHELL.png" loading="lazy" alt="执行Shell命令卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1682,7 +1682,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将针脚值以文字或文件形式分享到选定的应用（ACTION_SEND）。未选应用时弹出系统分享选择面板；值为图片且按文件分享时转成 JPEG 文件，其余内容转成 txt 文件。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SHARE_TO.png"><img src="../../cards/SHARE_TO.png" loading="lazy" alt="分享到卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SHARE_TO.png"><img src="../../cards/SHARE_TO.png" loading="lazy" alt="分享到卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1702,7 +1702,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：模拟系统按键功能。通过无障碍全局动作模拟返回、主页、最近列表、打开通知、快捷设置、电源菜单、锁屏与截图（锁屏和截图需 Android 9+）。任务运行在虚拟屏时，返回/主页/最近列表改为通过特权通道 <code>input -d &lt;displayId&gt; keyevent</code> 作用于该屏；通知/快捷设置/电源菜单/锁屏/截图这类系统级动作没有可定向的按键，仍按全局动作处理。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SYSTEM_KEY.png"><img src="../../cards/SYSTEM_KEY.png" loading="lazy" alt="模拟按键卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SYSTEM_KEY.png"><img src="../../cards/SYSTEM_KEY.png" loading="lazy" alt="模拟按键卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1720,7 +1720,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把有界的按键或摇杆输入发送到任务当前所在的虚拟屏。优先注册一台可枚举的 UHID 虚拟手柄（目标应用能读到 <code>InputDevice</code>、轴范围，并按屏接收）；只检查事件来源的应用可走 <code>SOURCE_GAMEPAD</code> 事件注入兼容通道。首版只允许在虚拟屏任务中使用，回退主屏时走失败出口。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SEND_GAMEPAD_INPUT.png"><img src="../../cards/SEND_GAMEPAD_INPUT.png" loading="lazy" alt="发送手柄输入卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SEND_GAMEPAD_INPUT.png"><img src="../../cards/SEND_GAMEPAD_INPUT.png" loading="lazy" alt="发送手柄输入卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1755,7 +1755,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：播放选定的铃声。用 MediaPlayer 按所选通道（音频/铃声）设置音频用途后播放，播完自动停止。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PLAY_RINGTONE.png"><img src="../../cards/PLAY_RINGTONE.png" loading="lazy" alt="播放铃声卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PLAY_RINGTONE.png"><img src="../../cards/PLAY_RINGTONE.png" loading="lazy" alt="播放铃声卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1774,7 +1774,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：停止播放铃声。停止指定路径的铃声，路径留空则停止全部正在播放的铃声。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STOP_RINGTONE.png"><img src="../../cards/STOP_RINGTONE.png" loading="lazy" alt="停止铃声卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STOP_RINGTONE.png"><img src="../../cards/STOP_RINGTONE.png" loading="lazy" alt="停止铃声卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1792,7 +1792,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本转为语音并播放。阻塞模式开启时挂起任务线程，等待朗读完成后再继续执行。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TEXT_TO_SPEECH.png"><img src="../../cards/TEXT_TO_SPEECH.png" loading="lazy" alt="文本转语音卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TEXT_TO_SPEECH.png"><img src="../../cards/TEXT_TO_SPEECH.png" loading="lazy" alt="文本转语音卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1811,7 +1811,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：震动手机。让设备按指定时长（毫秒）震动。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/VIBRATE.png"><img src="../../cards/VIBRATE.png" loading="lazy" alt="震动卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/VIBRATE.png"><img src="../../cards/VIBRATE.png" loading="lazy" alt="震动卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1829,7 +1829,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：发送自定义通知到通知栏（使用专用通知频道）。「点按执行」针脚连线后，点击该通知会执行连接的后续动作链；Android 13+ 需要通知权限。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SEND_NOTIFICATION.png"><img src="../../cards/SEND_NOTIFICATION.png" loading="lazy" alt="发送通知卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SEND_NOTIFICATION.png"><img src="../../cards/SEND_NOTIFICATION.png" loading="lazy" alt="发送通知卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1852,7 +1852,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：发送自定义广播。按广播动作名发送隐式广播，只按包名限定投递；app 针脚为空时发全局隐式广播，服务断连时退回 Application 作为 context。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SEND_BROADCAST.png"><img src="../../cards/SEND_BROADCAST.png" loading="lazy" alt="发送广播卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SEND_BROADCAST.png"><img src="../../cards/SEND_BROADCAST.png" loading="lazy" alt="发送广播卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1874,7 +1874,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：用系统 Toast 弹出自定义提示文本，前台或后台运行都会弹出，不依赖无障碍悬浮窗。文本支持「魔法文本」：<code>{变量名}</code> 会在运行时替换为变量当前值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SEND_TOAST.png"><img src="../../cards/SEND_TOAST.png" loading="lazy" alt="弹出提示卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SEND_TOAST.png"><img src="../../cards/SEND_TOAST.png" loading="lazy" alt="弹出提示卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1893,7 +1893,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将针脚值复制到剪贴板。值为图片时按图片复制，其余按文本复制（空文本不复制）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WRITE_TO_CLIPBOARD.png"><img src="../../cards/WRITE_TO_CLIPBOARD.png" loading="lazy" alt="复制到剪贴板卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WRITE_TO_CLIPBOARD.png"><img src="../../cards/WRITE_TO_CLIPBOARD.png" loading="lazy" alt="复制到剪贴板卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1911,7 +1911,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将剪贴板中的内容复制到针脚。剪贴板为文本时输出到「文本」针脚，为图片时输出到「图片」针脚；两个针脚按连线情况自动显示。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/READ_FROM_CLIPBOARD.png"><img src="../../cards/READ_FROM_CLIPBOARD.png" loading="lazy" alt="从剪贴板读取卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/READ_FROM_CLIPBOARD.png"><img src="../../cards/READ_FROM_CLIPBOARD.png" loading="lazy" alt="从剪贴板读取卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1930,7 +1930,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开或关闭屏幕。开关为 true 时唤醒亮屏，为 false 时锁屏（需 Android 9+）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_SCREEN.png"><img src="../../cards/SWITCH_SCREEN.png" loading="lazy" alt="开关屏幕卡片" width="180" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_SCREEN.png"><img src="../../cards/SWITCH_SCREEN.png" loading="lazy" alt="开关屏幕卡片" width="144" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1948,7 +1948,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取屏幕当前开关或锁定状态、分辨率与横竖屏信息，写入输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_SCREEN_STATUS.png"><img src="../../cards/GET_SCREEN_STATUS.png" loading="lazy" alt="获取屏幕状态卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_SCREEN_STATUS.png"><img src="../../cards/GET_SCREEN_STATUS.png" loading="lazy" alt="获取屏幕状态卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1966,7 +1966,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：熄屏。与「开关屏幕」的区别是能<strong>只熄屏不锁屏</strong>（亮屏后回到原界面），需要 root 或 Shizuku；做不到时按所选模式降级。三档模式：自动（优先 root 只熄屏，失败降级无障碍锁屏）、只熄屏（仅 root，不可用时不执行并输出失败）、强制锁屏（仅无障碍，需 Android 9+）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SCREEN_OFF.png"><img src="../../cards/SCREEN_OFF.png" loading="lazy" alt="熄屏卡片" width="372" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SCREEN_OFF.png"><img src="../../cards/SCREEN_OFF.png" loading="lazy" alt="熄屏卡片" width="298" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -1987,7 +1987,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>判定参数</strong>：释放滞回、持续确认、亮屏快判窗口与熔断三项都在本卡上调整，每一张卡各自生效（参数相同的卡片共用一条判定）。默认值：释放滞回 3°、持续确认 200 毫秒、亮屏快判窗口 400 毫秒、熔断默认关闭（熔断窗口 0 秒、熔断次数 5）；另一张卡改参数不会影响本卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/INVERT_START.png"><img src="../../cards/INVERT_START.png" loading="lazy" alt="倒立开始卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/INVERT_START.png"><img src="../../cards/INVERT_START.png" loading="lazy" alt="倒立开始卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2013,7 +2013,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：读取手机当前姿态并写入输出针脚。倒立开始卡只上报一次触发事件，无法表达「过一会儿还倒着吗」；本卡用于「延时后复判」。姿态由 <code>MonitorService</code> 约 100 毫秒节流更新（纯赋值、不触发任务），所以延时之后读到的是延时后的真实姿态，而不是触发瞬间的值。从未收到姿态（无障碍服务未启用、设备没有重力传感器）时输出 false 与 180。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/INVERT_STATE.png"><img src="../../cards/INVERT_STATE.png" loading="lazy" alt="倒立状态卡片" width="360" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/INVERT_STATE.png"><img src="../../cards/INVERT_STATE.png" loading="lazy" alt="倒立状态卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2034,7 +2034,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：打开或关闭屏幕录制。开启时若「等待授权」为 true，会挂起任务线程等待录屏授权完成再继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_CAPTURE.png"><img src="../../cards/SWITCH_CAPTURE.png" loading="lazy" alt="屏幕录制开关卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SWITCH_CAPTURE.png"><img src="../../cards/SWITCH_CAPTURE.png" loading="lazy" alt="屏幕录制开关卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2053,7 +2053,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断屏幕录制是否开启，结果写入「结果」针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_CAPTURE_READY.png"><img src="../../cards/CHECK_CAPTURE_READY.png" loading="lazy" alt="屏幕录制状态卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_CAPTURE_READY.png"><img src="../../cards/CHECK_CAPTURE_READY.png" loading="lazy" alt="屏幕录制状态卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2069,7 +2069,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取电池电量与充放电状态，写入输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_BATTERY_STATUS.png"><img src="../../cards/GET_BATTERY_STATUS.png" loading="lazy" alt="获取电池状态卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_BATTERY_STATUS.png"><img src="../../cards/GET_BATTERY_STATUS.png" loading="lazy" alt="获取电池状态卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2086,7 +2086,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：建立一条命名 WebSocket 连接供发送/接收/关闭卡复用。同名连接已存在时先关掉旧连接再重新建立（替换）；连接在任务结束或停止时自动释放，不会残留。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WS_CONNECT.png"><img src="../../cards/WS_CONNECT.png" loading="lazy" alt="连接 WebSocket卡片" width="408" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WS_CONNECT.png"><img src="../../cards/WS_CONNECT.png" loading="lazy" alt="连接 WebSocket卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2110,7 +2110,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向指定命名连接发送一条消息；连接不存在或已关闭时走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WS_SEND.png"><img src="../../cards/WS_SEND.png" loading="lazy" alt="发送 WebSocket卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WS_SEND.png"><img src="../../cards/WS_SEND.png" loading="lazy" alt="发送 WebSocket卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2131,7 +2131,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：挂起等待该连接的下一条消息，收到后输出文本并继续；超过「超时」没消息走「未达成」。等待期间任务线程挂起，停止任务会立即退出等待。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WS_RECEIVE.png"><img src="../../cards/WS_RECEIVE.png" loading="lazy" alt="接收 WebSocket卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WS_RECEIVE.png"><img src="../../cards/WS_RECEIVE.png" loading="lazy" alt="接收 WebSocket卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2153,7 +2153,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：主动关闭命名连接并释放资源；连接不存在时静默跳过。任务结束时也会自动关闭，本卡用于提前收尾或关闭后重连。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WS_CLOSE.png"><img src="../../cards/WS_CLOSE.png" loading="lazy" alt="关闭 WebSocket卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WS_CLOSE.png"><img src="../../cards/WS_CLOSE.png" loading="lazy" alt="关闭 WebSocket卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2173,7 +2173,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前网络状态。把当前生效的网络类型名称（NONE/WIFI/MOBILE/VPN，可能同时多个）写入输出列表。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_NETWORK_STATUS.png"><img src="../../cards/GET_NETWORK_STATUS.png" loading="lazy" alt="获取网络状态卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_NETWORK_STATUS.png"><img src="../../cards/GET_NETWORK_STATUS.png" loading="lazy" alt="获取网络状态卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2189,7 +2189,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前连接的WiFi信息（名称、网关、IP）。需要精确定位权限，未授权时检查报错。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_WIFI_INFO.png"><img src="../../cards/GET_WIFI_INFO.png" loading="lazy" alt="获取WiFi信息卡片" width="180" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_WIFI_INFO.png"><img src="../../cards/GET_WIFI_INFO.png" loading="lazy" alt="获取WiFi信息卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2207,7 +2207,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前已连接的蓝牙设备名称列表，写入输出列表。需要蓝牙权限，未授权时检查报错。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_BLUETOOTH_DEVICES.png"><img src="../../cards/GET_BLUETOOTH_DEVICES.png" loading="lazy" alt="获取蓝牙设备卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_BLUETOOTH_DEVICES.png"><img src="../../cards/GET_BLUETOOTH_DEVICES.png" loading="lazy" alt="获取蓝牙设备卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2223,7 +2223,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：尝试连接指定 WiFi，只发起一次连接并在超时内等待结果；已保存的网络不用填密码，新网络需要密码和安全类型。需要在设置中启用 Root 或 Shizuku 超级用户通道（以 shell 身份调用系统隐藏接口）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CONNECT_WIFI.png"><img src="../../cards/CONNECT_WIFI.png" loading="lazy" alt="连接 WiFi卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CONNECT_WIFI.png"><img src="../../cards/CONNECT_WIFI.png" loading="lazy" alt="连接 WiFi卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2245,7 +2245,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：尝试连接一个已配对的蓝牙设备，只发起一次连接并在超时内等待结果；音频设备优先走 A2DP/HFP。需要在设置中启用 Root 或 Shizuku 超级用户通道（以 shell 身份调用系统隐藏接口）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CONNECT_BLUETOOTH.png"><img src="../../cards/CONNECT_BLUETOOTH.png" loading="lazy" alt="连接蓝牙设备卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CONNECT_BLUETOOTH.png"><img src="../../cards/CONNECT_BLUETOOTH.png" loading="lazy" alt="连接蓝牙设备卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2265,7 +2265,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前日期（年、月、日、星期），可指定时间戳计算；星期按周一=1 到周日=7。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_DATE.png"><img src="../../cards/GET_CURRENT_DATE.png" loading="lazy" alt="获取日期卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_DATE.png"><img src="../../cards/GET_CURRENT_DATE.png" loading="lazy" alt="获取日期卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2285,7 +2285,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取当前时间（时、分、秒、毫秒）与时间戳，可指定时间戳计算。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_TIME.png"><img src="../../cards/GET_CURRENT_TIME.png" loading="lazy" alt="获取时间卡片" width="360" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_CURRENT_TIME.png"><img src="../../cards/GET_CURRENT_TIME.png" loading="lazy" alt="获取时间卡片" width="288" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2306,7 +2306,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：等待一次符合条件的传感器采样。注册监听后挂起任务线程，采样满足阈值即回写采样值与精度并继续；超时走「未达成」。任务结束或停止时自动注销监听，不会常驻耗电。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SENSOR_WATCH.png"><img src="../../cards/SENSOR_WATCH.png" loading="lazy" alt="等待传感器卡片" width="360" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SENSOR_WATCH.png"><img src="../../cards/SENSOR_WATCH.png" loading="lazy" alt="等待传感器卡片" width="288" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2330,7 +2330,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取音量大小。按所选音量类型读取当前音量与最大音量，写入输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_VOLUME.png"><img src="../../cards/GET_VOLUME.png" loading="lazy" alt="获取音量卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_VOLUME.png"><img src="../../cards/GET_VOLUME.png" loading="lazy" alt="获取音量卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2348,7 +2348,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：设置音量大小。按所选音量类型设置音量，值自动截断到 0~最大值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SET_VOLUME.png"><img src="../../cards/SET_VOLUME.png" loading="lazy" alt="设置音量卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SET_VOLUME.png"><img src="../../cards/SET_VOLUME.png" loading="lazy" alt="设置音量卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2367,7 +2367,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按指定方法向地址发起 HTTP 请求，输出状态码、响应头与响应体。请求在后台线程执行并挂起任务线程等待完成，地址为空时记错误日志并继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/HTTP_REQUEST.png"><img src="../../cards/HTTP_REQUEST.png" loading="lazy" alt="HTTP 请求卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/HTTP_REQUEST.png"><img src="../../cards/HTTP_REQUEST.png" loading="lazy" alt="HTTP 请求卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2397,7 +2397,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向指定地址和端口发送一个 UDP 报文。内容按 UTF-8 编码，后台线程发送并挂起任务线程等待完成后继续；地址或内容为空、端口非法时记错误日志。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/UDP_SEND.png"><img src="../../cards/UDP_SEND.png" loading="lazy" alt="UDP 发送卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/UDP_SEND.png"><img src="../../cards/UDP_SEND.png" loading="lazy" alt="UDP 发送卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2417,7 +2417,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对当前待响应的 HTTP 请求写入状态码、Content-Type 与响应体，唤醒阻塞中的服务器线程。配合「HTTP 服务器」开始动作使用；没有待响应的请求时记日志并继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_RESPONSE.png"><img src="../../cards/HTTP_SERVER_RESPONSE.png" loading="lazy" alt="服务器响应卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_RESPONSE.png"><img src="../../cards/HTTP_SERVER_RESPONSE.png" loading="lazy" alt="服务器响应卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2437,7 +2437,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：写一个系统设置项（屏幕亮度、屏幕超时、动画缩放、勿扰、飞行模式、默认输入法等 20 项）。写入通道可选自动（API 优先、失败回退 Shell）/系统 API/Shell（root/Shizuku）；System 项需 WRITE_SETTINGS，Global/Secure 项需 WRITE_SECURE_SETTINGS。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SYSTEM_SETTING.png"><img src="../../cards/SYSTEM_SETTING.png" loading="lazy" alt="系统设置卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SYSTEM_SETTING.png"><img src="../../cards/SYSTEM_SETTING.png" loading="lazy" alt="系统设置卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2457,7 +2457,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对指定应用当前第一条可回复通知发送回复文本。需要通知使用权，未开启时记日志并继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_REPLY.png"><img src="../../cards/NOTIFICATION_REPLY.png" loading="lazy" alt="通知回复卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_REPLY.png"><img src="../../cards/NOTIFICATION_REPLY.png" loading="lazy" alt="通知回复卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2476,7 +2476,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：点击指定应用当前第一条通知上的第 N 个按钮（0 起）。需要通知使用权，未开启时记日志并继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_BUTTON.png"><img src="../../cards/NOTIFICATION_BUTTON.png" loading="lazy" alt="通知按钮卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_BUTTON.png"><img src="../../cards/NOTIFICATION_BUTTON.png" loading="lazy" alt="通知按钮卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2495,7 +2495,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：清除指定应用的通知，包名为空清除全部。需要通知使用权，未开启时记日志并继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_CLEAR.png"><img src="../../cards/NOTIFICATION_CLEAR.png" loading="lazy" alt="清除通知卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_CLEAR.png"><img src="../../cards/NOTIFICATION_CLEAR.png" loading="lazy" alt="清除通知卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2513,7 +2513,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按 OpenAI 兼容协议向大模型提问，覆盖问答/总结/润色/重写/翻译等场景（baseUrl/model/apiKey 在设置页配置）。后台请求并挂起任务线程等待完成，请求失败时输出空文本并记错误日志。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LLM_QUERY.png"><img src="../../cards/LLM_QUERY.png" loading="lazy" alt="云端 LLM卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LLM_QUERY.png"><img src="../../cards/LLM_QUERY.png" loading="lazy" alt="云端 LLM卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2537,7 +2537,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将多个数值相加。执行时把「添加针脚」之前的所有数值针脚（含默认的两个）累加，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_ADD.png"><img src="../../cards/NUMBER_ADD.png" loading="lazy" alt="数值相加卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_ADD.png"><img src="../../cards/NUMBER_ADD.png" loading="lazy" alt="数值相加卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2556,7 +2556,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：两个数值相减。用第一个数值减去第二个数值，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_SUB.png"><img src="../../cards/NUMBER_SUB.png" loading="lazy" alt="数值相减卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_SUB.png"><img src="../../cards/NUMBER_SUB.png" loading="lazy" alt="数值相减卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2574,7 +2574,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将多个数值相乘。执行时把「添加针脚」之前的所有数值针脚（含默认的两个）累乘，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_MUL.png"><img src="../../cards/NUMBER_MUL.png" loading="lazy" alt="数值相乘卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_MUL.png"><img src="../../cards/NUMBER_MUL.png" loading="lazy" alt="数值相乘卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2593,7 +2593,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：两个数值相除。用第一个数值除以第二个数值，结果写入结果针脚；除数为 0 时不计算，结果保持原值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_DIV.png"><img src="../../cards/NUMBER_DIV.png" loading="lazy" alt="数值相除卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_DIV.png"><img src="../../cards/NUMBER_DIV.png" loading="lazy" alt="数值相除卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2611,7 +2611,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取两个数值的余数。用第一个数值对第二个数值取模，结果写入结果针脚；除数为 0 时不计算，结果保持原值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_MOD.png"><img src="../../cards/NUMBER_MOD.png" loading="lazy" alt="取余数卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_MOD.png"><img src="../../cards/NUMBER_MOD.png" loading="lazy" alt="取余数卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2629,7 +2629,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按所选方式比较两个数值。用第一个数值与第二个数值按比较方式（大于/小于/等于/大于等于/小于等于/不等于）比较，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_GREATER.png"><img src="../../cards/NUMBER_GREATER.png" loading="lazy" alt="数值比较卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_GREATER.png"><img src="../../cards/NUMBER_GREATER.png" loading="lazy" alt="数值比较卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2648,7 +2648,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：生成一个随机数值。在最小与最大之间（含端点，可乱序填写）按精度生成随机数，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_RANDOM.png"><img src="../../cards/NUMBER_RANDOM.png" loading="lazy" alt="随机数卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_RANDOM.png"><img src="../../cards/NUMBER_RANDOM.png" loading="lazy" alt="随机数卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2667,7 +2667,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将数值按规则取整。按取整方式（四舍五入/向上取整/向下取整）把输入数值转为整数，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_TO_INT.png"><img src="../../cards/NUMBER_TO_INT.png" loading="lazy" alt="取整卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_TO_INT.png"><img src="../../cards/NUMBER_TO_INT.png" loading="lazy" alt="取整卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2685,7 +2685,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取一个数值的绝对值。对输入数值取绝对值（去掉负号），结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_ABS.png"><img src="../../cards/NUMBER_ABS.png" loading="lazy" alt="取绝对值卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_ABS.png"><img src="../../cards/NUMBER_ABS.png" loading="lazy" alt="取绝对值卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2702,7 +2702,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断数值是否在指定范围内。判断输入数值是否在数值区域的最小与最大之间（含两端），结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_NUMBER_IN_VALUE_AREA.png"><img src="../../cards/CHECK_NUMBER_IN_VALUE_AREA.png" loading="lazy" alt="数值范围判断卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_NUMBER_IN_VALUE_AREA.png"><img src="../../cards/CHECK_NUMBER_IN_VALUE_AREA.png" loading="lazy" alt="数值范围判断卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2720,7 +2720,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将两个数值组合为一个数值范围。把两个数值按整数写入数值范围的最小与最大（两端取用时自动按大小排序），结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_TO_VALUE_AREA.png"><img src="../../cards/NUMBER_TO_VALUE_AREA.png" loading="lazy" alt="组合为数值范围卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/NUMBER_TO_VALUE_AREA.png"><img src="../../cards/NUMBER_TO_VALUE_AREA.png" loading="lazy" alt="组合为数值范围卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2738,7 +2738,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：支持复杂的公式计算。把公式文本交给 exp4j 求值，公式里的单字母变量（a-z、A-Z，大小写不同）各对应一个数值输入针脚，计算结果写入结果针脚；公式针脚被连入时，变量针脚会被移除，此时要先把数值拼进公式文本里（如 <code>3*sqrt(4)+2</code>）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MATH_EXPRESSION.png"><img src="../../cards/MATH_EXPRESSION.png" loading="lazy" alt="数学公式卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MATH_EXPRESSION.png"><img src="../../cards/MATH_EXPRESSION.png" loading="lazy" alt="数学公式卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2765,7 +2765,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：提取文本中的数值。用正则 <code>-?\d+(\.\d+)?</code> 找出文本中所有整数与小数（含负号），第一个数值写入「数值」，全部数值写入「数值列表」；文本为空时不计算。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_NUMBER.png"><img src="../../cards/STRING_TO_NUMBER.png" loading="lazy" alt="文本转数值卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_NUMBER.png"><img src="../../cards/STRING_TO_NUMBER.png" loading="lazy" alt="文本转数值卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2783,7 +2783,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将多个文本拼接成一个文本。按针脚顺序先拼两个默认文本、再按添加顺序拼新增文本（值为空的针脚跳过），结果写入「结果」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_APPEND.png"><img src="../../cards/STRING_APPEND.png" loading="lazy" alt="文本拼接卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_APPEND.png"><img src="../../cards/STRING_APPEND.png" loading="lazy" alt="文本拼接卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2801,7 +2801,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本截取为指定范围的文本。按从 1 起算的起始/结束位置截取（含起始、不含结束），负数表示从末尾倒数；越界位置自动收敛到文本范围，起始大于结束时自动交换。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_SUBSTRING.png"><img src="../../cards/STRING_SUBSTRING.png" loading="lazy" alt="文本截取卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_SUBSTRING.png"><img src="../../cards/STRING_SUBSTRING.png" loading="lazy" alt="文本截取卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2820,7 +2820,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：执行正则匹配，判断文本中是否包含特定内容。把匹配文本作为正则（自动去首尾空白）在文本中反复查找，输出全部命中片段与捕获组；有命中走「执行」，无命中或正则非法走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_REGEX.png"><img src="../../cards/STRING_REGEX.png" loading="lazy" alt="文本正则匹配卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_REGEX.png"><img src="../../cards/STRING_REGEX.png" loading="lazy" alt="文本正则匹配卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2842,7 +2842,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本按分割符分割为多个文本。分割符留空时按单个字符拆分；开启正则模式时分割符按正则处理，否则作为普通文本（特殊字符自动转义）；开启剔除空字符时每段先去除首尾空白、空段丢弃。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_SPLIT.png"><img src="../../cards/STRING_SPLIT.png" loading="lazy" alt="文本分割卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_SPLIT.png"><img src="../../cards/STRING_SPLIT.png" loading="lazy" alt="文本分割卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2862,7 +2862,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断两个文本是否相等。普通模式直接比较（可忽略大小写）；开启正则模式时把第二个文本当正则对第一个文本做整体匹配；同时输出按字典序比较的结果值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_EQUAL.png"><img src="../../cards/STRING_EQUAL.png" loading="lazy" alt="文本比较卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_EQUAL.png"><img src="../../cards/STRING_EQUAL.png" loading="lazy" alt="文本比较卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2883,7 +2883,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本中的特定文本替换为另一个文本。开启正则模式时查找文本按正则处理，否则作为普通文本（特殊字符自动转义）；替换全部命中位置；查找文本留空时结果直接返回原文本。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_REPLACE.png"><img src="../../cards/STRING_REPLACE.png" loading="lazy" alt="文本替换卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_REPLACE.png"><img src="../../cards/STRING_REPLACE.png" loading="lazy" alt="文本替换卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2903,7 +2903,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本编码为指定编码：URL 编码（UTF-8）或 Base64（不换行）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_ENCODE.png"><img src="../../cards/STRING_ENCODE.png" loading="lazy" alt="文本编码卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_ENCODE.png"><img src="../../cards/STRING_ENCODE.png" loading="lazy" alt="文本编码卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2921,7 +2921,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本解码为指定编码：URL 解码（UTF-8）或 Base64（不换行）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_DECODE.png"><img src="../../cards/STRING_DECODE.png" loading="lazy" alt="文本解码卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_DECODE.png"><img src="../../cards/STRING_DECODE.png" loading="lazy" alt="文本解码卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2939,7 +2939,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将文本加密为指定编码。按所选摘要算法（MD5 / SHA-1 / SHA-256）计算摘要并转为小写十六进制文本。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_ENCRYPT.png"><img src="../../cards/STRING_ENCRYPT.png" loading="lazy" alt="文本加密卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_ENCRYPT.png"><img src="../../cards/STRING_ENCRYPT.png" loading="lazy" alt="文本加密卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2961,7 +2961,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>连线输入</strong>　运行时优先使用连线值。图片由「获取屏幕界面」或「裁剪图片」直接提供时，也可在来源卡的区域选择窗试读主屏选区，保存同时更新两张卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_OCR_TEXT.png"><img src="../../cards/GET_OCR_TEXT.png" loading="lazy" alt="OCR识别文本卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_OCR_TEXT.png"><img src="../../cards/GET_OCR_TEXT.png" loading="lazy" alt="OCR识别文本卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -2994,7 +2994,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>连线输入</strong>　运行时优先使用连线值。图片由「获取屏幕界面」或「裁剪图片」直接提供时，也可在来源卡的区域选择窗试读主屏选区，保存同时更新两张卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_OCR_TEXT.png"><img src="../../cards/FIND_OCR_TEXT.png" loading="lazy" alt="OCR查找文本卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_OCR_TEXT.png"><img src="../../cards/FIND_OCR_TEXT.png" loading="lazy" alt="OCR查找文本卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3027,7 +3027,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>连线输入</strong>　运行时优先使用连线值。图片由「获取屏幕界面」或「裁剪图片」直接提供时，也可在来源卡的区域选择窗试读主屏选区，保存同时更新两张卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IS_OCR_TEXT_EXIST.png"><img src="../../cards/IS_OCR_TEXT_EXIST.png" loading="lazy" alt="OCR文本是否存在卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IS_OCR_TEXT_EXIST.png"><img src="../../cards/IS_OCR_TEXT_EXIST.png" loading="lazy" alt="OCR文本是否存在卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3047,7 +3047,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对文本做摘要或加解密。摘要支持 MD5/SHA-1/SHA-256；加解密支持 AES 的 CBC/ECB/CTR/GCM、3DES 与 RSA，结果按 Base64 或 HEX 输出。密钥为空或格式错误时不崩溃，「成功」置假并记错误日志。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CRYPTO.png"><img src="../../cards/CRYPTO.png" loading="lazy" alt="加解密卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CRYPTO.png"><img src="../../cards/CRYPTO.png" loading="lazy" alt="加解密卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3071,7 +3071,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：解析 JSON 字符串。以 <code>{</code> 开头解析为字典（键值对），以 <code>[</code> 开头解析为列表，写入结果针脚；输入针脚可直接选取文件内容。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PARSE_JSON.png"><img src="../../cards/PARSE_JSON.png" loading="lazy" alt="JSON解析卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PARSE_JSON.png"><img src="../../cards/PARSE_JSON.png" loading="lazy" alt="JSON解析卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3088,7 +3088,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将任意对象转换为文本。把输入对象按字符串形式输出；对象为空时结果为空。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_FROM_OBJECT.png"><img src="../../cards/STRING_FROM_OBJECT.png" loading="lazy" alt="转换为文本卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_FROM_OBJECT.png"><img src="../../cards/STRING_FROM_OBJECT.png" loading="lazy" alt="转换为文本卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3105,7 +3105,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：创建一个自定义单选。用选项列表与选中项文本构造单选值；当输出针脚连到已有单选时，沿用其选项并保持选中合法。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_SINGLE_SELECT.png"><img src="../../cards/STRING_TO_SINGLE_SELECT.png" loading="lazy" alt="新建单选卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/STRING_TO_SINGLE_SELECT.png"><img src="../../cards/STRING_TO_SINGLE_SELECT.png" loading="lazy" alt="新建单选卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3123,7 +3123,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：读取当前界面全部文本。优先收集无障碍树节点文本，树质量不足时用屏幕截图和第一个 OCR 模型补充，阈值为 0.6。虚拟屏 OCR 按实际截图的会话、帧序和区域复用结果。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/READ_SCREEN_TEXT.png"><img src="../../cards/READ_SCREEN_TEXT.png" loading="lazy" alt="读取屏幕文本卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/READ_SCREEN_TEXT.png"><img src="../../cards/READ_SCREEN_TEXT.png" loading="lazy" alt="读取屏幕文本卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3141,7 +3141,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：用 MLKit 离线识别图片中的一维/二维码（QR、EAN、UPC、Code128、DataMatrix、Aztec 等），输出文本、码制与区域列表；不连图片时对当前屏幕截图识别。识别在任务线程内同步执行，期间任务挂起。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PARSE_BARCODE.png"><img src="../../cards/PARSE_BARCODE.png" loading="lazy" alt="解析条码卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PARSE_BARCODE.png"><img src="../../cards/PARSE_BARCODE.png" loading="lazy" alt="解析条码卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3163,7 +3163,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：调用系统语音识别等一句话并输出文本。首次使用会弹出录音权限申请；识别器只在主线程创建/取消/销毁，任务线程带超时等待，超时或停止任务会取消并释放识别器。设备没有语音识别服务时输出错误码并走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SPEECH_RECOGNIZE.png"><img src="../../cards/SPEECH_RECOGNIZE.png" loading="lazy" alt="语音识别卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SPEECH_RECOGNIZE.png"><img src="../../cards/SPEECH_RECOGNIZE.png" loading="lazy" alt="语音识别卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3191,7 +3191,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：组合多个布尔条件。把「添加针脚」之前的所有条件针脚按组合方式（与/或）计算，可开启短路，结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/BOOLEAN_AND.png"><img src="../../cards/BOOLEAN_AND.png" loading="lazy" alt="条件组合卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/BOOLEAN_AND.png"><img src="../../cards/BOOLEAN_AND.png" loading="lazy" alt="条件组合卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3211,7 +3211,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取与条件相反的结果。把输入布尔值取反后写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/BOOLEAN_NOT.png"><img src="../../cards/BOOLEAN_NOT.png" loading="lazy" alt="反转条件卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/BOOLEAN_NOT.png"><img src="../../cards/BOOLEAN_NOT.png" loading="lazy" alt="反转条件卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3243,7 +3243,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　点「身份」针脚的双箭头，可逐行编辑路径或切换「精确身份」，自动重测并提示未匹配的层级。点属性查看文本、描述、ID、类名、位置和点击状态。收起后红框跟随控件，消失时清除。保存同时更新身份路径与精确开关，返回放弃修改。「正则路径」每行匹配一层，显示可见命中数量并全部标框。红框标出当前项，蓝框标出其他项。点「下一项」切换红框和属性。试点前重新查找当前项，目标消失或文本、描述改变时取消本次点击。保存仅更新正则路径。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_NODE.png"><img src="../../cards/FIND_NODE.png" loading="lazy" alt="查找控件卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_NODE.png"><img src="../../cards/FIND_NODE.png" loading="lazy" alt="查找控件卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3282,13 +3282,13 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>示例</strong>：场景——进入页面后要点「确定」按钮，按钮可能晚于界面出现；配法——方式=文本、文本=「确定」，「控件」接「点击控件」；结果——等按钮出现后点击，超时没找到走「未达成」兜底。多条件定位可用「组合条件」，例如 文本（正则）<code>^确定$</code> + 要求的状态「可点击」+ 最小深度 2；大列表界面打开「先滚动查找」可边滚边找。
 </li>
-<li><strong>各方式的状态截图</strong>（真机离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。
+<li><strong>各方式的状态截图</strong>（模拟器离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。
 <ul>
-<li>文本：<a href="../../cards/FIND_NODE_1.png"><img src="../../cards/FIND_NODE_1.png" loading="lazy" alt="查找控件 · 文本卡片" width="408" /></a></li>
-<li>ID：<a href="../../cards/FIND_NODE_2.png"><img src="../../cards/FIND_NODE_2.png" loading="lazy" alt="查找控件 · ID卡片" width="408" /></a></li>
-<li>正则路径：<a href="../../cards/FIND_NODE_3.png"><img src="../../cards/FIND_NODE_3.png" loading="lazy" alt="查找控件 · 正则路径卡片" width="336" /></a></li>
-<li>类名：<a href="../../cards/FIND_NODE_4.png"><img src="../../cards/FIND_NODE_4.png" loading="lazy" alt="查找控件 · 类名卡片" width="408" /></a></li>
-<li>描述：<a href="../../cards/FIND_NODE_5.png"><img src="../../cards/FIND_NODE_5.png" loading="lazy" alt="查找控件 · 描述卡片" width="408" /></a></li>
+<li>文本：<a href="../../cards/FIND_NODE_1.png"><img src="../../cards/FIND_NODE_1.png" loading="lazy" alt="查找控件 · 文本卡片" width="320" /></a></li>
+<li>ID：<a href="../../cards/FIND_NODE_2.png"><img src="../../cards/FIND_NODE_2.png" loading="lazy" alt="查找控件 · ID卡片" width="320" /></a></li>
+<li>正则路径：<a href="../../cards/FIND_NODE_3.png"><img src="../../cards/FIND_NODE_3.png" loading="lazy" alt="查找控件 · 正则路径卡片" width="269" /></a></li>
+<li>类名：<a href="../../cards/FIND_NODE_4.png"><img src="../../cards/FIND_NODE_4.png" loading="lazy" alt="查找控件 · 类名卡片" width="320" /></a></li>
+<li>描述：<a href="../../cards/FIND_NODE_5.png"><img src="../../cards/FIND_NODE_5.png" loading="lazy" alt="查找控件 · 描述卡片" width="320" /></a></li>
 </ul>
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/FindNodeAction.java" target="_blank" rel="noopener noreferrer">FindNodeAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-9">返回本章</a> · <a href="#index">目录</a>
@@ -3304,7 +3304,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　点「身份」针脚的双箭头，可逐行编辑路径或切换「精确身份」，自动重测并提示未匹配的层级。点属性查看文本、描述、ID、类名、位置和点击状态。收起后红框跟随控件，消失时清除。保存同时更新身份路径与精确开关，返回放弃修改。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IS_NODE_EXIST.png"><img src="../../cards/IS_NODE_EXIST.png" loading="lazy" alt="控件是否存在卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IS_NODE_EXIST.png"><img src="../../cards/IS_NODE_EXIST.png" loading="lazy" alt="控件是否存在卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3325,13 +3325,13 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>示例</strong>：场景——不确定弹窗是否已经弹出时要走不同分支；配法——方式=文本、文本接变量「弹窗标题」，结果接「如果」；结果——弹窗出现时点掉，不出现时跳过。
 </li>
-<li><strong>各方式的状态截图</strong>（真机离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。
+<li><strong>各方式的状态截图</strong>（模拟器离屏渲染，2 倍密度出图）：文本、ID、正则路径、类名、描述五种方式；身份即卡片默认状态，见上方渲染图；坐标、区域、全部控件、可点击控件、可编辑控件、组合条件未出图。
 <ul>
-<li>文本：<a href="../../cards/IS_NODE_EXIST_1.png"><img src="../../cards/IS_NODE_EXIST_1.png" loading="lazy" alt="控件是否存在 · 文本卡片" width="408" /></a></li>
-<li>ID：<a href="../../cards/IS_NODE_EXIST_2.png"><img src="../../cards/IS_NODE_EXIST_2.png" loading="lazy" alt="控件是否存在 · ID卡片" width="408" /></a></li>
-<li>正则路径：<a href="../../cards/IS_NODE_EXIST_3.png"><img src="../../cards/IS_NODE_EXIST_3.png" loading="lazy" alt="控件是否存在 · 正则路径卡片" width="336" /></a></li>
-<li>类名：<a href="../../cards/IS_NODE_EXIST_4.png"><img src="../../cards/IS_NODE_EXIST_4.png" loading="lazy" alt="控件是否存在 · 类名卡片" width="408" /></a></li>
-<li>描述：<a href="../../cards/IS_NODE_EXIST_5.png"><img src="../../cards/IS_NODE_EXIST_5.png" loading="lazy" alt="控件是否存在 · 描述卡片" width="408" /></a></li>
+<li>文本：<a href="../../cards/IS_NODE_EXIST_1.png"><img src="../../cards/IS_NODE_EXIST_1.png" loading="lazy" alt="控件是否存在 · 文本卡片" width="320" /></a></li>
+<li>ID：<a href="../../cards/IS_NODE_EXIST_2.png"><img src="../../cards/IS_NODE_EXIST_2.png" loading="lazy" alt="控件是否存在 · ID卡片" width="320" /></a></li>
+<li>正则路径：<a href="../../cards/IS_NODE_EXIST_3.png"><img src="../../cards/IS_NODE_EXIST_3.png" loading="lazy" alt="控件是否存在 · 正则路径卡片" width="269" /></a></li>
+<li>类名：<a href="../../cards/IS_NODE_EXIST_4.png"><img src="../../cards/IS_NODE_EXIST_4.png" loading="lazy" alt="控件是否存在 · 类名卡片" width="320" /></a></li>
+<li>描述：<a href="../../cards/IS_NODE_EXIST_5.png"><img src="../../cards/IS_NODE_EXIST_5.png" loading="lazy" alt="控件是否存在 · 描述卡片" width="320" /></a></li>
 </ul>
 </li>
 <li><strong>源码</strong>　<a href="https://github.com/moyuzaime/TouchTool/blob/test/app/src/main/java/top/bogey/touch_tool/bean/action/node/IsNodeExistAction.java" target="_blank" rel="noopener noreferrer">IsNodeExistAction.java</a>（卡片类型 <code>NormalActionCard</code>） · <a href="#group-9">返回本章</a> · <a href="#index">目录</a>
@@ -3345,7 +3345,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：「提示文本」需 Android 8.0+，低版本输出空文本。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_INFO.png"><img src="../../cards/GET_NODE_INFO.png" loading="lazy" alt="获取控件信息卡片" width="182" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_INFO.png"><img src="../../cards/GET_NODE_INFO.png" loading="lazy" alt="获取控件信息卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3390,7 +3390,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：要遍历控件树、批量处理同一容器内的子控件时。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_CHILDREN.png"><img src="../../cards/GET_NODE_CHILDREN.png" loading="lazy" alt="获取子控件卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_CHILDREN.png"><img src="../../cards/GET_NODE_CHILDREN.png" loading="lazy" alt="获取子控件卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3410,7 +3410,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：需要向上找容器或同一行的兄弟控件时，例如从文字反推到可点击的整行。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_PARENT.png"><img src="../../cards/GET_NODE_PARENT.png" loading="lazy" alt="获取父控件卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_NODE_PARENT.png"><img src="../../cards/GET_NODE_PARENT.png" loading="lazy" alt="获取父控件卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3431,7 +3431,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：只包含无障碍服务当前可见的窗口。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_WINDOWS.png"><img src="../../cards/GET_WINDOWS.png" loading="lazy" alt="获取所有窗口卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_WINDOWS.png"><img src="../../cards/GET_WINDOWS.png" loading="lazy" alt="获取所有窗口卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3449,7 +3449,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：操作前先验证控件是否还有效，避免对已销毁的控件继续操作。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_NODE_VALID.png"><img src="../../cards/CHECK_NODE_VALID.png" loading="lazy" alt="是有效控件?卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_NODE_VALID.png"><img src="../../cards/CHECK_NODE_VALID.png" loading="lazy" alt="是有效控件?卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3470,7 +3470,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：「尝试模拟回车」只在 Android 11+ 显示；「校验输入结果」在密码框读不到明文时自动跳过校验；虚拟屏上节点 <code>setText</code> 失败会自动改走剪贴板注入。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/EDITTEXT_INPUT.png"><img src="../../cards/EDITTEXT_INPUT.png" loading="lazy" alt="输入框输入文本卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/EDITTEXT_INPUT.png"><img src="../../cards/EDITTEXT_INPUT.png" loading="lazy" alt="输入框输入文本卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3497,7 +3497,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：「尝试模拟回车」只在 Android 11+ 显示。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/EDITTEXT_PASTE.png"><img src="../../cards/EDITTEXT_PASTE.png" loading="lazy" alt="输入框粘贴卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/EDITTEXT_PASTE.png"><img src="../../cards/EDITTEXT_PASTE.png" loading="lazy" alt="输入框粘贴卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3519,7 +3519,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：运行时需要由用户当场指定操作目标，而不是用固定条件查找时。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PICK_NODE.png"><img src="../../cards/PICK_NODE.png" loading="lazy" alt="手动选择控件卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PICK_NODE.png"><img src="../../cards/PICK_NODE.png" loading="lazy" alt="手动选择控件卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3542,7 +3542,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　选择坐标定位后，位置选择窗可在当前屏幕试点一次。试点使用短按。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_NODE_FIND.png"><img src="../../cards/TOUCH_NODE_FIND.png" loading="lazy" alt="查找并点击卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/TOUCH_NODE_FIND.png"><img src="../../cards/TOUCH_NODE_FIND.png" loading="lazy" alt="查找并点击卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3569,7 +3569,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：列表、信息流需要滚到底再取内容时；也可与「查找控件」的「先滚动查找」配合。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SCROLL_CONTAINER.png"><img src="../../cards/SCROLL_CONTAINER.png" loading="lazy" alt="滚动容器卡片" width="372" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SCROLL_CONTAINER.png"><img src="../../cards/SCROLL_CONTAINER.png" loading="lazy" alt="滚动容器卡片" width="298" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3593,7 +3593,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>何时用</strong>：只想读某个固定 ViewId 控件的文本、不需要处理控件对象时。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_VIEW_TEXT.png"><img src="../../cards/GET_VIEW_TEXT.png" loading="lazy" alt="按 ViewId 取文本卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_VIEW_TEXT.png"><img src="../../cards/GET_VIEW_TEXT.png" loading="lazy" alt="按 ViewId 取文本卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3616,7 +3616,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>前提</strong>：无障碍服务不可用或取不到根节点时输出空文本。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/EXPORT_UI_TREE.png"><img src="../../cards/EXPORT_UI_TREE.png" loading="lazy" alt="导出 UI 树卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/EXPORT_UI_TREE.png"><img src="../../cards/EXPORT_UI_TREE.png" loading="lazy" alt="导出 UI 树卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3649,7 +3649,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　图片输出直接连到「OCR识别文本」「OCR查找文本」或「OCR文本是否存在」后，区域选择窗可测试当前屏幕的选区。保存同时更新本卡区域和所选 OCR 卡的模型、置信度。两张查找卡会在手机屏幕上用红框标出当前项、蓝框标出其余匹配。点「下一项」切换试点目标。待查文本非空时，收起后红框持续跟随选区内的文字。可修改待查文本实时查看结果，并把文本一起保存到该卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_IMAGE.png"><img src="../../cards/GET_IMAGE.png" loading="lazy" alt="获取屏幕界面卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_IMAGE.png"><img src="../../cards/GET_IMAGE.png" loading="lazy" alt="获取屏幕界面卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3671,7 +3671,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：加载图片到任务。图片针脚点击后从相册选取图片，加载后输出图片本体与图片的完整区域（从 0,0 到图片宽高）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LOAD_IMAGE.png"><img src="../../cards/LOAD_IMAGE.png" loading="lazy" alt="加载图片卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LOAD_IMAGE.png"><img src="../../cards/LOAD_IMAGE.png" loading="lazy" alt="加载图片卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3691,7 +3691,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　图片输出直接连到「OCR识别文本」「OCR查找文本」或「OCR文本是否存在」后，区域选择窗可测试当前屏幕的选区。保存同时更新本卡区域和所选 OCR 卡的模型、置信度。两张查找卡会在手机屏幕上用红框标出当前项、蓝框标出其余匹配。点「下一项」切换试点目标。待查文本非空时，收起后红框持续跟随选区内的文字。可修改待查文本实时查看结果，并把文本一起保存到该卡。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CROP_IMAGE.png"><img src="../../cards/CROP_IMAGE.png" loading="lazy" alt="裁剪图片卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CROP_IMAGE.png"><img src="../../cards/CROP_IMAGE.png" loading="lazy" alt="裁剪图片卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3712,7 +3712,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：缩放图片。把输入图片按倍数缩放后输出；缩放后宽或高不大于 0 时不输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/RESIZE_IMAGE.png"><img src="../../cards/RESIZE_IMAGE.png" loading="lazy" alt="缩放图片卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/RESIZE_IMAGE.png"><img src="../../cards/RESIZE_IMAGE.png" loading="lazy" alt="缩放图片卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3732,7 +3732,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：静默保存图片到系统图片文件夹。图片以 jpg 保存到图片目录的 TouchTool 子文件夹；文件名留空时按当前时间命名；「延迟删除」大于 0 时到期自动删除该图片。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/SAVE_IMAGE.png"><img src="../../cards/SAVE_IMAGE.png" loading="lazy" alt="保存图片卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/SAVE_IMAGE.png"><img src="../../cards/SAVE_IMAGE.png" loading="lazy" alt="保存图片卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3754,7 +3754,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>用途</strong>：识别目标图片在图片中的位置。按检查间隔反复匹配，单轮匹配成功时输出得分最高的命中区域与匹配相似度并走「执行」，超时仍未找到走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE.png"><img src="../../cards/FIND_IMAGE.png" loading="lazy" alt="识别图片卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE.png"><img src="../../cards/FIND_IMAGE.png" loading="lazy" alt="识别图片卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3810,7 +3810,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：识别目标图片在图片中的所有区域。按检查间隔反复匹配，把所有满足相似度的位置输出为区域列表与相似度列表并走「执行」，超时走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGES.png"><img src="../../cards/FIND_IMAGES.png" loading="lazy" alt="识别所有匹配图片卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGES.png"><img src="../../cards/FIND_IMAGES.png" loading="lazy" alt="识别所有匹配图片卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3839,7 +3839,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>　每轮只取一帧，按目标列表顺序为每张模板查找一个最佳位置。找到符合策略的结果走「执行」，超时走「未达成」。多处查找同一张模板用<a href="#card-FIND_IMAGES">识别所有匹配图片</a>。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE_BATCH.png"><img src="../../cards/FIND_IMAGE_BATCH.png" loading="lazy" alt="批量识别图片卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_IMAGE_BATCH.png"><img src="../../cards/FIND_IMAGE_BATCH.png" loading="lazy" alt="批量识别图片卡片" width="320" /></a>
 </li>
 <li><strong>输入</strong>　将「新建列表」的图片列表接到「目标列表」，相似度默认 80，范围 0–100。可连入来源图片，未连接时从当前任务运行屏幕截图。默认超时 3000 ms，检查间隔 200 ms。完全展开后可设置区域、结果选择及<a href="#card-FIND_IMAGE">七种识别方式</a>。
 </li>
@@ -3860,7 +3860,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断目标图片是否存在。对来源图片（不连线时截屏）做模板匹配，输出布尔结果，同时输出命中区域与匹配相似度（未命中时分别为空区域与 0）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IS_IMAGE_EXIST.png"><img src="../../cards/IS_IMAGE_EXIST.png" loading="lazy" alt="图片是否存在卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IS_IMAGE_EXIST.png"><img src="../../cards/IS_IMAGE_EXIST.png" loading="lazy" alt="图片是否存在卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3884,7 +3884,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：生成二维码。把文本内容编码为指定边长（像素）的二维码图片输出；内容为空时不生成。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CREATE_QRCODE.png"><img src="../../cards/CREATE_QRCODE.png" loading="lazy" alt="生成二维码卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CREATE_QRCODE.png"><img src="../../cards/CREATE_QRCODE.png" loading="lazy" alt="生成二维码卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3904,7 +3904,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：解析二维码。识别图片中的二维码并输出内容文本；图片为空时直接结束，不沿「执行」继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PARSE_QRCODE.png"><img src="../../cards/PARSE_QRCODE.png" loading="lazy" alt="解析二维码卡片" width="264" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PARSE_QRCODE.png"><img src="../../cards/PARSE_QRCODE.png" loading="lazy" alt="解析二维码卡片" width="211" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3923,7 +3923,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：用 YOLO 模型识别图片中的目标。执行时先同步已安装的 YOLO 模型到「模型」针脚，用所选模型对图片（不连线时截屏）做目标检测，输出每个目标的名称、区域与置信度；未安装 YOLO 模型时不输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/YOLO_DETECT.png"><img src="../../cards/YOLO_DETECT.png" loading="lazy" alt="目标识别卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/YOLO_DETECT.png"><img src="../../cards/YOLO_DETECT.png" loading="lazy" alt="目标识别卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3948,7 +3948,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取图片指定位置的颜色。对来源图片（不连线时截屏）取指定坐标像素的颜色输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_COLOR.png"><img src="../../cards/GET_COLOR.png" loading="lazy" alt="获取颜色卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_COLOR.png"><img src="../../cards/GET_COLOR.png" loading="lazy" alt="获取颜色卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3968,7 +3968,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　从颜色针脚进入测试，用当前屏幕和卡片的相似度试找，用红框标出当前色块，蓝框标出其他面积合适的色块。点「下一项」切换试点目标。收起后红框跟随色块，未命中时消失。保存同时写入颜色和相似度。运行时仍按图片针脚的连线取图。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_COLORS.png"><img src="../../cards/FIND_COLORS.png" loading="lazy" alt="识别颜色卡片" width="348" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_COLORS.png"><img src="../../cards/FIND_COLORS.png" loading="lazy" alt="识别颜色卡片" width="278" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -3993,7 +3993,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按点阵在图片里找一组相对位置固定的颜色。首行为基准色，之后每行「横偏移,纵偏移,颜色」描述相对基准色的点；先按基准色筛候选，再逐点核对偏移色（通道差不超过「颜色容差」）。命中后走「执行」，否则走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FIND_MULTI_COLORS.png"><img src="../../cards/FIND_MULTI_COLORS.png" loading="lazy" alt="多点找色卡片" width="410" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FIND_MULTI_COLORS.png"><img src="../../cards/FIND_MULTI_COLORS.png" loading="lazy" alt="多点找色卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4020,7 +4020,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　从颜色针脚测试当前屏幕，任一色块匹配即可，忽略面积限制。红框标出当前色块，蓝框标出其他匹配。点「下一项」切换试点目标。收起后红框跟随色块，未命中时消失。保存同时写入颜色和相似度。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/IS_COLOR_EXIST.png"><img src="../../cards/IS_COLOR_EXIST.png" loading="lazy" alt="颜色是否存在卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/IS_COLOR_EXIST.png"><img src="../../cards/IS_COLOR_EXIST.png" loading="lazy" alt="颜色是否存在卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4041,7 +4041,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　这两个颜色输入用于互相比较，选取时不显示屏幕找色测试。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/COLOR_EQUAL.png"><img src="../../cards/COLOR_EQUAL.png" loading="lazy" alt="颜色比较卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/COLOR_EQUAL.png"><img src="../../cards/COLOR_EQUAL.png" loading="lazy" alt="颜色比较卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4067,7 +4067,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：提取区域的上下左右数值。把输入区域的左、上、右、下边界分别写入四个整数输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/AREA_TO_INT.png"><img src="../../cards/AREA_TO_INT.png" loading="lazy" alt="区域转数值卡片" width="372" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/AREA_TO_INT.png"><img src="../../cards/AREA_TO_INT.png" loading="lazy" alt="区域转数值卡片" width="298" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4087,7 +4087,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将数值转换为区域。把左、上、右、下四个数值组合成区域写入输出针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/AREA_FROM_INT.png"><img src="../../cards/AREA_FROM_INT.png" loading="lazy" alt="数值转区域卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/AREA_FROM_INT.png"><img src="../../cards/AREA_FROM_INT.png" loading="lazy" alt="数值转区域卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4107,7 +4107,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将区域进行偏移。把输入区域整体平移（横向、纵向分别平移偏移坐标的 x、y 像素），结果写入结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/AREA_OFFSET.png"><img src="../../cards/AREA_OFFSET.png" loading="lazy" alt="区域偏移卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/AREA_OFFSET.png"><img src="../../cards/AREA_OFFSET.png" loading="lazy" alt="区域偏移卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4125,7 +4125,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断一个位置是否在指定区域内。把位置坐标与区域做包含判断（含边界），结果写入布尔结果针脚。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_AREA_CONTAIN_POS.png"><img src="../../cards/CHECK_AREA_CONTAIN_POS.png" loading="lazy" alt="位置是否在区域里卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_AREA_CONTAIN_POS.png"><img src="../../cards/CHECK_AREA_CONTAIN_POS.png" loading="lazy" alt="位置是否在区域里卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4143,7 +4143,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断两个区域是否包含、相交、不相交。第一个区域完全包含第二个区域时输出「包含」；否则相交时输出「相交」，其余输出「不相交」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CHECK_AREA_RELATION.png"><img src="../../cards/CHECK_AREA_RELATION.png" loading="lazy" alt="区域关系卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CHECK_AREA_RELATION.png"><img src="../../cards/CHECK_AREA_RELATION.png" loading="lazy" alt="区域关系卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4161,7 +4161,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取两个区域相交的区域。计算两个区域的交集写入输出；两区域不相交时结果不更新（保持默认值，即全屏区域）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_INTERSECTION.png"><img src="../../cards/GET_AREA_INTERSECTION.png" loading="lazy" alt="取区域交集卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_INTERSECTION.png"><img src="../../cards/GET_AREA_INTERSECTION.png" loading="lazy" alt="取区域交集卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4179,7 +4179,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取指定区域的中心位置。按区域左、上边界各加宽高的一半计算中心坐标写入输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_CENTER.png"><img src="../../cards/GET_AREA_CENTER.png" loading="lazy" alt="取区域中心卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_CENTER.png"><img src="../../cards/GET_AREA_CENTER.png" loading="lazy" alt="取区域中心卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4196,7 +4196,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：取指定区域的随机位置。每次计算在区域内随机生成一个坐标写入输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_RANDOM.png"><img src="../../cards/GET_AREA_RANDOM.png" loading="lazy" alt="取区域随机位置卡片" width="384" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_AREA_RANDOM.png"><img src="../../cards/GET_AREA_RANDOM.png" loading="lazy" alt="取区域随机位置卡片" width="307" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4213,7 +4213,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：选择一个区域。执行时暂停任务并弹出区域框选悬浮窗，等待用户手动框选；框选完成后把区域写入输出并走「执行」，未选择区域时走「未达成」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/PICK_AREA.png"><img src="../../cards/PICK_AREA.png" loading="lazy" alt="手动选择区域卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/PICK_AREA.png"><img src="../../cards/PICK_AREA.png" loading="lazy" alt="手动选择区域卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4232,7 +4232,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：手动标记目标区域。执行时在屏幕上以悬浮窗显示输入区域的边框标记，随后继续执行。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MARK_AREA.png"><img src="../../cards/MARK_AREA.png" loading="lazy" alt="标记区域卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MARK_AREA.png"><img src="../../cards/MARK_AREA.png" loading="lazy" alt="标记区域卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4250,7 +4250,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将数值转换为位置。把 X、Y 两个数值组合成位置写入输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/POINT_FROM_INT.png"><img src="../../cards/POINT_FROM_INT.png" loading="lazy" alt="数值转位置卡片" width="228" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/POINT_FROM_INT.png"><img src="../../cards/POINT_FROM_INT.png" loading="lazy" alt="数值转位置卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4268,7 +4268,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：提取位置的横纵坐标。把输入位置的 X、Y 分别写入两个整数输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/POINT_TO_INT.png"><img src="../../cards/POINT_TO_INT.png" loading="lazy" alt="位置转数值卡片" width="324" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/POINT_TO_INT.png"><img src="../../cards/POINT_TO_INT.png" loading="lazy" alt="位置转数值卡片" width="259" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4288,7 +4288,7 @@ return String(n + 1);</code></pre>
 </li>
 <li><strong>选取与测试</strong>　这里的位置用于计算偏移，选择窗不显示试点按钮。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/POINT_OFFSET.png"><img src="../../cards/POINT_OFFSET.png" loading="lazy" alt="位置偏移卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/POINT_OFFSET.png"><img src="../../cards/POINT_OFFSET.png" loading="lazy" alt="位置偏移卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4306,7 +4306,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将位置转换为手势。把全部「位置 + 触摸时间(ms)」对按顺序组合成手势路径（每段在对应位置停留对应时长），结果写入输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/POINT_TO_TOUCH.png"><img src="../../cards/POINT_TO_TOUCH.png" loading="lazy" alt="位置转为手势卡片" width="336" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/POINT_TO_TOUCH.png"><img src="../../cards/POINT_TO_TOUCH.png" loading="lazy" alt="位置转为手势卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4325,7 +4325,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将位置列表转换为手势。把位置列表按顺序连成手势路径：第一个点立即到达，其余每段耗时 = 总时间 ÷（点数 - 1）；列表只有一个点时在该位置停留整个总时间，结果写入输出。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/POINTS_TO_TOUCH.png"><img src="../../cards/POINTS_TO_TOUCH.png" loading="lazy" alt="位置列表转为手势卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/POINTS_TO_TOUCH.png"><img src="../../cards/POINTS_TO_TOUCH.png" loading="lazy" alt="位置列表转为手势卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4349,7 +4349,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：新建一个列表。执行时把「添加针脚」之前的所有「对象」针脚（含默认的一个）按顺序收集起来组成列表，写入输出针脚；列表元素类型与对象针脚联动。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_MAKE.png"><img src="../../cards/LIST_MAKE.png" loading="lazy" alt="新建列表卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_MAKE.png"><img src="../../cards/LIST_MAKE.png" loading="lazy" alt="新建列表卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4369,7 +4369,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：遍历列表中的每个元素。每轮把当前元素写入「对象」、把序号（从 1 开始）写入「索引」，并从「执行」输出跑一轮循环体；全部遍历完走「完成」；循环体内连回「跳出循环」可提前结束，之后仍从「完成」继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_FOREACH.png"><img src="../../cards/LIST_FOREACH.png" loading="lazy" alt="遍历列表卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_FOREACH.png"><img src="../../cards/LIST_FOREACH.png" loading="lazy" alt="遍历列表卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4391,7 +4391,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向列表中添加元素。按「元素位置」把元素插入列表（默认 -1 追加到末尾），插入成功「结果」为真；位置超出范围时不做插入、「结果」为假。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_ADD.png"><img src="../../cards/LIST_ADD.png" loading="lazy" alt="添加元素卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_ADD.png"><img src="../../cards/LIST_ADD.png" loading="lazy" alt="添加元素卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4412,7 +4412,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：从列表中获取元素。按索引把元素写入「对象」；索引从 1 开始，填 0 按 1 处理，负数从末尾倒数（-1 取最后一个），取到元素时「结果」为真，越界时「结果」为假。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_GET.png"><img src="../../cards/LIST_GET.png" loading="lazy" alt="获取元素卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_GET.png"><img src="../../cards/LIST_GET.png" loading="lazy" alt="获取元素卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4431,7 +4431,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：弹出选择窗口供使用者选择列表的一项。弹窗列出列表各项的文本，用户选中后把该项写入「对象」并从「执行」输出继续；超时未选或窗口被关闭则走「默认」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_CHOICE.png"><img src="../../cards/LIST_CHOICE.png" loading="lazy" alt="手动选择元素卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_CHOICE.png"><img src="../../cards/LIST_CHOICE.png" loading="lazy" alt="手动选择元素卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4456,7 +4456,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向列表中设置元素。把指定索引位置的元素替换为「元素」（索引规则同获取元素，默认 -1 替换最后一个），被替换掉的旧值写入「之前的对象」；索引越界时不处理。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_SET.png"><img src="../../cards/LIST_SET.png" loading="lazy" alt="设置元素卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_SET.png"><img src="../../cards/LIST_SET.png" loading="lazy" alt="设置元素卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4477,7 +4477,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取列表长度。计算列表元素个数写入「整数」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_SIZE.png"><img src="../../cards/LIST_SIZE.png" loading="lazy" alt="列表长度卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_SIZE.png"><img src="../../cards/LIST_SIZE.png" loading="lazy" alt="列表长度卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4494,7 +4494,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断列表是否为空。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_IS_EMPTY.png"><img src="../../cards/LIST_IS_EMPTY.png" loading="lazy" alt="列表是否为空卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_IS_EMPTY.png"><img src="../../cards/LIST_IS_EMPTY.png" loading="lazy" alt="列表是否为空卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4511,7 +4511,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断列表是否包含元素。检查列表中是否存在与「元素」相等的项，结果写入「结果」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_CONTAIN.png"><img src="../../cards/LIST_CONTAIN.png" loading="lazy" alt="是否包含元素卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_CONTAIN.png"><img src="../../cards/LIST_CONTAIN.png" loading="lazy" alt="是否包含元素卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4529,7 +4529,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按索引从列表中移除元素。索引规则同获取元素（默认 -1 移除最后一个），被移除的元素写入「对象」，移除成功「结果」为真；索引越界时「结果」为假。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_REMOVE.png"><img src="../../cards/LIST_REMOVE.png" loading="lazy" alt="移除索引元素卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_REMOVE.png"><img src="../../cards/LIST_REMOVE.png" loading="lazy" alt="移除索引元素卡片" width="202" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4550,7 +4550,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按对象从列表中移除元素。移除列表中第一个与「对象」相等的元素，移除成功「结果」为真，不存在则「结果」为假。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_REMOVE_OBJECT.png"><img src="../../cards/LIST_REMOVE_OBJECT.png" loading="lazy" alt="移除元素对象卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_REMOVE_OBJECT.png"><img src="../../cards/LIST_REMOVE_OBJECT.png" loading="lazy" alt="移除元素对象卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4570,7 +4570,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将两个列表拼接。执行时把「添加针脚」之前的所有列表针脚（含默认的两个）按顺序拼进结果列表；没有取到列表值的针脚会被跳过。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_APPEND.png"><img src="../../cards/LIST_APPEND.png" loading="lazy" alt="列表拼接卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_APPEND.png"><img src="../../cards/LIST_APPEND.png" loading="lazy" alt="列表拼接卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4590,7 +4590,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：清空列表。把列表里的所有元素移除。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_CLEAR.png"><img src="../../cards/LIST_CLEAR.png" loading="lazy" alt="清空列表卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_CLEAR.png"><img src="../../cards/LIST_CLEAR.png" loading="lazy" alt="清空列表卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4608,7 +4608,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取元素在列表中的索引。返回第一个相等元素的序号（从 1 开始），不存在时输出 0。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_INDEX_OF.png"><img src="../../cards/LIST_INDEX_OF.png" loading="lazy" alt="元素索引卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_INDEX_OF.png"><img src="../../cards/LIST_INDEX_OF.png" loading="lazy" alt="元素索引卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4626,7 +4626,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取列表中指定范围的子列表。取「起始索引」到「结束索引」（均从 1 开始、包含两端）之间的元素组成新列表；负数从末尾倒数，越界自动收拢到列表范围内，起始大于结束时自动交换。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_SUBLIST.png"><img src="../../cards/LIST_SUBLIST.png" loading="lazy" alt="获取子列表卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_SUBLIST.png"><img src="../../cards/LIST_SUBLIST.png" loading="lazy" alt="获取子列表卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4645,7 +4645,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对列表中的元素进行排序。就地使用比较器排序：每次比较把两个元素分别写入两个「对象」针脚，并从「比较」输出执行一次比较分支，分支计算出的「比较结果」小于 0 表示前一个元素排前面、大于 0 排后面、等于 0 视为相等；排序完成后从「执行」输出继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_SORT.png"><img src="../../cards/LIST_SORT.png" loading="lazy" alt="列表排序卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_SORT.png"><img src="../../cards/LIST_SORT.png" loading="lazy" alt="列表排序卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4667,7 +4667,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：对列表中的元素进行翻转。把列表元素顺序就地倒置。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_REVERSE.png"><img src="../../cards/LIST_REVERSE.png" loading="lazy" alt="列表翻转卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_REVERSE.png"><img src="../../cards/LIST_REVERSE.png" loading="lazy" alt="列表翻转卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4693,7 +4693,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：新建一个字典。执行时把每一对「键」「值」针脚的值写入输出的「字典」针脚，键值针脚的取值类型跟随字典针脚的键/值类型设置。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_MAKE.png"><img src="../../cards/MAP_MAKE.png" loading="lazy" alt="新建字典卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_MAKE.png"><img src="../../cards/MAP_MAKE.png" loading="lazy" alt="新建字典卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4712,7 +4712,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：遍历字典中的每个键值对：每轮把当前「键」「值」写入输出针脚，并从「执行」输出跑一轮循环体；遍历完走「完成」，循环体内连回「跳出循环」可提前结束。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_FOREACH.png"><img src="../../cards/MAP_FOREACH.png" loading="lazy" alt="遍历字典卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_FOREACH.png"><img src="../../cards/MAP_FOREACH.png" loading="lazy" alt="遍历字典卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4734,7 +4734,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：从字典中获取指定键的值，并用「结果」针脚输出该键是否存在。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_GET.png"><img src="../../cards/MAP_GET.png" loading="lazy" alt="获取值卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_GET.png"><img src="../../cards/MAP_GET.png" loading="lazy" alt="获取值卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4753,7 +4753,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取字典长度，即字典中键值对的个数。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_SIZE.png"><img src="../../cards/MAP_SIZE.png" loading="lazy" alt="字典长度卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_SIZE.png"><img src="../../cards/MAP_SIZE.png" loading="lazy" alt="字典长度卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4770,7 +4770,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断字典是否为空。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_IS_EMPTY.png"><img src="../../cards/MAP_IS_EMPTY.png" loading="lazy" alt="字典是否为空卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_IS_EMPTY.png"><img src="../../cards/MAP_IS_EMPTY.png" loading="lazy" alt="字典是否为空卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4787,7 +4787,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断字典是否包含某个键。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_CONTAIN_KEY.png"><img src="../../cards/MAP_CONTAIN_KEY.png" loading="lazy" alt="字典是否包含键卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_CONTAIN_KEY.png"><img src="../../cards/MAP_CONTAIN_KEY.png" loading="lazy" alt="字典是否包含键卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4805,7 +4805,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断字典是否包含某个值。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_CONTAIN_VALUE.png"><img src="../../cards/MAP_CONTAIN_VALUE.png" loading="lazy" alt="字典是否包含值卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_CONTAIN_VALUE.png"><img src="../../cards/MAP_CONTAIN_VALUE.png" loading="lazy" alt="字典是否包含值卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4823,7 +4823,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：向字典中添加或替换值：键已存在则替换并输出旧值，不存在则新增。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_SET.png"><img src="../../cards/MAP_SET.png" loading="lazy" alt="添加或替换值卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_SET.png"><img src="../../cards/MAP_SET.png" loading="lazy" alt="添加或替换值卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4844,7 +4844,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：从字典中移除指定键的键值对，被移除的值写入「之前的值」。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_REMOVE.png"><img src="../../cards/MAP_REMOVE.png" loading="lazy" alt="移除键值对卡片" width="252" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_REMOVE.png"><img src="../../cards/MAP_REMOVE.png" loading="lazy" alt="移除键值对卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4864,7 +4864,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：将两个（或多个）字典拼接成一个新字典，结果写入「结果」针脚；同名的键以后面的字典为准。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_APPEND.png"><img src="../../cards/MAP_APPEND.png" loading="lazy" alt="字典拼接卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_APPEND.png"><img src="../../cards/MAP_APPEND.png" loading="lazy" alt="字典拼接卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4884,7 +4884,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：清空字典中的所有键值对。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_CLEAR.png"><img src="../../cards/MAP_CLEAR.png" loading="lazy" alt="清空字典卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_CLEAR.png"><img src="../../cards/MAP_CLEAR.png" loading="lazy" alt="清空字典卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4902,7 +4902,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取字典中的所有键，输出为列表。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_KEYS.png"><img src="../../cards/MAP_KEYS.png" loading="lazy" alt="获取所有键卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_KEYS.png"><img src="../../cards/MAP_KEYS.png" loading="lazy" alt="获取所有键卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4919,7 +4919,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：获取字典中的所有值，输出为列表。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MAP_VALUES.png"><img src="../../cards/MAP_VALUES.png" loading="lazy" alt="获取所有值卡片" width="204" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MAP_VALUES.png"><img src="../../cards/MAP_VALUES.png" loading="lazy" alt="获取所有值卡片" width="163" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4936,7 +4936,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按名字互斥，防止多个并行分支同时执行同一段：同名锁已被占用时等待，超时仍未拿到锁走「失败」出口。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MUTEX_LOCK.png"><img src="../../cards/MUTEX_LOCK.png" loading="lazy" alt="加锁卡片" width="312" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MUTEX_LOCK.png"><img src="../../cards/MUTEX_LOCK.png" loading="lazy" alt="加锁卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4957,7 +4957,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：释放同名的锁，与「加锁」配对使用；只有持锁的分支（线程）才能释放。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/MUTEX_UNLOCK.png"><img src="../../cards/MUTEX_UNLOCK.png" loading="lazy" alt="解锁卡片" width="192" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/MUTEX_UNLOCK.png"><img src="../../cards/MUTEX_UNLOCK.png" loading="lazy" alt="解锁卡片" width="154" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4975,7 +4975,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：跨分支安全地累加计数，输出累加后的值；同名计数器在各并行分支间共享。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/ATOMIC_ADD.png"><img src="../../cards/ATOMIC_ADD.png" loading="lazy" alt="原子累加卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/ATOMIC_ADD.png"><img src="../../cards/ATOMIC_ADD.png" loading="lazy" alt="原子累加卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -4995,7 +4995,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把「异步」针脚后面的动作放到另一条线程执行，主流程立刻从「执行」输出继续。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/ASYNC.png"><img src="../../cards/ASYNC.png" loading="lazy" alt="异步执行卡片" width="168" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/ASYNC.png"><img src="../../cards/ASYNC.png" loading="lazy" alt="异步执行卡片" width="134" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5016,7 +5016,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：等待异步分支结束，句柄留空则等待本次运行的全部异步分支；可设置超时。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/AWAIT_ASYNC.png"><img src="../../cards/AWAIT_ASYNC.png" loading="lazy" alt="等待完成卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/AWAIT_ASYNC.png"><img src="../../cards/AWAIT_ASYNC.png" loading="lazy" alt="等待完成卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5036,7 +5036,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：结束异步分支，句柄留空则结束本次运行的全部异步分支。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CANCEL_ASYNC.png"><img src="../../cards/CANCEL_ASYNC.png" loading="lazy" alt="取消子任务卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CANCEL_ASYNC.png"><img src="../../cards/CANCEL_ASYNC.png" loading="lazy" alt="取消子任务卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5055,7 +5055,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把文件内容读取为文本（UTF-8）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/READ_FILE.png"><img src="../../cards/READ_FILE.png" loading="lazy" alt="读取文件卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/READ_FILE.png"><img src="../../cards/READ_FILE.png" loading="lazy" alt="读取文件卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5072,7 +5072,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：写入文本到文件，可选覆盖整个文件或追加一行；父目录不存在会自动创建。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WRITE_FILE.png"><img src="../../cards/WRITE_FILE.png" loading="lazy" alt="写入文件卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WRITE_FILE.png"><img src="../../cards/WRITE_FILE.png" loading="lazy" alt="写入文件卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5092,7 +5092,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：判断文件或文件夹是否存在。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/FILE_EXISTS.png"><img src="../../cards/FILE_EXISTS.png" loading="lazy" alt="文件是否存在卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/FILE_EXISTS.png"><img src="../../cards/FILE_EXISTS.png" loading="lazy" alt="文件是否存在卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5109,7 +5109,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：删除文件或文件夹（文件夹会递归删除）；路径不存在时无操作。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/DELETE_FILE.png"><img src="../../cards/DELETE_FILE.png" loading="lazy" alt="删除文件卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/DELETE_FILE.png"><img src="../../cards/DELETE_FILE.png" loading="lazy" alt="删除文件卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5127,7 +5127,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：列出目录下的文件名（仅直接子项，不含子目录内容）。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/LIST_DIR.png"><img src="../../cards/LIST_DIR.png" loading="lazy" alt="列出目录卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/LIST_DIR.png"><img src="../../cards/LIST_DIR.png" loading="lazy" alt="列出目录卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5144,7 +5144,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把文件复制到目标路径，已存在则覆盖；目标父目录不存在会自动创建。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/COPY_FILE.png"><img src="../../cards/COPY_FILE.png" loading="lazy" alt="复制文件卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/COPY_FILE.png"><img src="../../cards/COPY_FILE.png" loading="lazy" alt="复制文件卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5163,7 +5163,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：读取文件指定行号的文本，行号从 1 开始。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/READ_FILE_LINE.png"><img src="../../cards/READ_FILE_LINE.png" loading="lazy" alt="读取一行卡片" width="276" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/READ_FILE_LINE.png"><img src="../../cards/READ_FILE_LINE.png" loading="lazy" alt="读取一行卡片" width="221" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5181,7 +5181,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：把文件所有行读取为文本列表。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/READ_ALL_FILE_LINES.png"><img src="../../cards/READ_ALL_FILE_LINES.png" loading="lazy" alt="读取所有行卡片" width="300" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/READ_ALL_FILE_LINES.png"><img src="../../cards/READ_ALL_FILE_LINES.png" loading="lazy" alt="读取所有行卡片" width="240" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5198,7 +5198,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按行号写入、替换或删除行；父目录不存在会自动创建。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/WRITE_FILE_LINE.png"><img src="../../cards/WRITE_FILE_LINE.png" loading="lazy" alt="编辑行卡片" width="240" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/WRITE_FILE_LINE.png"><img src="../../cards/WRITE_FILE_LINE.png" loading="lazy" alt="编辑行卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5219,7 +5219,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：创建文件或文件夹，已存在则不处理；创建文件时父目录会自动创建。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/CREATE_FILE.png"><img src="../../cards/CREATE_FILE.png" loading="lazy" alt="创建卡片" width="216" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/CREATE_FILE.png"><img src="../../cards/CREATE_FILE.png" loading="lazy" alt="创建卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5238,7 +5238,7 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：用 zip4j 压缩或解压文件/目录，支持密码与压缩级别。压缩时「源路径」可以是文件或目录（目录递归打包）；解压时「目标路径」为输出目录。
 </li>
-<li><strong>渲染图</strong>　<a href="../../cards/ZIP_ARCHIVE.png"><img src="../../cards/ZIP_ARCHIVE.png" loading="lazy" alt="压缩包卡片" width="288" /></a>
+<li><strong>渲染图</strong>　<a href="../../cards/ZIP_ARCHIVE.png"><img src="../../cards/ZIP_ARCHIVE.png" loading="lazy" alt="压缩包卡片" width="230" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5259,12 +5259,14 @@ return String(n + 1);</code></pre>
 </ul>
 <h2 id="group-14" style="margin-top:2.5rem;">特殊动作</h2>
 <blockquote style="border-left:4px solid #6366f1;margin:1rem 0;padding:.25rem 1rem;opacity:.9;">
-<p>这几张卡不在加卡分组里，分别从「任务选择」（执行任务）与「变量选择」入口生成，因此没有离屏渲染图；卡片标题带「全局」前缀表示目标任务/变量属于全局。</p>
+<p>这几张卡不在加卡分组里，分别从「任务选择」（执行任务）与「变量选择」入口生成，三张变量卡以局部文本变量「示例文本」为例。卡片标题带「全局」前缀表示目标任务/变量属于全局。</p>
 <p><strong>本章速查</strong>　<a href="#card-EXECUTE_TASK">执行任务</a> · <a href="#card-GET_VARIABLE">获取变量</a> · <a href="#card-SET_VARIABLE">设置变量</a> · <a href="#card-GET_OR_SET_VARIABLE">获取或设置变量</a> · <a href="#index">返回目录</a></p>
 </blockquote>
 <h3 id="card-EXECUTE_TASK" style="margin-top:2rem;">执行任务（<code>ActionType.EXECUTE_TASK</code>）</h3>
 <ul>
 <li><strong>用途</strong>：执行另一个任务。卡片按目标任务的「自定义开始 / 自定义结束」自动生成参数针脚与返回值针脚（参数在输入侧、返回值在输出侧），目标任务改动后重新打开卡片会自动同步；目标任务的检查结果会合并到本卡。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/EXECUTE_TASK.png"><img src="../../cards/EXECUTE_TASK.png" loading="lazy" alt="执行任务卡片" width="192" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5283,6 +5285,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：读取一个变量并输出。变量针脚不可连线，从变量选择入口生成；卡片标题显示变量名与类型。
 </li>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_VARIABLE.png"><img src="../../cards/GET_VARIABLE.png" loading="lazy" alt="获取变量卡片" width="173" /></a>
+</li>
 <li><strong>针脚</strong>：
 <ul>
 <li>值（变量类型，不可连线）：变量当前值，作为输出使用。</li>
@@ -5296,6 +5300,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-SET_VARIABLE" style="margin-top:2rem;">设置变量（<code>ActionType.SET_VARIABLE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：给变量赋值。赋值同时通知「变量变化时执行」触发器；勾选「保存值」会把新值写入存档变量（跨运行保留），否则只改本次运行的副本。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/SET_VARIABLE.png"><img src="../../cards/SET_VARIABLE.png" loading="lazy" alt="设置变量卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
@@ -5312,6 +5318,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-GET_OR_SET_VARIABLE" style="margin-top:2rem;">获取或设置变量（<code>ActionType.GET_OR_SET_VARIABLE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：一张卡同时读写同一变量：输入针脚的值写回变量，输出针脚给出写入后的值；既可当读数卡也可当赋值卡，勾选「保存值」时持久化。
+</li>
+<li><strong>渲染图</strong>　<a href="../../cards/GET_OR_SET_VARIABLE.png"><img src="../../cards/GET_OR_SET_VARIABLE.png" loading="lazy" alt="获取或设置变量卡片" width="173" /></a>
 </li>
 <li><strong>针脚</strong>：
 <ul>
