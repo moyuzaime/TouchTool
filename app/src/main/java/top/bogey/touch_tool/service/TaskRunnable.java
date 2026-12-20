@@ -46,6 +46,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinTouchPath;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.save.log.LogSaver;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.AdapterRequest;
 import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplayCapability;
@@ -90,6 +91,11 @@ public class TaskRunnable implements Runnable {
     // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
     private static final AtomicLong RUN_SEQ = new AtomicLong(0);
     private final String runId;
+    private final long generation;
+    private long requestSequence;
+    private AdapterRequest<Pin> activeRequest;
+    private long businessNanos;
+    private long unknownResults;
     private volatile EngineDiagnostics.Path executionPath = EngineDiagnostics.Path.JAVA;
     private volatile String executionFallback = "";
     // 单次运行的步数上限：即使执行链成环，也不会把任务线程一直占着
@@ -184,7 +190,8 @@ public class TaskRunnable implements Runnable {
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
         String title = task.getTitle();
         if (title == null || title.isEmpty()) title = task.getId();
-        this.runId = title + "#" + RUN_SEQ.incrementAndGet();
+        this.generation = RUN_SEQ.incrementAndGet();
+        this.runId = title + "#" + generation;
     }
 
     // 触发时的传感器事件快照；非传感器触发器为 null
@@ -1558,11 +1565,45 @@ public class TaskRunnable implements Runnable {
         return stopSignal.isDone();
     }
 
+    // 登记即提交。和 stop 共用实例锁，锁内不运行任何业务、JNI 或资源回收。
+    public synchronized AdapterRequest<Pin> beginBusiness(Action action, long frame, long step) {
+        checkStatus();
+        if (isCurrentInterrupt() || finished.get() || getRoot().isStopped()) return null;
+        if (activeRequest != null) throw new IllegalStateException("当前分支已有未完成的业务请求");
+        TaskRunnable owner = getRoot();
+        var key = new AdapterRequest.Key(owner.runId, owner.generation, generation, frame, step,
+                Math.incrementExact(requestSequence), action.getId());
+        requestSequence = key.sequence();
+        // 出口针脚由任务副本持有，拒绝回执时不释放卡片。
+        activeRequest = new AdapterRequest<>(key, ignored -> { }, 0L, System::nanoTime);
+        return activeRequest;
+    }
+
+    // 暂停期间保留已经送达的结果。停止先于消费时禁止恢复控制流。
+    public synchronized Pin consumeBusiness(AdapterRequest<Pin> request) {
+        if (request != activeRequest) throw new IllegalStateException("业务请求不属于当前分支");
+        checkStatus();
+        return isCurrentInterrupt() || getRoot().isStopped() ? null : request.take();
+    }
+
+    // 调度线程收尾，失败只记录计数，不保存业务正文或异常中的用户参数。
+    public synchronized void finishBusiness(AdapterRequest<Pin> request, boolean unknown) {
+        if (request != activeRequest) throw new IllegalStateException("重复结束业务请求");
+        activeRequest = null;
+        businessNanos += request.elapsedNanos();
+        if (unknown) unknownResults++;
+    }
+
+    public synchronized long getBusinessCalls() { return requestSequence; }
+    public synchronized long getBusinessNanos() { return businessNanos; }
+    public synchronized long getUnknownResults() { return unknownResults; }
+
     public void stop() {
         boolean needFinish;
         boolean wasPaused;
         synchronized (this) {
             interrupt = true;
+            if (activeRequest != null) activeRequest.cancel();
             wasPaused = forcePaused || mainTakeoverPaused || pauseTime >= 0;
             mainTakeoverPaused = false;
             forcePaused = false;
@@ -1602,7 +1643,7 @@ public class TaskRunnable implements Runnable {
         });
     }
 
-    public void stopCurrent() {
+    public synchronized void stopCurrent() {
         taskContextStack.peek().setInterrupt(true);
     }
 

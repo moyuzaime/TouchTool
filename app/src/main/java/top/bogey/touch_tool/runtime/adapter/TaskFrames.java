@@ -227,7 +227,12 @@ public final class TaskFrames implements AutoCloseable {
             set.assign(run);
             output = set.getOutPin();
         } else {
-            output = ((BusinessAction) action).perform(run);
+            output = ((BusinessAction) action).dispatch(run, event.ticket(), event.steps());
+            if (output == null) {
+                action.beforeExecuteNext(run, null);
+                if (!run.isCurrentInterrupt()) run.stop();
+                return 0;
+            }
         }
         action.beforeExecuteNext(run, output);
         return node.edge(output);

@@ -30,7 +30,7 @@ public class WebSocketCloseAction extends ExecuteAction implements BusinessActio
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
-        executeNext(runnable, perform(runnable));
+        executeNext(runnable, dispatch(runnable));
     }
 
     // 业务只返回出口，避免原生调度时再次递归执行后继卡片。
