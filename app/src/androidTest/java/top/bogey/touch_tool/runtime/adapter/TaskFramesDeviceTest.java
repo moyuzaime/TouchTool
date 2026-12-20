@@ -2,11 +2,14 @@ package top.bogey.touch_tool.runtime.adapter;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,6 +43,7 @@ import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.runtime.engine.EngineOptions;
+import top.bogey.touch_tool.runtime.engine.EngineSession;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
@@ -70,6 +74,7 @@ public class TaskFramesDeviceTest {
         EngineOptions.configure(false);
         assertEquals(0, EngineDiagnostics.snapshot().activeRuns());
         assertEquals(handles, RustCore.activeHandles());
+        assertEquals(0, EngineOptions.leasedBytes());
     }
 
     private static DelayAction delay(int milliseconds) {
@@ -243,6 +248,148 @@ public class TaskFramesDeviceTest {
         }
     }
 
+    // 本包无外部操作。对照一次性建帧与缓存，记录冷编译和连续一百次启动，位置与备注不参与执行版本。
+    @Test public void framePlanReuse() throws Exception {
+        assertTrue(RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN));
+        Task root = new Task();
+        ManualStartAction start = new ManualStartAction();
+        IfConditionAction condition = new IfConditionAction();
+        DelayAction tail = delay(0);
+        root.addAction(start);
+        root.addAction(condition);
+        root.addAction(tail);
+        start.getExecutePin().mutualAddLink(root, condition.getInPin());
+        condition.getPins().get(2).setValue(new PinBoolean(true));
+        condition.getOutPin().mutualAddLink(root, tail.getInPin());
+        boolean old = RustCore.DIAGNOSTICS;
+        try {
+            RustCore.DIAGNOSTICS = true;
+            for (boolean cache : new boolean[]{false, true}) {
+                EngineOptions.configure(true, cache, true);
+                var before = EngineDiagnostics.snapshot();
+                TaskRunnable first = execute(root, start);
+                assertEquals(first.getExecutionFallback(), "RUST_FRAMES", first.getExecutionPath());
+                assertEquals(2, first.getProgress());
+                var cold = EngineDiagnostics.snapshot();
+                assertEquals(1, cold.compiles() - before.compiles());
+                condition.setPos(7, 12);
+                condition.setDescription(cache ? "缓存" : "一次性");
+                JSONObject baseline = Bench.resources();
+                long transferred = RustCore.transferBytes();
+                long allocation = Bench.art("bytes-allocated");
+                JSONArray times = new JSONArray();
+                for (int i = 0; i < 100; i++) {
+                    long begin = System.nanoTime();
+                    TaskRunnable run = execute(root, start);
+                    times.put(System.nanoTime() - begin);
+                    assertEquals(run.getExecutionFallback(), "RUST_FRAMES", run.getExecutionPath());
+                    assertEquals(2, run.getProgress());
+                }
+                long afterAllocation = Bench.art("bytes-allocated");
+                var hot = EngineDiagnostics.snapshot();
+                assertEquals(cache ? 100 : 0, hot.planHits() - cold.planHits());
+                assertEquals(cache ? 0 : 100, hot.compiles() - cold.compiles());
+                assertEquals(cache, hot.cachedBytes() > 0);
+                assertTrue(hot.cachedBytes() <= 16L * 1024 * 1024);
+                assertEquals(handles + (cache ? 1 : 0), RustCore.activeHandles());
+                Bench.emit(new JSONObject().put("kind", "framePlan").put("cache", cache)
+                        .put("coldCompileNs", cold.compileNanos() - before.compileNanos())
+                        .put("coldPrepareNs", cold.prepareNanos() - before.prepareNanos())
+                        .put("hits", hot.planHits() - cold.planHits()).put("runNs", times)
+                        .put("prepareNs", hot.prepareNanos() - cold.prepareNanos())
+                        .put("alloc", allocation < 0 || afterAllocation < 0 ? -1 : afterAllocation - allocation)
+                        .put("bytes", RustCore.transferBytes() - transferred).put("cachedBytes", hot.cachedBytes())
+                        .put("before", baseline).put("after", Bench.resources()));
+            }
+        } finally {
+            RustCore.DIAGNOSTICS = old;
+        }
+    }
+
+    // 真实子任务和动态出口。只替换等待时钟，按实际执行顺序比较工作副本。
+    private static final class Observed extends TaskRunnable {
+        final List<Long> waits = new ArrayList<>();
+        Observed(Task task, ManualStartAction entry) {
+            super(task, entry);
+            setDebug(false);
+        }
+        @Override public void sleep(long millis) { waits.add(millis); }
+    }
+
+    private static void checkWaits(Task root, ManualStartAction start, long... expected) {
+        Observed run = new Observed(root, start);
+        root.execute(run, start, ok -> assertTrue(ok));
+        assertEquals(run.getExecutionFallback(), "RUST_FRAMES", run.getExecutionPath());
+        assertEquals(expected.length, run.waits.size());
+        for (int i = 0; i < expected.length; i++) assertEquals(expected[i], run.waits.get(i).longValue());
+    }
+
+    // 子任务常量变化、动态重排和连线变化都须重编。已打开的实例在清缓存和禁用后仍执行旧版本。
+    @Test public void frameEditsAndActiveLease() {
+        Task root = new Task(), child = new Task();
+        root.addTask(child);
+        ManualStartAction start = new ManualStartAction();
+        root.addAction(start);
+        CustomStartAction begin = new CustomStartAction();
+        CustomEndAction end = new CustomEndAction();
+        SequenceExecuteAction sequence = new SequenceExecuteAction();
+        sequence.addPin(2, new Pin(new PinExecute(), 0, true, true));
+        DelayAction a = delay(1), b = delay(2);
+        for (Action action : new Action[]{begin, end, sequence, a, b}) child.addAction(action);
+        begin.getOutPin().mutualAddLink(child, sequence.getPins().get(0));
+        sequence.getDynamicPins().get(0).mutualAddLink(child, a.getInPin());
+        sequence.getDynamicPins().get(1).mutualAddLink(child, b.getInPin());
+        sequence.getPins().get(4).mutualAddLink(child, end.getInPin());
+        ExecuteTaskAction call = call(root, child);
+        start.getExecutePin().mutualAddLink(root, call.getPinByUid(begin.getOutPin().getUid()));
+        Observed old = new Observed(root, start);
+        var before = EngineDiagnostics.snapshot();
+        try (EngineSession session = EngineSession.open(root, old, start)) {
+            assertEquals(old.getExecutionFallback(), "RUST_FRAMES", old.getExecutionPath());
+            long weight = EngineDiagnostics.snapshot().cachedBytes();
+            assertTrue(weight > 0);
+            checkWaits(root, start, 1, 2);
+            assertEquals(1, EngineDiagnostics.snapshot().planHits() - before.planHits());
+            a.getDelay().setValue(new PinValueArea(3, 3));
+            checkWaits(root, start, 3, 2);
+            assertEquals(weight, EngineOptions.leasedBytes());
+            Collections.swap(sequence.getPins(), 1, 2);
+            checkWaits(root, start, 2, 3);
+            b.getInPin().clearLinks(child);
+            checkWaits(root, start, 3);
+            assertEquals(4, EngineDiagnostics.snapshot().compiles() - before.compiles());
+            EngineOptions.trim();
+            EngineOptions.configure(false);
+            assertEquals(0, EngineDiagnostics.snapshot().cachedBytes());
+            assertEquals(weight, EngineOptions.leasedBytes());
+            assertTrue(session.execute(ok -> assertTrue(ok)));
+            assertEquals(java.util.Arrays.asList(1L, 2L), old.waits);
+        }
+        assertEquals(0, EngineOptions.leasedBytes());
+        assertEquals(handles, RustCore.activeHandles());
+    }
+
+    // 计划与运行的句柄类型不可混用。清理计划不影响已启动的两个独立实例。
+    @Test public void frameHandleBoundaries() {
+        long[] table = {0, RustFrames.ACTION, 1, -1};
+        assertEquals(RustError.INVALID, assertThrows(RustError.class, () -> RustFrames.compile(table, 1)).code());
+        assertEquals(handles, RustCore.activeHandles());
+        RustHandle second;
+        try (RustHandle plan = RustFrames.compile(table, 0);
+             RustHandle first = RustFrames.start(plan)) {
+            assertTrue(RustFrames.retainedBytes(plan) > 0);
+            assertEquals(RustError.TYPE, assertThrows(RustError.class, () -> RustFrames.start(first)).code());
+            assertEquals(RustError.TYPE, assertThrows(RustError.class, () -> RustFrames.cancel(plan)).code());
+            RustFrames.cancel(first);
+            stale(() -> RustFrames.dispatch(first, 0, 0));
+            second = RustFrames.start(plan);
+        }
+        try (second) {
+            assertEquals(RustFrames.ACTION, RustFrames.dispatch(second, 0, 0).kind());
+            assertEquals(RustFrames.DONE, RustFrames.dispatch(second, 1, 0).kind());
+        }
+    }
+
     @Test public void rejectRecursionBeforeStart() {
         Task root = new Task();
         ManualStartAction start = new ManualStartAction();
@@ -352,6 +499,8 @@ public class TaskFramesDeviceTest {
                     assertEquals(before.javaRuns(), after.javaRuns());
                     assertEquals(0, BranchMonitor.getRunning(parallel.getId()));
                     assertEquals(0, after.activeRuns());
+                    assertEquals(handles + 1, RustCore.activeHandles());
+                    EngineOptions.invalidate(root.getId());
                     assertEquals(handles, RustCore.activeHandles());
                     List<Pin> pins = run.getTask().getAction(parallel.getId()).getPins();
                     boolean result = pins.get(pins.size() - 2).getValue(PinBoolean.class).getValue();

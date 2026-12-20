@@ -6,12 +6,12 @@ use std::sync::{Arc, LazyLock};
 use touch_bridge::{payload, Error, Registry, Result, LIMIT, VERSION};
 
 use touch_compiler::{Reason, TaskPlan};
-use touch_runtime::frames::Frames;
+use touch_runtime::frames::{Frames, Program as FrameProgram};
 use touch_runtime::{ExecutionContext, Signal};
 #[cfg(feature = "bench")]
 mod allocations;
 static HANDLES: LazyLock<Registry> = LazyLock::new(Registry::new);
-const FEATURES: i64 = 0b111111111 | 1024 | if cfg!(feature = "bench") { 512 } else { 0 };
+const FEATURES: i64 = 0b111111111 | 1024 | 2048 | if cfg!(feature = "bench") { 512 } else { 0 };
 struct Session(i64);
 
 // 所有 JNI 入口共用负值错误约定，绝不允许 panic 越过 FFI 边界。
@@ -225,6 +225,18 @@ export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_trace, env, key
 export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_frames, env, data:jlongArray, entry:jint => {
     let table=Call{env}.longs(data)?;
     HANDLES.insert(Frames::open(&table,entry).map_err(frame_error)?)
+});
+// 帧计划与运行句柄分开登记。编译时先校验入口，启动只克隆已验证计划的 Arc。
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_compileFrames, env, data:jlongArray, entry:jint => {
+    let table=Call{env}.longs(data)?;
+    HANDLES.insert(FrameProgram::compile(&table,entry).map_err(frame_error)?)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_frameBytes, _env, key:jlong => {
+    let plan:Arc<FrameProgram>=HANDLES.acquire(key)?;
+    Ok(plan.retained_bytes() as i64)
+});
+export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_startFrames, _env, key:jlong => {
+    HANDLES.insert(Frames::start(HANDLES.acquire(key)?))
 });
 export!(Java_top_bogey_touch_1tool_runtime_nativecore_RustBridge_fork, _env, key:jlong, ticket:jlong, branch:jint => {
     let frames:Arc<Frames>=HANDLES.acquire(key)?;

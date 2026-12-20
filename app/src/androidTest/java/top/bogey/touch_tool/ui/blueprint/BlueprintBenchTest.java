@@ -46,6 +46,7 @@ public class BlueprintBenchTest {
     private final String coverage = Bench.args.getString("panCoverage", "");
     private Activity activity;
     private Probe layout;
+    private BlueprintPhases diagnostics;
 
     // 断言失败交给测试线程，避免在应用主线程直接抛出。
     private <T> T ui(Callable<T> job) throws Exception {
@@ -55,6 +56,10 @@ public class BlueprintBenchTest {
     }
 
     @Test public void blueprint() throws Exception {
+        if ("blueprintPhases".equals(Bench.args.getString("suite"))) {
+            phases();
+            return;
+        }
         Bench.require("blueprint");
         activity = Bench.foreground(false);
         Bench.environment();
@@ -68,6 +73,55 @@ public class BlueprintBenchTest {
         if (only.isEmpty() || only.equals("T10"))
             for (int n : new int[]{1000, 5000, 10000}) series("T10", n, rounds);
         if (only.isEmpty() || only.equals("T14")) series("T14", 100, Math.max(rounds, 100));
+    }
+
+    // 独立诊断，不进入正式矩阵。复用相同模板、窗口挂载、点击、拖卡、搜索及十三次手势回调。
+    private void phases() throws Exception {
+        Bench.require("blueprintPhases");
+        String group = Bench.args.getString("group", "");
+        boolean dense = only.equals("T10");
+        assertTrue(dense || only.equals("T09"));
+        assertTrue(group.equals("C") || group.equals("E"));
+        assertTrue(coverage.isEmpty() || dense && (coverage.equals("R7i") || coverage.equals("R7j")));
+        int size = Integer.parseInt(Bench.args.getString("phaseSize", "1000"));
+        assertTrue(size == 1000 || dense && (size == 5000 || size == 10000)
+                || !dense && (size == 100 || size == 3000 || size == 10000));
+        assertTrue(rounds >= 1 && rounds <= 10);
+        activity = Bench.foreground(false);
+        Bench.environment();
+        assertTrue(BlueprintRenderer.enabled());
+        if (dense) assertTrue(BlueprintRenderer.CLIP_OVERLAP);
+        File file = fixture(size, dense);
+        try {
+            for (int i = -1; i < rounds; i++) {
+                JSONObject row = new JSONObject().put("kind", "blueprintPhases").put("case", only)
+                        .put("n", size).put("round", i).put("rounds", rounds).put("expected", dense ? 64 : 4);
+                diagnostics = new BlueprintPhases(row, dense);
+                try {
+                    row.put("before", Bench.resources());
+                    diagnostics.memory("before");
+                    mount();
+                    diagnostics.memory("window");
+                    if (dense) row.put("coverage", layout.reusePanCoverage ? "R7j" : "R7i");
+                    sample(row, file, dense, false);
+                    diagnostics.memory("interactive");
+                    row.put("resources", Bench.resources());
+                } catch (Exception | AssertionError failure) {
+                    row.put("error", failure.getClass().getSimpleName());
+                    throw failure;
+                } finally {
+                    detach();
+                    diagnostics.memory("detach");
+                    SystemClock.sleep(300);
+                    diagnostics.memory("idle");
+                    row.put("exit", Bench.resources());
+                    Bench.emit(row);
+                    diagnostics = null;
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file.toPath());
+        }
     }
 
     // 单独保留首屏岛，远端链不穿过视口。密集图首屏闭合成环，仅显示，绝不执行。
@@ -104,7 +158,8 @@ public class BlueprintBenchTest {
         inst.waitForIdleSync();
     }
 
-    private void unmount() throws Exception {
+    // 诊断只观察自然回收，原矩阵的退出流程保持原样。
+    private void detach() throws Exception {
         if (layout == null) return;
         ui(() -> {
             layout.releaseAllCards();
@@ -113,6 +168,11 @@ public class BlueprintBenchTest {
         });
         layout = null;
         inst.waitForIdleSync();
+    }
+
+    private void unmount() throws Exception {
+        if (layout == null) return;
+        detach();
         Runtime.getRuntime().gc();
         SystemClock.sleep(150);
     }
@@ -155,13 +215,20 @@ public class BlueprintBenchTest {
         long start = System.nanoTime();
         String json = new String(Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         long read = System.nanoTime();
+        long parseStart = read;
+        if (diagnostics != null) {
+            diagnostics.memory("read");
+            parseStart = System.nanoTime();
+        }
         Task task = GsonUtil.gson.fromJson(json, Task.class);
         long parsed = System.nanoTime();
+        if (diagnostics != null) diagnostics.memory("parse");
         task.setId(UUID.randomUUID().toString());
         row.put("cards", task.getActions().size()).put("bytes", file.length())
-                .put("readNs", read - start).put("parseNs", parsed - read);
+                .put("readNs", read - start).put("parseNs", parsed - parseStart);
         ui(() -> {
             layout.load(task, k, dense, start);
+            if (diagnostics != null) diagnostics.memory("scene");
             return null;
         });
         long deadline = SystemClock.uptimeMillis() + 12000;
@@ -172,6 +239,7 @@ public class BlueprintBenchTest {
                 .put("actual", layout.seen).put("lines", layout.lines);
         if (layout.failure != null) throw new AssertionError(layout.failure);
         assertTrue("视口超时 " + layout.missing, layout.fill > 0 && layout.first > 0 && layout.ready > 0);
+        if (diagnostics != null) diagnostics.memory("fill");
         row.put("mounted", ui(() -> layout.getChildCount())).put("views", ui(() -> views(layout)));
         Action target = task.getActions().get(1);
         if (!swap) {
@@ -199,7 +267,12 @@ public class BlueprintBenchTest {
         SystemClock.sleep(450);
         assertTrue("重定位", ui(() -> layout.visible(layout.getActionCard(search))));
         if (!swap) {
-            frames("pan", target, row);
+            if (diagnostics != null && dense) {
+                try (var trace = diagnostics.observe(activity.getWindow())) {
+                    frames("pan", target, row);
+                    trace.awaitLastFrame();
+                }
+            } else frames("pan", target, row);
             frames("zoom", target, row);
         }
     }
@@ -216,7 +289,7 @@ public class BlueprintBenchTest {
         var done = new java.util.concurrent.CompletableFuture<JSONArray>();
         ui(() -> {
             // 在采样窗口外读取显示刷新率，避免把降频轮次混入高刷统计。
-            if (!coverage.isEmpty()) row.put(mode + "StartHz", layout.getDisplay().getRefreshRate());
+            if (!coverage.isEmpty() || diagnostics != null) row.put(mode + "StartHz", layout.getDisplay().getRefreshRate());
             Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
                 final JSONArray samples = new JSONArray();
                 long previous;
@@ -233,6 +306,7 @@ public class BlueprintBenchTest {
                         if (now < previous) throw new AssertionError("帧时间戳倒退");
                         if (previous > 0) samples.put(now - previous);
                         previous = now;
+                        if (diagnostics != null && mode.equals("pan")) diagnostics.vsync(step, now);
                         switch (mode) {
                             case "drag" -> layout.drag(action, step);
                             case "zoom" -> layout.setScaleValue(0.75f + Math.min(step, 12 - step) * 0.015f);
@@ -249,7 +323,7 @@ public class BlueprintBenchTest {
         });
         try {
             row.put(mode + "FramesNs", done.get(8, TimeUnit.SECONDS));
-            if (!coverage.isEmpty()) row.put(mode + "EndHz", ui(() -> layout.getDisplay().getRefreshRate()));
+            if (!coverage.isEmpty() || diagnostics != null) row.put(mode + "EndHz", ui(() -> layout.getDisplay().getRefreshRate()));
         } finally {
             done.cancel(false);
         }

@@ -8,6 +8,7 @@ import top.bogey.touch_tool.runtime.adapter.TaskFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
+import top.bogey.touch_tool.runtime.nativecore.RustFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 import top.bogey.touch_tool.runtime.nativecore.RustVm;
 import top.bogey.touch_tool.service.TaskRunnable;
@@ -15,7 +16,7 @@ import top.bogey.touch_tool.utils.callback.BooleanResultCallback;
 
 /** 每次任务启动在业务之前确定唯一执行路径。已选定的路径即使抛错也不重新启动。 */
 public final class EngineSession implements AutoCloseable {
-    private PlanCache<TaskSnapshot.Program, EngineOptions.Plan>.Lease lease;
+    private PlanCache<EngineOptions.Version, EngineOptions.Plan>.Lease lease;
     private RustHandle run;
     private TaskFrames frames;
     private DelayDispatch dispatch;
@@ -36,7 +37,10 @@ public final class EngineSession implements AutoCloseable {
         if (mode != null || branch) {
             long begin = System.nanoTime();
             try {
-                if (branch || mode.complex()) session.frames = TaskFrames.prepare(task, runnable, entry);
+                if (branch || mode.complex()) {
+                    session.frames = TaskFrames.prepare(task, runnable, entry,
+                            (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first));
+                }
                 if (session.frames == null) {
                     if (branch) throw new IllegalStateException("分支请求已失效");
                     session.prepare(task, runnable, entry, mode);
@@ -71,6 +75,25 @@ public final class EngineSession implements AutoCloseable {
         public Rejected(String message) { super(message); }
     }
 
+    // 先按本次工作副本完成全部预检及参数同步，再借用只读控制计划。分支由父帧 fork，不另借计划。
+    private RustHandle startFrames(EngineOptions.Mode mode, Task copy, String entry, long[] table, int first) {
+        if (!mode.cache() || !RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN)) {
+            long begin = System.nanoTime();
+            EngineDiagnostics.COMPILES.incrementAndGet();
+            try {
+                return RustFrames.open(table, first);
+            } finally {
+                EngineDiagnostics.COMPILE_NS.addAndGet(System.nanoTime() - begin);
+            }
+        }
+        TaskSnapshot snapshot = TaskSnapshot.capture(copy);
+        if (snapshot.missingLinks() != 0) throw new Rejected("任务帧连线失效");
+        var version = new EngineOptions.Version(snapshot.program(), entry, table, first);
+        lease = mode.plans().acquire(copy.getId(), version, key -> EngineOptions.Plan.compile(key, null));
+        if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
+        return RustFrames.start(lease.plan().handle);
+    }
+
     private void prepare(Task task, TaskRunnable runnable, StartAction entry, EngineOptions.Mode mode) {
         if (entry == null || entry.getClass() != ManualStartAction.class || runnable.getRoot() != runnable
                 || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
@@ -98,7 +121,8 @@ public final class EngineSession implements AutoCloseable {
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
         try {
-            lease = mode.plans().acquire(task.getId(), snapshot.program(), program ->
+            var version = new EngineOptions.Version(snapshot.program(), entry.getId(), null, start);
+            lease = mode.plans().acquire(task.getId(), version, program ->
                     EngineOptions.Plan.compile(program, compute == null ? DelayGraph.inspect(context.task, entry.getId()) : null));
         } catch (RustError error) {
             int a = error.actionIndex(), p = error.pinIndex();

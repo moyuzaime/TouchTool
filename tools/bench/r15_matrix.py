@@ -215,5 +215,6 @@ if __name__ == "__main__":
     if options.serial:
         if not options.builds or options.rounds < 10:
             parser.error("请指定构建根目录，短测至少 10 轮")
-        run(options)
+        with r0.device_guard(options.serial):
+            run(options)
     report(options.out, options.through)

@@ -113,6 +113,7 @@ if __name__ == "__main__":
         candidates = {name: Path(path) for name, path in (item.split("=", 1) for item in conf.apk)}
         if len(candidates) != len(conf.apk):
             parser.error("组名重复")
-        collect(conf.serial, candidates, conf.out, conf.repeats)
+        with r0.device_guard(conf.serial):
+            collect(conf.serial, candidates, conf.out, conf.repeats)
     else:
         analyze(conf.out)

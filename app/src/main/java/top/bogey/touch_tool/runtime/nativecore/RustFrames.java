@@ -13,6 +13,23 @@ public final class RustFrames {
         return new RustHandle(RustCore.call("touch-runtime/frames/open", 8L * table.length, () -> RustBridge.frames(table, entry)));
     }
 
+    // 只读计划单独协商能力。旧库继续通过 open 一次性建帧。
+    public static RustHandle compile(long[] table, int entry) {
+        RustCore.require(RustCapabilities.FRAMES | RustCapabilities.CONTROL | RustCapabilities.FRAME_PLAN);
+        return new RustHandle(RustCore.call("touch-runtime/frames/compile", 8L * table.length,
+                () -> RustBridge.compileFrames(table, entry)));
+    }
+
+    // 只统计计划共享的原生部分，工作副本和每个实例的栈另计。
+    public static long retainedBytes(RustHandle plan) {
+        return RustCore.call("touch-runtime/frames/bytes", 0, () -> RustBridge.frameBytes(plan.key()));
+    }
+
+    // 启动后即使缓存淘汰，原生实例仍可通过自身持有的计划运行。
+    public static RustHandle start(RustHandle plan) {
+        return new RustHandle(RustCore.call("touch-runtime/frames/start", 0, () -> RustBridge.startFrames(plan.key())));
+    }
+
     // 子实例在父任务对应的并行请求未结束时才可领取，重复或过期分支被拒绝。
     public static RustHandle fork(RustHandle parent, long ticket, int branch) {
         return new RustHandle(RustCore.call("touch-runtime/frames/fork", 0, () -> RustBridge.fork(parent.key(), ticket, branch)));

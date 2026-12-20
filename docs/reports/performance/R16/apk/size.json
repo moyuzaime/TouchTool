@@ -1,0 +1,1003 @@
+{
+  "reference": "baseline",
+  "packages": {
+    "baseline": {
+      "bytes": 35481133,
+      "sha256": "59cf65c29b0444894a9c383332eed6837ff655595562d98a6ab94dcaca1fdfd7",
+      "groups": {
+        "dex": {
+          "count": 4,
+          "packed": 9655437,
+          "unpacked": 25158012
+        },
+        "native": {
+          "count": 9,
+          "packed": 21447456,
+          "unpacked": 21447456
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2503048,
+          "unpacked": 2503048
+        },
+        "res": {
+          "count": 1336,
+          "packed": 636942,
+          "unpacked": 1453568
+        },
+        "assets": {
+          "count": 5,
+          "packed": 884370,
+          "unpacked": 884370
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7981,
+          "unpacked": 42056
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19454,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73711,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 5629696,
+          "unpacked": 5629696,
+          "method": 0,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 4946720,
+          "unpacked": 4946720,
+          "method": 0,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 1423696,
+          "unpacked": 1423696,
+          "method": 0,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 32544,
+          "unpacked": 32544,
+          "method": 0,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 529296,
+          "unpacked": 529296,
+          "method": 0,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 1147888,
+          "unpacked": 1147888,
+          "method": 0,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 7277632,
+          "unpacked": 7277632,
+          "method": 0,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 4896,
+          "unpacked": 4896,
+          "method": 0,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 455088,
+          "unpacked": 455088,
+          "method": 0,
+          "sha256": "603c4f65567eabddf55b8d83157a0bbb903a3cd293f943332ca3d5286bdb8865"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 252734,
+      "package": "top.bogey.touch_tool.r0",
+      "version": "261220_1822",
+      "extractNativeLibs": false,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "7028996c8a480a1246b01448fec5628bdc37e944"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; <init> (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V",
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; run ()V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [],
+        "missing": []
+      }
+    },
+    "compressed": {
+      "bytes": 22661665,
+      "sha256": "5ca060db4f7d493389716433e8661851f997a504ce208c7e800b94ad6f08bae1",
+      "groups": {
+        "dex": {
+          "count": 4,
+          "packed": 9655437,
+          "unpacked": 25158012
+        },
+        "native": {
+          "count": 9,
+          "packed": 8695621,
+          "unpacked": 21447456
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2503048,
+          "unpacked": 2503048
+        },
+        "res": {
+          "count": 1336,
+          "packed": 636942,
+          "unpacked": 1453568
+        },
+        "assets": {
+          "count": 5,
+          "packed": 884370,
+          "unpacked": 884370
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7980,
+          "unpacked": 42056
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19454,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73711,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 2337682,
+          "unpacked": 5629696,
+          "method": 8,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 2105673,
+          "unpacked": 4946720,
+          "method": 8,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 466345,
+          "unpacked": 1423696,
+          "method": 8,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 15630,
+          "unpacked": 32544,
+          "method": 8,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 214819,
+          "unpacked": 529296,
+          "method": 8,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 373799,
+          "unpacked": 1147888,
+          "method": 8,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 2962200,
+          "unpacked": 7277632,
+          "method": 8,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 1756,
+          "unpacked": 4896,
+          "method": 8,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 217717,
+          "unpacked": 455088,
+          "method": 8,
+          "sha256": "603c4f65567eabddf55b8d83157a0bbb903a3cd293f943332ca3d5286bdb8865"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 185102,
+      "package": "top.bogey.touch_tool.r0",
+      "version": "261220_1832",
+      "extractNativeLibs": true,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "7028996c8a480a1246b01448fec5628bdc37e944"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; <init> (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V",
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; run ()V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [],
+        "missing": []
+      }
+    },
+    "r8": {
+      "bytes": 29255101,
+      "sha256": "f56dc78c29029a040c7d6cae03a9597f9882ee5eb057bce9bdd50dd317475541",
+      "groups": {
+        "dex": {
+          "count": 1,
+          "packed": 3423000,
+          "unpacked": 7875384
+        },
+        "native": {
+          "count": 9,
+          "packed": 21447456,
+          "unpacked": 21447456
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2503048,
+          "unpacked": 2503048
+        },
+        "res": {
+          "count": 1336,
+          "packed": 636942,
+          "unpacked": 1453568
+        },
+        "assets": {
+          "count": 5,
+          "packed": 883319,
+          "unpacked": 883319
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7981,
+          "unpacked": 42056
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19592,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73726,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 5629696,
+          "unpacked": 5629696,
+          "method": 0,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 4946720,
+          "unpacked": 4946720,
+          "method": 0,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 1423696,
+          "unpacked": 1423696,
+          "method": 0,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 32544,
+          "unpacked": 32544,
+          "method": 0,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 529296,
+          "unpacked": 529296,
+          "method": 0,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 1147888,
+          "unpacked": 1147888,
+          "method": 0,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 7277632,
+          "unpacked": 7277632,
+          "method": 0,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 4896,
+          "unpacked": 4896,
+          "method": 0,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 455088,
+          "unpacked": 455088,
+          "method": 0,
+          "sha256": "603c4f65567eabddf55b8d83157a0bbb903a3cd293f943332ca3d5286bdb8865"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 260037,
+      "package": "top.bogey.touch_tool.r0",
+      "version": "261220_1826",
+      "extractNativeLibs": false,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "7028996c8a480a1246b01448fec5628bdc37e944"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi; $r8$lambda$y45AgyPPvGZn1EISm_ydIzlQULo (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [],
+        "missing": []
+      }
+    },
+    "r8Resources": {
+      "bytes": 28884527,
+      "sha256": "d93e7089539c8668bbddb5e86d2115cc910e730d71707855d08ce445703d594a",
+      "groups": {
+        "dex": {
+          "count": 1,
+          "packed": 3421778,
+          "unpacked": 7873176
+        },
+        "native": {
+          "count": 9,
+          "packed": 21447456,
+          "unpacked": 21447456
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2229052,
+          "unpacked": 2229052
+        },
+        "res": {
+          "count": 1143,
+          "packed": 562603,
+          "unpacked": 1300916
+        },
+        "assets": {
+          "count": 5,
+          "packed": 883083,
+          "unpacked": 883083
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7982,
+          "unpacked": 42056
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19592,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73726,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 5629696,
+          "unpacked": 5629696,
+          "method": 0,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 4946720,
+          "unpacked": 4946720,
+          "method": 0,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 1423696,
+          "unpacked": 1423696,
+          "method": 0,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 32544,
+          "unpacked": 32544,
+          "method": 0,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 529296,
+          "unpacked": 529296,
+          "method": 0,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 1147888,
+          "unpacked": 1147888,
+          "method": 0,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 7277632,
+          "unpacked": 7277632,
+          "method": 0,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 4896,
+          "unpacked": 4896,
+          "method": 0,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 455088,
+          "unpacked": 455088,
+          "method": 0,
+          "sha256": "603c4f65567eabddf55b8d83157a0bbb903a3cd293f943332ca3d5286bdb8865"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 239255,
+      "package": "top.bogey.touch_tool.r0",
+      "version": "261220_1828",
+      "extractNativeLibs": false,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "7028996c8a480a1246b01448fec5628bdc37e944"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi; $r8$lambda$y45AgyPPvGZn1EISm_ydIzlQULo (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [],
+        "missing": []
+      }
+    },
+    "ordinary": {
+      "bytes": 35426177,
+      "sha256": "f3e5e31d030a98c505947f1c56947dbddcb6159d180cdfca2c56f3eafeb046f0",
+      "groups": {
+        "dex": {
+          "count": 4,
+          "packed": 9655437,
+          "unpacked": 25158012
+        },
+        "native": {
+          "count": 9,
+          "packed": 21404784,
+          "unpacked": 21404784
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2503060,
+          "unpacked": 2503060
+        },
+        "res": {
+          "count": 1336,
+          "packed": 636942,
+          "unpacked": 1453568
+        },
+        "assets": {
+          "count": 5,
+          "packed": 884370,
+          "unpacked": 884370
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7973,
+          "unpacked": 42020
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19454,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73711,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 5629696,
+          "unpacked": 5629696,
+          "method": 0,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 4946720,
+          "unpacked": 4946720,
+          "method": 0,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 1423696,
+          "unpacked": 1423696,
+          "method": 0,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 32544,
+          "unpacked": 32544,
+          "method": 0,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 529296,
+          "unpacked": 529296,
+          "method": 0,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 1147888,
+          "unpacked": 1147888,
+          "method": 0,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 7277632,
+          "unpacked": 7277632,
+          "method": 0,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 4896,
+          "unpacked": 4896,
+          "method": 0,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 412416,
+          "unpacked": 412416,
+          "method": 0,
+          "sha256": "48e20deac69e459bc735118e43b6cb0f3c39795f875b97f8f2b4db5b45cf82dd"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 240446,
+      "package": "top.bogey.touch_tool",
+      "version": "261220_1830",
+      "extractNativeLibs": false,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "2b2f36a4d38fd03afaa9eaa6bfc736afd3109a78"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; <init> (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V",
+          "Ltop/bogey/touch_tool/script/api/ScriptApi$$ExternalSyntheticLambda0; run ()V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [
+          "allocations",
+          "measure"
+        ],
+        "missing": []
+      }
+    },
+    "combined": {
+      "bytes": 16055907,
+      "sha256": "2940b2facbe913060cbcb89e66ef47eaade6a415c9bb892c0659ac5e36076b10",
+      "groups": {
+        "dex": {
+          "count": 1,
+          "packed": 3421778,
+          "unpacked": 7873176
+        },
+        "native": {
+          "count": 9,
+          "packed": 8695621,
+          "unpacked": 21447456
+        },
+        "resources": {
+          "count": 1,
+          "packed": 2229052,
+          "unpacked": 2229052
+        },
+        "res": {
+          "count": 1143,
+          "packed": 562603,
+          "unpacked": 1300916
+        },
+        "assets": {
+          "count": 5,
+          "packed": 883083,
+          "unpacked": 883083
+        },
+        "manifest": {
+          "count": 1,
+          "packed": 7980,
+          "unpacked": 42056
+        },
+        "metadata": {
+          "count": 80,
+          "packed": 19592,
+          "unpacked": 53398
+        },
+        "other": {
+          "count": 36,
+          "packed": 73726,
+          "unpacked": 157029
+        }
+      },
+      "members": {
+        "lib/arm64-v8a/libLiteRt.so": {
+          "packed": 2337682,
+          "unpacked": 5629696,
+          "method": 8,
+          "sha256": "e5b7e3413a8b428b1a1b669f368cf613058868bc7b63e10d0b9c2e6ba55c97d8"
+        },
+        "lib/arm64-v8a/libbarhopper_v3.so": {
+          "packed": 2105673,
+          "unpacked": 4946720,
+          "method": 8,
+          "sha256": "ec09597e9eb3aee0eb55ae3366da0d4ba416f5aa35a1af0b3811f50ff46743a1"
+        },
+        "lib/arm64-v8a/libc++_shared.so": {
+          "packed": 466345,
+          "unpacked": 1423696,
+          "method": 8,
+          "sha256": "be8d86984a2f593cc38d69137b214e7e75e47079a3d6f83178e8cbbd6a7e788c"
+        },
+        "lib/arm64-v8a/libimage_processing_util_jni.so": {
+          "packed": 15630,
+          "unpacked": 32544,
+          "method": 8,
+          "sha256": "f0e4611db0d6b68942d8ba6977519f3dd1cdbffa87b7fc16d8006696ba954af4"
+        },
+        "lib/arm64-v8a/liblitert_jni.so": {
+          "packed": 214819,
+          "unpacked": 529296,
+          "method": 8,
+          "sha256": "b4bc082f740076f09d566b2deaa8a1af6b1ec1252d20c3688acb8405d69871dc"
+        },
+        "lib/arm64-v8a/libmmkv.so": {
+          "packed": 373799,
+          "unpacked": 1147888,
+          "method": 8,
+          "sha256": "3255ffea9f7e4afc2f6f6c49b768152937f78027c2b100413b0f016e631040c5"
+        },
+        "lib/arm64-v8a/libnative.so": {
+          "packed": 2962200,
+          "unpacked": 7277632,
+          "method": 8,
+          "sha256": "5fa59afd04e5b0c41fbb6328e7f4b594bc830b31df9fb4870826dd1c57ac40ee"
+        },
+        "lib/arm64-v8a/libsurface_util_jni.so": {
+          "packed": 1756,
+          "unpacked": 4896,
+          "method": 8,
+          "sha256": "6cb2eac3c68e6a82ce2a5ea5aba86749eb8c609914392e125f6cdfbc208992f8"
+        },
+        "lib/arm64-v8a/libtouch_core.so": {
+          "packed": 217717,
+          "unpacked": 455088,
+          "method": 8,
+          "sha256": "603c4f65567eabddf55b8d83157a0bbb903a3cd293f943332ca3d5286bdb8865"
+        },
+        "assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite": {
+          "packed": 390456,
+          "unpacked": 390456,
+          "method": 0,
+          "sha256": "6c7b209f4256ca4521d86f83d00904ada1a6a443010698463b750d757fae15a4"
+        },
+        "assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite": {
+          "packed": 213880,
+          "unpacked": 213880,
+          "method": 0,
+          "sha256": "8e07cd3b38da1ded3c07d6c81d06990cbdfa284c214557b94e106372e0497442"
+        },
+        "assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite": {
+          "packed": 276552,
+          "unpacked": 276552,
+          "method": 0,
+          "sha256": "981c89dcca6aac10c7ff7304933747f6936292b6395d02ee944e6fbc73b3c92b"
+        }
+      },
+      "containerBytes": 162472,
+      "package": "top.bogey.touch_tool.r0",
+      "version": "261220_1832",
+      "extractNativeLibs": true,
+      "zipAligned16k": true,
+      "buildIds": {
+        "libnative.so": "72d0af0111648152682bb0d66ff0e9cb4c335b93",
+        "libtouch_core.so": "7028996c8a480a1246b01448fec5628bdc37e944"
+      },
+      "contracts": {
+        "actions": 242,
+        "pins": 42,
+        "modelFields": {
+          "count": 339,
+          "sha256": "c3da2d14d88c7a91d9f344a7112d9aa9ab30732335bebc9e1ea32205af57ab70"
+        },
+        "scriptMethods": {
+          "count": 12,
+          "sha256": "b9c51c64967df3ba478502297e80d8b4c8774b264c7a826d82d75a8c0ec5cb91"
+        },
+        "generatedPublic": [
+          "Ltop/bogey/touch_tool/script/api/ScriptApi; $r8$lambda$y45AgyPPvGZn1EISm_ydIzlQULo (Ljava/util/concurrent/atomic/AtomicBoolean;Ltop/bogey/touch_tool/service/MainAccessibilityService;Ltop/bogey/touch_tool/bean/task/Task;Ltop/bogey/touch_tool/bean/action/start/ManualStartAction;Ljava/util/concurrent/CountDownLatch;)V"
+        ],
+        "nativeMethods": {
+          "count": 37,
+          "sha256": "049f7b25c7f6213d59c72a2607b2130e4bc21473e97e999a16defffc44b63265"
+        },
+        "omittedBenchProbes": [],
+        "missing": []
+      }
+    }
+  },
+  "deltas": {
+    "compressed": {
+      "bytes": -12819468,
+      "containerBytes": -67632,
+      "groups": {
+        "dex": 0,
+        "native": -12751835,
+        "resources": 0,
+        "res": 0,
+        "assets": 0,
+        "manifest": -1,
+        "metadata": 0,
+        "other": 0
+      },
+      "samePackage": true,
+      "sameLibrariesAndModels": true,
+      "sameDeclaredContracts": true,
+      "sameGeneratedPublic": true
+    },
+    "r8": {
+      "bytes": -6226032,
+      "containerBytes": 7303,
+      "groups": {
+        "dex": -6232437,
+        "native": 0,
+        "resources": 0,
+        "res": 0,
+        "assets": -1051,
+        "manifest": 0,
+        "metadata": 138,
+        "other": 15
+      },
+      "samePackage": true,
+      "sameLibrariesAndModels": true,
+      "sameDeclaredContracts": true,
+      "sameGeneratedPublic": false
+    },
+    "r8Resources": {
+      "bytes": -6596606,
+      "containerBytes": -13479,
+      "groups": {
+        "dex": -6233659,
+        "native": 0,
+        "resources": -273996,
+        "res": -74339,
+        "assets": -1287,
+        "manifest": 1,
+        "metadata": 138,
+        "other": 15
+      },
+      "samePackage": true,
+      "sameLibrariesAndModels": true,
+      "sameDeclaredContracts": true,
+      "sameGeneratedPublic": false
+    },
+    "ordinary": {
+      "bytes": -54956,
+      "containerBytes": -12288,
+      "groups": {
+        "dex": 0,
+        "native": -42672,
+        "resources": 12,
+        "res": 0,
+        "assets": 0,
+        "manifest": -8,
+        "metadata": 0,
+        "other": 0
+      },
+      "samePackage": false,
+      "sameLibrariesAndModels": false,
+      "sameDeclaredContracts": true,
+      "sameGeneratedPublic": true
+    },
+    "combined": {
+      "bytes": -19425226,
+      "containerBytes": -90262,
+      "groups": {
+        "dex": -6233659,
+        "native": -12751835,
+        "resources": -273996,
+        "res": -74339,
+        "assets": -1287,
+        "manifest": -1,
+        "metadata": 138,
+        "other": 15
+      },
+      "samePackage": true,
+      "sameLibrariesAndModels": true,
+      "sameDeclaredContracts": true,
+      "sameGeneratedPublic": false
+    }
+  }
+}

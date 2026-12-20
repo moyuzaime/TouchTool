@@ -7,7 +7,7 @@
 | 条件 | 结果 |
 |---|---|
 | 缺少 RUST_DATA、RUST_COMPILER 或 RUST_VM 任一项 | 新启动选 JAVA |
-| 关闭 RUST_PLAN_CACHE | 允许编译，运行结束后归还一次性计划 |
+| 关闭 RUST_PLAN_CACHE | 顺序链和计算使用一次性计划，控制帧直接建运行实例。结束后不保留缓存 |
 | 关闭 RUST_CONTEXT | 顺序链保留 Java 整任务副本。计算与复杂任务回退 |
 | 关闭 RUST_COMPUTE | 闭合数值循环回退 |
 | 关闭 RUST_COMPLEX_TASK | 系统适配请求、复合控制帧、子任务及并行回退 |
@@ -16,7 +16,15 @@
 | 单层闭合整数或双精度循环 | RUST_COMPUTE。每批最多 512 个业务步骤，Java 读取一次本批轨迹。变量值和通知按原顺序交付 |
 | 顺序、条件、嵌套、子任务或并行 | RUST_FRAMES。Rust 负责控制帧，业务层按需取值。含子任务的根仍需复制整树 |
 
-每次执行从 `TaskRunnable.getExecutionPath()` 取实际路径。关闭 RUST_CORE 或缺库也会导致原生能力不可用。并行分支跟随提交方的请求，过期后停止。RUST_VM 与 RUST_COMPUTE 的计划按根任务 ID 登记，使用完整 TTD1 字节比对版本。布局与纯显示备注不进入载荷。原始 ID、UID、类型、针脚顺序、有效连接、标量值改变会触发新计划。Java 资源只有引用槽位，具体对象来自本次工作副本。每次启动仍须生成并比对快照。帧路径不复用 TTD1 计划。
+每次执行从 `TaskRunnable.getExecutionPath()` 取实际路径。关闭 RUST_CORE 或缺库也会导致原生能力不可用。并行分支跟随提交方的请求，过期后停止。
+
+## 控制帧与计划缓存
+
+RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开关只登记每个根任务最近的一个版本。比较入口 ID、入口下标和完整 TTD1 字节，控制帧还比对解析后的完整出口表。后者覆盖只存为 Java 资源槽的调用目标。布局与纯显示备注不进入载荷。原始 ID、UID、类型、针脚顺序、有效连接、标量值改变会触发新计划。资源、参数、位置、控制栈和请求票据仍由本次运行持有。
+
+控制帧先在工作副本同步子任务参数并检查支持范围，再生成快照和控制表。命中时省去控制表跨 JNI 传输与原生解码，Java 仍需准备副本和比对版本。关闭缓存或原生库缺少能力位 2048 时沿用一次性建帧。任务删除、清缓存、切换开关和更新版本使旧计划停止对外借用。在途旧编译仅供自己的实例使用。已启动的分支有独立的原生计划引用。
+
+`EngineDiagnostics.snapshot().cachedBytes()` 统计可再次借用的计划。另以 `EngineOptions.leasedBytes()` 统计未进入缓存或已淘汰、仍由 Java 租约持有的计划，每份只计一次。两者均不含实例工作副本、控制栈和分支单独保留的原生引用。后者纳入进程资源和 Rust 堆采样。
 
 详见[二进制契约](touch-data/README.md)、[原生协议](README.md)、[逐卡支持矩阵](../docs/reports/performance/R14/actions.md)及[五组持续负载](soak.md)。
 
@@ -29,7 +37,7 @@
 | suite | 目标 | 检查范围 |
 |---|---|---|
 | engine | package engine | 结构、作用域、计划、执行、等待、停止、回退、业务请求与资源 |
-| engine | class adapter.TaskFramesDeviceTest | 调用、并行、短路、嵌套与过期回调 |
+| engine | class adapter.TaskFramesDeviceTest | 调用、并行、短路、嵌套、过期回调、帧计划版本与释放，framePlanReuse 另报两组各 100 次执行 |
 | engineperf | class engine.EnginePerfDeviceTest#chainMatrix | 清空缓存后编译 10 轮。T01-probe 分别 30、10、10 轮。T13 热启动 100 轮 |
 | engineperf | class engine.EnginePerfDeviceTest#startupAllocation | 交错 Java 与 Rust，每侧 10 轮热启动，仅此组在压栈位置读分配计数 |
 | engineperf | class engine.EnginePerfDeviceTest#nativeMemory | 万卡冷计划 5 轮，总 Native 堆每 5 ms 轮询一次，另列 Rust 采样 |
@@ -50,6 +58,7 @@ python -B tools/bench/engine_report.py equivalent.log --equivalent --out result/
 python -B tools/bench/engine_matrix.py --check
 ```
 
+- `framePlanReuse` 用相同手动入口、条件和零延时图，先关闭缓存再开启。每组先测一次冷准备，再连续执行 100 次。`kind=framePlan` 中 `coldCompileNs` 为一次性建帧或计划编译及读取重量的区间，`runNs` 为逐轮整体时间，`prepareNs`、`alloc` 和 `bytes` 为 100 次累计值，`before`、`after` 为资源快照。此短测验证复用和资源边界，性能发布结论待正式交错对照。
 - `toStackNs` 从构造运行器至压栈，`executeNs` 从压栈至最后一次动作日志出口，`finishNs` 为其余收尾。候选 `prepareNs` 是准备执行器的区间，`compileNs` 仅覆盖原生计划编译和重量查询。区间可能包含彼此，不能相加。整轮相同边界的对照使用 `runNs`。
 - `startupAlloc` 只含构造至压栈。R0 只有整轮 `delta_alloc`，不能据此推算 R0 的独立启动分配。候选本轮整体分配用 `alloc`，按同口径分别列出。
 - `nativeTimeRatio` 是每轮 `jniNs / ns`，包括实际 Rust 执行时间。它是传输费用的保守上界。Rust 内存按请求字节计量，峰值为进程累计峰值。与总 Native 堆有重叠，不相加。

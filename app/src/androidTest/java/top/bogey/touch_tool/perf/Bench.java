@@ -126,6 +126,7 @@ public final class Bench {
     public static void emit(JSONObject row) {
         try {
             top.bogey.touch_tool.ui.blueprint.ReleaseComparison.label(row);
+            if (args.containsKey("r23Run")) EnduranceJournal.record(row);
         } catch (Exception e) {
             throw new AssertionError(e);
         }

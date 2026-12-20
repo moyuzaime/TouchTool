@@ -1,0 +1,349 @@
+"""R23 单项采集。显式启动一次，离线检查不连接设备，不自动重试或续跑。"""
+import argparse
+from datetime import datetime
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+import engine_soak
+import r0
+import r15_endurance as endurance
+
+SERIAL = "dae279cb"
+MODEL = "23113RKC6C"
+PHASES = (*endurance.PHASES, "business")
+SMOKE = (*engine_soak.DURATION, "business")
+LISTENER = "top.bogey.touch_tool.perf.EnduranceJournal"
+PREFIX = b"INSTRUMENTATION_STATUS: r0="
+LIMIT = 16 * 1024 * 1024
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def stamp():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def synced(stream, data):
+    """先刷到文件系统，再更新最后一个已收序号。"""
+    stream.write(data)
+    stream.flush()
+    os.fsync(stream.fileno())
+
+
+def compare(journal, data, status):
+    """设备必须有独立成功尾标，主机与设备的原始样本逐字节相同。"""
+    require(0 < len(journal) <= LIMIT and journal.endswith(b"\n"), "设备记录未完整落盘")
+    raw, _, trailer = journal[:-1].rpartition(b"\n")
+    require(raw + b"\n" == data, "设备与主机记录不一致")
+    end = json.loads(trailer)
+    rows = [json.loads(line) for line in data.splitlines()]
+    require(len(rows) >= 2 and rows[0]["kind"] == "env" and rows[0]["model"] == MODEL, "缺少真机环境头")
+    require(end["kind"] == "r23End" and end["phase"] == status["phase"]
+            and end["suite"] == ("enginesoak" if status["phase"] in engine_soak.DURATION else status["phase"]),
+            "缺少本轮设备成功尾标")
+    require(len(rows) == status["lastIndex"] + 1, "主机采集序号不符")
+    last = 0
+    for i, row in enumerate([*rows, end]):
+        require(row["r23Run"] == status["run"] and row["r23Index"] == i
+                and row["r23Pid"] == status["devicePid"] > 0 and row["r23Time"] >= last,
+                "运行编号、进程、顺序或单调时钟异常")
+        last = row["r23Time"]
+
+
+class Collector:
+    """心跳独立于管道读取。只监测，不自动重连、重启或停止设备测试。"""
+
+    def __init__(self, args, clock=time.monotonic):
+        self.clock = clock
+        self.root = args.out
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.fault = None
+        self.state = dict(phase=args.phase, smoke=args.smoke, serial=args.serial, run=uuid.uuid4().hex,
+                          started=stamp(), pid=os.getpid(), lastIndex=-1, exitCode=None, adbExit=None)
+
+    def update(self, **fields):
+        """状态原子替换，遇到磁盘或权限错误保留最后一份可读状态。"""
+        with self.lock:
+            self.state.update(fields, heartbeat=stamp())
+            temp = self.root / "status.tmp"
+            with temp.open("wb") as out:
+                synced(out, json.dumps(self.state, ensure_ascii=False, indent=2).encode("utf8"))
+            # Windows 读取状态的瞬间可能暂时禁止替换。只重试本地元数据，不重发设备请求。
+            for attempt in range(11):
+                try:
+                    temp.replace(self.root / "status.json")
+                    return
+                except PermissionError:
+                    if attempt == 10:
+                        raise
+                    time.sleep(.1)
+
+    def heartbeat(self):
+        """等待下一条样本期间仍能识别采集器是否存活。"""
+        try:
+            while not self.done.wait(15):
+                self.update()
+        except OSError as error:
+            self.fault = error
+
+    def transport(self, flags, raw, log):
+        """三套原有采集器共用的传输层。保留异常原文，最后只认同一进程的完整回执。"""
+        serial, run_id = self.state["serial"], self.state["run"]
+        adb = ["adb", "-s", serial]
+        flags = [*flags, "-e", "r23Run", run_id, "-e", "listener", LISTENER]
+        cmd = [*adb, "shell", "am", "instrument", "-w", "-r", *flags, r0.RUNNER]
+        r0.require_idle(serial)
+        self.update(state="dispatch", flags=flags)
+        ok = code = status = 0
+        error = None
+        begin = self.clock()
+        with raw.open("xb") as samples, log.open("xb") as diag, subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            self.update(state="collecting", adbPid=process.pid)
+            for line in process.stdout:
+                if not line.startswith(PREFIX):
+                    synced(diag, line)
+                    ok += line.strip() == b"OK (1 test)"
+                    code += line.strip() == b"INSTRUMENTATION_CODE: -1"
+                    status += line.strip() == b"INSTRUMENTATION_STATUS_CODE: 0"
+                    continue
+                payload = line[len(PREFIX):].rstrip(b"\r\n") + b"\n"
+                require(samples.tell() + len(payload) <= LIMIT, "主机样本超限")
+                synced(samples, payload)
+                try:
+                    row = json.loads(payload)
+                    require(row["r23Run"] == run_id and row["r23Index"] == self.state["lastIndex"] + 1,
+                            "采集身份、顺序异常")
+                    self.update(lastIndex=row["r23Index"], lastSample=stamp(), kind=row["kind"],
+                                targetSec=row.get("targetSec"), devicePid=row["r23Pid"])
+                except (ValueError, TypeError, KeyError) as failure:
+                    error = error or failure
+            self.update(state="checking", adbExit=process.wait(), hostSeconds=self.clock() - begin)
+        require(self.state["adbExit"] == 0 and ok == code == status == 1, "主机断线或未取得唯一成功回执")
+        if error:
+            raise error
+        device = f"/sdcard/Android/data/{r0.PKG}/files/r23/{run_id}.jsonl"
+        copy = self.root / "device.jsonl"
+        with copy.open("xb") as out:
+            subprocess.run([*adb, "exec-out", "cat", device], stdout=out, timeout=45, check=True)
+            synced(out, b"")
+        require(copy.stat().st_size <= LIMIT, "设备记录过大")
+        data = raw.read_bytes()
+        compare(copy.read_bytes(), data, self.state)
+        self.update(sha256=hashlib.sha256(data).hexdigest())
+
+    def collect(self, args):
+        """一次只执行一项。复用 R15 构建检查和负载验证，测试结束再次确认两包。"""
+        with r0.device_guard(args.serial):
+            identity = endurance.identify(args.serial, args.candidate)
+            model = subprocess.check_output(["adb", "-s", args.serial, "shell", "getprop", "ro.product.model"],
+                                            timeout=45, encoding="utf8").strip()
+            require(model == MODEL, "设备型号不符")
+            self.update(state="ready", apk=identity["apk"], model=model)
+            phase = args.phase
+            folder = self.root / "data"
+            opts = argparse.Namespace(serial=args.serial, out=folder, transport=self.transport)
+            if phase in engine_soak.DURATION:
+                opts.out = folder / "engine"
+                engine_soak.collect(opts, phase, args.smoke)
+            elif phase == "business":
+                import business_soak
+                opts.smoke, opts.candidate = args.smoke, args.candidate
+                if not args.smoke:
+                    prior = check(args.smoke_out)
+                    require(prior["phase"] == "business" and prior["smoke"] and prior["apk"] == identity["apk"],
+                            "缺少同包综合业务冒烟")
+                    self.update(smokeRun=prior["run"], smokeSha256=prior["sha256"])
+                    opts.smoke_out = args.smoke_out / "data"
+                business_soak.collect(opts)
+            else:
+                opts.out = folder / phase
+                opts.suite, opts.rounds, opts.only, opts.apk = phase, 1, None, identity["apk"]
+                opts.seconds = 28800 if phase == "soak" else 1800
+                if phase in endurance.TESTS:
+                    r0.SUITES[phase] = endurance.TESTS[phase]
+                r0.run(opts)
+            require(identity == endurance.identify(args.serial, args.candidate), "测试结束后设备或构建变化")
+            verify(self.root, self.state)
+
+    def run(self, args):
+        """原子创建新目录，任何失败都不重复进入采集。"""
+        require(args.serial == SERIAL, "只允许 K70")
+        self.root.mkdir(parents=True, exist_ok=False)
+        self.update(state="starting")
+        pulse = threading.Thread(target=self.heartbeat, daemon=True)
+        pulse.start()
+        try:
+            try:
+                self.collect(args)
+            finally:
+                self.done.set()
+                pulse.join()
+            if self.fault:
+                raise self.fault
+            self.update(state="verified", finished=stamp(), exitCode=0)
+        except BaseException as error:
+            self.update(state="failed", finished=stamp(), exitCode=1, error=f"{type(error).__name__}: {error}"[:512])
+            raise
+
+
+def verify(root, status):
+    """复算负载、原始记录摘要、设备端同轮副本和时长。离线运行不接触设备。"""
+    phase, smoke = status["phase"], status["smoke"]
+    require(phase in PHASES and type(smoke) is bool and (not smoke or phase in SMOKE), "阶段或模式不符")
+    require(status["serial"] == SERIAL and status["model"] == MODEL and status["adbExit"] == 0,
+            "设备或传输退出码不符")
+    folder = root / "data"
+    seconds = 28800 if phase in ("business", "soak") else engine_soak.DURATION.get(phase, 1800)
+    if phase == "business":
+        import business_soak
+        business_soak.report(folder, smoke)
+        meta = folder / "env.json"
+        raw = folder / "business.partial"
+        packed = folder / "business.jsonl.gz"
+        if smoke:
+            seconds = 120
+        else:
+            smoke_meta = json.loads((folder / "smoke/env.json").read_text("utf8"))
+            require(smoke_meta["sha256"] == status["smokeSha256"], "业务冒烟原始记录不符")
+    elif phase in engine_soak.DURATION:
+        name = ("smoke-" if smoke else "") + phase
+        result, _, _ = engine_soak.validate(folder / "engine", name)
+        seconds = result["seconds"]
+        meta = folder / "engine" / (name + "-env.json")
+        raw, packed = meta.with_name(name + ".partial"), meta.with_name(name + ".jsonl.gz")
+        r0.write_json(folder / "summary.json", result)
+    else:
+        endurance.verify(folder, phase, status)
+        meta = folder / phase / (phase + "-env.json")
+        raw, packed = meta.with_name(phase + ".jsonl"), None
+    env = json.loads(meta.read_text("utf8"))
+    require(env.get("finished") and env["apk"] == status["apk"] and env["serial"] == status["serial"]
+            and status["hostSeconds"] >= seconds and status["flags"] == [
+                *env["flags"], "-e", "r23Run", status["run"], "-e", "listener", LISTENER],
+            "缺失结束状态、构建或采集参数不符")
+    data = raw.read_bytes()
+    require(hashlib.sha256(data).hexdigest() == status["sha256"], "采集原文摘要不符")
+    if packed:
+        require(data == gzip.decompress(packed.read_bytes()), "压缩样本与采集原文不一致")
+    compare((root / "device.jsonl").read_bytes(), data, status)
+
+
+def monitor(root):
+    """独立监控只读主机状态，不以失联推断设备空闲，也不请求重跑。"""
+    state = json.loads((root / "status.json").read_text("utf8"))
+    print(json.dumps(state, ensure_ascii=False, indent=2))
+    if state["state"] != "verified":
+        require(state["state"] != "failed", state.get("error", "采集失败"))
+        now = time.time()
+        delay = now - datetime.fromisoformat(state["heartbeat"]).timestamp()
+        require(-5 <= delay < 60, "心跳过期或主机时钟变化，须核对原进程与设备状态")
+        if state["state"] == "collecting":
+            sample = datetime.fromisoformat(state.get("lastSample", state["started"])).timestamp()
+            require(now - sample < 150, "样本超过两个周期未更新，禁止重复启动")
+
+
+def check(root):
+    """心跳中断、失败和仅有原始样本的目录均不能参与验收。"""
+    status = json.loads((root / "status.json").read_text("utf8"))
+    require(status["state"] == "verified" and status["exitCode"] == 0 and status["finished"],
+            "采集未通过 " + status.get("error", status["state"]))
+    verify(root, status)
+    return status
+
+
+def series(smoke_out, folders):
+    """核对同一台设备同一构建的预检及九套记录。不得截取、并发或拼接。"""
+    prior = check(smoke_out)
+    require(prior["phase"] == "business" and prior["smoke"], "缺少综合业务预检")
+    seen = {prior["run"]}
+    end = datetime.fromisoformat(prior["finished"])
+    require(len(folders) == len(PHASES), "长测项数错误")
+    for phase, folder in zip(PHASES, folders):
+        item = check(folder)
+        require(item["phase"] == phase and not item["smoke"] and item["apk"] == prior["apk"]
+                and item["run"] not in seen, "负载、构建或运行编号不符 " + phase)
+        start, finish = (datetime.fromisoformat(item[k]) for k in ("started", "finished"))
+        require(end <= start < finish, "存在并发或时钟异常 " + phase)
+        seen.add(item["run"])
+        end = finish
+        if phase == "business":
+            require(item["smokeRun"] == prior["run"] and item["smokeSha256"] == prior["sha256"],
+                    "综合挂机使用了不同的预检记录")
+
+
+def detached(command, log):
+    """Windows 脱离终端与父作业。若系统禁止独立进程则明确报错，不自动改为前台重跑。"""
+    kwargs = (dict(creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB)
+              if os.name == "nt" else dict(start_new_session=True))
+    return subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                            close_fds=True, **kwargs)
+
+
+def start(args):
+    """子进程自行取锁并发布状态。启动器不能将成功创建进程当作测试通过。"""
+    root = args.out
+    if root.exists():
+        raise FileExistsError("必须使用新目录 " + str(root))
+    root.parent.mkdir(parents=True, exist_ok=True)
+    log = root.with_name(root.name + ".host.log")
+    cmd = [sys.executable, "-B", "-u", "-X", "utf8", str(Path(__file__).resolve()), "run", *sys.argv[2:]]
+    with log.open("xb") as stream:
+        process = detached(cmd, stream)
+    print("采集器 PID", process.pid, "状态", root / "status.json", "启动日志", log, flush=True)
+    for _ in range(100):
+        if process.poll() is not None:
+            require(process.returncode == 0, "启动失败，请查看状态和日志")
+            return
+        if (root / "status.json").exists():
+            status = json.loads((root / "status.json").read_text("utf8"))
+            if status["pid"] == process.pid and status["state"] not in ("starting", "failed"):
+                return
+        time.sleep(.1)
+    raise TimeoutError("尚未确认启动，须先检查进程及状态，禁止重复启动")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="mode", required=True)
+    for command in ("start", "run"):
+        p = commands.add_parser(command, help="独立启动" if command == "start" else "前台运行")
+        p.add_argument("phase", choices=PHASES)
+        p.add_argument("-s", "--serial", choices=[SERIAL], required=True)
+        p.add_argument("--candidate", type=Path, required=True)
+        p.add_argument("--out", type=Path, required=True)
+        p.add_argument("--smoke", action="store_true")
+        p.add_argument("--smoke-out", type=Path)
+    commands.add_parser("status", help="只读监控").add_argument("--out", type=Path, required=True)
+    commands.add_parser("check", help="离线复核单项").add_argument("--out", type=Path, required=True)
+    full = commands.add_parser("series", help="离线复核预检和九项正式记录")
+    full.add_argument("--smoke-out", type=Path, required=True)
+    full.add_argument("--out", type=Path, nargs=len(PHASES), required=True, help="按顺序提供九个目录")
+    args = parser.parse_args()
+    if args.mode == "status":
+        monitor(args.out)
+    elif args.mode == "check":
+        print("已复核", check(args.out)["run"])
+    elif args.mode == "series":
+        series(args.smoke_out, args.out)
+        print("九项同包记录复核通过。资源趋势、功耗、崩溃及兼容性仍须单列验收。")
+    elif args.smoke and args.phase not in SMOKE:
+        parser.error("本项不可缩短时长")
+    elif bool(args.smoke_out) != (args.phase == "business" and not args.smoke):
+        parser.error("仅正式综合业务须指定 --smoke-out")
+    elif args.mode == "start":
+        start(args)
+    else:
+        Collector(args).run(args)

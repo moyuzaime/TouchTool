@@ -26,6 +26,12 @@ def require(condition, message):
 
 def collect(options, phase, smoke):
     """按独立进程记录完整测试，任何中断都只能从该项开头重跑。"""
+    with r0.device_guard(options.serial):
+        return _collect(options, phase, smoke)
+
+
+def _collect(options, phase, smoke):
+    """设备锁覆盖核对构建、下发和归档。"""
     serial = options.serial
     require(serial and not serial.startswith("emulator-"), "请用 -s 指定真机序列号")
     adb = ["adb", "-s", serial]
@@ -57,22 +63,25 @@ def collect(options, phase, smoke):
     env = dict(serial=serial, phase=phase, smoke=smoke, duration=duration, period=period, apk=hashes,
                flags=flags, started=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
     r0.write_json(meta, env)
-    ok = False
-    print(name, "启动", duration, flush=True)
-    with subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r"] + flags + [r0.RUNNER],
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          encoding="utf8", errors="replace") as process, \
-            raw.open("x", encoding="utf8", newline="\n") as fp, log.open("x", encoding="utf8") as diag:
-        for line in process.stdout:
-            if line.startswith("INSTRUMENTATION_STATUS: r0="):
-                row = json.loads(line.split("=", 1)[1])
-                print(json.dumps(row, ensure_ascii=False, separators=(",", ":")), file=fp, flush=True)
-                print(name, row["kind"], row.get("targetSec", ""), row.get("work", ""), flush=True)
-            else:
-                print(line.rstrip(), file=diag, flush=True)
-                if line.strip() == "OK (1 test)":
-                    ok = True
-        require(process.wait() == 0 and ok and raw.stat().st_size, "测试中断或跳过，查看 " + str(log))
+    if getattr(options, "transport", None):
+        options.transport(flags, raw, log)
+    else:
+        ok = False
+        print(name, "启动", duration, flush=True)
+        with subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r"] + flags + [r0.RUNNER],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              encoding="utf8", errors="replace") as process, \
+                raw.open("x", encoding="utf8", newline="\n") as fp, log.open("x", encoding="utf8") as diag:
+            for line in process.stdout:
+                if line.startswith("INSTRUMENTATION_STATUS: r0="):
+                    row = json.loads(line.split("=", 1)[1])
+                    print(json.dumps(row, ensure_ascii=False, separators=(",", ":")), file=fp, flush=True)
+                    print(name, row["kind"], row.get("targetSec", ""), row.get("work", ""), flush=True)
+                else:
+                    print(line.rstrip(), file=diag, flush=True)
+                    if line.strip() == "OK (1 test)":
+                        ok = True
+            require(process.wait() == 0 and ok and raw.stat().st_size, "测试中断或跳过，查看 " + str(log))
     blob = gzip.compress(raw.read_bytes(), mtime=0)
     dest.write_bytes(blob)
     env.update(finished=time.strftime("%Y-%m-%dT%H:%M:%S%z"), sha256=hashlib.sha256(blob).hexdigest())

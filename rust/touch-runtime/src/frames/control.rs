@@ -26,7 +26,7 @@ impl State {
 
     /// 控制帧与调用帧分离。进入子任务后，只能修改本层控制状态。
     pub(super) fn begin(&mut self, program: &Program, kind: Kind, range: [i32; 3]) -> Result<bool> {
-        let row = &program.0[self.pc as usize];
+        let row = &program.nodes[self.pc as usize];
         if kind == Kind::Break {
             let base = self.frames.last().ok_or(Error::Invalid)?.base;
             for item in self.controls[base..].iter_mut().rev() {
@@ -81,7 +81,7 @@ impl State {
         let pc = top.pc;
         match &mut top.state {
             StateKind::Sequence(next) => {
-                let outputs = &program.0[pc as usize].outputs;
+                let outputs = &program.nodes[pc as usize].outputs;
                 while *next + 1 < outputs.len() {
                     self.pc = outputs[*next];
                     *next += 1;

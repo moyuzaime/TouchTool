@@ -38,11 +38,15 @@ struct Node {
     outputs: Box<[i32]>,
 }
 
-struct Program(Vec<Node>);
+/// 只读入口及出口表。可由多个根任务和已派发的分支共同持有，不含运行状态。
+pub struct Program {
+    nodes: Vec<Node>,
+    entry: i32,
+}
 
 impl Program {
     /// 每个执行入口一行，内容为任务下标、动作类别、出口数量、目标表。-1 表示本层结束。
-    fn decode(data: &[i64]) -> Result<Self> {
+    pub fn compile(data: &[i64], entry: i32) -> Result<Self> {
         fn take(data: &[i64], i: &mut usize) -> Result<i32> {
             let value = *data.get(*i).ok_or(Error::Invalid)?;
             *i += 1;
@@ -105,7 +109,26 @@ impl Program {
                 }
             }
         }
-        Ok(Self(rows))
+        if entry != END
+            && !rows
+                .get(entry as usize)
+                .is_some_and(|r| r.task == 0 && r.kind != Kind::Enter)
+        {
+            return Err(Error::Invalid);
+        }
+        Ok(Self { nodes: rows, entry })
+    }
+
+    /// 计划自身、Arc 计数、节点实际容量和所有出口。调用栈、分支状态归各自实例。
+    pub fn retained_bytes(&self) -> usize {
+        std::mem::size_of::<Self>()
+            + 2 * std::mem::size_of::<usize>()
+            + self.nodes.capacity() * std::mem::size_of::<Node>()
+            + self
+                .nodes
+                .iter()
+                .map(|row| std::mem::size_of_val(&*row.outputs))
+                .sum::<usize>()
     }
 }
 
@@ -146,16 +169,13 @@ pub struct Frames {
 
 impl Frames {
     pub fn open(data: &[i64], entry: i32) -> Result<Self> {
-        let plan = Arc::new(Program::decode(data)?);
-        if entry != END
-            && !plan
-                .0
-                .get(entry as usize)
-                .is_some_and(|r| r.task == 0 && r.kind != Kind::Enter)
-        {
-            return Err(Error::Invalid);
-        }
-        Ok(Self::new(plan, entry, 0))
+        Ok(Self::start(Arc::new(Program::compile(data, entry)?)))
+    }
+
+    /// 创建全新的根实例。原生计划句柄被清理后，已启动的实例仍持有自己的引用。
+    pub fn start(plan: Arc<Program>) -> Self {
+        let entry = plan.entry;
+        Self::new(plan, entry, 0)
     }
 
     fn new(plan: Arc<Program>, entry: i32, task: i32) -> Self {
@@ -185,7 +205,11 @@ impl Frames {
         if state.closed || ticket <= 0 || state.ticket != ticket || index <= 0 {
             return Err(Error::Stale);
         }
-        let row = self.plan.0.get(state.pc as usize).ok_or(Error::Invalid)?;
+        let row = self
+            .plan
+            .nodes
+            .get(state.pc as usize)
+            .ok_or(Error::Invalid)?;
         if row.kind != Kind::Parallel {
             return Err(Error::Invalid);
         }
@@ -229,7 +253,7 @@ impl Frames {
                 Kind::Leave
             }
         } else {
-            let node = self.plan.0.get(s.pc as usize).ok_or(Error::Invalid)?;
+            let node = self.plan.nodes.get(s.pc as usize).ok_or(Error::Invalid)?;
             if node.task != frame.task {
                 return Err(Error::Invalid);
             }
@@ -260,7 +284,7 @@ impl Frames {
             if edge != 0 {
                 return Err(Error::Invalid);
             }
-            let outputs = &self.plan.0[pc as usize].outputs;
+            let outputs = &self.plan.nodes[pc as usize].outputs;
             s.pc = if pending == Kind::Repeat {
                 outputs[0]
             } else {
@@ -271,7 +295,7 @@ impl Frames {
         let kind = if pc == END {
             Kind::Leave
         } else {
-            self.plan.0[pc as usize].kind
+            self.plan.nodes[pc as usize].kind
         };
         if matches!(kind, Kind::Return | Kind::Leave) {
             if s.frames.len() < 2 || edge <= 0 {
@@ -279,10 +303,10 @@ impl Frames {
             }
             let parent = s.frames.pop().ok_or(Error::Invalid)?;
             s.controls.truncate(parent.base);
-            let call = &self.plan.0[parent.caller as usize];
+            let call = &self.plan.nodes[parent.caller as usize];
             s.pc = *call.outputs.get(edge as usize).ok_or(Error::Invalid)?;
         } else {
-            let row = &self.plan.0[pc as usize];
+            let row = &self.plan.nodes[pc as usize];
             if matches!(
                 kind,
                 Kind::Parallel | Kind::Call | Kind::Loop | Kind::Sequence | Kind::Break
@@ -300,7 +324,7 @@ impl Frames {
             };
             s.pc = *row.outputs.get(edge as usize).ok_or(Error::Invalid)?;
             if kind == Kind::Call {
-                let task = self.plan.0[s.pc as usize].task;
+                let task = self.plan.nodes[s.pc as usize].task;
                 if s.frames.len() >= DEPTH || s.frames.iter().any(|f| f.task == task) {
                     return Err(Error::Recursion);
                 }
@@ -318,6 +342,47 @@ impl Frames {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_plan_is_read_only_and_outlives_the_cache() {
+        let data = [0, 4, 2, -1, 1, 0, 0, 1, -1];
+        let plan = Arc::new(Program::compile(&data, 0).unwrap());
+        let weight = plan.retained_bytes();
+        assert!(weight >= 2 * std::mem::size_of::<Node>() + 3 * std::mem::size_of::<i32>());
+        let weak = Arc::downgrade(&plan);
+        let left = Frames::start(plan.clone());
+        let right = Frames::start(plan.clone());
+        let ticket = left.advance(0, 0).unwrap().ticket;
+        let branch = left.fork(ticket, 1).unwrap();
+        left.cancel().unwrap();
+        assert_eq!(plan.retained_bytes(), weight);
+        drop(plan);
+        drop(left);
+        let event = right.advance(0, 0).unwrap();
+        assert_eq!((event.pc, event.steps, event.ticket), (0, 1, 1));
+        assert!(right.fork(event.ticket, 1).is_ok());
+        assert_eq!(right.advance(event.ticket, 0).unwrap().kind, Kind::Done);
+        drop(right);
+        assert_eq!(weak.strong_count(), 1);
+        assert_eq!(branch.advance(0, 0).unwrap().pc, 1);
+        drop(branch);
+        assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn invalid_root_is_rejected_before_publication() {
+        let data = [0, 1, 2, 1, -1, 1, 2, 1, 2, 1, 0, 1, -1];
+        for entry in [-2, 1, 2, 3, i32::MAX] {
+            assert!(matches!(
+                Program::compile(&data, entry),
+                Err(Error::Invalid)
+            ));
+        }
+        for entry in [0, END] {
+            let plan = Arc::new(Program::compile(&data, entry).unwrap());
+            assert_eq!(Frames::start(plan).advance(0, 0).unwrap().pc, entry);
+        }
+    }
 
     #[test]
     fn nested_call_with_alternate_return_and_implicit_leave() {

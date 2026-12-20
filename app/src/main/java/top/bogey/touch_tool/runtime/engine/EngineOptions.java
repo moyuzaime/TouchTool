@@ -1,36 +1,51 @@
 package top.bogey.touch_tool.runtime.engine;
 
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.concurrent.atomic.AtomicLong;
 
 import top.bogey.touch_tool.runtime.engine.TaskSnapshot.Program;
 import top.bogey.touch_tool.runtime.nativecore.RustCompiler;
+import top.bogey.touch_tool.runtime.nativecore.RustFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 
 /** 仅在运行入口读取开关。默认保持 Java，压测可分别关闭版本复用和轻量上下文。 */
 public final class EngineOptions {
     private static final long CACHE_BYTES = 16L * 1024 * 1024;
 
+    private static final AtomicLong LEASED_BYTES = new AtomicLong();
+
     private EngineOptions() { }
+
+    // 每套开关独占一个缓存。TTD1 中 Java 引用只记槽号，故还需比较实际解析出的跨任务出口表。
+    record Version(Program payload, String entry, long[] frames, int first) {
+        boolean same(Version other) {
+            return first == other.first && entry.equals(other.entry)
+                    && Arrays.equals(frames, other.frames) && payload.same(other.payload);
+        }
+    }
 
     static final class Plan implements PlanCache.Plan {
         final RustHandle handle;
         final DelayGraph graph;
         private final long retained;
 
-        private Plan(RustHandle handle, DelayGraph graph) {
+        private Plan(RustHandle handle, DelayGraph graph, boolean frames) {
             this.handle = handle;
             this.graph = graph;
-            retained = Math.addExact(graph == null ? 0 : graph.retainedBytes(), RustCompiler.retainedBytes(handle));
+            retained = frames ? RustFrames.retainedBytes(handle)
+                    : Math.addExact(graph == null ? 0 : graph.retainedBytes(), RustCompiler.retainedBytes(handle));
         }
 
         // 仅成功构造的计划转交给缓存。读取重量失败也要归还刚创建的句柄。
-        static Plan compile(Program payload, DelayGraph graph) {
+        static Plan compile(Version version, DelayGraph graph) {
             long start = System.nanoTime();
             EngineDiagnostics.COMPILES.incrementAndGet();
             try {
-                RustHandle handle = payload.compile();
+                boolean frames = version.frames != null;
+                RustHandle handle = frames ? RustFrames.compile(version.frames, version.first) : version.payload.compile();
                 try {
-                    return new Plan(handle, graph);
+                    return new Plan(handle, graph, frames);
                 } catch (Throwable failure) {
                     handle.close();
                     throw failure;
@@ -44,18 +59,21 @@ public final class EngineOptions {
         @Override public void close() { handle.close(); }
     }
 
-    private static final PlanCache.Versions<Program> VERSIONS = new PlanCache.Versions<>() {
-        @Override public boolean equivalent(Program stored, Program requested) {
+    private static final PlanCache.Versions<Version> VERSIONS = new PlanCache.Versions<>() {
+        @Override public boolean equivalent(Version stored, Version requested) {
             return stored.same(requested);
         }
-        @Override public long retainedBytes(Program payload) { return payload.size() + 256L; }
+        @Override public long retainedBytes(Version version) {
+            return version.payload.size() + 256L + 2L * version.entry.length()
+                    + (version.frames == null ? 0 : Long.BYTES * (long) version.frames.length);
+        }
     };
 
     public enum Feature {
         RUST_DATA, RUST_COMPILER, RUST_PLAN_CACHE, RUST_VM, RUST_COMPUTE, RUST_CONTEXT, RUST_COMPLEX_TASK
     }
 
-    record Mode(boolean isolated, boolean compute, boolean complex, PlanCache<Program, Plan> plans) { }
+    record Mode(boolean isolated, boolean compute, boolean complex, boolean cache, PlanCache<Version, Plan> plans) { }
     private static volatile Mode current;
 
     static Mode mode() { return current; }
@@ -83,7 +101,8 @@ public final class EngineOptions {
         Mode old;
         synchronized (EngineOptions.class) {
             old = current;
-            current = enabled ? new Mode(isolated, compute, complex, new PlanCache<>(capacity, VERSIONS)) : null;
+            current = enabled ? new Mode(isolated, compute, complex, capacity > 0,
+                    new PlanCache<>(capacity, VERSIONS, LEASED_BYTES)) : null;
         }
         if (old != null) old.plans.close();
     }
@@ -98,6 +117,9 @@ public final class EngineOptions {
         Mode mode = current;
         if (mode != null) mode.plans.clear();
     }
+
+    // 单独报告已淘汰但仍有实例借用的计划，跨开关切换统计，和缓存占用不重复。
+    public static long leasedBytes() { return LEASED_BYTES.get(); }
 
     static long cachedBytes() {
         Mode mode = current;

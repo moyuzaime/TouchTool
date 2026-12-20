@@ -8,19 +8,28 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class PlanCacheTest {
     private static final class MockPlan implements PlanCache.Plan {
         final AtomicInteger closed = new AtomicInteger();
         @Override public long retainedBytes() { return 9; }
-        @Override public void close() { assertEquals(1, closed.incrementAndGet()); }
+        boolean failClose;
+        @Override public void close() {
+            assertEquals(1, closed.incrementAndGet());
+            if (failClose) throw new IllegalStateException("模拟句柄异常");
+        }
     }
 
     private static PlanCache<String, MockPlan> cache(long budget) {
+        return cache(budget, new AtomicLong());
+    }
+
+    private static PlanCache<String, MockPlan> cache(long budget, AtomicLong leased) {
         return new PlanCache<>(budget, new PlanCache.Versions<>() {
             @Override public boolean equivalent(String a, String b) { return a.equals(b); }
             @Override public long retainedBytes(String s) { return s.length(); }
-        });
+        }, leased);
     }
 
     // 100 个实例重复使用同一版本，参数变动后新旧租约互不影响。
@@ -77,6 +86,101 @@ public class PlanCacheTest {
             finish.countDown();
             worker.shutdownNow();
             cache.close();
+        }
+    }
+
+    // 同任务新编译已开始、旧编译先完成时，旧结果只能借给当次调用者。
+    @Test public void newerRequestWinsEvenIfOldCompileFinishesFirst() throws Exception {
+        AtomicLong bytes = new AtomicLong();
+        var worker = Executors.newFixedThreadPool(2);
+        var staleStarted = new CountDownLatch(1);
+        var freshStarted = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        MockPlan stale = new MockPlan(), fresh = new MockPlan();
+        try (var cache = cache(10, bytes)) {
+            var a = worker.submit(() -> cache.acquire("task", "a", v -> {
+                staleStarted.countDown();
+                await(freshStarted);
+                return stale;
+            }));
+            await(staleStarted);
+            var b = worker.submit(() -> cache.acquire("task", "b", v -> {
+                freshStarted.countDown();
+                await(release);
+                return fresh;
+            }));
+            try (var old = a.get(5, TimeUnit.SECONDS)) {
+                assertSame(stale, old.plan());
+                assertEquals(0, cache.cachedBytes());
+                assertEquals(10, bytes.get());
+                release.countDown();
+                try (var current = b.get(5, TimeUnit.SECONDS);
+                     var hit = cache.acquire("task", "b", v -> { throw new AssertionError(); })) {
+                    assertSame(fresh, current.plan());
+                    assertSame(fresh, hit.plan());
+                    assertEquals(10, cache.cachedBytes());
+                    cache.invalidate("task");
+                    assertEquals(0, cache.cachedBytes());
+                    assertEquals(20, bytes.get());
+                }
+                assertEquals(10, bytes.get());
+                assertEquals(1, fresh.closed.get());
+            }
+            assertEquals(0, bytes.get());
+            assertEquals(1, stale.closed.get());
+        } finally {
+            release.countDown();
+            worker.shutdownNow();
+        }
+    }
+
+    // 旧开关的最后两个持有者必须全部归还后才释放。同一内容在另一个开关下独立编译。
+    @Test public void leasesAcrossReplacementAndClose() {
+        AtomicLong bytes = new AtomicLong();
+        var old = cache(10, bytes);
+        MockPlan first = new MockPlan(), next = new MockPlan();
+        try (var left = old.acquire("task", "a", v -> first);
+             var right = old.acquire("task", "a", v -> { throw new AssertionError(); })) {
+            old.close();
+            assertEquals(10, bytes.get());
+            try (var replacement = cache(10, bytes);
+                 var run = replacement.acquire("task", "a", v -> next)) {
+                assertSame(next, run.plan());
+                assertEquals(10, replacement.cachedBytes());
+                left.close();
+                assertSame(first, right.plan());
+                assertEquals(10, bytes.get());
+                assertEquals(0, first.closed.get());
+            }
+            assertEquals(1, next.closed.get());
+        }
+        assertEquals(1, first.closed.get());
+        assertEquals(0, bytes.get());
+    }
+
+    // 淘汰抛错不能泄漏尚未返回的租约，也不能阻止本批其余计划关闭。
+    @Test public void releaseFailureStillReturnsLeaseAndClosesBatch() {
+        AtomicLong bytes = new AtomicLong();
+        var cache = cache(20, bytes);
+        MockPlan a = new MockPlan(), b = new MockPlan(), c = new MockPlan();
+        a.failClose = true;
+        cache.acquire("a", "x", v -> a).close();
+        cache.acquire("b", "x", v -> b).close();
+        assertThrows(IllegalStateException.class, () -> cache.acquire("c", "xx", v -> c));
+        assertEquals(1, a.closed.get());
+        assertEquals(1, b.closed.get());
+        cache.close();
+        assertEquals(1, c.closed.get());
+        assertEquals(0, bytes.get());
+    }
+
+    // 只用同步点模拟提交顺序，避免依赖机器速度。
+    private static void await(CountDownLatch signal) {
+        try {
+            assertTrue(signal.await(5, TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
         }
     }
 

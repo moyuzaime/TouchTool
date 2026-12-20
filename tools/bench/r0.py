@@ -1,12 +1,15 @@
 """R0 真机压测。只运行 .r0 测试包，不清数据、修改权限或覆盖其它版本。"""
 import argparse
 import csv
+import gzip
 import hashlib
 import json
 import math
-import gzip
+import os
+import threading
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 PKG = "top.bogey.touch_tool.r0"
@@ -14,6 +17,50 @@ RUNNER = PKG + ".test/androidx.test.runner.AndroidJUnitRunner"
 SUITES = {"runtime": "perf.RuntimeBenchTest", "blueprint": "ui.blueprint.BlueprintBenchTest",
           "soak": "perf.EnduranceTest"}
 ROOT = Path(__file__).resolve().parents[2]
+
+
+_leases = threading.local()
+
+
+def require_idle(serial):
+    """主机采集进程消失后，手机测试仍可能继续。无法读取进程状态时也拒绝安装。"""
+    dump = subprocess.check_output(["adb", "-s", serial, "shell", "dumpsys", "activity", "processes"],
+                                   timeout=45, encoding="utf8", errors="replace")
+    if "ACTIVITY MANAGER RUNNING PROCESSES" not in dump:
+        raise RuntimeError("无法确认设备测试状态")
+    if any("ActiveInstrumentation{" in line and " FINISHED " not in line for line in dump.splitlines()):
+        raise RuntimeError("设备上仍有未结束的 instrumentation，拒绝覆盖安装或重新派发")
+
+
+@contextmanager
+def device_guard(serial):
+    """同一用户的所有工作树共用内核锁。进程退出时自动释放，禁止删除锁文件抢占。"""
+    if not serial or serial.startswith("emulator-"):
+        raise ValueError("需要真机序列号")
+    if getattr(_leases, "serial", None) == serial:
+        yield
+        return
+    folder = Path.home() / ".touchtool" / "bench"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (hashlib.sha256(serial.encode()).hexdigest() + ".lock")
+    with path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            raise RuntimeError("该设备已有采集或安装进程 " + serial) from e
+        require_idle(serial)
+        prior = getattr(_leases, "serial", None)
+        _leases.serial = serial
+        try:
+            yield
+        finally:
+            _leases.serial = prior
 
 
 def write_json(path, data):
@@ -39,6 +86,12 @@ def installed_apks(serial):
 
 def run(options):
     """按序独占设备，结果原样落盘。中断的 .partial 与完整样本分开。"""
+    with device_guard(options.serial):
+        _run(options)
+
+
+def _run(options):
+    """持有设备锁后核对包并采样。"""
     adb = ["adb", "-s", options.serial]
 
     def call(*cmd):
@@ -74,23 +127,26 @@ def run(options):
         if env["apk"] != options.apk:
             raise ValueError("隔离安装包与清单不同")
     write_json(dest / (name + "-env.json"), env)
-    ok = False
-    with raw.open("x", encoding="utf8") as fp, (dest / (name + ".log")).open("w", encoding="utf8") as log:
-        with subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r"] + flags + [RUNNER],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8",
-                              errors="replace") as process:
-            for line in process.stdout:
-                if line.startswith("INSTRUMENTATION_STATUS: r0="):
-                    row = json.loads(line.split("=", 1)[1])
-                    print(json.dumps(row, ensure_ascii=False, separators=(",", ":")), file=fp, flush=True)
-                    print(name, row.get("case", row["kind"]), row.get("targetSec", row.get("round", "")),
-                          row.get("error", ""), flush=True)
-                else:
-                    print(line.rstrip(), file=log, flush=True)
-                    if line.strip() == "OK (1 test)":
-                        ok = True
-            if process.wait() or not ok or not raw.stat().st_size:
-                raise RuntimeError("测试中断或跳过，请检查 " + str(log.name))
+    if getattr(options, "transport", None):
+        options.transport(flags, raw, dest / (name + ".log"))
+    else:
+        ok = False
+        with raw.open("x", encoding="utf8") as fp, (dest / (name + ".log")).open("w", encoding="utf8") as log:
+            with subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r"] + flags + [RUNNER],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8",
+                                  errors="replace") as process:
+                for line in process.stdout:
+                    if line.startswith("INSTRUMENTATION_STATUS: r0="):
+                        row = json.loads(line.split("=", 1)[1])
+                        print(json.dumps(row, ensure_ascii=False, separators=(",", ":")), file=fp, flush=True)
+                        print(name, row.get("case", row["kind"]), row.get("targetSec", row.get("round", "")),
+                              row.get("error", ""), flush=True)
+                    else:
+                        print(line.rstrip(), file=log, flush=True)
+                        if line.strip() == "OK (1 test)":
+                            ok = True
+                if process.wait() or not ok or not raw.stat().st_size:
+                    raise RuntimeError("测试中断或跳过，请检查 " + str(log.name))
     raw.rename(target)
     env.update(finished=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                sha256=hashlib.sha256(target.read_bytes()).hexdigest())

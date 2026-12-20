@@ -43,6 +43,20 @@ final class FramePlan {
 
     private record Row(Task task, int owner, Action action, Pin pin, int kind, List<Pin> outputs) { }
 
+    // 在收录每个入口时检查 Rust 解码上限和 JNI 表大小，避免大批动态出口先撑满堆。
+    private static final class Rows {
+        final List<Row> list = new ArrayList<>();
+        int words;
+
+        void add(Row row) {
+            if (list.size() >= 500_000) throw new EngineSession.Rejected("执行入口数量超限");
+            if (row.outputs.size() > 65_536) throw rejected(row.action);
+            words += 3 + row.outputs.size();
+            if (words > 64 * 1024 * 1024 / Long.BYTES) throw new EngineSession.Rejected("执行出口表超限");
+            list.add(row);
+        }
+    }
+
     // 递归调用、跨存档调用、实时计算调用以及尚未适配的卡片都在任何业务开始前交给 Java。
     static void checkTree(Task root) {
         List<Task> tasks = new ArrayList<>();
@@ -65,8 +79,8 @@ final class FramePlan {
     }
 
     // 只处理调用层本身，数据求值继续由现有 Java 针脚与变量作用域处理。
-    RustHandle compile(Task root, ManualStartAction entry) {
-        List<Row> rows = new ArrayList<>();
+    RustHandle compile(Task root, ManualStartAction entry, TaskFrames.Starter starter) {
+        Rows rows = new Rows();
         List<Task> tasks = new ArrayList<>();
         tasks.add(root);
         for (int i = 0; i < tasks.size(); i++) {
@@ -140,32 +154,33 @@ final class FramePlan {
             }
         }
 
-        Map<Pin, Integer> indices = new IdentityHashMap<>();
-        int words = 0;
-        for (Row row : rows) {
+        Map<Pin, Integer> indices = new IdentityHashMap<>(rows.list.size());
+        for (Row row : rows.list) {
             if (indices.put(row.pin, indices.size()) != null) throw rejected(row.action);
-            words = Math.addExact(words, 3 + row.outputs.size());
         }
-        long[] table = new long[words];
+        long[] table = new long[rows.words];
         int pos = 0;
-        for (Row row : rows) {
+        for (Row row : rows.list) {
             table[pos++] = row.owner;
             table[pos++] = row.kind;
             table[pos++] = row.outputs.size();
-            List<String> uids = new ArrayList<>();
+            List<String> uids = new ArrayList<>(row.outputs.size());
+            Set<String> unique = row.outputs.size() > 8 ? new HashSet<>() : null;
             for (Pin output : row.outputs) {
                 if (row.kind == RustFrames.BREAK) {
                     table[pos++] = indices.get(output);
                     continue;
                 }
-                if (!output.isOut() || !output.isVertical() || uids.contains(output.getUid())) throw rejected(row.action);
+                if (!output.isOut() || !output.isVertical()
+                        || (unique == null ? uids.contains(output.getUid()) : !unique.add(output.getUid())))
+                    throw rejected(row.action);
                 boolean enter = row.kind == RustFrames.CALL && uids.isEmpty();
                 uids.add(output.getUid());
                 table[pos++] = enter ? indices.get(output) : next(row.task, output, indices);
             }
             entries.add(new Entry(row.task.getId(), row.action.getId(), row.pin.getId(), uids));
         }
-        return RustFrames.open(table, next(root, entry.getExecutePin(), indices));
+        return starter.start(root, entry.getId(), table, next(root, entry.getExecutePin(), indices));
     }
 
     private static int next(Task task, Pin output, Map<Pin, Integer> indices) {

@@ -250,4 +250,5 @@ if __name__ == "__main__":
     if options.suite=="report":
         report(options.out,options.require_soak)
     else:
-        collect(options)
+        with r0.device_guard(options.serial):
+            collect(options)

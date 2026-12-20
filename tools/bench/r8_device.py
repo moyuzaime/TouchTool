@@ -91,6 +91,7 @@ if __name__ == "__main__":
     if args.builds:
         if not args.serial:
             parser.error("需指定设备")
-        run(args.serial, args.builds, args.out, args.variants)
+        with r0.device_guard(args.serial):
+            run(args.serial, args.builds, args.out, args.variants)
     else:
         analyze(args.out)

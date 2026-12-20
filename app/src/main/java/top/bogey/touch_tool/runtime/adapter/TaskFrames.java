@@ -64,8 +64,19 @@ public final class TaskFrames implements AutoCloseable {
         this.start = start;
     }
 
-    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
+    // 由本次会话绑定缓存。表的唯一所有权交给启动方，后续不再修改。
+    @FunctionalInterface
+    public interface Starter {
+        RustHandle start(Task copy, String entry, long[] table, int first);
+    }
+
+    // 直接调用以及关闭缓存时保留原有一次性建帧路径。
     public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry) {
+        return prepare(task, run, entry, (copy, id, table, first) -> RustFrames.open(table, first));
+    }
+
+    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
+    public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry, Starter starter) {
         if (entry instanceof InnerStartAction inner && inner.getBranch() != null) {
             Branch branch = inner.getBranch();
             TaskFrames frames = new TaskFrames(branch.graph, task, run, inner);
@@ -103,7 +114,7 @@ public final class TaskFrames implements AutoCloseable {
         ManualStartAction start = (ManualStartAction) copy.getAction(entry.getId());
         FramePlan graph = new FramePlan();
         TaskFrames frames = new TaskFrames(graph, copy, run, start);
-        frames.handle = graph.compile(copy, start);
+        frames.handle = graph.compile(copy, start, starter);
         return frames;
     }
 

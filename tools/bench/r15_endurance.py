@@ -120,4 +120,8 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.serial and not options.candidate:
         parser.error("请指定候选包目录")
-    run(options)
+    if options.serial:
+        with r0.device_guard(options.serial):
+            run(options)
+    else:
+        run(options)

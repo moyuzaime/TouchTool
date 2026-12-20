@@ -14,6 +14,7 @@ public record RustCapabilities(int version, long features) {
     public static final long CONTROL = 256;
     public static final long ALLOCATIONS = 512;
     public static final long TICKET = 1024;
+    public static final long FRAME_PLAN = 2048;
 
     public boolean supports(long requested) {
         return version == VERSION && (features & requested) == requested;

@@ -36,6 +36,12 @@ val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
 val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmpty()
 // 独立压测包使用本机调试签名，禁止覆盖用户的正式应用。
 val r0Benchmark = providers.gradleProperty("r0Benchmark").orNull == "true"
+// 减包试验只允许显式指定的 .r0 变体，默认发布和调试配置保持原样。
+val sizeProbe = providers.gradleProperty("r23Apk").orNull
+val sizeProbes = setOf("compressed", "r8", "r8Resources", "r8ResourcesCompressed")
+require(sizeProbe == null || (r0Benchmark && sizeProbe in sizeProbes)) {
+    "请仅在 -Pr0Benchmark=true 时指定 -Pr23Apk= 及以下选项 $sizeProbes"
+}
 val appLabelSuffix: String = appIdSuffix.removePrefix(".")
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
@@ -48,7 +54,11 @@ fun ApplicationBuildType.setAppLabels(suffix: String) {
 }
 
 configure<ApplicationExtension> {
-    if (r0Benchmark) testBuildType = "release"
+    if (r0Benchmark) {
+        testBuildType = "release"
+        // ML Kit 在宿主进程发现注册器，识别实现和模型仅随测试 APK 分发。
+        sourceSets.getByName("release").manifest.srcFile("src/benchmark/AndroidManifest.xml")
+    }
     namespace = "top.bogey.touch_tool"
     compileSdk = common.versions.targetSdk.get().toInt()
     ndkVersion = common.versions.ndkVersion.get()
@@ -97,7 +107,11 @@ configure<ApplicationExtension> {
         }
 
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = sizeProbe?.startsWith("r8") == true
+            if (isMinifyEnabled) {
+                isShrinkResources = sizeProbe?.startsWith("r8Resources") == true
+                proguardFiles("r23-probe.pro")
+            }
             // -PappIdSuffix=.rel 时以「点击助手Rel」并存安装；默认仍是「点击助手」
             if (r0Benchmark) {
                 applicationIdSuffix = ".r0"
@@ -137,6 +151,13 @@ configure<ApplicationExtension> {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+// 仅试验 Release 的 SO 压缩，避免影响同一 Gradle 调用中的 Debug 变体。
+if (sizeProbe == "compressed" || sizeProbe == "r8ResourcesCompressed") {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 
@@ -193,6 +214,8 @@ dependencies {
     // 真机测试依赖（G13）：只进 androidTest 源集，不影响 APK 运行时
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // 隔离长测没有用户导入的模型时，在测试包内离线识别真实画面。
+    androidTestImplementation("com.google.mlkit:text-recognition:16.0.1")
 }
 
 abstract class BuildTouchRust : Exec() {
