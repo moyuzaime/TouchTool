@@ -1,0 +1,22 @@
+{
+  "before": {
+    "top.bogey.touch_tool.r0": "559e245eadd2191fc500f269b558a86891a055bf38ce3fdc2eb515514302ec70",
+    "top.bogey.touch_tool.r0.test": "33a727bd3d8a8657a9f766ad1ee175c377ce2ff5ab5c3b5e531d0244827c0675"
+  },
+  "after": {
+    "top.bogey.touch_tool.r0": "559e245eadd2191fc500f269b558a86891a055bf38ce3fdc2eb515514302ec70",
+    "top.bogey.touch_tool.r0.test": "33a727bd3d8a8657a9f766ad1ee175c377ce2ff5ab5c3b5e531d0244827c0675"
+  },
+  "beforeKHz": [
+    2016000,
+    614400,
+    864000
+  ],
+  "afterKHz": [
+    2016000,
+    844800,
+    864000
+  ],
+  "sha256": "e05fd5afecacc3217bb214cc30b2f04ed0a05033f8d567750e1dc55a57dd153d",
+  "logSha256": "d76969f3f4c492ddde1aef326d61394b73f4ac992699b895de30903eb66a1228"
+}

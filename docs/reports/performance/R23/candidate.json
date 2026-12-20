@@ -1,0 +1,21 @@
+{
+  "commit": "3ea09af9b9cac96c353a413711259a12acb38de7",
+  "tree": "92dbf1803be90e015e329a24b5d26daea4c333fc",
+  "args": "--max-workers=3 -PrustCore=true -Pr0Benchmark=true :app:testReleaseUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest",
+  "sha256": {
+    "app.apk": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+    "libtouch_core.so": "29b3df672ff8efa308e9135100e6fc6cb1ef89f13bca73b6e865b90905b0e414",
+    "libnative.so": "41bb67b042f80e0429f4f29229b565025b7fef22bb3600f85f966bfa3194c910",
+    "test.apk": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+  },
+  "ids": {
+    "libnative.so": "16ba426baf86901ba35f29b3605ca01f4aaf189a",
+    "libtouch_core.so": "97f8552c4c35c9e5fa348a82a0c3c9b4cd7b148d"
+  },
+  "appSource": {
+    "commit": "dd8ec07575cece00b053efe1eb45156c2fda2504",
+    "tree": "1f0a7b119f698fbdf30c3ea56285bc75fda19e97",
+    "args": "--max-workers=3 -PrustCore=true -Pr0Benchmark=true :app:testReleaseUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest"
+  },
+  "testArgs": "--max-workers=3 -PrustCore=true -Pr0Benchmark=true :app:assembleReleaseAndroidTest"
+}

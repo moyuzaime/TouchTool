@@ -1,0 +1,5 @@
+# 逐字节复核设备回执和采样摘要，检出时保留原始换行。
+*.log binary
+*.jsonl -text whitespace=cr-at-eol
+*.gz binary
+*.partial -text

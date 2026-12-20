@@ -1,0 +1,14 @@
+{
+  "time": "2026-12-20T22:10:07.309381+08:00",
+  "serial": "dae279cb",
+  "frequency": "/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq\r\n2016000\r\n/sys/devices/system/cpu/cpufreq/policy3/scaling_cur_freq\r\n2592000\r\n/sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq\r\n864000",
+  "battery": [
+    "AC powered: true",
+    "USB powered: false",
+    "Wireless powered: false",
+    "Dock powered: false",
+    "level: 100",
+    "temperature: 290",
+    "Capacity level: -1"
+  ]
+}

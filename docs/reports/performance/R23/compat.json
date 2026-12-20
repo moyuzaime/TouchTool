@@ -1,0 +1,318 @@
+{
+  "build": {
+    "commit": "3ea09af9b9cac96c353a413711259a12acb38de7",
+    "tree": "92dbf1803be90e015e329a24b5d26daea4c333fc",
+    "frozenSha256": "f205cce1f4083625ac57d79f2912e2726b6a81c56129aa288c83daa4f5c229ba",
+    "originalFilesChecked": true,
+    "serial": "dae279cb",
+    "model": "23113RKC6C",
+    "sha256": {
+      "top.bogey.touch_tool.r0": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+      "top.bogey.touch_tool.r0.test": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+    }
+  },
+  "passed": {
+    "baseline": {
+      "sha256": "e638d65ecd30e8e5c2a96b2e8043a2cc0fadd523f8645322afbe3faf17bcf08c",
+      "tests": 4,
+      "rows": 17
+    },
+    "replay": {
+      "sha256": "1bb39e6d469bb3c855c21ca3a661224600fcd2016ae46b894efef720870656f5",
+      "tests": 7,
+      "rows": 21
+    },
+    "edits": {
+      "sha256": "d359db763536e3cfc947d34f6967ddf9d0b96e86ee9293aad11efa3172c6bbcf",
+      "tests": 2,
+      "rows": 2
+    },
+    "settings": {
+      "sha256": "16064c9908598e231704083ae0063ead132182753c1383bb3693e11615d24846",
+      "tests": 2,
+      "rows": 9
+    },
+    "regression": {
+      "sha256": "931dd5c0f0de5e50368a45c54e0a74a1f9706f266b566e7e8a5b10cdd7e536c8",
+      "tests": 92,
+      "rows": 44
+    },
+    "boundary": {
+      "sha256": "9fbabe0e814e491cb7f3b71e242998056c9a7cdd8a13dd02654193fdeaba25f3",
+      "tests": 3,
+      "rows": 14
+    },
+    "windows": {
+      "sha256": "b5e0bab689b1c9d2294930c38fe52da29270d13578f0784bb385f88b04b13f96",
+      "tests": 3,
+      "rows": 3
+    },
+    "matrix": {
+      "sha256": "3d1cbbf98faf7bb4c2143e2d87634b5f8377c6870bc0de772c1984e9ff6086bf",
+      "tests": 3,
+      "rows": 234
+    },
+    "pressure": {
+      "sha256": "294b2e6f0e62ed2ee051bde48266d78c1b3fb7e778f67e7318688c72f45eea10",
+      "tests": 3,
+      "rows": 8
+    },
+    "scalar": {
+      "sha256": "ca968b1bec3a85fd15e4a7074609ca96bb1fe7eac5b37efb9ced4736296f8f70",
+      "tests": 3,
+      "rows": 0
+    },
+    "detailFailure": {
+      "sha256": "eda0dc5f11adb3adc0001c2d735e8c2b28d0866f8dd64b9b8f7b3de2839eb8d2",
+      "tests": 7,
+      "rows": 0
+    },
+    "contracts": {
+      "sha256": "d36410834c0be9c75f35e5ad0741aa613027398e4958ce319c4e41feb54658bf",
+      "tests": 1,
+      "rows": 245
+    },
+    "probe": {
+      "sha256": "db15a3fe65535d06ec6b7ac65484268e138d5da8b9bec6413247d097ba6ddb51",
+      "tests": 6,
+      "rows": 3
+    },
+    "trim": {
+      "sha256": "d4223347200edd7ac78c6b8e95d85a8934546dc3c81a85d494ffa7dd7ede5157",
+      "tests": 1,
+      "rows": 2
+    },
+    "persist": {
+      "sha256": "24d04c152af0af76074ab4d21a071ad985eeee0bff8ac22bd0bdfaef1057d630",
+      "tests": 1,
+      "rows": 5
+    },
+    "switches": {
+      "sha256": "1e35738f3284a3384dbf271c01577bab12daab55af02a9aec93e1975e11da5a2",
+      "tests": 1,
+      "rows": 102
+    },
+    "queued": {
+      "sha256": "2eb275cb984b9649329888143411288c0971dc26bfa7d84938868c81173cb235",
+      "tests": 1,
+      "rows": 9
+    },
+    "triggers": {
+      "sha256": "7f99496134ec270f6fd864ff9faad492726fe4d497504a699f24a717000152e8",
+      "tests": 1,
+      "rows": 10
+    },
+    "network": {
+      "sha256": "b7ec0de0f803f0c1509dbecf404f6d5bd2afc23e5788c330b28e070c0d3730f9",
+      "tests": 1,
+      "rows": 15
+    },
+    "ws": {
+      "sha256": "9e24cbcb82de48151aff55af6dbdee62a6901a936eefb2be854062312a3baf79",
+      "tests": 1,
+      "rows": 13
+    },
+    "waits": {
+      "sha256": "595becac3deb83f8c37c54e2d0dc064617d2405626439e9bb1201dc5fc9aa981",
+      "tests": 1,
+      "rows": 6
+    },
+    "special": {
+      "sha256": "652f7885c30068c467d5ebb50dac0d9b829277ab59b6d6c50d744cacc63a1651",
+      "tests": 29,
+      "rows": 0
+    },
+    "themes": {
+      "sha256": "8d7fb401af667a8a05f4da59595f5b5007f7fa8d4ddce10115415cffca1f1274",
+      "tests": 13,
+      "rows": 0
+    },
+    "picker": {
+      "sha256": "528f9665fdf618a2d69bdb5c9e685d1f2c8491e0e783e5080a6b0760b6952220",
+      "tests": 12,
+      "rows": 0
+    },
+    "pickerExtra": {
+      "sha256": "1a31481ca128ac668642af053f924adacf2c286664c9b59aaf4ab74a0e6c57f3",
+      "tests": 2,
+      "rows": 0
+    },
+    "editor": {
+      "sha256": "38860f80d4de9d0f313f5e1d235f2f37a8140538422e2c18a5b73044b38206ae",
+      "tests": 6,
+      "rows": 0
+    },
+    "editorPagesLand": {
+      "sha256": "c21f70061d44a61dcf882dbed4383255423f41a928256f802677752ed84c76ca",
+      "tests": 4,
+      "rows": 0
+    },
+    "texture": {
+      "sha256": "dbf5bf18a2501c4adc34c94368037846cc6614320e19cb70126ecfa01b2cf750",
+      "tests": 5,
+      "rows": 0
+    },
+    "detailWait": {
+      "sha256": "fcb511383d235d2c1b4171cc67124647d46f67948c9324f775881380001a111b",
+      "tests": 5,
+      "rows": 0
+    },
+    "writeReceipt": {
+      "sha256": "f293e042d58fdca2057798115e1d9f4abf5b8bf860dca4c134a20a164406993b",
+      "tests": 1,
+      "rows": 0
+    },
+    "readReceipt": {
+      "sha256": "d66b393b0ee7be0f1064de74dc30eff6d1e37fc03788fe1b399e54c313c9ea8c",
+      "tests": 1,
+      "rows": 0
+    }
+  },
+  "details": {
+    "actions": 243,
+    "boundary": {
+      "sha256": [
+        "9fbabe0e814e491cb7f3b71e242998056c9a7cdd8a13dd02654193fdeaba25f3",
+        "b5e0bab689b1c9d2294930c38fe52da29270d13578f0784bb385f88b04b13f96"
+      ],
+      "methods": 6,
+      "rows": 17,
+      "controlledRevoke": 3,
+      "controlledScreen": 8,
+      "injectedTrimBytes": [
+        4953,
+        4953,
+        4953
+      ],
+      "processDeathTested": false,
+      "activityMessages": 2,
+      "deniedProxyAttempts": 8,
+      "systemOverlay": "detached",
+      "systemMessages": 2
+    },
+    "persist": {
+      "archive": {
+        "kind": "archive",
+        "roots": 2,
+        "copies": 2,
+        "plainBytes": 8137,
+        "encryptedBytes": 8189
+      },
+      "edits": [
+        {
+          "kind": "edit",
+          "path": "JAVA",
+          "oldMs": 4,
+          "newMs": 11,
+          "steps": 3
+        },
+        {
+          "kind": "edit",
+          "path": "RUST_VM",
+          "oldMs": 4,
+          "newMs": 11,
+          "steps": 3
+        }
+      ]
+    },
+    "switches": {
+      "rounds": 100,
+      "sameActivity": 100,
+      "foregroundMs": {
+        "count": 100,
+        "max": 189,
+        "p50": 98,
+        "p95": 123,
+        "p99": 151
+      },
+      "backgroundMs": {
+        "count": 100,
+        "max": 384,
+        "p50": 186,
+        "p95": 237,
+        "p99": 367
+      },
+      "resources": {
+        "pssKiB": {
+          "count": 100,
+          "max": 346044,
+          "p50": 238525,
+          "p95": 295034,
+          "p99": 343579
+        },
+        "nativeBytes": {
+          "count": 100,
+          "max": 77177376,
+          "p50": 47692352,
+          "p95": 76930352,
+          "p99": 77072016
+        },
+        "javaBytes": {
+          "count": 100,
+          "max": 171848320,
+          "p50": 67838680,
+          "p95": 105423264,
+          "p99": 158622272
+        },
+        "threads": {
+          "count": 100,
+          "max": 50,
+          "p50": 46,
+          "p95": 50,
+          "p99": 50
+        },
+        "thermal": {
+          "count": 100,
+          "max": 0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0
+        }
+      }
+    },
+    "trim": {
+      "removed": 673248,
+      "retained": 0
+    },
+    "disk": {
+      "receiptSha256": "6c7dc4d773b0c81fe11517692275cb2f170cda86ea69b07d56b27ec822009405",
+      "paired": true
+    }
+  },
+  "tests": 222,
+  "rows": 762,
+  "excluded": {
+    "s4Picker": [
+      "top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreviewDeviceTest#pickAndMatchBatchItemOnDevice",
+      "top.bogey.touch_tool.ui.blueprint.picker.ImagePickerPreviewDeviceTest#tapThroughPreviewOnDevice",
+      "top.bogey.touch_tool.ui.blueprint.picker.ImagePreviewSaveDeviceTest#batchPickerChecksLiveLinks",
+      "top.bogey.touch_tool.ui.blueprint.picker.ImagePreviewSaveDeviceTest#pickerEntryFollowsPin",
+      "top.bogey.touch_tool.ui.blueprint.picker.ImagePreviewSaveDeviceTest#saveFromTemplateWidget",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#attachedInputFields",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#colorDraftCancelSaveUndoAndRegion",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#cycleVisualTargets",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#directOcrLinkRequiredAtOpenAndSave",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#dragDoesNotShrinkPickers",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#edgeChoicesStayOnScreen",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#exactAndRegexAreIndependent",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#fullImageAndRestoreStayOnScreen",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#linkedOcrQueryDoesNotExecuteOrReplaceUpstream",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#liveColorTracksUntilRestore",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#liveNodeFollowsVisibleTarget",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#matchCurrentWindowByIdentityAndRegex",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#matchScreenAndRejectWrongSize",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#ocrImageInputsSaveOnlyThisCard",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#ocrLongResultsKeepFirstHitInView",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#ocrQueryKeyboardEditsOnlyDraft",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#ocrQueryOnSelectedImage",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#pickOcrImageAndSaveTogether",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#pickedOcrHitKeepsScreenOrigin",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#recognizeFixtureText",
+      "top.bogey.touch_tool.ui.blueprint.picker.PickerTargetDeviceTest#replayOnlyOnTouchInputs"
+    ],
+    "s4Special": [
+      "continuousCanvas"
+    ],
+    "s4Run": "需要真实无障碍服务"
+  }
+}

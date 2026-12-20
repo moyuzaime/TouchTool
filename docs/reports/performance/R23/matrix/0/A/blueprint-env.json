@@ -1,0 +1,30 @@
+{
+  "serial": "dae279cb",
+  "fixture": "R0.1",
+  "model": "23113RKC6C",
+  "system": "17",
+  "size": "Physical size: 1440x3200",
+  "density": "Physical density: 560",
+  "revision": "3ea09af9b9cac96c353a413711259a12acb38de7",
+  "flags": [
+    "-e",
+    "suite",
+    "blueprint",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.ui.blueprint.BlueprintBenchTest",
+    "-e",
+    "rounds",
+    "10",
+    "-e",
+    "seconds",
+    "0"
+  ],
+  "started": "2026-12-20T21:55:39+0800",
+  "apk": {
+    "top.bogey.touch_tool.r0": "e44eb9994e50dfa5eaadb171d6b5da5dfe099775de0cc12d12e999f806802f21",
+    "top.bogey.touch_tool.r0.test": "09c342cc96b12ffea506852ab0484c78de7a30c26c25ca1b4befca038495536c"
+  },
+  "finished": "2026-12-20T22:01:54+0800",
+  "sha256": "690b17e2fccd19fd20309a0ee9ef0147e6b631687bd98d01aa5dbef4af7929b8"
+}

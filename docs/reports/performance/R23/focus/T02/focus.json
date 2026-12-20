@@ -1,0 +1,2434 @@
+{
+  "samples": {
+    "0C": {
+      "groups": {
+        "T02/10000": {
+          "suite": "runtime",
+          "expected": 10000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 3014800,
+              "p50": 1212416,
+              "p95": 2588672,
+              "p99": 3014800
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 69,
+              "p50": 16,
+              "p95": 58,
+              "p99": 69
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 93043608,
+              "p50": 74808216,
+              "p95": 91831192,
+              "p99": 93043608
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 78004768,
+              "p50": 77899216,
+              "p95": 77899456,
+              "p99": 78004768
+            },
+            "ns": {
+              "count": 30,
+              "max": 13787709,
+              "p50": 3771667,
+              "p95": 9790520,
+              "p99": 13787709
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 4168928.3102749907,
+              "p50": 2617372.812039915,
+              "p95": 4038110.067573734,
+              "p99": 4168928.3102749907
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 284357,
+              "p50": 266529,
+              "p95": 283169,
+              "p99": 284357
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 44,
+              "p50": 44,
+              "p95": 44,
+              "p99": 44
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        },
+        "T02/100000": {
+          "suite": "runtime",
+          "expected": 100000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 12042240,
+              "p50": 12009472,
+              "p95": 12025856,
+              "p99": 12042240
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 150,
+              "p50": 46,
+              "p95": 91,
+              "p99": 150
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 1,
+              "p50": 0,
+              "p95": 1,
+              "p99": 1
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 130,
+              "p50": 0,
+              "p95": 28,
+              "p99": 130
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 261307352,
+              "p50": 116390952,
+              "p95": 249281496,
+              "p99": 261307352
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77909072,
+              "p50": 67392544,
+              "p95": 77899216,
+              "p99": 77909072
+            },
+            "ns": {
+              "count": 30,
+              "max": 58009687,
+              "p50": 32972291,
+              "p95": 42710885,
+              "p99": 58009687
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3288510.280507954,
+              "p50": 3021243.14608333,
+              "p95": 3240768.8724149805,
+              "p99": 3288510.280507954
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 468473,
+              "p50": 299572,
+              "p95": 437129,
+              "p99": 468473
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 44,
+              "p50": 44,
+              "p95": 44,
+              "p99": 44
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        }
+      },
+      "windows": {},
+      "env": {
+        "runtime": {
+          "serial": "dae279cb",
+          "fixture": "R0.1",
+          "model": "23113RKC6C",
+          "system": "17",
+          "size": "Physical size: 1440x3200",
+          "density": 560,
+          "revision": "3ea09af9b9cac96c353a413711259a12acb38de7",
+          "flags": [
+            "-e",
+            "suite",
+            "runtime",
+            "-e",
+            "class",
+            "top.bogey.touch_tool.perf.RuntimeBenchTest",
+            "-e",
+            "rounds",
+            "30",
+            "-e",
+            "seconds",
+            "0",
+            "-e",
+            "group",
+            "C",
+            "-e",
+            "only",
+            "T02"
+          ],
+          "started": "2026-12-20T23:18:30+0800",
+          "apk": {
+            "top.bogey.touch_tool.r0": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+            "top.bogey.touch_tool.r0.test": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+          },
+          "finished": "2026-12-20T23:18:36+0800",
+          "sha256": "4b40017898bbcf407897e3840da1ee7ac4f494995e0f11a9ac177195ede9a976",
+          "kind": "env",
+          "api": 37,
+          "abi": "arm64-v8a",
+          "refreshHz": 120.00000762939453,
+          "version": "261220_2131",
+          "apkBytes": 35541405,
+          "heapLimit": 536870912,
+          "group": "C",
+          "canvas": true,
+          "rustEnabled": false
+        }
+      }
+    },
+    "0E": {
+      "groups": {
+        "T02/10000": {
+          "suite": "runtime",
+          "expected": 10000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 3096720,
+              "p50": 1212416,
+              "p95": 2260992,
+              "p99": 3096720
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 61,
+              "p50": 18,
+              "p95": 56,
+              "p99": 61
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 88278720,
+              "p50": 70026944,
+              "p95": 87066304,
+              "p99": 88278720
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77969184,
+              "p50": 77862512,
+              "p95": 77862688,
+              "p99": 77969184
+            },
+            "ns": {
+              "count": 30,
+              "max": 12748750,
+              "p50": 3647135,
+              "p95": 11176771,
+              "p99": 12748750
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3166383.6447418877,
+              "p50": 2708879.680503895,
+              "p95": 3143110.208130472,
+              "p99": 3166383.6447418877
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 272846,
+              "p50": 264063,
+              "p95": 271662,
+              "p99": 272846
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 45,
+              "p50": 45,
+              "p95": 45,
+              "p99": 45
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        },
+        "T02/100000": {
+          "suite": "runtime",
+          "expected": 100000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 12025856,
+              "p50": 12009472,
+              "p95": 12009472,
+              "p99": 12025856
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 169,
+              "p50": 42,
+              "p95": 74,
+              "p99": 169
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 1,
+              "p50": 0,
+              "p95": 0,
+              "p99": 1
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 25,
+              "p50": 0,
+              "p95": 0,
+              "p99": 25
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 302126800,
+              "p50": 124372736,
+              "p95": 292587264,
+              "p99": 302126800
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77875664,
+              "p50": 77862688,
+              "p95": 77862880,
+              "p99": 77875664
+            },
+            "ns": {
+              "count": 30,
+              "max": 64794271,
+              "p50": 31819792,
+              "p95": 44901823,
+              "p99": 64794271
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 4367815.680274844,
+              "p50": 3117171.515972465,
+              "p95": 4360227.331788534,
+              "p99": 4367815.680274844
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 483058,
+              "p50": 313930,
+              "p95": 470174,
+              "p99": 483058
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 45,
+              "p50": 45,
+              "p95": 45,
+              "p99": 45
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        }
+      },
+      "windows": {},
+      "env": {
+        "runtime": {
+          "serial": "dae279cb",
+          "fixture": "R0.1",
+          "model": "23113RKC6C",
+          "system": "17",
+          "size": "Physical size: 1440x3200",
+          "density": 560,
+          "revision": "3ea09af9b9cac96c353a413711259a12acb38de7",
+          "flags": [
+            "-e",
+            "suite",
+            "runtime",
+            "-e",
+            "class",
+            "top.bogey.touch_tool.perf.RuntimeBenchTest",
+            "-e",
+            "rounds",
+            "30",
+            "-e",
+            "seconds",
+            "0",
+            "-e",
+            "group",
+            "E",
+            "-e",
+            "only",
+            "T02"
+          ],
+          "started": "2026-12-20T23:18:39+0800",
+          "apk": {
+            "top.bogey.touch_tool.r0": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+            "top.bogey.touch_tool.r0.test": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+          },
+          "finished": "2026-12-20T23:18:44+0800",
+          "sha256": "374b7a21cd76394a7e3dfddfe367dcf9d2bfd45684ac4ecaa2cb888545977d7c",
+          "kind": "env",
+          "api": 37,
+          "abi": "arm64-v8a",
+          "refreshHz": 120.00000762939453,
+          "version": "261220_2131",
+          "apkBytes": 35541405,
+          "heapLimit": 536870912,
+          "group": "E",
+          "canvas": true,
+          "rustEnabled": true
+        }
+      }
+    },
+    "1E": {
+      "groups": {
+        "T02/10000": {
+          "suite": "runtime",
+          "expected": 10000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 2949264,
+              "p50": 1212416,
+              "p95": 2752512,
+              "p99": 2949264
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 63,
+              "p50": 17,
+              "p95": 52,
+              "p99": 63
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 93073832,
+              "p50": 74822056,
+              "p95": 91845032,
+              "p99": 93073832
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 78052720,
+              "p50": 77945136,
+              "p95": 77945168,
+              "p99": 78052720
+            },
+            "ns": {
+              "count": 30,
+              "max": 12596719,
+              "p50": 3545625,
+              "p95": 11643959,
+              "p99": 12596719
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3189422.3445826387,
+              "p50": 2773484.2700452884,
+              "p95": 3184343.221249759,
+              "p99": 3189422.3445826387
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 285215,
+              "p50": 267257,
+              "p95": 284027,
+              "p99": 285215
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 44,
+              "p50": 44,
+              "p95": 44,
+              "p99": 44
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        },
+        "T02/100000": {
+          "suite": "runtime",
+          "expected": 100000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 12042240,
+              "p50": 12009472,
+              "p95": 12042240,
+              "p99": 12042240
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 163,
+              "p50": 48,
+              "p95": 82,
+              "p99": 163
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 1,
+              "p50": 0,
+              "p95": 1,
+              "p99": 1
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 133,
+              "p50": 0,
+              "p95": 28,
+              "p99": 133
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 258533176,
+              "p50": 113047144,
+              "p95": 249328104,
+              "p99": 258533176
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77958144,
+              "p50": 67440304,
+              "p95": 77945264,
+              "p99": 77958144
+            },
+            "ns": {
+              "count": 30,
+              "max": 63687656,
+              "p50": 34857760,
+              "p95": 45653125,
+              "p99": 63687656
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3097563.620626887,
+              "p50": 2862586.843012703,
+              "p95": 3087064.89248108,
+              "p99": 3097563.620626887
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 439569,
+              "p50": 294776,
+              "p95": 426246,
+              "p99": 439569
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 44,
+              "p50": 44,
+              "p95": 44,
+              "p99": 44
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        }
+      },
+      "windows": {},
+      "env": {
+        "runtime": {
+          "serial": "dae279cb",
+          "fixture": "R0.1",
+          "model": "23113RKC6C",
+          "system": "17",
+          "size": "Physical size: 1440x3200",
+          "density": 560,
+          "revision": "3ea09af9b9cac96c353a413711259a12acb38de7",
+          "flags": [
+            "-e",
+            "suite",
+            "runtime",
+            "-e",
+            "class",
+            "top.bogey.touch_tool.perf.RuntimeBenchTest",
+            "-e",
+            "rounds",
+            "30",
+            "-e",
+            "seconds",
+            "0",
+            "-e",
+            "group",
+            "E",
+            "-e",
+            "only",
+            "T02"
+          ],
+          "started": "2026-12-20T23:18:47+0800",
+          "apk": {
+            "top.bogey.touch_tool.r0": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+            "top.bogey.touch_tool.r0.test": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+          },
+          "finished": "2026-12-20T23:18:53+0800",
+          "sha256": "aa6f085e8deda76e5c62ad4c51afe109d3fc19ba2712a9cca51a8e4b8eae6b30",
+          "kind": "env",
+          "api": 37,
+          "abi": "arm64-v8a",
+          "refreshHz": 120.00000762939453,
+          "version": "261220_2131",
+          "apkBytes": 35541405,
+          "heapLimit": 536870912,
+          "group": "E",
+          "canvas": true,
+          "rustEnabled": true
+        }
+      }
+    },
+    "1C": {
+      "groups": {
+        "T02/10000": {
+          "suite": "runtime",
+          "expected": 10000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 2965648,
+              "p50": 1212416,
+              "p95": 2686976,
+              "p99": 2965648
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 53,
+              "p50": 17,
+              "p95": 53,
+              "p99": 53
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 88396008,
+              "p50": 70144232,
+              "p95": 87183592,
+              "p99": 88396008
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77969104,
+              "p50": 77860752,
+              "p95": 77860752,
+              "p99": 77969104
+            },
+            "ns": {
+              "count": 30,
+              "max": 10932604,
+              "p50": 3642448,
+              "p95": 9715417,
+              "p99": 10932604
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3208502.2743468373,
+              "p50": 2610788.823735203,
+              "p95": 3176756.309435125,
+              "p99": 3208502.2743468373
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 281041,
+              "p50": 263209,
+              "p95": 279857,
+              "p99": 281041
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 45,
+              "p50": 45,
+              "p95": 45,
+              "p99": 45
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        },
+        "T02/100000": {
+          "suite": "runtime",
+          "expected": 100000,
+          "total": 30,
+          "passed": 30,
+          "warmups": 1,
+          "warmupErrors": [],
+          "complete": true,
+          "failures": [],
+          "metrics": {
+            "delta_alloc": {
+              "count": 30,
+              "max": 12042240,
+              "p50": 12009472,
+              "p95": 12025856,
+              "p99": 12042240
+            },
+            "delta_blockingGcMs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "delta_cpuMs": {
+              "count": 30,
+              "max": 155,
+              "p50": 47,
+              "p95": 98,
+              "p99": 155
+            },
+            "delta_gc": {
+              "count": 30,
+              "max": 1,
+              "p50": 0,
+              "p95": 1,
+              "p99": 1
+            },
+            "delta_gcMs": {
+              "count": 30,
+              "max": 145,
+              "p50": 0,
+              "p95": 35,
+              "p99": 145
+            },
+            "javaBytes": {
+              "count": 30,
+              "max": 278192776,
+              "p50": 113815904,
+              "p95": 268669224,
+              "p99": 278192776
+            },
+            "jniCalls": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "jniNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "nativeBytes": {
+              "count": 30,
+              "max": 77873712,
+              "p50": 67364064,
+              "p95": 77860944,
+              "p99": 77873712
+            },
+            "ns": {
+              "count": 30,
+              "max": 57575989,
+              "p50": 32566614,
+              "p95": 50414063,
+              "p99": 57575989
+            },
+            "opsPerSec": {
+              "count": 30,
+              "max": 3225627.58536067,
+              "p50": 3062792.1080545704,
+              "p95": 3178465.9693408986,
+              "p99": 3225627.58536067
+            },
+            "planNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "prepareTotalNs": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "pssKiB": {
+              "count": 30,
+              "max": 458746,
+              "p50": 304584,
+              "p95": 445564,
+              "p99": 458746
+            },
+            "tempTenthsC": {
+              "count": 30,
+              "max": 279,
+              "p50": 279,
+              "p95": 279,
+              "p99": 279
+            },
+            "thermal": {
+              "count": 30,
+              "max": 0,
+              "p50": 0,
+              "p95": 0,
+              "p99": 0
+            },
+            "threads": {
+              "count": 30,
+              "max": 45,
+              "p50": 45,
+              "p95": 45,
+              "p99": 45
+            }
+          },
+          "engines": {
+            "java-direct": 30
+          },
+          "jniCalls": 0
+        }
+      },
+      "windows": {},
+      "env": {
+        "runtime": {
+          "serial": "dae279cb",
+          "fixture": "R0.1",
+          "model": "23113RKC6C",
+          "system": "17",
+          "size": "Physical size: 1440x3200",
+          "density": 560,
+          "revision": "3ea09af9b9cac96c353a413711259a12acb38de7",
+          "flags": [
+            "-e",
+            "suite",
+            "runtime",
+            "-e",
+            "class",
+            "top.bogey.touch_tool.perf.RuntimeBenchTest",
+            "-e",
+            "rounds",
+            "30",
+            "-e",
+            "seconds",
+            "0",
+            "-e",
+            "group",
+            "C",
+            "-e",
+            "only",
+            "T02"
+          ],
+          "started": "2026-12-20T23:18:56+0800",
+          "apk": {
+            "top.bogey.touch_tool.r0": "6f2c8119017c4907a7f584f64f7940f55d11410e0fcd66991fe5bfc9cf4cddb8",
+            "top.bogey.touch_tool.r0.test": "33d7e2a6941aede549ff97e97ff25075aea8a1cef2c3d76793f6d8dbd84ef600"
+          },
+          "finished": "2026-12-20T23:19:02+0800",
+          "sha256": "6808929f521a1c5c94f4f3159a55cf2f152bea0ff8f041f00ee85d678b863d1b",
+          "kind": "env",
+          "api": 37,
+          "abi": "arm64-v8a",
+          "refreshHz": 120.00000762939453,
+          "version": "261220_2131",
+          "apkBytes": 35541405,
+          "heapLimit": 536870912,
+          "group": "C",
+          "canvas": true,
+          "rustEnabled": false
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "0": {
+      "T02/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 30,
+        "baselineTotal": 30,
+        "candidatePassed": 30,
+        "candidateTotal": 30,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": -327680,
+            "reduction": 0.12658227848101267
+          },
+          "p99": {
+            "absolute": 81920,
+            "reduction": -0.027172615098845696
+          },
+          "max": {
+            "absolute": 81920,
+            "reduction": -0.027172615098845696
+          }
+        },
+        "delta_blockingGcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_cpuMs": {
+          "p50": {
+            "absolute": 2,
+            "reduction": -0.125
+          },
+          "p95": {
+            "absolute": -2,
+            "reduction": 0.034482758620689655
+          },
+          "p99": {
+            "absolute": -8,
+            "reduction": 0.11594202898550725
+          },
+          "max": {
+            "absolute": -8,
+            "reduction": 0.11594202898550725
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_gcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "javaBytes": {
+          "p50": {
+            "absolute": -4781272,
+            "reduction": 0.0639137284065162
+          },
+          "p95": {
+            "absolute": -4764888,
+            "reduction": 0.051887467604689264
+          },
+          "p99": {
+            "absolute": -4764888,
+            "reduction": 0.05121134167540021
+          },
+          "max": {
+            "absolute": -4764888,
+            "reduction": 0.05121134167540021
+          }
+        },
+        "jniCalls": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "jniNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "nativeBytes": {
+          "p50": {
+            "absolute": -36704,
+            "reduction": 0.0004711729062844484
+          },
+          "p95": {
+            "absolute": -36768,
+            "reduction": 0.0004719930264981568
+          },
+          "p99": {
+            "absolute": -35584,
+            "reduction": 0.0004561772429090488
+          },
+          "max": {
+            "absolute": -35584,
+            "reduction": 0.0004561772429090488
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -124532,
+            "reduction": 0.03301776111199636
+          },
+          "p95": {
+            "absolute": 1386251,
+            "reduction": -0.14159115144037293
+          },
+          "p99": {
+            "absolute": -1038959,
+            "reduction": 0.07535399826033462
+          },
+          "max": {
+            "absolute": -1038959,
+            "reduction": 0.07535399826033462
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 91506.86846398003,
+            "multiple": 1.0349613429325193
+          },
+          "p95": {
+            "absolute": -894999.8594432622,
+            "multiple": 0.7783616978075549
+          },
+          "p99": {
+            "absolute": -1002544.665533103,
+            "multiple": 0.7595198115875077
+          },
+          "max": {
+            "absolute": -1002544.665533103,
+            "multiple": 0.7595198115875077
+          }
+        },
+        "planNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "prepareTotalNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "pssKiB": {
+          "p50": {
+            "absolute": -2466,
+            "reduction": 0.009252276487736794
+          },
+          "p95": {
+            "absolute": -11507,
+            "reduction": 0.04063651035247502
+          },
+          "p99": {
+            "absolute": -11511,
+            "reduction": 0.040480804059685536
+          },
+          "max": {
+            "absolute": -11511,
+            "reduction": 0.040480804059685536
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "threads": {
+          "p50": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "p95": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "p99": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "max": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          }
+        }
+      },
+      "T02/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 30,
+        "baselineTotal": 30,
+        "candidatePassed": 30,
+        "candidateTotal": 30,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": -16384,
+            "reduction": 0.0013623978201634877
+          },
+          "p99": {
+            "absolute": -16384,
+            "reduction": 0.0013605442176870747
+          },
+          "max": {
+            "absolute": -16384,
+            "reduction": 0.0013605442176870747
+          }
+        },
+        "delta_blockingGcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_cpuMs": {
+          "p50": {
+            "absolute": -4,
+            "reduction": 0.08695652173913043
+          },
+          "p95": {
+            "absolute": -17,
+            "reduction": 0.18681318681318682
+          },
+          "p99": {
+            "absolute": 19,
+            "reduction": -0.12666666666666668
+          },
+          "max": {
+            "absolute": 19,
+            "reduction": -0.12666666666666668
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "max": {
+            "absolute": 0,
+            "reduction": 0.0
+          }
+        },
+        "delta_gcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": -28,
+            "reduction": 1.0
+          },
+          "p99": {
+            "absolute": -105,
+            "reduction": 0.8076923076923077
+          },
+          "max": {
+            "absolute": -105,
+            "reduction": 0.8076923076923077
+          }
+        },
+        "javaBytes": {
+          "p50": {
+            "absolute": 7981784,
+            "reduction": -0.06857735814378424
+          },
+          "p95": {
+            "absolute": 43305768,
+            "reduction": -0.17372235282156684
+          },
+          "p99": {
+            "absolute": 40819448,
+            "reduction": -0.15621239772848028
+          },
+          "max": {
+            "absolute": 40819448,
+            "reduction": -0.15621239772848028
+          }
+        },
+        "jniCalls": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "jniNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "nativeBytes": {
+          "p50": {
+            "absolute": 10470144,
+            "reduction": -0.15536056926416072
+          },
+          "p95": {
+            "absolute": -36336,
+            "reduction": 0.00046644885360592076
+          },
+          "p99": {
+            "absolute": -33408,
+            "reduction": 0.0004288075719859685
+          },
+          "max": {
+            "absolute": -33408,
+            "reduction": 0.0004288075719859685
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -1152499,
+            "reduction": 0.03495356146165276
+          },
+          "p95": {
+            "absolute": 2190938,
+            "reduction": -0.05129694690241141
+          },
+          "p99": {
+            "absolute": 6784584,
+            "reduction": -0.11695605252964043
+          },
+          "max": {
+            "absolute": 6784584,
+            "reduction": -0.11695605252964043
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 95928.369889135,
+            "multiple": 1.0317512908596895
+          },
+          "p95": {
+            "absolute": 1119458.4593735537,
+            "multiple": 1.3454298974858232
+          },
+          "p99": {
+            "absolute": 1079305.3997668903,
+            "multiple": 1.3282049644680378
+          },
+          "max": {
+            "absolute": 1079305.3997668903,
+            "multiple": 1.3282049644680378
+          }
+        },
+        "planNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "prepareTotalNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "pssKiB": {
+          "p50": {
+            "absolute": 14358,
+            "reduction": -0.0479283778190218
+          },
+          "p95": {
+            "absolute": 33045,
+            "reduction": -0.07559553358390772
+          },
+          "p99": {
+            "absolute": 14585,
+            "reduction": -0.031133064232090217
+          },
+          "max": {
+            "absolute": 14585,
+            "reduction": -0.031133064232090217
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "threads": {
+          "p50": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "p95": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "p99": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          },
+          "max": {
+            "absolute": 1,
+            "reduction": -0.022727272727272728
+          }
+        }
+      }
+    },
+    "1": {
+      "T02/10000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 30,
+        "baselineTotal": 30,
+        "candidatePassed": 30,
+        "candidateTotal": 30,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": 65536,
+            "reduction": -0.024390243902439025
+          },
+          "p99": {
+            "absolute": -16384,
+            "reduction": 0.005524593613267657
+          },
+          "max": {
+            "absolute": -16384,
+            "reduction": 0.005524593613267657
+          }
+        },
+        "delta_blockingGcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_cpuMs": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 0.018867924528301886
+          },
+          "p99": {
+            "absolute": 10,
+            "reduction": -0.18867924528301888
+          },
+          "max": {
+            "absolute": 10,
+            "reduction": -0.18867924528301888
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_gcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "javaBytes": {
+          "p50": {
+            "absolute": 4677824,
+            "reduction": -0.06668864804165224
+          },
+          "p95": {
+            "absolute": 4661440,
+            "reduction": -0.0534669413483216
+          },
+          "p99": {
+            "absolute": 4677824,
+            "reduction": -0.05291895081958905
+          },
+          "max": {
+            "absolute": 4677824,
+            "reduction": -0.05291895081958905
+          }
+        },
+        "jniCalls": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "jniNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "nativeBytes": {
+          "p50": {
+            "absolute": 84384,
+            "reduction": -0.0010837809529504674
+          },
+          "p95": {
+            "absolute": 84416,
+            "reduction": -0.0010841919430729361
+          },
+          "p99": {
+            "absolute": 83616,
+            "reduction": -0.001072424790209209
+          },
+          "max": {
+            "absolute": 83616,
+            "reduction": -0.001072424790209209
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": -96823,
+            "reduction": 0.026581848251505582
+          },
+          "p95": {
+            "absolute": 1928542,
+            "reduction": -0.19850326548000977
+          },
+          "p99": {
+            "absolute": 1664115,
+            "reduction": -0.15221579415114642
+          },
+          "max": {
+            "absolute": 1664115,
+            "reduction": -0.15221579415114642
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": 162695.44631008524,
+            "multiple": 1.0623165860183668
+          },
+          "p95": {
+            "absolute": 7586.9118146342225,
+            "multiple": 1.0023882574159373
+          },
+          "p99": {
+            "absolute": -19079.929764198605,
+            "multiple": 0.9940533220385257
+          },
+          "max": {
+            "absolute": -19079.929764198605,
+            "multiple": 0.9940533220385257
+          }
+        },
+        "planNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "prepareTotalNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "pssKiB": {
+          "p50": {
+            "absolute": 4048,
+            "reduction": -0.015379413317933657
+          },
+          "p95": {
+            "absolute": 4170,
+            "reduction": -0.014900467024230231
+          },
+          "p99": {
+            "absolute": 4174,
+            "reduction": -0.01485192551976402
+          },
+          "max": {
+            "absolute": 4174,
+            "reduction": -0.01485192551976402
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "threads": {
+          "p50": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "p99": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "max": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          }
+        }
+      },
+      "T02/100000": {
+        "newFailures": [],
+        "historical": [],
+        "resolved": [],
+        "baselinePassed": 30,
+        "baselineTotal": 30,
+        "candidatePassed": 30,
+        "candidateTotal": 30,
+        "state": "comparable",
+        "delta_alloc": {
+          "p50": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p95": {
+            "absolute": 16384,
+            "reduction": -0.0013623978201634877
+          },
+          "p99": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "max": {
+            "absolute": 0,
+            "reduction": 0.0
+          }
+        },
+        "delta_blockingGcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "delta_cpuMs": {
+          "p50": {
+            "absolute": 1,
+            "reduction": -0.02127659574468085
+          },
+          "p95": {
+            "absolute": -16,
+            "reduction": 0.16326530612244897
+          },
+          "p99": {
+            "absolute": 8,
+            "reduction": -0.05161290322580645
+          },
+          "max": {
+            "absolute": 8,
+            "reduction": -0.05161290322580645
+          }
+        },
+        "delta_gc": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "p99": {
+            "absolute": 0,
+            "reduction": 0.0
+          },
+          "max": {
+            "absolute": 0,
+            "reduction": 0.0
+          }
+        },
+        "delta_gcMs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": -7,
+            "reduction": 0.2
+          },
+          "p99": {
+            "absolute": -12,
+            "reduction": 0.08275862068965517
+          },
+          "max": {
+            "absolute": -12,
+            "reduction": 0.08275862068965517
+          }
+        },
+        "javaBytes": {
+          "p50": {
+            "absolute": -768760,
+            "reduction": 0.00675441632480466
+          },
+          "p95": {
+            "absolute": -19341120,
+            "reduction": 0.07198859516563014
+          },
+          "p99": {
+            "absolute": -19659600,
+            "reduction": 0.07066898099467543
+          },
+          "max": {
+            "absolute": -19659600,
+            "reduction": 0.07066898099467543
+          }
+        },
+        "jniCalls": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "jniNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "nativeBytes": {
+          "p50": {
+            "absolute": 76240,
+            "reduction": -0.001131760696623054
+          },
+          "p95": {
+            "absolute": 84320,
+            "reduction": -0.0010829563021994698
+          },
+          "p99": {
+            "absolute": 84432,
+            "reduction": -0.0010842169691358747
+          },
+          "max": {
+            "absolute": 84432,
+            "reduction": -0.0010842169691358747
+          }
+        },
+        "ns": {
+          "p50": {
+            "absolute": 2291146,
+            "reduction": -0.0703526009796413
+          },
+          "p95": {
+            "absolute": -4760938,
+            "reduction": 0.09443670509159319
+          },
+          "p99": {
+            "absolute": 6111667,
+            "reduction": -0.1061495791240338
+          },
+          "max": {
+            "absolute": 6111667,
+            "reduction": -0.1061495791240338
+          }
+        },
+        "opsPerSec": {
+          "p50": {
+            "absolute": -200205.26504186727,
+            "multiple": 0.9346330870726208
+          },
+          "p95": {
+            "absolute": -91401.07685981877,
+            "multiple": 0.9712436509494006
+          },
+          "p99": {
+            "absolute": -128063.96473378316,
+            "multiple": 0.9602979695129734
+          },
+          "max": {
+            "absolute": -128063.96473378316,
+            "multiple": 0.9602979695129734
+          }
+        },
+        "planNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "prepareTotalNs": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "pssKiB": {
+          "p50": {
+            "absolute": -9808,
+            "reduction": 0.03220129750741996
+          },
+          "p95": {
+            "absolute": -19318,
+            "reduction": 0.04335628551678322
+          },
+          "p99": {
+            "absolute": -19177,
+            "reduction": 0.041803089291241775
+          },
+          "max": {
+            "absolute": -19177,
+            "reduction": 0.041803089291241775
+          }
+        },
+        "tempTenthsC": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "thermal": {
+          "p50": {
+            "absolute": 0
+          },
+          "p95": {
+            "absolute": 0
+          },
+          "p99": {
+            "absolute": 0
+          },
+          "max": {
+            "absolute": 0
+          }
+        },
+        "threads": {
+          "p50": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "p95": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "p99": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          },
+          "max": {
+            "absolute": -1,
+            "reduction": 0.022222222222222223
+          }
+        }
+      }
+    }
+  }
+}

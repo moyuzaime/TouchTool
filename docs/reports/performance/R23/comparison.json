@@ -1,0 +1,486 @@
+{
+  "matrix": {
+    "states": {
+      "comparable": 404,
+      "resolved": 16
+    },
+    "excluded": [
+      {
+        "pair": "0A-B",
+        "case": "T08-timeout/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-B",
+        "case": "T08-timeout/4",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-B",
+        "case": "T08-timeout/8",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-B",
+        "case": "T15-clip/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-E",
+        "case": "T08-timeout/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-E",
+        "case": "T08-timeout/4",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-E",
+        "case": "T08-timeout/8",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "0A-E",
+        "case": "T15-clip/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-B",
+        "case": "T08-timeout/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-B",
+        "case": "T08-timeout/4",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-B",
+        "case": "T08-timeout/8",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-B",
+        "case": "T15-clip/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-E",
+        "case": "T08-timeout/2",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-E",
+        "case": "T08-timeout/4",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-E",
+        "case": "T08-timeout/8",
+        "state": "resolved",
+        "mismatch": []
+      },
+      {
+        "pair": "1A-E",
+        "case": "T15-clip/2",
+        "state": "resolved",
+        "mismatch": []
+      }
+    ],
+    "repeatedOver5Pct": [
+      {
+        "pair": "A-B",
+        "case": "T09/10000",
+        "metric": "window_pssKiB",
+        "quantile": "p50",
+        "increased": [
+          0.18473778965096696,
+          0.2362652290796774
+        ]
+      },
+      {
+        "pair": "A-B",
+        "case": "T10/1000",
+        "metric": "window_pssKiB",
+        "quantile": "p50",
+        "increased": [
+          0.2796324321551326,
+          0.2988401346097298
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T02/10000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.16230754537936193,
+          0.11969852423945118
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T02/10000",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.3659795505210426,
+          0.31785827398266264
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T03/100000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.12818139766307993,
+          0.16474167047506894
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T03/100000",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.14625658754134674,
+          0.17651317274640946
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T05/10",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.42464602458378714,
+          0.4472530462915369
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T05/50",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.13640588036498816,
+          0.2591921023471341
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T05/100",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.0832554070767096,
+          0.16652405614351123
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T06/1000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.11697275815229008,
+          0.20267660241142135
+        ]
+      },
+      {
+        "pair": "B-C",
+        "case": "T09/1000",
+        "metric": "window_pssKiB",
+        "quantile": "p50",
+        "increased": [
+          0.9031543274244004,
+          0.9036249564308121
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T01-limit/200001",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.8675372094363386,
+          0.10380974422514666
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T02/10000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.36774199447705785,
+          0.1563930811251346
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T03/100000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.1588845354989299,
+          0.12301645566078838
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T04/10",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.11898226488102598,
+          0.14340398253576697
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T04/100",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.0629614490458064,
+          0.2822693044289138
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T05/10",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.21717753228566983,
+          0.2739999395277114
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T05/50",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.10451165934437309,
+          0.20253853127833182
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T06/10000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.08813576686849327,
+          0.06076830400997818
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T08/4",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.08884796146841432,
+          0.06954792899408284
+        ]
+      },
+      {
+        "pair": "B-D",
+        "case": "T09/1000",
+        "metric": "window_pssKiB",
+        "quantile": "p50",
+        "increased": [
+          0.9598540145985401,
+          0.9652317880794702
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T02/10000",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.22432267885653148,
+          0.15554838083387734
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T04/50",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.49405935871352813,
+          0.30187650496971496
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T04/50",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.2750964451114528,
+          0.19771856027821072
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T04/100",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.20509790037452402,
+          0.15349320843091335
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T04/100",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.144853238611368,
+          0.06994
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T07/100",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.23624945062213093,
+          0.1019449286026969
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T07/1000",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.056838397223889746,
+          0.07368681708239616
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T08/8",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.3933353888075771,
+          0.13442119362364227
+        ]
+      },
+      {
+        "pair": "C-E",
+        "case": "T15-clip/2",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.2277435180204411,
+          0.12919041239029957
+        ]
+      },
+      {
+        "pair": "A-E",
+        "case": "T09/1000",
+        "metric": "window_pssKiB",
+        "quantile": "p50",
+        "increased": [
+          0.29048295454545453,
+          0.18811234487263226
+        ]
+      }
+    ]
+  },
+  "pair": {
+    "states": {
+      "comparable": 84
+    },
+    "excluded": [],
+    "repeatedOver5Pct": [
+      {
+        "pair": "v31-candidate",
+        "case": "T01/1000",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.08413456409695572,
+          0.11170141392959577
+        ]
+      },
+      {
+        "pair": "v31-candidate",
+        "case": "T01-limit/200001",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.3647138556818372,
+          0.8628564787217756
+        ]
+      },
+      {
+        "pair": "v31-candidate",
+        "case": "T03/10000",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.2764630436623589,
+          0.31776255749862403
+        ]
+      },
+      {
+        "pair": "v31-candidate",
+        "case": "T04/10",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.11681183264872796,
+          0.3276738516742774
+        ]
+      },
+      {
+        "pair": "v31-candidate",
+        "case": "T04/50",
+        "metric": "ns",
+        "quantile": "p50",
+        "increased": [
+          0.16930975788974356,
+          0.07203690990590801
+        ]
+      },
+      {
+        "pair": "v31-candidate",
+        "case": "T04/50",
+        "metric": "ns",
+        "quantile": "p95",
+        "increased": [
+          0.11977802984981858,
+          0.10839927138523384
+        ]
+      }
+    ]
+  }
+}

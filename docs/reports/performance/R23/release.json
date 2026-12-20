@@ -1,0 +1,14 @@
+{
+  "commit": "dd8ec07575cece00b053efe1eb45156c2fda2504",
+  "tree": "1f0a7b119f698fbdf30c3ea56285bc75fda19e97",
+  "args": "--max-workers=3 -PrustCore=true :app:assembleRelease",
+  "sha256": {
+    "app.apk": "3e38d365a1e8472089cbcab565fcf46e28e502caa543791a1157173405da79c1",
+    "libtouch_core.so": "effee8929882d235371d99372e4b68fc16d38914acb0db295b5f7059ba911dd0",
+    "libnative.so": "41bb67b042f80e0429f4f29229b565025b7fef22bb3600f85f966bfa3194c910"
+  },
+  "ids": {
+    "libnative.so": "16ba426baf86901ba35f29b3605ca01f4aaf189a",
+    "libtouch_core.so": "1d8f8dd4187cf4863468dcffe07f88d419614480"
+  }
+}
