@@ -21,7 +21,7 @@
 7. **UI 文档同步**：新增或改动界面/交互组件（按钮、弹窗、选择组、多选浮层、悬浮窗等）时，必须同步更新 `docs/UI组件说明.md` 与对应截图；截图原图放 `docs/ui/images/src/`，在 `docs/ui/annotations.json` 登记红框编号后运行 `python tools/docs/annotate_ui.py`，并用 `--check` 校验。
 8. **虚拟屏说明同步**：`docs/虚拟屏使用说明.md` 由 `tools/docs/gen_display_guide.py` 根据代码事实（设置页布局/文案、建屏参数、flags、屏生命周期、失败原因、动作卡、预览与录制参数）与 `tools/docs/display_guide_data.json` 生成。改这些来源后执行 `./gradlew.bat generateDocs`；`./gradlew.bat checkDocs` 会校验说明是否漂移。新增/修改档位时若数据键对不上，生成会直接报错并指出要补哪一项。
 9. **所有改动写入总更新日志**：新增、修改、修复都记录到 `更新日志.md`（唯一更新日志）——条目加到 `tools/docs/doc_data.json`，执行 `./gradlew.bat generateDocs` 生成生成段，`./gradlew.bat checkDocs` 校验；不要另建分散的更新日志文档。
-10. **针脚类型说明同步**：每当新增一种针脚类型（含基础类型、子类型或新的注册组合）时，必须在同一次改动中同步更新 [docs/针脚类型说明.md](docs/针脚类型说明.md)，写明定义、用途、使用方式和示例，并核对类型统计与自定义支持情况。
+10. **针脚类型说明同步**：每当新增一种针脚类型（含基础类型、子类型或新的注册组合）时，必须在同一次改动中同步更新 [docs/针脚类型说明.md](docs/针脚类型说明.md)，写明定义、用途、使用方式和示例，并核对类型统计与自定义支持情况。新增或改动针脚时，按说明中的「更新针脚渲染图」补齐 `PinGalleryDeviceTest` 示例，在模拟器上用项目默认浅色主题、关闭动态配色、标准字号、320 dpi 渲染，四周留 24 px。整卡默认全展开，演示筛选时按示例展开。预览宽度取原宽的 40%（上限 320 px），点击查看原图。运行 `python tools/docs/gen_pin_previews.py --source <导出目录>` 同步，再用 `--check` 校验。
 11. **UI 统一使用 Material 3 Expressive**。新建或改动的页面、菜单、弹窗、按钮、卡片、悬浮窗和自定义控件统一遵循 Material 3 Expressive。沿用项目的 `Theme.TouchTool`，优先复用已有组件与样式，保持同类控件的排版、圆角、间距、图标和交互反馈一致。文字、图标及背景按主题取色。交付前检查浅色、深色和横竖屏下的可读性与操作范围。
 
 ## 注意事项

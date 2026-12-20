@@ -18,6 +18,11 @@ import re
 import sys
 from pathlib import Path
 
+if __package__:
+    from .doc_preview import size_preview
+else:
+    from doc_preview import size_preview
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "docs" / "卡片使用说明.md"
 OUT = ROOT / "docs" / "docs" / "cards" / "index.html"
@@ -249,17 +254,6 @@ def render() -> str:
             parts.append("</ul>")
     parts.append(FOOT)
     return "\n".join(parts)
-
-
-def size_preview(match: re.Match) -> str:
-    """按 PNG 原宽统一缩小预览，保留原图链接。"""
-    path, label, _ = match.groups()
-    with (SRC.parent / path).open("rb") as image:
-        header = image.read(24)
-    if len(header) != 24 or header[12:16] != b"IHDR":
-        raise ValueError(f"无效的卡片 PNG {path}")
-    width = min(320, round(int.from_bytes(header[16:20], "big") * 0.4))
-    return f'[<img src="{path}" alt="{label}" width="{width}">]({path})'
 
 
 def main() -> int:

@@ -109,9 +109,11 @@ public class PinGalleryDeviceTest {
             config.setLocale(Locale.SIMPLIFIED_CHINESE);
             config.uiMode = Configuration.UI_MODE_NIGHT_NO;
             config.fontScale = 1f;
+            config.densityDpi = 320;
             context = new ContextThemeWrapper(base.createConfigurationContext(config), R.style.Theme_TouchTool_DayNight);
             directory = base.getExternalFilesDir("pins");
             assertNotNull(directory);
+            assertEquals(320, context.getResources().getDisplayMetrics().densityDpi);
             createSamples();
             for (PinType type : PinType.values()) {
                 for (PinSubType sub : PinSubType.values()) {
@@ -123,6 +125,20 @@ public class PinGalleryDeviceTest {
         // 等待 Material 输入框的浮动标签动画结束，主线程保持空闲。
         Thread.sleep(500);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> samples.forEach(this::save));
+        saveRegistry();
+    }
+
+    // 将本轮真实注册项交给文档脚本核对文件名、统计和自定义列。
+    private void saveRegistry() {
+        try (FileOutputStream stream = new FileOutputStream(new File(directory, "_registry.tsv"))) {
+            for (PinInfo info : rendered) {
+                String row = info.getType().name() + "\t" + info.getSubType().name()
+                        + "\t" + info.isCustomAble() + "\n";
+                stream.write(row.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
     }
 
     // 用真实的显示类型选项生成整卡和下拉多选的局部图。
@@ -141,6 +157,8 @@ public class PinGalleryDeviceTest {
         filter.notifyValueUpdated(task);
         action.setExpandType(Action.ExpandType.HALF);
         card = new CardFactory().create(context, task, action);
+        card.updateCardPos(0, 0);
+        card.ensureWidgets();
         assertEquals(View.GONE, card.getPinView(action.getPinByTitle(context.getString(R.string.pin_area)).getId()).getVisibility());
         samples.put("GET_NODE_INFO", card);
         render(card.getPinView(filter.getId()));
@@ -261,7 +279,7 @@ public class PinGalleryDeviceTest {
         }
     }
 
-    // 以控件自然尺寸在卡片底色上绘制，留出 8dp 边距。
+    // 以控件自然尺寸在卡片底色上绘制，与卡片手册一样四周留 24 px。
     private void save(String name, View view) {
         int free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         view.measure(View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.AT_MOST), free);
@@ -272,10 +290,10 @@ public class PinGalleryDeviceTest {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, width, height);
         prepareDraw(view);
-        int pad = Math.round(context.getResources().getDisplayMetrics().density * 8);
+        int pad = 24;
         Bitmap bitmap = Bitmap.createBitmap(width + pad * 2, height + pad * 2, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        if (view != card) canvas.drawColor(card.getCardBackgroundColor().getDefaultColor());
+        canvas.drawColor(view == card ? android.graphics.Color.WHITE : card.getCardBackgroundColor().getDefaultColor());
         canvas.saveLayer(null, null);
         canvas.translate(pad, pad);
         view.draw(canvas);
