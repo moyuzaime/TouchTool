@@ -14,7 +14,6 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.utils.DisplayUtil;
 
 public class CropImageAction extends ExecuteAction implements BusinessAction {
     private final transient Pin sourcePin = new Pin(new PinImage(), R.string.pin_image);
@@ -42,9 +41,11 @@ public class CropImageAction extends ExecuteAction implements BusinessAction {
     public Pin perform(TaskRunnable runnable) {
         PinImage source = getPinValue(runnable, sourcePin);
         PinArea area = getPinValue(runnable, areaPin);
-        Rect areaRect = area.getValue();
-        Bitmap clipBitmap = DisplayUtil.safeClipBitmap(source.getImage(), areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
-        if (clipBitmap != null) {
+        Rect areaRect = new Rect(area.getValue());
+        Bitmap original = source.getImage();
+        if (!areaRect.isEmpty() && original != null && !original.isRecycled()
+                && areaRect.intersect(0, 0, original.getWidth(), original.getHeight())) {
+            Bitmap clipBitmap = Bitmap.createBitmap(original, areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
             imagePin.getValue(PinImage.class).setImage(clipBitmap);
             offsetPin.getValue(PinPoint.class).setValue(areaRect.left, areaRect.top);
         }

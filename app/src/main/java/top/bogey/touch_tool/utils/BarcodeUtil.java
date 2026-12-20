@@ -3,6 +3,7 @@ package top.bogey.touch_tool.utils;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 
+import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
 import com.google.mlkit.vision.barcode.BarcodeScanning;
@@ -12,6 +13,9 @@ import com.google.mlkit.vision.common.InputImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+
+import top.bogey.touch_tool.service.ScreenFrame;
 
 // MLKit 条码识别：二维码与常见一维码（EAN/UPC/Code128/Code39/ITF/DataMatrix/Aztec 等）
 public class BarcodeUtil {
@@ -26,11 +30,19 @@ public class BarcodeUtil {
 
     // 同步识别，调用方需保证在后台线程执行
     public static List<BarcodeInfo> parse(Bitmap bitmap) throws Exception {
+        try (ScreenFrame frame = ScreenFrame.borrowed(bitmap)) {
+            return parseFrame(frame);
+        }
+    }
+
+    // 主屏和虚拟屏由识别任务另持一份租约，兼容外部针脚图片。
+    public static List<BarcodeInfo> parseFrame(ScreenFrame frame) throws Exception {
+        Bitmap bitmap = frame.bitmap();
         List<BarcodeInfo> results = new ArrayList<>();
         if (bitmap == null || bitmap.isRecycled()) return results;
 
-        InputImage image = InputImage.fromBitmap(bitmap, 0);
-        List<Barcode> barcodes = Tasks.await(getScanner().process(image), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        List<Barcode> barcodes = awaitFrame(frame, source -> getScanner().process(InputImage.fromBitmap(source, 0)),
+                TIMEOUT_SECONDS, TimeUnit.SECONDS);
         for (Barcode barcode : barcodes) {
             String text = barcode.getRawValue();
             if (text == null || text.isEmpty()) text = barcode.getDisplayValue();
@@ -39,6 +51,21 @@ public class BarcodeUtil {
             results.add(new BarcodeInfo(text, formatName(barcode.getFormat()), box == null ? new Rect() : box));
         }
         return results;
+    }
+
+    // await 超时或中断不会停止 ML Kit。由完成回调归还像素，提交失败才由调用线程归还。
+    static <T> T awaitFrame(ScreenFrame frame, Function<Bitmap, Task<T>> submit, long timeout, TimeUnit unit)
+            throws Exception {
+        ScreenFrame reader = frame.retain();
+        boolean listening = false;
+        try {
+            Task<T> work = submit.apply(reader.bitmap());
+            work.addOnCompleteListener(Runnable::run, done -> reader.close());
+            listening = true;
+            return Tasks.await(work, timeout, unit);
+        } finally {
+            if (!listening) reader.close();
+        }
     }
 
     private static synchronized BarcodeScanner getScanner() {

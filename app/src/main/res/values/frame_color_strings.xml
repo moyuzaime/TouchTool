@@ -1,0 +1,4 @@
+<resources>
+    <string name="frame_color_no_image">获取颜色失败，图片不可用，已返回默认黑色</string>
+    <string name="frame_color_out_of_bounds">获取颜色失败，位置超出图片范围，已返回默认黑色</string>
+</resources>

@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.google.gson.JsonObject;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import top.bogey.touch_tool.MainApplication;
@@ -18,18 +19,36 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.save.model.LiteRTModel;
 import top.bogey.touch_tool.bean.save.model.ModelResult;
 import top.bogey.touch_tool.bean.save.model.ModelSaver;
+import top.bogey.touch_tool.bean.save.model.OcrModel;
+import top.bogey.touch_tool.bean.save.model.OcrModelConfig;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.runtime.adapter.BusinessAction;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.tree.TreeQuality;
 
 public class ReadScreenTextAction extends ExecuteAction implements SyncAction, BusinessAction {
-    // C5 文本缓存：按「屏 + 帧时间戳 + 区域」失效，同一帧同一区域不重复跑 OCR
-    private static volatile String cachedKey;
-    private static volatile String cachedText;
+    // 用一个不可变条目原子发布键和值。只存虚拟屏元数据、模型标识和文字，不持有位图、任务或模型。
+    private record ModelKey(String id, long time, float threshold, float score, float unclip) {
+        // 模型管理页可原地修改参数，模型编号和导入时间不会随之改变。
+        static ModelKey of(LiteRTModel model) {
+            OcrModelConfig config = model instanceof OcrModel ocr ? ocr.getDetConfig() : null;
+            return config == null ? new ModelKey(model.getId(), model.getTime(), 0, 0, 0)
+                    : new ModelKey(model.getId(), model.getTime(), config.getDetThreshold(),
+                    config.getBoxScore(), config.getUnclipRatio());
+        }
+    }
+
+    private record OcrCache(DisplaySession.FrameInfo info, ModelKey model, Rect area, List<String> lines) {
+        boolean matches(ScreenFrame frame, ModelKey key, Rect roi) {
+            return info.equals(frame.info()) && model.equals(key) && area.equals(roi);
+        }
+    }
+
+    private static volatile OcrCache cached;
 
     private final transient Pin textPin = new Pin(new PinString(), R.string.read_screen_text_action_text, true);
 
@@ -77,66 +96,63 @@ public class ReadScreenTextAction extends ExecuteAction implements SyncAction, B
                     service.getResources().getDisplayMetrics().heightPixels);
             boolean ocrNeeded = treeText.isEmpty() || metrics.shouldOcr();
             if (ocrNeeded) {
-                DisplaySession.FrameSnapshot frame = runnable.tryGetScreenFrame();
-                Bitmap bitmap = frame == null ? null : frame.bitmap();
                 List<LiteRTModel> models = ModelSaver.getInstance().getModelList(LiteRTModel.ModelType.OCR);
-                if (bitmap != null && !models.isEmpty()) {
-                    // C5：OCR 只在「该屏当前可见窗口区域」内跑
-                    Rect ocrRoi = clampRoi(roi, bitmap);
-                    DisplaySession.FrameInfo info = frame.info();
-                    String key = info == null ? null : info.sessionId() + ":" + info.version() + ":"
-                            + ocrRoi.left + "," + ocrRoi.top + "," + ocrRoi.right + "," + ocrRoi.bottom;
-                    if (key != null && key.equals(cachedKey)) {
-                        text = mergeCachedText(treeText, cachedText, metrics);
-                        runnable.addLog("读屏质量 " + metrics.quality + "，命中 OCR 缓存（" + ocrRoi.width()
-                                + "×" + ocrRoi.height() + "）");
-                    } else {
-                        Bitmap region = Bitmap.createBitmap(bitmap, ocrRoi.left, ocrRoi.top,
-                                ocrRoi.width(), ocrRoi.height());
-                        List<ModelResult> results;
-                        try {
-                            results = models.get(0).execute(service, region, 0.6f);
-                        } finally {
-                            if (region != bitmap && !region.isRecycled()) region.recycle();
-                        }
-                        List<String> ocrLines = new java.util.ArrayList<>();
-                        for (ModelResult result : results) {
-                            if (result == null || result.getValue() < 0.5f) continue;
-                            if (result.getText() != null) ocrLines.add(result.getText());
-                        }
-                        String ocrText = String.join("\n", ocrLines);
-                        TreeQuality.MergeResult merged = TreeQuality.mergeOcr(treeText, ocrLines, metrics.quality == TreeQuality.Quality.GOOD);
-                        if (merged.addedLines > 0) {
-                            text = merged.text;
-                            cachedKey = key;
-                            cachedText = ocrText;
-                            runnable.addLog("读屏质量 " + metrics.quality + "，OCR 补 "
-                                    + merged.addedLines + " 行（区域 " + ocrRoi.width() + "×" + ocrRoi.height() + "）");
-                        } else {
-                            runnable.addLog("读屏质量 " + metrics.quality + "，OCR 无有效补字");
-                        }
-                    }
-                } else if (bitmap != null) {
+                if (models.isEmpty()) {
                     runnable.addLog("读屏质量 " + metrics.quality + "，未导入 OCR 模型");
+                } else {
+                    text = readFrame(runnable, service, displayId, models.get(0), treeText, metrics, roi);
                 }
-                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
             } else {
                 runnable.addLog("读屏质量 " + metrics.quality + "，无需 OCR");
             }
+            if (displayId != runnable.getDisplayId() || runnable.isCurrentInterrupt()) text = "";
         }
 
         textPin.getValue(PinString.class).setValue(text);
         return outPin;
     }
 
-    // 缓存命中：把缓存的 OCR 文本按树质量合并规则再算一次（树文本可能变了，以树为准）
-    private String mergeCachedText(String treeText, String ocrText, TreeQuality.Metrics metrics) {
-        if (ocrText == null || ocrText.isEmpty()) return treeText;
-        List<String> lines = new java.util.ArrayList<>();
-        for (String line : ocrText.split("\n")) {
-            if (!line.isEmpty()) lines.add(line);
+    // LiteRT 同步推理返回后才可归还原帧。整屏直接读取，部分区域独立裁切并在异常时释放。
+    static String readFrame(TaskRunnable run, MainAccessibilityService service, int displayId, LiteRTModel model,
+                            String treeText, TreeQuality.Metrics metrics, Rect roi) {
+        try (ScreenFrame frame = run.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            if (bitmap == null) return treeText;
+            if (displayId != frame.displayId() || !frame.isCurrent(run)) return "";
+            Rect area = clampRoi(roi, bitmap);
+            boolean treeGood = metrics.quality == TreeQuality.Quality.GOOD;
+            ModelKey key = frame.info() == null ? null : ModelKey.of(model);
+            OcrCache entry = cached;
+            if (entry != null && entry.matches(frame, key, area)) {
+                String merged = TreeQuality.mergeOcr(treeText, entry.lines(), treeGood).text;
+                run.addLog("读屏质量 " + metrics.quality + "，命中 OCR 缓存（" + area.width() + "×" + area.height() + "）");
+                return frame.isCurrent(run) ? merged : "";
+            }
+            Bitmap region = area.width() == bitmap.getWidth() && area.height() == bitmap.getHeight()
+                    ? bitmap : Bitmap.createBitmap(bitmap, area.left, area.top, area.width(), area.height());
+            List<ModelResult> results;
+            try {
+                results = model.execute(service, region, 0.6f);
+            } finally {
+                if (region != bitmap && !region.isRecycled()) region.recycle();
+            }
+            if (!frame.isCurrent(run)) return "";
+            List<String> lines = new ArrayList<>();
+            for (ModelResult result : results) {
+                if (result == null || result.getValue() < 0.5f) continue;
+                if (result.getText() != null) lines.add(result.getText());
+            }
+            TreeQuality.MergeResult merged = TreeQuality.mergeOcr(treeText, lines, treeGood);
+            if (merged.addedLines > 0) {
+                if (key != null && key.equals(ModelKey.of(model)))
+                    cached = new OcrCache(frame.info(), key, area, List.copyOf(lines));
+                run.addLog("读屏质量 " + metrics.quality + "，OCR 补 "
+                        + merged.addedLines + " 行（区域 " + area.width() + "×" + area.height() + "）");
+            } else {
+                run.addLog("读屏质量 " + metrics.quality + "，OCR 无有效补字");
+            }
+            return frame.isCurrent(run) ? merged.text : "";
         }
-        return TreeQuality.mergeOcr(treeText, lines, metrics.quality == TreeQuality.Quality.GOOD).text;
     }
 
     // ROI 与位图求交；不可用时退回整屏

@@ -24,8 +24,8 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
-import top.bogey.touch_tool.utils.DisplayUtil;
 
 public class GetImageAction extends ExecuteOrCalculateAction {
     private final transient Pin areaPin = new Pin(new PinArea(), R.string.pin_area, false, false, true);
@@ -47,13 +47,18 @@ public class GetImageAction extends ExecuteOrCalculateAction {
     protected void doAction(TaskRunnable runnable, Pin pin) {
         PinArea area = getPinValue(runnable, areaPin);
         Rect areaRect = area.getRegionOrNull();
-        Bitmap bitmap = runnable.tryGetScreenShot();
-        if (bitmap == null) return;
-        // 整屏直接交付任务截图，部分区域按转正后的坐标裁剪。
-        Bitmap clipBitmap = areaRect == null ? bitmap
-                : DisplayUtil.safeClipBitmap(bitmap, areaRect.left, areaRect.top, areaRect.width(), areaRect.height());
-        if (clipBitmap != null) {
-            imagePin.getValue(PinImage.class).setImage(clipBitmap);
+        try (ScreenFrame frame = runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            if (bitmap == null || bitmap.isRecycled()) return;
+            // 用交集起点回传实际偏移，负坐标与越界矩形都按转正后的像素解析。
+            if (areaRect != null && !areaRect.intersect(0, 0, bitmap.getWidth(), bitmap.getHeight())) return;
+            Bitmap clip = frame.takeBitmap(areaRect);
+            if (clip == null) return;
+            if (!frame.isCurrent(runnable)) {
+                clip.recycle();
+                return;
+            }
+            imagePin.getValue(PinImage.class).setImage(clip);
             posPin.getValue(PinPoint.class).setValue(areaRect == null ? 0 : areaRect.left, areaRect == null ? 0 : areaRect.top);
         }
     }

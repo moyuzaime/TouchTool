@@ -554,8 +554,10 @@ CONDITIONS = {
     "READ_SCREEN_TEXT": (
         "先读窗口树，文本为空或质量不足时取屏，帧和模型可用时复用缓存或执行识别",
         (".perform", "AppUtil.getActiveWindow", "TreeQuality.evaluate", "treeText.isEmpty() || metrics.shouldOcr()",
-         "runnable.tryGetScreenFrame()", "bitmap != null && !models.isEmpty()", "key.equals(cachedKey)",
-         "models.get(0).execute")),
+         "models.isEmpty()", "readFrame(runnable, service, displayId, models.get(0)", "runnable.isCurrentInterrupt()"),
+        (".readFrame", "run.acquireVisionFrame()", "bitmap == null", "frame.isCurrent(run)", "clampRoi(",
+         "ModelKey.of(model)", "entry.matches(frame, key, area)", "model.execute", "region.recycle()",
+         "frame.isCurrent(run)", "key.equals(ModelKey.of(model))", "new OcrCache(")),
 }
 
 

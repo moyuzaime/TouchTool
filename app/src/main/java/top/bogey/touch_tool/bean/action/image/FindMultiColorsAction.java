@@ -19,7 +19,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
-import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.DisplayUtil;
 import top.bogey.touch_tool.utils.image.ColorPatternUtil;
@@ -45,6 +45,13 @@ public class FindMultiColorsAction extends ExecuteAction {
         reAddPins(sourcePin, patternPin, thresholdPin, areaPin, allPin, resultsPin, countPin, elsePin);
     }
 
+    // 先断开已传给下游的列表，避免下一次执行清空旧结果。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        resultsPin.setValue(new PinList(new PinArea()));
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         resultsPin.getValue(PinList.class).clear();
@@ -58,27 +65,24 @@ public class FindMultiColorsAction extends ExecuteAction {
             return;
         }
 
-        Bitmap bitmap;
-        if (sourcePin.isLinked()) {
-            PinImage source = getPinValue(runnable, sourcePin);
-            bitmap = source.getImage();
-        } else {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = runnable.tryGetScreenShot();
-        }
-        if (bitmap == null) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.find_multi_colors_action_invalid));
-            executeNext(runnable, elsePin);
-            return;
-        }
+        List<Rect> results;
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            if (bitmap == null || bitmap.isRecycled()) {
+                runnable.addLog(MainApplication.getInstance().getString(R.string.find_multi_colors_action_invalid));
+                results = null;
+            } else {
+                PinInteger threshold = getPinValue(runnable, thresholdPin);
+                PinArea area = getPinValue(runnable, areaPin);
+                PinBoolean all = getPinValue(runnable, allPin);
+                int limit = all.getValue() ? 50 : 1;
 
-        PinInteger threshold = getPinValue(runnable, thresholdPin);
-        PinArea area = getPinValue(runnable, areaPin);
-        PinBoolean all = getPinValue(runnable, allPin);
-        int limit = all.getValue() ? 50 : 1;
-
-        Rect region = sourcePin.isLinked() ? area.getValue() : area.getRegionOrNull();
-        List<Rect> results = DisplayUtil.matchMultiColors(bitmap, pattern.colors(), pattern.offsets(), threshold.intValue(), region, limit);
+                Rect region = sourcePin.isLinked() ? area.getValue() : area.getRegionOrNull();
+                results = DisplayUtil.matchMultiColors(bitmap, pattern.colors(), pattern.offsets(), threshold.intValue(), region, limit);
+            }
+        }
         if (results == null || results.isEmpty()) {
             executeNext(runnable, elsePin);
             return;

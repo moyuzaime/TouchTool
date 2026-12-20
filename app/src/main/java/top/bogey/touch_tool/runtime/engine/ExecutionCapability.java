@@ -44,6 +44,17 @@ public enum ExecutionCapability {
             case BOOLEAN_AND -> actual == top.bogey.touch_tool.bean.action.bool.BooleanAndAction.class ? VALUE : JAVA;
             case BOOLEAN_NOT -> actual == top.bogey.touch_tool.bean.action.bool.BooleanNotAction.class ? VALUE : JAVA;
             case CROP_IMAGE -> actual == top.bogey.touch_tool.bean.action.image.CropImageAction.class ? HOST : JAVA;
+            case COLOR_EQUAL -> actual == top.bogey.touch_tool.bean.action.image.ColorEqualAction.class ? VALUE : JAVA;
+            case AREA_TO_INT -> actual == top.bogey.touch_tool.bean.action.area.AreaToIntegerAction.class ? VALUE : JAVA;
+            case AREA_FROM_INT -> actual == top.bogey.touch_tool.bean.action.area.AreaFromIntegerAction.class ? VALUE : JAVA;
+            case AREA_OFFSET -> actual == top.bogey.touch_tool.bean.action.area.AreaOffsetAction.class ? VALUE : JAVA;
+            case CHECK_AREA_CONTAIN_POS -> actual == top.bogey.touch_tool.bean.action.area.CheckAreaContainPosAction.class ? VALUE : JAVA;
+            case CHECK_AREA_RELATION -> actual == top.bogey.touch_tool.bean.action.area.CheckAreaRelationAction.class ? VALUE : JAVA;
+            case GET_AREA_INTERSECTION -> actual == top.bogey.touch_tool.bean.action.area.GetAreaIntersectionAction.class ? VALUE : JAVA;
+            case GET_AREA_CENTER -> actual == top.bogey.touch_tool.bean.action.area.GetAreaCenterAction.class ? VALUE : JAVA;
+            case POINT_TO_INT -> actual == top.bogey.touch_tool.bean.action.point.PointToIntegerAction.class ? VALUE : JAVA;
+            case POINT_FROM_INT -> actual == top.bogey.touch_tool.bean.action.point.PointFromIntegerAction.class ? VALUE : JAVA;
+            case POINT_OFFSET -> actual == top.bogey.touch_tool.bean.action.point.PointOffsetAction.class ? VALUE : JAVA;
             case TOUCH -> actual == top.bogey.touch_tool.bean.action.point.TouchAction.class ? HOST : JAVA;
             case LIST_MAKE -> actual == top.bogey.touch_tool.bean.action.list.MakeListAction.class ? VALUE : JAVA;
             case LIST_SIZE -> actual == top.bogey.touch_tool.bean.action.list.ListSizeAction.class ? VALUE : JAVA;

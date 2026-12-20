@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 
 import java.util.List;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
@@ -23,7 +22,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -45,37 +44,43 @@ public class FindColorsAction extends FindExecuteAction {
         reAddPins(sourcePin, templatePin, similarityPin, areasPin, firstAreaPin);
     }
 
+    // 先断开已传给下游的列表，避免下一次执行清空旧结果。
+    @Override
+    public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        areasPin.setValue(new PinList(new PinArea()));
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public boolean find(TaskRunnable runnable) {
-        Bitmap bitmap;
-        if (sourcePin.isLinked()) {
-            PinImage source = getPinValue(runnable, sourcePin);
-            bitmap = source.getImage();
-        } else {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = runnable.tryGetScreenShot();
-        }
-        PinColor template = getPinValue(runnable, templatePin);
-        PinNumber<?> similarity = getPinValue(runnable, similarityPin);
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            PinColor template = getPinValue(runnable, templatePin);
+            PinNumber<?> similarity = getPinValue(runnable, similarityPin);
 
-        PinList list = areasPin.getValue(PinList.class);
-        List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), null, similarity.intValue());
-        if (rectList != null && !rectList.isEmpty()) {
-            int minArea = template.getValue().getMinArea();
-            int maxArea = template.getValue().getMaxArea();
-            for (Rect rect : rectList) {
-                int size = rect.width() * rect.height();
-                if (size >= minArea && size <= maxArea) {
-                    list.add(new PinArea(rect));
+            PinList list = new PinList(new PinArea());
+            areasPin.setValue(list);
+            firstAreaPin.getValue(PinArea.class).reset();
+            List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), null, similarity.intValue());
+            if (rectList != null && !rectList.isEmpty()) {
+                int minArea = template.getValue().getMinArea();
+                int maxArea = template.getValue().getMaxArea();
+                for (Rect rect : rectList) {
+                    int size = rect.width() * rect.height();
+                    if (size >= minArea && size <= maxArea) {
+                        list.add(new PinArea(rect));
+                    }
+                }
+                if (!list.isEmpty()) {
+                    PinArea area = (PinArea) list.get(0);
+                    firstAreaPin.getValue(PinArea.class).setValue(area.getValue());
                 }
             }
-            if (!list.isEmpty()) {
-                PinArea area = (PinArea) list.get(0);
-                firstAreaPin.getValue(PinArea.class).setValue(area.getValue());
-            }
-        }
 
-        return !list.isEmpty();
+            return !list.isEmpty();
+        }
     }
 
     @Override

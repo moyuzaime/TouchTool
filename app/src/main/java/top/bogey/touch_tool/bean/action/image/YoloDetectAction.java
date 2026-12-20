@@ -27,6 +27,7 @@ import top.bogey.touch_tool.bean.save.model.ModelResult;
 import top.bogey.touch_tool.bean.save.model.ModelSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 
 public class YoloDetectAction extends ExecuteAction implements SyncAction {
@@ -51,23 +52,17 @@ public class YoloDetectAction extends ExecuteAction implements SyncAction {
     public void execute(TaskRunnable runnable, Pin pin) {
         sync(runnable.getTask());
         MainAccessibilityService service = MainApplication.getInstance().getService();
-        Bitmap bitmap;
-        if (sourcePin.isLinked()) {
-            PinImage source = getPinValue(runnable, sourcePin);
-            bitmap = source.getImage();
-        } else {
-            bitmap = runnable.tryGetScreenShot();
-        }
-
-        PinSingleSelect model = getPinValue(runnable, modelPin);
-        PinNumber<?> similarity = getPinValue(runnable, similarityPin);
-
-        List<LiteRTModel> models = ModelSaver.getInstance().getModelList(LiteRTModel.ModelType.YOLO);
-        if (!models.isEmpty()) {
-            if (models.size() > model.getIndex()) {
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            PinSingleSelect model = getPinValue(runnable, modelPin);
+            PinNumber<?> similarity = getPinValue(runnable, similarityPin);
+            List<LiteRTModel> models = ModelSaver.getInstance().getModelList(LiteRTModel.ModelType.YOLO);
+            if (bitmap != null && !bitmap.isRecycled() && model.getIndex() >= 0 && models.size() > model.getIndex()) {
                 LiteRTModel yoloModel = models.get(model.getIndex());
                 List<ModelResult> results = yoloModel.execute(service, bitmap, similarity.floatValue() / 100f);
-                results.forEach(result -> {
+                if (frame.isCurrent(runnable)) results.forEach(result -> {
                     targetsPin.getValue(PinList.class).add(new PinString(result.getText()));
                     RectF area = result.getArea();
                     Rect rect = new Rect((int) area.left, (int) area.top, (int) area.right, (int) area.bottom);

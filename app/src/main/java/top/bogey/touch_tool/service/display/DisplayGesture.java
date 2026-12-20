@@ -140,7 +140,11 @@ public final class DisplayGesture {
                 }
                 if (fingers.stream().anyMatch(finger -> finger.id == point.getId())) continue;
                 int index = fingers.size();
-                if (index == 0) downTime = SystemClock.uptimeMillis();
+                if (index == 0) {
+                    // 越过取消检查并获得投递锁后才排除旧帧，移动和抬起不重复处理。
+                    DisplaySession.beforeGesture(displayId);
+                    downTime = SystemClock.uptimeMillis();
+                }
                 fingers.add(new Finger(point.getId(), point.x, point.y));
                 int action = index == 0 ? MotionEvent.ACTION_DOWN
                         : MotionEvent.ACTION_POINTER_DOWN | (index << MotionEvent.ACTION_POINTER_INDEX_SHIFT);

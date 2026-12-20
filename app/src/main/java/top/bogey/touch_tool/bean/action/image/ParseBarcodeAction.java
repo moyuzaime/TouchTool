@@ -1,7 +1,5 @@
 package top.bogey.touch_tool.bean.action.image;
 
-import android.graphics.Bitmap;
-
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -16,7 +14,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
-import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.BarcodeUtil;
 
@@ -45,29 +43,24 @@ public class ParseBarcodeAction extends ExecuteAction {
         areasPin.getValue(PinList.class).clear();
         successPin.getValue(PinBoolean.class).setValue(false);
 
-        Bitmap bitmap;
-        if (imagePin.isLinked()) {
-            PinImage image = getPinValue(runnable, imagePin);
-            bitmap = image.getImage();
-        } else {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = runnable.tryGetScreenShot();
-        }
-        if (bitmap == null) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.parse_barcode_action_error, "图片为空"));
-            executeNext(runnable, outPin);
-            return;
-        }
-
-        try {
-            List<BarcodeUtil.BarcodeInfo> results = BarcodeUtil.parse(bitmap);
-            for (BarcodeUtil.BarcodeInfo info : results) {
-                textsPin.getValue(PinList.class).add(new PinString(info.text()));
-                formatsPin.getValue(PinList.class).add(new PinString(info.format()));
-                areasPin.getValue(PinList.class).add(new PinArea(info.area()));
+        try (ScreenFrame frame = imagePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, imagePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            if (frame.bitmap() == null) {
+                runnable.addLog(MainApplication.getInstance().getString(R.string.parse_barcode_action_error, "图片为空"));
+            } else {
+                List<BarcodeUtil.BarcodeInfo> results = BarcodeUtil.parseFrame(frame);
+                if (frame.isCurrent(runnable)) {
+                    for (BarcodeUtil.BarcodeInfo info : results) {
+                        textsPin.getValue(PinList.class).add(new PinString(info.text()));
+                        formatsPin.getValue(PinList.class).add(new PinString(info.format()));
+                        areasPin.getValue(PinList.class).add(new PinArea(info.area()));
+                    }
+                    successPin.getValue(PinBoolean.class).setValue(!results.isEmpty());
+                }
             }
-            successPin.getValue(PinBoolean.class).setValue(!results.isEmpty());
         } catch (Throwable e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             runnable.addLog(MainApplication.getInstance().getString(R.string.parse_barcode_action_error, String.valueOf(e.getMessage())));
         }
 

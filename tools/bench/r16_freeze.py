@@ -384,14 +384,30 @@ def source_diff(files, root, cards):
                 registrySha256=digest.hexdigest())
 
 
-def current(index, report, files=None):
+def compare_resets(raw, reviewed):
+    """逐项验证覆盖方法的实现类，只在结构比较副本上还原历史方法归属。"""
+    remaining = dict(reviewed)
+    rows = []
+    for row in raw:
+        key = row["type"]
+        if key in remaining:
+            previous, owner = remaining.pop(key)
+            require(previous in ("ExecuteAction", "CalculateAction") and
+                    row["resetReturnValue"] == owner == row["implementation"], "输出重置入口不符 " + key)
+            row = dict(row, resetReturnValue=previous)
+        rows.append(row)
+    require(not remaining, "缺少已复核卡片")
+    return rows
+
+
+def current(index, report, files=None, reviewed=None):
     """当前注册与冻结时只比较动作形态。分族实施后资格和人工核实范围允许变化。"""
     data = gzip.decompress((report / "contracts.log.gz").read_bytes())
     tests = parse(data, 1, 245)
     start, *raw = next(iter(tests.values()))
     require(start["model"] == DEVICE[1] and start["package"] == PKG and raw.pop() == {"kind": "contractsEnd", "count": 243},
             "注册导出端点错误")
-    require(sha(canonical(raw)) == index["registry"]["structureSha256"], "注册动作、入口、组别或针脚结构已变化")
+    require(sha(canonical(compare_resets(raw, reviewed or {}))) == index["registry"]["structureSha256"], "注册动作、入口、组别或针脚结构已变化")
     head, *cards = [json.loads(s, object_pairs_hook=unique) for s in (report / "contracts.jsonl").read_bytes().splitlines()]
     require(head["logSha256"] == sha(data) and all(head.get(k) == v for k, v in start.items())
             and [{k: v for k, v in r.items() if k not in ("title", "audit")} for r in cards] == raw, "清单与本次导出不符")
@@ -563,7 +579,10 @@ def main():
     mode.add_argument("--verify-archive", type=Path, help="复算经过压缩归档的同版复测输出")
     parser.add_argument("--frame-trace", action="store_true", help="仅允许帧复制对照及因果 runtime 扩展")
     parser.add_argument("--layout", action="store_true", help="核对固定布局四项扩展，同时启用事件与复制核对")
+    parser.add_argument("--reviewed-resets", type=Path, help="逐项核对已审查的输出重置方法归属")
     args = parser.parse_args()
+    if args.reviewed_resets and not args.current:
+        parser.error("--reviewed-resets 仅用于 --current")
     if args.layout:
         args.frame_trace = True
     if args.frame_trace and not (args.verify_run or args.verify_archive):
@@ -575,7 +594,9 @@ def main():
         INDEX.write_text(encode(index), encoding="utf-8", newline="\n")
     require(INDEX.read_text(encoding="utf-8") == encode(index), "冻结索引与固定提交不符")
     if args.current:
-        report = current(index, args.current, files)
+        reviewed = json.loads(args.reviewed_resets.read_bytes(), object_pairs_hook=unique) if args.reviewed_resets else {}
+        report = current(index, args.current, files, reviewed)
+        report["reviewedResets"] = reviewed
         print(json.dumps(report, ensure_ascii=False))
         require(report["sourceDiff"]["matchesGeneratedTable"], "当前注册源码与导出表摘要不符")
     if args.commands:

@@ -12,9 +12,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.hardware.HardwareBuffer;
+import android.hardware.display.DisplayManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.AudioAttributes;
@@ -89,6 +92,7 @@ import top.bogey.touch_tool.bean.save.task.TaskSaver;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.UdpReceiverService;
 import top.bogey.touch_tool.service.capture.CaptureService;
+import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.service.receiver.BootCompletedReceiver;
 import top.bogey.touch_tool.service.receiver.SystemEventReceiver;
 import top.bogey.touch_tool.service.super_user.SuperUser;
@@ -292,6 +296,7 @@ public class MainAccessibilityService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        invalidateFrames();
         // 系统设置中正常停用服务会收到解绑，强行停止进程则没有这个回调。
         SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
         connected.setValue(false);
@@ -337,8 +342,7 @@ public class MainAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         super.onDestroy();
-        screenShot.clear();
-        projectionFrame.clear();
+        invalidateFrames();
         GamepadInputManager.getInstance().resetBackgroundState();
         top.bogey.touch_tool.utils.app.SmallWindowWatch.onServiceDisconnected();
         try {
@@ -1493,15 +1497,16 @@ public class MainAccessibilityService extends AccessibilityService {
 
     public synchronized void stopCapture() {
         if (captureConnection != null) {
+            ServiceConnection connection = captureConnection;
+            captureConnection = null;
             try {
-                unbindService(captureConnection);
-                captureConnection = null;
+                unbindService(connection);
                 stopService(new Intent(this, CaptureService.class));
             } catch (Exception ignored) {
             }
         }
         captureBinder = null;
-        projectionFrame.clear();
+        invalidateFrames();
     }
 
     public void bindCapture(boolean result, Intent data) {
@@ -1509,13 +1514,19 @@ public class MainAccessibilityService extends AccessibilityService {
             captureConnection = new ServiceConnection() {
                 @Override
                 public void onServiceConnected(ComponentName name, IBinder service) {
-                    captureBinder = (CaptureService.CaptureBinder) service;
+                    synchronized (MainAccessibilityService.this) {
+                        if (captureConnection != this) return;
+                        invalidateFrames();
+                        captureBinder = (CaptureService.CaptureBinder) service;
+                    }
                     callCaptureCallback(true);
                 }
 
                 @Override
                 public void onServiceDisconnected(ComponentName name) {
-                    stopCapture();
+                    synchronized (MainAccessibilityService.this) {
+                        if (captureConnection == this) stopCapture();
+                    }
                 }
             };
 
@@ -1544,10 +1555,55 @@ public class MainAccessibilityService extends AccessibilityService {
     private final static long SCREENSHOT_RETRY_INTERVAL_MS = 50;
     private final static long SCREENSHOT_RETRY_BUDGET_MS = 3000;
 
+    private volatile Object screenSource = new Object();
+    private volatile long captureGeneration;
+
+    long captureGeneration() { return captureGeneration; }
+
+    Object screenSource() { return screenSource; }
+
+    int screenRotation() {
+        var manager = MainApplication.getInstance().getSystemService(DisplayManager.class);
+        Display screen = manager == null ? null : manager.getDisplay(Display.DEFAULT_DISPLAY);
+        return screen == null ? -1 : screen.getRotation();
+    }
+
+    // 解绑、切换采集通道或显示配置变化时，旧读者可继续读取，旧回调不得重新填充缓存。
+    synchronized void invalidateFrames() {
+        screenSource = new Object();
+        clearFrameCaches();
+    }
+
+    // 点按只淘汰旧像素，不更换显示会话。同一张卡的后续按压仍须校验屏幕和方向。
+    synchronized void refreshFrames() {
+        clearFrameCaches();
+        if (captureBinder != null) captureBinder.discardPendingFrame();
+    }
+
+    private void clearFrameCaches() {
+        screenShot.clear();
+        projectionFrame.clear();
+        captureGeneration++;
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        invalidateFrames();
+    }
+
     // 录屏服务返回独立位图，短暂没有新帧时借用缓存。
     private synchronized ScreenFrame acquireCaptureFrame() {
+        int rotation = screenRotation();
         long startedAt = SystemClock.uptimeMillis();
-        return projectionFrame.publish(captureBinder == null ? null : captureBinder.getScreenShot(), startedAt);
+        Bitmap bitmap = captureBinder == null ? null : captureBinder.getScreenShot();
+        if (rotation != screenRotation()) {
+            if (bitmap != null) bitmap.recycle();
+            return ScreenFrame.borrowed(null);
+        }
+        ScreenFrame frame = projectionFrame.publish(bitmap, startedAt, rotation);
+        if (frame.bitmap() == null || frame.rotation() == rotation) return frame;
+        frame.close();
+        return ScreenFrame.borrowed(null);
     }
 
     // 限频等待期间不持有缓存锁。
@@ -1555,13 +1611,16 @@ public class MainAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return acquireCaptureFrame();
 
         long deadline = SystemClock.uptimeMillis() + SCREENSHOT_RETRY_BUDGET_MS;
+        long generation = captureGeneration;
         int retryCount = 0;
         while (true) {
+            if (generation != captureGeneration) return ScreenFrame.borrowed(null);
+            int rotation = screenRotation();
             long startedAt = SystemClock.uptimeMillis();
             ScreenShotAttempt attempt = takeScreenShotOnce();
             if (attempt.bitmap != null) {
                 if (retryCount > 0) AppLog.d("截图", "无障碍截图限频重试 " + retryCount + " 次后成功");
-                return screenShot.publish(attempt.bitmap, startedAt);
+                return publishScreenshot(attempt.bitmap, generation, startedAt, rotation);
             }
             // 只有限频错误值得重试：无权限、显示无效等错误重试也不会成功
             boolean retryable = attempt.errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT && SystemClock.uptimeMillis() < deadline;
@@ -1579,6 +1638,14 @@ public class MainAccessibilityService extends AccessibilityService {
         }
     }
 
+    // 与手势和换屏共用临界区。迟到的成功回调也不能重新填入刚清掉的缓存。
+    synchronized ScreenFrame publishScreenshot(Bitmap bitmap, long generation, long startedAt, int rotation) {
+        if (generation == captureGeneration && rotation == screenRotation())
+            return screenShot.publish(bitmap, startedAt, rotation);
+        bitmap.recycle();
+        return ScreenFrame.borrowed(null);
+    }
+
     // 单次无障碍截图：成功返回新位图，失败返回错误码（位图为空）
     private ScreenShotAttempt takeScreenShotOnce() {
         CompletableFuture<ScreenShotAttempt> future = new CompletableFuture<>();
@@ -1589,8 +1656,11 @@ public class MainAccessibilityService extends AccessibilityService {
                 try (HardwareBuffer hardwareBuffer = result.getHardwareBuffer()) {
                     Bitmap bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, result.getColorSpace());
                     if (bitmap != null) {
-                        copy = bitmap.copy(Bitmap.Config.ARGB_8888, true);
-                        bitmap.recycle();
+                        try {
+                            copy = bitmap.copy(Bitmap.Config.ARGB_8888, true);
+                        } finally {
+                            bitmap.recycle();
+                        }
                     }
                 } catch (Exception e) {
                     AppLog.e("截图", "无障碍截图转为软件位图失败", e);
@@ -1633,11 +1703,11 @@ public class MainAccessibilityService extends AccessibilityService {
     }
 
     // 无障碍截图失败后的兜底：先给缓存的上一帧，没有缓存再退回录屏通道
-    private ScreenFrame getScreenShotFallback() {
+    ScreenFrame getScreenShotFallback() {
         ScreenFrame cached = screenShot.acquire();
-        if (cached.bitmap() != null || !isCaptureEnabled()) return cached;
+        if (cached.bitmap() != null && cached.rotation() == screenRotation()) return cached;
         cached.close();
-        return acquireCaptureFrame();
+        return isCaptureEnabled() ? acquireCaptureFrame() : ScreenFrame.borrowed(null);
     }
 
     private record ScreenShotAttempt(Bitmap bitmap, int errorCode) {
@@ -1650,10 +1720,20 @@ public class MainAccessibilityService extends AccessibilityService {
         return ScreenFrame.borrowed(null);
     }
 
-    // 其他入口沿用缓存有效期，下一次换帧后不再保证位图可用。
+    // 老调用者会长期保存快照，绝不能交出即将归还的缓存引用。
     public Bitmap tryGetScreenShot() {
+        return tryGetScreenShot(null);
+    }
+
+    // 选择器只持有窗口内的独立像素，避免先复制整屏又裁一次。
+    public Bitmap tryGetScreenShot(Rect area) {
+        long generation = captureGeneration;
         try (ScreenFrame frame = acquireScreenFrame()) {
-            return frame.bitmap();
+            Bitmap copy = frame.takeBitmap(area);
+            if (copy == null || (generation == captureGeneration && (frame.rotation() < 0 || frame.rotation() == screenRotation())))
+                return copy;
+            copy.recycle();
+            return null;
         }
     }
 
@@ -1743,7 +1823,10 @@ public class MainAccessibilityService extends AccessibilityService {
         for (GestureDescription.StrokeDescription strokeDescription : strokeDescriptions) {
             builder.addStroke(strokeDescription);
         }
-        boolean dispatched = dispatchGesture(builder.build(), new GestureResultCallback() {
+        GestureDescription gesture = builder.build();
+        if (displayId == Display.DEFAULT_DISPLAY) refreshFrames();
+        else DisplaySession.beforeGesture(displayId);
+        boolean dispatched = dispatchGesture(gesture, new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription gestureDescription) {
                 super.onCompleted(gestureDescription);

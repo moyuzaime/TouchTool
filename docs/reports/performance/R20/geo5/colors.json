@@ -1,0 +1,92 @@
+{
+  "logSha256": "66d6b49068b1284c47a65067e23a3e020cd90b3db5cdd9154ec014ba665d8c79",
+  "device": {
+    "sha256": {
+      "top.bogey.touch_tool.r0": "85c6914def8596cdab6735c47092853a321673406882b9992846e816a76ab95c",
+      "top.bogey.touch_tool.r0.test": "0e138d4117836743b870b6dbd0090478ba6ee735a31584d4374191f083fcaa70"
+    },
+    "model": "23113RKC6C",
+    "serial": "dae279cb",
+    "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+    "time": "2026-12-20T20:58:28.308360+08:00"
+  },
+  "methods": 5,
+  "rows": 8,
+  "captures": 32,
+  "cachedReaders": 2,
+  "missing": 4,
+  "ownedReleased": 26,
+  "linkedCases": 2,
+  "mockPresses": 9,
+  "cases": [
+    {
+      "kind": "colorFrame",
+      "case": "pixel",
+      "linked": false,
+      "captures": 9,
+      "mockPresses": 0,
+      "ownedReleased": 8,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "pixel",
+      "linked": true,
+      "captures": 0,
+      "mockPresses": 0,
+      "ownedReleased": 0,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "match",
+      "linked": false,
+      "captures": 9,
+      "mockPresses": 0,
+      "ownedReleased": 7,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "match",
+      "linked": true,
+      "captures": 0,
+      "mockPresses": 0,
+      "ownedReleased": 0,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "cached",
+      "captures": 2,
+      "recycled": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "clip",
+      "linked": false,
+      "captures": 10,
+      "mockPresses": 8,
+      "ownedReleased": 9,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "moveOnCapture",
+      "linked": false,
+      "captures": 1,
+      "mockPresses": 0,
+      "ownedReleased": 1,
+      "sourceReadable": true
+    },
+    {
+      "kind": "colorFrame",
+      "case": "moveAfterPress",
+      "linked": false,
+      "captures": 1,
+      "mockPresses": 1,
+      "ownedReleased": 1,
+      "sourceReadable": true
+    }
+  ]
+}

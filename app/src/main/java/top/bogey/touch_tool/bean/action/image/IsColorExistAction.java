@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 
 import java.util.List;
 
-import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
@@ -22,7 +21,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinNumber;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.DisplayUtil;
 
@@ -44,20 +43,15 @@ public class IsColorExistAction extends CalculateAction {
 
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
-        Bitmap bitmap;
-        if (sourcePin.isLinked()) {
-            PinImage source = getPinValue(runnable, sourcePin);
-            bitmap = source.getImage();
-        } else {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = runnable.tryGetScreenShot();
-        }
-        PinColor template = getPinValue(runnable, templatePin);
-        PinNumber<?> similarity = getPinValue(runnable, similarityPin);
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            PinColor template = getPinValue(runnable, templatePin);
+            PinNumber<?> similarity = getPinValue(runnable, similarityPin);
 
-        List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), null, similarity.intValue());
-        if (rectList != null && !rectList.isEmpty()) {
-            resultPin.getValue(PinBoolean.class).setValue(true);
+            List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), null, similarity.intValue());
+            resultPin.getValue(PinBoolean.class).setValue(rectList != null && !rectList.isEmpty());
         }
     }
 

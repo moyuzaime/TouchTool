@@ -16,6 +16,17 @@ class FrozenTest(unittest.TestCase):
         cls.files = freeze.snapshot()
         cls.index = freeze.build(cls.files)
 
+    def test_reviewed_reset_only(self):
+        """归属变动要精确匹配，源记录和其他字段不能被替换。"""
+        raw = [dict(type="A", implementation="Sample", resetReturnValue="Sample", pins=[1])]
+        changes = {"A": ["CalculateAction", "Sample"]}
+        old = freeze.compare_resets(raw, changes)
+        self.assertEqual([dict(raw[0], resetReturnValue="CalculateAction")], old)
+        self.assertEqual("Sample", raw[0]["resetReturnValue"])
+        for bad in ({}, {"resetReturnValue": "Other"}, {"implementation": "Other"}):
+            with self.assertRaises(ValueError):
+                freeze.compare_resets([dict(raw[0], **bad)] if bad else [], changes)
+
     def test_layout_archive_matches_original_and_rejects_false_hits(self):
         """真实归档增加六项，所有旧项继续精确复核。"""
         path = freeze.ROOT / freeze.REPORT / "layout2"

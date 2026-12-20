@@ -63,7 +63,8 @@ public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Ow
         PinBoolean random;
         int pressTime;
         MatchResult match;
-        try (ScreenFrame frame = runnable.acquireVisionFrame()) {
+        ScreenFrame frame = runnable.acquireVisionFrame();
+        try (frame) {
             PinImage template = getPinValue(runnable, templatePin);
             random = getPinValue(runnable, randomPin);
             PinValueArea longTime = getPinValue(runnable, longTimePin);
@@ -75,7 +76,7 @@ public class TouchImageAction extends ExecuteAction implements ImageMatchPins.Ow
         }
         Rect rect = match == null ? null : match.area;
         if (runnable.isCurrentInterrupt()) return;
-        if (rect == null || rect.isEmpty()) {
+        if (rect == null || rect.isEmpty() || !frame.isCurrent(runnable) || runnable.requireDisplay() != displayId) {
             executeNext(runnable, elsePin);
             return;
         }

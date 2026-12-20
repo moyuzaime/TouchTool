@@ -1,6 +1,5 @@
 package top.bogey.touch_tool.bean.action.image;
 
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Build;
 
@@ -28,6 +27,7 @@ import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.bean.pin.special_pin.NotShowPin;
 import top.bogey.touch_tool.bean.pin.special_pin.ShowAblePin;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.gesture.GesturePacing;
 import top.bogey.touch_tool.ui.custom.float_view.TouchPathFloatView;
@@ -57,13 +57,17 @@ public class TouchColorAction extends ExecuteAction {
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         // 虚拟屏模式下截图取画面帧、点击下发到副屏
-        Bitmap bitmap = runnable.tryGetScreenShot();
-
-        PinColor template = getPinValue(runnable, templatePin);
-        PinNumber<?> similarity = getPinValue(runnable, similarityPin);
-        PinArea area = getPinValue(runnable, areaPin);
-
-        List<Rect> rectList = DisplayUtil.matchColor(bitmap, template.getValue().getColor(), area.getRegionOrNull(), similarity.intValue());
+        int target = runnable.requireDisplay();
+        ScreenFrame frame = runnable.acquireVisionFrame();
+        PinColor template;
+        List<Rect> rectList;
+        try (frame) {
+            template = getPinValue(runnable, templatePin);
+            PinNumber<?> similarity = getPinValue(runnable, similarityPin);
+            PinArea area = getPinValue(runnable, areaPin);
+            rectList = DisplayUtil.matchColor(frame.bitmap(), template.getValue().getColor(),
+                    area.getRegionOrNull(), similarity.intValue());
+        }
         if (rectList != null && !rectList.isEmpty()) {
             List<Rect> validList = new ArrayList<>();
             int minArea = template.getValue().getMinArea();
@@ -84,12 +88,12 @@ public class TouchColorAction extends ExecuteAction {
                 int index = 0;
                 while (index < validList.size()) {
                     Rect rect = validList.get(index);
-                    touch(runnable, rect);
+                    if (!touch(runnable, rect, target, frame)) return;
                     runnable.sleep(interval.intValue());
                     index++;
                 }
             } else {
-                touch(runnable, validList.get(0));
+                if (!touch(runnable, validList.get(0), target, frame)) return;
             }
             executeNext(runnable, outPin);
             return;
@@ -97,13 +101,15 @@ public class TouchColorAction extends ExecuteAction {
         executeNext(runnable, elsePin);
     }
 
-    private void touch(TaskRunnable runnable, Rect rect) {
-        int displayId = runnable.requireDisplay();
+    private boolean touch(TaskRunnable runnable, Rect rect, int displayId, ScreenFrame frame) {
+        if (displayId != runnable.getDisplayId() || !frame.isCurrent(runnable)) return false;
         PinBoolean random = getPinValue(runnable, offsetPin);
         PinValueArea longTime = getPinValue(runnable, longTimePin);
         int longTimeValue = longTime.getRandomValue();
         // 长按时长不为 0 时按它按住，否则按常规点击时长
         int pressTime = longTimeValue > 0 ? longTimeValue : 50;
+        // 连线参数可能改变任务状态，派发前重新核对截图所属的显示会话。
+        if (displayId != runnable.requireDisplay() || !frame.isCurrent(runnable)) return false;
         if (random.getValue()) {
             int x = rect.left + (int) (Math.random() * rect.width());
             int y = rect.top + (int) (Math.random() * rect.height());
@@ -113,6 +119,7 @@ public class TouchColorAction extends ExecuteAction {
             GesturePacing.press(runnable, displayId, rect.centerX(), rect.centerY(), pressTime);
             if (displayId == android.view.Display.DEFAULT_DISPLAY) TouchPathFloatView.showGesture(rect.centerX(), rect.centerY());
         }
+        return true;
     }
 
     @Override

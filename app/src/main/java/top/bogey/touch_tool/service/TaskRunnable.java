@@ -154,6 +154,8 @@ public class TaskRunnable implements Runnable {
     private final boolean virtualRequested;
     private final boolean namedRequested;
     private final Object displayLock = new Object();
+    // 同一屏幕 ID 被重新租借时也必须换代，旧帧不得用于新的交互。
+    private Object frameRoute = new Object();
     private boolean retainDisplayOnRelease;
     // 失败原因分级（D3）：运行态列表/自检汇总用，只记首个原因
     private volatile DisplayFailureReason displayFailure = DisplayFailureReason.NONE;
@@ -610,6 +612,7 @@ public class TaskRunnable implements Runnable {
 
     // 会话确定后启动会话拥有的预览、录制与保活。
     private void attachDisplayLocked(DisplaySessionPool.Leased leased) {
+        frameRoute = new Object();
         displayLeased = leased;
         displayId = leased.getDisplayId();
         DisplaySession session = leased.session;
@@ -673,53 +676,81 @@ public class TaskRunnable implements Runnable {
     }
 
 
+    // 对外返回独立快照，适用于跨帧保留图片的调用者。同步读者直接借用 acquireVisionFrame。
     public Bitmap tryGetScreenShot() {
         DisplaySession.FrameSnapshot frame = tryGetScreenFrame();
         return frame == null ? null : frame.bitmap();
     }
 
-    // 截图与序号同时取得；主屏没有虚拟屏帧元数据。
     public DisplaySession.FrameSnapshot tryGetScreenFrame() {
-        int current = requireDisplay();
-        if (current != Display.DEFAULT_DISPLAY) return getVirtualFrame();
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        Bitmap bitmap = service == null ? null : service.tryGetScreenShot();
-        return bitmap == null || current != getDisplayId() ? null : new DisplaySession.FrameSnapshot(bitmap, null);
+        try (ScreenFrame lease = acquireVisionFrame()) {
+            Bitmap bitmap = lease.takeBitmap();
+            if (bitmap == null) return null;
+            if (lease.isCurrent(this)) return new DisplaySession.FrameSnapshot(bitmap, lease.info());
+            bitmap.recycle();
+            return null;
+        }
     }
 
-    // 识图结束前保护主屏旧帧，虚拟屏独立快照用完即回收。
+    // 取帧等待期间不占显示锁。分支与根运行共用路由，切屏或重租后拒收旧结果。
     public ScreenFrame acquireVisionFrame() {
         int current = requireDisplay();
-        if (current != Display.DEFAULT_DISPLAY) {
-            DisplaySession.FrameSnapshot frame = getVirtualFrame();
-            return ScreenFrame.owned(frame == null ? null : frame.bitmap());
+        TaskRunnable root = getRoot();
+        Object route;
+        DisplaySession session;
+        synchronized (root.displayLock) {
+            if (current != getDisplayId() || isCurrentInterrupt()) return ScreenFrame.borrowed(null);
+            route = root.frameRoute;
+            session = root.getDisplaySessionLocked();
         }
-        MainAccessibilityService service = MainApplication.getInstance().getService();
-        if (service == null) return ScreenFrame.borrowed(null);
-        ScreenFrame frame = service.acquireScreenFrame();
-        if (current == getDisplayId()) return frame;
-        frame.close();
-        return ScreenFrame.borrowed(null);
+        ScreenFrame frame;
+        if (current != Display.DEFAULT_DISPLAY) {
+            if (session == null || session.getDisplayId() != current) return ScreenFrame.borrowed(null);
+            Object consumer = new Object();
+            session.addConsumer(consumer);
+            try {
+                DisplaySession.FrameSnapshot snapshot = session.awaitTaskFrame(1000);
+                if (snapshot == null) return ScreenFrame.borrowed(null);
+                frame = ScreenFrame.owned(snapshot.bitmap(), snapshot.info()).bind(route, null);
+            } finally {
+                session.removeConsumer(consumer);
+            }
+        } else {
+            MainAccessibilityService service = MainApplication.getInstance().getService();
+            if (service == null) return ScreenFrame.borrowed(null);
+            Object source = service.screenSource();
+            long generation = service.captureGeneration();
+            frame = service.acquireScreenFrame().bind(route, source);
+            if (generation != service.captureGeneration()) {
+                frame.close();
+                return ScreenFrame.borrowed(null);
+            }
+        }
+        boolean accepted = false;
+        try {
+            accepted = frame.bitmap() != null && frame.isCurrent(this)
+                    && (session == null || session.acceptsTaskFrame(frame.info()));
+            return accepted ? frame : ScreenFrame.borrowed(null);
+        } finally {
+            if (!accepted) frame.close();
+        }
     }
 
-    // 同时获取虚拟屏图片与元数据，切屏后的旧结果不可返回。
-    private DisplaySession.FrameSnapshot getVirtualFrame() {
-        DisplaySession session = getDisplaySession();
-        if (session == null) return null;
-        Object consumer = new Object();
-        // 截图只在取帧期间持有消费者引用：取完立即释放，挂机时不额外拷贝
-        session.addConsumer(consumer);
-        try {
-            if (isCurrentInterrupt()) return null;
-            DisplaySession.FrameSnapshot frame = session.awaitTaskFrame(1000);
-            if (frame != null && getDisplaySession() != session) {
-                frame.bitmap().recycle();
-                return null;
+    // 读者归还后也可用令牌检查显示目标，避免在切屏或旋转后沿用旧坐标。
+    boolean matchesFrame(ScreenFrame frame, Object route, Object source) {
+        TaskRunnable root = getRoot();
+        synchronized (root.displayLock) {
+            if (root.frameRoute != route || frame.displayId() != getDisplayId()) return false;
+            if (source == null) {
+                DisplaySession session = root.getDisplaySessionLocked();
+                return session != null && session.isUsable() && frame.info() != null
+                        && session.getDisplayId() == frame.displayId() && session.getDisplayRotation() == frame.rotation()
+                        && root.displayEpoch == DisplayBootstrap.epoch();
             }
-            return frame;
-        } finally {
-            session.removeConsumer(consumer);
         }
+        MainAccessibilityService service = MainApplication.getInstance().getService();
+        return service != null && source == service.screenSource()
+                && (frame.rotation() < 0 || frame.rotation() == service.screenRotation());
     }
 
     // 注入通道记录（B1）：统一聚合到任务，结束写一行
@@ -886,6 +917,7 @@ public class TaskRunnable implements Runnable {
         stopRecorder();
         stopActivityKeepAlive();
         DisplaySessionPool.Leased leased = displayLeased;
+        frameRoute = new Object();
         displayLeased = null;
         MainScreenWatch.detach(this);
         displayAppTaskId = -1;

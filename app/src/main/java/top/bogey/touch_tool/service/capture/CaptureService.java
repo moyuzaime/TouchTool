@@ -178,6 +178,17 @@ public class CaptureService extends Service {
 
     public class CaptureBinder extends Binder {
 
+        // 交互之前只取走并关闭已排队的旧缓冲，不做整屏转换或位图分配。
+        public synchronized void discardPendingFrame() {
+            ImageReader current = imageReader;
+            if (current == null) return;
+            try (Image ignored = current.acquireLatestImage()) {
+                // 由 try-with-resources 负责归还缓冲。
+            } catch (IllegalStateException ignored) {
+                // 录屏停止或旋转期间旧 reader 可能已经关闭。
+            }
+        }
+
         public synchronized Bitmap getScreenShot() {
             Bitmap bitmap = null;
             try (Image image = imageReader.acquireLatestImage()) {

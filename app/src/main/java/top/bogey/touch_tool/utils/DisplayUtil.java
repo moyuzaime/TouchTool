@@ -374,23 +374,12 @@ public class DisplayUtil {
 
     public static Rect safeClipBitmapArea(Bitmap bitmap, int x, int y, int width, int height) {
         if (bitmap == null || bitmap.isRecycled()) return null;
-        if (x < 0) {
-            width += x;
-            x = 0;
-        }
-        if (y < 0) {
-            height += y;
-            y = 0;
-        }
-        int bitmapWidth = bitmap.getWidth();
-        int bitmapHeight = bitmap.getHeight();
-        if (x > bitmapWidth) return null;
-        if (y > bitmapHeight) return null;
-        if (x + width > bitmapWidth) width = bitmapWidth - x;
-        if (y + height > bitmapHeight) height = bitmapHeight - y;
-        // 裁剪后宽高可能为零或负数，此时没有可截取的区域
+        // 先用长整型求右下角，避免极端负坐标或宽高溢出后落回图内。
         if (width <= 0 || height <= 0) return null;
-        return new Rect(x, y, x + width, y + height);
+        int left = Math.max(0, x), top = Math.max(0, y);
+        int right = (int) Math.min(bitmap.getWidth(), (long) x + width);
+        int bottom = (int) Math.min(bitmap.getHeight(), (long) y + height);
+        return left < right && top < bottom ? new Rect(left, top, right, bottom) : null;
     }
 
 
@@ -527,10 +516,10 @@ public class DisplayUtil {
         Bitmap clip = null;
         try {
             Bitmap src = srcArgb;
-            Rect clipArea = area == null ? new Rect() : area;
+            Rect clipArea = area == null || area.isEmpty() ? new Rect() : new Rect(area);
             if (!clipArea.isEmpty()) {
-                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
-                if (clip == null) return null;
+                if (!clipArea.intersect(0, 0, srcArgb.getWidth(), srcArgb.getHeight())) return null;
+                clip = Bitmap.createBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
                 src = clip;
             }
 
@@ -574,10 +563,10 @@ public class DisplayUtil {
         Bitmap clip = null;
         try {
             Bitmap src = srcArgb;
-            Rect clipArea = area == null ? new Rect() : area;
+            Rect clipArea = area == null || area.isEmpty() ? new Rect() : new Rect(area);
             if (!clipArea.isEmpty()) {
-                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
-                if (clip == null) return null;
+                if (!clipArea.intersect(0, 0, srcArgb.getWidth(), srcArgb.getHeight())) return null;
+                clip = Bitmap.createBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
                 src = clip;
             }
 
@@ -618,10 +607,10 @@ public class DisplayUtil {
         Bitmap clip = null;
         try {
             Bitmap src = srcArgb;
-            Rect clipArea = area == null ? new Rect() : area;
+            Rect clipArea = area == null || area.isEmpty() ? new Rect() : new Rect(area);
             if (!clipArea.isEmpty()) {
-                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
-                if (clip == null) return null;
+                if (!clipArea.intersect(0, 0, srcArgb.getWidth(), srcArgb.getHeight())) return null;
+                clip = Bitmap.createBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
                 src = clip;
             }
 
@@ -662,10 +651,10 @@ public class DisplayUtil {
         Bitmap clip = null;
         try {
             Bitmap src = srcArgb;
-            Rect clipArea = area == null ? new Rect() : area;
+            Rect clipArea = area == null || area.isEmpty() ? new Rect() : new Rect(area);
             if (!clipArea.isEmpty()) {
-                clip = safeClipBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
-                if (clip == null) return null;
+                if (!clipArea.intersect(0, 0, srcArgb.getWidth(), srcArgb.getHeight())) return null;
+                clip = Bitmap.createBitmap(srcArgb, clipArea.left, clipArea.top, clipArea.width(), clipArea.height());
                 src = clip;
             }
 
@@ -695,13 +684,13 @@ public class DisplayUtil {
     }
 
     public static synchronized List<Rect> matchColor(Bitmap bitmap, int color, Rect area, int similarity) {
-        if (bitmap == null) return null;
-        if (area == null) area = new Rect();
+        if (bitmap == null || bitmap.isRecycled()) return null;
+        area = area == null || area.isEmpty() ? new Rect() : new Rect(area);
 
         Bitmap source = bitmap;
         if (!area.isEmpty()) {
-            bitmap = safeClipBitmap(bitmap, area.left, area.top, area.width(), area.height());
-            if (bitmap == null) return null;
+            if (!area.intersect(0, 0, bitmap.getWidth(), bitmap.getHeight())) return null;
+            bitmap = Bitmap.createBitmap(bitmap, area.left, area.top, area.width(), area.height());
         }
 
         List<MatchResult> matchResults;

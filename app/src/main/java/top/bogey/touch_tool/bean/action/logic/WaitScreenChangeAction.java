@@ -1,6 +1,5 @@
 package top.bogey.touch_tool.bean.action.logic;
 
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.SystemClock;
 
@@ -14,6 +13,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_execute.PinExecute;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.display.DisplaySession;
 import top.bogey.touch_tool.utils.screen.FrameMath;
@@ -51,7 +51,7 @@ public class WaitScreenChangeAction extends ExecuteAction {
 
         Object token = new Object();
         DisplaySession session = runnable.addFrameConsumer(token);
-        DisplaySession.FrameSnapshot base = null;
+        ScreenFrame base = null;
         boolean met = false;
         long stableSince = SystemClock.uptimeMillis();
         int lastChanged = 0;
@@ -60,40 +60,42 @@ public class WaitScreenChangeAction extends ExecuteAction {
         FrameMath.Result lastResult = null;
         try {
             while (!runnable.isCurrentInterrupt() && SystemClock.uptimeMillis() < end) {
-                DisplaySession.FrameSnapshot current = runnable.tryGetScreenFrame();
+                ScreenFrame current = runnable.acquireVisionFrame();
                 long now = SystemClock.uptimeMillis();
-                if (current == null) {
+                if (current.bitmap() == null) {
+                    current.close();
                     stableSince = now;
                     runnable.sleep(200);
                     continue;
                 }
-                if (base == null || !sameGeometry(base, current)) {
-                    if (base != null) base.bitmap().recycle();
+                // 比较期间同时持有两帧。换屏后重设基准，比较抛错或被停止也归还两份租约。
+                try (ScreenFrame previous = base) {
                     base = current;
-                    stableSince = now;
-                    runnable.sleep(200);
-                    continue;
-                }
-                lastResult = FrameMath.compare(base.bitmap(), current.bitmap(), roi, threshold, FrameMath.HASH_CHANGED);
-                lastChanged = lastResult.changedCells;
-                lastHashDistance = lastResult.hashDistance;
-                lastRatio = lastResult.ratio;
-                base.bitmap().recycle();
-                base = current;
-                if (type == 2) {
-                    if (lastResult.changed) stableSince = now;
-                    if (now - stableSince >= 600) {
-                        met = true;
-                        break;
+                    if (previous == null || !sameGeometry(previous, current)) {
+                        stableSince = now;
+                    } else {
+                        // 同一来源的同一帧没有变化，缓存回退时无需再逐像素采样。
+                        lastResult = previous.version() > 0 && previous.version() == current.version()
+                                ? FrameMath.ofCounts(0, FrameMath.GRID_COLUMNS * FrameMath.GRID_ROWS)
+                                : FrameMath.compare(previous.bitmap(), current.bitmap(), roi, threshold, FrameMath.HASH_CHANGED);
+                        lastChanged = lastResult.changedCells;
+                        lastHashDistance = lastResult.hashDistance;
+                        lastRatio = lastResult.ratio;
+                        if (!current.isCurrent(runnable)) {
+                            stableSince = now;
+                        } else if (type == 2) {
+                            if (lastResult.changed) stableSince = now;
+                            met = now - stableSince >= 600;
+                        } else {
+                            met = type == 1 ? lastResult.pageChanged : lastResult.changed;
+                        }
                     }
-                } else {
-                    met = type == 1 ? lastResult.pageChanged : lastResult.changed;
-                    if (met) break;
                 }
+                if (met) break;
                 runnable.sleep(200);
             }
         } finally {
-            if (base != null) base.bitmap().recycle();
+            if (base != null) base.close();
             if (session != null) session.removeConsumer(token);
         }
 
@@ -105,10 +107,9 @@ public class WaitScreenChangeAction extends ExecuteAction {
     }
 
     // 尺寸、方向或会话变化时重新取基准帧。
-    private static boolean sameGeometry(DisplaySession.FrameSnapshot left, DisplaySession.FrameSnapshot right) {
+    private static boolean sameGeometry(ScreenFrame left, ScreenFrame right) {
         if (left.bitmap().getWidth() != right.bitmap().getWidth()
                 || left.bitmap().getHeight() != right.bitmap().getHeight()) return false;
-        if (left.info() == null || right.info() == null) return left.info() == right.info();
-        return left.info().sessionId() == right.info().sessionId() && left.info().rotation() == right.info().rotation();
+        return left.sameSource(right);
     }
 }

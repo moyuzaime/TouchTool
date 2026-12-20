@@ -20,13 +20,15 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinColor;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinImage;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_scale_able.PinPoint;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.service.MainAccessibilityService;
+import top.bogey.touch_tool.service.ScreenFrame;
 import top.bogey.touch_tool.service.TaskRunnable;
 
 public class GetColorAction extends CalculateAction {
     private final transient Pin sourcePin = new Pin(new PinImage(), R.string.pin_image, false, false, true);
     private final transient Pin posPin = new Pin(new PinPoint(), R.string.pin_point);
     private final transient Pin colorPin = new Pin(new PinColor(), R.string.pin_color, true);
+
+    private transient int lastError;
 
     public GetColorAction() {
         super(ActionType.GET_COLOR);
@@ -40,20 +42,32 @@ public class GetColorAction extends CalculateAction {
 
     @Override
     public void calculate(TaskRunnable runnable, Pin pin) {
-        Bitmap bitmap;
-        if (sourcePin.isLinked()) {
-            PinImage source = getPinValue(runnable, sourcePin);
-            bitmap = source.getImage();
-        } else {
-            MainAccessibilityService service = MainApplication.getInstance().getService();
-            bitmap = runnable.tryGetScreenShot();
-        }
-        PinPoint pos = getPinValue(runnable, posPin);
-        Point point = pos.getValue();
-        if (bitmap != null) {
+        try (ScreenFrame frame = sourcePin.isLinked()
+                ? ScreenFrame.borrowed(this.<PinImage>getPinValue(runnable, sourcePin).getImage())
+                : runnable.acquireVisionFrame()) {
+            Bitmap bitmap = frame.bitmap();
+            if (bitmap == null || bitmap.isRecycled()) {
+                fail(runnable, R.string.frame_color_no_image);
+                return;
+            }
+            PinPoint pos = getPinValue(runnable, posPin);
+            Point point = pos.getValue();
+            if (point.x < 0 || point.y < 0 || point.x >= bitmap.getWidth() || point.y >= bitmap.getHeight()) {
+                fail(runnable, R.string.frame_color_out_of_bounds);
+                return;
+            }
             int pixel = bitmap.getPixel(point.x, point.y);
             colorPin.getValue(PinColor.class).setValue(new PinColor.ColorInfo(pixel, 0, Integer.MAX_VALUE));
+            lastError = 0;
         }
+    }
+
+    // 重置旧颜色，循环内连续出现相同错误只记一次。
+    private void fail(TaskRunnable runnable, int message) {
+        colorPin.getValue(PinColor.class).reset();
+        if (lastError == message) return;
+        lastError = message;
+        if (runnable != null) runnable.addLog(MainApplication.getInstance().getString(message));
     }
 
     @Override

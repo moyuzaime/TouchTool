@@ -119,6 +119,8 @@ public final class DisplaySession {
     private FrameInfo pendingInfo;
     private volatile FrameInfo frameInfo;
     private int imageVersion;
+    private volatile int beforeTouchVersion;
+    private long touchDeadline;
     private volatile int displayRotation;
 
     // 画面消费者：预览/截图/变化检测各算一个；无消费者时只 acquire+close，不做整帧拷贝
@@ -628,6 +630,46 @@ public final class DisplaySession {
         consumePendingFrame(false);
     }
 
+    // 任务手势只排除目标屏已经到达的帧。保留原缓冲供预览和录屏，不在输入线程复制像素。
+    public static void beforeGesture(int display) {
+        for (DisplaySession session : SESSIONS) {
+            if (session.displayId == display) session.markBeforeTouch();
+        }
+    }
+
+    private void markBeforeTouch() {
+        synchronized (frameLock) {
+            if (!isUsable() || displayId <= 0) return;
+            long now = SystemClock.uptimeMillis();
+            try {
+                pollLatestImage(now);
+                if (pendingImage != null && (!consumers.isEmpty() || probeActive)) handler.post(drainFrame);
+            } catch (RuntimeException | LinkageError e) {
+                recordReadError(e.getClass().getSimpleName() + " " + e.getMessage());
+            }
+            beforeTouchVersion = imageVersion;
+            touchDeadline = now + 1000;
+        }
+    }
+
+    // 帧已从队列取出仍需复核，在途拷贝不能跨越其他并行分支的交互。
+    public boolean acceptsTaskFrame(FrameInfo info) {
+        return info != null && isUsable() && info.sessionId() == id && info.displayId() == displayId
+                && info.rotation() == displayRotation && info.version() > beforeTouchVersion;
+    }
+
+    // 持有 frameLock 时只取得最新的原始 Image，解码仍由原有采集路径完成。
+    private void pollLatestImage(long now) {
+        Image image = reader.acquireLatestImage();
+        if (image == null) return;
+        acquiredFrames++;
+        clearPendingFrame();
+        pendingImage = image;
+        pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
+                System.currentTimeMillis(), now, displayRotation);
+        lastAcquireAt = now;
+    }
+
     private void consumePendingFrame(boolean requested) {
         synchronized (frameLock) {
             if (!isUsable() || displayId <= 0) return;
@@ -639,15 +681,7 @@ public final class DisplaySession {
                 return;
             }
             try {
-                Image image = reader.acquireLatestImage();
-                if (image != null) {
-                    acquiredFrames++;
-                    clearPendingFrame();
-                    pendingImage = image;
-                    pendingInfo = new FrameInfo(id, displayId, ++imageVersion, image.getTimestamp(),
-                            System.currentTimeMillis(), now, displayRotation);
-                    lastAcquireAt = now;
-                }
+                pollLatestImage(now);
                 if (pendingImage == null || !requested && consumers.isEmpty() && !probeActive) return;
                 try {
                     if (!copyPendingFrame()) {
@@ -658,6 +692,7 @@ public final class DisplaySession {
                             + (gpuReader ? " 硬件缓冲" : " RGBA"));
                     readError = null;
                     frameInfo = pendingInfo;
+                    if (frameInfo.version() > beforeTouchVersion) touchDeadline = 0;
                     frameLock.notifyAll();
                     if (probeActive) analyzeProbeFrame();
                 } finally {
@@ -819,11 +854,13 @@ public final class DisplaySession {
                 consumePendingFrame(true);
             }
             while (isUsable()) {
-                if (frameInfo != null && fullFrame != null && (pendingImage == null || timeoutMillis == 0)) {
+                boolean blocked = forTask && touchDeadline != 0 && !acceptsTaskFrame(frameInfo);
+                if (!blocked && frameInfo != null && fullFrame != null && (pendingImage == null || timeoutMillis == 0)) {
                     Bitmap copy = copyFrame(fullFrame, forTask ? frameInfo.rotation() : 0);
                     return copy == null ? null : new FrameSnapshot(copy, frameInfo);
                 }
-                long remaining = deadline - SystemClock.uptimeMillis();
+                // 只等待交互后的第一帧。未重绘时共享原等待上限，后续取帧不反复等待一秒。
+                long remaining = (blocked ? Math.min(deadline, touchDeadline) : deadline) - SystemClock.uptimeMillis();
                 if (remaining <= 0) break;
                 try {
                     frameLock.wait(remaining);

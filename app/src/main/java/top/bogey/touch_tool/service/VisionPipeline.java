@@ -1,7 +1,6 @@
 package top.bogey.touch_tool.service;
 
 import android.graphics.Bitmap;
-import android.hardware.display.DisplayManager;
 import android.os.SystemClock;
 
 import java.util.concurrent.TimeUnit;
@@ -24,6 +23,7 @@ public final class VisionPipeline implements AutoCloseable {
     private final Thread producer;
     private final int interval;
     private Frame latest;
+    private long latestCaptureGeneration;
     private boolean closed;
     private long epoch, dropped;
     private long afterTime = -1, afterVersion = -1;
@@ -53,6 +53,7 @@ public final class VisionPipeline implements AutoCloseable {
     // 交互前排空已到达的帧。在途帧归旧代，静止页面不会因重复复制取得新帧号。
     public synchronized void beforeInteraction() {
         ++epoch;
+        if (virtual == null) service.refreshFrames();
         afterVersion = virtual == null ? -1 : virtual.takeoverFrameVersion();
         afterTime = SystemClock.uptimeMillis();
         discard();
@@ -75,8 +76,8 @@ public final class VisionPipeline implements AutoCloseable {
             var snapshot = virtual.awaitTaskFrame(250);
             if (snapshot == null) return null;
             var info = snapshot.info();
-            var lease = ScreenFrame.owned(snapshot.bitmap());
-            if (info == null || info.displayId() != display || info.rotation() != virtual.getDisplayRotation()) {
+            var lease = ScreenFrame.owned(snapshot.bitmap(), info);
+            if (!virtual.acceptsTaskFrame(info) || info.displayId() != display) {
                 lease.close();
                 return null;
             }
@@ -91,10 +92,8 @@ public final class VisionPipeline implements AutoCloseable {
             lease.close();
             return null;
         }
-        var manager = service.getSystemService(DisplayManager.class);
-        var screen = manager == null ? null : manager.getDisplay(display);
         return new Frame(lease, display, System.identityHashCode(service),
-                screen == null ? -1 : screen.getRotation(), lease.version(), lease.startedAt(),
+                lease.rotation(), lease.version(), lease.startedAt(),
                 SystemClock.elapsedRealtimeNanos()-start);
     }
 
@@ -111,6 +110,7 @@ public final class VisionPipeline implements AutoCloseable {
                 // 静止副屏已有一张待取快照时只检查帧号，不反复分配整屏副本。
                 boolean unchanged = virtual != null && buffered >= 0 &&
                         virtual.takeoverFrameVersion() == buffered;
+                long captureGeneration = virtual == null ? service.captureGeneration() : 0;
                 var frame = unchanged ? null : acquire();
                 synchronized (this) {
                     if (frame != null) {
@@ -120,6 +120,7 @@ public final class VisionPipeline implements AutoCloseable {
                         } else {
                             discard();
                             latest = frame;
+                            latestCaptureGeneration = captureGeneration;
                             notifyAll();
                         }
                     }
@@ -143,8 +144,9 @@ public final class VisionPipeline implements AutoCloseable {
         long end = SystemClock.uptimeMillis() + timeoutMs;
         while (!closed && failure == null) {
             if (latest != null) {
-                if (virtual == null || virtual.isUsable() && virtual.getDisplayId() == display &&
-                        virtual.getDisplayRotation() == latest.rotation()) break;
+                if (virtual == null ? latestCaptureGeneration == service.captureGeneration()
+                        && latest.rotation() == service.screenRotation()
+                        : virtual.acceptsTaskFrame(latest.lease().info())) break;
                 discard();
             }
             long remaining = end - SystemClock.uptimeMillis();

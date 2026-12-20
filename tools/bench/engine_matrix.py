@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R19/actions.md"
+REPORT = ROOT / "docs/reports/performance/R20/actions.md"
 FORMULAS = {"NUMBER_TO_INT", "NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
 COLLECTION_READS = {
     "LIST_SIZE", "LIST_IS_EMPTY", "LIST_CONTAIN", "LIST_INDEX_OF", "LIST_GET", "LIST_SUBLIST", "LIST_MAKE",
@@ -17,7 +17,12 @@ COLLECTION_WRITES = {
     "LIST_ADD", "LIST_REMOVE", "LIST_REMOVE_OBJECT", "LIST_APPEND", "LIST_CLEAR", "LIST_SET", "LIST_REVERSE",
     "MAP_REMOVE", "MAP_APPEND", "MAP_CLEAR", "MAP_SET",
 }
+GEOMETRY = {
+    "POINT_FROM_INT", "POINT_TO_INT", "POINT_OFFSET", "AREA_FROM_INT", "AREA_TO_INT", "AREA_OFFSET",
+    "CHECK_AREA_CONTAIN_POS", "CHECK_AREA_RELATION", "GET_AREA_CENTER", "GET_AREA_INTERSECTION", "COLOR_EQUAL",
+}
 FRAME_LEAVES = {
+    **dict.fromkeys(GEOMETRY, "坐标变换、边界和颜色对照"),
     **dict.fromkeys(COLLECTION_READS, "Java 保持集合引用、索引与空值语义"),
     "BOOLEAN_AND": "与、或、短路开启及关闭",
     "BOOLEAN_NOT": "否定结果及真假分支选择",
@@ -103,6 +108,8 @@ def classify(key, adapters):
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
     if key in COLLECTION_WRITES:
         return "B", "混合帧内 Java 单出口修改", "CollectionWrite", "共享、顺序、停止与修改传播"
+    if key in GEOMETRY:
+        return "B", "控制帧内 Java 几何和颜色求值", "GeometryConditions", FRAME_LEAVES[key]
     if key in COLLECTION_READS:
         return "B", "混合帧内 Java 按需读取", "CollectionRead", FRAME_LEAVES[key]
     if key in FRAME_LEAVES:
@@ -163,7 +170,7 @@ def build():
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R19 动作执行路径
+    return f"""# R20 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -186,7 +193,7 @@ if __name__ == "__main__":
         if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
             raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R19 动作路径表与注册信息不一致")
+            raise SystemExit("R20 动作路径表与注册信息不一致")
     else:
         CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)
