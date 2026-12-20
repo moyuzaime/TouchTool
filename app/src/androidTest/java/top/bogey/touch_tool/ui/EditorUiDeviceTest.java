@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.SystemClock;
 import android.view.View;
@@ -18,6 +19,8 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.button.MaterialButton;
@@ -48,6 +51,7 @@ import top.bogey.touch_tool.ui.blueprint.code.TaskCodeDialog;
 import top.bogey.touch_tool.ui.blueprint.code.TaskCodeActionPicker;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_edit_text.SelectEditTextDialog;
 import top.bogey.touch_tool.ui.blueprint.selecter.select_script.ScriptEditDialog;
+import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.ui.display.ScreenActivity;
 import top.bogey.touch_tool.bean.save.model.OcrModel;
 import top.bogey.touch_tool.ui.tool.model_manager.ModelManagerAdapter;
@@ -58,9 +62,49 @@ import top.bogey.touch_tool.ui.shortcut.TaskPickerDialog;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 29)
 public class EditorUiDeviceTest {
+    // 在本包内直接打开和关闭宿主，避免 ActivityScenario 收尾时启动跨包辅助页面。
+    private static final class EditorPage implements AutoCloseable {
+        private final android.app.Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        private final int taskId;
+
+        EditorPage() throws Exception {
+            Activity host = Bench.foreground(false);
+            Activity page = inst.startActivitySync(new Intent(host, ScreenActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            taskId = page.getTaskId();
+        }
+
+        // 横竖屏切换可能重建页面，只使用同一任务中已恢复的实例。
+        void onActivity(java.util.function.Consumer<ScreenActivity> action) {
+            long end = SystemClock.uptimeMillis() + 5000;
+            var done = new AtomicInteger();
+            do {
+                inst.waitForIdleSync();
+                inst.runOnMainSync(() -> {
+                    for (Activity activity : ActivityLifecycleMonitorRegistry.getInstance()
+                            .getActivitiesInStage(Stage.RESUMED)) {
+                        if (activity instanceof ScreenActivity page && page.getTaskId() == taskId) {
+                            action.accept(page);
+                            done.set(1);
+                            return;
+                        }
+                    }
+                });
+                if (done.get() == 1) return;
+                SystemClock.sleep(50);
+            } while (SystemClock.uptimeMillis() < end);
+            throw new AssertionError("编辑器宿主没有恢复");
+        }
+
+        @Override public void close() {
+            onActivity(Activity::finish);
+            inst.waitForIdleSync();
+        }
+    }
+
     // 在实际页面上请求横屏，避免启动器固定竖屏干扰方向检查。
-    private ActivityScenario<ScreenActivity> openPage() {
-        var page = ActivityScenario.launch(ScreenActivity.class);
+    private EditorPage openPage() throws Exception {
+        var page = new EditorPage();
         if (!"1".equals(InstrumentationRegistry.getArguments().getString("editorLand"))) return page;
         page.onActivity(a -> a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
         long deadline = SystemClock.uptimeMillis() + 5000;
