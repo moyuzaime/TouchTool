@@ -210,9 +210,10 @@ impl TaskPlan {
 /// 仅批准确切形状。数据和系统权限由持有原始动作的 Java 适配器检查。
 fn adapter_pins(kind: &str) -> Option<usize> {
     match kind {
-        "LOG" => Some(7),
+        "LOG" | "SEND_BROADCAST" => Some(7),
+        "HTTP_REQUEST" => Some(15),
         "SEND_TOAST" | "COPY_FILE" | "SWITCH_TASK" => Some(4),
-        "TOUCH" | "WS_CLOSE" | "WRITE_FILE" => Some(5),
+        "TOUCH" | "WS_CLOSE" | "WRITE_FILE" | "HTTP_SERVER_RESPONSE" => Some(5),
         "MOVE_APP_DISPLAY" | "CROP_IMAGE" => Some(6),
         "READ_SCREEN_TEXT" => Some(3),
         _ => None,

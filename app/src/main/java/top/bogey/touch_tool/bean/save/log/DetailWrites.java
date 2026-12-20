@@ -12,6 +12,9 @@ final class DetailWrites {
 
     private record Record(long generation, long version, Object owner, String json, int count) {}
     private final LinkedHashMap<String, Record> pending = new LinkedHashMap<>();
+    // 单条批次用固定字段保存，同任务并发形成多条批次时再转成有序表。
+    private String singleKey, singleJson;
+    private Object singleOwner;
     private final BiPredicate<String, String> writeRecord;
     private final IntPredicate publishCount;
     private DetailWriteFailure lastFailure;
@@ -28,6 +31,10 @@ final class DetailWrites {
 
     // JSON 已冻结，同一对象的新版本可替代尚未提交的旧版本并保留原编号。
     void offer(String key, Object owner, String json, int index) {
+        if (singleKey != null) {
+            pending.put(singleKey, new Record(generation, ++version, singleOwner, singleJson, count));
+            resetSingle();
+        }
         Record old = pending.get(key);
         if (old != null && old.owner != owner) throw new IllegalStateException("日志编号冲突");
         long size = json.length() * 2L;
@@ -45,37 +52,55 @@ final class DetailWrites {
             return;
         }
         int root = old == null ? index : old.count;
-        pending.put(key, new Record(generation, ++version, owner, json, root));
+        if (pending.isEmpty()) {
+            singleKey = key;
+            singleOwner = owner;
+            singleJson = json;
+        } else {
+            pending.put(key, new Record(generation, ++version, owner, json, root));
+        }
         count = Math.max(root, count);
         bytes += (int) size - credit;
-        highRecords = Math.max(highRecords, pending.size());
+        highRecords = Math.max(highRecords, size());
         highBytes = Math.max(highBytes, bytes);
+    }
+
+    private int size() { return singleKey == null ? pending.size() : 1; }
+
+    private void resetSingle() {
+        singleKey = singleJson = null;
+        singleOwner = null;
     }
 
     // 只能在与清空互斥的提交点持锁调用，不在后台重新读取针脚。
     void drain() {
-        if (pending.isEmpty()) return;
+        if (size() == 0) return;
         long start = System.nanoTime();
-        for (Map.Entry<String, Record> e : pending.entrySet()) {
-            Record r = e.getValue();
-            Record latest = pending.get(e.getKey());
-            if (generation == r.generation && latest.owner == r.owner && latest.version == r.version) {
-                persist(e.getKey(), r.json, r.count);
+        if (singleKey != null) {
+            persist(singleKey, singleJson, count);
+            resetSingle();
+        } else {
+            for (Map.Entry<String, Record> e : pending.entrySet()) {
+                Record r = e.getValue();
+                Record latest = pending.get(e.getKey());
+                if (generation == r.generation && latest.owner == r.owner && latest.version == r.version) {
+                    persist(e.getKey(), r.json, r.count);
+                }
             }
+            pending.clear();
         }
-        pending.clear();
         count = bytes = 0;
         drains++;
         drainNs += System.nanoTime() - start;
     }
 
-    // 仅重试同一编号和不可变载荷，绝不重新派发业务动作。
+    // 两阶段共享一次重试。正文已成功时只重试计数，避免超大正文重复写入或遇到新的拒写。
     boolean persist(String key, String json, int index) {
+        DetailWriteFailure.Stage stage = DetailWriteFailure.Stage.RECORD;
         for (int attempt = 1; attempt <= 2; attempt++) {
-            DetailWriteFailure.Stage stage = DetailWriteFailure.Stage.RECORD;
             DetailWriteFailure.Reason reason = DetailWriteFailure.Reason.REJECTED;
             try {
-                if (writeRecord.test(key, json)) {
+                if (stage == DetailWriteFailure.Stage.COUNT || writeRecord.test(key, json)) {
                     if (index == 0) return true;
                     stage = DetailWriteFailure.Stage.COUNT;
                     if (publishCount.test(index)) return true;
@@ -113,11 +138,13 @@ final class DetailWrites {
     // 清空主动撤销旧代次的待写记录。
     void clear() {
         generation++;
+        resetSingle();
         pending.clear();
         bytes = count = failedRoot = 0;
     }
 
     String get(String key) {
+        if (singleKey != null) return singleKey.equals(key) ? singleJson : null;
         Record r = pending.get(key);
         return r == null ? null : r.json;
     }
@@ -127,6 +154,6 @@ final class DetailWrites {
 
     // 只在诊断查询时分配，统计值按根任务累计。
     long[] stats() {
-        return new long[]{pending.size(), bytes, highRecords, highBytes, drains, drainNs, failures, lost, skipped};
+        return new long[]{size(), bytes, highRecords, highBytes, drains, drainNs, failures, lost, skipped};
     }
 }

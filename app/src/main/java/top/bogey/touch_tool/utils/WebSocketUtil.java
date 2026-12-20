@@ -2,7 +2,6 @@ package top.bogey.touch_tool.utils;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +12,9 @@ import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 import okio.ByteString;
+import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.event.EventBus;
+import top.bogey.touch_tool.utils.event.EventEmitter;
 
 // WebSocket 连接池：键为「任务运行 + 连接名」，收件箱缓存收到的消息供接收卡取用
 public class WebSocketUtil {
@@ -46,14 +48,45 @@ public class WebSocketUtil {
         private volatile boolean open = false;
         private volatile String error;
         private volatile int closeCode;
+        private volatile boolean retired;
+        private EventEmitter.Listener finishListener;
         private final Deque<Message> inbox = new ArrayDeque<>();
 
         public Connection(String key) {
             this.key = key;
         }
 
+        // 同名重连只保留当前连接的监听，显式关闭也立即摘除。
+        public synchronized void watchFinish(String runId) {
+            if (retired || finishListener != null) return;
+            finishListener = (event, args) -> {
+                if (args.length > 1 && runId.equals(args[1])) discard(this);
+            };
+            EventBus.get().on(EventBus.EVENT_TASK_FINISHED, finishListener);
+        }
+
+        // 先撤销归属，再处理网络资源。迟到的 onOpen 不得复活已关闭或被替换的连接。
+        private synchronized WebSocket retire() {
+            retired = true;
+            open = false;
+            if (finishListener != null) {
+                EventBus.get().off(EventBus.EVENT_TASK_FINISHED, finishListener);
+                finishListener = null;
+            }
+            clearInbox();
+            return socket;
+        }
+
+        private synchronized boolean attach(WebSocket value, boolean connected) {
+            if (retired) return false;
+            socket = value;
+            if (connected) open = true;
+            return true;
+        }
+
         void offer(Message message) {
             synchronized (inbox) {
+                if (retired) return;
                 if (inbox.size() >= MAX_INBOX) inbox.pollFirst();
                 inbox.addLast(message);
             }
@@ -76,7 +109,7 @@ public class WebSocketUtil {
         }
 
         public String getError() {
-            return error;
+            return retired ? "连接已关闭" : error;
         }
 
         public int getCloseCode() {
@@ -86,6 +119,11 @@ public class WebSocketUtil {
 
     // 一次任务运行的连接键前缀：任务结束时按它批量释放
     public static String runPrefix(Object runnable) {
+        if (runnable instanceof TaskRunnable task) {
+            // 运行编号的末段是单调递增的代次。无需在连接键中保留任务标题。
+            String id = task.getRunId();
+            return "run" + id.substring(id.lastIndexOf('#') + 1) + ":";
+        }
         return (runnable == null ? "0" : String.valueOf(System.identityHashCode(runnable))) + ":";
     }
 
@@ -109,11 +147,22 @@ public class WebSocketUtil {
 
     // 发起连接：返回连接对象，调用方轮询 isOpen()/getError() 等待结果
     public static Connection open(String key, String url, Map<String, String> headers) {
-        closeSilently(key);
-
         Connection connection = new Connection(key);
-        connections.put(key, connection);
+        Connection previous = connections.put(key, connection);
+        if (previous != null) cancel(previous);
+        try {
+            connect(connection, url, headers);
+        } catch (IllegalArgumentException invalid) {
+            connections.remove(key, connection);
+            connection.error = "连接参数无效";
+        } catch (RuntimeException | Error failure) {
+            discard(connection);
+            throw failure;
+        }
+        return connection;
+    }
 
+    private static void connect(Connection connection, String url, Map<String, String> headers) {
         Request.Builder builder = new Request.Builder().url(url);
         if (headers != null) {
             for (Map.Entry<String, String> entry : headers.entrySet()) {
@@ -125,8 +174,7 @@ public class WebSocketUtil {
         WebSocket socket = getClient().newWebSocket(builder.build(), new WebSocketListener() {
             @Override
             public void onOpen(WebSocket webSocket, Response response) {
-                connection.socket = webSocket;
-                connection.open = true;
+                if (!connection.attach(webSocket, true)) webSocket.cancel();
             }
 
             @Override
@@ -141,7 +189,7 @@ public class WebSocketUtil {
 
             @Override
             public void onClosing(WebSocket webSocket, int code, String reason) {
-                webSocket.close(code, reason);
+                webSocket.close(code == 1005 ? 1000 : code, reason);
                 connection.open = false;
                 connection.closeCode = code;
             }
@@ -155,12 +203,11 @@ public class WebSocketUtil {
             @Override
             public void onFailure(WebSocket webSocket, Throwable t, Response response) {
                 connection.open = false;
-                connection.error = t == null ? "连接失败" : String.valueOf(t.getMessage());
+                connection.error = t == null ? "连接失败" : "连接失败 " + t.getClass().getSimpleName();
             }
         });
 
-        connection.socket = socket;
-        return connection;
+        if (!connection.attach(socket, false)) socket.cancel();
     }
 
     public static Connection get(String key) {
@@ -182,25 +229,39 @@ public class WebSocketUtil {
     public static boolean close(String key, int code, String reason) {
         Connection connection = connections.remove(key);
         if (connection == null) return false;
-        connection.open = false;
-        if (connection.socket != null) return connection.socket.close(code, reason == null ? "" : reason);
-        return false;
+        WebSocket socket = connection.retire();
+        if (socket == null) return false;
+        boolean closing = false;
+        try {
+            closing = socket.close(code, reason == null ? "" : reason);
+            return closing;
+        } finally {
+            if (!closing) socket.cancel();
+        }
     }
 
     // 任务结束/重连前的静默释放
     public static void closeSilently(String key) {
         Connection connection = connections.remove(key);
-        if (connection == null) return;
-        connection.open = false;
-        if (connection.socket != null) connection.socket.cancel();
+        if (connection != null) cancel(connection);
+    }
+
+    private static void cancel(Connection connection) {
+        WebSocket socket = connection.retire();
+        if (socket != null) socket.cancel();
+    }
+
+    // 旧请求失败或被停止时只能收回自己的连接，同名的新连接仍独立有效。
+    public static void discard(Connection connection) {
+        if (connections.remove(connection.key, connection)) cancel(connection);
     }
 
     // 按运行释放全部连接：连接键前缀是运行标识
     public static void closeByPrefix(String prefix) {
         if (prefix == null || prefix.isEmpty()) return;
-        for (String key : new HashMap<>(connections).keySet()) {
-            if (key.startsWith(prefix)) closeSilently(key);
-        }
+        connections.forEach((key, connection) -> {
+            if (key.startsWith(prefix)) discard(connection);
+        });
     }
 
     // 二进制消息转 base64，供文本输出针脚使用

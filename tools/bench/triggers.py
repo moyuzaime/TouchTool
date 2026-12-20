@@ -9,14 +9,18 @@ import r0
 
 
 NAME = "triggers"
+METHOD = "service.TriggerDeviceTest#isolatedEntries"
 ROUTES = ("mcp", "httpRun", "httpResponse", "timer", "notification1", "notification2", "broadcast", "battery")
 
 
 def report(folder):
     env = json.loads((folder / "triggers-env.json").read_text("utf8"))
+    # R15 旧批次只有一个方法。增加 R22 排队测试后，采集必须精确选择原方法。
+    flags = env.get("flags", [])
+    target = "top.bogey.touch_tool." + METHOD
     if (env.get("fixture") != "R15-triggers" or not env.get("serial") or env["serial"].startswith("emulator-")
-            or env.get("flags", [])[:6] != ["-e", "suite", NAME, "-e", "class",
-                                             "top.bogey.touch_tool.service.TriggerDeviceTest"]):
+            or len(flags) < 6 or flags[:5] != ["-e", "suite", NAME, "-e", "class"]
+            or flags[5] not in (target, target.partition("#")[0])):
         raise ValueError("测试入口或真机标识错误")
     plain, compressed = folder / "triggers.jsonl", folder / "triggers.jsonl.gz"
     if plain.exists() == compressed.exists():
@@ -49,7 +53,7 @@ if __name__ == "__main__":
     if args.action == "run":
         if not args.serial:
             parser.error("请指定真机序列号")
-        r0.SUITES[NAME] = "service.TriggerDeviceTest"
+        r0.SUITES[NAME] = METHOD
         args.rounds, args.seconds, args.only, args.suite = 1, 0, None, NAME
         r0.run(args)
         path = args.out / "triggers-env.json"

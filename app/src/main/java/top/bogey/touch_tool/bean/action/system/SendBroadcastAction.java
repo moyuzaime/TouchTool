@@ -20,9 +20,10 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_application.PinApplication;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinList;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_list.PinMultiSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 
-public class SendBroadcastAction extends ExecuteAction {
+public class SendBroadcastAction extends ExecuteAction implements BusinessAction {
     private final transient Pin appPin = new Pin(new PinApplication(PinSubType.SINGLE_APP_WITH_ACTIVITY), R.string.pin_app);
     private final transient Pin actionPin = new Pin(new PinString(), R.string.send_broadcast_action_name);
     private final transient Pin categoryPin = new Pin(new PinMultiSelect(new PinString()), R.string.send_broadcast_action_category, false, false, true);
@@ -43,12 +44,16 @@ public class SendBroadcastAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, dispatch(runnable));
+    }
+
+    // 原任务线程只执行一次业务，出口交给当前调度器。
+    @Override public Pin perform(TaskRunnable runnable) {
         PinString action = getPinValue(runnable, actionPin);
         String actionName = action.getValue();
 
         if (actionName == null || actionName.isEmpty()) {
-            executeNext(runnable, outPin);
-            return;
+            return outPin;
         }
 
         Intent intent = new Intent(action.getValue());
@@ -62,6 +67,7 @@ public class SendBroadcastAction extends ExecuteAction {
 
         PinList category = getPinValue(runnable, categoryPin);
         for (PinObject object : category) {
+            if (object == null) continue;
             PinString pinString = (PinString) object;
             intent.addCategory(pinString.getValue());
         }
@@ -74,15 +80,17 @@ public class SendBroadcastAction extends ExecuteAction {
 
         Bundle bundle = new Bundle();
         PinMap extras = getPinValue(runnable, extrasPin);
-        extras.forEach((key, value) -> OpenAppAction.putBundle(bundle, key.toString(), value.toString()));
+        extras.forEach((key, value) -> {
+            if (key != null && value != null) OpenAppAction.putBundle(bundle, key.toString(), value.toString());
+        });
         intent.putExtras(bundle);
 
         // 发送广播不依赖无障碍服务存活，服务断连时退回 Application 作为 context
         MainApplication application = MainApplication.getInstance();
         Context context = application.getService();
         if (context == null) context = application;
-        context.sendBroadcast(intent);
-        executeNext(runnable, outPin);
+        if (!runnable.isCurrentInterrupt()) context.sendBroadcast(intent);
+        return outPin;
     }
 
     private void initCategorySelection() {

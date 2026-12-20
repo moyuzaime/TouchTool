@@ -425,7 +425,7 @@ public final class EngineAcceptanceDeviceTest {
         return ns;
     }
 
-    // 应用真实 HTTP 请求卡保留 Java 实现。只在系统允许直连本地回环时运行。
+    // 网络仍由 OkHttp 处理，执行出口由当前调度器消费。只在系统允许直连本地回环时运行。
     private static boolean localNetwork() {
         var uri = java.net.URI.create("http://127.0.0.1/");
         var proxy = java.net.ProxySelector.getDefault();
@@ -465,16 +465,22 @@ public final class EngineAcceptanceDeviceTest {
             server.start();
             try {
                 long begin = System.nanoTime();
-                Task copy = execute(task, run, 1, rust ? "JAVA_FALLBACK" : "JAVA");
+                Task copy = execute(task, run, 1, rust ? "RUST_VM" : "JAVA");
                 long wall = System.nanoTime() - begin;
                 long peer = response.get(8, TimeUnit.SECONDS);
                 var result = copy.getActions().get(1).getPins();
                 assertEquals(200, result.get(7).getValue(PinInteger.class).intValue());
                 assertEquals("r15!", result.get(9).getValue(PinString.class).getValue());
-                assertTrue(run.waitNs > 0 && run.waitNs < wall);
+                assertEquals(0, run.waitNs);
+                assertEquals(1, run.getBusinessCalls());
+                assertEquals(1, run.getConsumedResults());
+                long waitNs = run.getBusinessWaitNanos();
+                assertTrue(waitNs > 0 && waitNs < wall);
                 Bench.emit(new JSONObject().put("kind", "network").put("round", round)
                         .put("path", run.getExecutionPath()).put("wallNs", wall)
-                        .put("awaitNs", run.waitNs).put("peerNs", peer).put("steps", 1));
+                        .put("requestProtocol", "R16").put("requests", run.getBusinessCalls())
+                        .put("consumed", run.getConsumedResults())
+                        .put("awaitNs", waitNs).put("peerNs", peer).put("steps", 1));
             } finally {
                 watchdog.removeCallbacks(timeout);
                 listener.close();
@@ -529,6 +535,7 @@ public final class EngineAcceptanceDeviceTest {
                     assertTrue(copyNs > 0 && run.sleepNs + copyNs <= wall);
                     Bench.emit(new JSONObject().put("kind", "wait").put("round", round)
                             .put("path", run.getExecutionPath()).put("wallNs", wall).put("steps", 3)
+                            .put("requestProtocol", "R16")
                             .put("sleepNs", run.sleepNs).put("copyStepNs", copyNs)
                             .put("pixelCopyNs", pixelNs).put("network", network));
                     if (network) request(round, rust);

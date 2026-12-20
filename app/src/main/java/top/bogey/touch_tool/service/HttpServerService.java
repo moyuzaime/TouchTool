@@ -52,11 +52,14 @@ public class HttpServerService extends Service {
     // 实例侧监听：按端口管理 ServerSocket 与接收线程
     private final Map<Integer, ServerSocket> sockets = new ConcurrentHashMap<>();
     private final Map<Integer, Thread> threads = new ConcurrentHashMap<>();
+    private final Map<ServerSocket, Socket> active = new ConcurrentHashMap<>();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     public static void ensurePort(String key, int port) {
-        portMap.put(key, port);
+        // 存档允许任意整数，非法端口不能导致服务重建时崩溃，也不能继续保留旧监听。
+        if (port <= 0 || port > 65535) portMap.remove(key);
+        else portMap.put(key, port);
         refresh(MainApplication.getInstance());
     }
 
@@ -118,8 +121,13 @@ public class HttpServerService extends Service {
         Thread thread = new Thread(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
-                    Socket socket = serverSocket.accept();
-                    handleRequest(port, socket);
+                    try (Socket socket = serverSocket.accept()) {
+                        active.put(serverSocket, socket);
+                        if (serverSocket.isClosed()) break;
+                        handleRequest(port, socket);
+                    } finally {
+                        active.remove(serverSocket);
+                    }
                 } catch (IOException e) {
                     // socket 被关闭时 accept 抛异常，退出循环
                     break;
@@ -162,10 +170,23 @@ public class HttpServerService extends Service {
 
             // 其余请求走开始动作 → 任务图 → 响应节点
             TaskInfoSummary.PendingHttpRequest pending = new TaskInfoSummary.PendingHttpRequest(port, request.method, request.path, request.headers, request.body);
-            handler.post(() -> TaskInfoSummary.getInstance().setHttpServerInfo(pending));
+            Runnable dispatch = () -> {
+                if (!pending.isPending()) return;
+                try {
+                    TaskInfoSummary.getInstance().setHttpServerInfo(pending);
+                } catch (RuntimeException failure) {
+                    AppLog.e("HTTP服务", "派发失败 " + failure.getClass().getSimpleName());
+                    pending.respond(500, "text/plain; charset=utf-8", "Internal Server Error");
+                }
+            };
+            if (!handler.post(dispatch)) {
+                writeResponse(socket, 503, "text/plain; charset=utf-8", "Service Unavailable");
+                return;
+            }
             TaskInfoSummary.PendingHttpRequest.HttpServerResponse response = pending.await(RESPONSE_TIMEOUT);
             if (response == null) {
-                // 超时未响应自动 500
+                // 停服或超时后及时释放尚未投递的请求体。
+                handler.removeCallbacks(dispatch);
                 writeResponse(socket, 500, "text/plain; charset=utf-8", "Internal Server Error");
             } else {
                 writeResponse(socket, response.code(), response.contentType(), response.content());
@@ -220,7 +241,16 @@ public class HttpServerService extends Service {
         // runTask 必须在主线程入口调用
         Task finalTask = task;
         ManualStartAction finalStartAction = startAction;
-        handler.post(() -> service.runTask(finalTask, finalStartAction));
+        if (!handler.post(() -> {
+            try {
+                service.runTask(finalTask, finalStartAction);
+            } catch (RuntimeException failure) {
+                AppLog.e("HTTP服务", "任务启动失败 " + failure.getClass().getSimpleName());
+            }
+        })) {
+            writeResponse(socket, 503, "text/plain; charset=utf-8", "Service Unavailable");
+            return;
+        }
         writeResponse(socket, 200, "text/plain; charset=utf-8", "OK");
     }
 
@@ -261,6 +291,7 @@ public class HttpServerService extends Service {
                 matched = 0;
             }
         }
+        if (matched != crlfcrlf.length) return null;
         String head = headBuffer.toString("ISO-8859-1");
         String[] lines = head.split("\r\n");
         if (lines.length == 0) return null;
@@ -277,30 +308,38 @@ public class HttpServerService extends Service {
         }
 
         Map<String, String> headers = new LinkedHashMap<>();
+        String lengthHeader = null;
         for (int i = 1; i < lines.length; i++) {
             String line = lines[i];
             if (line.isEmpty()) continue;
             int index = line.indexOf(':');
             if (index <= 0) continue;
-            headers.put(line.substring(0, index).trim(), line.substring(index + 1).trim());
+            String name = line.substring(0, index).trim();
+            String value = line.substring(index + 1).trim();
+            if ("Content-Length".equalsIgnoreCase(name)) {
+                if (lengthHeader != null) return null;
+                lengthHeader = value;
+            }
+            headers.put(name, value);
         }
 
         // 按 Content-Length 读请求体
         int contentLength = 0;
-        String lengthHeader = headers.get("Content-Length");
         if (lengthHeader != null) {
             try {
                 contentLength = Integer.parseInt(lengthHeader.trim());
             } catch (NumberFormatException ignored) {
+                return null;
             }
         }
+        if (contentLength < 0 || contentLength > MAX_REQUEST_SIZE) return null;
         String body = "";
-        if (contentLength > 0 && contentLength < MAX_REQUEST_SIZE) {
+        if (contentLength > 0) {
             byte[] bodyBytes = new byte[contentLength];
             int read = 0;
             while (read < contentLength) {
                 int count = input.read(bodyBytes, read, contentLength - read);
-                if (count < 0) break;
+                if (count < 0) return null;
                 read += count;
             }
             body = new String(bodyBytes, 0, read, StandardCharsets.UTF_8);
@@ -337,6 +376,11 @@ public class HttpServerService extends Service {
             try {
                 socket.close();
             } catch (Exception ignored) {
+            }
+            // 中断线程不会唤醒 Socket.read。按监听实例关闭本端连接，重绑同一端口时互不影响。
+            Socket client = active.remove(socket);
+            if (client != null) {
+                try { client.close(); } catch (IOException ignored) { }
             }
         }
         if (thread != null) thread.interrupt();

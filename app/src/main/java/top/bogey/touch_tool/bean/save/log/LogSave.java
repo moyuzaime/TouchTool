@@ -64,6 +64,11 @@ public class LogSave implements ITreeNodeDataLoader {
     }
 
     public synchronized void drain() {
+        drainLocked();
+    }
+
+    // 已在当前任务的临界区时直接排空，避免重复取得监视器。
+    private void drainLocked() {
         writes.drain();
         reportFailure();
     }
@@ -161,17 +166,19 @@ public class LogSave implements ITreeNodeDataLoader {
 
     // 先在原线程取得完整快照，再分配编号。清空期间在途的旧代次不能进入新序列。
     private boolean appendFrozen(LogInfo log, LogInfo parent, boolean executing, long epoch) {
-        String payload = DetailCodec.freeze(log);
+        LogInfo.Scalar scalar = executing ? DetailCodec.scalar(log) : null;
+        String payload = scalar == null ? DetailCodec.freeze(log) : null;
         synchronized (this) {
             if (removed || epoch != generation) return false;
             boolean root = parent == null || running.get(parent.getUid()) != parent;
             int index = root ? writes.nextRoot(getLogCount()) : 0;
             if (root) log.setUid(Integer.toString(index));
             String uid = log.getUid();
-            writes.offer(uid, log, DetailCodec.record(log, payload), index);
+            writes.offer(uid, log, DetailCodec.record(log, payload, scalar), index);
             if (!root) log.attachTo(parent);
             if (executing) {
-                log.remember(payload);
+                if (scalar == null) log.remember(payload);
+                else log.rememberScalar(scalar);
                 running.put(uid, log);
             }
             time = System.currentTimeMillis();
@@ -183,7 +190,7 @@ public class LogSave implements ITreeNodeDataLoader {
     // 清空跨过解锁窗口时，旧批次既不提交也不通知新代次。
     private synchronized boolean drainCurrent(long epoch) {
         if (removed || generation != epoch) return false;
-        drain();
+        drainLocked();
         return true;
     }
 
@@ -191,8 +198,14 @@ public class LogSave implements ITreeNodeDataLoader {
     private boolean finishFrozen(LogInfo log) {
         long epoch = generation;
         String payload;
+        LogInfo.Scalar scalar = log.enteredScalar();
         try {
-            payload = DetailCodec.freeze(log);
+            if (scalar != null && DetailCodec.matches(log, scalar)) {
+                payload = null;
+            } else {
+                scalar = null;
+                payload = DetailCodec.freeze(log);
+            }
         } catch (RuntimeException e) {
             synchronized (this) {
                 // 已被清空或重复完成的旧对象不再向新代次投递错误通知。
@@ -203,12 +216,16 @@ public class LogSave implements ITreeNodeDataLoader {
         synchronized (this) {
             String uid = log.getUid();
             if (epoch != generation || !removeRunning(log)) return false;
-            if (log.unchanged(payload) && !writes.needsRecovery()) {
+            boolean unchanged = scalar == null ? log.unchanged(payload) : !log.hasChildren();
+            if (scalar != null) log.rememberScalar(null);
+            if (unchanged && !writes.needsRecovery()) {
                 writes.unchanged();
-            } else {
-                int index = writes.finishIndex(uid, log.getParent() == null);
-                writes.offer(uid, log, DetailCodec.record(log, payload), index);
+                // 本次没有记录加入批次，直接在同一临界区排空已接收项。
+                drainLocked();
+                return true;
             }
+            int index = writes.finishIndex(uid, log.getParent() == null);
+            writes.offer(uid, log, DetailCodec.record(log, payload, scalar), index);
         }
         return drainCurrent(epoch);
     }

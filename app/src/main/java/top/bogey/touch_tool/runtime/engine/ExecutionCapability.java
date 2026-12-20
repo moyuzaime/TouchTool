@@ -25,8 +25,11 @@ public enum ExecutionCapability {
             case DELAY -> actual == top.bogey.touch_tool.bean.action.normal.DelayAction.class ? CONTROL : JAVA;
             case LOG -> actual == top.bogey.touch_tool.bean.action.normal.LoggerAction.class ? HOST : JAVA;
             case MOVE_APP_DISPLAY -> actual == top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction.class ? HOST : JAVA;
+            case SEND_BROADCAST -> actual == top.bogey.touch_tool.bean.action.system.SendBroadcastAction.class ? HOST : JAVA;
             case SEND_TOAST -> actual == top.bogey.touch_tool.bean.action.system.SendToastAction.class ? HOST : JAVA;
             case GET_CURRENT_TIME -> actual == top.bogey.touch_tool.bean.action.system.GetTimeAction.class ? VALUE : JAVA;
+            case HTTP_REQUEST -> actual == top.bogey.touch_tool.bean.action.network.HttpRequestAction.class ? HOST : JAVA;
+            case HTTP_SERVER_RESPONSE -> actual == top.bogey.touch_tool.bean.action.network.HttpServerResponseAction.class ? HOST : JAVA;
             case WS_CLOSE -> actual == top.bogey.touch_tool.bean.action.network.WebSocketCloseAction.class ? HOST : JAVA;
             case NUMBER_ADD -> actual == top.bogey.touch_tool.bean.action.number.NumberAddAction.class ? FORMULA : JAVA;
             case NUMBER_SUB -> actual == top.bogey.touch_tool.bean.action.number.NumberSubAction.class ? FORMULA : JAVA;

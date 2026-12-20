@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import top.bogey.touch_tool.bean.pin.pin_objects.PinSubType;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinType;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.tree.ILazyTreeNodeData;
@@ -27,7 +29,11 @@ public class LogInfo implements ILazyTreeNodeData {
     private transient LogInfo parent;
 
     private transient boolean fast;
-    private transient String entered;
+    // 入栈态只保留小型 JSON 或单针脚的不可变标量快照，不持有可变针脚。
+    private transient Object entered;
+
+    public record Scalar(String text, String id, PinType type, PinSubType subType,
+                         boolean area, int first, int second) {}
 
     public LogInfo(Log log) {
         this(log, false);
@@ -63,8 +69,13 @@ public class LogInfo implements ILazyTreeNodeData {
         entered = payload != null && payload.length() <= 2048 ? payload : null;
     }
 
+    public void rememberScalar(Scalar scalar) { entered = scalar; }
+
+    public Scalar enteredScalar() { return entered instanceof Scalar scalar ? scalar : null; }
+
+    // 标量快照必须先逐字段复核，复杂值沿用完整 JSON 比较。
     public boolean unchanged(String payload) {
-        boolean same = !hasChildren() && payload.equals(entered);
+        boolean same = !hasChildren() && payload != null && payload.equals(entered);
         entered = null;
         return same;
     }

@@ -20,6 +20,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
+import okhttp3.Call;
 import okhttp3.Headers;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -124,62 +125,99 @@ public class HttpUtil {
         }
     }
 
+    // 一个控制器只属于一次请求。停止早于 OkHttp 建立连接时，也不能再开始执行。
+    public static final class RequestControl {
+        private volatile Call call;
+        private volatile boolean cancelled;
+
+        public void cancel() {
+            cancelled = true;
+            Call current = call;
+            if (current != null) current.cancel();
+        }
+
+        public boolean isCancelled() { return cancelled; }
+
+        private Response execute(Call current) throws java.io.IOException {
+            call = current;
+            if (cancelled) current.cancel();
+            return current.execute();
+        }
+    }
+
+    // 请求地址、文件路径、鉴权头可能出现在底层异常正文中。卡片错误日志只保留类型。
+    private static HttpResponse transferError(Exception failure) {
+        return new HttpResponse(0, new HashMap<>(), "", "请求失败 " + failure.getClass().getSimpleName());
+    }
+
     // 把响应体流式落盘，避免大文件先读进内存
     public static HttpResponse downloadToFile(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, File targetFile) {
+        return downloadToFile(method, url, body, headers, timeoutSeconds, ignoreSsl, followRedirect,
+                targetFile, new RequestControl());
+    }
+
+    public static HttpResponse downloadToFile(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, File targetFile, RequestControl control) {
         if (targetFile == null) return new HttpResponse(0, new HashMap<>(), "", "保存路径为空");
 
-        OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
-        Request.Builder requestBuilder = new Request.Builder().url(url);
-        RequestBody requestBody = buildTextBody(body, headers);
-        switch (method) {
-            case "GET" -> requestBuilder.get();
-            case "HEAD" -> requestBuilder.head();
-            case "POST" -> requestBuilder.post(requestBody == null ? EMPTY_BODY : requestBody);
-            case "PUT" -> requestBuilder.put(requestBody == null ? EMPTY_BODY : requestBody);
-            case "PATCH" -> requestBuilder.patch(requestBody == null ? EMPTY_BODY : requestBody);
-            case "DELETE" -> requestBuilder.delete(requestBody);
-            default -> requestBuilder.method(method, requestBody == null ? EMPTY_BODY : requestBody);
-        }
-        if (headers != null) {
-            for (Map.Entry<String, String> entry : headers.entrySet()) {
-                requestBuilder.header(entry.getKey(), entry.getValue());
+        try {
+            OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
+            Request.Builder requestBuilder = new Request.Builder().url(url);
+            RequestBody requestBody = buildTextBody(body, headers);
+            switch (method) {
+                case "GET" -> requestBuilder.get();
+                case "HEAD" -> requestBuilder.head();
+                case "POST" -> requestBuilder.post(requestBody == null ? EMPTY_BODY : requestBody);
+                case "PUT" -> requestBuilder.put(requestBody == null ? EMPTY_BODY : requestBody);
+                case "PATCH" -> requestBuilder.patch(requestBody == null ? EMPTY_BODY : requestBody);
+                case "DELETE" -> requestBuilder.delete(requestBody);
+                default -> requestBuilder.method(method, requestBody == null ? EMPTY_BODY : requestBody);
             }
-        }
-
-        try (Response response = httpClient.newCall(requestBuilder.build()).execute()) {
-            Map<String, String> responseHeaders = readHeaders(response.headers());
-            ResponseBody responseBody = response.body();
-            if (responseBody == null) {
-                return new HttpResponse(response.code(), responseHeaders, "", "响应体为空");
-            }
-
-            File parent = targetFile.getParentFile();
-            if (parent != null && !parent.exists()) parent.mkdirs();
-
-            long total = 0;
-            try (InputStream input = responseBody.byteStream(); OutputStream output = new FileOutputStream(targetFile)) {
-                byte[] buffer = new byte[8192];
-                int length;
-                while ((length = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, length);
-                    total += length;
+            if (headers != null) {
+                for (Map.Entry<String, String> entry : headers.entrySet()) {
+                    requestBuilder.header(entry.getKey(), entry.getValue());
                 }
             }
-            return new HttpResponse(response.code(), responseHeaders, "已保存 " + total + " 字节到 " + targetFile.getAbsolutePath(), null);
+
+            try (Response response = control.execute(httpClient.newCall(requestBuilder.build()))) {
+                Map<String, String> responseHeaders = readHeaders(response.headers());
+                ResponseBody responseBody = response.body();
+                if (responseBody == null) {
+                    return new HttpResponse(response.code(), responseHeaders, "", "响应体为空");
+                }
+
+                File parent = targetFile.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+
+                long total = 0;
+                try (InputStream input = responseBody.byteStream(); OutputStream output = new FileOutputStream(targetFile)) {
+                    byte[] buffer = new byte[8192];
+                    int length;
+                    while ((length = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, length);
+                        total += length;
+                    }
+                }
+                return new HttpResponse(response.code(), responseHeaders, "已保存 " + total + " 字节到 " + targetFile.getAbsolutePath(), null);
+            }
         } catch (Exception e) {
-            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+            return transferError(e);
         }
     }
 
     // 大响应自动落盘（G1）：响应超过阈值时流式写 autoSaveFile，返回摘要与落盘路径；
     // 先看 Content-Length，声明了且超阈值直接走文件；未声明则边读边计数，超阈值切换续写
     public static HttpResponse requestWithAutoSave(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, Map<String, FilePart> files, long autoSaveThreshold, File autoSaveFile) {
+        return requestWithAutoSave(method, url, body, headers, timeoutSeconds, ignoreSsl, followRedirect,
+                files, autoSaveThreshold, autoSaveFile, new RequestControl());
+    }
+
+    public static HttpResponse requestWithAutoSave(String method, String url, String body, Map<String, String> headers, int timeoutSeconds, boolean ignoreSsl, boolean followRedirect, Map<String, FilePart> files, long autoSaveThreshold, File autoSaveFile, RequestControl control) {
         if (autoSaveFile == null) {
             return request(method, url, body, headers, timeoutSeconds, ignoreSsl, followRedirect, files);
         }
 
-        OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
         try {
+            OkHttpClient httpClient = buildClient(timeoutSeconds, ignoreSsl, followRedirect);
             RequestBody requestBody;
             if (files != null && !files.isEmpty()) {
                 requestBody = buildMultipart(files);
@@ -203,7 +241,7 @@ public class HttpUtil {
                 }
             }
 
-            try (Response response = httpClient.newCall(requestBuilder.build()).execute()) {
+            try (Response response = control.execute(httpClient.newCall(requestBuilder.build()))) {
                 Map<String, String> responseHeaders = readHeaders(response.headers());
                 ResponseBody responseBody = response.body();
                 if (responseBody == null) {
@@ -244,7 +282,7 @@ public class HttpUtil {
                 return new HttpResponse(response.code(), responseHeaders, buffer.toString(StandardCharsets.UTF_8), null);
             }
         } catch (Exception e) {
-            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+            return transferError(e);
         }
     }
 
@@ -262,7 +300,7 @@ public class HttpUtil {
                 total += length;
             }
         } catch (Exception e) {
-            return new HttpResponse(0, new HashMap<>(), "", e.getMessage());
+            return transferError(e);
         }
         return savedResponse(code, headers, targetFile, total);
     }

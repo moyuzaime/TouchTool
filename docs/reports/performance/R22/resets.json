@@ -1,0 +1,58 @@
+{
+  "HTTP_REQUEST": [
+    "ExecuteAction",
+    "HttpRequestAction"
+  ],
+  "STRING_TO_NUMBER": [
+    "CalculateAction",
+    "StringToNumberAction"
+  ],
+  "STRING_SPLIT": [
+    "CalculateAction",
+    "StringSplitAction"
+  ],
+  "PARSE_JSON": [
+    "CalculateAction",
+    "ParseJsonAction"
+  ],
+  "FIND_COLORS": [
+    "ExecuteAction",
+    "FindColorsAction"
+  ],
+  "FIND_MULTI_COLORS": [
+    "ExecuteAction",
+    "FindMultiColorsAction"
+  ],
+  "LIST_REMOVE": [
+    "ExecuteAction",
+    "ListRemoveAction"
+  ],
+  "LIST_GET": [
+    "CalculateAction",
+    "ListGetAction"
+  ],
+  "LIST_CHOICE": [
+    "ExecuteAction",
+    "ListChoiceAction"
+  ],
+  "LIST_SET": [
+    "ExecuteAction",
+    "ListSetAction"
+  ],
+  "LIST_SUBLIST": [
+    "CalculateAction",
+    "ListSubListAction"
+  ],
+  "MAP_REMOVE": [
+    "ExecuteAction",
+    "MapRemoveAction"
+  ],
+  "MAP_GET": [
+    "CalculateAction",
+    "MapGetAction"
+  ],
+  "MAP_SET": [
+    "ExecuteAction",
+    "MapSetAction"
+  ]
+}

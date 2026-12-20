@@ -112,4 +112,32 @@ public class McpEndpointTest {
         assertEquals(-32602, result.body().getAsJsonObject("error").get("code").getAsInt());
         assertTrue(result.body().getAsJsonObject("error").get("data").getAsString().contains("resultVariable"));
     }
+
+    @Test public void invalidMethodAndArgumentsCannotEscapeOrLeakSlots() {
+        String address = "r22-invalid";
+        for (String value : new String[]{"null", "false", "[]", "{}", "1"}) {
+            String body = "{\"method\":" + value + ",\"id\":10}";
+            McpEndpoint.Result malformed = McpEndpoint.handle(body, address);
+            assertEquals(400, malformed.code());
+            assertEquals(-32600, malformed.body().getAsJsonObject("error").get("code").getAsInt());
+            assertEquals(10, malformed.body().get("id").getAsInt());
+            String call = "{\"method\":\"tools/call\",\"params\":{\"name\":" + value + "}}";
+            assertEquals(-32602, McpEndpoint.handle(call, address).body().getAsJsonObject("error").get("code").getAsInt());
+        }
+        for (String number : new String[]{"1.5", "-0.5", "4294967296", "30000.001", "1e30"}) {
+            String call = "{\"id\":80,\"method\":\"tools/call\",\"params\":{\"name\":\"task_x\",\"waitMs\":"
+                    + number + "}}";
+            var error = McpEndpoint.handle(call, address).body().getAsJsonObject("error");
+            assertEquals(-32602, error.get("code").getAsInt());
+            assertTrue(error.get("data").getAsString().contains("waitMs"));
+        }
+        assertTrue(McpEndpoint.debugSnapshot().startsWith("running=0,"));
+    }
+
+    @Test public void exactlyOneHundredTwentyCallsPerAddress() {
+        for (int i = 0; i < 120; i++) assertEquals(200, McpEndpoint.handle("{\"method\":\"ping\"}", "r22-count").code());
+        assertEquals(429, McpEndpoint.handle("{\"method\":\"ping\"}", "r22-count").code());
+        assertEquals(200, McpEndpoint.handle("{\"method\":\"ping\"}", "r22-other").code());
+        assertTrue(McpEndpoint.debugSnapshot().startsWith("running=0,"));
+    }
 }

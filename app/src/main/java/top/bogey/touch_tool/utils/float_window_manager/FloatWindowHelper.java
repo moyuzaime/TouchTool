@@ -76,7 +76,7 @@ public class FloatWindowHelper {
         viewParent = new FloatViewParent(themed, this);
         viewParent.setVisibility(View.INVISIBLE);
         if (floatView == null) {
-            floatView = LayoutInflater.from(viewParent.getContext()).inflate(config.layoutId, viewParent, true);
+            floatView = LayoutInflater.from(viewParent.getContext()).inflate(config.layoutId, viewParent, false);
             config.layoutView = floatView;
         }
         viewParent.addView(floatView);
@@ -86,13 +86,16 @@ public class FloatWindowHelper {
         // 无障碍 overlay 依赖服务令牌，服务重连期间令牌会失效，
         // 这时退到 TYPE_APPLICATION_OVERLAY（已申请 SYSTEM_ALERT_WINDOW）保证窗口仍能出来。
         if (addViewToWindow()) return true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && params.type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) {
             params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
             if (addViewToWindow()) {
                 top.bogey.touch_tool.utils.AppLog.e("悬浮窗", "无障碍 overlay 不可用，已退回应用悬浮窗");
                 return true;
             }
         }
+        // 两种入口均拒绝时归还内容视图，同一实例可以在恢复授权后再次使用。
+        if (floatView.getParent() == viewParent) viewParent.removeView(floatView);
         return false;
     }
 

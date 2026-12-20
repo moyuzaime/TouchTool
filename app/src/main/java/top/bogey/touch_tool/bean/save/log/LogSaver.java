@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.bean.other.log.LogInfo;
@@ -16,21 +17,46 @@ public class LogSaver {
     public static volatile boolean FAST_DETAIL_LOG;
     public static volatile boolean FAST_RUST_DETAIL_LOG;
 
-    private static LogSaver instance;
+    // 类初始化保证单例发布。每条通知无需再次进入全局监视器。
+    private static final class Holder {
+        static final LogSaver INSTANCE = new LogSaver();
+    }
 
     public static LogSaver getInstance() {
-        synchronized (LogSaver.class) {
-            if (instance == null) {
-                instance = new LogSaver();
-            }
-        }
-        return instance;
+        return Holder.INSTANCE;
     }
 
     private final static String LOG_DIR = MainApplication.getInstance().getCacheDir().getAbsolutePath() + "/" + AppUtil.LOG_DIR_NAME;
     private final Map<String, LogSave> saves = new ConcurrentHashMap<>();
     // 新日志可能由分支线程写入，监听集合要并发安全
     private final Set<LogSaveListener> listeners = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    // 业务通知逐个交付。重复出现的存储、快照及监听故障按阶段计数，诊断只记录次数和类型。
+    enum Failure {
+        OPEN("打开日志失败"), APPEND("追加日志失败"), FINISH("更新日志失败"),
+        CLEAR("清空日志失败"), LISTENER("日志通知失败");
+
+        final String label;
+
+        Failure(String label) {
+            this.label = label;
+        }
+    }
+
+    private final AtomicLongArray errors = new AtomicLongArray(Failure.values().length);
+
+    long failureCount(Failure stage) {
+        return errors.get(stage.ordinal());
+    }
+
+    // 每阶段第 1、2、4、8… 次诊断。禁止携带任务名、异常文本、针脚或正文。
+    private void report(Failure stage, RuntimeException error) {
+        long count = errors.incrementAndGet(stage.ordinal());
+        if ((count & (count - 1)) != 0) return;
+        String type = error.getClass().getSimpleName();
+        if (type.length() > 80) type = "RuntimeException";
+        AppLog.e("任务日志", stage.label + " 累计 " + count + " 次 " + type);
+    }
 
     public LogSave getLogSave(String key) {
         return saves.computeIfAbsent(key, k -> new LogSave(key, LOG_DIR));
@@ -41,7 +67,7 @@ public class LogSaver {
         try {
             return getLogSave(key);
         } catch (RuntimeException e) {
-            AppLog.e("任务日志", "打开日志失败 " + e.getClass().getSimpleName());
+            report(Failure.OPEN, e);
             return null;
         }
     }
@@ -59,7 +85,7 @@ public class LogSaver {
             if (save.append(log, parent, executing)) notifyChanged(save);
         } catch (RuntimeException e) {
             // 针脚快照异常不能阻断当前动作或分支提交。
-            AppLog.e("任务日志", "追加日志失败 " + e.getClass().getSimpleName());
+            report(Failure.APPEND, e);
         }
     }
 
@@ -70,7 +96,7 @@ public class LogSaver {
             if (!save.finish(log)) return;
         } catch (RuntimeException e) {
             // 即使最终快照写入失败，也要刷新执行状态并继续分支收尾。
-            AppLog.e("任务日志", "更新日志失败 " + e.getClass().getSimpleName());
+            report(Failure.FINISH, e);
         }
         notifyChanged(save);
     }
@@ -82,7 +108,7 @@ public class LogSaver {
             save.clearLog();
         } catch (RuntimeException e) {
             // 运行节点和代次已清空，仍要通知观察者重读磁盘实际状态。
-            AppLog.e("任务日志", "清空日志失败 " + e.getClass().getSimpleName());
+            report(Failure.CLEAR, e);
         }
         notifyChanged(save);
     }
@@ -97,13 +123,14 @@ public class LogSaver {
     // 只通知数据变化，悬浮窗按批读取当前快照。
     private void notifyChanged(LogSave save) {
         DetailTrace trace = DetailTrace.active;
+        if (trace == null && listeners.isEmpty()) return;
         long start = trace == null ? 0 : System.nanoTime();
         for (LogSaveListener listener : listeners) {
             try {
                 listener.onLogsChanged(save);
             } catch (RuntimeException e) {
                 // 单个观察者故障不能阻断其余交付，也不重放已通知的回调。
-                AppLog.e("任务日志", "日志通知失败 " + e.getClass().getSimpleName());
+                report(Failure.LISTENER, e);
             }
         }
         if (trace != null) trace.add(trace.notifyUi, start);

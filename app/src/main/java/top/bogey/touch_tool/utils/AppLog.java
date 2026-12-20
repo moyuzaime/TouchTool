@@ -53,8 +53,9 @@ public class AppLog {
         if (message != null && message.length() > MAX_MESSAGE_LENGTH) {
             message = message.substring(0, MAX_MESSAGE_LENGTH) + "…";
         }
-        Entry entry = new Entry(timeFormat.format(new Date()), category, tag, message);
         synchronized (logs) {
+            // SimpleDateFormat 带有可变日历，多个任务并发报告故障时同样需要串行格式化。
+            Entry entry = new Entry(timeFormat.format(new Date()), category, tag, message);
             logs.add(0, entry);
             while (logs.size() > MAX_COUNT) {
                 logs.remove(logs.size() - 1);

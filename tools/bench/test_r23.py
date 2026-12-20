@@ -19,8 +19,11 @@ import r0
 import r23
 
 IDLE = "ACTIVITY MANAGER RUNNING PROCESSES\nInstrumentation #0: ActiveInstrumentation{x FINISHED 1 procs}"
-ACK = (b"INSTRUMENTATION_STATUS_CODE: 1\n" + b"INSTRUMENTATION_STATUS_CODE: 2\n" * 5
-       + b"INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n")
+IDENTITY = b"".join(b"INSTRUMENTATION_STATUS: " + item + b"\n" for item in (
+    b"class=top.bogey.touch_tool.runtime.engine.EngineSoakDeviceTest", b"test=runLong",
+    b"current=1", b"numtests=1", b"id=AndroidJUnitRunner"))
+ACK = (IDENTITY + b"INSTRUMENTATION_STATUS_CODE: 1\n" + b"INSTRUMENTATION_STATUS_CODE: 2\n" * 5
+       + IDENTITY + b"INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n")
 
 
 def encode(rows):
@@ -309,6 +312,66 @@ class CollectorTest(unittest.TestCase):
             self.run_failure()
         self.pull.assert_not_called()
 
+    def test_all_endurance_targets_and_cadence(self):
+        import business_soak
+        for name in r23.PHASES:
+            for smoke in ([False, True] if name in r23.SMOKE else [False]):
+                flags = r23.expected_flags(name, smoke)
+                if name == "business":
+                    self.assertEqual(business_soak.config(smoke)["flags"], flags)
+                elif name in engine_soak.DURATION:
+                    owner = "EngineCoexistDeviceTest" if name in ("parallel", "display") else "EngineSoakDeviceTest"
+                    self.assertEqual(["-e", "suite", "enginesoak", "-e", "class",
+                                      "top.bogey.touch_tool.runtime.engine." + owner + "#runLong",
+                                      "-e", "phase", name, "-e", "seconds",
+                                      "10" if smoke else str(engine_soak.DURATION[name]),
+                                      "-e", "period", "5" if smoke else "60"], flags)
+                else:
+                    target = r0.SUITES["soak"] if name == "soak" else r23.endurance.TESTS[name]
+                    self.assertEqual(["-e", "suite", name, "-e", "class", "top.bogey.touch_tool." + target,
+                                      "-e", "rounds", "1", "-e", "seconds",
+                                      "28800" if name == "soak" else "1800"], flags)
+        with self.assertRaises(ValueError):
+            r23.expected_flags("r22", False)
+        with self.assertRaises(ValueError):
+            r23.expected_flags("logsoak", True)
+
+    def test_wrong_target_aborts_before_transport(self):
+        flags = r23.expected_flags("math", True)
+        flags[5] = "top.bogey.touch_tool.service.TriggerDeviceTest#queuedEntries"
+        with self.assertRaisesRegex(ValueError, "派发参数"):
+            self.worker.transport(flags, self.base / "raw", self.base / "log")
+        self.shell.assert_not_called()
+        self.spawn.assert_not_called()
+        self.pull.assert_not_called()
+
+    def test_matching_wrong_flags_in_status_and_metadata_are_rejected(self):
+        self.worker.run(self.args)
+        path = self.args.out / "data/engine/smoke-math-env.json"
+        env = r23.read_record(path.read_bytes())
+        status = self.state()
+        for index, value in ((2, "r22"), (5, "top.bogey.touch_tool.service.TriggerDeviceTest#queuedEntries"),
+                             (8, "vision"), (11, "5"), (14, "10")):
+            flags = list(env["flags"])
+            flags[index] = value
+            r0.write_json(path, dict(env, flags=flags))
+            r0.write_json(self.args.out / "status.json", dict(status, flags=flags + status["flags"][-6:]))
+            with self.subTest(index=index), self.assertRaisesRegex(ValueError, "派发参数"):
+                r23.check(self.args.out)
+        self.spawn.assert_called_once()
+
+    def test_wrong_or_missing_junit_identity_never_triggers_device_pull(self):
+        for i, bad in enumerate((ACK.replace(b"runLong", b"continuous", 1),
+                                 ACK.replace(b"EngineSoakDeviceTest", b"EngineCoexistDeviceTest"),
+                                 ACK.replace(b"numtests=1", b"numtests=2"),
+                                 ACK.replace(IDENTITY, b"", 1),
+                                 ACK.replace(IDENTITY, IDENTITY + IDENTITY, 1))):
+            self.round("identity" + str(i))
+            self.ack = bad
+            self.run_failure()
+            self.assertIn("回执", self.state()["error"])
+        self.pull.assert_not_called()
+
     def test_postcheck_uses_complete_receipt_and_device_trailer(self):
         self.worker.run(self.args)
         self.assertEqual(2, self.state()["protocol"])
@@ -354,7 +417,7 @@ class CollectorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "长度"):
                 r23.bounded(path)
         with self.assertRaisesRegex(ValueError, "样本数"):
-            r23.receipt(path, r23.MAX_ROWS)
+            r23.receipt(path, r23.MAX_ROWS, "math")
 
     def test_ambiguous_json_fields_rejected(self):
         for data in (b'{"r23Pid": 1, "r23Pid": 2}', b'{"state": "failed", "state": "verified"}', b'[]',

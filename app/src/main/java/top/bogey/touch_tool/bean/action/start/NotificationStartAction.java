@@ -41,7 +41,8 @@ public class NotificationStartAction extends StartAction {
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         super.execute(runnable, pin);
-        TaskInfoSummary.Notification notification = TaskInfoSummary.getInstance().getNotification(getId());
+        TaskInfoSummary.Notification notification = runnable.triggerInput(TaskInfoSummary.Notification.class);
+        if (notification == null) return;
         PinApplication application = new PinApplication(notification.packageName());
         notifyAppPin.setValue(application);
         Map<String, String> content = notification.content();

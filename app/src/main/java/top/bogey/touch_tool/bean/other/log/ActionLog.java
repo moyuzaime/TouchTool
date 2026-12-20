@@ -8,6 +8,7 @@ import com.google.gson.reflect.TypeToken;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
@@ -57,9 +58,27 @@ public class ActionLog extends Log {
         if (!taskId.equals(task.getId()) || !actionId.equals(action.getId())) return;
         DetailTrace trace = DetailTrace.active;
         long start = trace == null ? 0 : System.nanoTime();
-        values.clear();
-        collect(action, trace);
+        if (!refreshSingleValue(action)) {
+            values.clear();
+            collect(action, trace);
+        }
         if (trace != null) trace.add(trace.snapshot, start);
+    }
+
+    // 单个非图片值可替换原键，仍遍历所有针脚。增删、换键或图片统一回到完整采集。
+    private boolean refreshSingleValue(Action action) {
+        if (values.size() != 1) return false;
+        PinObject current = null;
+        String key = null;
+        List<Pin> pins = action.getPins();
+        for (int i = 0; i < pins.size(); i++) {
+            Pin pin = pins.get(i);
+            if (!(pin.getValue() instanceof PinObject value)) continue;
+            if (value instanceof PinImage || current != null) return false;
+            current = value;
+            key = pin.getId();
+        }
+        return current != null && values.replace(key, current) != null;
     }
 
     // 只读取当前针脚，不触发上游求值。

@@ -1,0 +1,20 @@
+{
+  "sha256": [
+    "2bae05989535478378bb697820657f7c1d4f3986b403265b969ec128da0c3bf9",
+    "2ba9866d7a4e2c1f7443b7ca7a20155f8dba2b644f2517532c5a7d660dda0d6e"
+  ],
+  "methods": 6,
+  "rows": 17,
+  "controlledRevoke": 3,
+  "controlledScreen": 8,
+  "injectedTrimBytes": [
+    4953,
+    4953,
+    4953
+  ],
+  "processDeathTested": false,
+  "activityMessages": 2,
+  "deniedProxyAttempts": 8,
+  "systemOverlay": "detached",
+  "systemMessages": 2
+}

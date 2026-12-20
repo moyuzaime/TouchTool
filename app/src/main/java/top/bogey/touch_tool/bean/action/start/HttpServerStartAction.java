@@ -34,7 +34,7 @@ public class HttpServerStartAction extends StartAction {
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         super.execute(runnable, pin);
-        TaskInfoSummary.PendingHttpRequest info = TaskInfoSummary.getInstance().getHttpServerInfo();
+        TaskInfoSummary.PendingHttpRequest info = runnable.triggerInput(TaskInfoSummary.PendingHttpRequest.class);
         if (info == null) return;
 
         methodPin.getValue(PinString.class).setValue(info.method);

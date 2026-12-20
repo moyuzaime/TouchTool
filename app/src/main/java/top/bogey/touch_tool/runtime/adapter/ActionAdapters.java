@@ -6,7 +6,10 @@ import top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction;
 import top.bogey.touch_tool.bean.action.file.CopyFileAction;
 import top.bogey.touch_tool.bean.action.file.WriteFileAction;
 import top.bogey.touch_tool.bean.action.image.CropImageAction;
+import top.bogey.touch_tool.bean.action.network.HttpRequestAction;
+import top.bogey.touch_tool.bean.action.network.HttpServerResponseAction;
 import top.bogey.touch_tool.bean.action.network.WebSocketCloseAction;
+import top.bogey.touch_tool.bean.action.system.SendBroadcastAction;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.point.TouchAction;
@@ -24,6 +27,9 @@ public enum ActionAdapters {
     FILE(ActionType.COPY_FILE, CopyFileAction.class, 4),
     WRITE_FILE(ActionType.WRITE_FILE, WriteFileAction.class, 5),
     NETWORK(ActionType.WS_CLOSE, WebSocketCloseAction.class, 5),
+    HTTP_REQUEST(ActionType.HTTP_REQUEST, HttpRequestAction.class, 15),
+    HTTP_SERVER_RESPONSE(ActionType.HTTP_SERVER_RESPONSE, HttpServerResponseAction.class, 5),
+    SEND_BROADCAST(ActionType.SEND_BROADCAST, SendBroadcastAction.class, 7),
     TASK(ActionType.SWITCH_TASK, SwitchTaskAction.class, 4),
     IMAGE(ActionType.CROP_IMAGE, CropImageAction.class, 6),
     SCREEN_TEXT(ActionType.READ_SCREEN_TEXT, ReadScreenTextAction.class, 3);

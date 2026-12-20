@@ -9,10 +9,12 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
+import java.util.LinkedHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
@@ -31,16 +33,28 @@ public class McpEndpoint {
 
     private static final AtomicInteger running = new AtomicInteger(0);
     // 客户端地址 → [窗口起始毫秒, 本窗口内请求数]
-    private static final Map<String, long[]> rateLimit = new ConcurrentHashMap<>();
+    private static final Map<String, long[]> rateLimit = new LinkedHashMap<>();
 
     private McpEndpoint() {
     }
 
     // 处理一次 MCP 请求；body 为 JSON-RPC 文本，返回要回写的 JSON 文本（null 表示只回状态码）
     public static Result handle(String body, String remoteAddress) {
-        if (running.get() >= MAX_CONCURRENCY) {
-            return new Result(429, null, error(null, -32000, "busy", "并发调用超过上限"));
+        // 检查与占用同一并发名额，所有早退路径都通过 finally 释放。
+        int occupied;
+        do {
+            occupied = running.get();
+            if (occupied >= MAX_CONCURRENCY)
+                return new Result(429, null, error(null, -32000, "busy", "并发调用超过上限"));
+        } while (!running.compareAndSet(occupied, occupied + 1));
+        try {
+            return dispatch(body, remoteAddress);
+        } finally {
+            running.decrementAndGet();
         }
+    }
+
+    private static Result dispatch(String body, String remoteAddress) {
         if (!allow(remoteAddress)) {
             return new Result(429, null, error(null, -32000, "rate_limited", "请求过于频繁"));
         }
@@ -54,7 +68,7 @@ public class McpEndpoint {
             return new Result(400, null, error(null, -32700, "parse_error", "请求不是合法的 JSON-RPC 对象"));
         }
 
-        String method = request.has("method") ? request.get("method").getAsString() : null;
+        String method = string(request.get("method"));
         JsonElement id = request.get("id");
         if (method == null) {
             return new Result(400, null, error(id, -32600, "invalid_request", "缺少 method"));
@@ -65,7 +79,6 @@ public class McpEndpoint {
             return new Result(202, null, null);
         }
 
-        running.incrementAndGet();
         try {
             return switch (method) {
                 case "initialize" -> new Result(200, sessionId(), result(id,
@@ -76,18 +89,21 @@ public class McpEndpoint {
                 default -> new Result(200, null, error(id, -32601, "method_not_found", "不支持的方法：" + method));
             };
         } catch (Throwable e) {
-            AppLog.e("MCP", "处理请求失败", e);
-            return new Result(500, null, error(id, -32603, "internal_error", String.valueOf(e.getMessage())));
-        } finally {
-            running.decrementAndGet();
+            AppLog.e("MCP", "处理请求失败 " + e.getClass().getSimpleName());
+            return new Result(500, null, error(id, -32603, "internal_error", "处理请求失败"));
         }
+    }
+
+    private static String string(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()
+                ? element.getAsString() : null;
     }
 
     // tools/call：任务在主线程启动；可选 waitMs（0–30000）等待任务结束并把 resultVariable 的值作为 structuredContent 回传
     private static Result callTool(JsonObject request, JsonElement id) {
         JsonObject params = request.has("params") && request.get("params").isJsonObject()
                 ? request.getAsJsonObject("params") : new JsonObject();
-        String name = params.has("name") ? params.get("name").getAsString() : null;
+        String name = string(params.get("name"));
 
         // 参数校验放最前（G11）：坏参数直接 -32602，不进入任务启动流程
         int waitMs = 0;
@@ -96,7 +112,11 @@ public class McpEndpoint {
             if (!waitElement.isJsonPrimitive() || !waitElement.getAsJsonPrimitive().isNumber()) {
                 return new Result(200, null, error(id, -32602, "invalid_params", "waitMs 必须是整数"));
             }
-            waitMs = waitElement.getAsInt();
+            try {
+                waitMs = waitElement.getAsBigDecimal().intValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                return new Result(200, null, error(id, -32602, "invalid_params", "waitMs 必须是整数"));
+            }
             if (waitMs < 0 || waitMs > 30_000) {
                 return new Result(200, null, error(id, -32602, "invalid_params", "waitMs 必须在 0–30000 之间"));
             }
@@ -111,6 +131,8 @@ public class McpEndpoint {
             if (resultVariable.isEmpty()) resultVariable = null;
         }
 
+        if (name == null || name.isEmpty())
+            return new Result(200, null, error(id, -32602, "invalid_params", "工具名不能为空"));
         Task task = McpToolRegistry.find(name);
         if (task == null) {
             return new Result(200, null, error(id, -32602, "invalid_params", "未找到工具：" + name));
@@ -125,47 +147,53 @@ public class McpEndpoint {
             return new Result(200, null, error(id, -32000, "service_unavailable", "无障碍服务不可用"));
         }
 
+        var handler = new android.os.Handler(android.os.Looper.getMainLooper());
         if (waitMs <= 0) {
-            // runTask 必须在主线程入口调用；不等待时行为与旧版一致
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> service.runTask(task, startAction));
+            // 仍只等待主线程接受投递。任务异常不得逃逸到主线程或泄漏请求内容。
+            if (!handler.post(() -> {
+                try {
+                    service.runTask(task, startAction);
+                } catch (RuntimeException failure) {
+                    AppLog.e("MCP", "任务启动失败 " + failure.getClass().getSimpleName());
+                }
+            })) return new Result(200, null, error(id, -32603, "internal_error", "任务启动失败"));
             JsonObject resultBody = new JsonObject();
             resultBody.add("content", textContents("已启动任务：" + task.getTitle() + "（id=" + task.getId() + "）"));
             resultBody.addProperty("isError", false);
             return new Result(200, null, result(id, resultBody));
         }
 
-        // 等待模式（G11）：主线程拿到 runnable 后，在 HTTP 线程按 waitMs 等结束，再从 VariableSaver 读变量
-        CountDownLatch started = new CountDownLatch(1);
-        AtomicReference<TaskRunnable> runRef = new AtomicReference<>();
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-            try {
-                runRef.set(service.runTask(task, startAction, (top.bogey.touch_tool.service.ITaskListener) null));
-            } finally {
-                started.countDown();
-            }
-        });
+        // 启动和等待分离。启动超时或中断后撤回排队的投递，已启动的任务不重放也不中断。
+        FutureTask<TaskRunnable> start = new FutureTask<>(() -> service.runTask(task, startAction, (ITaskListener) null));
+        if (!handler.post(start)) return new Result(200, null, error(id, -32603, "internal_error", "任务启动失败"));
+        TaskRunnable runnable;
         try {
-            if (!started.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
-                return new Result(200, null, error(id, -32603, "internal_error", "任务启动超时"));
-            }
+            runnable = start.get(5, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            return new Result(200, null, error(id, -32603, "internal_error", "任务启动超时"));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Result(200, null, error(id, -32603, "internal_error", "任务启动被中断"));
+        } catch (ExecutionException e) {
+            return new Result(200, null, error(id, -32603, "internal_error", "任务启动失败"));
+        } finally {
+            if (start.cancel(false)) handler.removeCallbacks(start);
         }
-
-        TaskRunnable runnable = runRef.get();
         if (runnable == null) {
             return new Result(200, null, error(id, -32603, "internal_error", "任务启动失败"));
         }
 
         boolean finished;
         try {
-            runnable.getDoneOrStopped().get(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            runnable.getDoneOrStopped().get(waitMs, TimeUnit.MILLISECONDS);
             finished = true;
-        } catch (java.util.concurrent.TimeoutException e) {
+        } catch (TimeoutException e) {
             finished = false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Result(200, null, error(id, -32603, "internal_error", "任务等待被中断"));
         } catch (Exception e) {
-            finished = true;
+            return new Result(200, null, error(id, -32603, "internal_error", "无法确认任务结果"));
         }
 
         if (!finished) {
@@ -262,18 +290,16 @@ public class McpEndpoint {
     }
 
     // 简单令牌桶：按客户端地址每分钟限流，超限直接 429
-    private static boolean allow(String address) {
+    private static synchronized boolean allow(String address) {
         if (address == null) return true;
-        long now = System.currentTimeMillis();
+        long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+        // 按窗口开始时间维护插入顺序。过期地址随下一次调用一并移除。
+        var windows = rateLimit.values().iterator();
+        while (windows.hasNext() && now - windows.next()[0] >= 60_000) windows.remove();
         long[] window = rateLimit.computeIfAbsent(address, key -> new long[]{now, 0});
-        synchronized (window) {
-            if (now - window[0] > 60_000) {
-                window[0] = now;
-                window[1] = 0;
-            }
-            window[1]++;
-            return window[1] <= RATE_LIMIT_PER_MINUTE;
-        }
+        if (window[1] >= RATE_LIMIT_PER_MINUTE) return false;
+        window[1]++;
+        return true;
     }
 
     private static JsonObject result(JsonElement id, JsonObject result) {
@@ -302,7 +328,7 @@ public class McpEndpoint {
     }
 
     // 调试/自检用：当前并发与限流表大小
-    public static String debugSnapshot() {
+    public static synchronized String debugSnapshot() {
         return "running=" + running.get() + ", clients=" + rateLimit.size();
     }
 

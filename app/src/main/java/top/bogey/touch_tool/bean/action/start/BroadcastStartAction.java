@@ -32,7 +32,7 @@ public class BroadcastStartAction extends StartAction {
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
         super.execute(runnable, pin);
-        TaskInfoSummary.BroadcastInfo broadcastInfo = TaskInfoSummary.getInstance().getBroadcastInfo();
+        TaskInfoSummary.BroadcastInfo broadcastInfo = runnable.triggerInput(TaskInfoSummary.BroadcastInfo.class);
         if (broadcastInfo == null) return;
 
         Map<String, String> extras = broadcastInfo.extras();

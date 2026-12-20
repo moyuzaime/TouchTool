@@ -210,6 +210,10 @@ PROFILES = {
     "mediaStore": ("通过系统媒体库保存图片", "AppUtil:writePictureImage,MediaStore.Images.Media", "", "", "grant inflight"),
     "io": ("工作池执行，结果交回等待方", "ThreadUtil:executorService.execute TaskRunnable:await(long,resume()",
            "INTERNET", "ThreadUtil 通用工作池", "inflight"),
+    "requestWait": ("异步 HTTP 提交后按请求身份等待回执，停止时取消外部调用，已送达的副作用不可撤回",
+                    "BusinessAction:run.prepareBusiness,call.dispatch "
+                    "BusinessCall:request.await(),run.consumeBusiness,run.finishBusiness "
+                    "HttpRequestAction:control.cancel(),worker.cancel(true)", "", "任务线程等待，网络线程回执", "inflight"),
     "http": ("HTTP 业务调用底层客户端", "HttpUtil:httpClient.newCall", "INTERNET", "", "delivery"),
     "websocket": ("连接对象和回调，按运行标识隔离", "WebSocketUtil:newWebSocket,onMessage,socket.close",
                   "INTERNET", "套接字回调与任务线程", "delivery"),
@@ -248,6 +252,7 @@ BINDINGS = {
     "receiver": "BROADCAST_START",
     "notification": "NOTIFICATION_START NOTIFICATION_REPLY NOTIFICATION_BUTTON NOTIFICATION_CLEAR",
     "udpListener": "UDP_RECEIVE_START",
+    "requestWait": "HTTP_REQUEST",
     "httpListener": "HTTP_SERVER_START HTTP_SERVER_RESPONSE",
     "logcat": "LOGCAT_START",
     "varEvent": "VARIABLE_CHANGE_START",
@@ -412,7 +417,7 @@ def index_behavior(entries):
     return result
 
 
-METHOD = re.compile(r"^    (?:(?:public|protected|private) )?\w[^\n{;=]+? (\w+)\(([^;{]*)\)\s*"
+METHOD = re.compile(r"^    (?:@Override )?(?:(?:public|protected|private) )?\w[^\n{;=]+? (\w+)\(([^;{]*)\)\s*"
                     r"(?:throws [\w, ]+\s*)?\{(?=[^}\n]*\n)(.*?)^    \}", re.M | re.S)
 
 # 系统设置的受控后端与 Android 后端共用一个接口，后者是匿名实现。
@@ -425,6 +430,11 @@ DIRECT_GATE = re.compile(r"\b(?:SettingSaver\.PERMISSION_\w+|Manifest\.permissio
 # 每一组为一个可复核的条件。方法内片段按源码顺序匹配，减号前缀表示该方法内不能出现此片段。
 # 用 .method 指本动作，Class.method 指间接调用。仅对选定的直接权限、回调和求值路径给出约束。
 CONDITIONS = {
+    "HTTP_REQUEST": (
+        "任务线程准备输入，工作线程只投递回执。仅成功消费类型匹配的结果才写针脚，超时或停止不重新派发",
+        (".execute", "dispatch(runnable)", "-runnable.await"),
+        ("BusinessCall.dispatch", "run.beginBusiness", "submit(request.key()", "request.await()",
+         "run.consumeBusiness", "type.isInstance", "apply(type.cast", "cancel()", "run.finishBusiness")),
     "TIME_START COUNTDOWN_START SUNRISE_SUNSET_START CRON_TRIGGER": (
         "校验阶段报告精确闹钟权限错误。若进入调度，时间已过则跳过，Android 12 起无精确权限时调用非精确接口",
         (".check", "PERMISSION_EXACT_ALARM", "ResultType.ERROR"),

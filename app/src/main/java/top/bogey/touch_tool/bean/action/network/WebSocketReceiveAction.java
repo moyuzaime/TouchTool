@@ -49,7 +49,7 @@ public class WebSocketReceiveAction extends ExecuteAction {
         }
 
         long timeoutMs = Math.max(timeout.intValue(), 0) * 1000L;
-        long deadline = System.currentTimeMillis() + timeoutMs;
+        long deadline = android.os.SystemClock.uptimeMillis() + timeoutMs;
 
         // 收件箱轮询：任务被停止时 sleep 会抛中断标记，靠 isCurrentInterrupt 退出
         WebSocketUtil.Message message = connection.poll();
@@ -59,7 +59,7 @@ public class WebSocketReceiveAction extends ExecuteAction {
                 runnable.addLog(MainApplication.getInstance().getString(R.string.ws_action_error, connection.getError()));
                 break;
             }
-            if (System.currentTimeMillis() >= deadline) break;
+            if (connection.getCloseCode() != 0 || android.os.SystemClock.uptimeMillis() >= deadline) break;
             runnable.sleep(50);
             message = connection.poll();
         }

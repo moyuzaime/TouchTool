@@ -45,7 +45,10 @@ class ActionContractsTest(unittest.TestCase):
         self.assertEqual(index["NUMBER_ADD"]["dynamic"], [0, 1])
         self.assertEqual(index["NUMBER_ADD"]["audit"]["outputs"], [2])
         self.assertTrue(any(len(p.get("add", [])) > 1 for p in index["MAP_MAKE"]["pins"]))
-        self.assertIn("runnable.await", index["HTTP_REQUEST"]["audit"]["pauseAndStopCalls"])
+        http = index["HTTP_REQUEST"]["audit"]
+        self.assertNotIn("runnable.await", http["pauseAndStopCalls"])
+        self.assertIn("runnable.isCurrentInterrupt", http["pauseAndStopCalls"])
+        self.assertTrue({"requestWait", "http", "dispatch"} <= set(http["routes"]))
         self.assertIn("ImageMatchPins.resolve", index["FIND_IMAGE"]["audit"]["inputAndExitSites"])
 
     def test_skip_missing_end_bad_device_and_mixed_packages(self):
@@ -160,7 +163,8 @@ class ActionContractsTest(unittest.TestCase):
     def test_guard_and_callback_evidence(self):
         """校验警告、卡内请求与间接回调必须分别归属正确的方法。"""
         by_type = {r["type"]: r["audit"]["conditions"] for r in self.manifest}
-        self.assertEqual(27, sum(bool(rules) for rules in by_type.values()))
+        self.assertEqual(28, sum(bool(rules) for rules in by_type.values()))
+        self.assertTrue(by_type["HTTP_REQUEST"])
         methods = {}
         for action, rules in by_type.items():
             methods[action] = {}

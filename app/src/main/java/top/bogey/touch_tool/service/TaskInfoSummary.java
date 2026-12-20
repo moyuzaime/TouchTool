@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -93,7 +95,7 @@ public class TaskInfoSummary {
     private BroadcastInfo broadcastInfo;
     private UdpInfo udpInfo;
     private VariableChangeInfo variableChangeInfo;
-    private PendingHttpRequest pendingHttpRequest;
+    private final ThreadLocal<PendingHttpRequest> pendingHttpRequest = new ThreadLocal<>();
     private SensorInfo sensorInfo;
     private GamepadEvent gamepadInfo;
     // 倒立姿态：MonitorService 节流更新（纯赋值，不触发任务），供「倒立状态」卡读当前姿态。
@@ -385,8 +387,13 @@ public class TaskInfoSummary {
             for (Action action : task.getActions(NotificationStartAction.class)) {
                 NotificationStartAction startAction = (NotificationStartAction) action;
                 if (startAction.isEnable() && startAction.ready(notification)) {
-                    notifications.put(startAction.getId(), notification);
-                    service.runTask(task, startAction);
+                    String id = startAction.getId();
+                    notifications.put(id, notification);
+                    try {
+                        service.runTask(task, startAction);
+                    } finally {
+                        notifications.remove(id, notification);
+                    }
                 }
             }
         }
@@ -615,12 +622,19 @@ public class TaskInfoSummary {
     }
 
     public PendingHttpRequest getHttpServerInfo() {
-        return pendingHttpRequest;
+        return pendingHttpRequest.get();
     }
 
+    // 只在当前线程的 ready 判定和任务提交期间可见。排队任务各持本次快照，服务不滞留请求正文。
     public void setHttpServerInfo(PendingHttpRequest request) {
-        pendingHttpRequest = request;
-        tryStartActions(HttpServerStartAction.class);
+        PendingHttpRequest previous = pendingHttpRequest.get();
+        pendingHttpRequest.set(request);
+        try {
+            tryStartActions(HttpServerStartAction.class);
+        } finally {
+            if (previous == null) pendingHttpRequest.remove();
+            else pendingHttpRequest.set(previous);
+        }
     }
 
     public SensorInfo getSensorInfo() {
@@ -779,7 +793,13 @@ public class TaskInfoSummary {
     public record PackageActivity(String packageName, String activityName) {
     }
 
+    // 外部 Bundle 转换的 Map 可含空值，保持原始顺序并与调用者解除共享。
+    private static Map<String, String> snapshot(Map<String, String> values) {
+        return values == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
     public record Notification(NotificationType type, String packageName, Map<String, String> content) {
+        public Notification { content = snapshot(content); }
     }
 
     public record BatteryInfo(int percent, BatteryState status) {
@@ -792,6 +812,7 @@ public class TaskInfoSummary {
     }
 
     public record BroadcastInfo(String action, String data, Map<String, String> extras) {
+        public BroadcastInfo { extras = snapshot(extras); }
     }
 
     public record UdpInfo(int port, String address, String content) {
@@ -849,9 +870,12 @@ public class TaskInfoSummary {
             this.port = port;
             this.method = method;
             this.path = path;
-            this.headers = headers;
+            this.headers = snapshot(headers);
             this.body = body;
         }
+
+        // 消息队列晚于等待期限时不再启动业务。
+        public boolean isPending() { return !future.isDone(); }
 
         // 任务图内由响应节点调用
         public void respond(int code, String contentType, String content) {
@@ -862,7 +886,12 @@ public class TaskInfoSummary {
         public HttpServerResponse await(long timeoutMs) {
             try {
                 return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                future.cancel(false);
+                return null;
             } catch (Exception e) {
+                future.cancel(false);
                 return null;
             }
         }

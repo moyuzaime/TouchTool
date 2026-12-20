@@ -213,6 +213,8 @@
 <ul>
 <li><strong>用途</strong>：收到指定来源应用的新通知或 Toast 时执行，输出通知来源应用、文本与完整通知内容，常用于验证码接力等场景。
 </li>
+<li><strong>运行规则</strong>　按本次通知内容触发，排队期间保留独立的文本快照。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/NOTIFICATION_START.png"><img src="../../cards/NOTIFICATION_START.png" loading="lazy" alt="收到新通知时执行卡片" width="269" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -348,6 +350,8 @@
 <ul>
 <li><strong>用途</strong>：收到指定 Action 字符串的广播时执行，输出广播携带的 extras 参数；可与「发送广播」卡跨任务联动。
 </li>
+<li><strong>运行规则</strong>　任务使用本次广播的参数快照，排队期间不会被后续广播覆盖。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/BROADCAST_START.png"><img src="../../cards/BROADCAST_START.png" loading="lazy" alt="收到广播时执行卡片" width="250" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -438,6 +442,8 @@
 <h3 id="card-HTTP_SERVER_START" style="margin-top:2rem;">本地 HTTP 服务器（<code>ActionType.HTTP_SERVER_START</code>）</h3>
 <ul>
 <li><strong>用途</strong>：在本机监听指定端口，收到匹配路径前缀与鉴权 token 的 HTTP 请求后执行，输出方法、路径、请求头与请求体；配合「服务器响应」卡可对请求回写响应。
+</li>
+<li><strong>运行规则</strong>　按请求到达时的内容运行，排队期间不会被下一次请求覆盖。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_START.png"><img src="../../cards/HTTP_SERVER_START.png" loading="lazy" alt="本地 HTTP 服务器卡片" width="269" /></a>
 </li>
@@ -1860,6 +1866,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：发送自定义广播。按广播动作名发送隐式广播，只按包名限定投递；app 针脚为空时发全局隐式广播，服务断连时退回 Application 作为 context。
 </li>
+<li><strong>运行规则</strong>　仍可按包限制接收范围。附加字典中的空引用跳过，空字符串保留。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/SEND_BROADCAST.png"><img src="../../cards/SEND_BROADCAST.png" loading="lazy" alt="发送广播卡片" width="182" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -2094,6 +2102,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：建立一条命名 WebSocket 连接供发送/接收/关闭卡复用。同名连接已存在时先关掉旧连接再重新建立（替换）；连接在任务结束或停止时自动释放，不会残留。
 </li>
+<li><strong>运行规则</strong>　连接失败或重连时清理旧监听，继续按原成功和失败出口执行。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/WS_CONNECT.png"><img src="../../cards/WS_CONNECT.png" loading="lazy" alt="连接 WebSocket卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -2138,6 +2148,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-WS_RECEIVE" style="margin-top:2rem;">接收 WebSocket（<code>ActionType.WS_RECEIVE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：挂起等待该连接的下一条消息，收到后输出文本并继续；超过「超时」没消息走「未达成」。等待期间任务线程挂起，停止任务会立即退出等待。
+</li>
+<li><strong>运行规则</strong>　停止或等待结束后释放本次等待资源，连接的后续消息仍按原规则处理。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/WS_RECEIVE.png"><img src="../../cards/WS_RECEIVE.png" loading="lazy" alt="接收 WebSocket卡片" width="269" /></a>
 </li>
@@ -2375,6 +2387,8 @@ return String(n + 1);</code></pre>
 <ul>
 <li><strong>用途</strong>：按指定方法向地址发起 HTTP 请求，输出状态码、响应头与响应体。请求在后台线程执行并挂起任务线程等待完成，地址为空时记错误日志并继续。
 </li>
+<li><strong>运行规则</strong>　每次请求独立输出响应头。停止后尝试取消在途请求，服务端可能已经收到请求。自动下载的临时文件在回执作废后清理，用户指定的目标文件保留。
+</li>
 <li><strong>渲染图</strong>　<a href="../../cards/HTTP_REQUEST.png"><img src="../../cards/HTTP_REQUEST.png" loading="lazy" alt="HTTP 请求卡片" width="320" /></a>
 </li>
 <li><strong>针脚</strong>：
@@ -2424,6 +2438,8 @@ return String(n + 1);</code></pre>
 <h3 id="card-HTTP_SERVER_RESPONSE" style="margin-top:2rem;">服务器响应（<code>ActionType.HTTP_SERVER_RESPONSE</code>）</h3>
 <ul>
 <li><strong>用途</strong>：对当前待响应的 HTTP 请求写入状态码、Content-Type 与响应体，唤醒阻塞中的服务器线程。配合「HTTP 服务器」开始动作使用；没有待响应的请求时记日志并继续。
+</li>
+<li><strong>运行规则</strong>　只响应当前根任务收到的请求。没有对应请求时不向其他任务的连接发送结果。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/HTTP_SERVER_RESPONSE.png"><img src="../../cards/HTTP_SERVER_RESPONSE.png" loading="lazy" alt="服务器响应卡片" width="192" /></a>
 </li>

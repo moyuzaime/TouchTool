@@ -16,12 +16,16 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -38,6 +42,7 @@ import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.NotificationStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.action.start.TimeStartAction;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinMap;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
@@ -81,6 +86,8 @@ public final class TriggerDeviceTest {
         final BlockingQueue<TaskRunnable> runs = new LinkedBlockingQueue<>();
         final AtomicInteger unexpected = new AtomicInteger();
         int alarms;
+        volatile boolean rejectStart;
+        TaskInfoSummary.PendingHttpRequest lastHttp;
 
         @Override public boolean isEnabled() { return true; }
 
@@ -95,9 +102,10 @@ public final class TriggerDeviceTest {
                 unexpected.incrementAndGet();
                 return null;
             }
+            if (rejectStart) throw new IllegalStateException(PREFIX);
             TaskRunnable run = new TaskRunnable(task, start);
             run.setDebug(false);
-            worker.execute(run);
+            run.setFuture(worker.submit(run));
             runs.add(run);
             return run;
         }
@@ -136,6 +144,7 @@ public final class TriggerDeviceTest {
             assertEquals(1, run.getProgress());
             assertEquals(path, run.getExecutionPath());
             assertEquals(0, unexpected.get());
+            lastHttp = run.triggerInput(TaskInfoSummary.PendingHttpRequest.class);
             Bench.emit(new JSONObject().put("kind", "trigger").put("route", route)
                     .put("path", path).put("steps", run.getProgress()).put("task", task.getId()));
             return run.getTask();
@@ -188,7 +197,9 @@ public final class TriggerDeviceTest {
         String payload = "回环 🧭 " + PREFIX;
         assertEquals(payload, exchange(server, listener, "POST", "/" + PREFIX, payload, 200));
         Task executed = service.expect(http, "httpResponse", "JAVA_FALLBACK");
-        var info = TaskInfoSummary.getInstance().getHttpServerInfo();
+        assertNull(main(() -> TaskInfoSummary.getInstance().getHttpServerInfo()));
+        var info = service.lastHttp;
+        assertNotNull(info);
         assertEquals(listener.getLocalPort(), info.port);
         assertEquals("/" + PREFIX, info.path);
         assertEquals("POST", info.method);
@@ -263,9 +274,172 @@ public final class TriggerDeviceTest {
         assertTrue(service.runs.isEmpty());
     }
 
+    // 先阻塞工作线程；两批入口都已提交后再消费，暴露延迟取全局最近事件造成的串扰。
+    private static void queuedEvents(Submitter service, int port, Task notice, Task broadcast, Task http)
+            throws Exception {
+        TaskInfoSummary state = TaskInfoSummary.getInstance();
+        TaskInfoSummary.PendingHttpRequest[] requests = new TaskInfoSummary.PendingHttpRequest[2];
+        CountDownLatch gate = new CountDownLatch(1);
+        Future<Boolean> held = service.worker.submit(() -> gate.await(12, TimeUnit.SECONDS));
+        try {
+            main(() -> {
+                for (int i = 0; i < requests.length; i++) {
+                    String marker = PREFIX + "-" + i;
+                    state.setNotification(TaskInfoSummary.NotificationType.NOTIFICATION, Bench.app.getPackageName(),
+                            Map.of(Notification.EXTRA_TEXT, marker));
+                    assertNull(state.getNotification(notice.getActions().get(0).getId()));
+                    state.setBroadcastInfo(PREFIX, "", Map.of("marker", marker));
+                    requests[i] = new TaskInfoSummary.PendingHttpRequest(port, "POST", "/" + PREFIX, Map.of(), marker);
+                    state.setHttpServerInfo(requests[i]);
+                    assertNull(state.getHttpServerInfo());
+                }
+                return null;
+            });
+            assertEquals(6, service.runs.size());
+            for (var request : requests) assertTrue(request.isPending());
+        } finally {
+            gate.countDown();
+        }
+        assertTrue(held.get(3, TimeUnit.SECONDS));
+        for (int i = 0; i < requests.length; i++) {
+            String marker = PREFIX + "-" + i;
+            Task message = service.expect(notice, "notice" + i, "JAVA_FALLBACK");
+            assertEquals(marker, message.getActions().get(0).getPins().get(8).getValue(PinString.class).getValue());
+            Task intent = service.expect(broadcast, "broadcast" + i, "JAVA_FALLBACK");
+            PinMap extras = intent.getActions().get(0).getPins().get(6).getValue(PinMap.class);
+            assertEquals(marker, extras.get(new PinString("marker")).toString());
+            Task copy = service.expect(http, "http" + i, "JAVA_FALLBACK");
+            assertSame(requests[i], service.lastHttp);
+            assertEquals(marker, copy.getActions().get(0).getPins().get(11).getValue(PinString.class).getValue());
+            var reply = requests[i].await(100);
+            assertNotNull(reply);
+            assertEquals(200, reply.code());
+            assertEquals(marker, reply.content());
+        }
+        assertTrue(service.runs.isEmpty());
+    }
+
+    // 持有四个真实 tools/call 等待名额，排队停止必须唤醒调用方，超时不得擅自停止任务。
+    private static void queuedMcp(Submitter service, Task manual) throws Exception {
+        String body = new JSONObject().put("jsonrpc", "2.0").put("id", 22).put("method", "tools/call")
+                .put("params", new JSONObject().put("name", McpToolRegistry.toolName(manual.getId()))
+                        .put("waitMs", 10000)).toString();
+        service.rejectStart = true;
+        try {
+            var failure = McpEndpoint.handle(body, PREFIX);
+            assertEquals(200, failure.code());
+            assertEquals(-32603, failure.body().getAsJsonObject("error").get("code").getAsInt());
+            assertFalse(failure.body().toString().contains(PREFIX));
+            assertTrue(service.runs.isEmpty());
+            assertTrue(McpEndpoint.debugSnapshot().startsWith("running=0,"));
+        } finally {
+            service.rejectStart = false;
+        }
+        CountDownLatch gate = new CountDownLatch(1);
+        Future<Boolean> held = service.worker.submit(() -> gate.await(20, TimeUnit.SECONDS));
+        ExecutorService clients = Executors.newFixedThreadPool(4);
+        List<TaskRunnable> queued = new ArrayList<>();
+        List<Future<McpEndpoint.Result>> replies = new ArrayList<>();
+        try {
+            for (int i = 0; i < 4; i++) replies.add(clients.submit(() -> McpEndpoint.handle(body, PREFIX)));
+            for (int i = 0; i < 4; i++) {
+                TaskRunnable run = service.runs.poll(5, TimeUnit.SECONDS);
+                assertNotNull(run);
+                queued.add(run);
+                assertEquals(manual.getId(), run.getTask().getId());
+                assertFalse(run.isFinished());
+            }
+            assertTrue(McpEndpoint.debugSnapshot().startsWith("running=4,"));
+            assertEquals(429, McpEndpoint.handle(body, PREFIX).code());
+            assertTrue(service.runs.isEmpty());
+            queued.forEach(TaskRunnable::stop);
+            for (var reply : replies) {
+                var result = reply.get(3, TimeUnit.SECONDS);
+                assertEquals(200, result.code());
+                assertTrue(result.body().getAsJsonObject("result").toString().contains("任务已停止"));
+            }
+            JSONObject quick = new JSONObject(body);
+            quick.getJSONObject("params").put("waitMs", 1);
+            var result = McpEndpoint.handle(quick.toString(), PREFIX);
+            assertEquals(200, result.code());
+            assertTrue(result.body().getAsJsonObject("result").toString().contains("任务仍在运行"));
+            TaskRunnable pending = service.runs.poll(3, TimeUnit.SECONDS);
+            assertNotNull(pending);
+            queued.add(pending);
+            assertFalse(pending.isStopped());
+            assertFalse(pending.isFinished());
+            pending.stop();
+            quick.getJSONObject("params").put("waitMs", 0);
+            var accepted = McpEndpoint.handle(quick.toString(), PREFIX);
+            assertEquals(200, accepted.code());
+            assertTrue(accepted.body().getAsJsonObject("result").toString().contains("已启动任务"));
+            TaskRunnable async = service.runs.poll(3, TimeUnit.SECONDS);
+            assertNotNull(async);
+            queued.add(async);
+            assertFalse(async.isFinished());
+            async.stop();
+            for (var run : queued) {
+                run.getDone().get(3, TimeUnit.SECONDS);
+                assertTrue(run.isStopped());
+                assertEquals(0, run.getProgress());
+            }
+        } finally {
+            for (var run : queued) if (!run.isFinished()) run.stop();
+            clients.shutdownNow();
+            gate.countDown();
+            assertTrue(clients.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        assertTrue(held.get(3, TimeUnit.SECONDS));
+        assertTrue(service.runs.isEmpty());
+        assertTrue(McpEndpoint.debugSnapshot().startsWith("running=0,"));
+    }
+
+    // 使用独立回环监听与不完整请求，关闭端口要立即唤醒 read，不能残留服务线程或发起任务。
     @SuppressWarnings("unchecked")
+    private static void closeActiveRequest(Submitter service) throws Exception {
+        HttpServerService server = main(HttpServerService::new);
+        Method open = HttpServerService.class.getDeclaredMethod("startAcceptThread", int.class, ServerSocket.class);
+        Method close = HttpServerService.class.getDeclaredMethod("closePort", int.class);
+        open.setAccessible(true);
+        close.setAccessible(true);
+        var sockets = (Map<Integer, ServerSocket>) field(HttpServerService.class, "sockets").get(server);
+        var threads = (Map<Integer, Thread>) field(HttpServerService.class, "threads").get(server);
+        var active = (Map<ServerSocket, Socket>) field(HttpServerService.class, "active").get(server);
+        try (ServerSocket listener = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            int port = listener.getLocalPort();
+            sockets.put(port, listener);
+            open.invoke(server, port, listener);
+            Thread worker = threads.get(port);
+            assertNotNull(worker);
+            try (Socket client = new Socket(listener.getInetAddress(), port)) {
+                client.getOutputStream().write("POST / HTTP/1.1\r\n".getBytes(StandardCharsets.US_ASCII));
+                long until = SystemClock.uptimeMillis() + 3000;
+                while (!active.containsKey(listener) && SystemClock.uptimeMillis() < until) SystemClock.sleep(10);
+                assertTrue(active.containsKey(listener));
+                close.invoke(server, port);
+                worker.join(3000);
+                assertFalse(worker.isAlive());
+                assertTrue(listener.isClosed());
+                assertTrue(active.isEmpty() && sockets.isEmpty() && threads.isEmpty());
+                assertTrue(service.runs.isEmpty());
+            } finally {
+                close.invoke(server, port);
+            }
+        }
+    }
+
     @Test public void isolatedEntries() throws Exception {
         Bench.require("triggers");
+        runEntries(false);
+    }
+
+    @Test public void queuedEntries() throws Exception {
+        Bench.require("r22");
+        runEntries(true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void runEntries(boolean queued) throws Exception {
         Bench.foreground(true);
         Bench.environment();
         MainApplication app = MainApplication.getInstance();
@@ -307,13 +481,29 @@ public final class TriggerDeviceTest {
                 EngineOptions.configure(true);
                 return null;
             });
-            network(service, listener, manual, http);
-            timer(service, timed, time);
-            events(service, notification, broadcast, battery);
+            if (queued) {
+                queuedEvents(service, listener.getLocalPort(), notification, broadcast, http);
+                timer(service, timed, time);
+                queuedMcp(service, manual);
+                service.rejectStart = true;
+                try {
+                    HttpServerService server = main(HttpServerService::new);
+                    assertEquals("Internal Server Error", exchange(server, listener, "POST", "/" + PREFIX, PREFIX, 500));
+                    assertNull(main(sandbox::getHttpServerInfo));
+                    assertTrue(service.runs.isEmpty());
+                } finally {
+                    service.rejectStart = false;
+                }
+                closeActiveRequest(service);
+            } else {
+                network(service, listener, manual, http);
+                timer(service, timed, time);
+                events(service, notification, broadcast, battery);
+            }
             var after = EngineDiagnostics.snapshot();
-            assertEquals(2, after.nativeRuns() - before.nativeRuns());
-            assertEquals(6, after.javaRuns() - before.javaRuns());
-            assertEquals(6, after.fallbacks() - before.fallbacks());
+            assertEquals(queued ? 0 : 2, after.nativeRuns() - before.nativeRuns());
+            assertEquals(queued ? 7 : 6, after.javaRuns() - before.javaRuns());
+            assertEquals(queued ? 7 : 6, after.fallbacks() - before.fallbacks());
             assertEquals(before.errors(), after.errors());
         } finally {
             main(() -> {
@@ -337,6 +527,11 @@ public final class TriggerDeviceTest {
         assertEquals(0, service.unexpected.get());
         assertEquals(0, EngineDiagnostics.snapshot().activeRuns());
         assertEquals(0, RustCore.activeHandles());
+        if (queued) {
+            Bench.emit(new JSONObject().put("kind", "queuedFinish").put("routes", 7).put("mcpCancelled", 6)
+                    .put("mcpRejected", 1).put("alarmReschedules", service.alarms).put("handles", RustCore.activeHandles()));
+            return;
+        }
         Bench.emit(new JSONObject().put("kind", "triggerFinish").put("routes", 8).put("native", 2)
                 .put("fallback", 6).put("alarmReschedules", service.alarms).put("fixturesRemoved", 6)
                 .put("handles", RustCore.activeHandles()));

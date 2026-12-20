@@ -1,0 +1,278 @@
+{
+  "sha256": "51eaa1369c1d8384b13a95d89b87ac162656664de03d0fb4300681bb597c1740",
+  "methods": 3,
+  "rows": 234,
+  "backend": "controlled",
+  "paths": [
+    "JAVA",
+    "RUST_VM",
+    "RUST_FRAMES"
+  ],
+  "cases": [
+    "SUCCESS",
+    "FAILED",
+    "CANCELLED",
+    "STOP_READY",
+    "TIMEOUT",
+    "DENIED"
+  ],
+  "totals": {
+    "calls": 234,
+    "consumed": 39,
+    "failed": 39,
+    "cancelled": 39,
+    "unknown": 117,
+    "applied": 39,
+    "cancelHooks": 156,
+    "released": 390,
+    "stopped": 195,
+    "finished": 234,
+    "progress": 351,
+    "actionLogs": 585
+  },
+  "cards": {
+    "SEND_TOAST": {
+      "pins": 4,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "LOG": {
+      "pins": 7,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "TOUCH": {
+      "pins": 5,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "MOVE_APP_DISPLAY": {
+      "pins": 6,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "COPY_FILE": {
+      "pins": 4,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "WRITE_FILE": {
+      "pins": 5,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "WS_CLOSE": {
+      "pins": 5,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "HTTP_REQUEST": {
+      "pins": 15,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "HTTP_SERVER_RESPONSE": {
+      "pins": 5,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "SEND_BROADCAST": {
+      "pins": 7,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "SWITCH_TASK": {
+      "pins": 4,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "CROP_IMAGE": {
+      "pins": 6,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    },
+    "READ_SCREEN_TEXT": {
+      "pins": 3,
+      "calls": 18,
+      "consumed": 3,
+      "failed": 3,
+      "cancelled": 3,
+      "unknown": 9,
+      "applied": 3,
+      "cancelHooks": 12,
+      "released": 30,
+      "stopped": 15,
+      "finished": 18,
+      "progress": 27,
+      "actionLogs": 45
+    }
+  },
+  "engineSubset": {
+    "sha256": "0749bf041fc8fd748798759c80a747d7f04448a65e12609f7f4d8aa752a737b5",
+    "methods": 92,
+    "samples": {
+      "COPY_FILE": {
+        "method": "EngineBusinessDeviceTest#fileAndLogExactlyOnce",
+        "scope": "私有目录复制及源文件缺失"
+      },
+      "LOG": {
+        "method": "EngineBusinessDeviceTest#fileAndLogExactlyOnce",
+        "scope": "关闭浮窗，真实日志仅写入一次"
+      },
+      "SWITCH_TASK": {
+        "method": "EngineBusinessDeviceTest#emptyServiceAndMissingTargets",
+        "scope": "未注册任务"
+      },
+      "WS_CLOSE": {
+        "method": "EngineBusinessDeviceTest#emptyServiceAndMissingTargets",
+        "scope": "未注册连接"
+      },
+      "READ_SCREEN_TEXT": {
+        "method": "EngineBusinessDeviceTest#emptyServiceAndMissingTargets",
+        "scope": "无服务清空旧值"
+      },
+      "TOUCH": {
+        "method": "EngineBusinessDeviceTest#touchRejectedBeforeInjection",
+        "scope": "屏幕替身拒绝，未注入"
+      },
+      "CROP_IMAGE": {
+        "method": "EngineBusinessDeviceTest#localCropAndOffset",
+        "scope": "本地生成位图、裁剪及偏移"
+      },
+      "MOVE_APP_DISPLAY": {
+        "method": "EngineAdapterDeviceTest#alternateAndNoReplay",
+        "scope": "移动替身，主出口、备用出口和抛错"
+      },
+      "WRITE_FILE": {
+        "method": "PilotDeviceTest#file",
+        "scope": "私有文件覆盖、追加、停止及 I/O 失败"
+      }
+    },
+    "outsideSubset": [
+      "HTTP_REQUEST",
+      "HTTP_SERVER_RESPONSE",
+      "SEND_BROADCAST",
+      "SEND_TOAST"
+    ]
+  }
+}

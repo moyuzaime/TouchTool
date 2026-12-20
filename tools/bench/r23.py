@@ -73,7 +73,37 @@ def bounded(path):
     return data
 
 
-def receipt(path, count):
+def entry(phase):
+    """每项只认一个测试方法，包括历史上按整类派发的两个连续测试。"""
+    if phase in engine_soak.DURATION:
+        owner = "EngineCoexistDeviceTest" if phase in ("parallel", "display") else "EngineSoakDeviceTest"
+        target = f"runtime.engine.{owner}#runLong"
+    else:
+        target = {"canvas7": "ui.blueprint.CanvasSpecialDeviceTest#continuousCanvas",
+                  "logsoak": "perf.DetailStabilityTest#continuous",
+                  "business": "runtime.engine.BusinessSoakDeviceTest#continuous",
+                  "soak": "perf.EnduranceTest#continuous"}[phase]
+    return "top.bogey.touch_tool." + target
+
+
+def expected_flags(phase, smoke):
+    """按 R23 负载独立核对入口、轮数、时长和采样周期，不能只比较两份采集元数据。"""
+    require(phase in PHASES and type(smoke) is bool and (not smoke or phase in SMOKE), "阶段或模式不符")
+    target = entry(phase)
+    if phase in ("business", "soak"):
+        target = target.partition("#")[0]
+    suite = "enginesoak" if phase in engine_soak.DURATION else phase
+    flags = ["-e", "suite", suite, "-e", "class", target]
+    if phase in engine_soak.DURATION:
+        duration, period = (10, 5) if smoke else (engine_soak.DURATION[phase], 60)
+        return [*flags, "-e", "phase", phase, "-e", "seconds", str(duration), "-e", "period", str(period)]
+    if phase == "business":
+        return [*flags, "-e", "seconds", "120" if smoke else "28800",
+                "-e", "restartSeconds", "60" if smoke else "600"]
+    return [*flags, "-e", "rounds", "1", "-e", "seconds", "28800" if phase == "soak" else "1800"]
+
+
+def receipt(path, count, phase):
     """逐条核对单测试开始、每行状态、成功与最终退出，混入失败或重复回执直接拒绝。"""
     require(2 <= count < MAX_ROWS, "样本数超出设备记录范围")
     raw = bounded(path)
@@ -84,6 +114,20 @@ def receipt(path, count):
     expected = [b"INSTRUMENTATION_STATUS_CODE: 1", *([b"INSTRUMENTATION_STATUS_CODE: 2"] * count),
                 b"INSTRUMENTATION_STATUS_CODE: 0", b"OK (1 test)", b"INSTRUMENTATION_CODE: -1"]
     require(codes == expected and lines[-1] == expected[-1], "未取得本次完整唯一成功回执")
+    # 输出样本单独入档，诊断日志中起止两处还必须是本项的类名和方法。
+    owner, method = entry(phase).encode().split(b"#")
+    identity = {b"class": owner, b"test": method, b"numtests": b"1", b"current": b"1", b"id": b"AndroidJUnitRunner"}
+    fields = {}
+    for line in lines:
+        if line.startswith(b"INSTRUMENTATION_STATUS: "):
+            key, sep, value = line.removeprefix(b"INSTRUMENTATION_STATUS: ").partition(b"=")
+            require(sep and key not in fields and key in (*identity, b"stream"), "回执字段重复或无效")
+            fields[key] = value
+        elif line.startswith(b"INSTRUMENTATION_STATUS_CODE:"):
+            fields.pop(b"stream", None)
+            require(fields == ({} if line.endswith(b": 2") else identity), "回执测试入口不符")
+            fields = {}
+    require(not fields, "回执状态不完整")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -152,6 +196,7 @@ class Collector:
     def transport(self, flags, raw, log):
         """三套原有采集器共用的传输层。保留异常原文，最后只认同一进程的完整回执。"""
         serial, run_id = self.state["serial"], self.state["run"]
+        require(flags == expected_flags(self.state["phase"], self.state["smoke"]), "派发参数与负载不符")
         adb = ["adb", "-s", serial]
         flags = [*flags, "-e", "r23Run", run_id, "-e", "listener", LISTENER]
         cmd = [*adb, "shell", "am", "instrument", "-w", "-r", *flags, r0.RUNNER]
@@ -181,7 +226,7 @@ class Collector:
         require(self.state["adbExit"] == 0, "主机断线或采集进程退出异常")
         if error:
             raise error
-        receipt_hash = receipt(log, self.state["lastIndex"] + 1)
+        receipt_hash = receipt(log, self.state["lastIndex"] + 1, self.state["phase"])
         device = f"/sdcard/Android/data/{r0.PKG}/files/r23/{run_id}.jsonl"
         copy = self.root / "device.jsonl"
         with copy.open("xb") as out:
@@ -251,7 +296,7 @@ class Collector:
 def verify(root, status, *, publish=False):
     """复算负载、原始记录摘要、设备端同轮副本和时长。离线运行不接触设备。"""
     phase, smoke = status["phase"], status["smoke"]
-    require(phase in PHASES and type(smoke) is bool and (not smoke or phase in SMOKE), "阶段或模式不符")
+    flags = expected_flags(phase, smoke)
     require(status["serial"] == SERIAL and status["model"] == MODEL
             and type(status["adbExit"]) is int and status["adbExit"] == 0,
             "设备或传输退出码不符")
@@ -284,10 +329,11 @@ def verify(root, status, *, publish=False):
         meta = folder / phase / (phase + "-env.json")
         raw, packed = meta.with_name(phase + ".jsonl"), None
     env = read_record(meta.read_bytes())
+    require(env.get("flags") == flags and status.get("flags") == [
+        *flags, "-e", "r23Run", status["run"], "-e", "listener", LISTENER], "派发参数与负载不符")
     require(env.get("finished") and env["apk"] == status["apk"] and env["serial"] == status["serial"]
-            and math.isfinite(status["hostSeconds"]) and status["hostSeconds"] >= seconds and status["flags"] == [
-                *env["flags"], "-e", "r23Run", status["run"], "-e", "listener", LISTENER],
-            "缺失结束状态、构建或采集参数不符")
+            and math.isfinite(status["hostSeconds"]) and status["hostSeconds"] >= seconds,
+            "缺失结束状态、构建或时长不符")
     data = bounded(raw)
     require(hashlib.sha256(data).hexdigest() == status["sha256"], "采集原文摘要不符")
     if packed:
@@ -296,7 +342,7 @@ def verify(root, status, *, publish=False):
     elapsed = compare(journal, data, status)
     # 画布在环境头之前已经开始独立计时，其逐分钟时长由 endurance.canvas 核对。
     require(elapsed > 0 if phase == "canvas7" else elapsed >= seconds * 1000, "设备单调时钟跨度不足")
-    receipt_hash = receipt(raw.with_suffix(".log"), status["lastIndex"] + 1)
+    receipt_hash = receipt(raw.with_suffix(".log"), status["lastIndex"] + 1, phase)
     if "protocol" in status or "receiptSha256" in status or "deviceSha256" in status:
         require(status.get("protocol") == 2 and status.get("receiptSha256") == receipt_hash
                 and status.get("deviceSha256") == hashlib.sha256(journal).hexdigest(),

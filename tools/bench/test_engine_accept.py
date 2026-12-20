@@ -45,6 +45,27 @@ class AcceptanceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "正式"):
                 report.report(folder, True)
 
+    def test_network_receipt_and_legacy_route_are_distinct(self):
+        current = [dict(row, requestProtocol="R16") for row in self.waits]
+        for row in current:
+            if row["kind"] == "network":
+                row.update(requests=1, consumed=1)
+                if row["path"] == "JAVA_FALLBACK":
+                    row["path"] = "RUST_VM"
+        self.assertIn("network-RUST_VM", report.waits(current, 4)["groups"])
+        current[3]["consumed"] = 0
+        with self.assertRaisesRegex(ValueError, "回执"):
+            report.waits(current, 4)
+        current[3].update(consumed=1, path="JAVA_FALLBACK")
+        with self.assertRaisesRegex(ValueError, "次序"):
+            report.waits(current, 4)
+        current[3].pop("requestProtocol")
+        with self.assertRaisesRegex(ValueError, "协议"):
+            report.waits(current, 4)
+        self.waits[3]["path"] = "RUST_VM"
+        with self.assertRaisesRegex(ValueError, "次序"):
+            report.waits(self.waits, 4)
+
     def test_wrong_revision_visibility(self):
         self.archive[1]["oldMs"] = 11
         with self.assertRaisesRegex(ValueError, "串扰"):

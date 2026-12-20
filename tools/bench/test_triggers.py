@@ -35,6 +35,19 @@ class TriggerEvidenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "摘要"):
             triggers.report(self.out)
 
+    def test_method_selector_and_original_class_are_the_only_accepted_targets(self):
+        self.write()
+        path = self.out / "triggers-env.json"
+        env = json.loads(path.read_bytes())
+        self.assertEqual(triggers.METHOD, "service.TriggerDeviceTest#isolatedEntries")
+        env["flags"][-1] = "top.bogey.touch_tool." + triggers.METHOD
+        triggers.r0.write_json(path, env)
+        triggers.report(self.out)
+        env["flags"][-1] = "top.bogey.touch_tool.service.TriggerDeviceTest#queuedEntries"
+        triggers.r0.write_json(path, env)
+        with self.assertRaisesRegex(ValueError, "入口"):
+            triggers.report(self.out)
+
     def test_must_reject_wrong_route_steps_and_missing_cleanup(self):
         for index, field, value in ((2, "steps", 3), (1, "path", "JAVA"), (-1, "handles", 1),
                                     (3, "task", "a"), (5, "route", "bad"), (-1, "fixturesRemoved", 0)):

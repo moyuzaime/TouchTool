@@ -6,13 +6,16 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.ActionType;
+import top.bogey.touch_tool.bean.action.CollectionOutput;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.parent.SyncAction;
 import top.bogey.touch_tool.bean.pin.Pin;
@@ -24,12 +27,15 @@ import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleLineString;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.task.Task;
+import top.bogey.touch_tool.runtime.adapter.AdapterRequest;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
+import top.bogey.touch_tool.runtime.adapter.BusinessCall;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.utils.AppUtil;
 import top.bogey.touch_tool.utils.HttpUtil;
 import top.bogey.touch_tool.utils.ThreadUtil;
 
-public class HttpRequestAction extends ExecuteAction implements SyncAction {
+public class HttpRequestAction extends ExecuteAction implements SyncAction, BusinessAction, BusinessCall.Factory {
     // 大响应自动落盘阈值（G1）：未填保存路径且响应超过 1MB 时自动写缓存目录，避免整块进内存
     private final static long AUTO_SAVE_THRESHOLD = 1024 * 1024;
 
@@ -58,8 +64,109 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         reAddPins(methodPin, urlPin, bodyPin, headerPin, timeoutPin, statusCodePin, respHeaderPin, respBodyPin, ignoreSslPin, followRedirectPin, filesPin, savePathPin, savedFilePin);
     }
 
+    // 旧响应头可能已交给变量或其他集合，不能在下一轮清空它的底层字典。
+    @Override public void resetReturnValue(TaskRunnable runnable, Pin pin) {
+        if (pin == inPin) CollectionOutput.detach(respHeaderPin);
+        super.resetReturnValue(runnable, pin);
+    }
+
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, dispatch(runnable));
+    }
+
+    private static final AtomicLong downloads = new AtomicLong();
+
+    // 后台只接收已经求值的普通数据，不能在任务返回后继续读写动作或针脚。
+    private record Input(String method, String url, String body, Map<String, String> headers, int timeout,
+                         boolean ignoreSsl, boolean followRedirect, Map<String, HttpUtil.FilePart> files,
+                         String savePath, File autoSaveFile) {
+        Result request(HttpUtil.RequestControl control) {
+            HttpUtil.HttpResponse response;
+            if (url == null || url.isEmpty()) response = error("请求地址为空");
+            else if (autoSaveFile == null)
+                response = HttpUtil.downloadToFile(method, url, body, headers, timeout, ignoreSsl, followRedirect,
+                        new File(savePath), control);
+            else response = HttpUtil.requestWithAutoSave(method, url, body, headers, timeout, ignoreSsl, followRedirect,
+                    files, AUTO_SAVE_THRESHOLD, autoSaveFile, control);
+            return new Result(response, autoSaveFile);
+        }
+    }
+
+    // 自动缓存文件在针脚成功接管前属于回执。用户指定的目标文件绝不能随迟到回执删除。
+    private static final class Result implements BusinessCall.Value {
+        final HttpUtil.HttpResponse response;
+        final File temporary;
+        boolean kept;
+
+        Result(HttpUtil.HttpResponse response, File temporary) {
+            this.response = response;
+            this.temporary = temporary;
+        }
+
+        @Override public void close() {
+            if (!kept && temporary != null && (response.code == 0 || response.savedFilePath != null))
+                temporary.delete();
+        }
+    }
+
+    private static HttpUtil.HttpResponse error(String message) {
+        return new HttpUtil.HttpResponse(0, Map.of(), "", message);
+    }
+
+    // 独立工作函数不捕获动作或任务。队列拒绝、网络异常和停止均有确定的收尾路径。
+    private static void submitRequest(Input input, HttpUtil.RequestControl control,
+                                      AdapterRequest.Key key, BusinessCall.Completion completion) {
+        if (control.isCancelled()) return;
+        Result result;
+        try {
+            result = input.request(control);
+        } catch (RuntimeException failure) {
+            result = new Result(error("请求失败 " + failure.getClass().getSimpleName()), input.autoSaveFile);
+        } catch (Error failure) {
+            completion.deliver(key, new BusinessCall.Reply(BusinessCall.Outcome.UNKNOWN, null));
+            throw failure;
+        }
+        completion.deliver(key, new BusinessCall.Reply(BusinessCall.Outcome.SUCCESS, result));
+    }
+
+    @Override public BusinessCall<?> prepare(TaskRunnable runnable) {
+        if (runnable.isCurrentInterrupt()) return null;
+        Input input = readInput(runnable);
+        // 原设置 <=0 不限制总时长。有限请求先由 OkHttp 报告业务超时，调度层另留回执交付时间。
+        long deadline = input.timeout <= 0 ? Long.MAX_VALUE : TimeUnit.SECONDS.toNanos(input.timeout + 5L);
+        return new BusinessCall<Result>(Result.class, deadline) {
+            private final HttpUtil.RequestControl control = new HttpUtil.RequestControl();
+            private Future<?> worker;
+
+            @Override protected void submit(AdapterRequest.Key key, Completion completion) {
+                HttpUtil.RequestControl token = control;
+                Input data = input;
+                try {
+                    worker = ThreadUtil.getExecutorService().submit(() -> submitRequest(data, token, key, completion));
+                } catch (RejectedExecutionException rejected) {
+                    completion.deliver(key, new Reply(Outcome.SUCCESS, new Result(error("请求队列已满"), null)));
+                }
+            }
+
+            @Override protected Pin apply(Result value) { return writeResult(runnable, input, value); }
+
+            @Override protected void cancel() {
+                control.cancel();
+                if (worker != null) worker.cancel(true);
+            }
+        };
+    }
+
+    // 保留宿主直接调用单步的同步语义；正常任务统一走 prepare 的异步回执。
+    @Override public Pin perform(TaskRunnable runnable) {
+        Input input = readInput(runnable);
+        try (Result result = input.request(new HttpUtil.RequestControl())) {
+            return writeResult(runnable, input, result);
+        }
+    }
+
+    private Input readInput(TaskRunnable runnable) {
         PinSingleSelect method = getPinValue(runnable, methodPin);
         PinString url = getPinValue(runnable, urlPin);
         PinString body = getPinValue(runnable, bodyPin);
@@ -71,6 +178,7 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         Map<String, String> headers = new HashMap<>();
         PinMap headerMap = getPinValue(runnable, headerPin);
         for (Map.Entry<PinObject, PinObject> entry : headerMap.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) continue;
             headers.put(entry.getKey().toString(), entry.getValue().toString());
         }
 
@@ -78,12 +186,13 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         Map<String, HttpUtil.FilePart> files = new LinkedHashMap<>();
         PinMap fileMap = getPinValue(runnable, filesPin);
         for (Map.Entry<PinObject, PinObject> entry : fileMap.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) continue;
             String field = entry.getKey().toString();
             String path = entry.getValue().toString();
             if (field.isEmpty() || path == null || path.isEmpty()) continue;
             File file = new File(path);
             if (!file.exists() || !file.isFile()) {
-                runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, "文件不存在：" + path));
+                runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, "上传文件不存在"));
                 continue;
             }
             files.put(field, new HttpUtil.FilePart(file));
@@ -91,69 +200,42 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
 
         PinString savePathValue = getPinValue(runnable, savePathPin);
         String savePath = savePathValue.getValue();
-        savedFilePin.getValue(PinString.class).setValue("");
-
-        // 请求地址为空时记录错误并继续
-        if (url.getValue() == null || url.getValue().isEmpty()) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, "请求地址为空"));
-            executeNext(runnable, outPin);
-            return;
-        }
-
-        boolean toFile = savePath != null && !savePath.isEmpty();
-        // 未填保存路径时给自动落盘准备目标文件（响应超阈值才真正写入，小响应仍走文本）
-        File autoSaveFile = null;
-        if (!toFile) {
+        File temporary = null;
+        if (savePath == null || savePath.isEmpty()) {
             File cacheDir = new File(MainApplication.getInstance().getCacheDir(), AppUtil.DOCUMENT_DIR_NAME);
-            if (!cacheDir.exists()) cacheDir.mkdirs();
-            autoSaveFile = new File(cacheDir, "http_download_" + System.currentTimeMillis());
+            temporary = new File(cacheDir, "http_download_" + System.currentTimeMillis() + "_" + downloads.incrementAndGet());
         }
-        File finalAutoSaveFile = autoSaveFile;
-        AtomicReference<HttpUtil.HttpResponse> resultRef = new AtomicReference<>();
-        AtomicBoolean pause = new AtomicBoolean(true);
-        // 后台线程执行请求，避免阻塞任务线程
-        ThreadUtil.execute(() -> {
-            if (toFile) {
-                // 响应体直接落盘，大文件不进内存
-                resultRef.set(HttpUtil.downloadToFile(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(), ignoreSsl.getValue(), followRedirect.getValue(), new File(savePath)));
-            } else {
-                // G1：小响应走文本，超过 1MB 自动流式落盘到缓存目录
-                resultRef.set(HttpUtil.requestWithAutoSave(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(), ignoreSsl.getValue(), followRedirect.getValue(), files, AUTO_SAVE_THRESHOLD, finalAutoSaveFile));
-            }
-            pause.set(false);
-            runnable.resume();
-        });
-        if (pause.get()) runnable.await();
+        return new Input(method.getValue(), url.getValue(), body.getValue(), headers, timeout.intValue(),
+                ignoreSsl.getValue(), followRedirect.getValue(), files, savePath, temporary);
+    }
 
-        // 回到任务线程后再写结果针脚
-        HttpUtil.HttpResponse response = resultRef.get();
-        if (response == null) {
-            statusCodePin.getValue(PinInteger.class).setValue(0);
-            runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, "请求结果为空"));
-            executeNext(runnable, outPin);
-            return;
-        }
-
+    // 回到任务线程后才写结果针脚。
+    private Pin writeResult(TaskRunnable runnable, Input input, Result result) {
+        HttpUtil.HttpResponse response = result.response;
+        savedFilePin.getValue(PinString.class).setValue("");
         statusCodePin.getValue(PinInteger.class).setValue(response.code);
+        // 宿主直接 perform 时可能没有经过 resetReturnValue，也不能复用旧容器。
+        CollectionOutput.detach(respHeaderPin);
         PinMap respHeader = respHeaderPin.getValue(PinMap.class);
-        respHeader.clear();
         response.headers.forEach((k, v) -> respHeader.put(new PinString(k), new PinString(v)));
         respBodyPin.getValue(PinString.class).setValue(response.body);
-        if (toFile && response.error == null) {
-            savedFilePin.getValue(PinString.class).setValue(savePath);
+        if (input.autoSaveFile == null && response.code != 0 && response.error == null) {
+            savedFilePin.getValue(PinString.class).setValue(input.savePath);
         } else if (response.savedFilePath != null) {
             // G1：自动落盘时同样输出「已保存文件」，响应体为「已保存到 …（N 字节）」摘要
             savedFilePin.getValue(PinString.class).setValue(response.savedFilePath);
+            result.kept = true;
         }
 
         // 有异常时记录错误信息，成功时记录状态码
-        if (response.error != null && !response.error.isEmpty()) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, response.error));
+        if (response.code == 0 || response.error != null && !response.error.isEmpty()) {
+            String detail = response.error == null || response.error.isEmpty() ? "请求失败" : response.error;
+            runnable.addLog(MainApplication.getInstance().getString(R.string.http_request_action_error, detail));
         } else {
             runnable.addLog("HTTP " + response.code);
         }
 
-        executeNext(runnable, outPin);
+        return outPin;
     }
 
     @Override
@@ -162,6 +244,7 @@ public class HttpRequestAction extends ExecuteAction implements SyncAction {
         // 设计期就提示配置的上传文件是否还在，免得运行期静默跳过
         PinMap fileMap = filesPin.getValue(PinMap.class);
         for (Map.Entry<PinObject, PinObject> entry : fileMap.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) continue;
             String path = entry.getValue().toString();
             if (path == null || path.isEmpty()) continue;
             if (!new File(path).exists()) {

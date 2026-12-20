@@ -2,12 +2,13 @@
 from argparse import ArgumentParser
 from collections import Counter
 from pathlib import Path
+import json
 import re
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R21/actions.md"
+REPORT = ROOT / "docs/reports/performance/R22/actions.md"
 FORMULAS = {"NUMBER_TO_INT", "NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
 COLLECTION_READS = {
     "LIST_SIZE", "LIST_IS_EMPTY", "LIST_CONTAIN", "LIST_INDEX_OF", "LIST_GET", "LIST_SUBLIST", "LIST_MAKE",
@@ -89,6 +90,9 @@ def classify(key, adapters):
             "LOG": "关闭悬浮提示，逐次核对记录",
             "WRITE_FILE": "私有目录覆盖、追加、停止与失败出口",
             "COPY_FILE": "私有目录复制和源文件缺失",
+            "HTTP_REQUEST": "本地请求、等待、停止与回执",
+            "HTTP_SERVER_RESPONSE": "单出口请求与响应，数据连线回退",
+            "SEND_BROADCAST": "包内广播与停止，保留动态接收入口",
             "WS_CLOSE": "关闭不存在的连接，无网络流量",
             "SWITCH_TASK": "目标任务不存在，无存档改动",
             "CROP_IMAGE": "合成图片裁剪、颜色、偏移",
@@ -168,16 +172,52 @@ public enum ExecutionCapability {
 """
 
 
+def fallback_reason(row):
+    """从真机模板与已复核的调用位置解释未放行项，不将替身误记为成功调用。"""
+    routes = set(row["audit"]["routes"])
+    key = row["type"]
+    if key in {"NOTIFICATION_START", "BROADCAST_START", "HTTP_SERVER_START", "TIME_START"}:
+        return "Trigger", "事件入口由 Java 筛选并捕获输入，不转移外部事件所有权"
+    if "trigger" in routes:
+        return "注册表", "依赖入口事件、重入策略和任务生命周期"
+    if "websocket" in routes:
+        return "WebSocketAdapter", "连接状态与双出口由 Java 保持，整图回退"
+    if key in {"LIST_FOREACH", "MAP_FOREACH", "LIST_SORT"}:
+        return "Collection", "遍历顺序、回调和可变引用跨越多次求值"
+    if key == "SHOW_TEXT":
+        return "注册表", "仅用于展示，没有业务执行入口"
+    if key in {"SWITCH_LOGIC", "WHILE_LOGIC", "RANDOM_LOGIC"}:
+        return "注册表", "控制出口或循环语义未编码到帧表"
+    if "script" in routes:
+        return "ScriptAction", "保留 Rhino 上下文、宿主接口与停止检查"
+    if routes & {"gesture", "node", "capture", "model", "display", "overlay", "window"}:
+        return "注册表", "需保持显示目标、Android 对象和回调生命周期"
+    if routes & {"pause", "async", "mutex", "eventWait", "branch"}:
+        return "注册表", "等待、取消或跨线程交接未由单请求覆盖"
+    if routes - {"pull", "session", "owner"}:
+        return "注册表", "外部状态或副作用尚无独立提交与收尾协议"
+    return "注册表", "未验证该值类型的转换、错误和输出所有权"
+
+
 def build():
     rows, adapters, titles = registry()
+    ledger = REPORT.parent.parent / "R16/contracts.jsonl"
+    records = [json.loads(line) for line in ledger.read_bytes().splitlines()[1:]]
+    contracts = {row["type"]: row for row in records}
     table = []
     counts = Counter()
     for key, cls, resource in rows:
         path, scope, fixture, checks = classify(key, adapters)
+        row = contracts[key]
+        if row["implementation"] != cls or row["audit"]["path"] != path:
+            raise ValueError("先按当前构建复核动作契约 " + key)
+        if path == "D":
+            fixture, checks = fallback_reason(row)
+            scope = row["audit"]["effects"][0].replace("|", "／")
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R21 动作执行路径
+    return f"""# R22 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -200,7 +240,7 @@ if __name__ == "__main__":
         if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
             raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R21 动作路径表与注册信息不一致")
+            raise SystemExit("R22 动作路径表与注册信息不一致")
     else:
         CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)

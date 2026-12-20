@@ -1,0 +1,346 @@
+{
+  "delta": {
+    "bytes": -6464823,
+    "containerBytes": -13084,
+    "groups": {
+      "dex": -6102893,
+      "native": 0,
+      "resources": -273996,
+      "res": -74338,
+      "assets": -923,
+      "manifest": 2,
+      "metadata": 394,
+      "other": 15
+    },
+    "samePackage": true,
+    "sameLibrariesAndModels": true,
+    "sameDeclaredContracts": true,
+    "sameGeneratedPublic": false
+  },
+  "savedPct": 18.198,
+  "withinPair4MiB": true,
+  "extractedSoBytes": {
+    "baseline": 0,
+    "candidate": 0
+  },
+  "ordinaryBytes": null,
+  "evidence": {
+    "digests": {
+      "baseline": {
+        "app.apk": "99e96ef7993d7fbfd5bdba83efc5fac534536a90617245cec69f693ef5d92525",
+        "test.apk": "ce342e6b8406ec82a59bc6a441c943041e7a04e7029d0a0b38f8a04800b532c0"
+      },
+      "candidate": {
+        "app.apk": "e27be75da6b255d38e960cac8837465fa06856c07ad2a3f842601f4e5f444c91",
+        "test.apk": "a3b32b010b22c5ec15ac025a9cc0e3809935e9bb025235e2ca00f470c4e6facf",
+        "mapping.txt": "17d16787bdc1ca2308f108629049a46a9c74543dc4912ec0cd1d2bad576bad73"
+      }
+    },
+    "bridges": {
+      "baseline": {
+        "host": 22613,
+        "tests": 4424,
+        "missingTypes": [],
+        "missingResources": 0,
+        "missingRegistrars": [],
+        "missingStartup": []
+      },
+      "candidate": {
+        "host": 7987,
+        "tests": 3401,
+        "missingTypes": [],
+        "missingResources": 0,
+        "missingRegistrars": [],
+        "missingStartup": []
+      }
+    },
+    "signerSha256": "7f65df703922269d5a47bfe9d3e1617d02c419aac9f7d0d2d19e4a0df04aa370"
+  },
+  "builds": {
+    "baseline": {
+      "sha256": "99e96ef7993d7fbfd5bdba83efc5fac534536a90617245cec69f693ef5d92525",
+      "size": 35525017,
+      "libs": {
+        "libLiteRt.so": 5629696,
+        "libbarhopper_v3.so": 4946720,
+        "libc++_shared.so": 1423696,
+        "libimage_processing_util_jni.so": 32544,
+        "liblitert_jni.so": 529296,
+        "libmmkv.so": 1147888,
+        "libnative.so": 7277632,
+        "libsurface_util_jni.so": 4896,
+        "libtouch_core.so": 463896
+      }
+    },
+    "candidate": {
+      "sha256": "e27be75da6b255d38e960cac8837465fa06856c07ad2a3f842601f4e5f444c91",
+      "size": 29060194,
+      "libs": {
+        "libLiteRt.so": 5629696,
+        "libbarhopper_v3.so": 4946720,
+        "libc++_shared.so": 1423696,
+        "libimage_processing_util_jni.so": 32544,
+        "liblitert_jni.so": 529296,
+        "libmmkv.so": 1147888,
+        "libnative.so": 7277632,
+        "libsurface_util_jni.so": 4896,
+        "libtouch_core.so": 463896
+      }
+    }
+  },
+  "apkFilesChecked": true,
+  "mappingChecked": true,
+  "signatureChecked": true,
+  "historical": {
+    "reference": {
+      "sha256": "e44eb9994e50dfa5eaadb171d6b5da5dfe099775de0cc12d12e999f806802f21",
+      "libs": {
+        "libLiteRt.so": 5629696,
+        "libbarhopper_v3.so": 4946720,
+        "libc++_shared.so": 1423696,
+        "libimage_processing_util_jni.so": 32544,
+        "liblitert_jni.so": 529296,
+        "libmmkv.so": 1147888,
+        "libnative.so": 7277632,
+        "libsurface_util_jni.so": 4896
+      },
+      "size": 34887145
+    },
+    "first": {
+      "sha256": "28845111c81f3337e944938f22fbe61152a6349d8c72ddadc54e764ef8aa7c2a",
+      "repeats": 20,
+      "samples": {
+        "A": {
+          "TotalTime": {
+            "count": 20,
+            "max": 313,
+            "p50": 272,
+            "p95": 305,
+            "p99": 313
+          },
+          "WaitTime": {
+            "count": 20,
+            "max": 317,
+            "p50": 279,
+            "p95": 314,
+            "p99": 317
+          },
+          "temperature": {
+            "count": 20,
+            "max": 260,
+            "p50": 233,
+            "p95": 260,
+            "p99": 260
+          }
+        },
+        "B": {
+          "TotalTime": {
+            "count": 20,
+            "max": 311,
+            "p50": 270,
+            "p95": 309,
+            "p99": 311
+          },
+          "WaitTime": {
+            "count": 20,
+            "max": 326,
+            "p50": 276,
+            "p95": 315,
+            "p99": 326
+          },
+          "temperature": {
+            "count": 20,
+            "max": 252,
+            "p50": 244,
+            "p95": 252,
+            "p99": 252
+          }
+        },
+        "E": {
+          "TotalTime": {
+            "count": 20,
+            "max": 384,
+            "p50": 277,
+            "p95": 377,
+            "p99": 384
+          },
+          "WaitTime": {
+            "count": 20,
+            "max": 392,
+            "p50": 284,
+            "p95": 384,
+            "p99": 392
+          },
+          "temperature": {
+            "count": 20,
+            "max": 252,
+            "p50": 250,
+            "p95": 252,
+            "p99": 252
+          }
+        }
+      },
+      "deltaPct": 23.607,
+      "p95Within5Pct": false
+    },
+    "expanded": {
+      "sha256": "2ffd8de41bb647e5c68a1bfe0b3fd812fc699070e9ad4307a86914c77cebd175",
+      "repeats": 40,
+      "samples": {
+        "E": {
+          "TotalTime": {
+            "count": 40,
+            "max": 310,
+            "p50": 263,
+            "p95": 301,
+            "p99": 310
+          },
+          "WaitTime": {
+            "count": 40,
+            "max": 319,
+            "p50": 267,
+            "p95": 308,
+            "p99": 319
+          },
+          "temperature": {
+            "count": 40,
+            "max": 311,
+            "p50": 301,
+            "p95": 311,
+            "p99": 311
+          }
+        },
+        "A": {
+          "TotalTime": {
+            "count": 40,
+            "max": 382,
+            "p50": 270,
+            "p95": 321,
+            "p99": 382
+          },
+          "WaitTime": {
+            "count": 40,
+            "max": 388,
+            "p50": 274,
+            "p95": 325,
+            "p99": 388
+          },
+          "temperature": {
+            "count": 40,
+            "max": 310,
+            "p50": 304,
+            "p95": 310,
+            "p99": 310
+          }
+        },
+        "B": {
+          "TotalTime": {
+            "count": 40,
+            "max": 377,
+            "p50": 266,
+            "p95": 305,
+            "p99": 377
+          },
+          "WaitTime": {
+            "count": 40,
+            "max": 383,
+            "p50": 272,
+            "p95": 312,
+            "p99": 383
+          },
+          "temperature": {
+            "count": 40,
+            "max": 308,
+            "p50": 306,
+            "p95": 308,
+            "p99": 308
+          }
+        }
+      },
+      "deltaPct": -6.231,
+      "p95Within5Pct": true
+    }
+  },
+  "candidateVsABytes": -5826951,
+  "within4MiBVsA": true,
+  "compatibility": {
+    "baseline": {
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "sdk": 37,
+      "logs": {
+        "contracts": "fbdbee10acce60f54202cb24fd6806d029b84d65aa27d180e7685fcaf12a1d4f",
+        "probe": "c2240f2c921ad9e0ec5f36e5d3f7fefb2af87686cd9e7f5984cc1825194deb4d",
+        "legacy": "80c6b021e95ce9589f72fb961c94ce5eea1cebfa1fa2685cb3a4841aa9a39a2f"
+      },
+      "actions": 243,
+      "tests": 8,
+      "legacy": "passed"
+    },
+    "candidate": {
+      "system": "Redmi/vermeer/vermeer:17/CP2A.260605.016/OS4.0.2.0.XNKCNXM:user/release-keys",
+      "sdk": 37,
+      "logs": {
+        "contracts": "0d748ab2ad3f39cdabaca2142a61a88b52ea14f7d8f2e742d74e66b307b7d94c",
+        "probe": "dd150732dc662c91a1ceabb800cfa9a6f979a2285c5543257f86164e82d390ba",
+        "legacy": "2d7df99d880f2773afb3c669fd5807384e73a9d2dcad74b52af9b04b48cf17aa"
+      },
+      "actions": 243,
+      "tests": 8,
+      "legacy": "passed"
+    }
+  },
+  "cold": {
+    "sha256": "5e8873c78573c69e73ebd768d93d5fb6bc030edcc4459608a614c4611b5a8e84",
+    "repeats": 20,
+    "samples": {
+      "baseline": {
+        "TotalTime": {
+          "count": 20,
+          "max": 401,
+          "p50": 373,
+          "p95": 392,
+          "p99": 401
+        },
+        "WaitTime": {
+          "count": 20,
+          "max": 405,
+          "p50": 380,
+          "p95": 397,
+          "p99": 405
+        },
+        "temperature": {
+          "count": 20,
+          "max": 263,
+          "p50": 250,
+          "p95": 263,
+          "p99": 263
+        }
+      },
+      "candidate": {
+        "TotalTime": {
+          "count": 20,
+          "max": 401,
+          "p50": 369,
+          "p95": 399,
+          "p99": 401
+        },
+        "WaitTime": {
+          "count": 20,
+          "max": 406,
+          "p50": 375,
+          "p95": 405,
+          "p99": 406
+        },
+        "temperature": {
+          "count": 20,
+          "max": 260,
+          "p50": 250,
+          "p95": 260,
+          "p99": 260
+        }
+      }
+    },
+    "deltaPct": 1.786,
+    "p95Within5Pct": true
+  }
+}

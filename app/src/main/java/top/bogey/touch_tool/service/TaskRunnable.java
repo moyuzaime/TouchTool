@@ -38,7 +38,10 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.parent.DynamicPinsAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.action.start.BroadcastStartAction;
+import top.bogey.touch_tool.bean.action.start.HttpServerStartAction;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
+import top.bogey.touch_tool.bean.action.start.NotificationStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.other.log.ActionLog;
 import top.bogey.touch_tool.bean.other.log.DateTimeLog;
@@ -186,6 +189,8 @@ public class TaskRunnable implements Runnable {
     private final TaskInfoSummary.SensorInfo sensorInfo;
     // 手柄触发快照：与传感器同理，execute() 读到的是触发瞬间的按键与设备
     private final GamepadEvent gamepadInfo;
+    // 仅事件入口保存本次触发的值。等待线程池时不再回读全局最后一次事件。
+    private final Object triggerInput;
 
     public TaskRunnable(Task task, StartAction startAction) {
         this(task, startAction, null);
@@ -203,12 +208,23 @@ public class TaskRunnable implements Runnable {
         this.startAction = startAction;
         this.sensorInfo = sensorInfo;
         this.gamepadInfo = gamepadInfo;
+        if (startAction instanceof HttpServerStartAction) triggerInput = TaskInfoSummary.getInstance().getHttpServerInfo();
+        else if (startAction instanceof BroadcastStartAction) triggerInput = TaskInfoSummary.getInstance().getBroadcastInfo();
+        else if (startAction instanceof NotificationStartAction)
+            triggerInput = TaskInfoSummary.getInstance().getNotification(startAction.getId());
+        else triggerInput = null;
         this.displayEpoch = DisplayBootstrap.epoch();
         this.debug = task.hasFlag(Task.FLAG_DEBUG) && SettingSaver.TASK_DETAIL_LOG.get();
         String title = task.getTitle();
         if (title == null || title.isEmpty()) title = task.getId();
         this.generation = RUN_SEQ.incrementAndGet();
         this.runId = title + "#" + generation;
+    }
+
+    // 子任务和并行分支可响应根任务的原始 HTTP 请求，不得串用其他运行的连接。
+    public <T> T triggerInput(Class<T> type) {
+        Object input = getRoot().triggerInput;
+        return type.isInstance(input) ? type.cast(input) : null;
     }
 
     // 触发时的传感器事件快照；非传感器触发器为 null

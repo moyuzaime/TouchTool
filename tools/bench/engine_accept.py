@@ -69,13 +69,18 @@ def switches(rows, count):
 def waits(rows, count):
     require(rows and rows[0].get("kind") == "wait" and isinstance(rows[0].get("network"), bool), "等待次序不符")
     network = rows[0]["network"]
+    # 历史样本只接受原来的 Java 回退。新样本须整批明确标记协议和实际回执数。
+    protocol = "requestProtocol" in rows[0]
+    require(all(row.get("requestProtocol") == "R16" if protocol else "requestProtocol" not in row
+                for row in rows), "系统等待协议不一致")
+    native_network = "RUST_VM" if protocol else "JAVA_FALLBACK"
     ordered = []
     for i in range(count):
         for side in range(2):
             rust = (i + side) % 2
             ordered.append(("wait", i, "RUST_VM" if rust else "JAVA"))
             if network:
-                ordered.append(("network", i, "JAVA_FALLBACK" if rust else "JAVA"))
+                ordered.append(("network", i, native_network if rust else "JAVA"))
     require([(row["kind"], row["round"], row["path"]) for row in rows] == ordered, "缺少系统等待或次序不符")
     groups = {}
     for row in rows:
@@ -88,6 +93,8 @@ def waits(rows, count):
         else:
             require(row["steps"] == 1 and 0 < row["awaitNs"] <= wall and 0 < row["peerNs"] <= wall,
                     "回环请求未完成")
+            if protocol:
+                require(row.get("requests") == 1 and row.get("consumed") == 1, "网络回执不完整")
             row["remainderNs"] = wall - row["awaitNs"]
         require(row["remainderNs"] >= 0, "时间区间重叠")
         groups.setdefault(row["kind"] + "-" + row["path"], []).append(row)

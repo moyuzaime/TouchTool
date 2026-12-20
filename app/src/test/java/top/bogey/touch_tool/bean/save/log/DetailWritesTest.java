@@ -30,6 +30,32 @@ public class DetailWritesTest {
         assertNull(q.get("1"));
     }
 
+    // 单条批次可立即读取，第二条到达时原位升级，保留第一条的对象身份、根序号与顺序。
+    @Test public void promoteSingleAndReuseAfterClear() {
+        List<String> saved = new ArrayList<>();
+        var q = new DetailWrites((uid, json) -> saved.add(uid + json), n -> saved.add("root" + n));
+        Object root = new Object();
+        q.offer("1", root, "a", 1);
+        assertEquals("a", q.get("1"));
+        assertNull(q.get("child"));
+        assertEquals(1, q.stats()[0]);
+        assertEquals(2, q.stats()[1]);
+        q.offer("child", new Object(), "b", 0);
+        q.offer("1", root, "c", 0);
+        assertEquals(2, q.stats()[0]);
+        q.drain();
+        q.offer("2", new Object(), "d", 2);
+        q.clear();
+        assertNull(q.get("2"));
+        q.offer("1", new Object(), "e", 1);
+        q.drain();
+        assertEquals(List.of("1c", "root1", "childb", "1e", "root1"), saved);
+        assertEquals(0, q.stats()[0]);
+        assertEquals(0, q.stats()[1]);
+        assertEquals(2, q.stats()[2]);
+        assertEquals(2, q.stats()[4]);
+    }
+
     @Test public void pendingClearDropsOldGeneration() {
         List<String> rows = new ArrayList<>();
         var q = new DetailWrites((key, json) -> rows.add(json), n -> true);
@@ -182,6 +208,39 @@ public class DetailWritesTest {
         assertEquals(2, q.lastFailure().number());
     }
 
+    // 只需重试计数。若再次写正文，模拟的第二次拒写会导致原本可恢复的根记录丢失。
+    @Test public void countRetryNeverReplaysCommittedBody() {
+        var writes = new AtomicInteger();
+        var counts = new AtomicInteger();
+        var q = new DetailWrites((uid, json) -> writes.incrementAndGet() == 1, index -> {
+            if (counts.incrementAndGet() == 1) throw new IllegalStateException("private content");
+            return true;
+        });
+        assertTrue(q.persist("1", "body", 1));
+        assertEquals(1, writes.get());
+        assertEquals(2, counts.get());
+        assertEquals(1, q.stats()[6]);
+        assertEquals(0, q.stats()[7]);
+        assertNull(q.lastFailure());
+    }
+
+    // 两个提交阶段共享一次重试预算，不能因阶段切换无限延长前台动作。
+    @Test public void exhaustedRetryIdentifiesTheLastStage() {
+        var writes = new AtomicInteger();
+        var counts = new AtomicInteger();
+        var q = new DetailWrites((uid, json) -> writes.incrementAndGet() > 1, index -> {
+            counts.incrementAndGet();
+            return false;
+        });
+        assertFalse(q.persist("1", "body", 1));
+        assertEquals(2, writes.get());
+        assertEquals(1, counts.get());
+        assertEquals(2, q.stats()[6]);
+        assertEquals(1, q.stats()[7]);
+        assertEquals(DetailWriteFailure.Stage.COUNT, q.lastFailure().stage());
+        assertEquals(DetailWriteFailure.Reason.REJECTED, q.lastFailure().reason());
+    }
+
     // 计数发布失败与正文失败分别定位，超限更新越过排空边界仍补发原编号。
     @Test public void countFailureAndOversizeFinish() {
         List<String> bodies = new ArrayList<>();
@@ -194,7 +253,7 @@ public class DetailWritesTest {
         q.offer("1", owner, "start", 1);
         String end = "x".repeat(DetailWrites.MAX_BYTES / 2 + 1);
         q.offer("1", owner, end, 0);
-        assertEquals(List.of("start", "start", end), bodies);
+        assertEquals(List.of("start", end), bodies);
         assertEquals(List.of(1, 1, 1), attempts);
         assertEquals(0, q.stats()[0]);
         assertEquals(0, q.stats()[1]);

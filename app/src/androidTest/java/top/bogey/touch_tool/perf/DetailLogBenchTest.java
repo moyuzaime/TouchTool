@@ -124,7 +124,7 @@ public final class DetailLogBenchTest {
         }
     }
 
-    // 原实现同步保存，执行返回时所有日志均可读。先停表及采样，再逐项校验。
+    // 依次记录返回、显式排空和末条可读上界。ART 分配只取至排空，排除回读和全文校验。
     private void chain(Task task, int n, int i, boolean enabled, boolean probe, boolean live) throws Exception {
         var start = (ManualStartAction) task.getActions().get(0);
         var save = logs.getLogSave(task.getId());
@@ -138,37 +138,53 @@ public final class DetailLogBenchTest {
         TaskRunnable run = new TaskRunnable(task, start);
         run.setDebug(enabled);
         run.run();
-        long elapsed = System.nanoTime() - begin;
+        long returned = System.nanoTime() - begin;
+        save.drain();
+        long committed = System.nanoTime() - begin;
         long allocated = Bench.art("bytes-allocated") - bytes;
         long collections = Bench.art("gc-count") - gc;
         DetailTrace.active = null;
+        long readStart = System.nanoTime();
+        int roots = save.getLogCount();
+        LogInfo tail = enabled ? save.getLog(Integer.toString(n + 2)) : null;
+        long readEnd = System.nanoTime();
+        assertEquals(enabled ? n + 2 : 0, roots);
+        if (enabled) assertTrue(tail != null && tail.getLogObject() instanceof DateTimeLog);
         assertTrue(bytes >= 0 && gc >= 0 && allocated >= 0 && collections >= 0);
         assertEquals(Bench.args.getString("only", "").startsWith("rust") ? "RUST_VM" : "JAVA", run.getExecutionPath());
         assertTrue(run.isFinished());
         assertFalse(run.isStopped());
         assertEquals(n, run.getProgress());
         assertTrue(save.livePath().isEmpty());
-        assertEquals(enabled ? n + 2 : 0, save.getLogCount());
         if (enabled) validate(task, save, n);
         JSONObject row = new JSONObject().put("kind", "detail").put("case", enabled ? "original" : "off")
                 .put("n", n).put("round", i).put("live", live).put("probe", probe)
-                .put("pid", android.os.Process.myPid()).put("logs", save.getLogCount())
-                .put("returnNs", elapsed).put("readableNs", elapsed).put("committedNs", elapsed)
+                .put("pid", android.os.Process.myPid()).put("logs", roots).put("timing", 2)
+                .put("returnNs", returned).put("committedNs", committed)
+                .put("readableNs", readEnd - begin).put("readCheckNs", readEnd - readStart)
                 .put("alloc", allocated).put("gc", collections);
+        long[] stats = checkedStats(save, row);
+        boolean fast = run.getExecutionPath().equals("RUST_VM")
+                ? LogSaver.FAST_RUST_DETAIL_LOG : LogSaver.FAST_DETAIL_LOG;
+        if (fast && enabled) assertTrue(stats[8] - before[8] >= n);
+        row.put("engine", run.getExecutionPath()).put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
+                .put("drainNs", stats[5] - before[5])
+                .put("unchanged", stats[8] - before[8]);
+        if (probe) metrics(row, trace);
+        Bench.emit(row);
+        logs.clearLog(task.getId());
+    }
+
+    // 在每次采样及四类扩展夹具中检查写入是否完整，离线验收同样检查这些计数。
+    private static long[] checkedStats(LogSave save, JSONObject row) throws Exception {
         long[] stats = save.detailStats();
         assertEquals(0, stats[0]);
         assertEquals(0, stats[1]);
         assertEquals(0, stats[6]);
         assertEquals(0, stats[7]);
-        boolean fast = run.getExecutionPath().equals("RUST_VM")
-                ? LogSaver.FAST_RUST_DETAIL_LOG : LogSaver.FAST_DETAIL_LOG;
-        if (fast && enabled) assertTrue(stats[8] - before[8] >= n);
-        row.put("engine", run.getExecutionPath()).put("fast", fast).put("queuePeak", stats[2]).put("bytesPeak", stats[3])
-                .put("drainNs", stats[5] - before[5]).put("writeErrors", stats[6]).put("lost", stats[7])
-                .put("unchanged", stats[8] - before[8]);
-        if (probe) metrics(row, trace);
-        Bench.emit(row);
-        logs.clearLog(task.getId());
+        row.put("pending", stats[0]).put("pendingBytes", stats[1])
+                .put("writeErrors", stats[6]).put("lost", stats[7]);
+        return stats;
     }
 
     // 核验完整根序列、定位字段、动作顺序、延迟针脚以及终止记录。
@@ -336,6 +352,7 @@ public final class DetailLogBenchTest {
         for (int i = 1; i <= save.getLogCount(); i++) total += count(save, String.valueOf(i));
         JSONObject row = new JSONObject().put("kind", "fixture").put("case", name)
                 .put("logs", save.getLogCount()).put("total", total);
+        checkedStats(save, row);
         metrics(row, trace);
         Bench.emit(row);
         logs.clearLog(save.getKey());
