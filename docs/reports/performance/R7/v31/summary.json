@@ -1,0 +1,966 @@
+[
+  {
+    "env": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261220_0756",
+      "apkBytes": 35481137,
+      "heapLimit": 536870912,
+      "density": 560,
+      "group": "C",
+      "canvas": true,
+      "rustEnabled": false
+    },
+    "mode": "R7i",
+    "groups": {
+      "1000": {
+        "pan": {
+          "count": 120,
+          "max": 24955618,
+          "p50": 8322115,
+          "p95": 16644411,
+          "p99": 16647332,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 42,
+            "ratio": 0.35
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 42,
+            "ratio": 0.35
+          },
+          "16.7ms": {
+            "count": 1,
+            "ratio": 0.008333333333333333
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16648468,
+          "p50": 8319695,
+          "p95": 16639466,
+          "p99": 16644287,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 14,
+            "ratio": 0.11666666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 14,
+            "ratio": 0.11666666666666667
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 24965341,
+          "p50": 16636261,
+          "p95": 24955460,
+          "p99": 24963580,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 98,
+            "ratio": 0.8166666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 98,
+            "ratio": 0.8166666666666667
+          },
+          "16.7ms": {
+            "count": 16,
+            "ratio": 0.13333333333333333
+          }
+        }
+      },
+      "5000": {
+        "pan": {
+          "count": 120,
+          "max": 16648023,
+          "p50": 8322355,
+          "p95": 16643324,
+          "p99": 16647417,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16646227,
+          "p50": 8319962,
+          "p95": 16641656,
+          "p99": 16645543,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 15,
+            "ratio": 0.125
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 15,
+            "ratio": 0.125
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 24967343,
+          "p50": 16637516,
+          "p95": 24960639,
+          "p99": 24966959,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 89,
+            "ratio": 0.7416666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 89,
+            "ratio": 0.7416666666666667
+          },
+          "16.7ms": {
+            "count": 26,
+            "ratio": 0.21666666666666667
+          }
+        }
+      },
+      "10000": {
+        "pan": {
+          "count": 120,
+          "max": 16648675,
+          "p50": 8323528,
+          "p95": 16647632,
+          "p99": 16648153,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 35,
+            "ratio": 0.2916666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 35,
+            "ratio": 0.2916666666666667
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16650867,
+          "p50": 8322556,
+          "p95": 16645862,
+          "p99": 16647688,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 18,
+            "ratio": 0.15
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 16,
+            "ratio": 0.13333333333333333
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33296730,
+          "p50": 16645225,
+          "p95": 24972035,
+          "p99": 33292817,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 113,
+            "ratio": 0.9416666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 112,
+            "ratio": 0.9333333333333333
+          },
+          "16.7ms": {
+            "count": 35,
+            "ratio": 0.2916666666666667
+          }
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261220_0756",
+      "apkBytes": 35481137,
+      "heapLimit": 536870912,
+      "density": 560,
+      "group": "C",
+      "canvas": true,
+      "rustEnabled": false
+    },
+    "mode": "R7j",
+    "groups": {
+      "1000": {
+        "pan": {
+          "count": 120,
+          "max": 16722950,
+          "p50": 8324952,
+          "p95": 16650666,
+          "p99": 16664962,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 43,
+            "ratio": 0.35833333333333334
+          },
+          "8.3ms": {
+            "count": 119,
+            "ratio": 0.9916666666666667
+          },
+          "12ms": {
+            "count": 41,
+            "ratio": 0.3416666666666667
+          },
+          "16.7ms": {
+            "count": 1,
+            "ratio": 0.008333333333333333
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16650348,
+          "p50": 8322504,
+          "p95": 16644812,
+          "p99": 16650055,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 31,
+            "ratio": 0.25833333333333336
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 31,
+            "ratio": 0.25833333333333336
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 24971750,
+          "p50": 16641653,
+          "p95": 24959076,
+          "p99": 24967876,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 74,
+            "ratio": 0.6166666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 74,
+            "ratio": 0.6166666666666667
+          },
+          "16.7ms": {
+            "count": 7,
+            "ratio": 0.058333333333333334
+          }
+        }
+      },
+      "5000": {
+        "pan": {
+          "count": 120,
+          "max": 24964902,
+          "p50": 8324355,
+          "p95": 16650304,
+          "p99": 16652719,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 45,
+            "ratio": 0.375
+          },
+          "8.3ms": {
+            "count": 119,
+            "ratio": 0.9916666666666667
+          },
+          "12ms": {
+            "count": 40,
+            "ratio": 0.3333333333333333
+          },
+          "16.7ms": {
+            "count": 1,
+            "ratio": 0.008333333333333333
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16658753,
+          "p50": 8322986,
+          "p95": 16650041,
+          "p99": 16654789,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 18,
+            "ratio": 0.15
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 15,
+            "ratio": 0.125
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33299680,
+          "p50": 16648241,
+          "p95": 24973667,
+          "p99": 24980737,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 89,
+            "ratio": 0.7416666666666667
+          },
+          "8.3ms": {
+            "count": 119,
+            "ratio": 0.9916666666666667
+          },
+          "12ms": {
+            "count": 89,
+            "ratio": 0.7416666666666667
+          },
+          "16.7ms": {
+            "count": 26,
+            "ratio": 0.21666666666666667
+          }
+        }
+      },
+      "10000": {
+        "pan": {
+          "count": 120,
+          "max": 16654874,
+          "p50": 8326453,
+          "p95": 16647948,
+          "p99": 16654350,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 48,
+            "ratio": 0.4
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 47,
+            "ratio": 0.39166666666666666
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16647772,
+          "p50": 8323048,
+          "p95": 16645862,
+          "p99": 16646927,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 18,
+            "ratio": 0.15
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 18,
+            "ratio": 0.15
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33283794,
+          "p50": 16642406,
+          "p95": 24965329,
+          "p99": 24975698,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 84,
+            "ratio": 0.7
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 84,
+            "ratio": 0.7
+          },
+          "16.7ms": {
+            "count": 17,
+            "ratio": 0.14166666666666666
+          }
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261220_0756",
+      "apkBytes": 35481137,
+      "heapLimit": 536870912,
+      "density": 560,
+      "group": "C",
+      "canvas": true,
+      "rustEnabled": false
+    },
+    "mode": "R7j",
+    "groups": {
+      "1000": {
+        "pan": {
+          "count": 120,
+          "max": 16654679,
+          "p50": 8327445,
+          "p95": 16650524,
+          "p99": 16653760,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 49,
+            "ratio": 0.4083333333333333
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 49,
+            "ratio": 0.4083333333333333
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16654441,
+          "p50": 8323035,
+          "p95": 16647551,
+          "p99": 16650770,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 23,
+            "ratio": 0.19166666666666668
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 23,
+            "ratio": 0.19166666666666668
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 24972994,
+          "p50": 16645260,
+          "p95": 16675954,
+          "p99": 24970939,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 87,
+            "ratio": 0.725
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 86,
+            "ratio": 0.7166666666666667
+          },
+          "16.7ms": {
+            "count": 6,
+            "ratio": 0.05
+          }
+        }
+      },
+      "5000": {
+        "pan": {
+          "count": 120,
+          "max": 24971173,
+          "p50": 8326231,
+          "p95": 16654238,
+          "p99": 24969287,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 46,
+            "ratio": 0.38333333333333336
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 44,
+            "ratio": 0.36666666666666664
+          },
+          "16.7ms": {
+            "count": 2,
+            "ratio": 0.016666666666666666
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16652479,
+          "p50": 8323419,
+          "p95": 16647882,
+          "p99": 16652343,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 20,
+            "ratio": 0.16666666666666666
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 20,
+            "ratio": 0.16666666666666666
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33299575,
+          "p50": 16646806,
+          "p95": 24978209,
+          "p99": 33291259,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 102,
+            "ratio": 0.85
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 102,
+            "ratio": 0.85
+          },
+          "16.7ms": {
+            "count": 31,
+            "ratio": 0.25833333333333336
+          }
+        }
+      },
+      "10000": {
+        "pan": {
+          "count": 120,
+          "max": 16657527,
+          "p50": 8324756,
+          "p95": 16650108,
+          "p99": 16651984,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 35,
+            "ratio": 0.2916666666666667
+          },
+          "8.3ms": {
+            "count": 117,
+            "ratio": 0.975
+          },
+          "12ms": {
+            "count": 32,
+            "ratio": 0.26666666666666666
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16651156,
+          "p50": 8323562,
+          "p95": 16647420,
+          "p99": 16650006,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 27,
+            "ratio": 0.225
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 20,
+            "ratio": 0.16666666666666666
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33292013,
+          "p50": 16646399,
+          "p95": 24976508,
+          "p99": 24983071,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 108,
+            "ratio": 0.9
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 107,
+            "ratio": 0.8916666666666667
+          },
+          "16.7ms": {
+            "count": 30,
+            "ratio": 0.25
+          }
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "kind": "env",
+      "model": "23113RKC6C",
+      "api": 37,
+      "abi": "arm64-v8a",
+      "refreshHz": 120.00000762939453,
+      "version": "261220_0756",
+      "apkBytes": 35481137,
+      "heapLimit": 536870912,
+      "density": 560,
+      "group": "C",
+      "canvas": true,
+      "rustEnabled": false
+    },
+    "mode": "R7i",
+    "groups": {
+      "1000": {
+        "pan": {
+          "count": 120,
+          "max": 16696413,
+          "p50": 8327061,
+          "p95": 16654530,
+          "p99": 16667745,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 43,
+            "ratio": 0.35833333333333334
+          },
+          "8.3ms": {
+            "count": 117,
+            "ratio": 0.975
+          },
+          "12ms": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16661865,
+          "p50": 8325074,
+          "p95": 16648599,
+          "p99": 16660952,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 32,
+            "ratio": 0.26666666666666666
+          },
+          "8.3ms": {
+            "count": 115,
+            "ratio": 0.9583333333333334
+          },
+          "12ms": {
+            "count": 18,
+            "ratio": 0.15
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 24984657,
+          "p50": 16647533,
+          "p95": 24971128,
+          "p99": 24975827,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 88,
+            "ratio": 0.7333333333333333
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 88,
+            "ratio": 0.7333333333333333
+          },
+          "16.7ms": {
+            "count": 12,
+            "ratio": 0.1
+          }
+        }
+      },
+      "5000": {
+        "pan": {
+          "count": 120,
+          "max": 16660033,
+          "p50": 8325148,
+          "p95": 16652222,
+          "p99": 16656569,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16650713,
+          "p50": 8324333,
+          "p95": 16647920,
+          "p99": 16650690,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 12,
+            "ratio": 0.1
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 12,
+            "ratio": 0.1
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33298264,
+          "p50": 16650479,
+          "p95": 24980534,
+          "p99": 33297795,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 96,
+            "ratio": 0.8
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 96,
+            "ratio": 0.8
+          },
+          "16.7ms": {
+            "count": 34,
+            "ratio": 0.2833333333333333
+          }
+        }
+      },
+      "10000": {
+        "pan": {
+          "count": 120,
+          "max": 16660784,
+          "p50": 8328593,
+          "p95": 16654083,
+          "p99": 16657801,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 49,
+            "ratio": 0.4083333333333333
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 45,
+            "ratio": 0.375
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "zoom": {
+          "count": 120,
+          "max": 16657178,
+          "p50": 8325344,
+          "p95": 16650600,
+          "p99": 16655117,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 14,
+            "ratio": 0.11666666666666667
+          },
+          "8.3ms": {
+            "count": 120,
+            "ratio": 1.0
+          },
+          "12ms": {
+            "count": 14,
+            "ratio": 0.11666666666666667
+          },
+          "16.7ms": {
+            "count": 0,
+            "ratio": 0.0
+          }
+        },
+        "drag": {
+          "count": 120,
+          "max": 33304134,
+          "p50": 16647635,
+          "p95": 24977649,
+          "p99": 33301020,
+          "repeatedVsync": 0,
+          "framePeriod": {
+            "count": 91,
+            "ratio": 0.7583333333333333
+          },
+          "8.3ms": {
+            "count": 119,
+            "ratio": 0.9916666666666667
+          },
+          "12ms": {
+            "count": 90,
+            "ratio": 0.75
+          },
+          "16.7ms": {
+            "count": 26,
+            "ratio": 0.21666666666666667
+          }
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,51 @@
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest:
+INSTRUMENTATION_STATUS: test=occludedLinkPixels
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: pixelDiff=size=1440x2864 inset=168 frames=1 tested=64 skipped=37
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: pixelDiff=control1-control2 same=true count=0 maxChannel=0 bounds=Rect(0, 0 - 0, 0) rows=0 peakRow=-1 peakCount=0 inside=0 outside=0 bands128=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] firstARGB=
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: pixelDiff=control2-clipped1 same=false count=99 maxChannel=1 bounds=Rect(108, 390 - 129, 2135) rows=76 peakRow=608 peakCount=4 inside=0 outside=99 bands128=[0, 0, 0, 4, 14, 0, 15, 0, 16, 9, 6, 18, 0, 13, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0] firstARGB= (120,390):ff2d2d2d>ff2c2c2c/out (111,398):ff222222>ff212121/out (110,402):ff303030>ff2f2f2f/out (108,408):ff232323>ff222222/out (121,601):ff2a2a2a>ff292929/out (122,601):ff242424>ff232323/out (124,601):ff1a1a1a>ff1b1b1b/out (119,602):ff212121>ff222222/out (120,602):ff1a1a1a>ff1b1b1b/out (108,608):ff2b2b2b>ff2c2c2c/out (109,608):ff222222>ff212121/out (125,608):ff1e1e1e>ff1d1d1d/out
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: pixelDiff=clipped1-clipped2 same=true count=0 maxChannel=0 bounds=Rect(0, 0 - 0, 0) rows=0 peakRow=-1 peakCount=0 inside=0 outside=0 bands128=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] firstARGB=
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: pixelDiff=control1-clipped1 same=false count=99 maxChannel=1 bounds=Rect(108, 390 - 129, 2135) rows=76 peakRow=608 peakCount=4 inside=0 outside=99 bands128=[0, 0, 0, 4, 14, 0, 15, 0, 16, 9, 6, 18, 0, 13, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0] firstARGB= (120,390):ff2d2d2d>ff2c2c2c/out (111,398):ff222222>ff212121/out (110,402):ff303030>ff2f2f2f/out (108,408):ff232323>ff222222/out (121,601):ff2a2a2a>ff292929/out (122,601):ff242424>ff232323/out (124,601):ff1a1a1a>ff1b1b1b/out (119,602):ff212121>ff222222/out (120,602):ff1a1a1a>ff1b1b1b/out (108,608):ff2b2b2b>ff2c2c2c/out (109,608):ff222222>ff212121/out (125,608):ff1e1e1e>ff1d1d1d/out
+INSTRUMENTATION_STATUS_CODE: 2
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:359)
+
+INSTRUMENTATION_STATUS: stream=
+Error in occludedLinkPixels(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest):
+java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:359)
+
+INSTRUMENTATION_STATUS: test=occludedLinkPixels
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 2.242
+There was 1 failure:
+1) occludedLinkPixels(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest)
+java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:359)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

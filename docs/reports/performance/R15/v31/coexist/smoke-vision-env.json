@@ -1,0 +1,31 @@
+{
+  "serial": "dae279cb",
+  "phase": "vision",
+  "smoke": true,
+  "duration": 10,
+  "period": 5,
+  "apk": {
+    "top.bogey.touch_tool.r0": "559e245eadd2191fc500f269b558a86891a055bf38ce3fdc2eb515514302ec70",
+    "top.bogey.touch_tool.r0.test": "33a727bd3d8a8657a9f766ad1ee175c377ce2ff5ab5c3b5e531d0244827c0675"
+  },
+  "flags": [
+    "-e",
+    "suite",
+    "enginesoak",
+    "-e",
+    "class",
+    "top.bogey.touch_tool.runtime.engine.EngineSoakDeviceTest#runLong",
+    "-e",
+    "phase",
+    "vision",
+    "-e",
+    "seconds",
+    "10",
+    "-e",
+    "period",
+    "5"
+  ],
+  "started": "2026-12-20T08:08:34+0800",
+  "finished": "2026-12-20T08:08:46+0800",
+  "sha256": "55792d1cb84a56dd9a0ad330cb628821bc3166753c48230f4ba653d81fed141a"
+}

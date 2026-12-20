@@ -1,0 +1,41 @@
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest:
+INSTRUMENTATION_STATUS: test=occludedLinkPixels
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:297)
+
+INSTRUMENTATION_STATUS: stream=
+Error in occludedLinkPixels(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest):
+java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:297)
+
+INSTRUMENTATION_STATUS: test=occludedLinkPixels
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 1.919
+There was 1 failure:
+1) occludedLinkPixels(top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest)
+java.lang.AssertionError: 遮挡剔除改变了可见像素
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at top.bogey.touch_tool.ui.blueprint.CanvasTextureDeviceTest.occludedLinkPixels(CanvasTextureDeviceTest.java:297)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
