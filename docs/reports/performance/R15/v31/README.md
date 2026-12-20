@@ -29,3 +29,16 @@ Debug S1 使用 [P13 冻结输入](../../../../../tools/bench/vision_release.jso
 ```powershell
 python -B tools/bench/vision.py -s dae279cb release generated
 ```
+
+## S5 冻结构建
+
+[构建清单](frozen.json)记录三对隔离包。A 和 B 的 APK、原生库大小、测试包摘要分别与 [R0 对照](../../R12/ref-A/package.json)及 [R2 对照](../../R12/ref-B/package.json) 相同。均沿用原执行实现，隔离版本号和蓝图探针按可比口径统一。候选沿用 S4 验证过的 b60d7133 主包及测试包。413f3cdc 与该版本的 app、rust 和 gradle 目录相同。三对 APK 统一签名，主包均为 top.bogey.touch_tool.r0，versionCode 为 254300000。C、D、E 只切换同一候选的开关。采集器版本与 APK 来源分别记录。
+
+Debug 和隔离 Release 的 JVM 单测各 436 项通过。普通 Release 在独立工作区生成未签名 APK，未覆盖设备正式应用。Debug [运行与停止](s5-debug.log)通过。文档检查通过。候选保留主线绘制路径和 Java 默认执行。密集图 120 Hz 指标待复核，实验性裁剪不进入候选。
+
+```powershell
+.\gradlew.bat --max-workers=3 -PrustCore=true checkDocs :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+.\gradlew.bat --max-workers=3 -PrustCore=true -Pr0Benchmark=true :app:testReleaseUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
+```
+
+[R15 复测说明](../../../../../tools/bench/R15.md)中的构建目录替换为 `build/r0/v31/builds`。当前批次冷启动、五组和长测分别写入 `build/r0/v31/cold`、`build/r0/v31/matrix`、`build/r0/v31/long`。已存在的采集目录只可按同一构建续测。
