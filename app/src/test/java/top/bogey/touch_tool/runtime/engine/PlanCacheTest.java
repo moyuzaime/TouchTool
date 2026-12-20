@@ -184,6 +184,43 @@ public class PlanCacheTest {
         }
     }
 
+    // 新版本失败时保留此前已发布的版本，不能让更早的在途编译恢复发布资格。
+    @Test public void supersededCompileAndFailure() throws Exception {
+        var worker = Executors.newSingleThreadExecutor();
+        var started = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var leased = new AtomicLong();
+        MockPlan initial = new MockPlan(), late = new MockPlan();
+        try (var cache = cache(10, leased)) {
+            cache.acquire("task", "a", v -> initial).close();
+            var outstanding = worker.submit(() -> cache.acquire("task", "b", v -> {
+                started.countDown();
+                await(finish);
+                return late;
+            }));
+            await(started);
+            assertThrows(IllegalArgumentException.class, () -> cache.acquire("task", "c", v -> {
+                throw new IllegalArgumentException("模拟编译失败");
+            }));
+            finish.countDown();
+            try (var stale = outstanding.get(5, TimeUnit.SECONDS)) {
+                assertSame(late, stale.plan());
+                assertEquals(10, leased.get());
+                try (var hit = cache.acquire("task", "a", v -> { throw new AssertionError(); })) {
+                    assertTrue(hit.reused());
+                    assertSame(initial, hit.plan());
+                }
+            }
+            assertEquals(1, late.closed.get());
+            assertEquals(0, leased.get());
+            assertEquals(10, cache.cachedBytes());
+        } finally {
+            finish.countDown();
+            worker.shutdownNow();
+        }
+        assertEquals(1, initial.closed.get());
+    }
+
     @Test public void budgetAndFailedCompile() {
         var cache = cache(10);
         MockPlan first = new MockPlan();

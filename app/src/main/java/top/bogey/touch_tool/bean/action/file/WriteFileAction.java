@@ -15,10 +15,11 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
 import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
+import top.bogey.touch_tool.runtime.adapter.BusinessAction;
 import top.bogey.touch_tool.service.TaskRunnable;
 
 // 写入文本到文件：覆盖或追加
-public class WriteFileAction extends ExecuteAction {
+public class WriteFileAction extends ExecuteAction implements BusinessAction {
     private final transient Pin pathPin = new Pin(new PinString(), R.string.file_action_path);
     private final transient Pin dataPin = new Pin(new PinString(), R.string.file_action_content);
     private final transient Pin modePin = new NotLinkAblePin(new PinSingleSelect(R.array.file_write_mode), R.string.file_action_write_mode);
@@ -35,6 +36,11 @@ public class WriteFileAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeNext(runnable, dispatch(runnable));
+    }
+
+    // 保持原有覆盖、追加和异常处理。调度器只领取出口，不重试写入。
+    @Override public Pin perform(TaskRunnable runnable) {
         PinObject path = getPinValue(runnable, pathPin);
         PinObject data = getPinValue(runnable, dataPin);
         boolean append = modePin.getValue(PinSingleSelect.class).getIndex() == 1;
@@ -50,6 +56,6 @@ public class WriteFileAction extends ExecuteAction {
             }
         } catch (Throwable ignored) {
         }
-        executeNext(runnable, outPin);
+        return outPin;
     }
 }

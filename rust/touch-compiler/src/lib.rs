@@ -212,7 +212,7 @@ fn adapter_pins(kind: &str) -> Option<usize> {
     match kind {
         "LOG" => Some(7),
         "SEND_TOAST" | "COPY_FILE" | "SWITCH_TASK" => Some(4),
-        "TOUCH" | "WS_CLOSE" => Some(5),
+        "TOUCH" | "WS_CLOSE" | "WRITE_FILE" => Some(5),
         "MOVE_APP_DISPLAY" | "CROP_IMAGE" => Some(6),
         "READ_SCREEN_TEXT" => Some(3),
         _ => None,

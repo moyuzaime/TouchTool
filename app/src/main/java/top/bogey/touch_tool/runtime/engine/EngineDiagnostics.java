@@ -20,6 +20,16 @@ public final class EngineDiagnostics {
     static final AtomicLong FALLBACK = new AtomicLong();
     static final AtomicLong PREPARE_NS = new AtomicLong();
     static final AtomicLong COMPILE_NS = new AtomicLong();
+    static final AtomicLong SNAPSHOT_NS = new AtomicLong();
+    static final AtomicLong BIND_NS = new AtomicLong();
+    static final AtomicLong EXECUTION_NS = new AtomicLong();
+
+    // 只有开启原生诊断才采集细分；用例在同一进程取差，不把嵌套时间相加。
+    public record Phases(long snapshotNs, long bindNs, long executionNs) { }
+
+    public static Phases phases() {
+        return new Phases(SNAPSHOT_NS.get(), BIND_NS.get(), EXECUTION_NS.get());
+    }
     static final AtomicLong STEPS = new AtomicLong();
     static final AtomicLong OPS = new AtomicLong();
     static final AtomicLong ERRORS = new AtomicLong();

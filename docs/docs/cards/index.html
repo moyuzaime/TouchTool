@@ -2435,7 +2435,7 @@ return String(n + 1);</code></pre>
 </ul>
 <h3 id="card-SYSTEM_SETTING" style="margin-top:2rem;">系统设置（<code>ActionType.SYSTEM_SETTING</code>）</h3>
 <ul>
-<li><strong>用途</strong>：写一个系统设置项（屏幕亮度、屏幕超时、动画缩放、勿扰、飞行模式、默认输入法等 20 项）。写入通道可选自动（API 优先、失败回退 Shell）/系统 API/Shell（root/Shizuku）；System 项需 WRITE_SETTINGS，Global/Secure 项需 WRITE_SECURE_SETTINGS。
+<li><strong>用途</strong>：写一个系统设置项（屏幕亮度、屏幕超时、动画缩放、勿扰、飞行模式、默认输入法等 20 项）。「系统 API」只调用系统接口，「Shell」只通过 root 或 Shizuku 提交一次，缺少该通道时不会再尝试系统接口。自动模式优先调用 API，权限不足、输入解析失败或接口明确返回失败时尝试 Shell。提交后结果未知时不重试。System 项需 WRITE_SETTINGS，Global/Secure 项需 WRITE_SECURE_SETTINGS。
 </li>
 <li><strong>渲染图</strong>　<a href="../../cards/SYSTEM_SETTING.png"><img src="../../cards/SYSTEM_SETTING.png" loading="lazy" alt="系统设置卡片" width="192" /></a>
 </li>
@@ -5079,7 +5079,7 @@ return String(n + 1);</code></pre>
 <li>执行（输入，执行）：触发本卡执行。</li>
 <li>执行（输出，执行）：执行完成后继续。</li>
 <li>文件路径（输入，文本）：目标文件路径。</li>
-<li>内容（输入，文本）：要写入的文本。</li>
+<li>内容（输入，文本）：要写入的文本。写入后继续执行，失败也沿同一出口返回。需要确认结果时请读取文件核对，追加写入不会自动重试。</li>
 <li>写入方式（输入，单选，不可连线）：覆盖整个文件 / 追加一行（追加时自动补换行）。</li>
 </ul>
 </li>

@@ -142,6 +142,21 @@ class ActionContractsTest(unittest.TestCase):
         else:
             self.assertFalse(via)
 
+    def test_system_setting_channels(self):
+        """授权、选择通道及取消检查须覆盖独立辅助类，不能只查看入口。"""
+        row = next(item for item in self.manifest if item["type"] == "SYSTEM_SETTING")
+        audit = row["audit"]
+        self.assertTrue({"settings", "elevated"} <= set(audit["routes"]))
+        self.assertTrue({"grant", "inflight"} <= set(audit["open"]))
+        self.assertIn("未知不重放", audit["evaluation"])
+        self.assertIn("命令提交前", audit["stop"])
+        self.assertIn("SystemSettingAction.executeSetting", audit["inputAndExitSites"])
+        profile = self.meta["review"]["profiles"]["settings"]
+        self.assertEqual({"android.permission.WRITE_SETTINGS", "android.permission.WRITE_SECURE_SETTINGS"},
+                         {p["name"] for p in profile["declarations"]})
+        self.assertTrue(any(s.startswith("SystemSettingWriter:") and s.endswith("backend.put")
+                            for s in profile["evidence"]))
+
     def test_review_rejects_unassigned_actions_and_broken_helpers(self):
         """拒绝未核实的枚举、重复分类，以及只在注释或字符串中出现的辅助调用。"""
         review = report.action_semantics.Review(self.entries, report.source)

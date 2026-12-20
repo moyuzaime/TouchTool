@@ -7,8 +7,8 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R14/actions.md"
-FORMULAS = {"NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
+REPORT = ROOT / "docs/reports/performance/R16/actions.md"
+FORMULAS = {"NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
 FRAME_LEAVES = {
     "BOOLEAN_AND": "与、或、短路开启及关闭",
     "BOOLEAN_NOT": "否定结果及真假分支选择",
@@ -36,11 +36,20 @@ def registry():
                                text("runtime/adapter/ActionAdapters.java")))
     if any(classes.get(key) != cls for key, cls in adapters.items()):
         raise ValueError("业务适配类与卡片注册表不一致")
-    frame_plan = text("runtime/adapter/FramePlan.java")
-    branches = re.findall(r"case\s+([A-Z][A-Z_,0-9\s]+)\s*->\s*\{\s*\}", frame_plan)
-    leaves = {name.strip() for branch in branches for name in branch.split(",")}
-    if leaves != (FORMULAS | FRAME_LEAVES.keys()) or not leaves.issubset(classes):
-        raise ValueError("控制帧允许的按需求值动作与矩阵不一致")
+    leaves = FORMULAS | FRAME_LEAVES.keys()
+    if not leaves.issubset(classes):
+        raise ValueError("控制帧能力缺少对应注册动作")
+    # 校验两端的业务形状与公式种类。业务实现和注册须同时存在。
+    rust = ROOT / "rust/touch-compiler/src"
+    formula = (rust / "compute.rs").read_text(encoding="utf8")
+    if set(re.findall(r'"(\w+)" => Operation::', formula)) != FORMULAS:
+        raise ValueError("原生公式与动作清单不一致")
+    table = (rust / "lib.rs").read_text(encoding="utf8").split("fn adapter_pins(", 1)[1].split("_ => None", 1)[0]
+    native = {key: count for group, count in re.findall(r'([A-Z_ "|0-9]+)=> Some\((\d+)\)', table)
+              for key in re.findall(r'"(\w+)"', group)}
+    java = dict(re.findall(r'\(ActionType\.(\w+),\s*\w+\.class,\s*(\d+)\)', text("runtime/adapter/ActionAdapters.java")))
+    if native != java or not native:
+        raise ValueError("原生与 Java 业务针脚数不一致")
     titles = {}
     for path in sorted((ROOT / "app/src/main/res/values").glob("*.xml")):
         for item in ElementTree.parse(path).getroot().findall("string"):
@@ -56,12 +65,15 @@ def classify(key, adapters):
             "MOVE_APP_DISPLAY": "主出口、失败出口、异常替身",
             "TOUCH": "屏幕不可用替身，未注入手势",
             "LOG": "关闭悬浮提示，逐次核对记录",
+            "WRITE_FILE": "私有目录覆盖、追加、停止与失败出口",
             "COPY_FILE": "私有目录复制和源文件缺失",
             "WS_CLOSE": "关闭不存在的连接，无网络流量",
             "SWITCH_TASK": "目标任务不存在，无存档改动",
             "CROP_IMAGE": "合成图片裁剪、颜色、偏移",
             "READ_SCREEN_TEXT": "服务未连接时返回空文本",
         }
+        if key == "WRITE_FILE":
+            return path, "仅执行连线，固定针脚", "Pilot", checks[key]
         fixture = "Adapter / Business" if key in checks and key != "MOVE_APP_DISPLAY" else "Adapter"
         return path, "仅执行连线，固定针脚", fixture, checks.get(key, "请求与出口协议")
     if key == "MANUAL_START":
@@ -77,9 +89,46 @@ def classify(key, adapters):
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
     if key in FRAME_LEAVES:
         return "B", "控制帧内 Java 按需求值", "Leaves", FRAME_LEAVES[key]
+    if key == "NUMBER_ABS":
+        return "A/B", "闭合数值循环或帧内 Java 求值", "Pilot", "一元绝对值及负零"
     if key == "FOR_LOGIC" or key in FORMULAS:
         return "A/B", "闭合数值循环或帧内 Java 求值", "Compute / Frames", "正倒序、零步长、算术结果"
     return "D", "完整 Java 任务", "注册表", "未迁移，未逐卡真机操作"
+
+
+CAPABILITIES = JAVA / "runtime/engine/ExecutionCapability.java"
+
+
+def generate_capabilities():
+    """由注册的实现类生成精确匹配分支，任务线程不实例化全量卡片。"""
+    rows, adapters, _ = registry()
+    types = {p.stem: ".".join(p.relative_to(JAVA.parent.parent.parent).with_suffix("").parts)
+             for p in (JAVA / "bean/action").rglob("*.java")}
+    cases = []
+    for key, cls, _ in rows:
+        if classify(key, adapters)[0] == "D":
+            continue
+        route = ("HOST" if key in adapters else "FORMULA" if key in FORMULAS else
+                 "VALUE" if key in FRAME_LEAVES else "CONTROL")
+        cases.append(f"            case {key} -> actual == {types[cls]}.class ? {route} : JAVA;")
+    return """package top.bogey.touch_tool.runtime.engine;
+
+import top.bogey.touch_tool.bean.action.Action;
+
+// 由 tools/bench/engine_matrix.py 从 ActionInfo 生成。只有声明的业务类可以进入后续图预检。
+public enum ExecutionCapability {
+    JAVA, CONTROL, FORMULA, VALUE, HOST;
+
+    // 未声明动作和派生实现均在产生外部效果前选择 Java。
+    public static ExecutionCapability of(Action action) {
+        Class<?> actual = action.getClass();
+        return switch (action.getType()) {
+""" + "\n".join(cases) + """
+            default -> JAVA;
+        };
+    }
+}
+"""
 
 
 def build():
@@ -91,7 +140,7 @@ def build():
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R14 动作执行路径
+    return f"""# R16 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -109,9 +158,13 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     output = build()
+    capabilities = generate_capabilities()
     if args.check:
+        if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
+            raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R14 动作路径表与注册信息不一致")
+            raise SystemExit("R16 动作路径表与注册信息不一致")
     else:
+        CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)
         REPORT.write_text(output, encoding="utf-8", newline="\n")

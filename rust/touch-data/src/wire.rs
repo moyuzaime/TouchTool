@@ -267,14 +267,14 @@ impl Snapshot {
             let ty = s.name(kind).unwrap();
             let sub = s.name(sub_type).unwrap();
             let expected = match (ty, sub) {
-                ("EXECUTE", _) => 1,
+                ("EXECUTE", "NORMAL") => 1,
                 ("BOOLEAN", "NORMAL") => 2,
                 ("NUMBER", "INTEGER") => 3,
                 ("NUMBER", "LONG") => 4,
                 ("NUMBER", "FLOAT") => 5,
                 ("NUMBER", "DOUBLE") => 6,
                 ("VALUE_AREA", "NORMAL") => 7,
-                ("STRING", _) => 8,
+                ("STRING", "NORMAL") => 8,
                 _ => 9,
             };
             if (tag != expected && tag != 0 && tag != 9)
@@ -287,8 +287,14 @@ impl Snapshot {
             }
             meta.push((TypeDef { kind, sub_type }, tag));
         }
+        // Java 按首次出现的对象身份连续编号。同一资源允许重复引用，不能跳过尚未分配的槽。
+        let mut resources = 0;
         for (i, (ty, tag)) in meta.into_iter().enumerate() {
-            s.values.push(ty, r.value(tag, i, values)?);
+            let value = r.value(tag, i, resources + 1)?;
+            if matches!(value, Value::External(slot) if slot as usize == resources) {
+                resources += 1;
+            }
+            s.values.push(ty, value);
         }
         if r.pos != payload.len() {
             return Err(Error {

@@ -553,7 +553,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         cardIndex = null;
         offscreenLinks = null;
         if (!capturing) linkScene.releaseIndex();
-        overview.clearPreviews();
+        if (capturing) overview.clearPreviews();
+        else overview.releaseOffscreen();
         clearCardPool();
         prefetchQueue.clear();
         warmWidgetIds.clear();

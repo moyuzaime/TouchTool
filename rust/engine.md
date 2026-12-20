@@ -21,7 +21,7 @@
 
 ## 控制帧与计划缓存
 
-RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开关只登记每个根任务最近的一个版本。比较入口 ID、入口下标和完整 TTD1 字节，控制帧还比对解析后的完整出口表。后者覆盖只存为 Java 资源槽的调用目标。布局与纯显示备注不进入载荷。原始 ID、UID、类型、针脚顺序、有效连接、标量值改变会触发新计划。资源、参数、位置、控制栈和请求票据仍由本次运行持有。
+RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开关只登记每个根任务最近的一个版本。比较入口 ID、入口下标、完整 TTD1 字节、执行语义版本、原生协议版本与能力集合，控制帧还比对解析后的完整出口表。后者覆盖只存为 Java 资源槽的调用目标。布局与纯显示备注不进入载荷。原始 ID、UID、类型、针脚顺序、有效连接、标量值改变会触发新计划。资源、参数、位置、控制栈和请求票据仍由本次运行持有。
 
 控制帧计划复用要求 `EnumSet` 显式包含 RUST_FRAME_PLAN_CACHE、RUST_PLAN_CACHE、RUST_CONTEXT、RUST_COMPLEX_TASK 和三项基础能力。控制帧先在工作副本同步子任务参数并检查支持范围，再生成控制表。启用复用时额外生成完整快照。命中时省去控制表跨 JNI 传输与原生解码，Java 仍需准备副本和比对版本。关闭缓存或原生库缺少能力位 2048 时沿用一次性建帧。任务删除、清缓存、切换开关和更新版本使旧计划停止对外借用。在途旧编译仅供自己的实例使用。已启动的分支有独立的原生计划引用。
 
@@ -41,6 +41,8 @@ RUST_VM、RUST_COMPUTE 和 RUST_FRAMES 共用 16 MiB 的计划预算。每套开
 |---|---|---|
 | engine | package engine | 结构、作用域、计划、执行、等待、停止、回退、业务请求与资源 |
 | engine | class adapter.TaskFramesDeviceTest | 调用、并行、短路、嵌套、过期回调、帧计划版本与释放，framePlanReuse 另报四段各 100 次执行 |
+| engine | class engine.EnginePreflightDeviceTest | 启动前拒绝、同根双入口、精确版本键和 A6 运行中改图、撤销与租约回收 |
+| engine | class nativecore.RustWireDeviceTest | TTCR 与 TTD1 共享标准样本、逐字节截断、协议故障后恢复与句柄数 |
 | engine | class engine.TaskSnapshotDeviceTest | 载荷一致性、异常、并发清理、大小边界，frameSnapshotCost 另报四段各 100 次快照 |
 | engineperf | class engine.EnginePerfDeviceTest#chainMatrix | 清空缓存后编译 10 轮。T01-probe 分别 30、10、10 轮。T13 热启动 100 轮 |
 | engineperf | class engine.EnginePerfDeviceTest#startupAllocation | 交错 Java 与 Rust，每侧 10 轮热启动，仅此组在压栈位置读分配计数 |
@@ -62,6 +64,8 @@ python -B tools/bench/engine_report.py equivalent.log --equivalent --out result/
 python -B tools/bench/engine_matrix.py --check
 ```
 
+- `editUndoWhileRunning` 输出 `r16A6`。受控等待拦住旧实例第一次延时，此后按实际编辑器命令改值、撤销、重做，在同一任务切换另一个手动入口，清空缓存并关闭引擎。核对各次启动路径、预期与实际等待、命中和编译次数，归还旧租约后句柄数恢复。
+- `rejectBeforeBusiness` 输出 `r16Preflight`。缓存开关两侧分别检查入口缺失、请求错配、悬空连接、出口接出口和 65 层子图，再检查顺序链残缺与不支持的动作。编译路径拒绝残缺连接，独立数据快照仍保留有效连接并提供 `missingLinks()` 数量。兼容执行沿用 Java 既有连线语义。
 - `framePlanReuse` 和 `frameSnapshotCost` 共用手动入口、条件和零延时图。两种路径各预热 25 次，按关、开、开、关分四段采集，`block` 从 0 开始。每段 `runNs` 为 100 次逐轮时间，`alloc` 是区段累计 ART 分配。结果数组预分配，结束后才写 JSON。
 - `kind=framePlan` 只切换控制帧计划缓存，每段重新配置并先测一次冷准备。`coldCompileNs` 为一次性建帧或计划编译及读取重量的区间。随后 100 次热执行的 `prepareNs`、`compileNs`、`jniCalls`、`jniNs`、`bytes` 为累计值，`before`、`after` 为资源快照。每段校验路径、进度、命中、编译、句柄、缓存和租约。
 - `kind=frameSnapshot` 单测全量编码和字节比较。`reuse=false` 使用原始快照含调试索引，`reuse=true` 使用控制帧编码器。`payload` 是独立载荷长度，`scratchBytes` 为本路径归还的空闲字节表容量。两种分项仅用于诊断，发布结论待正式对照。

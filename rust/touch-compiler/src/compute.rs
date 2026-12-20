@@ -29,11 +29,22 @@ pub enum Operand {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
+    Abs,
     Add,
     Sub,
     Mul,
     Div,
     Mod,
+}
+
+impl Operation {
+    // 一元运算只有一个输入，现有二元和动态运算的结果仍占第三个槽。
+    fn output(self) -> usize {
+        match self {
+            Self::Abs => 1,
+            _ => 2,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -130,7 +141,8 @@ impl Bindings<'_> {
             let result = s.pins.get(i as usize)?;
             let action = s.actions.get(result.action as usize)?;
             if let Some(id) = self.by_action[result.action as usize] {
-                if i as usize == action.pins.start + 2 && result.out {
+                let output = self.formulas[id as usize].op.output();
+                if i as usize == action.pins.start + output && result.out && !result.vertical {
                     return Some((Source::Formula(id), Slot::Double(0)));
                 }
                 return None;
@@ -146,11 +158,16 @@ impl Bindings<'_> {
         let error = |i| Diagnostic::at(pc as i32, Reason::Dependency).pin(span.start + i);
         let pins = &s.pins[span.clone()];
         let dynamic = matches!(op, Operation::Add | Operation::Mul);
-        if (dynamic && !(4..=1026).contains(&pins.len())) || (!dynamic && pins.len() != 3) {
+        let output = op.output();
+        if (dynamic && !(4..=1026).contains(&pins.len())) || (!dynamic && pins.len() != output + 1)
+        {
             return Err(error(0));
         }
-        if !pins[2].out || !matches!(s.values.get(pins[2].value), Some(Value::F64(_))) {
-            return Err(error(2));
+        if !pins[output].out
+            || pins[output].vertical
+            || !matches!(s.values.get(pins[output].value), Some(Value::F64(_)))
+        {
+            return Err(error(output));
         }
         let limit = pins.len() - dynamic as usize;
         if dynamic && (!pins[limit].links.is_empty() || pins[limit].out) {
@@ -158,7 +175,7 @@ impl Bindings<'_> {
         }
         let mut inputs = vec![];
         for (i, pin) in pins[..limit].iter().enumerate() {
-            if i != 2 {
+            if i != output {
                 inputs.push(self.input(pin).ok_or_else(|| error(i))?.0);
             }
         }
@@ -276,6 +293,7 @@ pub(super) fn compile(s: &Snapshot) -> Result<TaskPlan> {
             }
             _ => {
                 let op = match kind {
+                    "NUMBER_ABS" => Operation::Abs,
                     "NUMBER_ADD" => Operation::Add,
                     "NUMBER_SUB" => Operation::Sub,
                     "NUMBER_MUL" => Operation::Mul,

@@ -1,18 +1,22 @@
 package top.bogey.touch_tool.bean.action.system;
 
 import android.Manifest;
+import android.content.ContentResolver;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 
 import com.google.gson.JsonObject;
 
 import java.util.List;
+import java.util.function.Function;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.ActionCheckResult;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
+import top.bogey.touch_tool.bean.action.system.SystemSettingWriter.SettingDef;
+import top.bogey.touch_tool.bean.action.system.SystemSettingWriter.SettingType;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinSingleSelect;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_string.PinString;
@@ -20,15 +24,15 @@ import top.bogey.touch_tool.bean.pin.special_pin.NotLinkAblePin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.service.TaskRunnable;
 import top.bogey.touch_tool.service.super_user.CmdResult;
+import top.bogey.touch_tool.service.super_user.ISuperUser;
 import top.bogey.touch_tool.service.super_user.SuperUser;
-import top.bogey.touch_tool.utils.AppLog;
 
 /**
- * 系统设置动作：单卡写任意高频系统设置项，通道可选自动（API 优先、失败回退 Shell）/系统 API/Shell（root/Shizuku）。
+ * 系统设置动作：单卡写任意高频系统设置项，通道可选自动（API 优先、明确未写入才回退 Shell）/系统 API/Shell（root/Shizuku）。
  * 注意：设置项数组 R.array.system_setting_items 与下方 SETTINGS 列表必须按同一顺序同步维护，顺序错位会写错设置项。
  */
 public class SystemSettingAction extends ExecuteAction {
-    // 写入通道：1=系统 API 2=Shell（其余按自动：API 优先、失败回退 Shell）
+    // 写入通道：1=系统 API 2=Shell（其余按自动：API 优先、明确未写入才回退 Shell）
     public final static int CHANNEL_API = 1;
     public final static int CHANNEL_SHELL = 2;
 
@@ -72,6 +76,11 @@ public class SystemSettingAction extends ExecuteAction {
 
     @Override
     public void execute(TaskRunnable runnable, Pin pin) {
+        executeSetting(runnable, ANDROID);
+    }
+
+    // 仅后端可替换，实际读针脚、记录结果和执行出口始终走同一条路径。
+    void executeSetting(TaskRunnable runnable, SystemSettingWriter.Backend backend) {
         int index = settingPin.getValue(PinSingleSelect.class).getIndex();
         if (index < 0 || index >= SETTINGS.size()) {
             runnable.addLog(MainApplication.getInstance().getString(R.string.system_setting_action_fail, "设置项无效"));
@@ -89,75 +98,61 @@ public class SystemSettingAction extends ExecuteAction {
         }
 
         int channel = channelPin.getValue(PinSingleSelect.class).getIndex();
-
-        // 自动：API 优先，失败回退 Shell；API：只走系统接口；Shell：只走 root/Shizuku
-        boolean apiOk = writeApi(def, value);
-        if (channel == CHANNEL_API) {
-            runnable.addLog(apiOk ? successLog(def, value) : MainApplication.getInstance().getString(R.string.system_setting_action_api_no_permission));
-        } else if (channel == CHANNEL_SHELL) {
-            writeShell(runnable, def, value);
-        } else {
-            if (apiOk) {
-                runnable.addLog(successLog(def, value));
-            } else {
-                writeShell(runnable, def, value);
-            }
-        }
+        SystemSettingWriter.Result result = SystemSettingWriter.submit(channel, def, value,
+                runnable::isCurrentInterrupt, backend);
+        MainApplication app = MainApplication.getInstance();
+        String message = switch (result.status()) {
+            case SUCCESS -> app.getString(R.string.system_setting_action_success, def.key(), value);
+            case DENIED -> app.getString(R.string.system_setting_action_api_no_permission);
+            case INVALID -> app.getString(R.string.system_setting_action_fail, app.getString(R.string.system_setting_action_invalid_value));
+            case REJECTED -> app.getString(R.string.system_setting_action_fail, app.getString(R.string.system_setting_action_api_rejected));
+            case UNAVAILABLE -> app.getString(R.string.system_setting_action_shell_invalid);
+            case FAILED -> app.getString(R.string.system_setting_action_fail, result.detail());
+            case UNKNOWN -> app.getString(R.string.system_setting_action_unknown);
+            case STOPPED -> null;
+        };
+        if (message != null) runnable.addLog(message);
         executeNext(runnable, outPin);
     }
 
-    // 系统 API 写入：System 需要 WRITE_SETTINGS，Secure/Global 需要 WRITE_SECURE_SETTINGS
-    private boolean writeApi(SettingDef def, String value) {
-        try {
-            if ("system".equals(def.namespace)) {
-                if (!Settings.System.canWrite(MainApplication.getInstance())) return false;
-                switch (def.type) {
-                    case INT -> Settings.System.putInt(MainApplication.getInstance().getContentResolver(), def.key, Integer.parseInt(value.trim()));
-                    case FLOAT -> Settings.System.putFloat(MainApplication.getInstance().getContentResolver(), def.key, Float.parseFloat(value.trim()));
-                    case STRING -> Settings.System.putString(MainApplication.getInstance().getContentResolver(), def.key, value);
-                }
-            } else {
-                if (MainApplication.getInstance().checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) {
-                    return false;
-                }
-                if ("global".equals(def.namespace)) {
-                    switch (def.type) {
-                        case INT -> Settings.Global.putInt(MainApplication.getInstance().getContentResolver(), def.key, Integer.parseInt(value.trim()));
-                        case FLOAT -> Settings.Global.putFloat(MainApplication.getInstance().getContentResolver(), def.key, Float.parseFloat(value.trim()));
-                        case STRING -> Settings.Global.putString(MainApplication.getInstance().getContentResolver(), def.key, value);
-                    }
-                } else {
-                    switch (def.type) {
-                        case INT -> Settings.Secure.putInt(MainApplication.getInstance().getContentResolver(), def.key, Integer.parseInt(value.trim()));
-                        case FLOAT -> Settings.Secure.putFloat(MainApplication.getInstance().getContentResolver(), def.key, Float.parseFloat(value.trim()));
-                        case STRING -> Settings.Secure.putString(MainApplication.getInstance().getContentResolver(), def.key, value);
-                    }
-                }
-            }
-            return true;
-        } catch (Exception e) {
-            AppLog.e("系统设置", "API 写入失败", e);
-            return false;
+    private static final SystemSettingWriter.Backend ANDROID = new SystemSettingWriter.Backend() {
+        // 只检查当前通道所需权限，不请求授权。
+        @Override public boolean canWrite(String namespace) {
+            MainApplication app = MainApplication.getInstance();
+            if ("system".equals(namespace)) return Settings.System.canWrite(app);
+            return app.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED;
         }
-    }
 
-    // Shell 通道：settings put <namespace> <key> <value>（root/Shizuku 二选一由 SuperUser 决定）
-    private void writeShell(TaskRunnable runnable, SettingDef def, String value) {
-        if (!SuperUser.getInstance().isValid()) {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.system_setting_action_shell_invalid));
-            return;
+        // 每个分支直接返回系统的布尔结果，拒绝写入时不能报告成功。
+        @Override public boolean put(SettingDef def, Object value) {
+            ContentResolver resolver = MainApplication.getInstance().getContentResolver();
+            String key = def.key();
+            return switch (def.namespace()) {
+                case "system" -> switch (def.type()) {
+                    case INT -> Settings.System.putInt(resolver, key, (Integer) value);
+                    case FLOAT -> Settings.System.putFloat(resolver, key, (Float) value);
+                    case STRING -> Settings.System.putString(resolver, key, (String) value);
+                };
+                case "global" -> switch (def.type()) {
+                    case INT -> Settings.Global.putInt(resolver, key, (Integer) value);
+                    case FLOAT -> Settings.Global.putFloat(resolver, key, (Float) value);
+                    case STRING -> Settings.Global.putString(resolver, key, (String) value);
+                };
+                case "secure" -> switch (def.type()) {
+                    case INT -> Settings.Secure.putInt(resolver, key, (Integer) value);
+                    case FLOAT -> Settings.Secure.putFloat(resolver, key, (Float) value);
+                    case STRING -> Settings.Secure.putString(resolver, key, (String) value);
+                };
+                default -> throw new IllegalArgumentException("设置命名空间无效");
+            };
         }
-        CmdResult result = SuperUser.getInstance().runCommand("settings put " + def.namespace + " " + def.key + " " + value);
-        if (result != null && result.getResult()) {
-            runnable.addLog(successLog(def, value));
-        } else {
-            runnable.addLog(MainApplication.getInstance().getString(R.string.system_setting_action_fail, result == null ? "" : result.getOutput()));
-        }
-    }
 
-    private String successLog(SettingDef def, String value) {
-        return MainApplication.getInstance().getString(R.string.system_setting_action_success, def.key, value);
-    }
+        // 验证和执行使用同一特权服务实例。
+        @Override public Function<String, CmdResult> shell() {
+            ISuperUser user = SuperUser.getInstance();
+            return user != null && user.isValid() ? user::runCommand : null;
+        }
+    };
 
     @Override
     public void check(ActionCheckResult result, Task task) {
@@ -166,22 +161,5 @@ public class SystemSettingAction extends ExecuteAction {
         if (settingPin.getValue(PinSingleSelect.class).getOptions().size() != SETTINGS.size()) {
             result.addResult(ActionCheckResult.ResultType.ERROR, R.string.system_setting_action_items_mismatch);
         }
-    }
-
-    // 设置项定义：key + 命名空间 + 值类型
-    private static class SettingDef {
-        final String key;
-        final String namespace;
-        final SettingType type;
-
-        SettingDef(String key, String namespace, SettingType type) {
-            this.key = key;
-            this.namespace = namespace;
-            this.type = type;
-        }
-    }
-
-    private enum SettingType {
-        INT, FLOAT, STRING
     }
 }

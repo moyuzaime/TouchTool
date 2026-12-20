@@ -71,6 +71,7 @@ public final class AsyncDispatchDeviceTest {
         FutureTask<Void> future;
         volatile int writes, cancels;
         boolean wrongExit, failSubmit;
+        String diagnostic;
 
         Probe(Task task) {
             this(task, (ManualStartAction) task.getActions().get(0));
@@ -92,7 +93,7 @@ public final class AsyncDispatchDeviceTest {
                     sink = completion;
                     owner = Thread.currentThread();
                     submitted.countDown();
-                    if (failSubmit) throw new IllegalStateException("controlled");
+                    if (failSubmit) throw new SecurityException("private-test-token");
                 }
 
                 @Override protected Pin apply(Token value) {
@@ -105,7 +106,9 @@ public final class AsyncDispatchDeviceTest {
             };
         }
 
-        @Override public void addLog(String text) { }
+        @Override public void addLog(String text) {
+            if (text.contains("module=adapter") || text.contains("private-test-token")) diagnostic = text;
+        }
 
         // 用真实运行收尾路径核对终态次数，禁止把任务内部捕获的错误当成功。
         void launch() throws Exception {
@@ -341,6 +344,16 @@ public final class AsyncDispatchDeviceTest {
                 assertEquals(0, run.getConsumedResults());
                 assertEquals(scenario == 0 ? 1 : 0, run.getFailedResults());
                 assertEquals(scenario == 4 ? 1 : 0, run.getCancelledResults());
+                if (scenario != 4) {
+                    assertTrue(run.isStopped());
+                    assertNotNull(run.diagnostic);
+                    assertTrue(run.diagnostic.contains("action=" + run.key.action()));
+                    assertTrue(run.diagnostic.contains("path=RUST_FRAMES"));
+                    assertTrue(run.diagnostic.contains("sequence=1"));
+                    assertTrue(run.diagnostic.contains("pending=0"));
+                    assertFalse(run.diagnostic.contains("private-test-token"));
+                    if (scenario == 3) assertTrue(run.diagnostic.contains("SecurityException"));
+                }
                 assertFalse(run.reply(run.key));
             } finally { run.stop(); }
         }

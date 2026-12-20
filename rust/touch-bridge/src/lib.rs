@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 pub const VERSION: u32 = 1;
 pub const HEADER: usize = 16;
 pub const LIMIT: usize = 64 * 1024 * 1024;
+// 登记表包含计划、上下文和分支。16 MiB 缓存即使只计每项 256 字节元数据也放不满此上限。
+pub const HANDLE_LIMIT: usize = 65_536;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
@@ -68,9 +70,16 @@ impl Registry {
         let i = if let Some(i) = table.free.pop() {
             i
         } else {
-            if table.slots.len() == u32::MAX as usize {
+            let count = table.slots.len();
+            if count >= HANDLE_LIMIT {
                 return Err(Error::Exhausted);
             }
+            // free 此处为空。为所有已登记槽预留归还空间，关闭时不再扩容。
+            table.slots.try_reserve(1).map_err(|_| Error::Exhausted)?;
+            table
+                .free
+                .try_reserve(count + 1)
+                .map_err(|_| Error::Exhausted)?;
             table.slots.push(Entry {
                 generation: 1,
                 value: None,
@@ -146,6 +155,48 @@ mod tests {
         assert_eq!(payload(&bytes), Err(Error::Bounds));
         bytes[4] = 2;
         assert_eq!(payload(&bytes), Err(Error::Protocol));
+    }
+
+    // 只在测试内将代次推进至最后一代，旧编号和耗尽的槽都不能再命中。
+    #[test]
+    fn generation_limit_retires_slot() {
+        let registry = Registry::new();
+        let first = registry.insert(1u8).unwrap();
+        registry.0.lock().unwrap().slots[0].generation = i32::MAX as u32;
+        let last = ((i32::MAX as i64) << 32) | 1;
+        assert_eq!(registry.close(first), Err(Error::Stale));
+        assert_eq!(*registry.acquire::<u8>(last).unwrap(), 1);
+        registry.close(last).unwrap();
+        let next = registry.insert(2u8).unwrap();
+        assert_eq!(next as u32, 2);
+        for key in [0, -1, 1, 1 << 32, first, last, i64::MAX] {
+            assert_eq!(registry.acquire::<u8>(key), Err(Error::Stale));
+            assert_eq!(registry.close(key), Err(Error::Stale));
+        }
+        registry.close(next).unwrap();
+        assert_eq!(registry.live(), Ok(0));
+    }
+
+    // 到达上限后拒绝新登记，不影响现有租约。关闭一个槽后可重新登记。
+    #[test]
+    fn bounded_registry_recovers_after_exhaustion() {
+        let registry = Registry::new();
+        let mut keys: Vec<_> = (0..HANDLE_LIMIT)
+            .map(|n| registry.insert(n).unwrap())
+            .collect();
+        let old = keys[0];
+        let lease = registry.acquire::<usize>(old).unwrap();
+        assert_eq!(registry.insert(123), Err(Error::Exhausted));
+        assert_eq!(registry.live(), Ok(HANDLE_LIMIT));
+        registry.close(old).unwrap();
+        keys[0] = registry.insert(11usize).unwrap();
+        assert_ne!(keys[0], old);
+        assert_eq!(registry.acquire::<usize>(old), Err(Error::Stale));
+        assert_eq!(*lease, 0);
+        for key in keys {
+            registry.close(key).unwrap();
+        }
+        assert_eq!(registry.live(), Ok(0));
     }
 
     #[test]

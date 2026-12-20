@@ -35,6 +35,7 @@ impl Frame {
             Slot::Double(bits) => f64::from_bits(bits),
         });
         let result = match formula.op {
+            Operation::Abs => values.next().unwrap().abs(),
             Operation::Add => values.fold(0.0, |a, b| a + b),
             Operation::Mul => values.fold(1.0, |a, b| a * b),
             Operation::Sub | Operation::Div | Operation::Mod => {
@@ -119,6 +120,13 @@ mod tests {
 
     #[test]
     fn division_modulo_signed_zero_and_special_values() {
+        assert_eq!(evaluate(Operation::Abs, &[-0.0]).to_bits(), 0);
+        assert_eq!(evaluate(Operation::Abs, &[-123.5]), 123.5);
+        assert_eq!(
+            evaluate(Operation::Abs, &[f64::NEG_INFINITY]),
+            f64::INFINITY
+        );
+        assert!(evaluate(Operation::Abs, &[f64::NAN]).is_nan());
         for op in [Operation::Mod, Operation::Div] {
             for zero in [0.0, -0.0] {
                 assert_eq!(evaluate(op, &[-5.0, zero]).to_bits(), 0);

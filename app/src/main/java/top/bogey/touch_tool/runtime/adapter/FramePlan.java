@@ -24,6 +24,7 @@ import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.runtime.engine.EngineSession;
+import top.bogey.touch_tool.runtime.engine.ExecutionCapability;
 import top.bogey.touch_tool.runtime.nativecore.RustFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 
@@ -70,6 +71,7 @@ final class FramePlan {
                 if (++depth > 64) throw new EngineSession.Rejected("子任务层级过深");
             tasks.addAll(task.getTasks());
             for (Action action : task.getActions()) {
+                checkSource(task, action);
                 if (action instanceof ExecuteTaskAction call) {
                     Task child = task.getTask(call.getTaskId());
                     if (child == null || child.getParent() != task) throw rejected(action);
@@ -78,8 +80,31 @@ final class FramePlan {
         }
     }
 
+    // 原图先检查，避免副本恢复或运行前参数同步掩盖缺失入口。只读检查不触发业务日志。
+    private static void checkSource(Task task, Action action) {
+        if (task.getAction(action.getId()) != action || ExecutionCapability.of(action) == ExecutionCapability.JAVA)
+            throw rejected(action);
+        for (Pin pin : action.getPins()) {
+            if (!action.getId().equals(pin.getOwnerId()) || action.getPinById(pin.getId()) != pin)
+                throw invalid(task, action, pin);
+            for (var link : pin.getLinks().entrySet()) {
+                Action owner = task.getAction(link.getValue());
+                Pin target = owner == null ? null : owner.getPinById(link.getKey());
+                if (target == null || pin.isOut() == target.isOut() || pin.isVertical() != target.isVertical())
+                    throw invalid(task, action, pin);
+            }
+        }
+    }
+
+    private static EngineSession.Rejected invalid(Task task, Action action, Pin pin) {
+        return new EngineSession.Rejected("任务连线失效 task=" + task.getId() + " action=" + action.getId()
+                + " pin=" + pin.getId());
+    }
+
     // 只处理调用层本身，数据求值继续由现有 Java 针脚与变量作用域处理。
     RustHandle compile(Task root, ManualStartAction entry, TaskFrames.Starter starter) {
+        if (entry == null || entry.getClass() != ManualStartAction.class || root.getAction(entry.getId()) != entry)
+            throw new EngineSession.Rejected("手动入口无效 task=" + root.getId());
         Rows rows = new Rows();
         List<Task> tasks = new ArrayList<>();
         tasks.add(root);
@@ -88,7 +113,8 @@ final class FramePlan {
             tasks.addAll(task.getTasks());
             for (Action action : task.getActions()) {
                 if (task.getAction(action.getId()) != action) throw rejected(action);
-                if (action == entry) continue;
+                // 其余根手动入口不会自动执行，按本次明确指定的入口绑定第一个 PC。
+                if (i == 0 && action.getClass() == ManualStartAction.class) continue;
                 if (action instanceof ExecuteTaskAction call) {
                     Task child = task.getTask(call.getTaskId());
                     List<Action> begins = child.getActions(CustomStartAction.class);
@@ -145,11 +171,9 @@ final class FramePlan {
                     rows.add(new Row(task, i, action, execute.getInPin(), RustFrames.ACTION, outputs));
                 } else if (!(action instanceof GetVariableAction)) {
                     // 按需求值仍由 Java 负责，随机与时间不能在编译时预读。
-                    switch (action.getType()) {
-                        case BOOLEAN_AND, BOOLEAN_NOT, NUMBER_GREATER, NUMBER_RANDOM, GET_CURRENT_TIME,
-                             NUMBER_ADD, NUMBER_SUB, NUMBER_MUL, NUMBER_DIV, NUMBER_MOD, NUMBER_TO_INT -> { }
-                        default -> throw rejected(action);
-                    }
+                    ExecutionCapability capability = ExecutionCapability.of(action);
+                    if (capability != ExecutionCapability.FORMULA && capability != ExecutionCapability.VALUE)
+                        throw rejected(action);
                 }
             }
         }

@@ -49,8 +49,8 @@ def summarize(rows, kind):
     return dict(blocks=blocks, onMinusOff=deltas)
 
 
-def analyze(path):
-    """只收完整的一次 instrumentation，预热由真机测试在首段前完成。"""
+def read_run(path):
+    """只收完整的一次 instrumentation，保留全部状态行。"""
     data = path.read_bytes()
     if path.suffix == ".gz":
         data = gzip.decompress(data)
@@ -63,7 +63,12 @@ def analyze(path):
             "测试失败、中断或混入多次采集")
     rows = [json.loads(line.split("=", 1)[1]) for line in lines if line.startswith("INSTRUMENTATION_STATUS: r0=")]
     require(status.count(2) == len(rows), "分项样本状态数量不符")
-    return dict(tests=tests[0], counts=Counter(r["kind"] for r in rows),
+    return tests[0], rows
+
+
+def analyze(path):
+    tests, rows = read_run(path)
+    return dict(tests=tests, counts=Counter(r["kind"] for r in rows),
                 **{kind: summarize([r for r in rows if r["kind"] == kind], kind) for kind in CASES})
 
 

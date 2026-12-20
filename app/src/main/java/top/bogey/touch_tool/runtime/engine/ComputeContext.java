@@ -4,12 +4,6 @@ import java.util.ArrayList;
 
 import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
-import top.bogey.touch_tool.bean.action.number.NumberAction;
-import top.bogey.touch_tool.bean.action.number.NumberAddAction;
-import top.bogey.touch_tool.bean.action.number.NumberDivAction;
-import top.bogey.touch_tool.bean.action.number.NumberModAction;
-import top.bogey.touch_tool.bean.action.number.NumberMulAction;
-import top.bogey.touch_tool.bean.action.number.NumberSubAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
@@ -59,9 +53,7 @@ final class ComputeContext {
             if (type == ForLoopAction.class) loop = (ForLoopAction) action;
             else if (type == SetVariableAction.class) verify(task, action, ((SetVariableAction) action).getVarId(), 2);
             else if (type == GetVariableAction.class) verify(task, action, ((GetVariableAction) action).getVarId(), 0);
-            else if (type != ManualStartAction.class && type != NumberAddAction.class &&
-                    type != NumberMulAction.class && type != NumberSubAction.class &&
-                    type != NumberDivAction.class && type != NumberModAction.class)
+            else if (type != ManualStartAction.class && ExecutionCapability.of(action) != ExecutionCapability.FORMULA)
                 throw new EngineSession.Rejected("不支持的循环动作 action=" + action.getId());
         }
         if (loop == null) throw new EngineSession.Rejected("无闭合循环");
@@ -137,9 +129,9 @@ final class ComputeContext {
         Action source = output == null ? null : task.getAction(output.getOwnerId());
         boolean cacheable = input.getLinks().size() <= 1;
         Read[] reads = null;
-        if (source instanceof NumberAction number) {
+        if (source != null && ExecutionCapability.of(source) == ExecutionCapability.FORMULA) {
             ArrayList<Read> operands = new ArrayList<>();
-            for (Pin pin : number.getPins()) {
+            for (Pin pin : source.getPins()) {
                 if (pin.isOut() || !pin.isLinked()) continue;
                 if (pin.getLinks().size() > 1) cacheable = false;
                 Pin target = run.resolveLink(pin);

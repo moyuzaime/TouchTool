@@ -22,6 +22,8 @@ public final class EngineSession implements AutoCloseable {
     private DelayDispatch dispatch;
     private DelayContext context;
     private ComputeContext compute;
+    private final boolean timed = RustCore.DIAGNOSTICS;
+    private long executionStart;
     private boolean entered;
     private boolean closed;
 
@@ -37,6 +39,7 @@ public final class EngineSession implements AutoCloseable {
         if (mode != null || branch) {
             long begin = System.nanoTime();
             try {
+                if (!branch) checkEntry(task, runnable, entry);
                 if (branch || mode.complex()) {
                     session.frames = TaskFrames.prepare(task, runnable, entry,
                             (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first));
@@ -67,12 +70,25 @@ public final class EngineSession implements AutoCloseable {
             EngineDiagnostics.NATIVE.incrementAndGet();
         }
         EngineDiagnostics.ACTIVE.incrementAndGet();
+        if (session.timed) session.executionStart = System.nanoTime();
         return session;
     }
 
     // 只允许记录由适配层构造的原因，避免泄漏来自任务或业务调用的异常正文。
     public static final class Rejected extends IllegalArgumentException {
         public Rejected(String message) { super(message); }
+    }
+
+    // 允许从同 ID 的存档入口重新绑定，拒绝缺失入口、错类入口及请求与入口不一致的启动。
+    private static void checkEntry(Task task, TaskRunnable runnable, StartAction entry) {
+        if (entry == null || entry.getClass() != ManualStartAction.class || runnable.getRoot() != runnable
+                || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
+        StartAction requested = runnable.getStartAction();
+        if (entry.getId() == null || requested == null || requested.getClass() != ManualStartAction.class
+                || !entry.getId().equals(requested.getId())
+                || !(task.getAction(entry.getId()) instanceof ManualStartAction current)
+                || current.getClass() != ManualStartAction.class)
+            throw new Rejected("手动入口无效 task=" + task.getId() + " action=" + entry.getId());
     }
 
     // 先按本次工作副本完成全部预检及参数同步，再借用只读控制计划。分支由父帧 fork，不另借计划。
@@ -86,15 +102,20 @@ public final class EngineSession implements AutoCloseable {
                 EngineDiagnostics.COMPILE_NS.addAndGet(System.nanoTime() - begin);
             }
         }
+        long capture = timed ? System.nanoTime() : 0;
         var version = new EngineOptions.Version(mode.frameEncoder().capture(copy), entry, table, first);
+        if (timed) EngineDiagnostics.SNAPSHOT_NS.addAndGet(System.nanoTime() - capture);
         lease = mode.plans().acquire(copy.getId(), version, key -> EngineOptions.Plan.compile(key, null));
         if (lease.reused()) EngineDiagnostics.HITS.incrementAndGet();
-        return RustFrames.start(lease.plan().handle);
+        long bind = timed ? System.nanoTime() : 0;
+        try {
+            return RustFrames.start(lease.plan().handle);
+        } finally {
+            if (timed) EngineDiagnostics.BIND_NS.addAndGet(System.nanoTime() - bind);
+        }
     }
 
     private void prepare(Task task, TaskRunnable runnable, StartAction entry, EngineOptions.Mode mode) {
-        if (entry == null || entry.getClass() != ManualStartAction.class || runnable.getRoot() != runnable
-                || runnable.getProgress() != 0) throw new Rejected("需要 Java 入口");
         if (!RustCore.capabilities().supports(RustCapabilities.COMPILER | RustCapabilities.VM | RustCapabilities.TICKET))
             throw new Rejected("原生编译或执行能力不可用");
         int start;
@@ -116,7 +137,10 @@ public final class EngineSession implements AutoCloseable {
             context = new DelayContext(runnable, copy, start);
             compute = ComputeContext.inspect(runnable, copy);
         }
+        long capture = timed ? System.nanoTime() : 0;
         TaskSnapshot snapshot = TaskSnapshot.capture(context.task);
+        if (timed) EngineDiagnostics.SNAPSHOT_NS.addAndGet(System.nanoTime() - capture);
+        snapshot.requireResolved();
         // 只缓存独立的载荷和不可变表，不持有 Task、运行副本、入口回调或资源。
         try {
             var version = new EngineOptions.Version(snapshot.program(), entry.getId(), null, start);
@@ -135,7 +159,12 @@ public final class EngineSession implements AutoCloseable {
             if (plan.graph.start != start) throw new Rejected("入口已改变");
             dispatch = plan.graph.bind(context);
         }
-        run = RustVm.start(plan.handle, start);
+        long bind = timed ? System.nanoTime() : 0;
+        try {
+            run = RustVm.start(plan.handle, start);
+        } finally {
+            if (timed) EngineDiagnostics.BIND_NS.addAndGet(System.nanoTime() - bind);
+        }
     }
 
     // 返回 false 只可能发生在业务启动之前。之后所有异常交给 TaskRunnable 的统一日志和收尾。
@@ -209,6 +238,7 @@ public final class EngineSession implements AutoCloseable {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        if (timed) EngineDiagnostics.EXECUTION_NS.addAndGet(System.nanoTime() - executionStart);
         try {
             release();
         } finally {

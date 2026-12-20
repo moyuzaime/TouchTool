@@ -5,7 +5,9 @@ import java.util.EnumSet;
 import java.util.concurrent.atomic.AtomicLong;
 
 import top.bogey.touch_tool.runtime.engine.TaskSnapshot.Program;
+import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCompiler;
+import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustFrames;
 import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 
@@ -18,9 +20,18 @@ public final class EngineOptions {
     private EngineOptions() { }
 
     // 每套开关独占一个缓存。TTD1 中 Java 引用只记槽号，故还需比较实际解析出的跨任务出口表。
-    record Version(Program payload, String entry, long[] frames, int first) {
+    record Version(Program payload, String entry, long[] frames, int first, int semantics,
+                   RustCapabilities capabilities) {
+        // 协议与能力按本次原生库实际公布的集合绑定，Java 编码和适配行为变更时更新语义号。
+        private static final int SEMANTICS = 1;
+
+        Version(Program payload, String entry, long[] frames, int first) {
+            this(payload, entry, frames, first, SEMANTICS, RustCore.capabilities());
+        }
+
         boolean same(Version other) {
-            return first == other.first && entry.equals(other.entry)
+            return semantics == other.semantics && capabilities.equals(other.capabilities)
+                    && first == other.first && entry.equals(other.entry)
                     && Arrays.equals(frames, other.frames) && payload.same(other.payload);
         }
     }

@@ -3,9 +3,12 @@ package top.bogey.touch_tool.runtime.engine;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+import top.bogey.touch_tool.runtime.nativecore.RustBuffer;
+
 /** 小端顺序写入。所有长度按字节计，文本值额外记录 UTF-16 单元数。 */
 final class SnapshotBytes {
-    static final int MAX = 64 * 1024 * 1024;
+    // TTD1 和外层 16 字节 TTCR 头共同占用总预算。
+    static final int MAX = RustBuffer.MAX_PAYLOAD;
     private byte[] buffer;
     private int size;
 
@@ -28,7 +31,7 @@ final class SnapshotBytes {
     // 使用 long 做加法，避免大字段造成整型溢出。
     private void reserve(long bytes) {
         long end = size + bytes;
-        if (end > MAX) throw new IllegalArgumentException("任务快照超过 64 MiB");
+        if (end > MAX) throw new IllegalArgumentException("任务快照含协议头超过 64 MiB");
         if (end > buffer.length)
             buffer = Arrays.copyOf(buffer, Math.min(MAX, Math.max((int) end, buffer.length * 2)));
     }
@@ -86,7 +89,7 @@ final class SnapshotBytes {
     static byte[] join(SnapshotBytes... sections) {
         long total = 0;
         for (SnapshotBytes section : sections) total += section.size;
-        if (total > MAX) throw new IllegalArgumentException("任务快照超过 64 MiB");
+        if (total > MAX) throw new IllegalArgumentException("任务快照含协议头超过 64 MiB");
         SnapshotBytes result = new SnapshotBytes((int) total);
         for (SnapshotBytes section : sections) result.append(section.buffer, section.size);
         return result.buffer;

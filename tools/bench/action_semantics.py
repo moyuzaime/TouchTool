@@ -190,8 +190,13 @@ PROFILES = {
     "eventWait": ("节点事件订阅按截止时间与中断信号退出", "EventWaiter:interrupted.getAsBoolean(),deadline",
                   "", "事件唤醒或超时", "delivery"),
     "model": ("读取模型并调用具体模型实现", "LiteRTModel:execute(", "", "", "backend"),
-    "settings": ("区分 System 写入与 Secure/Global 受限写入，按配置可走命令", "SystemSettingAction:System.canWrite,"
-                 "WRITE_SECURE_SETTINGS,checkSelfPermission", "WRITE_SETTINGS WRITE_SECURE_SETTINGS", "", "grant"),
+    "settings": ("仅系统 API 检查 System 或 Secure/Global 写权限，Shell 要求已就绪的特权服务",
+                 "SystemSettingAction:SystemSettingWriter.submit,System.canWrite,WRITE_SECURE_SETTINGS,checkSelfPermission,"
+                 "Settings.System.put,Settings.Global.put,Settings.Secure.put,user.isValid(),user::runCommand "
+                 "SystemSettingWriter:channel~!=~SystemSettingAction.CHANNEL_SHELL,channel~==~SystemSettingAction.CHANNEL_API,"
+                 "Status.DENIED,Status.INVALID,Status.REJECTED,Status.UNKNOWN,stopped.getAsBoolean(),backend.canWrite,"
+                 "backend.put,backend.shell(),command.apply,value.replace",
+                 "WRITE_SETTINGS WRITE_SECURE_SETTINGS", "", "grant inflight"),
     "wake": ("唤醒锁有获取期限", "AppUtil:wakeLock.acquire", "WAKE_LOCK", "", "grant"),
     "vibrate": ("通过无障碍服务访问振动器", "MainAccessibilityService:vibrator.vibrate", "VIBRATE", "", "hardware"),
     "tts": ("调用设备 TTS 服务", "MainAccessibilityService:tts.speak", "", "朗读结果回调", "delivery"),
@@ -345,6 +350,8 @@ EXTRA = {
 }
 
 ORDER = {
+    "SYSTEM_SETTING": "先选项、再按需读取值，非空才取通道。1 仅 API、2 仅 Shell，其余优先 API。"
+                      "自动模式仅在未授权、数值无法转换或 API 明确返回 false 时切换一次，结果未知不重放",
     "CHOICE_LOGIC": "先收集有效动态出口，再读超时和选定位置参数，按返回 ID 或默认出口派发",
     "INPUT_CONFIG": "逐项同步动态输入，读取超时和可选位置，结果确认后才读取是否保存",
     "NUMBER_ADD": "按动态顺序累加，有限无连线双精度常量可直接取值，其余走 getPinValue",
@@ -427,7 +434,7 @@ class Review:
         """逐个核实代码片段，忽略注释、字符串和 import。超出源文件时不能默认为通过。"""
         result = []
         for entry in spec.split():
-            name, tokens = entry.split(":")
+            name, tokens = entry.split(":", 1)
             if name not in self.sources:
                 paths = self.paths.get(name, [])
                 if len(paths) != 1:
@@ -522,6 +529,8 @@ def stop_point(key, paths, calls):
         if key == "APPLICATION_START":
             return "通用开始动作停止条件外，启用离开应用停止时重新检查 ready"
         return "执行进度处由开始动作按需检查停止针脚，重入时跳过"
+    if key == "SYSTEM_SETTING":
+        return "检查当前帧中断后选通道，API 提交前、切换通道前及命令提交前复查。已提交的设置不可撤回"
     if key == "CUSTOM_END":
         return "stopCurrent 只中断当前调用帧"
     if key == "MUTEX_LOCK":

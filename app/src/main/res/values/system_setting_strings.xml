@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_setting_action_unknown">无法确认系统设置是否写入，未再次提交</string>
+    <string name="system_setting_action_invalid_value">设置值无效</string>
+    <string name="system_setting_action_api_rejected">系统 API 返回失败</string>
+</resources>

@@ -94,6 +94,8 @@ public class TaskRunnable implements Runnable {
     private final ConcurrentHashMap<String, AtomicInteger> execCounts = new ConcurrentHashMap<>();
     // 单次运行的编号：日志里带上它，能区分「同一个运行跑飞」和「多次运行叠加」
     private static final AtomicLong RUN_SEQ = new AtomicLong(0);
+    // 进程重启会复用序号。请求身份不携带任务标题，也不能在新进程中复用。
+    private static final String REQUEST_EPOCH = java.util.UUID.randomUUID().toString();
     private final String runId;
     private final long generation;
     private long requestSequence;
@@ -105,6 +107,7 @@ public class TaskRunnable implements Runnable {
     private long businessNanos;
     private long businessWaitNanos;
     private long unknownResults;
+    private String businessFailure;
     private long failedResults;
     private long consumedResults;
     private long cancelledResults;
@@ -257,18 +260,25 @@ public class TaskRunnable implements Runnable {
                 });
             } catch (Throwable e) {
                 // 并行卡按停止信号判断是否达成完成数。业务失败或结果未知不能当成正常结束。
-                if (!isStopped() && (getFailedResults() != 0 || getUnknownResults() != 0)) stop(false);
-                AppLog.e(e);
-
-                String errorInfo = e.toString();
-                try {
-                    StringWriter stringWriter = new StringWriter();
-                    PrintWriter printWriter = new PrintWriter(stringWriter);
-                    e.printStackTrace(printWriter);
-                    errorInfo = stringWriter.toString();
-                } catch (Exception ignored) {
+                if (businessFailure != null) {
+                    if (!isStopped()) stop(false);
+                    // 异常消息可能含路径、请求正文或令牌，业务错误只输出定位字段和异常类型。
+                    String message = businessFailure + " exception=" + e.getClass().getSimpleName()
+                            + " build=" + diagnosticBuild() + " phase=dispatch stopped=" + isStopped();
+                    AppLog.e("任务", message);
+                    addLog(message);
+                } else {
+                    AppLog.e(e);
+                    String errorInfo = e.toString();
+                    try {
+                        StringWriter stringWriter = new StringWriter();
+                        PrintWriter printWriter = new PrintWriter(stringWriter);
+                        e.printStackTrace(printWriter);
+                        errorInfo = stringWriter.toString();
+                    } catch (Exception ignored) {
+                    }
+                    addLog(errorInfo);
                 }
-                addLog(errorInfo);
             }
 
             try {
@@ -298,6 +308,16 @@ public class TaskRunnable implements Runnable {
                         + " distinct=" + execCounts.size() + " maxRepeat=" + maxRepeat + " maxId=" + maxId);
             }
             finishOnce();
+        }
+    }
+
+    // 仅业务异常时读取构建版本，避免正常启动为诊断访问包管理器。
+    private static String diagnosticBuild() {
+        try {
+            var app = MainApplication.getInstance();
+            return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+            return "unknown";
         }
     }
 
@@ -1594,7 +1614,7 @@ public class TaskRunnable implements Runnable {
         synchronized (owner.businessLock) {
             if (isCurrentInterrupt() || finished.get() || owner.businessStopped) return null;
             if (activeRequest != null) throw new IllegalStateException("当前分支已有未完成的业务请求");
-            var key = new AdapterRequest.Key(owner.runId, owner.generation, generation, frame, step,
+            var key = new AdapterRequest.Key(REQUEST_EPOCH, owner.generation, generation, frame, step,
                     Math.incrementExact(requestSequence), action.getId());
             var request = new AdapterRequest<>(key, release, timeoutNanos, clock);
             if (owner != this) {
@@ -1627,6 +1647,11 @@ public class TaskRunnable implements Runnable {
         }
         businessNanos += request.elapsedNanos();
         businessWaitNanos += wait;
+        if (outcome == BusinessCall.Outcome.UNKNOWN || outcome == BusinessCall.Outcome.FAILED) {
+            businessFailure = "module=adapter task=" + getTask().getId() + " action=" + request.key().action()
+                    + " path=" + getExecutionPath() + " " + request.key() + " outcome=" + outcome
+                    + " code=" + outcome.name() + " effectPossible=true pending=0";
+        }
         switch (outcome) {
             case SUCCESS -> consumedResults++;
             case UNKNOWN -> unknownResults++;

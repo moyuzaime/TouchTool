@@ -4,6 +4,7 @@ import top.bogey.touch_tool.bean.action.Action;
 import top.bogey.touch_tool.bean.action.ActionType;
 import top.bogey.touch_tool.bean.action.app.MoveAppDisplayAction;
 import top.bogey.touch_tool.bean.action.file.CopyFileAction;
+import top.bogey.touch_tool.bean.action.file.WriteFileAction;
 import top.bogey.touch_tool.bean.action.image.CropImageAction;
 import top.bogey.touch_tool.bean.action.network.WebSocketCloseAction;
 import top.bogey.touch_tool.bean.action.normal.LoggerAction;
@@ -21,6 +22,7 @@ public enum ActionAdapters {
     ACCESSIBILITY(ActionType.TOUCH, TouchAction.class, 5),
     DISPLAY(ActionType.MOVE_APP_DISPLAY, MoveAppDisplayAction.class, 6),
     FILE(ActionType.COPY_FILE, CopyFileAction.class, 4),
+    WRITE_FILE(ActionType.WRITE_FILE, WriteFileAction.class, 5),
     NETWORK(ActionType.WS_CLOSE, WebSocketCloseAction.class, 5),
     TASK(ActionType.SWITCH_TASK, SwitchTaskAction.class, 4),
     IMAGE(ActionType.CROP_IMAGE, CropImageAction.class, 6),

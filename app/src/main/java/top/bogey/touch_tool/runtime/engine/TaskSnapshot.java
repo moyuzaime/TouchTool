@@ -31,6 +31,7 @@ public final class TaskSnapshot {
     private final String[] actions;
     private final String[] pins;
     private final int missingLinks;
+    private final String brokenLink;
     private final int externalCount;
 
     private TaskSnapshot(Builder source) {
@@ -39,6 +40,7 @@ public final class TaskSnapshot {
         actions = source.actionIds.toArray(new String[0]);
         pins = source.pinIds.toArray(new String[0]);
         missingLinks = source.missing;
+        brokenLink = source.brokenLink;
         externalCount = source.external.size();
     }
 
@@ -69,6 +71,11 @@ public final class TaskSnapshot {
     public String actionId(int index) { return actions[index]; }
     public String pinId(int index) { return pins[index]; }
     public int missingLinks() { return missingLinks; }
+    // 数据快照保留旧模型的有效连接顺序。编译入口须另行拒绝缺失连接，避免复用残缺版本。
+    void requireResolved() {
+        if (missingLinks != 0) throw new EngineSession.Rejected(brokenLink);
+    }
+
     public int externalCount() { return externalCount; }
 
     // 外部引用只交付给当前实例，禁止计划或缓存持有 Java 资源。
@@ -136,7 +143,7 @@ public final class TaskSnapshot {
             if (source == null) source = new Builder(task);
             source.index(task);
             source.resolve();
-            if (source.missing != 0) throw new EngineSession.Rejected("任务帧连线失效");
+            if (source.missing != 0) throw new EngineSession.Rejected(source.brokenLink);
             Program result = new Program(source.encode());
             if (small && source.resetIfSmall()) {
                 synchronized (this) {
@@ -173,6 +180,7 @@ public final class TaskSnapshot {
         final SnapshotBytes types;
         final SnapshotBytes parameters;
         int missing;
+        String brokenLink;
 
         // 长链先按每卡三个针脚、每个 UUID 及长度共 40 字节预留空间。
         // 上限取五万步验收规模。复杂动作和子任务仍由各表独立扩容，最终长度只取实写值。
@@ -299,6 +307,9 @@ public final class TaskSnapshot {
                         pinTable.word((p.isOut() ? 1 : 0) | (p.isVertical() ? 2 : 0) | (p.isDynamic() ? 4 : 0));
                         int start = links.size();
                         writeLinks(task, p);
+                        if (missing != 0 && brokenLink == null)
+                            brokenLink = "任务连线失效 task=" + task.getId() + " action=" + action.getId()
+                                    + " pin=" + p.getId();
                         pinTable.word((links.size() - start) / 4);
                         pinTable.word(current++);
                         value(p.getValue());

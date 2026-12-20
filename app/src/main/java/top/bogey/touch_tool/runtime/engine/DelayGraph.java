@@ -70,7 +70,8 @@ final class DelayGraph {
                 inputs.put(in, i);
             } else {
                 ActionAdapters adapter = ActionAdapters.find(action);
-                if (adapter == null || !(action instanceof ExecuteAction operation))
+                if (adapter == null || ExecutionCapability.of(action) != ExecutionCapability.HOST
+                        || !(action instanceof ExecuteAction operation))
                     throw unsupported("需要 Java 业务", action, null);
                 Pin bad = adapter.invalidPin(operation);
                 if (bad != null) throw unsupported("系统动作针脚需 Java", action, bad);

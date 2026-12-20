@@ -8,11 +8,12 @@ public final class RustBuffer {
     static final int MAGIC = 0x52435454;
     static final int HEADER = 16;
     static final int LIMIT = 64 * 1024 * 1024;
+    public static final int MAX_PAYLOAD = LIMIT - HEADER;
 
     private RustBuffer() {}
 
     public static byte[] encode(byte[] data) {
-        if (data == null || data.length > LIMIT - HEADER) throw new RustError(RustError.BOUNDS, "快照长度");
+        if (data == null || data.length > MAX_PAYLOAD) throw new RustError(RustError.BOUNDS, "快照长度");
         return ByteBuffer.allocate(HEADER + data.length).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(MAGIC).putInt(RustCapabilities.VERSION).putInt(HEADER).putInt(data.length)
                 .put(data).array();

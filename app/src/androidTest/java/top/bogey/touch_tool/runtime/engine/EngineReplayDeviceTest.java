@@ -97,7 +97,7 @@ public class EngineReplayDeviceTest {
     }
 
     // 逐个核对针脚顺序、动态 UID、方向及双向连线，递归覆盖子任务。
-    private static void sameGraph(Task expected, Task actual) {
+    static void sameGraph(Task expected, Task actual) {
         assertEquals(expected.getId(), actual.getId());
         assertEquals(expected.getActions().size(), actual.getActions().size());
         assertEquals(expected.getTasks().size(), actual.getTasks().size());
@@ -121,7 +121,7 @@ public class EngineReplayDeviceTest {
     }
 
     // 模拟缺省显示配置的旧文本。第一次导入后再保存、回读，并检查已有对象复用。
-    private static Task reload(Task source) throws Exception {
+    static Task reload(Task source) throws Exception {
         JsonObject document = TaskCode.parseDocument(TaskCode.dump(source));
         for (String key : List.of("displayMode", "displayProfile", "screenId", "screenName",
                 "displayKeepAliveMode", "displayKeepAliveMinutes")) document.remove(key);
@@ -296,7 +296,7 @@ public class EngineReplayDeviceTest {
     }
 
     // 按集合的真实元素类型检查变更和副本隔离。
-    private static String contents(PinObject value, boolean changed) {
+    static String contents(PinObject value, boolean changed) {
         if (value instanceof PinMap map) {
             assertEquals(1, map.size());
             int v = ((PinInteger) map.get(new PinString("k"))).intValue();
@@ -311,7 +311,7 @@ public class EngineReplayDeviceTest {
     }
 
     // 一处取值、两路入参、两路返回。写操作经第一路执行，第二路必须即时可见。
-    private static void aliases(boolean map, boolean mutate) throws Exception {
+    static Task collectionTask(boolean map, boolean mutate) {
         Task root = new Task(), child = new Task();
         child.setTitle("child");
         root.addTask(child);
@@ -361,11 +361,21 @@ public class EngineReplayDeviceTest {
         readPin.mutualAddLink(root, call.getPinByUid(a.getUid()));
         readPin.mutualAddLink(root, call.getPinByUid(b.getUid()));
         call.getFirstOutExecutePin().mutualAddLink(root, tail.getInPin());
+        return root;
+    }
+
+    // 以调用卡上的非执行动态参数为准，逐个核对绑定关系。
+    private static void aliases(boolean map, boolean mutate) throws Exception {
+        Task root = collectionTask(map, mutate);
+        Variable source = root.getVariables().get(0);
+        ExecuteTaskAction call = (ExecuteTaskAction) root.getActions(ExecuteTaskAction.class).get(0);
+        List<Pin> values = call.getDynamicPins().stream().filter(p -> !p.isVertical()).toList();
+        assertEquals(4, values.size());
         String name = (map ? "map" : "list") + (mutate ? "-child-write" : "-child-return");
         replay(name, root, mutate ? "JAVA_FALLBACK" : "RUST_FRAMES", mutate ? 5 : 4, copy -> {
             PinObject runtime = copy.getVariable(source.getId()).getSaveValue();
             Action caller = copy.getAction(call.getId());
-            for (Pin p : List.of(a, b, x, y)) assertSame(runtime, caller.getPinByUid(p.getUid()).getValue());
+            for (Pin p : values) assertSame(runtime, caller.getPinByUid(p.getUid()).getValue());
             assertNotSame(source.getSaveValue(), runtime);
             String result = contents(runtime, mutate);
             PinObject snapshot = (PinObject) runtime.copy();

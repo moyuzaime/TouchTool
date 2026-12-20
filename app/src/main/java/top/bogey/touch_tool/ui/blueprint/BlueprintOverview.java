@@ -118,6 +118,26 @@ final class BlueprintOverview {
         geometry.clear();
     }
 
+    // 只剔除最后一次绘制时已在视口外的分区。保留成员和连线路径，平移回来时按需重录。
+    void releaseOffscreen() {
+        clearPreviews();
+        releaseOffscreen(cards);
+        releaseOffscreen(notes);
+        releaseOffscreen(wires);
+    }
+
+    private void releaseOffscreen(Map<Long, Tile> tiles) {
+        for (Tile tile : tiles.values()) {
+            if (RectF.intersects(tile.area, viewport)) continue;
+            Bitmap previous = bitmaps.remove(tile);
+            if (previous != null) bitmapBytes -= previous.getAllocationByteCount();
+            // 渲染线程或后台任务可能仍持有不可变的绘制命令，只解绑本分区的引用。
+            tile.node = null;
+            tile.picture = null;
+            tile.rasterFailed = false;
+        }
+    }
+
     void clear() {
         clearPreviews();
         dirty = true;
@@ -194,8 +214,11 @@ final class BlueprintOverview {
                     main.post(() -> {
                         rasterJobs--;
                         tile.rasterPending = false;
-                        tile.rasterFailed = rendered == null;
-                        if (epoch == generation && rendered != null) cacheRaster(tile, rendered, rasterScale);
+                        // 同一场景中只取消已释放分区的旧任务，仍在视口内的任务可以正常交付。
+                        if (epoch == generation && tile.picture == commands) {
+                            tile.rasterFailed = rendered == null;
+                            if (rendered != null) cacheRaster(tile, rendered, rasterScale);
+                        }
                         redraw.run();
                     });
                 }

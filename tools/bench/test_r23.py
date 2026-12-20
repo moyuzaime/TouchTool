@@ -4,10 +4,13 @@ import errno
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -16,7 +19,8 @@ import r0
 import r23
 
 IDLE = "ACTIVITY MANAGER RUNNING PROCESSES\nInstrumentation #0: ActiveInstrumentation{x FINISHED 1 procs}"
-ACK = b"INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n"
+ACK = (b"INSTRUMENTATION_STATUS_CODE: 1\n" + b"INSTRUMENTATION_STATUS_CODE: 2\n" * 5
+       + b"INSTRUMENTATION_STATUS_CODE: 0\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n")
 
 
 def encode(rows):
@@ -45,11 +49,7 @@ class CollectorTest(unittest.TestCase):
         self.base = Path(temp.name)
         self.args = argparse.Namespace(phase="math", serial=r23.SERIAL, out=self.base / "job", smoke=True,
                                        candidate=self.base)
-        self.worker = r23.Collector(self.args, clock=mock.Mock(side_effect=[1, 12]))
-        self.rows = samples(self.worker.state["run"])
-        self.code = 0
-        self.ack = ACK
-        self.device = None
+        self.round("job")
         self.digest = {}
         for package, name in zip((r0.PKG, r0.PKG + ".test"), ("app.apk", "test.apk")):
             path = self.base / name
@@ -59,6 +59,15 @@ class CollectorTest(unittest.TestCase):
         self.shell = self.enterContext(mock.patch.object(subprocess, "check_output", side_effect=self.response))
         self.pull = self.enterContext(mock.patch.object(subprocess, "run", side_effect=self.copy))
         self.spawn = self.enterContext(mock.patch.object(subprocess, "Popen", side_effect=self.instrument))
+
+    def round(self, name):
+        """每轮使用新的运行编号和目录。设备调用计数跨轮累计。"""
+        self.args.out = self.base / name
+        self.worker = r23.Collector(self.args, clock=mock.Mock(side_effect=[1, 12]))
+        self.rows = samples(self.worker.state["run"])
+        self.code = 0
+        self.ack = ACK
+        self.device = None
 
     def response(self, command, **kwargs):
         self.assertEqual(command[:4], ["adb", "-s", r23.SERIAL, "shell"])
@@ -88,10 +97,11 @@ class CollectorTest(unittest.TestCase):
         return json.loads((self.args.out / "status.json").read_text("utf8"))
 
     def run_failure(self):
-        with self.assertRaises((ValueError, OSError, RuntimeError)):
+        before = self.spawn.call_count
+        with self.assertRaises((ValueError, OSError, RuntimeError, subprocess.SubprocessError)):
             self.worker.run(self.args)
         self.assertEqual(("failed", 1), (self.state()["state"], self.state()["exitCode"]))
-        self.assertEqual(1, self.spawn.call_count)
+        self.assertEqual(before + 1, self.spawn.call_count)
         with self.assertRaises(ValueError):
             r23.check(self.args.out)
 
@@ -241,3 +251,201 @@ class CollectorTest(unittest.TestCase):
             r23.monitor(self.args.out)
         self.shell.assert_not_called()
         self.spawn.assert_not_called()
+
+    def test_three_interrupted_runs_cannot_supply_the_fourth(self):
+        """第一轮断线、第二轮回传旧副本、第三轮尾标串轮。新一轮必须独立完成。"""
+        failed = {}
+
+        def capture():
+            self.run_failure()
+            root = self.args.out
+            failed[root] = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+        previous = encode(self.rows)
+        previous_id = self.worker.state["run"]
+        self.rows = self.rows[:3]
+        self.code, self.ack = 1, b""
+        capture()
+        self.assertEqual(1, self.state()["lastIndex"])
+        self.pull.assert_not_called()
+
+        self.round("again")
+        self.device = previous
+        capture()
+        self.round("wrong-end")
+        self.rows[-1]["r23Run"] = previous_id
+        capture()
+        self.round("fresh")
+        self.worker.run(self.args)
+        good = r23.check(self.args.out)
+        runs = {good["run"]}
+        for root, contents in failed.items():
+            runs.add(json.loads((root / "status.json").read_bytes())["run"])
+            with self.assertRaises(ValueError):
+                r23.check(root)
+            self.assertEqual(contents, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+        self.assertEqual(4, len(runs))
+        self.assertEqual(4, self.spawn.call_count)
+        self.assertEqual(3, self.pull.call_count)
+
+    def test_contradictory_receipts_never_trigger_device_pull(self):
+        for i, ack in enumerate((ACK.replace(b"CODE: 2", b"CODE: -2", 1),
+                                 ACK.replace(b"INSTRUMENTATION_STATUS_CODE: 2\n", b"", 1),
+                                 ACK.replace(b"CODE: 1", b"CODE: -3", 1),
+                                 b"FAILURES!!!\n" + ACK, ACK + b"INSTRUMENTATION_CODE: -1\n",
+                                 ACK + b"lost transport\n")):
+            self.round(str(i))
+            self.ack = ack
+            self.run_failure()
+        self.pull.assert_not_called()
+
+    def test_postcheck_uses_complete_receipt_and_device_trailer(self):
+        self.worker.run(self.args)
+        self.assertEqual(2, self.state()["protocol"])
+        receipt = self.args.out / "data/engine/smoke-math.log"
+        receipt.write_bytes(b"extra diagnostic\n" + ACK)
+        with self.assertRaisesRegex(ValueError, "摘要"):
+            r23.check(self.args.out)
+        receipt.write_bytes(ACK)
+        self.rows[-1]["r23Time"] += 1
+        (self.args.out / "device.jsonl").write_bytes(encode(self.rows))
+        with self.assertRaisesRegex(ValueError, "摘要"):
+            r23.check(self.args.out)
+        self.spawn.assert_called_once()
+
+    def test_legacy_receipt_still_requires_full_sequence(self):
+        self.worker.run(self.args)
+        status = self.state()
+        for key in ("protocol", "receiptSha256", "deviceSha256"):
+            del status[key]
+        r0.write_json(self.args.out / "status.json", status)
+        r23.check(self.args.out)
+        (self.args.out / "data/engine/smoke-math.log").write_bytes(ACK.replace(b"CODE: 2", b"CODE: -2", 1))
+        with self.assertRaisesRegex(ValueError, "回执"):
+            r23.check(self.args.out)
+
+    def test_device_pid_reuse_short_clock_and_invalid_types(self):
+        for i, mutate in enumerate((dict(r23Time=1), dict(r23Pid=123.0), dict(r23Index=True))):
+            self.round(str(i))
+            self.rows[1].update(mutate)
+            self.run_failure()
+        self.round("frozen")
+        for row in self.rows:
+            row["r23Time"] = 1000
+        self.run_failure()
+        self.assertIn("单调时钟", self.state()["error"])
+
+    def test_offline_size_limits_include_the_trailer(self):
+        path = self.base / "oversized"
+        with mock.patch.object(r23, "LIMIT", 100):
+            path.write_bytes(b"x" * 100)
+            self.assertEqual(100, len(r23.bounded(path)))
+            path.write_bytes(b"x" * 101)
+            with self.assertRaisesRegex(ValueError, "长度"):
+                r23.bounded(path)
+        with self.assertRaisesRegex(ValueError, "样本数"):
+            r23.receipt(path, r23.MAX_ROWS)
+
+    def test_ambiguous_json_fields_rejected(self):
+        for data in (b'{"r23Pid": 1, "r23Pid": 2}', b'{"state": "failed", "state": "verified"}', b'[]'):
+            with self.assertRaises(ValueError):
+                r23.read_record(data)
+
+    def test_interrupted_device_copy_only_preserves_partial(self):
+        def timeout(command, stdout, **kwargs):
+            stdout.write(encode(self.rows[:2]))
+            raise subprocess.TimeoutExpired(command, 45)
+        self.pull.side_effect = timeout
+        self.run_failure()
+        self.assertEqual(encode(self.rows[:2]), (self.args.out / "device.jsonl").read_bytes())
+        self.pull.assert_called_once()
+
+    def test_package_changed_before_query_at_end(self):
+        def replace(command, stdout, **kwargs):
+            self.copy(command, stdout, **kwargs)
+            self.digest[r0.PKG] = "e" * 64
+        self.pull.side_effect = replace
+        self.run_failure()
+        self.assertIn("设备或候选包", self.state()["error"])
+
+    def test_failed_heartbeat_invalidates_otherwise_complete_transfer(self):
+        fault = OSError(errno.ENOSPC, "心跳落盘失败")
+        with mock.patch.object(self.worker.done, "wait", return_value=False), \
+                mock.patch.object(self.worker, "update", side_effect=fault):
+            self.worker.heartbeat()
+        self.assertIs(self.worker.fault, fault)
+        self.run_failure()
+        self.assertIn("心跳落盘失败", self.state()["error"])
+        self.assertTrue((self.args.out / "device.jsonl").exists())
+
+    def test_failed_atomic_replace_keeps_previous_readable_status(self):
+        self.args.out.mkdir()
+        self.worker.update(state="collecting")
+        before = self.state()
+        with mock.patch.object(Path, "replace", side_effect=PermissionError()), \
+                mock.patch.object(time, "sleep") as sleep, self.assertRaises(PermissionError):
+            self.worker.update(lastIndex=1)
+        self.assertEqual(before, self.state())
+        self.assertEqual(10, sleep.call_count)
+        self.spawn.assert_not_called()
+
+
+class HostExitTest(unittest.TestCase):
+    def test_real_host_exit_releases_only_host_lock(self):
+        """本地 Python 子进程仅写入合成样本，异常退出后验证跨进程锁与设备忙保护。"""
+        child_script = r"""
+import argparse, os, sys
+from pathlib import Path
+from unittest import mock
+import r0, r23
+root = Path(sys.argv[1])
+args = argparse.Namespace(out=root / "partial", phase="math", smoke=True, serial=r23.SERIAL)
+class Crash(r23.Collector):
+    def collect(self, args):
+        with r0.device_guard(args.serial):
+            with (self.root / "sample.partial").open("xb") as out:
+                r23.synced(out, b'{"index":0}\n')
+                self.update(state="collecting", lastIndex=0, lastSample=r23.stamp())
+                sys.stdin.buffer.read(1)
+                os._exit(73)
+with mock.patch.object(Path, "home", return_value=root), \
+     mock.patch.object(r0, "require_idle"), \
+     mock.patch.object(r23.subprocess, "Popen", side_effect=AssertionError("no subprocess")):
+    Crash(args).run(args)
+"""
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(Path, "home", return_value=Path(temp)), \
+                mock.patch.object(subprocess, "check_output", return_value=IDLE) as query:
+            root = Path(temp) / "partial"
+            proc = subprocess.Popen([sys.executable, "-B", "-X", "utf8", "-c", child_script, temp],
+                                    cwd=Path(__file__).resolve().parent, stdin=subprocess.PIPE,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            try:
+                deadline = time.monotonic() + 8
+                while proc.poll() is None and time.monotonic() < deadline:
+                    path = root / "status.json"
+                    if path.exists() and r23.read_record(path.read_bytes())["state"] == "collecting":
+                        break
+                    time.sleep(.02)
+                else:
+                    self.fail("本地故障进程未进入采样状态")
+                with self.assertRaisesRegex(RuntimeError, "已有采集"):
+                    with r0.device_guard(r23.SERIAL):
+                        self.fail("在途进程仍持锁")
+                query.assert_not_called()
+            finally:
+                output, _ = proc.communicate(b"x", timeout=8)
+            self.assertEqual(73, proc.returncode, output)
+            state = r23.read_record((root / "status.json").read_bytes())
+            self.assertEqual((proc.pid, 0, None), (state["pid"], state["lastIndex"], state["exitCode"]))
+            self.assertEqual(b'{"index":0}\n', (root / "sample.partial").read_bytes())
+            with self.assertRaises(ValueError):
+                r23.check(root)
+            query.return_value = IDLE + "\nInstrumentation #2: ActiveInstrumentation{x 1 procs}"
+            with self.assertRaisesRegex(RuntimeError, "未结束"):
+                with r0.device_guard(r23.SERIAL):
+                    self.fail("主机退出不代表手机空闲")
+            query.return_value = IDLE
+            with r0.device_guard(r23.SERIAL):
+                pass
+            self.assertEqual(2, query.call_count)
