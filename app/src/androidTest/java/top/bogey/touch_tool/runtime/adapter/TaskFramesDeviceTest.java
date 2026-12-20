@@ -45,6 +45,7 @@ import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.engine.EngineDiagnostics;
 import top.bogey.touch_tool.runtime.engine.EngineOptions;
 import top.bogey.touch_tool.runtime.engine.EngineSession;
+import top.bogey.touch_tool.runtime.engine.TaskSnapshot;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
@@ -53,6 +54,7 @@ import top.bogey.touch_tool.runtime.nativecore.RustHandle;
 import top.bogey.touch_tool.service.ITaskListener;
 import top.bogey.touch_tool.service.MainAccessibilityService;
 import top.bogey.touch_tool.service.TaskRunnable;
+import top.bogey.touch_tool.utils.GsonUtil;
 import top.bogey.touch_tool.utils.thread.BranchMonitor;
 
 import static org.junit.Assert.*;
@@ -270,8 +272,74 @@ public class TaskFramesDeviceTest {
         return root;
     }
 
+    // 对照常规副本的全部序列化字段和执行版本，同时验证两次运行之间无可变引用泄漏。
+    @Test public void frameCopyContract() {
+        Task task = frameProbe();
+        Action condition = task.getActions().get(1);
+        condition.setDescription("备注 \"\\\n😀");
+        condition.setPos(-22, 17);
+        Task normal = TaskFrames.copyTask(task);
+        Task first = FrameCopy.tryCopy(task);
+        Task second = FrameCopy.tryCopy(task);
+        assertNotNull(first);
+        assertNotNull(second);
+        var expected = GsonUtil.gson.toJsonTree(normal.getActions());
+        assertEquals(expected, GsonUtil.gson.toJsonTree(first.getActions()));
+        assertTrue(TaskSnapshot.capture(normal).sameProgram(TaskSnapshot.capture(first)));
+        for (int i = 0; i < task.getActions().size(); i++) {
+            Action copy = first.getActions().get(i);
+            for (Task other : new Task[]{task, second}) {
+                Action original = other.getActions().get(i);
+                assertNotSame(original, copy);
+                for (int j = 0; j < copy.getPins().size(); j++) {
+                    Pin originalPin = original.getPins().get(j), pin = copy.getPins().get(j);
+                    assertNotSame(originalPin, pin);
+                    assertNotSame(originalPin.getLinks(), pin.getLinks());
+                    assertNotSame(originalPin.getValue(), pin.getValue());
+                }
+            }
+        }
+        ((DelayAction) first.getActions().get(2)).getDelay().setValue(new PinValueArea(4, 4));
+        assertFalse(TaskSnapshot.capture(first).sameProgram(TaskSnapshot.capture(normal)));
+        ((ManualStartAction) first.getActions().get(0)).getExecutePin().clearLinks(first);
+        assertEquals(expected, GsonUtil.gson.toJsonTree(second.getActions()));
+        assertEquals(expected, GsonUtil.gson.toJsonTree(TaskFrames.copyTask(task).getActions()));
+
+        // 非固定图完整退回常规副本，端点读取也不得改写原始顺序。
+        Pin duration = ((DelayAction) task.getActions().get(2)).getDelay();
+        PinValueArea reversed = new PinValueArea(4, 1);
+        long before = reversed.packedEndpoints();
+        duration.setValue(reversed);
+        assertNull(FrameCopy.tryCopy(task));
+        assertEquals(before, reversed.packedEndpoints());
+        task = frameProbe();
+        task.addVariable(new Variable(new PinInteger(1)));
+        assertNull(FrameCopy.tryCopy(task));
+        task = frameProbe();
+        task.addTask(new Task());
+        assertNull(FrameCopy.tryCopy(task));
+        task = frameProbe();
+        task.addAction(new SequenceExecuteAction());
+        assertNull(FrameCopy.tryCopy(task));
+        task = frameProbe();
+        task.getActions().get(1).getPins().get(2).getLinks().put("pin", "action");
+        assertNull(FrameCopy.tryCopy(task));
+        task = frameProbe();
+        for (int i = 0; i < 14; i++) task.addAction(delay(0));
+        assertNull(FrameCopy.tryCopy(task));
+    }
+
+    // 原有帧计划对照不启用树复制。副本试验两侧都启用帧计划，单独考察副本开销。
+    @Test public void framePlanReuse() throws Exception { measureFrames(false); }
+    @Test public void frameCopyReuse() throws Exception { measureFrames(true); }
+
+    private static void configureProbe(boolean copyTrial, boolean enabled) {
+        if (copyTrial) EngineOptions.configure(EnumSet.allOf(EngineOptions.Feature.class), enabled);
+        else configureFrames(enabled);
+    }
+
     // 等量预热，两组各按相反次序交错。每个区段单独清空计划并记录冷准备和连续一百次启动。
-    @Test public void framePlanReuse() throws Exception {
+    private void measureFrames(boolean copyTrial) throws Exception {
         assertTrue(RustCore.capabilities().supports(RustCapabilities.FRAME_PLAN));
         Task root = frameProbe();
         var start = (ManualStartAction) root.getActions().get(0);
@@ -279,14 +347,15 @@ public class TaskFramesDeviceTest {
         boolean old = RustCore.DIAGNOSTICS;
         try {
             RustCore.DIAGNOSTICS = true;
-            for (boolean cache : new boolean[]{false, true}) {
-                configureFrames(cache);
+            for (boolean enabled : new boolean[]{false, true}) {
+                configureProbe(copyTrial, enabled);
                 for (int i = 0; i < 25; i++) assertEquals(2, execute(root, start).getProgress());
             }
             boolean[] order = {false, true, true, false};
             for (int block = 0; block < order.length; block++) {
-                boolean cache = order[block];
-                configureFrames(cache);
+                boolean cache = copyTrial || order[block];
+                boolean compact = copyTrial && order[block];
+                configureProbe(copyTrial, order[block]);
                 var before = EngineDiagnostics.snapshot();
                 TaskRunnable first = execute(root, start);
                 assertEquals(first.getExecutionFallback(), "RUST_FRAMES", first.getExecutionPath());
@@ -301,6 +370,7 @@ public class TaskFramesDeviceTest {
                 long transferred = RustCore.transferBytes();
                 long calls = RustCore.jniCalls();
                 long jniNs = RustCore.jniNanos();
+                long beforeCopies = FrameCopy.completed();
                 long allocation = Bench.art("bytes-allocated");
                 for (int i = 0; i < times.length; i++) {
                     long begin = System.nanoTime();
@@ -322,7 +392,10 @@ public class TaskFramesDeviceTest {
                 assertEquals(0, hot.activeRuns());
                 assertEquals(0, EngineOptions.leasedBytes());
                 JSONObject after = Bench.resources();
-                Bench.emit(new JSONObject().put("kind", "framePlan").put("cache", cache)
+                long copies = FrameCopy.completed() - beforeCopies;
+                assertEquals(compact ? 100 : 0, copies);
+                Bench.emit(new JSONObject().put("kind", copyTrial ? "frameCopy" : "framePlan").put("cache", cache)
+                        .put("compact", compact).put("copies", copies)
                         .put("block", block).put("order", block < 2 ? "off-on" : "on-off")
                         .put("coldCompileNs", cold.compileNanos() - before.compileNanos())
                         .put("coldPrepareNs", cold.prepareNanos() - before.prepareNanos())

@@ -75,8 +75,13 @@ public final class TaskFrames implements AutoCloseable {
         return prepare(task, run, entry, (copy, id, table, first) -> RustFrames.open(table, first));
     }
 
-    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
+    // 常规入口沿用逐动作复制。
     public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry, Starter starter) {
+        return prepare(task, run, entry, starter, false);
+    }
+
+    // 仅带所属并行请求的分支共享调用者工作副本。排队被取消时不会创建子句柄。
+    public static TaskFrames prepare(Task task, TaskRunnable run, StartAction entry, Starter starter, boolean fixedCopy) {
         if (entry instanceof InnerStartAction inner && inner.getBranch() != null) {
             Branch branch = inner.getBranch();
             TaskFrames frames = new TaskFrames(branch.graph, task, run, inner);
@@ -103,19 +108,22 @@ public final class TaskFrames implements AutoCloseable {
         }
         if (!needsFrames) return null;
         FramePlan.checkTree(task);
-        Task copy;
-        if (task.getTasks().isEmpty()) {
-            copy = task.newExecutionShell();
-            task.getVariables().forEach(v -> copy.addVariable(v.copy()));
-            task.getActions().forEach(action -> copy.addAction(action.copy()));
-        } else {
-            copy = task.copy();
-        }
+        Task copy = fixedCopy ? FrameCopy.tryCopy(task) : null;
+        if (copy == null) copy = copyTask(task);
         ManualStartAction start = (ManualStartAction) copy.getAction(entry.getId());
         FramePlan graph = new FramePlan();
         TaskFrames frames = new TaskFrames(graph, copy, run, start);
         frames.handle = graph.compile(copy, start, starter);
         return frames;
+    }
+
+    // 保留带子任务的整树恢复，以及无子任务时的逐变量、逐动作副本。
+    static Task copyTask(Task task) {
+        if (!task.getTasks().isEmpty()) return task.copy();
+        Task copy = task.newExecutionShell();
+        task.getVariables().forEach(v -> copy.addVariable(v.copy()));
+        task.getActions().forEach(action -> copy.addAction(action.copy()));
+        return copy;
     }
 
     public long steps() { return steps; }

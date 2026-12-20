@@ -32,6 +32,8 @@ class PhaseReportTest(unittest.TestCase):
         env = dict(kind="env", group="C", canvas=True, rustEnabled=False,
                    model="23113RKC6C", refreshHz=120)
         rows = [env, self.row(sample["case"] == "T10", -1), sample]
+        if "preferredTimeline" in sample:
+            rows[1]["preferredTimeline"] = self.timeline(rows[1])
         with tempfile.TemporaryDirectory() as temp:
             log = Path(temp) / "probe.log"
             lines = ["INSTRUMENTATION_STATUS: r0=" + json.dumps(r) for r in rows]
@@ -39,6 +41,32 @@ class PhaseReportTest(unittest.TestCase):
                 lines.extend(["OK (1 test)", "INSTRUMENTATION_CODE: -1"])
             log.write_text("\n".join(lines), encoding="utf-8")
             return phases.analyze(log)
+
+    @staticmethod
+    def timeline(row):
+        """时间线预算与窗口截止字段使用不同值。"""
+        return [[t, i, t + 20, t + 30] for i, t in enumerate(row["vsync"])]
+
+    def test_preferred_does_not_fill_missing_metrics(self):
+        row = self.row(True, 0)
+        row["preferredTimeline"] = self.timeline(row)
+        row["frameMetrics"][0][-1] = -1
+        report = self.report(row)
+        self.assertFalse(report["complete"])
+        self.assertEqual(11, report["metricsNs"]["deadline"]["count"])
+        self.assertEqual(12, report["preferredNs"]["budget"]["count"])
+        self.assertEqual(20, report["preferredNs"]["budget"]["p50"])
+
+    def test_malformed_preferred_including_tail(self):
+        row = self.row(True, 0)
+        for k, value in enumerate((1, 11, 0, 1)):
+            row["preferredTimeline"] = self.timeline(row)
+            row["preferredTimeline"][-1][k] = value
+            with self.assertRaises(ValueError):
+                self.report(row)
+        row["preferredTimeline"].pop()
+        with self.assertRaises(ValueError):
+            self.report(row)
 
     def test_signed_memory_excludes_previous_probe_allocations(self):
         sample = self.row(False, 0)

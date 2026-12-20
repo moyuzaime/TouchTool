@@ -43,6 +43,7 @@ import top.bogey.touch_tool.perf.Bench;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.service.DetailBranchService;
 import top.bogey.touch_tool.service.ITaskListener;
+import top.bogey.touch_tool.service.ExecutionTrace;
 import top.bogey.touch_tool.service.TaskInfoSummary;
 import top.bogey.touch_tool.service.TaskRunnable;
 
@@ -76,6 +77,7 @@ public final class EngineCausalDeviceTest {
 
     // 仅把已知样本中的动作和变量映射为槽号，诊断中不输出实际标识或任务内容。
     private static final class Trace extends TaskRunnable {
+        ExecutionTrace capture;
         final JSONObject evidence = new JSONObject();
         final List<String> events = new ArrayList<>();
         final List<String> writes = new ArrayList<>();
@@ -176,7 +178,9 @@ public final class EngineCausalDeviceTest {
         saver.configureFastDetail(false, candidate);
         key = task.getId();
         saver.clearLog(key);
-        return new Trace(task, (ManualStartAction) task.getActions().get(0), debug, race, 0);
+        Trace run = new Trace(task, (ManualStartAction) task.getActions().get(0), debug, race, 0);
+        run.capture = run.enableExecutionTrace(512);
+        return run;
     }
 
     // 可执行路径与结果都要一致，候选路径回退到 Java 时禁止把结果算为原生通过。
@@ -186,6 +190,38 @@ public final class EngineCausalDeviceTest {
             assertEquals(baseline.events, run.events);
             assertEquals(baseline.writes, run.writes);
             assertEquals(baseline.getProgress(), run.getProgress());
+        }
+        if (run.capture != null) {
+            assertEquals(0, run.capture.dropped());
+            var events = run.capture.snapshot();
+            Map<Long, List<String>> branches = new HashMap<>();
+            Map<ExecutionTrace.Node, String> nodes = new HashMap<>();
+            long root = events.get(0).root();
+            for (var e : events) {
+                assertEquals(root, e.root());
+                var lane = branches.computeIfAbsent(e.position().branch(), k -> new ArrayList<>());
+                assertEquals(lane.size() + 1, e.position().sequence());
+                if (e.parent() != null) assertTrue(nodes.containsKey(e.parent()));
+                if (e.kind() == ExecutionTrace.Kind.ENTER) {
+                    nodes.put(e.position(), e.action());
+                    if (lane.isEmpty() && e.position().branch() != root) {
+                        assertEquals(root, e.parent().branch());
+                        assertTrue(run.source.getAction(nodes.get(e.parent())) instanceof ParallelExecuteAction);
+                    }
+                }
+                assertNotEquals(ExecutionTrace.Kind.ABORT, e.kind());
+                if (e.kind() == ExecutionTrace.Kind.EXIT) assertEquals(e.action(), nodes.remove(e.parent()));
+                lane.add(e.kind() + "/" + run.slots.get(e.action()) + "/"
+                        + (e.parent() == null ? "-" : e.parent().sequence()));
+            }
+            assertTrue(nodes.toString(), nodes.isEmpty());
+            assertEquals(run.race == null ? 1 : 3, branches.size());
+            var normalized = new ArrayList<String>();
+            for (var lane : branches.values()) normalized.add(lane.toString());
+            java.util.Collections.sort(normalized);
+            run.evidence.put("runtime", new JSONArray(normalized));
+            if (baseline != null) assertEquals(baseline.evidence.getString("runtime"),
+                    run.evidence.getString("runtime"));
         }
         Bench.emit(new JSONObject().put("kind", "causal").put("case", name).put("lane", run.lane)
                 .put("path", run.getExecutionPath()).put("progress", run.getProgress())
@@ -222,6 +258,8 @@ public final class EngineCausalDeviceTest {
             assertEquals(7, run.getProgress());
             assertEquals(List.of("0=1", "1=4", "0=2", "1=6", "0=3", "1=9"), run.writes);
             assertEquals(run.writes, received);
+            assertEquals(6, run.capture.snapshot().stream()
+                    .filter(e -> e.kind() == ExecutionTrace.Kind.WRITE).count());
             run.evidence.put("received", new JSONArray(received));
             compare("compute", "RUST_COMPUTE", baseline, run);
             baseline = run;

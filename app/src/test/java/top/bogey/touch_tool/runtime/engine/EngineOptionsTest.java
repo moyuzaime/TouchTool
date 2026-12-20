@@ -40,6 +40,24 @@ public class EngineOptionsTest {
         }
     }
 
+    // 逐动作树复制不可通过常规开关开启，关闭任一依赖后回到原始副本。
+    @Test public void fixedFrameCopyRequiresSeparateOptIn() {
+        EngineOptions.configure(true);
+        assertFalse(EngineOptions.mode().fixedFrameCopy());
+        var all = EnumSet.allOf(Feature.class);
+        EngineOptions.configure(all);
+        assertFalse(EngineOptions.mode().fixedFrameCopy());
+        EngineOptions.configure(all, true);
+        assertTrue(EngineOptions.mode().fixedFrameCopy());
+        for (var feature : new Feature[]{Feature.RUST_CONTEXT, Feature.RUST_PLAN_CACHE,
+                Feature.RUST_COMPLEX_TASK, Feature.RUST_FRAME_PLAN_CACHE}) {
+            var options = all.clone();
+            options.remove(feature);
+            EngineOptions.configure(options, true);
+            assertFalse(EngineOptions.mode().fixedFrameCopy());
+        }
+    }
+
     // 参数变动和后一次配置都不应覆盖已选定的能力。
     @Test public void independentAndFrozenModes() {
         EnumSet<Feature> enabled = EnumSet.allOf(Feature.class);

@@ -53,3 +53,11 @@ python -B -m unittest discover -s tools/bench -p "test_*.py"
 ```
 
 跨语言协议使用[TTCR v1](../../../../rust/README.md)和[TTD1](../../../../rust/touch-data/README.md)。任务正文仍以原 JSON 回读，运行时资源保留在当前实例的 Java 资源表。关闭候选引擎不会重写存档。
+## 设计验收范围
+
+运行入口先由 EngineSession 和 ExecutionCapability 校验任务及能力，详见[路径表](actions.md)与[预检](preflight/README.md)。顺序链交给 DelayContext，闭合数值循环使用 ComputeContext，复杂控制由 TaskFrames 驱动。TaskRunnable 收口业务请求、分支停止与日志。ExecutionTrace 只在启动前显式启用，限量持有代次、动作 ID、节点关系、请求序号与事件种类。运行事件和通知比较见[因果检查](causal/README.md)。
+
+- 数值批处理限已登记且可证明的局部公式与赋值。需要调试、监听、持久化、未证明可变别名或超出运算能力的任务不走该批处理。别名沿用 Java 作用域，见[基准](baseline/README.md)。
+- 控制帧只接受预检通过的入口、子图和控制边。未登记的脚本、动态跳转与任意第三方对象不能直接交给原生调度。逐动作能力不保证整图可运行。分支由宿主创建，外部业务不会因回执未知被自动重放。
+- 只读计划与工作副本分离，按精确版本核对。已借出的计划不随源图编辑失效，后续实例重新选取。内存上限、版本变化与回收分别见[计划缓存](frames/README.md)、[编辑入口](edits/README.md)和[启动试验](trace2/README.md)。普通副本仍为默认路径。尚未证明跨任务类型的启动收益。
+- 首版不提供进程间业务重放、持久化原生计划或任意资源跨实例共享。关闭能力继续执行原有 Java 路径。后续每族须分别给出实际执行、拒绝条件、故障行为和关闭路径证据。

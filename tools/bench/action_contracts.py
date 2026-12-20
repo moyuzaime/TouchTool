@@ -16,8 +16,7 @@ PREFIX = "INSTRUMENTATION_STATUS: r0="
 TEST = "top.bogey.touch_tool.bean.action.ActionContractsDeviceTest"
 # 静态检索只标源码出现位置，不展开调用图，也不把分支中的调用当作必然执行。
 IGNORE = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.S)
-METHOD = re.compile(r"^    (?:(?:public|protected|private) )?\w[^\n{;=]+? (\w+)\(([^;{]*)\)\s*"
-                    r"(?:throws [\w, ]+\s*)?\{(?=[^}\n]*\n)(.*?)^    \}", re.M | re.S)
+METHOD = action_semantics.METHOD
 SITE = re.compile(r"\b(getPinValue|inputValue|executeNext|read|number|index|enabled)\((?:runnable|task),\s*(\w+)"
                   r"|\b(\w+)\.getValue\(|\b(inputPins|getDynamicPins)\(")
 PERMISSIONS = re.compile(r"\b(?:Manifest\.permission\.\w+|SettingSaver\.PERMISSION_\w+|"

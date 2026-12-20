@@ -44,6 +44,23 @@ class FramePlanTest(unittest.TestCase):
                 self.assertEqual(10, pairs["on-off"]["alloc"])
             self.assertEqual(-20, result["framePlan"]["onMinusOff"]["off-on"]["bytes"])
 
+    def test_fixed_copy_requires_same_hot_work_and_memory(self):
+        rows = self.rows("framePlan")
+        for i, row in enumerate(rows):
+            enabled = frame_plan.SWITCHES[i]
+            row.update(kind="frameCopy", compact=enabled, copies=100 if enabled else 0, cache=True,
+                       hits=100, compiles=0, compileNs=0, cachedBytes=40, bytes=20)
+            row["before"].update(javaBytes=800, nativeBytes=700, pssKiB=500, blockingGcMs=0)
+            row["after"].update(javaBytes=700 if enabled else 900, nativeBytes=600, pssKiB=400, blockingGcMs=0)
+        result = frame_plan.summarize(rows, "frameCopy")
+        self.assertEqual(-200, result["onMinusOff"]["off-on"]["javaBytes"])
+        self.assertEqual(-100, result["blocks"][1]["resourceDelta"]["pssKiB"])
+        for edit in (dict(copies=0), dict(cache=False), dict(hits=99, compiles=1), dict(bytes=40),
+                     dict(cachedBytes=41), dict(jniCalls=4), dict(after=dict(rows[1]["after"], pssKiB=-1)),
+                     dict(after=dict(rows[1]["after"], blockingGcMs=-1))):
+            with self.assertRaises(ValueError):
+                frame_plan.summarize([rows[0], dict(rows[1], **edit), *rows[2:]], "frameCopy")
+
     def test_invalid_data(self):
         for case in frame_plan.CASES:
             samples = self.rows(case)

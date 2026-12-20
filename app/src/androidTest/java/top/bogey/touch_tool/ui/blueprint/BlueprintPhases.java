@@ -1,6 +1,8 @@
 package top.bogey.touch_tool.ui.blueprint;
 
+import android.os.Build;
 import android.os.Debug;
+import android.view.Choreographer;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.FrameMetrics;
@@ -24,6 +26,8 @@ final class BlueprintPhases {
     private final boolean dense;
     private final JSONArray points = new JSONArray();
     private final long[] stamps = new long[13];
+    private final long[][] timeline = new long[13][4];
+    private long frameId, deadline, presentation;
     private volatile long last = Long.MAX_VALUE;
 
     BlueprintPhases(JSONObject row, boolean dense) throws Exception {
@@ -54,7 +58,29 @@ final class BlueprintPhases {
     // 帧间隔来自 Choreographer。窗口记录按 VSYNC 时间戳关联，禁止按到达顺序硬配。
     void vsync(int index, long now) {
         stamps[index] = now;
+        if (Build.VERSION.SDK_INT >= 33) {
+            timeline[index][0] = now;
+            timeline[index][1] = frameId;
+            timeline[index][2] = deadline;
+            timeline[index][3] = presentation;
+        }
         if (index == stamps.length - 1) last = now;
+    }
+
+    // 每次手势只使用一次系统选择的时间线。原始窗口回调另存，不能将其截止时间混入。
+    void next(Choreographer.FrameCallback callback) {
+        Choreographer choreographer = Choreographer.getInstance();
+        if (Build.VERSION.SDK_INT >= 33) {
+            choreographer.postVsyncCallback(data -> {
+                var preferred = data.getPreferredFrameTimeline();
+                frameId = preferred.getVsyncId();
+                deadline = preferred.getDeadlineNanos();
+                presentation = preferred.getExpectedPresentationTimeNanos();
+                callback.doFrame(data.getFrameTimeNanos());
+            });
+        } else {
+            choreographer.postFrameCallback(callback);
+        }
     }
 
     Trace observe(Window window) {
@@ -117,6 +143,11 @@ final class BlueprintPhases {
                         .put(f.getMetric(FrameMetrics.GPU_DURATION))
                         .put(f.getMetric(FrameMetrics.TOTAL_DURATION))
                         .put(f.getMetric(FrameMetrics.DEADLINE)));
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                JSONArray selected = new JSONArray();
+                for (long[] values : timeline) selected.put(new JSONArray(values));
+                row.put("preferredTimeline", selected);
             }
             row.put("vsync", new JSONArray(stamps)).put("lostMetrics", dropped).put("frameMetrics", metrics);
         }

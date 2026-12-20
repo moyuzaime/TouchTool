@@ -157,6 +157,61 @@ class ActionContractsTest(unittest.TestCase):
         self.assertTrue(any(s.startswith("SystemSettingWriter:") and s.endswith("backend.put")
                             for s in profile["evidence"]))
 
+    def test_guard_and_callback_evidence(self):
+        """校验警告、卡内请求与间接回调必须分别归属正确的方法。"""
+        by_type = {r["type"]: r["audit"]["conditions"] for r in self.manifest}
+        self.assertEqual(27, sum(bool(rules) for rules in by_type.values()))
+        methods = {}
+        for action, rules in by_type.items():
+            methods[action] = {}
+            for rule in rules:
+                self.assertTrue(rule["rule"] and rule["checks"])
+                for check in rule["checks"]:
+                    owner, method = check["method"].split(".")
+                    self.assertIn(owner, self.meta["review"]["helpers"])
+                    lines = [int(site.split()[0]) for site in check["sites"]]
+                    self.assertTrue(lines and sorted(lines) == lines)
+                    methods[action][check["method"]] = check
+        send = methods["SEND_NOTIFICATION"]
+        self.assertIn("POST_NOTIFICATIONS", send["SendNotificationAction.execute"]["absent"])
+        self.assertIn("ResultType.WARNING", send["SendNotificationAction.check"]["sites"][-1])
+        self.assertIn("InnerStartAction", str(send["InstantActivity.doAction"]))
+        notice = methods["NOTIFICATION_START"]["TaskInfoSummary.tryStartNotificationActions"]
+        self.assertIn("isDebounced(", notice["absent"])
+        for trigger in ("BATTERY_START", "NETWORK_START"):
+            self.assertIn("TaskInfoSummary.isDebounced", methods[trigger])
+        for trigger in ("TIME_START", "COUNTDOWN_START", "SUNRISE_SUNSET_START", "CRON_TRIGGER"):
+            self.assertIn("ScheduleManager.schedule", methods[trigger])
+        self.assertIn("SpeechRecognizeAction.requestRecordAudio", methods["SPEECH_RECOGNIZE"])
+        self.assertIn("SystemSettingAction.canWrite", methods["SYSTEM_SETTING"])
+        self.assertIn("ScriptApi.runTask", methods["SCRIPT"])
+        self.assertIn("ExecuteTaskAction.calculate", methods["EXECUTE_TASK"])
+
+    def test_rejects_cross_method_and_unclassified_checks(self):
+        """校验方法出现权限符号不能证明执行时做过检查，拒绝跨方法、重载、漂移和遗漏。"""
+        review = report.action_semantics.Review(self.entries, report.source)
+        sample = """class Demo {
+    public void check() {
+        checkSelfPermission();
+    }
+    public void execute() {
+        // checkSelfPermission();
+        post();
+        notify();
+    }
+}"""
+        review.sources["Demo"] = report.source(sample)
+        review.inspect_method("Demo", (".execute", "post()", "notify()", "-checkSelfPermission"), set())
+        for spec in ((".execute", "checkSelfPermission"), (".execute", "notify()", "post()"),
+                     (".check", "-checkSelfPermission")):
+            with self.assertRaisesRegex(ValueError, "Demo"):
+                review.inspect_method("Demo", spec, set())
+        with self.assertRaisesRegex(ValueError, "条件依据"):
+            review.check_conditions("SHOW_TEXT", "Demo", ["Demo"], review.sources)
+        review.sources["Demo"] = review.sources["Demo"].replace("void check()", "void execute(int a)")
+        with self.assertRaisesRegex(ValueError, "唯一方法"):
+            review.inspect_method("Demo", (".execute", "post()"), set())
+
     def test_review_rejects_unassigned_actions_and_broken_helpers(self):
         """拒绝未核实的枚举、重复分类，以及只在注释或字符串中出现的辅助调用。"""
         review = report.action_semantics.Review(self.entries, report.source)

@@ -284,13 +284,19 @@ public class BlueprintBenchTest {
         return count;
     }
 
+    // 仅诊断平移时读取首选时间线。正式 T09/T10 保留原采样回调。
+    private void nextFrame(String mode, Choreographer.FrameCallback callback) {
+        if (diagnostics != null && mode.equals("pan")) diagnostics.next(callback);
+        else Choreographer.getInstance().postFrameCallback(callback);
+    }
+
     // 每种操作跨 12 个刷新周期，记录 Choreographer 实际帧间隔，单独统计每个手势。
     private void frames(String mode, Action action, JSONObject row) throws Exception {
         var done = new java.util.concurrent.CompletableFuture<JSONArray>();
         ui(() -> {
             // 在采样窗口外读取显示刷新率，避免把降频轮次混入高刷统计。
             if (!coverage.isEmpty() || diagnostics != null) row.put(mode + "StartHz", layout.getDisplay().getRefreshRate());
-            Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
+            nextFrame(mode, new Choreographer.FrameCallback() {
                 final JSONArray samples = new JSONArray();
                 long previous;
                 int step, duplicates;
@@ -300,7 +306,7 @@ public class BlueprintBenchTest {
                         // 同一 VSYNC 时间戳可能重复回调。保留次数，但不推进手势或记为零耗时帧。
                         if (previous > 0 && previous == now) {
                             row.put(mode + "RepeatedVsync", ++duplicates);
-                            Choreographer.getInstance().postFrameCallback(this);
+                            nextFrame(mode, this);
                             return;
                         }
                         if (now < previous) throw new AssertionError("帧时间戳倒退");
@@ -313,7 +319,7 @@ public class BlueprintBenchTest {
                             case "pan" -> { if (step == 0) layout.panBy(-3 * layout.getScaleGridSize(), 0); }
                         }
                         if (++step > 12) done.complete(samples);
-                        else Choreographer.getInstance().postFrameCallback(this);
+                        else nextFrame(mode, this);
                     } catch (Exception | AssertionError e) {
                         done.completeExceptionally(e);
                     }

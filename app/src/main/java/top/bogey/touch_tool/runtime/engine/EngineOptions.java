@@ -85,7 +85,8 @@ public final class EngineOptions {
         RUST_FRAME_PLAN_CACHE
     }
 
-    record Mode(boolean isolated, boolean compute, boolean complex, TaskSnapshot.FrameEncoder frameEncoder,
+    record Mode(boolean isolated, boolean compute, boolean complex, boolean fixedFrameCopy,
+                TaskSnapshot.FrameEncoder frameEncoder,
                 PlanCache<Version, Plan> plans) { }
     private static volatile Mode current;
 
@@ -106,6 +107,11 @@ public final class EngineOptions {
 
     // 只对后续启动生效。基础能力缺一即关闭，计算、复杂任务可分别关闭，两者均依赖独立上下文。
     public static void configure(EnumSet<Feature> requested) {
+        configure(requested, false);
+    }
+
+    // 固定小图副本只供隔离压测，显式要求帧计划缓存。启用全部 Feature 仍保留常规副本。
+    public static void configure(EnumSet<Feature> requested, boolean fixedFrameCopy) {
         EnumSet<Feature> features = requested.clone();
         boolean enabled = features.contains(Feature.RUST_DATA) && features.contains(Feature.RUST_COMPILER)
                 && features.contains(Feature.RUST_VM);
@@ -117,7 +123,8 @@ public final class EngineOptions {
         Mode old;
         synchronized (EngineOptions.class) {
             old = current;
-            current = enabled ? new Mode(isolated, compute, complex, frames ? new TaskSnapshot.FrameEncoder() : null,
+            current = enabled ? new Mode(isolated, compute, complex, frames && fixedFrameCopy,
+                    frames ? new TaskSnapshot.FrameEncoder() : null,
                     new PlanCache<>(capacity, VERSIONS, LEASED_BYTES)) : null;
         }
         if (old != null) {

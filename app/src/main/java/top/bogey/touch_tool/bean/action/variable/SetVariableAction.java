@@ -64,6 +64,7 @@ public class SetVariableAction extends ExecuteAction implements SyncAction {
         if (var != null && varPin != null) {
             PinObject value = getPinValue(runnable, varPin);
             var.setSaveValue(value);
+            runnable.traceWrite(this);
             // 运行期赋值通知变量变化事件中心；持久化路径（下面的 savePin 分支）不算变化
             String text = runnable instanceof NotificationText.Owner owner
                     ? owner.notificationText().format(value) : value == null ? "" : value.toString();

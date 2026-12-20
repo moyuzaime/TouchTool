@@ -62,6 +62,7 @@ public final class AsyncDispatchDeviceTest {
     }
 
     private static final class Probe extends TaskRunnable {
+        final top.bogey.touch_tool.service.ExecutionTrace capture = enableExecutionTrace(64);
         final AtomicLong clock = new AtomicLong();
         final AtomicInteger freed = new AtomicInteger(), finished = new AtomicInteger();
         final CountDownLatch submitted = new CountDownLatch(1);
@@ -131,6 +132,17 @@ public final class AsyncDispatchDeviceTest {
             assertEquals(progress, getProgress());
             assertEquals(released, freed.get());
             assertEquals(1, getBusinessCalls());
+            assertEquals(0, capture.dropped());
+            var pair = capture.snapshot().stream().filter(e -> e.request() != 0).toArray();
+            assertEquals(2, pair.length);
+            int index = 0;
+            for (var e : capture.snapshot()) {
+                if (e.request() == 0) continue;
+                assertEquals(index++ == 0 ? "REQUEST" : "RETURN", e.kind().name());
+                assertEquals(key.action(), e.action());
+                assertEquals(key.sequence(), e.request());
+                assertEquals(key.branch(), e.position().branch());
+            }
             assertEquals(1, getConsumedResults() + getUnknownResults() + getFailedResults() + getCancelledResults());
             Bench.emit(new JSONObject().put("kind", "asyncRequest").put("path", path)
                     .put("step", key.step()).put("frame", key.frame()).put("submitted", getBusinessCalls())

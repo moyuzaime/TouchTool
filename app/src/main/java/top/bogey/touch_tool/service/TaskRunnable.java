@@ -290,6 +290,7 @@ public class TaskRunnable implements Runnable {
                 AppLog.e(e);
             }
         } finally {
+            if (trace != null) trace.close();
             thread.setName(oldThreadName);
             CURRENT.remove();
             // 正常跑完（非被停止）时打印执行耗时；被 stop() 置 interrupt 的不计
@@ -1486,7 +1487,28 @@ public class TaskRunnable implements Runnable {
         return !listeners.isEmpty();
     }
 
+    private ExecutionTrace.Lane trace;
+
+    // 在提交根任务前显式启用。默认路径无事件分配，也不注册会改变引擎选择的监听器。
+    public ExecutionTrace enableExecutionTrace(int limit) {
+        if (started || trace != null || progress != 0) throw new IllegalStateException("只能在运行前开启采样");
+        ExecutionTrace capture = new ExecutionTrace(generation, limit);
+        trace = capture.new Lane(generation, null);
+        return capture;
+    }
+
+    // 写入成功后立即记录，主线程通知另外核对。
+    public void traceWrite(Action action) {
+        if (trace != null) trace.record(ExecutionTrace.Kind.WRITE, action.getId(), 0);
+    }
+
+    // 原生批量提交没有详细日志栈，按同一动作边界记录退出。
+    public void traceExit(Action action) {
+        if (trace != null) trace.record(ExecutionTrace.Kind.EXIT, action.getId(), 0);
+    }
+
     public void addExecuteProgress(Action action) {
+        if (trace != null) trace.record(ExecutionTrace.Kind.ENTER, action.getId(), 0);
         progress++;
         // 重复执行只递增已有计数，超过步数上限才生成排序诊断。
         execCounts.computeIfAbsent(action.getId(), key -> new AtomicInteger()).incrementAndGet();
@@ -1506,6 +1528,7 @@ public class TaskRunnable implements Runnable {
     }
 
     public void addCalculateProgress(Action action) {
+        if (trace != null) trace.record(ExecutionTrace.Kind.EVALUATE, action.getId(), 0);
         if (!listeners.isEmpty()) {
             for (ITaskListener listener : listeners) listener.onCalculate(this, action);
         }
@@ -1538,6 +1561,11 @@ public class TaskRunnable implements Runnable {
     }
 
     public void addDebugLog(Action action, int stackOption) {
+        if (trace != null && !(action instanceof InnerStartAction)) {
+            if (stackOption == -1) traceExit(action);
+            else if (stackOption == 1 && action instanceof StartAction)
+                trace.record(ExecutionTrace.Kind.ENTER, action.getId(), 0);
+        }
         if (action instanceof InnerStartAction) return;
         if (!debug) return;
         if (!fastDetail()) {
@@ -1577,6 +1605,7 @@ public class TaskRunnable implements Runnable {
     // 继承本次运行的开关，主流程继续后仍以原卡片为父节点。
     void prepareBranchLog(TaskRunnable parent) {
         if (!(startAction instanceof InnerStartAction inner)) return;
+        if (parent.trace != null) trace = parent.trace.fork(generation);
         debug = parent.debug;
         if (!debug || parent.logStack.isEmpty()) return;
         LogInfo owner = parent.logStack.peek();
@@ -1623,6 +1652,7 @@ public class TaskRunnable implements Runnable {
             }
             requestSequence = key.sequence();
             activeRequest = request;
+            if (trace != null) trace.record(ExecutionTrace.Kind.REQUEST, key.action(), key.sequence());
             return request;
         }
     }
@@ -1645,6 +1675,7 @@ public class TaskRunnable implements Runnable {
             if (owner != this) owner.branchRequests.remove(this);
             activeRequest = null;
         }
+        if (trace != null) trace.record(ExecutionTrace.Kind.RETURN, request.key().action(), request.key().sequence());
         businessNanos += request.elapsedNanos();
         businessWaitNanos += wait;
         if (outcome == BusinessCall.Outcome.UNKNOWN || outcome == BusinessCall.Outcome.FAILED) {

@@ -114,8 +114,11 @@ final class ComputeContext {
                 write.input.setValue(value);
             }
             write.variable.setSaveValue(value);
+            run.traceWrite(action);
             publishers[slot].send(text.format(value));
+            run.traceExit(action);
         }
+        if (event.status() == RustVm.END) run.traceExit(loop);
         done = event.status() != RustVm.YIELD;
     }
 

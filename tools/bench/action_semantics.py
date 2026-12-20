@@ -152,7 +152,8 @@ PROFILES = {
     "receiver": ("动态注册外部广播", "MainAccessibilityService:ContextCompat.registerReceiver,RECEIVER_EXPORTED", "", "广播接收回调", "delivery"),
     "notification": ("系统通知监听服务", "NotificationService:onNotificationPosted,setNotification,isEnabled",
                      "BIND_NOTIFICATION_LISTENER_SERVICE", "系统通知回调或服务调用", "grant delivery"),
-    "notify": ("发布通知时检查系统通知权限", "SendNotificationAction:POST_NOTIFICATIONS,checkSelfPermission",
+    "notify": ("Android 13 起在校验时提示通知权限，实际发布及点击分发取决于系统状态",
+               "SendNotificationAction:POST_NOTIFICATIONS,checkSelfPermission,notificationManager.notify",
                "POST_NOTIFICATIONS", "", "grant delivery"),
     "udpListener": ("UDP 监听服务把内容投递到主线程", "UdpReceiverService:Looper.getMainLooper(),setUdpInfo",
                     "INTERNET", "收包线程转主线程", "delivery"),
@@ -169,8 +170,8 @@ PROFILES = {
                "", "父任务和分支分别调度", "race"),
     "async": ("异步句柄的等待、取消或释放", "AsyncUtil:awaitAll,cancelAll,runnable.stop()", "", "", "race"),
     "mutex": ("进程内命名锁和原子计数器", "MutexUtil:getLock,getCounter,releaseAll", "", "", "race"),
-    "script": ("脚本委托的变量、任务、网络和节点 API 按脚本内容决定", "ScriptEngineHost:observeInstructionCount,watcher.stopped "
-               "ScriptApi:setVariable,service.runTask,httpGet,queryNodesByText", "INTERNET", "脚本宿主按指令检查停止和时限", "dynamic"),
+    "script": ("脚本可委托变量保存、任务启动、网络和节点查询，实际调用由脚本决定", "ScriptEngineHost:observeInstructionCount,watcher.stopped "
+               "ScriptApi:setVariable,service.runTask,httpGet,queryNodesByText", "INTERNET", "脚本宿主按指令检查停止和时限，任务启动经主线程", "dynamic scope inflight delivery"),
     "elevated": ("按配置选择 Root 或 Shizuku 通道", "SuperUser:ShizukuSuperUser.class,RootSuperUser.class",
                  "ACCESS_SUPERUSER", "特权服务或命令通道", "grant inflight"),
     "display": ("虚拟屏路径依赖特权显示服务，主屏分支另判", "DisplayCapability:SuperUser.getInstance().getDisplayService "
@@ -318,6 +319,9 @@ EXTRA = {
     "SENSOR_START": "MonitorService:setSensorInfo,registerListener",
     "INVERT_START": "MonitorService:updateInvertInfo",
     "INVERT_STATE": "MonitorService:updateInvertInfo",
+    "BATTERY_START": "TaskInfoSummary:TRIGGER_DEBOUNCE_MS~=~300",
+    "NETWORK_START": "TaskInfoSummary:TRIGGER_DEBOUNCE_MS~=~300",
+    "SCRIPT": "ScriptApi:this(runnable,this.readOnly~=~readOnly",
     "NOTIFICATION_BUTTON": "NotificationService:clickButton,actionIntent.send",
     "NOTIFICATION_REPLY": "NotificationService:reply,actionIntent.send",
     "NOTIFICATION_CLEAR": "NotificationService:cancelNotification",
@@ -408,6 +412,153 @@ def index_behavior(entries):
     return result
 
 
+METHOD = re.compile(r"^    (?:(?:public|protected|private) )?\w[^\n{;=]+? (\w+)\(([^;{]*)\)\s*"
+                    r"(?:throws [\w, ]+\s*)?\{(?=[^}\n]*\n)(.*?)^    \}", re.M | re.S)
+
+# 系统设置的受控后端与 Android 后端共用一个接口，后者是匿名实现。
+BACKEND_METHOD = re.compile(r"^        @Override public [^;{\n]+? (\w+)\(([^;{]*)\)\s*\{(.*?)^        \}", re.M | re.S)
+DIRECT_GATE = re.compile(r"\b(?:SettingSaver\.PERMISSION_\w+|Manifest\.permission\.\w+|Settings\.System\.canWrite|"
+                         r"NotificationService\.isEnabled|(?:superUser|SuperUser\.getInstance\(\)|user)\.isValid|"
+                         r"checkSelfPermission)\b")
+
+
+# 每一组为一个可复核的条件。方法内片段按源码顺序匹配，减号前缀表示该方法内不能出现此片段。
+# 用 .method 指本动作，Class.method 指间接调用。仅对选定的直接权限、回调和求值路径给出约束。
+CONDITIONS = {
+    "TIME_START COUNTDOWN_START SUNRISE_SUNSET_START CRON_TRIGGER": (
+        "校验阶段报告精确闹钟权限错误。若进入调度，时间已过则跳过，Android 12 起无精确权限时调用非精确接口",
+        (".check", "PERMISSION_EXACT_ALARM", "ResultType.ERROR"),
+        ("ScheduleManager.schedule", "atMillis <= System.currentTimeMillis()", "Build.VERSION_CODES.S",
+         "manager.canScheduleExactAlarms()", "manager.setAlarmClock", "manager.setAndAllowWhileIdle")),
+    "BATTERY_START NETWORK_START": (
+        "状态更新后检查服务和同类事件去抖，启用并满足 ready 才提交任务",
+        ("TaskInfoSummary.tryStartActions", "!service.isEnabled()", "DEBOUNCED_TRIGGERS.contains", "isDebounced(clazz)",
+         "startAction.isEnable()", "startAction.ready()", "service.runTask"),
+        ("TaskInfoSummary.isDebounced", "triggerTimestamps.get", "now - last < TRIGGER_DEBOUNCE_MS", "triggerTimestamps.put")),
+    "BATTERY_START": ("电量事件使用通用入口", ("TaskInfoSummary.setBatteryInfo", "tryStartActions(BatteryStartAction.class)")),
+    "NETWORK_START": ("网络状态事件使用通用入口", ("TaskInfoSummary.setNetworkState", "tryStartActions(NetworkStartAction.class)")),
+    "NOTIFICATION_START": (
+        "通知事件使用专用入口，不走通用去抖。先按通知内容判断 ready，再缓存本次通知并提交任务",
+        ("TaskInfoSummary.setNotification", "tryStartNotificationActions(notification)", "-tryStartActions("),
+        ("TaskInfoSummary.tryStartNotificationActions", "!service.isEnabled()", "startAction.isEnable()",
+         "startAction.ready(notification)", "notifications.put", "service.runTask", "-isDebounced(", "-tryStartActions(")),
+    "SEND_NOTIFICATION": (
+        "Android 13 起校验时检查通知权限并提示。执行路径直接请求发布，有点击连线才注册回调。点击时重查任务、动作及针脚并提交内部入口",
+        (".check", "Build.VERSION_CODES.TIRAMISU", "POST_NOTIFICATIONS", "checkSelfPermission", "ResultType.WARNING"),
+        (".execute", "executePin.getLinkedPin", "linkedPin != null", "PendingIntent.getActivity",
+         "builder.setContentIntent", "notificationManager.notify", "-checkSelfPermission", "-POST_NOTIFICATIONS"),
+        ("InstantActivity.doAction", "!service.isEnabled()", "getTask(taskId)", "copy.getAction(actionId)",
+         "action.getPinById(pinId)", "new InnerStartAction(pin)", "service.runTask(task, innerStartAction)")),
+    "NOTIFICATION_BUTTON NOTIFICATION_CLEAR NOTIFICATION_REPLY": (
+        "先查通知监听服务，未启用时记录日志并继续，不读取包名及其上游连线",
+        (".execute", "!NotificationService.isEnabled()", "runnable.addLog", "executeNext(runnable, outPin)",
+         "return;", "getPinValue(runnable, packagePin)")),
+    "NOTIFICATION_BUTTON": (
+        "匹配通知并核对零起始下标，成功发送按钮意图后结束",
+        (".execute", "NotificationService.clickButton"),
+        ("NotificationService.clickButton", "index < 0", "matchPackage", "index >= notification.actions.length",
+         "notification.actions[index]", "action.actionIntent.send", "return true")),
+    "NOTIFICATION_REPLY": (
+        "内容非空且匹配通知包含远程输入项才尝试回复，成功发送后结束",
+        (".execute", "NotificationService.reply"),
+        ("NotificationService.reply", "text.isEmpty()", "matchPackage", "action.getRemoteInputs().length == 0",
+         "action.getRemoteInputs()[0]", "action.actionIntent.send", "return true")),
+    "NOTIFICATION_CLEAR": (
+        "包名为空会请求清除全部通知。指定包名只清除匹配项，服务返回成功不保证存在匹配项",
+        (".execute", "NotificationService.clear"),
+        ("NotificationService.clear", "packageName.isEmpty()", "service.cancelAllNotifications()", "packageName.equals",
+         "service.cancelNotification", "return true")),
+    "BLUETOOTH_START GET_BLUETOOTH_DEVICES": (
+        "蓝牙授权在卡片检查时核对。事件和已连接设备列表由系统广播更新",
+        (".check", "PERMISSION_BLUETOOTH", "ResultType.ERROR")),
+    "BLUETOOTH_START": (
+        "触发判断读取最近一次连接事件，按连接状态和设备地址或名称筛选",
+        (".ready", "getBluetoothInfo()", "onlyConnectedPin", "deviceFilterPin", "bluetoothAddress()", "bluetoothName()",
+         "-PERMISSION_BLUETOOTH")),
+    "GET_BLUETOOTH_DEVICES": (
+        "求值按缓存设备列表追加名称",
+        (".calculate", "getBluetoothInfoList()", "devices.add", "device.bluetoothName()", "-PERMISSION_BLUETOOTH")),
+    "GET_WIFI_INFO": (
+        "定位授权在校验时检查。求值读缓存，缓存缺失时直接返回",
+        (".check", "PERMISSION_LOCATION", "ResultType.ERROR"),
+        (".calculate", "getWifiInfo()", "wifiInfo == null", "return;", "wifiInfo.wifiName()", "-PERMISSION_LOCATION")),
+    "CONNECT_WIFI CONNECT_BLUETOOTH": (
+        "校验时检查特权设置。运行时目标为空或特权服务无效走失败出口，连接结果成功才走正常出口",
+        (".check", "PERMISSION_SUPER_USER", "ResultType.ERROR"),
+        (".execute", "trim().isEmpty()", "executeNext(runnable, elsePin)", "!superUser.isValid()",
+         "executeNext(runnable, elsePin)", "superUser.connect", "result.getResult()", "executeNext(runnable, outPin)")),
+    "SHELL": (
+        "特权服务不可用时请求初始化并走失败出口，不在本次执行内自动重试。可用时按流式开关选调用方式",
+        (".check", "SuperUser.getInstance().isValid()", "ResultType.ERROR"),
+        (".execute", "!superUser.isValid()", "superUser.init", "executeNext(runnable, elsePin)", "return;",
+         "stream.getValue()", "runStream(", "superUser.runCommand(", "cmdResult.getResult()")),
+    "LOGCAT_START": (
+        "卡片校验特权状态，采集服务另在轮询时核实服务是否可用，采集结果转交事件队列",
+        (".check", "SuperUser.getInstance().isValid()", "ResultType.WARNING"),
+        ("LogcatService.startPolling", "SuperUser.getInstance().isValid()", "SuperUser.getInstance().runCommand",
+         "handler.post", "setLogcatInfo")),
+    "TOUCH_POINT": (
+        "同步时按权限设置限制通道选项，执行时再次同步。默认模式和虚拟屏走手势，主屏特权模式还需检查服务",
+        (".sync", "PERMISSION_SUPER_USER", "setOptions(Collections.singletonList", "setOptions(List.of"),
+        (".execute", "runnable.requireDisplay()", "sync(runnable.getTask())", "runnable.isCurrentInterrupt()",
+         "type.getIndex() == 0", "GesturePacing.press(", "displayId != Display.DEFAULT_DISPLAY", "GesturePacing.press(",
+         "SuperUser.getInstance().isValid()", "SuperUser.getInstance().runCommand")),
+    "SCREEN_OFF": (
+        "按模式仅休眠、仅无障碍锁屏，或先休眠，返回失败时尝试锁屏。锁屏另查 SDK 与无障碍服务",
+        (".execute", "MODE_SLEEP_ONLY -> sleepBySuperUser()", "MODE_LOCK -> lockByAccessibility()",
+         "sleepBySuperUser() || lockByAccessibility()"),
+        (".sleepBySuperUser", "!superUser.isValid()", "superUser.runCommand", "result.getResult()"),
+        (".lockByAccessibility", "Build.VERSION_CODES.P", "!service.isEnabled()", "GLOBAL_ACTION_LOCK_SCREEN")),
+    "SPEECH_RECOGNIZE": (
+        "先查录音授权，缺失时转主线程请求并轮询等待，可因中断停止。失败走错误出口，成功后才读识别参数",
+        (".execute", "checkSelfPermission", "RECORD_AUDIO", "requestRecordAudio(runnable)", "ERROR_PERMISSION",
+         "executeNext(runnable, elsePin)", "getPinValue(runnable, timeoutPin)", "SpeechRecognizer.createSpeechRecognizer"),
+        (".requestRecordAudio", "Looper.getMainLooper()", "instanceof BaseActivity", "launcherRecordAudio",
+         "latch.getCount()", "runnable.isCurrentInterrupt()", "runnable.sleep")),
+    "SYSTEM_SETTING": (
+        "读值后选择通道。明确拒绝才允许自动模式切换通道。特权服务与系统写权限分别检查，外部执行结果不明时停止提交",
+        (".executeSetting", "settingPin.getValue", "getPinValue(runnable, valuePin)", "channelPin.getValue",
+         "SystemSettingWriter.submit", "runnable::isCurrentInterrupt", "runnable.addLog(message)", "executeNext(runnable, outPin)"),
+        (".canWrite", "Settings.System.canWrite", "checkSelfPermission", "Manifest.permission.WRITE_SECURE_SETTINGS"),
+        (".shell", "SuperUser.getInstance()", "user.isValid()", "user::runCommand"),
+        ("SystemSettingWriter.submit", "channel != SystemSettingAction.CHANNEL_SHELL", "writeApi(",
+         "channel == SystemSettingAction.CHANNEL_API", "api != Status.DENIED", "api != Status.INVALID",
+         "api != Status.REJECTED", "return new Result(api)", "stopped.getAsBoolean()", "backend.shell()",
+         "stopped.getAsBoolean()", "command.apply", "Status.UNKNOWN"),
+        ("SystemSettingWriter.writeApi", "backend.canWrite", "Status.DENIED", "Status.INVALID", "stopped.getAsBoolean()",
+         "backend.put", "Status.SUCCESS", "Status.REJECTED", "Status.UNKNOWN")),
+    "EXECUTE_TASK": (
+        "实时模式求值时也执行子任务，目标按当前上下文向上查找。未找到直接返回，动态参数按 UID 绑定",
+        (".calculate", "isRealTimeMode(runnable.getTask())", "execute(runnable, pin)"),
+        (".getTask", "TaskSaver.getInstance().upFindTask"),
+        (".execute", "getTask(runnable.getTask())", "task == null", "task.execute", "arguments(runnable, task)"),
+        (".arguments", "getDynamicPins()", "!p.isOut()", "!p.isVertical()", "getPinValue(runnable, p)", "params.put(p.getUid()")),
+    "SCRIPT": (
+        "运行脚本可委托写变量、启动任务、网络或节点查询。写变量和启动任务有只读检查，启动请求在主线程提交，等待有时限",
+        (".execute", "new ScriptApi(runnable, deadline, runnable::isCurrentInterrupt)", "ScriptEngineHost.executeFunction"),
+        ("ScriptApi.setVariable", "if (readOnly)", "findVariable(key)", "pinValue.cast", "variable.save()"),
+        ("ScriptApi.runTask", "if (readOnly)", "findManualTask", "!service.isEnabled()", "Looper.getMainLooper()",
+         "service.runTask", "latch.await(5"),
+        ("ScriptApi.http", "checkStop()", "HttpUtil.request", "checkStop()"),
+        ("ScriptApi.queryNodes", "checkStop()", "NodeSearchUtil.searchWindows")),
+    "OPEN_APP": (
+        "主屏直接启动。虚拟屏启动失败时先核对屏幕代次和指定屏配置，已失效或指定屏失败停止，其余可回主屏",
+        (".execute", "runnable.openAppOnCurrentDisplay"),
+        ("TaskRunnable.openAppOnCurrentDisplay", "requireDisplay()", "Display.DEFAULT_DISPLAY", "startOnMain.run()",
+         "displayLeased.session.launch", "displayEpoch != DisplayBootstrap.epoch()", "stopForDisplayLoss",
+         "!requestedScreen.isEmpty()", "stopForDisplayLoss", "startOnMain.run()", "releaseDisplayLocked()")),
+    "GET_OCR_TEXT": (
+        "直接读取输入图片，图片或模型不可用时跳过。上游提供图片可能另行取屏",
+        (".doAction", "source.getImage()", "bitmap == null", "getModelList", "models.size()", "model.execute",
+         "-tryGetScreen", "-acquireVisionFrame")),
+    "READ_SCREEN_TEXT": (
+        "先读窗口树，文本为空或质量不足时取屏，帧和模型可用时复用缓存或执行识别",
+        (".perform", "AppUtil.getActiveWindow", "TreeQuality.evaluate", "treeText.isEmpty() || metrics.shouldOcr()",
+         "runnable.tryGetScreenFrame()", "bitmap != null && !models.isEmpty()", "key.equals(cachedKey)",
+         "models.get(0).execute")),
+}
+
+
 class Review:
     """核对选定的辅助路径，行号按原始 Java 代码计算。"""
 
@@ -415,6 +566,12 @@ class Review:
         """从本次源码树建立辅助类索引，并区分 uses-permission 和组件绑定条件。"""
         self.mask = mask
         self.effects = index_behavior(entries)
+        self.conditions = {}
+        for actions, (rule, *specs) in CONDITIONS.items():
+            for key in actions.split():
+                if key not in entries:
+                    raise ValueError("条件未关联到已知动作 " + key)
+                self.conditions.setdefault(key, []).append((rule, specs))
         self.paths = {}
         self.sources, self.references, self.used = {}, {}, set()
         self.unresolved = {issue: [] for issue in OPEN}
@@ -430,21 +587,66 @@ class Review:
                 self.permissions[permission.split(".")[-1]] = dict(kind=node.tag, name=permission,
                                                                   maxSdk=node.get(android + "maxSdkVersion"))
 
+    def reference(self, name):
+        """只在本次源码内查找唯一的引用类，保留路径和归一化换行后的摘要。"""
+        if name not in self.sources:
+            paths = self.paths.get(name, [])
+            if len(paths) != 1:
+                raise ValueError("找不到唯一辅助类 " + name)
+            path = paths[0]
+            raw = path.read_text(encoding="utf-8")
+            self.sources[name] = self.mask(raw)
+            self.references[name] = dict(path=path.relative_to(engine_matrix.JAVA).as_posix(),
+                                         sha256=hashlib.sha256(raw.encode()).hexdigest())
+        return self.sources[name]
+
+    def inspect_method(self, impl, spec, positions):
+        """证据不得跨方法或借用同名重载。匹配源码位置，不推断某次运行是否命中分支。"""
+        signature, *tests = spec
+        name, method = signature.split(".")
+        owner = name or impl
+        code = self.reference(owner)
+        parsers = (METHOD, BACKEND_METHOD) if owner == "SystemSettingAction" else (METHOD,)
+        found = [match for parser in parsers for match in parser.finditer(code) if match[1] == method]
+        if len(found) != 1:
+            raise ValueError(f"找不到唯一方法 {owner}.{method}")
+        match = found[0]
+        body = match[3]
+        position, ordered, excluded = 0, [], []
+        for token in tests:
+            if token.startswith("-"):
+                if token[1:] in body:
+                    raise ValueError(f"方法出现需重新核对的调用 {owner}.{method} {token[1:]}")
+                excluded.append(token[1:])
+                continue
+            start = body.find(token, position)
+            if start < 0:
+                raise ValueError(f"方法调用缺失或顺序漂移 {owner}.{method} {token}")
+            line = code.count("\n", 0, match.start(3) + start) + 1
+            positions.add((owner, line))
+            ordered.append(f"{line} {token}")
+            position = start + len(token)
+        return dict(method=owner + "." + method, sites=ordered, absent=excluded)
+
+    def check_conditions(self, key, impl, owners, code):
+        """对所有直接权限检查定位。新增检查点需要显式说明它属于校验、同步还是执行。"""
+        positions = set()
+        rules = [dict(rule=rule, checks=[self.inspect_method(impl, spec, positions) for spec in specs])
+                 for rule, specs in self.conditions.get(key, [])]
+        for owner in owners:
+            body = code[owner]
+            for match in DIRECT_GATE.finditer(body, body.index("{")):
+                line = body.count("\n", 0, match.start()) + 1
+                if (owner, line) not in positions:
+                    raise ValueError(f"缺少权限或服务检查的条件依据 {key} {owner}:{line} {match[0]}")
+        return rules
+
     def locate(self, spec):
         """逐个核实代码片段，忽略注释、字符串和 import。超出源文件时不能默认为通过。"""
         result = []
         for entry in spec.split():
             name, tokens = entry.split(":", 1)
-            if name not in self.sources:
-                paths = self.paths.get(name, [])
-                if len(paths) != 1:
-                    raise ValueError("找不到唯一辅助类 " + name)
-                path = paths[0]
-                raw = path.read_text(encoding="utf-8")
-                self.sources[name] = self.mask(raw)
-                self.references[name] = dict(path=path.relative_to(engine_matrix.JAVA).as_posix(),
-                                             sha256=hashlib.sha256(raw.encode()).hexdigest())
-            code = self.sources[name]
+            code = self.reference(name)
             for token in tokens.split(","):
                 needle = token.replace("~", " ")
                 pos = code.find(needle, code.index("{"))
@@ -513,6 +715,7 @@ class Review:
         if key == "SHOW_TEXT":
             audit["threads"] = []
         audit["effects"] = [self.effects[key]]
+        audit["conditions"] = self.check_conditions(key, impl, owners, code)
         audit["routes"] = sorted(paths)
         audit["evidence"] = via
         audit["open"] = sorted(gaps)

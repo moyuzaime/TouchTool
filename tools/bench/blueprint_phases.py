@@ -66,6 +66,20 @@ def pan(row):
         extra=len(extras), extraRows=extras, tail=stamps[-1] in records, tailRows=records.get(stamps[-1], []))
 
 
+def preferred(row):
+    """系统首选时间线独立核验，尾帧只检查对齐，不参与预算分位数。"""
+    entries = row["preferredTimeline"]
+    if not isinstance(entries, list) or len(entries) != len(row["vsync"]):
+        raise ValueError("首选时间线缺帧")
+    previous = -1
+    for stamp, entry in zip(row["vsync"], entries):
+        if (not isinstance(entry, list) or len(entry) != 4 or any(type(v) is not int for v in entry)
+                or entry[0] != stamp or entry[1] <= previous or not stamp < entry[2] <= entry[3]):
+            raise ValueError("首选时间线错位或时间无效")
+        previous = entry[1]
+    return entries[:-1]
+
+
 def analyze(path):
     """校验构建环境、轮次和实际工作量。未匹配的帧、系统丢报和不支持的计数单列。"""
     data = path.read_bytes()
@@ -106,6 +120,13 @@ def analyze(path):
                              for key in ("readNs", "parseNs", "sceneNs")}
         return result
     groups = [pan(row) for row in rows]
+    if any("preferredTimeline" in row for row in rows):
+        if not all("preferredTimeline" in row for row in rows):
+            raise ValueError("不同轮次时间线来源不一致")
+        selected = [entry for group in [preferred(row) for row in rows][1:] for entry in group]
+        result["preferredNs"] = {
+            "budget": signed_quantiles(d - t for t, _, d, _ in selected),
+            "presentationSlack": signed_quantiles(p - d for _, _, d, p in selected)}
     matched = [m for records, _, _ in groups[1:] for m in records]
     callbacks = [m for _, records, _ in groups[1:] for m in records]
     result["coverage"] = first["coverage"]

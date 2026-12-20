@@ -25,3 +25,13 @@ python -B -m unittest discover -s tools/bench -p test_causal_events.py
 ```powershell
 adb -s dae279cb shell am instrument -w -r -e suite causal -e class top.bogey.touch_tool.runtime.engine.EngineCausalDeviceTest top.bogey.touch_tool.r0.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+## 可选运行事件采样
+
+[构建与设备](../trace1/manifest.json) · [顺序对照](../trace1/causal.log.gz) · [异步收尾](../trace1/async.log.gz)
+
+提交前在根任务调用 `enableExecutionTrace(limit)`。默认关闭。每次运行最多保存 65536 条元数据，分支共享上限。超过容量后增加丢失计数，验收要求计数为零。记录不保存变量值、业务正文、任务标题或动作对象。该采样独立于必须交付的详细日志和变量通知。
+
+根代次与分支代次来自运行实例。节点采用分支代次加本分支递增号。分支提交前固定父节点，清空日志或重复执行同一卡不改变已有引用。ENTER 记录动作入口，EVALUATE 记录真实求值完成，WRITE 在变量写入后记录，EXIT 对应动作正常离开。任务线程收尾时仍在栈内的节点记 ABORT。业务 REQUEST 与 RETURN 对应登记和调度方收尾，包含请求序号。RETURN 包括失败、超时或取消，业务结果仍以分类计数为准。
+
+隔离包运行 EngineCausalDeviceTest 三项，分别与关闭路径比较计算、调试、观察者异常和两个分支。每侧共 60 条运行事件（34、8、8、10），六次写入及通知逐条一致。两个子分支分别先完成一次，首节点均归属于主分支第三个事件。原有宿主观测另行保留。AsyncDispatchDeviceTest 六项验证每笔请求只登记和收尾一次。伪时钟会在回执之后跳变，等待差值不计入性能样本。

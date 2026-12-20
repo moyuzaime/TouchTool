@@ -42,7 +42,8 @@ public final class EngineSession implements AutoCloseable {
                 if (!branch) checkEntry(task, runnable, entry);
                 if (branch || mode.complex()) {
                     session.frames = TaskFrames.prepare(task, runnable, entry,
-                            (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first));
+                            (copy, id, table, first) -> session.startFrames(mode, copy, id, table, first),
+                            !branch && mode.fixedFrameCopy());
                 }
                 if (session.frames == null) {
                     if (branch) throw new IllegalStateException("分支请求已失效");
