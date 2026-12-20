@@ -18,6 +18,7 @@ public enum ExecutionCapability {
             case GET_VARIABLE -> actual == top.bogey.touch_tool.bean.action.variable.GetVariableAction.class ? CONTROL : JAVA;
             case SET_VARIABLE -> actual == top.bogey.touch_tool.bean.action.variable.SetVariableAction.class ? CONTROL : JAVA;
             case IF_LOGIC -> actual == top.bogey.touch_tool.bean.action.logic.IfConditionAction.class ? CONTROL : JAVA;
+            case WAIT_IF_LOGIC -> actual == top.bogey.touch_tool.bean.action.logic.WaitConditionAction.class ? CONTROL : JAVA;
             case FOR_LOGIC -> actual == top.bogey.touch_tool.bean.action.logic.ForLoopAction.class ? CONTROL : JAVA;
             case SEQUENCE_LOGIC -> actual == top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction.class ? CONTROL : JAVA;
             case PARALLEL_LOGIC -> actual == top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction.class ? CONTROL : JAVA;

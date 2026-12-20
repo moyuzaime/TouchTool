@@ -8,6 +8,7 @@ import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
 import top.bogey.touch_tool.bean.action.logic.IfConditionAction;
 import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction;
+import top.bogey.touch_tool.bean.action.logic.WaitConditionAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.InnerStartAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
@@ -18,6 +19,7 @@ import top.bogey.touch_tool.bean.action.task.ExecuteTaskAction;
 import top.bogey.touch_tool.bean.action.variable.GetVariableAction;
 import top.bogey.touch_tool.bean.action.variable.SetVariableAction;
 import top.bogey.touch_tool.bean.pin.Pin;
+import top.bogey.touch_tool.bean.pin.pin_objects.PinBase;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinObject;
 import top.bogey.touch_tool.bean.pin.pin_objects.PinBoolean;
 import top.bogey.touch_tool.bean.pin.pin_objects.pin_number.PinInteger;
@@ -26,6 +28,7 @@ import top.bogey.touch_tool.bean.pin.pin_objects.PinValueArea;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.task.Variable;
 import top.bogey.touch_tool.runtime.engine.ExecutionCapability;
+import top.bogey.touch_tool.runtime.engine.PinStorage;
 import top.bogey.touch_tool.runtime.nativecore.RustCapabilities;
 import top.bogey.touch_tool.runtime.nativecore.RustCore;
 import top.bogey.touch_tool.runtime.nativecore.RustError;
@@ -127,7 +130,7 @@ public final class TaskFrames implements AutoCloseable {
                 break;
             }
         }
-        if (!needsFrames && (loops != 0 || !localConditionWrites(task, entry))) return null;
+        if (!needsFrames && (loops != 0 || !localWrites(task, entry))) return null;
         FramePlan.checkTree(task);
         if (layoutStarter != null) {
             Task fixed = FrameCopy.fixed(task);
@@ -143,7 +146,7 @@ public final class TaskFrames implements AutoCloseable {
     }
 
     // 没有条件跳转的直写图只接收一个手动入口。按实际执行边遍历，游离值卡不改变原路由。
-    private static boolean localConditionWrites(Task task, StartAction entry) {
+    private static boolean localWrites(Task task, StartAction entry) {
         if (task.getVariables().isEmpty() || !task.getTasks().isEmpty()
                 || entry.getClass() != ManualStartAction.class) return false;
         Action source = task.getAction(entry.getId());
@@ -154,7 +157,7 @@ public final class TaskFrames implements AutoCloseable {
             if (action.getClass() == SetVariableAction.class) {
                 writes++;
             } else if (action.getClass() == GetVariableAction.class) {
-                if (action.getPins().size() != 1
+                if (action.getPins().size() != 1 || !action.getPins().get(0).isOut()
                         || !localVariable(task, action, ((GetVariableAction) action).getVarId(), 0)) return false;
             } else {
                 ExecutionCapability capability = ExecutionCapability.of(action);
@@ -172,10 +175,19 @@ public final class TaskFrames implements AutoCloseable {
             if (next == null || next.getClass() != SetVariableAction.class) return false;
             SetVariableAction set = (SetVariableAction) next;
             if (input != set.getInPin() || input.getLinks().size() != 1 || input.getLinkedPin(task) != output
-                    || !conditionWrite(task, set)) return false;
+                    || !localWrite(task, set)) return false;
             output = set.getOutPin();
         }
         return writes == 0;
+    }
+
+    // 沿用快照的具体类型判定。非有限数、文本值为 null 和异种数值同步仍由原路径处理。
+    private static boolean scalar(PinBase value) {
+        return switch (PinStorage.classify(value)) {
+            case BOOL, I32, I64, RANGE, TEXT -> true;
+            case F32, F64 -> Double.isFinite(((PinNumber<?>) value).doubleValue());
+            default -> false;
+        };
     }
 
     // 不读取全局存档。要求变量、UID、声明值与当前值均绑定在同一任务和同一针脚类型上。
@@ -184,22 +196,28 @@ public final class TaskFrames implements AutoCloseable {
         Variable variable = task.getVariable(id);
         Pin pin = action.getPins().get(slot);
         return variable != null && variable.getParent() == task && action.getPinByUid(id) == pin
-                && pin.isSameClass(variable.getValue()) && pin.isSameClass(variable.getSaveValue());
+                && pin.isSameClass(variable.getValue()) && pin.isSameClass(variable.getSaveValue())
+                && scalar(variable.getValue()) && scalar(variable.getSaveValue()) && scalar(pin.getValue());
     }
 
-    // 保存开关必须显式关闭。只接受已登记的布尔或范围结果直接连向局部变量。
-    private static boolean conditionWrite(Task task, SetVariableAction set) {
+    // 保存开关必须显式关闭。常量、同型局部读取及条件结果沿用 SetVariableAction.assign 逐次通知。
+    private static boolean localWrite(Task task, SetVariableAction set) {
         var pins = set.getPins();
         if (pins.size() != 4 || pins.get(0) != set.getInPin() || pins.get(1) != set.getOutPin()
                 || !localVariable(task, set, set.getVarId(), 2)) return false;
         Pin save = pins.get(3), value = pins.get(2);
         if (!save.isSameClass(PinBoolean.class) || save.isLinked() || save.getValue(PinBoolean.class).getValue()
-                || value.isOut() || value.getLinks().size() != 1) return false;
+                || value.isOut()) return false;
+        if (!value.isLinked()) return true;
+        if (value.getLinks().size() != 1) return false;
         Pin result = value.getLinkedPin(task);
         if (result == null || !result.isOut() || !value.isSameClass(result)
                 || !set.getId().equals(result.getLinks().get(value.getId()))) return false;
         Action leaf = task.getAction(result.getOwnerId());
-        if (leaf == null || ExecutionCapability.of(leaf) != ExecutionCapability.VALUE) return false;
+        if (leaf == null) return false;
+        // 所有 GET 已在同一轮结构检查中验证过本地作用域、唯一输出和初始值。
+        if (leaf.getClass() == GetVariableAction.class) return leaf.getPins().get(0) == result;
+        if (ExecutionCapability.of(leaf) != ExecutionCapability.VALUE) return false;
         return switch (leaf.getType()) {
             case BOOLEAN_AND, BOOLEAN_NOT, NUMBER_GREATER, CHECK_NUMBER_IN_VALUE_AREA -> value.isSameClass(PinBoolean.class);
             case NUMBER_TO_VALUE_AREA -> value.isSameClass(PinValueArea.class);
@@ -319,6 +337,13 @@ public final class TaskFrames implements AutoCloseable {
                 return 0;
             }
             case RustFrames.CONDITION -> {
+                // 仅混合帧任务使用，轮询不增加执行步数。停止时不确认任一出口。
+                if (action instanceof WaitConditionAction wait) {
+                    Pin output = wait.awaitCondition(run);
+                    if (output == null) return 0;
+                    wait.beforeExecuteNext(run, output);
+                    return output == wait.getOutPin() ? 1 : 0;
+                }
                 PinBoolean condition = action.getPinValue(run, action.getPins().get(2));
                 boolean yes = condition.getValue();
                 action.beforeExecuteNext(run, action.getPins().get(yes ? 1 : 3));

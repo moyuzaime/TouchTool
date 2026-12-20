@@ -13,6 +13,7 @@ import top.bogey.touch_tool.bean.action.logic.ForLoopAction;
 import top.bogey.touch_tool.bean.action.logic.IfConditionAction;
 import top.bogey.touch_tool.bean.action.logic.SequenceExecuteAction;
 import top.bogey.touch_tool.bean.action.logic.ParallelExecuteAction;
+import top.bogey.touch_tool.bean.action.logic.WaitConditionAction;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.parent.ExecuteAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
@@ -98,6 +99,7 @@ final class FramePlan {
     private static void checkSource(Task task, Action action) {
         if (task.getAction(action.getId()) != action || ExecutionCapability.of(action) == ExecutionCapability.JAVA)
             throw rejected(action);
+        if (action instanceof WaitConditionAction wait && !wait.hasFixedWaitPins()) throw rejected(action);
         for (Pin pin : action.getPins()) {
             if (!action.getId().equals(pin.getOwnerId()) || action.getPinById(pin.getId()) != pin)
                 throw invalid(task, action, pin);
@@ -170,6 +172,10 @@ final class FramePlan {
                     outputs.add(condition.getOutPin());
                     outputs.add(pins.get(3));
                     rows.add(new Row(task, i, action, condition.getInPin(), RustFrames.CONDITION, outputs));
+                } else if (action instanceof WaitConditionAction wait) {
+                    if (!wait.hasFixedWaitPins()) throw rejected(action);
+                    rows.add(new Row(task, i, action, wait.getInPin(), RustFrames.CONDITION,
+                            List.of(wait.getOutPin(), wait.getPins().get(2))));
                 } else if (action instanceof ParallelExecuteAction parallel) {
                     List<Pin> pins = parallel.getPins();
                     List<Pin> outputs = new ArrayList<>();

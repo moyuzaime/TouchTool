@@ -133,8 +133,9 @@ public class EngineComputeDeviceTest {
              var run = RustVm.start(plan, 0);
              var peer = RustVm.start(plan, 0)) {
             long[][] first = new long[2][];
-            List<Integer> lengths = new ArrayList<>();
+            List<Integer> lengths = new ArrayList<>(), peerStatuses = new ArrayList<>();
             var other = new RustVm.TraceReader(peer, (event, batch) -> {
+                peerStatuses.add(event.status());
                 assertNotSame(first[0], batch);
                 if (event.status() == RustVm.YIELD) assertArrayEquals(first[1], batch);
                 else {
@@ -169,6 +170,7 @@ public class EngineComputeDeviceTest {
             assertThrows(IllegalStateException.class, () -> reader[0].advance(4));
             RustVm.signal(peer, RustVm.STOP);
             other.advance(4);
+            assertEquals(List.of(RustVm.YIELD, RustVm.STOPPED), peerStatuses);
             assertThrows(IllegalStateException.class, () -> other.advance(4));
         }
         assertEquals(handles, RustCore.activeHandles());

@@ -259,9 +259,9 @@ public class TaskRunnable implements Runnable {
                     }
                 });
             } catch (Throwable e) {
-                // 并行卡按停止信号判断是否达成完成数。业务失败或结果未知不能当成正常结束。
+                // 异常分支不能计入完成数。只标记当前分支，父级和兄弟分支仍按各自的状态收尾。
+                if ((businessFailure != null || startAction instanceof InnerStartAction) && !isStopped()) stop(false);
                 if (businessFailure != null) {
-                    if (!isStopped()) stop(false);
                     // 异常消息可能含路径、请求正文或令牌，业务错误只输出定位字段和异常类型。
                     String message = businessFailure + " exception=" + e.getClass().getSimpleName()
                             + " build=" + diagnosticBuild() + " phase=dispatch stopped=" + isStopped();

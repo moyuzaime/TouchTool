@@ -230,7 +230,12 @@ public class ConditionWriteDeviceTest {
         reject(g -> g.d.getPins().get(3).setValue(null));
         reject(g -> g.start.getExecutePin().clearLinks(g.task));
         reject(g -> g.b.getOutPin().clearLinks(g.task));
-        reject(g -> g.c.getPins().get(2).clearLinks(g.task));
+        // 断开后同型常量允许本地直写，异型常量必须在第一笔写入前拒绝。
+        reject(g -> {
+            Pin value = g.c.getPins().get(2);
+            value.clearLinks(g.task);
+            value.setValue(new PinDouble(1));
+        });
         reject(g -> g.task.addAction(new ForLoopAction()));
         reject(g -> g.task.addAction(new GetVariableAction(new Variable(new PinBoolean()))));
         reject(g -> g.task.addAction(new BooleanNotAction() {}));

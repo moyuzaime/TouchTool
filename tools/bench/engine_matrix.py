@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "app/src/main/java/top/bogey/touch_tool"
-REPORT = ROOT / "docs/reports/performance/R17/actions.md"
+REPORT = ROOT / "docs/reports/performance/R18/actions.md"
 FORMULAS = {"NUMBER_TO_INT", "NUMBER_ABS", "NUMBER_ADD", "NUMBER_SUB", "NUMBER_MUL", "NUMBER_DIV", "NUMBER_MOD"}
 FRAME_LEAVES = {
     "BOOLEAN_AND": "与、或、短路开启及关闭",
@@ -84,10 +84,12 @@ def classify(key, adapters):
     if key == "DELAY":
         return "B", "固定范围或帧内 Java 延时", "Sequence", "等待、暂停、超限、错误"
     if key in {"CUSTOM_START", "CUSTOM_END", "EXECUTE_TASK", "PARALLEL_LOGIC"}:
-        checks = "完成数、超时、拒绝、早停、父级停止" if key == "PARALLEL_LOGIC" else "嵌套、传参、返回出口和作用域"
+        checks = "完成数、超时、拒绝、早停、父级停止、异常收尾" if key == "PARALLEL_LOGIC" else "嵌套、传参、返回出口和作用域"
         return "B", "子任务或分支帧通过预检", "Frames", checks
     if key in {"GET_VARIABLE", "SET_VARIABLE"}:
-        return "A/B", "局部数值闭环或帧内 Java 变量", "Compute / Scope", "值、作用域、持久化回退"
+        return "A/B", "局部数值闭环或帧内 Java 变量", "Compute / Scope / LocalVariable", "局部同型读写、作用域、通知顺序与持久化回退"
+    if key == "WAIT_IF_LOGIC":
+        return "B", "混合帧中沿用 Java 轮询", "WaitCondition", "成功、超时、停止和间隔"
     if key in {"IF_LOGIC", "SEQUENCE_LOGIC"}:
         return "B", "控制帧，Java 按需取值", "Frames", "顺序与分支、嵌套与短路"
     if key in FRAME_LEAVES:
@@ -148,7 +150,7 @@ def build():
         counts[path] += 1
         table.append(f"| {titles[resource]} | `{key}` | `{cls}` | {path} | {scope} | {fixture} | {checks} |")
     summary = "、".join(f"{key} {counts[key]} 张" for key in sorted(counts))
-    return f"""# R17 动作执行路径
+    return f"""# R18 动作执行路径
 
 注册表共 {len(rows)} 项，{summary}。内部起点 INNER_START 不在卡片注册表中，只跟随父任务已经确定的路径。任意一项不满足预检，整任务在启动前选择 Java。默认仍关闭 Rust 任务引擎。
 
@@ -171,7 +173,7 @@ if __name__ == "__main__":
         if capabilities != CAPABILITIES.read_text(encoding="utf-8"):
             raise SystemExit("动作能力与注册表不一致")
         if output != REPORT.read_text(encoding="utf-8"):
-            raise SystemExit("R17 动作路径表与注册信息不一致")
+            raise SystemExit("R18 动作路径表与注册信息不一致")
     else:
         CAPABILITIES.write_text(capabilities, encoding="utf-8", newline="\n")
         REPORT.parent.mkdir(exist_ok=True, parents=True)
