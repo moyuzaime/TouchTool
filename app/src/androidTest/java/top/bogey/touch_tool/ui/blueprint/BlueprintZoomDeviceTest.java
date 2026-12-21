@@ -19,6 +19,8 @@ import android.view.InputDevice;
 import android.view.Window;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -50,6 +52,46 @@ import top.bogey.touch_tool.ui.blueprint.pin.PinView;
 
 @RunWith(AndroidJUnit4.class)
 public class BlueprintZoomDeviceTest {
+    // 实卡已挂载时，系统只能读到画布本身，顶栏搜索仍单独可见。
+    @Test
+    public void canvasIsSingleAccessibilityNode() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Task task = new Task();
+        task.setTitle("画布无障碍节点");
+        DelayAction action = new DelayAction();
+        action.setPos(6, 4);
+        task.addAction(action);
+        TaskSaver saver = TaskSaver.getInstance();
+        saver.saveTask(task);
+        try {
+            openTask(instrumentation, task);
+            await(instrumentation, activity -> {
+                CardLayoutView layout = activity.findViewById(R.id.cardLayout);
+                ActionCard card = layout == null ? null : layout.getActionCard(action);
+                return card != null && card.getWidth() > 0 && card.isNeedDraw();
+            });
+            instrumentation.runOnMainSync(() -> {
+                CardLayoutView layout = MainApplication.getInstance().getActivity().findViewById(R.id.cardLayout);
+                ActionCard card = layout.getActionCard(action);
+                assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, card.getImportantForAccessibility());
+                AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                assertFalse(layout.requestSendAccessibilityEvent(card, event));
+                event.recycle();
+            });
+            instrumentation.waitForIdleSync();
+            UiAutomation automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+            AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+            String prefix = instrumentation.getTargetContext().getPackageName() + ":id/";
+            List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(prefix + "cardLayout");
+            assertEquals(1, nodes.size());
+            assertEquals("蓝图画布", nodes.get(0).getContentDescription().toString());
+            assertEquals(0, nodes.get(0).getChildCount());
+            assertFalse(root.findAccessibilityNodeInfosByViewId(prefix + "searchButton").isEmpty());
+        } finally {
+            closeTask(instrumentation, saver, task);
+        }
+    }
+
     // 同一张卡从短坐标移到负数长坐标，命中尺寸缓存后也要完整显示并避开结果针脚。
     @Test
     public void positionFitsBelowPinsAfterMovingAndZooming() throws Exception {

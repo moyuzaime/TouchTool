@@ -31,6 +31,7 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ArrayAdapter;
@@ -374,8 +375,26 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private final Set<ActionCard> checkPendingCards = new HashSet<>();
     private boolean checkPendingScheduled = false;
 
+    // 服务要求包含非重要控件时，也只提供画布节点。
+    @Override
+    public void addChildrenForAccessibility(ArrayList<View> children) {
+    }
+
+    // 阻止针脚编辑、卡片刷新产生的子控件事件向窗口冒泡。
+    @Override
+    public boolean onRequestSendAccessibilityEvent(View child, AccessibilityEvent event) {
+        return false;
+    }
+
+    // 子树内容变化走独立的父链通知路径。
+    @Override
+    public void notifySubtreeAccessibilityStateChanged(View child, View source, int changeType) {
+    }
+
     public CardLayoutView(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        setContentDescription(context.getString(R.string.blueprint_canvas));
         linkScene.bindLayers(layers);
 
         setSaveEnabled(false);
@@ -1628,6 +1647,8 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
     @Override public void onViewAdded(View child) {
         super.onViewAdded(child);
+        // 卡片和预览层每次挂载（含复用）都隐藏整棵子树，保留画布自身。
+        child.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if (child instanceof BlueprintRenderer.Layer layer) {
             invalidateLayerCoverage();
             layerIds.add(layer.action.getId());
