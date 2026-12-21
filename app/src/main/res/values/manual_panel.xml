@@ -1,0 +1,39 @@
+<resources>
+    <string name="panel_options">集合悬浮窗</string>
+    <string name="panel_idle">限时收拢</string>
+    <string name="panel_idle_desc">松手后开始计时，操作时暂停</string>
+    <string name="panel_seconds">空闲时间</string>
+    <string name="panel_seconds_desc">展开后无操作时自动收拢</string>
+    <string name="panel_run">执行自动收拢</string>
+    <string name="panel_run_desc">从面板启动成功后收拢，任务继续执行</string>
+    <string name="panel_resume">继续执行时收拢</string>
+    <string name="panel_resume_desc">从暂停状态恢复时也收拢</string>
+    <string name="panel_swipe">呼出方式</string>
+    <string name="panel_swipe_desc">从细条向内滑动展开，从面板向外滑动收拢</string>
+    <string-array name="panel_swipe_values">
+        <item>点击</item>
+        <item>侧滑</item>
+        <item>两者</item>
+    </string-array>
+    <string name="panel_distance">侧滑距离</string>
+    <string name="panel_distance_desc">滑动超过此距离后松手生效</string>
+    <string name="panel_length">侧边条长度</string>
+    <string name="panel_length_desc">调整收拢时的可见长度</string>
+    <string name="panel_thickness">侧边条粗细</string>
+    <string name="panel_thickness_desc">触摸宽度由下方的悬浮窗收起宽度控制</string>
+    <string name="panel_side">停靠方向</string>
+    <string name="panel_side_desc">指定侧边后只能上下拖动</string>
+    <string-array name="panel_side_values">
+        <item>自动</item>
+        <item>左侧</item>
+        <item>右侧</item>
+    </string-array>
+    <string name="panel_lock">锁定位置</string>
+    <string name="panel_lock_desc">禁止拖动，仍可点击和侧滑</string>
+    <string name="panel_custom">自定义纵向位置</string>
+    <string name="panel_custom_desc">按可用高度定位，关闭后使用上次拖动的位置</string>
+    <string name="panel_portrait">竖屏位置</string>
+    <string name="panel_portrait_desc">从顶部到底部</string>
+    <string name="panel_landscape">横屏位置</string>
+    <string name="panel_landscape_desc">从顶部到底部</string>
+</resources>

@@ -169,6 +169,19 @@ public class SettingSaver {
     /// 手动执行悬浮窗展开状态
     public final static SettingSave<Boolean> MANUAL_PLAY_VIEW_EXPAND_STATE = new SettingSave<>(SettingKeys.MANUAL_PLAY_VIEW_EXPAND_STATE);
     /// 手动执行悬浮窗位置
+    public final static SettingSave<Boolean> MANUAL_PANEL_IDLE = new SettingSave<>(SettingKeys.MANUAL_PANEL_IDLE);
+    public final static SettingSave<Integer> MANUAL_PANEL_SECONDS = new SettingSave<>(SettingKeys.MANUAL_PANEL_SECONDS);
+    public final static SettingSave<Boolean> MANUAL_PANEL_RUN = new SettingSave<>(SettingKeys.MANUAL_PANEL_RUN);
+    public final static SettingSave<Boolean> MANUAL_PANEL_RESUME = new SettingSave<>(SettingKeys.MANUAL_PANEL_RESUME);
+    public final static SettingSave<Integer> MANUAL_PANEL_SWIPE = new SettingSave<>(SettingKeys.MANUAL_PANEL_SWIPE);
+    public final static SettingSave<Integer> MANUAL_PANEL_DISTANCE = new SettingSave<>(SettingKeys.MANUAL_PANEL_DISTANCE);
+    public final static SettingSave<Integer> MANUAL_PANEL_LENGTH = new SettingSave<>(SettingKeys.MANUAL_PANEL_LENGTH);
+    public final static SettingSave<Integer> MANUAL_PANEL_THICKNESS = new SettingSave<>(SettingKeys.MANUAL_PANEL_THICKNESS);
+    public final static SettingSave<Integer> MANUAL_PANEL_SIDE = new SettingSave<>(SettingKeys.MANUAL_PANEL_SIDE);
+    public final static SettingSave<Boolean> MANUAL_PANEL_LOCK = new SettingSave<>(SettingKeys.MANUAL_PANEL_LOCK);
+    public final static SettingSave<Boolean> MANUAL_PANEL_CUSTOM = new SettingSave<>(SettingKeys.MANUAL_PANEL_CUSTOM);
+    public final static SettingSave<Integer> MANUAL_PANEL_PORTRAIT = new SettingSave<>(SettingKeys.MANUAL_PANEL_PORTRAIT);
+    public final static SettingSave<Integer> MANUAL_PANEL_LANDSCAPE = new SettingSave<>(SettingKeys.MANUAL_PANEL_LANDSCAPE);
     public final static SettingSave<Point> MANUAL_PLAY_VIEW_POS = new SettingSave<>(SettingKeys.MANUAL_PLAY_VIEW_POS);
     /// 手动执行悬浮窗显示时机
     public final static SettingSave<Integer> MANUAL_PLAY_VIEW_SHOW_TYPE = new SettingSave<>(SettingKeys.MANUAL_PLAY_VIEW_SHOW_TYPE);

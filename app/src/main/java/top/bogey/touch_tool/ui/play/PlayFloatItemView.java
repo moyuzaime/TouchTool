@@ -48,6 +48,7 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
     protected int playState = PLAY_STATE_STOPPED;
     protected TaskRunnable runnable;
     protected boolean remove = false;
+    private PlayFloatView panel;
     // 运行态角标（F2/D1/D3）：每秒刷新所在屏、主屏占用、失败原因
     private final Handler badgeHandler = new Handler(Looper.getMainLooper());
     private final Runnable badgeTick = new Runnable() {
@@ -77,11 +78,13 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
                 if (pauseType == 0) pause();
                 else stop();
             } else {
-                if (!resume()) {
+                boolean resumed = resume();
+                if (!resumed) {
                     MainAccessibilityService service = MainApplication.getInstance().getService();
                     if (service == null || !service.isEnabled()) return;
                     runnable = service.runTask(task, startAction, this);
                 }
+                if (runnable != null && panel != null) panel.onManualRun(resumed);
             }
         });
 
@@ -112,6 +115,11 @@ public class PlayFloatItemView extends FrameLayout implements ITaskListener {
 
         DisplayUtil.setViewWidth(binding.cardLayout, sizePx);
         DisplayUtil.setViewHeight(binding.cardLayout, heightPx);
+    }
+
+    // 仅集合模式的执行按钮联动收拢。
+    void setPanel(PlayFloatView panel) {
+        this.panel = panel;
     }
 
     public boolean check(Task task, StartAction startAction) {

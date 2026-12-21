@@ -1,0 +1,168 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <com.google.android.material.textview.MaterialTextView
+        style="@style/Theme.TouchTool.SectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="?attr/defaultPadding"
+        android:text="@string/panel_options" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/panel_idle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="top"
+        app:icon="@drawable/icon_touch_app"
+        app:description="@string/panel_idle_desc"
+        app:title="@string/panel_idle" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_seconds"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_seconds_desc"
+        app:collapsible="true"
+        app:min="1"
+        app:max="300"
+        app:value="5"
+        app:title="@string/panel_seconds" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/panel_run"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_touch_app"
+        app:description="@string/panel_run_desc"
+        app:title="@string/panel_run" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/panel_resume"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_touch_app"
+        app:description="@string/panel_resume_desc"
+        app:title="@string/panel_resume" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+        android:id="@+id/panel_swipe"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_draw"
+        app:description="@string/panel_swipe_desc"
+        app:options="@array/panel_swipe_values"
+        app:title="@string/panel_swipe" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_distance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_distance_desc"
+        app:collapsible="true"
+        app:min="12"
+        app:max="80"
+        app:value="24"
+        app:title="@string/panel_distance" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_length"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_length_desc"
+        app:collapsible="true"
+        app:min="24"
+        app:max="320"
+        app:value="40"
+        app:title="@string/panel_length" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_thickness"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_thickness_desc"
+        app:collapsible="true"
+        app:min="2"
+        app:max="10"
+        app:value="4"
+        app:title="@string/panel_thickness" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect
+        android:id="@+id/panel_side"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_draw"
+        app:description="@string/panel_side_desc"
+        app:options="@array/panel_side_values"
+        app:title="@string/panel_side" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/panel_lock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_touch_app"
+        app:description="@string/panel_lock_desc"
+        app:title="@string/panel_lock" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch
+        android:id="@+id/panel_custom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_touch_app"
+        app:description="@string/panel_custom_desc"
+        app:title="@string/panel_custom" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_portrait"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="middle"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_portrait_desc"
+        app:collapsible="true"
+        app:min="0"
+        app:max="100"
+        app:value="50"
+        app:title="@string/panel_portrait" />
+
+    <top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider
+        android:id="@+id/panel_landscape"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="?attr/defaultOffset"
+        app:rowCorner="bottom"
+        app:icon="@drawable/icon_zoom_in_map"
+        app:description="@string/panel_landscape_desc"
+        app:collapsible="true"
+        app:min="0"
+        app:max="100"
+        app:value="50"
+        app:title="@string/panel_landscape" />
+</LinearLayout>

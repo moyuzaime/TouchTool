@@ -1,6 +1,26 @@
 {
   "items": [
     {
+      "source": "manual-options.png",
+      "out": "manual-options.png",
+      "crop": [0, 224, 1080, 1550],
+      "boxes": [
+        {"n": 1, "x": 111, "y": 125, "w": 519, "h": 337},
+        {"n": 2, "x": 111, "y": 501, "w": 625, "h": 326},
+        {"n": 3, "x": 111, "y": 868, "w": 922, "h": 490}
+      ]
+    },
+    {
+      "source": "manual-position.png",
+      "out": "manual-position.png",
+      "crop": [0, 244, 1080, 1610],
+      "boxes": [
+        {"n": 4, "x": 110, "y": 53, "w": 514, "h": 326},
+        {"n": 5, "x": 110, "y": 420, "w": 912, "h": 464},
+        {"n": 6, "x": 110, "y": 940, "w": 912, "h": 616}
+      ]
+    },
+    {
       "source": "manual-handle.png",
       "out": "manual-handle.png",
       "crop": [120, 0, 260, 340],

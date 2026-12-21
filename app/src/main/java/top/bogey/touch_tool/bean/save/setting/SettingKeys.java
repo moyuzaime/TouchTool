@@ -204,6 +204,19 @@ public class SettingKeys {
     public final static SettingDef<Boolean> MANUAL_PLAY_VIEW_EXPAND_STATE = new SettingDef<>("MANUAL_PLAY_VIEW_EXPAND_STATE", "悬浮窗", false, 0);
 
     /// 手动执行悬浮窗位置
+    public final static SettingDef<Boolean> MANUAL_PANEL_IDLE = new SettingDef<>("MANUAL_PANEL_IDLE", "悬浮窗", false, R.string.panel_idle);
+    public final static SettingDef<Integer> MANUAL_PANEL_SECONDS = new SettingDef<>("MANUAL_PANEL_SECONDS", "悬浮窗", 5, R.string.panel_seconds);
+    public final static SettingDef<Boolean> MANUAL_PANEL_RUN = new SettingDef<>("MANUAL_PANEL_RUN", "悬浮窗", false, R.string.panel_run);
+    public final static SettingDef<Boolean> MANUAL_PANEL_RESUME = new SettingDef<>("MANUAL_PANEL_RESUME", "悬浮窗", true, R.string.panel_resume);
+    public final static SettingDef<Integer> MANUAL_PANEL_SWIPE = new SettingDef<>("MANUAL_PANEL_SWIPE", "悬浮窗", 0, R.string.panel_swipe);
+    public final static SettingDef<Integer> MANUAL_PANEL_DISTANCE = new SettingDef<>("MANUAL_PANEL_DISTANCE", "悬浮窗", 24, R.string.panel_distance);
+    public final static SettingDef<Integer> MANUAL_PANEL_LENGTH = new SettingDef<>("MANUAL_PANEL_LENGTH", "悬浮窗", 40, R.string.panel_length);
+    public final static SettingDef<Integer> MANUAL_PANEL_THICKNESS = new SettingDef<>("MANUAL_PANEL_THICKNESS", "悬浮窗", 4, R.string.panel_thickness);
+    public final static SettingDef<Integer> MANUAL_PANEL_SIDE = new SettingDef<>("MANUAL_PANEL_SIDE", "悬浮窗", 0, R.string.panel_side);
+    public final static SettingDef<Boolean> MANUAL_PANEL_LOCK = new SettingDef<>("MANUAL_PANEL_LOCK", "悬浮窗", false, R.string.panel_lock);
+    public final static SettingDef<Boolean> MANUAL_PANEL_CUSTOM = new SettingDef<>("MANUAL_PANEL_CUSTOM", "悬浮窗", false, R.string.panel_custom);
+    public final static SettingDef<Integer> MANUAL_PANEL_PORTRAIT = new SettingDef<>("MANUAL_PANEL_PORTRAIT", "悬浮窗", 50, R.string.panel_portrait);
+    public final static SettingDef<Integer> MANUAL_PANEL_LANDSCAPE = new SettingDef<>("MANUAL_PANEL_LANDSCAPE", "悬浮窗", 50, R.string.panel_landscape);
     public final static SettingDef<Point> MANUAL_PLAY_VIEW_POS = new SettingDef<>("MANUAL_PLAY_VIEW_POS", "悬浮窗", new Point(0, 0), 0);
 
     /// 手动执行悬浮窗显示时机

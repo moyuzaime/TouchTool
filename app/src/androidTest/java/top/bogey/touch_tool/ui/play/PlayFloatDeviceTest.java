@@ -72,6 +72,92 @@ public class PlayFloatDeviceTest {
         test.get();
     }
 
+    // 在活动窗口内验证锁定、侧滑阈值、按住暂停计时和执行收拢，不触发存档任务。
+    @Test public void manualPanelGestures() throws Exception {
+        Assume.assumeTrue(Bench.app.getPackageName().endsWith(".debug") || Bench.app.getPackageName().endsWith(".r0"));
+        Activity activity = Bench.foreground(false);
+        var inst = InstrumentationRegistry.getInstrumentation();
+        var state = SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get();
+        var swipe = SettingSaver.MANUAL_PANEL_SWIPE.get();
+        var lock = SettingSaver.MANUAL_PANEL_LOCK.get();
+        var idle = SettingSaver.MANUAL_PANEL_IDLE.get();
+        var seconds = SettingSaver.MANUAL_PANEL_SECONDS.get();
+        var run = SettingSaver.MANUAL_PANEL_RUN.get();
+        var distance = SettingSaver.MANUAL_PANEL_DISTANCE.get();
+        var length = SettingSaver.MANUAL_PANEL_LENGTH.get();
+        PlayFloatView[] panel = new PlayFloatView[1];
+        try {
+            inst.runOnMainSync(() -> {
+                SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(false);
+                SettingSaver.MANUAL_PANEL_SWIPE.set(1);
+                SettingSaver.MANUAL_PANEL_LOCK.set(true);
+                SettingSaver.MANUAL_PANEL_IDLE.set(true);
+                SettingSaver.MANUAL_PANEL_SECONDS.set(1);
+                SettingSaver.MANUAL_PANEL_RUN.set(true);
+                SettingSaver.MANUAL_PANEL_DISTANCE.set(24);
+                SettingSaver.MANUAL_PANEL_LENGTH.set(96);
+                panel[0] = new PlayFloatView(activity);
+                ViewGroup items = panel[0].findViewById(R.id.buttonBox);
+                items.addView(new View(activity), 100, 100);
+                activity.addContentView(panel[0], new FrameLayout.LayoutParams(WRAP, WRAP));
+            });
+            inst.waitForIdleSync();
+            PlayFloatView view = panel[0];
+            View handle = view.findViewById(R.id.dragSpaceButton);
+            float dp = activity.getResources().getDisplayMetrics().density;
+            assertTrue(handle.getHeight() >= 96 * dp);
+            inst.runOnMainSync(() -> {
+                gesture(view, 0, 0);
+                gesture(view, 16 * dp, 0);
+                gesture(view, 0, 60 * dp);
+            });
+            SystemClock.sleep(400);
+            assertTrue(handle.isShown());
+            inst.runOnMainSync(() -> gesture(view, 60 * dp, 0));
+            SystemClock.sleep(450);
+            assertFalse(handle.isShown());
+            inst.runOnMainSync(() -> send(view, MotionEvent.ACTION_DOWN, 4, view.getHeight() - 8));
+            SystemClock.sleep(1250);
+            assertFalse(handle.isShown());
+            inst.runOnMainSync(() -> send(view, MotionEvent.ACTION_CANCEL, 4, view.getHeight() - 8));
+            SystemClock.sleep(1550);
+            assertTrue(handle.isShown());
+            inst.runOnMainSync(() -> gesture(view, 60 * dp, 0));
+            SystemClock.sleep(420);
+            assertFalse(handle.isShown());
+            inst.runOnMainSync(() -> view.onManualRun(false));
+            SystemClock.sleep(400);
+            assertTrue(handle.isShown());
+        } finally {
+            inst.runOnMainSync(() -> {
+                if (panel[0] != null && panel[0].getParent() instanceof ViewGroup host) host.removeView(panel[0]);
+                SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(state);
+                SettingSaver.MANUAL_PANEL_SWIPE.set(swipe);
+                SettingSaver.MANUAL_PANEL_LOCK.set(lock);
+                SettingSaver.MANUAL_PANEL_IDLE.set(idle);
+                SettingSaver.MANUAL_PANEL_SECONDS.set(seconds);
+                SettingSaver.MANUAL_PANEL_RUN.set(run);
+                SettingSaver.MANUAL_PANEL_DISTANCE.set(distance);
+                SettingSaver.MANUAL_PANEL_LENGTH.set(length);
+            });
+        }
+    }
+
+    // 从左侧细条起手，滑出触摸范围后仍交给原窗口。
+    private static void gesture(View view, float dx, float dy) {
+        send(view, MotionEvent.ACTION_DOWN, 5, 12);
+        send(view, MotionEvent.ACTION_MOVE, 5 + dx, 12 + dy);
+        send(view, MotionEvent.ACTION_UP, 5 + dx, 12 + dy);
+    }
+
+    // 直接向测试窗口分发触摸，避免操作其他应用。
+    private static void send(View view, int action, float x, float y) {
+        long time = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(time, time, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
     // 直接测量内容自然尺寸，避免依赖设备的窗口动画倍率和下一次布局时机。
     private static void measure(View view) {
         int spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);

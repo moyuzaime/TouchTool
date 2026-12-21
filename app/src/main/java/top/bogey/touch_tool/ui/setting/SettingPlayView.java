@@ -13,6 +13,10 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.save.setting.SettingSave;
+import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSelect;
+import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSlider;
+import top.bogey.touch_tool.ui.setting.widget.SettingWidgetSwitch;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.databinding.ViewSettingPlayViewBinding;
 import top.bogey.touch_tool.ui.MainActivity;
@@ -90,10 +94,33 @@ public class SettingPlayView extends Fragment {
         binding.notPlayHideAlpha.setSliderOnChangeListener((slider, value, fromUser) -> SettingSaver.MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL.set((int) value));
         binding.notPlayHideAlpha.setValue(SettingSaver.MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL.get());
 
+        var panel = binding.panelOptions;
+        bindSwitch(panel.panelIdle, SettingSaver.MANUAL_PANEL_IDLE);
+        bindSlider(panel.panelSeconds, SettingSaver.MANUAL_PANEL_SECONDS, "%d 秒");
+        bindSwitch(panel.panelRun, SettingSaver.MANUAL_PANEL_RUN);
+        bindSwitch(panel.panelResume, SettingSaver.MANUAL_PANEL_RESUME);
+        bindSelect(panel.panelSwipe, SettingSaver.MANUAL_PANEL_SWIPE);
+        bindSlider(panel.panelDistance, SettingSaver.MANUAL_PANEL_DISTANCE, "%d dp");
+        bindSlider(panel.panelLength, SettingSaver.MANUAL_PANEL_LENGTH, "%d dp");
+        bindSlider(panel.panelThickness, SettingSaver.MANUAL_PANEL_THICKNESS, "%d dp");
+        bindSelect(panel.panelSide, SettingSaver.MANUAL_PANEL_SIDE);
+        bindSwitch(panel.panelLock, SettingSaver.MANUAL_PANEL_LOCK);
+        bindSwitch(panel.panelCustom, SettingSaver.MANUAL_PANEL_CUSTOM);
+        bindSlider(panel.panelPortrait, SettingSaver.MANUAL_PANEL_PORTRAIT, "%d%%");
+        bindSlider(panel.panelLandscape, SettingSaver.MANUAL_PANEL_LANDSCAPE, "%d%%");
+
         // 重置位置
         binding.manualPlayReset.setOnClickListener(v -> {
             SettingSaver.MANUAL_PLAY_VIEW_POS.set(new Point());
+            SettingSaver.MANUAL_PANEL_SIDE.set(0);
+            SettingSaver.MANUAL_PANEL_LOCK.set(false);
+            SettingSaver.MANUAL_PANEL_CUSTOM.set(false);
+            panel.panelSide.checkIndex(0);
+            panel.panelLock.setChecked(false);
+            panel.panelCustom.setChecked(false);
             SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(true);
+            updatePanel();
+            PlayFloatView.resetPosition();
             Toast.makeText(activity, R.string.preference_setting_manual_play_reset_tips, Toast.LENGTH_SHORT).show();
         });
 
@@ -135,9 +162,54 @@ public class SettingPlayView extends Fragment {
 
         refreshExpandView();
         refreshSingleView();
-        refreshCloseView();
+        updatePanel();
 
         return binding.getRoot();
+    }
+
+    // 切换后同步相关选项和已显示的集合悬浮窗。
+    private void updatePanel() {
+        var panel = binding.panelOptions;
+        panel.panelSeconds.setVisibility(SettingSaver.MANUAL_PANEL_IDLE.get() ? View.VISIBLE : View.GONE);
+        panel.panelResume.setVisibility(SettingSaver.MANUAL_PANEL_RUN.get() ? View.VISIBLE : View.GONE);
+        panel.panelDistance.setVisibility(SettingSaver.MANUAL_PANEL_SWIPE.get() != 0 ? View.VISIBLE : View.GONE);
+        int position = SettingSaver.MANUAL_PANEL_CUSTOM.get() ? View.VISIBLE : View.GONE;
+        panel.panelPortrait.setVisibility(position);
+        panel.panelLandscape.setVisibility(position);
+        refreshCloseView();
+        PlayFloatView.refreshOptions();
+    }
+
+    // 初始化开关后再监听，避免初始化时写入配置。
+    private void bindSwitch(SettingWidgetSwitch row, SettingSave<Boolean> key) {
+        row.setChecked(key.get());
+        row.setOnSwitchClickListener(v -> {
+            key.set(row.isChecked());
+            updatePanel();
+        });
+    }
+
+    // 单选项按资源数组下标保存。
+    private void bindSelect(SettingWidgetSelect row, SettingSave<Integer> key) {
+        row.checkIndex(key.get());
+        row.setOnButtonCheckedListener((group, id, checked) -> {
+            if (checked) {
+                key.set(group.indexOfChild(group.findViewById(id)));
+                updatePanel();
+            }
+        });
+    }
+
+    // 滑动时同步更新预览。
+    private void bindSlider(SettingWidgetSlider row, SettingSave<Integer> key, String format) {
+        row.setValueFormat(format);
+        row.setValue(key.get());
+        row.setSliderOnChangeListener((slider, value, fromUser) -> {
+            if (fromUser) {
+                key.set((int) value);
+                updatePanel();
+            }
+        });
     }
 
     private void refreshExpandView() {
@@ -169,6 +241,7 @@ public class SettingPlayView extends Fragment {
         int growDpSize = (PlayFloatView.BUTTON_DP_SIZE - buttonDpSize) / 2;
         int px = (int) DisplayUtil.dp2px(requireContext(), buttonDpSize + growDpSize * (size - 1));
         DisplayUtil.setViewWidth(binding.dragButton, px);
+        PlayFloatView.styleHandle(binding.dragButton);
     }
 
     private void refreshSingleView() {

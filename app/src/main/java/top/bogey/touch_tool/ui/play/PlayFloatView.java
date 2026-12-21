@@ -6,6 +6,9 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.ViewConfiguration;
 import android.graphics.Path;
 import android.graphics.Point;
 import android.os.Handler;
@@ -32,6 +35,7 @@ import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.action.start.StartAction;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
+import top.bogey.touch_tool.bean.save.setting.SettingSave;
 import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.databinding.FloatPlayBinding;
 import top.bogey.touch_tool.service.ITaskListener;
@@ -68,10 +72,20 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     private ValueAnimator transition;
     private boolean leftEdge;
     private float progress;
+    private float anchorFraction;
     private int handleColor;
     private int panelColor;
-    private final float handleWidth;
-    private final float handleHeight;
+    private float handleWidth;
+    private float handleHeight;
+    private boolean touching;
+    private boolean moved;
+    private boolean swiping;
+    private boolean downLeft;
+    private float downX, downY;
+    private Point downPos;
+    private final Runnable collapse = () -> {
+        if (isAttachedToWindow() && !touching && transition == null && expanded()) animateExpand(false);
+    };
     private int runningTaskCount = 0;
 
     public static void showActions(List<TaskInfoSummary.ManualExecuteInfo> actions) {
@@ -136,8 +150,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         int growDpSize = (BUTTON_DP_SIZE - buttonDpSize) / 2;
         int px = (int) DisplayUtil.dp2px(context, buttonDpSize + growDpSize * (size - 1));
         DisplayUtil.setViewWidth(binding.dragSpaceButton, px);
-        handleWidth = getResources().getDimension(R.dimen.manual_handle_width);
-        handleHeight = getResources().getDimension(R.dimen.manual_handle_height);
+        applyHandle();
 
         refreshExpand(SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get());
         binding.dragSpaceButton.setOnClickListener(v -> animateExpand(true));
@@ -176,6 +189,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     @Override
     protected void onDetachedFromWindow() {
         if (transition != null) transition.cancel();
+        removeCallbacks(collapse);
         handler.removeCallbacksAndMessages(null);
         super.onDetachedFromWindow();
         MainAccessibilityService service = MainApplication.getInstance().getService();
@@ -191,6 +205,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         Task task = runnable.getStartTask();
         StartAction action = runnable.getStartAction();
         PlayFloatItemView itemView = new PlayFloatItemView(getContext(), task, action);
+        itemView.setPanel(this);
         binding.buttonBox.addView(itemView);
         itemView.setNeedRemove(true);
         itemView.onStart(runnable);
@@ -225,15 +240,77 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         for (TaskInfoSummary.ManualExecuteInfo info : actions) {
             Task task = info.task();
             ManualStartAction action = info.action();
-            if (action.isExpand()) expand = true;
             if (already.contains(action)) continue;
+            if (action.isExpand()) expand = true;
             PlayFloatItemView itemView = new PlayFloatItemView(getContext(), task, action);
             itemView.setVisibility(isHideNotRunningPlayItem() ? View.GONE : View.VISIBLE);
+            itemView.setPanel(this);
             binding.buttonBox.addView(itemView);
         }
-        if (expand && binding.playButtonBox.getVisibility() != VISIBLE) refreshExpand(true);
+        if (expand && transition == null && binding.playButtonBox.getVisibility() != VISIBLE) refreshExpand(true);
 
         needRemove.forEach(PlayFloatItemView::tryRemoveFromParent);
+    }
+
+    // 让设置页预览与收起时的触摸区使用相同尺寸。
+    public static void styleHandle(View view) {
+        Context context = view.getContext();
+        int w = Math.round(DisplayUtil.dp2px(context, SettingSaver.MANUAL_PANEL_THICKNESS.get()));
+        int h = Math.round(DisplayUtil.dp2px(context, SettingSaver.MANUAL_PANEL_LENGTH.get()));
+        LayerDrawable layers = (LayerDrawable) view.getBackground().mutate();
+        layers.setLayerSize(0, w, h);
+        layers.setLayerInsetRight(0, w);
+        ((GradientDrawable) layers.getDrawable(0)).setCornerRadius(w / 2f);
+        DisplayUtil.setViewHeight(view, h + 2 * w);
+        view.invalidate();
+    }
+
+    // 重置时同步当前实例，避免等到窗口重建才回到右侧。
+    public static void resetPosition() {
+        if (FloatWindow.getView(PlayFloatView.class.getName()) instanceof PlayFloatView panel) {
+            FloatWindow.setLocation(PlayFloatView.class.getName(), EAnchor.TOP_LEFT, EAnchor.CENTER_RIGHT, new Point());
+            panel.post(() -> panel.refreshCorner(false));
+        }
+    }
+
+    // 动画轮廓与静止细条对齐。
+    private void applyHandle() {
+        styleHandle(binding.dragSpaceButton);
+        handleWidth = Math.round(DisplayUtil.dp2px(getContext(), SettingSaver.MANUAL_PANEL_THICKNESS.get()));
+        handleHeight = Math.round(DisplayUtil.dp2px(getContext(), SettingSaver.MANUAL_PANEL_LENGTH.get()));
+    }
+
+    // 配置变化时原位调整，不重建正在运行的任务按钮。
+    public static void refreshOptions() {
+        if (FloatWindow.getView(PlayFloatView.class.getName()) instanceof PlayFloatView panel) {
+            panel.applyHandle();
+            panel.alignToEdge(panel.inLeft());
+            panel.scheduleCollapse();
+        }
+    }
+
+    // 展开状态以实际面板为准。
+    private boolean expanded() {
+        return binding.playButtonBox.getVisibility() == VISIBLE;
+    }
+
+    // 独立于淡化计时，按住、动画中或弹出隐藏选项时不收拢。
+    private void scheduleCollapse() {
+        removeCallbacks(collapse);
+        if (!touching && expanded() && transition == null && SettingSaver.MANUAL_PANEL_IDLE.get()
+                && FloatWindow.getView(PlayFloatHideChoiceView.class.getName()) == null) {
+            postDelayed(collapse, SettingSaver.MANUAL_PANEL_SECONDS.get() * 1000L);
+        }
+    }
+
+    // 只响应本面板的启动与继续操作。
+    void onManualRun(boolean resumed) {
+        if (SettingSaver.MANUAL_PANEL_RUN.get() && (!resumed || SettingSaver.MANUAL_PANEL_RESUME.get())) {
+            removeCallbacks(collapse);
+            post(() -> {
+                if (isAttachedToWindow() && expanded() && transition == null) animateExpand(false);
+            });
+        }
     }
 
     // 切换实际窗口尺寸，收起后只保留可调宽度的触摸区。
@@ -243,17 +320,22 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         }
         binding.playButtonBox.setVisibility(expand ? VISIBLE : GONE);
         binding.dragSpaceButton.setVisibility(expand ? GONE : VISIBLE);
+        scheduleCollapse();
     }
 
     // 动画期间保持展开尺寸，只有两端切换真实窗口，避免逐帧重新布局。
     private void animateExpand(boolean expand) {
-        if (transition != null) return;
+        if (transition != null || expanded() == expand) return;
+        removeCallbacks(collapse);
         playHide(false);
         leftEdge = inLeft();
         handleColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurface);
         // 展开从按下的亮色起步，收起落到细条的静止透明度。
         if (!expand) handleColor = ColorUtils.setAlphaComponent(handleColor, Math.round(255 * 0.62f));
         panelColor = binding.playButtonBox.getCardBackgroundColor().getDefaultColor();
+        // 收放过程共用较高一端的窗口，以同一纵向百分比对齐两种轮廓。
+        anchorFraction = SettingSaver.MANUAL_PANEL_CUSTOM.get() ? positionSetting().get() / 100f : 0f;
+        binding.getRoot().setMinimumHeight(Math.round(handleHeight + handleWidth * 2));
         progress = expand ? 0f : 1f;
         transition = ValueAnimator.ofFloat(progress, 1f - progress);
         transition.setDuration(expand ? 290 : 240);
@@ -268,6 +350,8 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
             @Override
             public void onAnimationEnd(Animator animation) {
                 transition = null;
+                binding.getRoot().setMinimumHeight(0);
+                binding.playButtonBox.setTranslationY(0);
                 refreshExpand(expand);
                 binding.playButtonBox.setAlpha(1f);
                 invalidate();
@@ -294,8 +378,9 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         float rest = 1f - progress;
         float left = x * rest + panel.getLeft() * progress;
         float right = (x + unit) * rest + panel.getRight() * progress;
-        float top = unit * rest + panel.getTop() * progress;
-        float bottom = (unit + handleHeight) * rest + panel.getBottom() * progress;
+        float handleTop = unit + (getHeight() - handleHeight - 2 * unit) * anchorFraction;
+        float top = handleTop * rest + panel.getY() * progress;
+        float bottom = (handleTop + handleHeight) * rest + (panel.getY() + panel.getHeight()) * progress;
         float endRadius = padding == 0 ? DisplayUtil.dp2px(getContext(), BUTTON_DP_SIZE / 2f) : Math.min(panel.getWidth(), panel.getHeight()) / 2f;
         float radius = unit / 2 * rest + endRadius * progress;
         float edgeRadius = padding == 0 ? unit / 2 * rest : radius;
@@ -309,6 +394,85 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         canvas.clipPath(surfacePath);
         super.dispatchDraw(canvas);
         canvas.restoreToCount(save);
+    }
+
+    // 自定义手势只在集合面板接管，横向与纵向一旦判定便不再切换。
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        boolean end = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+        if (action == MotionEvent.ACTION_DOWN) {
+            touching = true;
+            removeCallbacks(collapse);
+            downX = event.getRawX();
+            downY = event.getRawY();
+            downLeft = inLeft();
+            moved = swiping = false;
+            downPos = customGesture() ? FloatWindow.getLocation(PlayFloatView.class.getName()) : null;
+            if ((customGesture() || transition != null) && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        }
+        if (touching && transition == null && customGesture() && action == MotionEvent.ACTION_MOVE) {
+            float dx = event.getRawX() - downX, dy = event.getRawY() - downY;
+            if (!moved && Math.hypot(dx, dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                moved = true;
+                swiping = SettingSaver.MANUAL_PANEL_SWIPE.get() != 0 && Math.abs(dx) > Math.abs(dy);
+                MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+            }
+            if (moved && !swiping && downPos != null && !SettingSaver.MANUAL_PANEL_LOCK.get()) {
+                int x = downPos.x;
+                if (SettingSaver.MANUAL_PANEL_SIDE.get() == 0) x += Math.round(dx);
+                FloatWindow.setLocation(PlayFloatView.class.getName(), EAnchor.TOP_LEFT, EAnchor.CENTER_RIGHT,
+                        new Point(x, downPos.y + Math.round(dy)));
+                refreshCorner(true);
+            }
+        }
+        if (end && moved && transition == null) {
+            if (swiping && action == MotionEvent.ACTION_UP) {
+                float inward = (event.getRawX() - downX) * (downLeft ? 1 : -1);
+                float threshold = DisplayUtil.dp2px(getContext(), SettingSaver.MANUAL_PANEL_DISTANCE.get());
+                if ((expanded() ? -inward : inward) >= threshold) animateExpand(!expanded());
+            } else if (!swiping && downPos != null && !SettingSaver.MANUAL_PANEL_LOCK.get()) {
+                saveDrag();
+            }
+        }
+        // 仅侧滑时取消普通轻点，保留长按和无障碍点击。
+        if (action == MotionEvent.ACTION_UP && !moved && !expanded() && SettingSaver.MANUAL_PANEL_SWIPE.get() == 1) {
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            moved = true;
+        }
+        boolean handled = moved || super.dispatchTouchEvent(event);
+        if (end) {
+            touching = false;
+            scheduleCollapse();
+        }
+        return handled || customGesture();
+    }
+
+    // 未配置手势或定位时保留原来的窗口拖动逻辑。
+    private boolean customGesture() {
+        return SettingSaver.MANUAL_PANEL_SWIPE.get() != 0 || SettingSaver.MANUAL_PANEL_LOCK.get()
+                || SettingSaver.MANUAL_PANEL_SIDE.get() != 0 || SettingSaver.MANUAL_PANEL_CUSTOM.get();
+    }
+
+    // 拖动后记录当前朝向下的相对高度。
+    private void saveDrag() {
+        Point pos = FloatWindow.getLocation(PlayFloatView.class.getName());
+        if (pos == null) return;
+        Size size = DisplayUtil.getScreenSize(getContext());
+        if (SettingSaver.MANUAL_PANEL_CUSTOM.get()) {
+            int y = pos.y + size.getHeight() / 2 - safeTop();
+            positionSetting().set(Math.clamp(Math.round(100f * y / travel()), 0, 100));
+        }
+        boolean left = inLeft();
+        pos.x = left ? -size.getWidth() : 0;
+        SettingSaver.MANUAL_PLAY_VIEW_POS.set(pos);
+        alignToEdge(left);
     }
 
     // 裁剪中的按钮尚未完全出现，避免误启动任务。
@@ -362,7 +526,14 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (!changed || !isLaidOut()) return;
+        if (transition != null) {
+            binding.playButtonBox.setTranslationY((getHeight() - binding.playButtonBox.getHeight()) * anchorFraction);
+        }
+        if (!changed) return;
+        if (!isLaidOut()) {
+            post(() -> alignToEdge(inLeft()));
+            return;
+        }
         boolean leftSide = transition != null ? leftEdge : inLeft();
         // 右侧换宽时先更新窗口位置，跳过仍带旧横坐标的那一帧。
         getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -375,15 +546,39 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         });
     }
 
+    // 在可操作区域内计算纵向行程，避免底部按钮被系统导航栏遮挡。
+    private int travel() {
+        return Math.max(1, DisplayUtil.getSafeArea(getContext()).height() - getHeight());
+    }
+
+    // 将物理屏幕安全区换算成窗口坐标。
+    private int safeTop() {
+        return DisplayUtil.getSafeArea(getContext()).top - DisplayUtil.getStatusBarHeight(this, null);
+    }
+
+    // 两个方向分别保留百分比。
+    private SettingSave<Integer> positionSetting() {
+        Size size = DisplayUtil.getScreenSize(getContext());
+        return size.getWidth() > size.getHeight() ? SettingSaver.MANUAL_PANEL_LANDSCAPE : SettingSaver.MANUAL_PANEL_PORTRAIT;
+    }
+
     // 等窗口接收新尺寸后再贴边，让触摸坐标与屏幕上的细条同步。
     private void alignToEdge(boolean leftEdge) {
         String tag = PlayFloatView.class.getName();
         if (!isAttachedToWindow() || FloatWindow.getView(tag) != this) return;
         Point pos = FloatWindow.getLocation(tag);
         if (pos == null) return;
-        pos.x = leftEdge ? -DisplayUtil.getScreenSize(getContext()).getWidth() : 0;
+        int side = SettingSaver.MANUAL_PANEL_SIDE.get();
+        if (side != 0) leftEdge = side == 1;
+        Size size = DisplayUtil.getScreenSize(getContext());
+        pos.x = leftEdge ? -size.getWidth() : 0;
+        if (SettingSaver.MANUAL_PANEL_CUSTOM.get()) {
+            pos.y = safeTop() + Math.round(travel() * positionSetting().get() / 100f) - size.getHeight() / 2;
+        } else if (customGesture()) {
+            pos.y = SettingSaver.MANUAL_PLAY_VIEW_POS.get().y;
+        }
         FloatWindow.setLocation(tag, EAnchor.TOP_LEFT, EAnchor.CENTER_RIGHT, pos);
-        refreshCorner(false);
+        post(() -> refreshCorner(false));
     }
 
     @Override
@@ -403,6 +598,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
 
     @Override
     public void dismiss() {
+        removeCallbacks(collapse);
         // 先停掉延时任务，避免窗口关闭后回调仍在跑
         handler.removeCallbacksAndMessages(null);
         FloatWindow.dismiss(PlayFloatView.class.getName());
@@ -420,7 +616,15 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
                 dismiss();
             }
 
-            case 3 -> new PlayFloatHideChoiceView(getContext(), this::hide).show();
+            case 3 -> {
+                removeCallbacks(collapse);
+                new PlayFloatHideChoiceView(getContext(), this::hide) {
+                    @Override protected void onDetachedFromWindow() {
+                        super.onDetachedFromWindow();
+                        if (PlayFloatView.this.isAttachedToWindow()) PlayFloatView.this.post(PlayFloatView.this::scheduleCollapse);
+                    }
+                }.show();
+            }
 
             default -> dismiss();
         }
@@ -515,7 +719,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
             super.onRotate();
             View view = FloatWindow.getView(PlayFloatView.class.getName());
             if (view instanceof PlayFloatView playFloatView) {
-                playFloatView.postDelayed(() -> playFloatView.refreshCorner(false), 200);
+                playFloatView.postDelayed(() -> playFloatView.alignToEdge(playFloatView.inLeft()), 200);
             }
         }
     }
