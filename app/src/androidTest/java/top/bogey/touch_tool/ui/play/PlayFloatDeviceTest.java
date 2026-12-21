@@ -23,6 +23,8 @@ import java.lang.reflect.Field;
 import java.util.concurrent.FutureTask;
 
 import top.bogey.touch_tool.R;
+import top.bogey.touch_tool.bean.action.start.ManualStartAction;
+import top.bogey.touch_tool.bean.task.Task;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.perf.Bench;
 
@@ -31,13 +33,15 @@ public class PlayFloatDeviceTest {
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
     @Test public void handleAndTransitionGuard() throws Exception {
-        Assume.assumeTrue("top.bogey.touch_tool.r0".equals(Bench.app.getPackageName()));
+        Assume.assumeTrue(Bench.app.getPackageName().endsWith(".r0") || Bench.app.getPackageName().endsWith(".rust"));
         Activity activity = Bench.foreground(false);
         FutureTask<Void> test = new FutureTask<>(() -> {
             boolean expanded = SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get();
+            int mode = SettingSaver.MANUAL_PANEL_SWIPE.get();
             FrameLayout host = new FrameLayout(activity);
             activity.addContentView(host, new ViewGroup.LayoutParams(WRAP, WRAP));
             try {
+                SettingSaver.MANUAL_PANEL_SWIPE.set(0);
                 PlayFloatView window = new PlayFloatView(activity);
                 host.addView(window, WRAP, WRAP);
                 ViewGroup items = window.findViewById(R.id.buttonBox);
@@ -63,6 +67,7 @@ public class PlayFloatDeviceTest {
             } finally {
                 // 先分离控件，取消动画的结束回调也可能写入展开状态。
                 ((ViewGroup) host.getParent()).removeView(host);
+                SettingSaver.MANUAL_PANEL_SWIPE.set(mode);
                 if (SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get() != expanded)
                     SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(expanded);
             }
@@ -74,7 +79,8 @@ public class PlayFloatDeviceTest {
 
     // 在活动窗口内验证锁定、侧滑阈值、按住暂停计时和执行收拢，不触发存档任务。
     @Test public void manualPanelGestures() throws Exception {
-        Assume.assumeTrue(Bench.app.getPackageName().endsWith(".debug") || Bench.app.getPackageName().endsWith(".r0"));
+        Assume.assumeTrue(Bench.app.getPackageName().endsWith(".debug") || Bench.app.getPackageName().endsWith(".r0")
+                || Bench.app.getPackageName().endsWith(".rust"));
         Activity activity = Bench.foreground(false);
         var inst = InstrumentationRegistry.getInstrumentation();
         var state = SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get();
@@ -165,7 +171,7 @@ public class PlayFloatDeviceTest {
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
     }
 
-    // 检查实际着色范围，细条周围的透明区域仍应可点击。
+    // 检查贴边按钮实际着色范围及额外的纵向触摸空间。
     private static void checkHandle(PlayFloatView window) {
         View handle = window.findViewById(R.id.dragSpaceButton);
         assertTrue(handle.isShown() && handle.isClickable());
@@ -181,12 +187,73 @@ public class PlayFloatDeviceTest {
                     if (Color.alpha(image.getPixel(x, y)) > 0) bounds.union(x, y, x + 1, y + 1);
                 }
             }
-            assertEquals(4 * density, bounds.width(), 1f);
-            assertEquals(40 * density, bounds.height(), 1f);
-            assertTrue(bounds.width() < handle.getWidth() && bounds.height() < handle.getHeight());
+            assertEquals(handle.getWidth(), bounds.width());
+            assertEquals(36 * density, bounds.height(), 1f);
+            assertEquals(48 * density, handle.getHeight(), 1f);
+            assertEquals(0, Color.alpha(image.getPixel(0, 0)));
+            assertTrue(Color.alpha(image.getPixel(handle.getWidth() - 1, 0)) > 0);
         } finally {
             image.recycle();
         }
+    }
+
+    // 使用实际任务按钮在真机渲染收放两端，截图不包含用户任务。
+    @Test public void manualPanelAppearance() throws Exception {
+        Activity activity = Bench.foreground(false);
+        FutureTask<Void> test = new FutureTask<>(() -> {
+            int mode = SettingSaver.MANUAL_PANEL_SWIPE.get();
+            boolean expanded = SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.get();
+            try {
+                SettingSaver.MANUAL_PANEL_SWIPE.set(0);
+                for (boolean open : new boolean[]{false, true}) {
+                    SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(open);
+                    PlayFloatView view = new PlayFloatView(activity);
+                    FrameLayout host = new FrameLayout(activity);
+                    activity.addContentView(host, new ViewGroup.LayoutParams(WRAP, WRAP));
+                    try {
+                        host.addView(view, WRAP, WRAP);
+                        ViewGroup box = view.findViewById(R.id.buttonBox);
+                        for (String title : new String[]{"快", "记", "查"}) {
+                            Task task = new Task();
+                            task.setTitle(title);
+                            box.addView(new PlayFloatItemView(activity, task, new ManualStartAction()));
+                        }
+                        measure(view);
+                        View handle = view.findViewById(R.id.dragSpaceButton);
+                        view.applyDockShape(true, false);
+                        assertEquals(-1f, handle.getScaleX(), 0f);
+                        view.applyDockShape(false, false);
+                        assertEquals(1f, handle.getScaleX(), 0f);
+                        view.jumpDrawablesToCurrentState();
+                        if (open) assertEquals(24 * view.getResources().getDisplayMetrics().density,
+                                view.findViewById(R.id.closeButton).getHeight(), 1f);
+                        if (!InstrumentationRegistry.getArguments().containsKey("capturePanel")) continue;
+                        Bitmap image = Bitmap.createBitmap(380, Math.max(600, view.getHeight() + 140), Bitmap.Config.ARGB_8888);
+                        try {
+                            Canvas canvas = new Canvas(image);
+                            canvas.drawColor(top.bogey.touch_tool.utils.DisplayUtil.getAttrColor(activity,
+                                    com.google.android.material.R.attr.colorSurface));
+                            canvas.translate(image.getWidth() - view.getWidth(), 80);
+                            view.draw(canvas);
+                            String file = open ? "manual-panel.png" : "manual-handle.png";
+                            try (var output = new java.io.FileOutputStream(new java.io.File(activity.getExternalFilesDir(null), file))) {
+                                assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, output));
+                            }
+                        } finally {
+                            image.recycle();
+                        }
+                    } finally {
+                        ((ViewGroup) host.getParent()).removeView(host);
+                    }
+                }
+            } finally {
+                SettingSaver.MANUAL_PANEL_SWIPE.set(mode);
+                SettingSaver.MANUAL_PLAY_VIEW_EXPAND_STATE.set(expanded);
+            }
+            return null;
+        });
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(test);
+        test.get();
     }
 
     // 同一个主线程回合内推进真实动画，同时核对裁剪阶段的按钮比例和触摸分发。
