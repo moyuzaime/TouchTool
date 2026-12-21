@@ -171,7 +171,7 @@ public class PlayFloatDeviceTest {
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
     }
 
-    // 检查贴边按钮实际着色范围及额外的纵向触摸空间。
+    // 检查细条着色范围、边距和独立触摸空间。
     private static void checkHandle(PlayFloatView window) {
         View handle = window.findViewById(R.id.dragSpaceButton);
         assertTrue(handle.isShown() && handle.isClickable());
@@ -187,11 +187,11 @@ public class PlayFloatDeviceTest {
                     if (Color.alpha(image.getPixel(x, y)) > 0) bounds.union(x, y, x + 1, y + 1);
                 }
             }
-            assertEquals(handle.getWidth(), bounds.width());
-            assertEquals(36 * density, bounds.height(), 1f);
-            assertEquals(48 * density, handle.getHeight(), 1f);
-            assertEquals(0, Color.alpha(image.getPixel(0, 0)));
-            assertTrue(Color.alpha(image.getPixel(handle.getWidth() - 1, 0)) > 0);
+            assertEquals(SettingSaver.MANUAL_PANEL_THICKNESS.get() * density, bounds.width(), 1f);
+            assertEquals(SettingSaver.MANUAL_PANEL_LENGTH.get() * density, bounds.height(), 1f);
+            assertEquals(4 * density, handle.getWidth() - bounds.right, 1f);
+            assertEquals(bounds.top, handle.getHeight() - bounds.bottom, 1f);
+            assertTrue(handle.getHeight() >= Math.round(48 * density));
         } finally {
             image.recycle();
         }

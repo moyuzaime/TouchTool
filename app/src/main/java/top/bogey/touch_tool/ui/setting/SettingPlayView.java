@@ -172,10 +172,7 @@ public class SettingPlayView extends Fragment {
         var panel = binding.panelOptions;
         panel.panelSeconds.setVisibility(SettingSaver.MANUAL_PANEL_IDLE.get() ? View.VISIBLE : View.GONE);
         panel.panelResume.setVisibility(SettingSaver.MANUAL_PANEL_RUN.get() ? View.VISIBLE : View.GONE);
-        int swipe = SettingSaver.MANUAL_PANEL_SWIPE.get() != 0 ? View.VISIBLE : View.GONE;
-        panel.panelDistance.setVisibility(swipe);
-        panel.panelLength.setVisibility(swipe);
-        panel.panelThickness.setVisibility(swipe);
+        panel.panelDistance.setVisibility(SettingSaver.MANUAL_PANEL_SWIPE.get() != 0 ? View.VISIBLE : View.GONE);
         int position = SettingSaver.MANUAL_PANEL_CUSTOM.get() ? View.VISIBLE : View.GONE;
         panel.panelPortrait.setVisibility(position);
         panel.panelLandscape.setVisibility(position);
