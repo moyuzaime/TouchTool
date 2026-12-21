@@ -3,7 +3,6 @@ package top.bogey.touch_tool.service.super_user.shizuku;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ServiceConnection;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.IBinder;
@@ -16,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import rikka.shizuku.Shizuku;
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.display.DisplayBootstrap;
 import top.bogey.touch_tool.service.display.DisplaySession;
@@ -35,8 +35,8 @@ public class ShizukuSuperUser implements ISuperUser {
 
     private volatile IShizukuService shizukuService = null;
     private Shizuku.UserServiceArgs ARGS;
-    // 当前 APK 的 versionCode：与运行中的 UserService 版本不一致时强制换新服务
-    private int versionCode = -1;
+    // 切换安装包时按构建标识核对运行中的服务。
+    private final int serviceBuild;
 
     // 显示能力通道：只在已绑定 UserService 时可用，内部每次取当前服务引用
     private final IDisplayService displayService = new ShizukuDisplayService(() -> shizukuService);
@@ -104,17 +104,11 @@ public class ShizukuSuperUser implements ISuperUser {
     @Keep
     public ShizukuSuperUser() {
         Context context = MainApplication.getInstance();
-        PackageManager packageManager = context.getPackageManager();
-        try {
-            PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
-            versionCode = packageInfo.versionCode;
-            ARGS = new Shizuku.UserServiceArgs(new ComponentName(context.getPackageName(), ShizukuService.class.getName()))
-                    .processNameSuffix(SHIZUKU_SUFFIX)
-                    .debuggable(!AppUtil.isRelease(context))
-                    .version(packageInfo.versionCode);
-        } catch (PackageManager.NameNotFoundException e) {
-            AppLog.e(e);
-        }
+        serviceBuild = context.getResources().getInteger(R.integer.shizuku_service_build);
+        ARGS = new Shizuku.UserServiceArgs(new ComponentName(context.getPackageName(), ShizukuService.class.getName()))
+                .processNameSuffix(SHIZUKU_SUFFIX)
+                .debuggable(!AppUtil.isRelease(context))
+                .version(serviceBuild);
     }
 
     @Override
@@ -309,16 +303,15 @@ public class ShizukuSuperUser implements ISuperUser {
             Shizuku.bindUserService(ARGS, USER_SERVICE_CONNECTION);
             return;
         }
-        // 方案 2.7 的版本缓存坑：运行中的 UserService 可能是旧 APK 的代码（versionCode 不变时尤其明显），
-        // 版本不一致就先移除旧服务再重绑，强制用当前 APK 重新拉起
+        // 更新和回退都可能残留另一构建的服务，标识不同就重新绑定。
         int runningVersion = -1;
         try {
             runningVersion = Shizuku.peekUserService(ARGS, USER_SERVICE_CONNECTION);
         } catch (Throwable e) {
             AppLog.e("Shizuku", "读取 UserService 版本失败", e);
         }
-        if (runningVersion != -1 && versionCode > 0 && runningVersion != versionCode) {
-            AppLog.d("Shizuku", "UserService 版本不一致（运行中 " + runningVersion + "，当前 " + versionCode + "），强制重绑");
+        if (runningVersion != -1 && serviceBuild > 0 && runningVersion != serviceBuild) {
+            AppLog.d("Shizuku", "UserService 版本不一致（运行中 " + runningVersion + "，当前 " + serviceBuild + "），强制重绑");
             try {
                 Shizuku.unbindUserService(ARGS, USER_SERVICE_CONNECTION, true);
             } catch (Throwable e) {

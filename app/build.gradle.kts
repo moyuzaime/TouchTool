@@ -15,9 +15,8 @@ plugins {
 val pattern: DateTimeFormatter? = DateTimeFormatter.ofPattern("yyMMdd_HHmm")
 val buildTime: LocalDateTime = LocalDateTime.now()
 val versionNameText: String = buildTime.format(pattern)
-// Shizuku 用 versionCode 标识 UserService 版本：按「2020-01-01 起的天数 + 当天秒数」单调递增，
-// 每次构建都换新版本，避免更新 APK 后仍复用旧服务（方案 2.7）
-val versionCodeValue: Int = (ChronoUnit.DAYS.between(LocalDate.of(2020, 1, 1), buildTime.toLocalDate()) * 100000
+// Shizuku 按构建时间识别不同的服务实现，独立于安装包的版本码。
+val buildStamp: Int = (ChronoUnit.DAYS.between(LocalDate.of(2020, 1, 1), buildTime.toLocalDate()) * 100000
         + buildTime.hour * 3600 + buildTime.minute * 60 + buildTime.second).toInt()
 
 // release 签名：读仓库里 keystore/keystore.properties（STORE_FILE 相对该目录）。
@@ -75,8 +74,9 @@ configure<ApplicationExtension> {
         minSdk = common.versions.minSdk.get().toInt()
         targetSdk = common.versions.targetSdk.get().toInt()
         // 隔离压测包需反复交错安装各基线和候选版本，固定编号避免被系统判作降级。
-        versionCode = if (r0Benchmark) 254300000 else versionCodeValue
+        versionCode = if (r0Benchmark) 254300000 else buildStamp
         versionName = versionNameText
+        resValue("integer", "shizuku_service_build", buildStamp.toString())
         // 真机契约测试（G13）：connectedDebugAndroidTest 用的 runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -161,6 +161,13 @@ configure<ApplicationExtension> {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+}
+
+// Rust 正式包共用安装版本码，应用内版本名和 APK 文件名继续按构建时间区分。
+if (releaseRust && !r0Benchmark) {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(1) }
     }
 }
 
