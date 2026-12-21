@@ -11,7 +11,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -26,8 +25,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.view.Window;
-import android.view.WindowManager;
 import android.widget.CompoundButton;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
@@ -42,7 +39,6 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 
-import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.google.android.material.textview.MaterialTextView;
@@ -54,7 +50,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
 import top.bogey.touch_tool.R;
-import top.bogey.touch_tool.databinding.ItemFilterChipBinding;
 import top.bogey.touch_tool.bean.action.normal.DelayAction;
 import top.bogey.touch_tool.bean.action.start.ManualStartAction;
 import top.bogey.touch_tool.bean.pin.Pin;
@@ -64,7 +59,6 @@ import top.bogey.touch_tool.bean.save.llm.LlmProfile;
 import top.bogey.touch_tool.bean.save.setting.SettingSave;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.bean.task.Task;
-import top.bogey.touch_tool.databinding.DialogLogBinding;
 import top.bogey.touch_tool.databinding.PopupSettingMenuBinding;
 import top.bogey.touch_tool.databinding.ViewSettingBinding;
 import top.bogey.touch_tool.databinding.ViewSettingPermissionBlockBinding;
@@ -847,56 +841,9 @@ public class SettingView extends Fragment {
         updateLlmSummary();
     }
 
-    // 版本号弹窗：查看应用内日志，纯文本展示时间、分类、标签与内容，可按分类筛选
+    // 版本号和设置菜单共用日志弹窗。
     private void showLogDialog() {
-        List<AppLog.Entry> logs = AppLog.getLogs();
-
-        DialogLogBinding dialogBinding = DialogLogBinding.inflate(getLayoutInflater());
-        // 界面事件日志量大，默认关闭，这里可按需开启
-        dialogBinding.eventLogSwitch.setChecked(SettingSaver.APP_LOG_EVENT.get());
-        dialogBinding.eventLogSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> SettingSaver.APP_LOG_EVENT.set(isChecked));
-        LogAdapter adapter = new LogAdapter();
-        adapter.setLogs(logs);
-        dialogBinding.recyclerView.setAdapter(adapter);
-        refreshLogEmpty(dialogBinding, adapter);
-
-        // 分类筛选：全部加日志里出现过的分类，单选
-        List<String> categories = new ArrayList<>();
-        categories.add(null);
-        for (AppLog.Entry log : logs) {
-            if (!categories.contains(log.category())) categories.add(log.category());
-        }
-        for (String category : categories) {
-            Chip chip = ItemFilterChipBinding.inflate(LayoutInflater.from(requireContext()), dialogBinding.categoryGroup, false).getRoot();
-            chip.setText(category == null ? getString(R.string.app_setting_log_filter_all) : category);
-            chip.setChecked(category == null);
-            chip.setOnClickListener(v -> {
-                adapter.setCategoryFilter(category);
-                refreshLogEmpty(dialogBinding, adapter);
-            });
-            dialogBinding.categoryGroup.addView(chip);
-        }
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(R.string.app_setting_log_title) + " " + getString(R.string.setting_value_current, logs.size()))
-                .setView(dialogBinding.getRoot())
-                .setNeutralButton(R.string.app_setting_clean_cache_button_text, (dialog1, which) -> AppLog.clear())
-                .setNegativeButton(R.string.app_setting_log_export, (dialog1, which) -> exportLogs())
-                .setPositiveButton(R.string.close, null)
-                .create();
-        // 宽高按屏幕比例定尺：宽度定死内容才会按固定宽度测量，否则卡片按文字宽度收缩、撑不满整宽；
-        // 高度取屏幕可用高度的七成，列表撑满剩余部分，只有数条时不至于把窗口撑到全屏。
-        // 要在 show 之前设好，窗口首次布局就是目标尺寸；放到 show 之后再改会先按内容排一次、再跳到目标尺寸
-        Window window = dialog.getWindow();
-        if (window != null) {
-            Rect area = DisplayUtil.getScreenArea(requireContext());
-            WindowManager.LayoutParams params = window.getAttributes();
-            params.width = Math.round(area.width() * 0.9f);
-            params.height = Math.round(area.height() * 0.7f);
-            window.setAttributes(params);
-        }
-        dialog.setOnShowListener(d -> fillLogDialogHeight(dialog));
-        dialog.show();
+        AppLogDialog.show(requireContext(), this::exportLogs);
     }
 
     // 线程状态弹窗：线程池活跃/排队/拒绝/排队等待，异步句柄与锁的登记情况
@@ -975,47 +922,6 @@ public class SettingView extends Fragment {
             if (BRANCH_LIMITS[i] == limit) return i;
         }
         return BRANCH_LIMITS.length - 1;
-    }
-
-    // 日志只有几条时按钮会跟着内容上移，把自定义视图补到标题与按钮之外的剩余高度，按钮始终贴底
-    private void fillLogDialogHeight(AlertDialog dialog) {
-        View panel = dialog.findViewById(androidx.appcompat.R.id.parentPanel);
-        View custom = dialog.findViewById(androidx.appcompat.R.id.custom);
-        if (!(panel instanceof ViewGroup) || custom == null) return;
-        ViewGroup group = (ViewGroup) panel;
-        ViewGroup.LayoutParams panelParams = group.getLayoutParams();
-        panelParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-        group.setLayoutParams(panelParams);
-        // 先让标题与按钮按新高度排一遍，再量它们占掉的高度；窗口还没按目标高度排好时留着监听等下一次布局
-        int[] attempts = {0};
-        group.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                int used = 0;
-                for (int i = 0; i < group.getChildCount(); i++) {
-                    View child = group.getChildAt(i);
-                    if (child == custom.getParent() || child.getVisibility() == View.GONE) continue;
-                    used += child.getHeight();
-                    ViewGroup.LayoutParams childParams = child.getLayoutParams();
-                    if (childParams instanceof ViewGroup.MarginLayoutParams) {
-                        ViewGroup.MarginLayoutParams marginParams = (ViewGroup.MarginLayoutParams) childParams;
-                        used += marginParams.topMargin + marginParams.bottomMargin;
-                    }
-                }
-                int height = group.getHeight() - used;
-                if (height <= 0 && attempts[0]++ < 3) return;
-                group.removeOnLayoutChangeListener(this);
-                if (height <= 0) return;
-                ViewGroup.LayoutParams customParams = custom.getLayoutParams();
-                customParams.height = height;
-                custom.setLayoutParams(customParams);
-            }
-        });
-    }
-
-    // 筛选后没有条目时显示空态
-    private void refreshLogEmpty(DialogLogBinding binding, LogAdapter adapter) {
-        binding.emptyText.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     private void refreshNotificationCmd() {

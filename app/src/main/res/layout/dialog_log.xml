@@ -5,31 +5,44 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingHorizontal="?attr/defaultPadding">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
-    <!-- 分类筛选：全部加日志里出现过的分类，单选 -->
-    <!-- 逐条记录界面事件开销大，默认关闭 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingVertical="?attr/defaultOffset">
+        android:orientation="horizontal">
 
         <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/logTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/app_setting_log_event"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+            android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+            android:textColor="?attr/colorOnSurface" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/eventLogSwitch"
+            android:id="@+id/recordSwitch"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:switchPadding="8dp"
+            android:text="@string/app_log_record"
+            android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
     </LinearLayout>
 
-    <HorizontalScrollView        android:layout_width="match_parent"
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/eventLogSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:text="@string/app_setting_log_event"
+        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scrollbars="none">
 
@@ -45,6 +58,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:minHeight="52dp"
         android:layout_weight="1">
 
         <!-- 列表撑满弹窗剩余高度，日志多时在弹窗内滚动 -->
@@ -71,4 +85,43 @@
 
     </FrameLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/clearButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp"
+            android:text="@string/clear" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/exportButton"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp"
+            android:text="@string/app_log_export" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/closeButton"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp"
+            android:text="@string/close" />
+    </LinearLayout>
 </LinearLayout>

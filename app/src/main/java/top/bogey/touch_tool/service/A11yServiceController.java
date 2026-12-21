@@ -1,13 +1,11 @@
 package top.bogey.touch_tool.service;
 
-import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ApplicationStartInfo;
 import android.content.Context;
 import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.widget.Toast;
 
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService;
 
@@ -19,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
-import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
@@ -45,7 +42,6 @@ public class A11yServiceController {
     private static final AtomicBoolean working = new AtomicBoolean();
     private static volatile long nextHealAt;
     private static volatile boolean mainOpened;
-    private static long hintedGeneration = -1;
 
     // 只操作清单声明的组件，不把同包的旧类名当成本服务。
     public static String selfComponent(Context context) {
@@ -61,24 +57,7 @@ public class A11yServiceController {
     // 进程启动可能已排队，主界面打开时让同一次检查也能处理强停后的缺项。
     public static void onMainOpened(Context context) {
         mainOpened = true;
-        CompletableFuture<Void> check = scheduleRestart(context);
-        if (!(context instanceof Activity activity) || connected() || !autoEnabled()) return;
-        // 复用设置页的授权提示。只在回到前台且本轮恢复结束后确认，避免把重绑窗口误报成关停。
-        Context app = context.getApplicationContext();
-        check.thenRunAsync(() -> {
-            long generation = MainAccessibilityService.connectionGeneration;
-            if (connected() || working.get() || !autoEnabled()) return;
-            String current = new Access(app).read();
-            if (current == null || contains(current, selfComponent(app))) return;
-            activity.runOnUiThread(() -> {
-                if (activity.isDestroyed() || activity.isFinishing() || !activity.hasWindowFocus()
-                        || connected() || working.get() || !autoEnabled()
-                        || generation != MainAccessibilityService.connectionGeneration || hintedGeneration == generation) return;
-                hintedGeneration = generation;
-                Toast.makeText(app, app.getString(R.string.app_setting_enable_tips,
-                        app.getString(R.string.app_name)), Toast.LENGTH_LONG).show();
-            });
-        }, worker);
+        scheduleRestart(context);
     }
 
     // 只记录本组件的开关状态，区分系统撤销、连接中断和应用发起的重启。
@@ -147,7 +126,7 @@ public class A11yServiceController {
         if (working.get()) return CompletableFuture.completedFuture(null);
         pendingGeneration = generation;
         pending = new CompletableFuture<>();
-        scheduleCheck(context.getApplicationContext(), pending, allowRetry, generation);
+        scheduleCheck(context.getApplicationContext(), pending, allowRetry);
         return pending;
     }
 
@@ -157,20 +136,13 @@ public class A11yServiceController {
     }
 
     // 给系统自行重连的机会，第一次失败后在冷却期结束时再检查一次。
-    private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry, long generation) {
+    private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry) {
         long delay = Math.max(RECONNECT_GRACE_MS, nextHealAt - SystemClock.elapsedRealtime());
         worker.schedule(() -> {
             try {
-                if (autoEnabled() && !connected() && generation == MainAccessibilityService.connectionGeneration) {
-                    Access access = new Access(app);
-                    if (switchClosed(access, selfComponent(app))) {
-                        // 无法区分用户关闭和系统撤销，不猜测来源，也不循环补写。
-                        AppLog.d(TAG, "系统开关已关，停止本轮重连，等待用户在系统设置中开启");
-                        syncBackgroundCheck(app);
-                    } else if (!restart(app, true) && allowRetry) {
-                        scheduleCheck(app, check, false, generation);
-                        return;
-                    }
+                if (autoEnabled() && !connected() && !restart(app, true) && allowRetry) {
+                    scheduleCheck(app, check, false);
+                    return;
                 }
                 check.complete(null);
             } catch (RuntimeException e) {
@@ -219,12 +191,6 @@ public class A11yServiceController {
         }
     }
 
-    // 读失败不等于撤权，保留已有的强停后用户重开检查。
-    static boolean switchClosed(Access access, String component) {
-        String current = access.read();
-        return current != null && !contains(current, component) && !access.canRestoreAfterStop();
-    }
-
     // 系统可能在读配置期间自行连上，真正移除前再核对一次。
     static boolean rebind(Access access, String component, boolean automatic) {
         String current = access.read();
@@ -238,8 +204,7 @@ public class A11yServiceController {
             }
             return access.write(append(current, component));
         }
-        // 系统已绑定但回调未到，或授权列表在检查期间发生变化时，不按旧列表拆服务。
-        if (automatic && (access.systemBound() || !current.equals(access.read()) || !access.needsRepair())) return false;
+        if (automatic && !access.needsRepair()) return false;
         if (!access.write(removeComponent(current, component))) return false;
         access.awaitRemoval();
         // 解绑期间其它应用也可能改动列表，每次只向最新值补回本组件。
@@ -288,11 +253,6 @@ public class A11yServiceController {
 
         Access(Context context) {
             this.context = context;
-        }
-
-        // 核对系统已绑定服务，避免在应用回调排队期间主动断开。
-        boolean systemBound() {
-            return AppUtil.isAccessibilityServiceEnabled(context);
         }
 
         boolean needsRepair() {

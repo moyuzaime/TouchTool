@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_log_record">记录日志</string>
+    <string name="app_log_count">日志 · %1$d</string>
+    <string name="app_log_export">导出</string>
+</resources>

@@ -160,6 +160,7 @@ public class SettingKeys {
 
     public final static SettingDef<Boolean> APP_AUTO_START = new SettingDef<>("APP_AUTO_START", "应用", false, R.string.app_setting_auto_start);
 
+    public final static SettingDef<Boolean> APP_LOG_ENABLED = new SettingDef<>("APP_LOG_ENABLED", "应用", true, R.string.app_log_record);
     public final static SettingDef<Boolean> APP_LOG_EVENT = new SettingDef<>("APP_LOG_EVENT", "应用", false, R.string.app_setting_log_event);
 
     /// 蓝图最后打开的子分组

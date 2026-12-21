@@ -136,6 +136,7 @@ public class SettingSaver {
     public final static SettingSave<Boolean> APP_AUTO_RESTART_SERVICE = new SettingSave<>(SettingKeys.APP_AUTO_RESTART_SERVICE);
     // 开机自启
     public final static SettingSave<Boolean> APP_AUTO_START = new SettingSave<>(SettingKeys.APP_AUTO_START);
+    public final static SettingSave<Boolean> APP_LOG_ENABLED = new SettingSave<>(SettingKeys.APP_LOG_ENABLED);
     public final static SettingSave<Boolean> APP_LOG_EVENT = new SettingSave<>(SettingKeys.APP_LOG_EVENT);
     /// 蓝图最后打开的子分组
     public final static SettingSave<String> BLUEPRINT_LAST_SUB_GROUP = new SettingSave<>(SettingKeys.BLUEPRINT_LAST_SUB_GROUP);

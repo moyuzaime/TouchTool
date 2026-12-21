@@ -59,12 +59,6 @@ public class A11yServiceControllerTest {
         int waits;
         boolean needsRepair = true;
         boolean restoreAfterStop;
-        boolean bound;
-
-        @Override
-        boolean systemBound() {
-            return bound;
-        }
 
         @Override
         boolean canRestoreAfterStop() {
@@ -231,44 +225,6 @@ public class A11yServiceControllerTest {
         assertEquals(OTHER_A + ":" + SELF, access.current);
         assertEquals(1, access.writes);
         assertEquals(0, access.waits);
-    }
-
-    @Test
-    public void revokedSwitchStopsRetriesButUnknownAndForceStopRemainDistinct() {
-        FakeAccess access = new FakeAccess();
-        assertFalse(A11yServiceController.switchClosed(access, SELF));
-        access.current = OTHER_A;
-        assertTrue(A11yServiceController.switchClosed(access, SELF));
-        access.current = "";
-        assertTrue(A11yServiceController.switchClosed(access, SELF));
-        access.restoreAfterStop = true;
-        assertFalse(A11yServiceController.switchClosed(access, SELF));
-        access.restoreAfterStop = false;
-        access.current = null;
-        assertFalse(A11yServiceController.switchClosed(access, SELF));
-        assertEquals(0, access.writes);
-    }
-
-    @Test
-    public void pendingLocalCallbackDoesNotTearDownSystemBinding() {
-        FakeAccess access = new FakeAccess();
-        access.bound = true;
-        assertFalse(A11yServiceController.rebind(access, SELF, true));
-        assertEquals(0, access.writes);
-    }
-
-    @Test
-    public void revocationDuringBindingQueryCancelsRemoval() {
-        FakeAccess access = new FakeAccess() {
-            @Override
-            boolean systemBound() {
-                current = OTHER_A;
-                return false;
-            }
-        };
-        assertFalse(A11yServiceController.rebind(access, SELF, true));
-        assertEquals(OTHER_A, access.current);
-        assertEquals(0, access.writes);
     }
 
     @Test

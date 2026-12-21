@@ -26,24 +26,42 @@ public class AppLog {
     private static final List<Entry> logs = new LinkedList<>();
     private static final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
 
+    private static volatile boolean recording = true;
+
+    // 与追加共用同一把锁，关闭后保留已收集的日志。
+    public static void setRecording(boolean enabled) {
+        synchronized (logs) {
+            recording = enabled;
+        }
+    }
+
+    // 高频事件先判断总开关，避免在停录时拼接整条事件。
+    public static boolean isRecording() {
+        return recording;
+    }
+
     public static void d(String tag, String message) {
+        if (!recording) return;
         Log.d(tag, message);
         add(categoryOf(), tag, message);
     }
 
     public static void e(String tag, String message) {
+        if (!recording) return;
         Log.e(tag, message);
         add(categoryOf(), tag, message);
     }
 
     // 带异常对象的日志一律归到「异常」分类，标签留给调用方区分是哪处出错
     public static void e(String tag, String message, Throwable throwable) {
+        if (!recording) return;
         Log.e(tag, message, throwable);
         add(CATEGORY_ERROR, tag, message + "\n" + Log.getStackTraceString(throwable));
     }
 
     // 便捷入口：catch 块里直接接住异常，标签取抛出异常的类名，堆栈一并记录
     public static void e(Throwable throwable) {
+        if (!recording) return;
         if (throwable == null) return;
         e(categoryOf(), throwable.toString(), throwable);
     }
@@ -54,6 +72,7 @@ public class AppLog {
             message = message.substring(0, MAX_MESSAGE_LENGTH) + "…";
         }
         synchronized (logs) {
+            if (!recording) return;
             // SimpleDateFormat 带有可变日历，多个任务并发报告故障时同样需要串行格式化。
             Entry entry = new Entry(timeFormat.format(new Date()), category, tag, message);
             logs.add(0, entry);

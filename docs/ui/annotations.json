@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "source": "app-log.png",
+      "out": "app-log.png",
+      "crop": [0, 220, 1440, 1470],
+      "boxes": [
+        {"n": 1, "x": 835, "y": 108, "w": 490, "h": 145},
+        {"n": 2, "x": 115, "y": 279, "w": 1210, "h": 146},
+        {"n": 3, "x": 113, "y": 1193, "w": 1210, "h": 175}
+      ]
+    },
+    {
+      "source": "app-log-land.png",
+      "out": "app-log-land.png",
+      "crop": [0, 0, 2240, 1232],
+      "boxes": [
+        {"n": 3, "x": 79, "y": 990, "w": 2080, "h": 169}
+      ]
+    },
+    {
       "source": "manual-options.png",
       "out": "manual-options.png",
       "crop": [0, 224, 1080, 1550],

@@ -54,6 +54,7 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         appName = getString(R.string.app_name);
 
         MMKV.initialize(this);
+        top.bogey.touch_tool.utils.AppLog.setRecording(SettingSaver.APP_LOG_ENABLED.get());
         SettingSaver.APP_RUN_TIMES.add();
         SettingSaver.getInstance().init(this);
         // Release 按构建配置启用引擎，首次执行再检查原生能力，预检失败沿用 Java。
