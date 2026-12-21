@@ -57,6 +57,11 @@ final class BlueprintOverview {
 
     private final Context context;
     private final Runnable redraw;
+    private final BlueprintRenderer renderer;
+    // 相同模板共享缩略图，执行槽的连接状态按卡片单独叠加。
+    private final Map<BlueprintRenderer.Stamp, Bitmap> thumbnails = new java.util.IdentityHashMap<>();
+    private static final int MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+    private int thumbnailBytes;
     private final float grid;
     private final int surface, header, outline, text, link, pinColor;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -82,6 +87,11 @@ final class BlueprintOverview {
     private boolean dirty = true;
 
     BlueprintOverview(Context context, float grid, Runnable redraw) {
+        this(context, grid, redraw, null);
+    }
+
+    BlueprintOverview(Context context, float grid, Runnable redraw, BlueprintRenderer renderer) {
+        this.renderer = renderer;
         this.context = context;
         this.grid = grid;
         // 执行针脚的上圆角、下切角与卡面保持一致。
@@ -145,6 +155,8 @@ final class BlueprintOverview {
         bitmaps.clear();
         bitmapBytes = 0;
         bounds.setEmpty();
+        thumbnails.clear();
+        thumbnailBytes = 0;
         cardsById.clear();
         cards.clear();
         notes.clear();
@@ -246,9 +258,11 @@ final class BlueprintOverview {
         if (!dirty) return;
         clear();
         dirty = false;
+        long deadline = System.nanoTime() + 4_000_000L;
         for (Action action : actions) {
             if (action == null || action.getPos() == null) continue;
-            Card card = createCard(task, action);
+            Card card = fullCard(task, action, System.nanoTime() < deadline);
+            if (card == null) card = createCard(task, action);
             cardsById.put(action.getId(), card);
             bounds.union(card.area);
             Tile tile = tileAt(action instanceof ShowTextAction ? notes : cards, card.area.left, card.area.top);
@@ -339,6 +353,42 @@ final class BlueprintOverview {
             slot.color = info == null ? pinColor : info.getColor(context);
         }
         previews.put(action.getId(), card);
+        return card;
+    }
+
+    // 按编辑倍率下限录制完整卡面，分区复用同一份像素，连线按本卡针脚 id 回填。
+    private Card fullCard(Task task, Action action, boolean allowRecord) {
+        if (renderer == null || !BlueprintRenderer.handles(action)) return null;
+        // 数值范围的常规读取会就地排序，浏览反向范围时只读原始端点。
+        for (Pin pin : action.getPins()) {
+            if (pin.getValue() instanceof PinValueArea range && range.rawMin() > range.rawMax()) return null;
+        }
+        BlueprintRenderer.Stamp stamp = renderer.resolve(context, task, action, allowRecord);
+        if (stamp == null) return null;
+        Bitmap bitmap = thumbnails.get(stamp);
+        if (bitmap == null) {
+            int w = (int) Math.ceil(stamp.width() * BlueprintCamera.MIN_SCALE);
+            int h = (int) Math.ceil(stamp.height() * BlueprintCamera.MIN_SCALE);
+            if (w <= 0 || h <= 0 || (long) w * h * 4 + thumbnailBytes > MAX_THUMBNAIL_BYTES) return null;
+            // 硬件专用绘制命令无法回放到位图，改用下面的逐针脚绘制。
+            if (stamp.commands().requiresHardwareAcceleration()) return null;
+            bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas target = new Canvas(bitmap);
+            target.scale((float) w / stamp.width(), (float) h / stamp.height());
+            stamp.drawContent(target);
+            thumbnails.put(stamp, bitmap);
+            thumbnailBytes += bitmap.getAllocationByteCount();
+        }
+        Card card = new Card(action);
+        card.stamp = stamp;
+        float x = action.getPos().x * grid, y = action.getPos().y * grid;
+        card.area.set(x, y, x + stamp.width(), y + stamp.height());
+        for (int i = 0; i < stamp.slots().size(); i++) {
+            var geometry = stamp.slots().get(i);
+            if (geometry == null) continue;
+            Pin pin = action.getPins().get(i);
+            card.slots.put(pin.getId(), new Slot(pin, new PointF(x + geometry.slotX(), y + geometry.slotY())));
+        }
         return card;
     }
 
@@ -436,6 +486,13 @@ final class BlueprintOverview {
         RectF area = card.area;
         Action action = card.action;
         canvas.save();
+        if (card.stamp != null) {
+            canvas.drawBitmap(thumbnails.get(card.stamp), null, area, tilePaint);
+            canvas.translate(area.left, area.top);
+            for (var slot : card.stamp.execution()) slot.draw(canvas, action.getPins());
+            canvas.restore();
+            return;
+        }
         boolean measured = preview && card.layout != null;
         float radius = grid * (measured ? 1.33f : 0.72f);
         ink.setColor(surface);
@@ -529,15 +586,18 @@ final class BlueprintOverview {
                         grid * 3.6f, grid * 0.9f);
             }
         } else if (!preview) canvas.drawCircle(x, y, grid * 0.36f, ink);
-        if (pin.isVertical()) return;
+        if (pin.isVertical()) {
+            if (!measured) drawText(canvas, pin.getTitle(), x - grid, y + (pin.isOut() ? -0.5f : 0.95f) * grid,
+                    grid * 3.6f, grid * 0.85f);
+            return;
+        }
         float labelWidth = area.width() * 0.32f;
         float padding = preview ? grid * 2f : grid;
         float labelX = pin.isOut() ? area.right - labelWidth - padding : area.left + padding;
         drawText(canvas, pin.getTitle(), labelX, y + grid * 0.3f, labelWidth, grid * 0.87f);
-        if (preview) return;
         String value = labelValue(pin.getValue());
         if (!pin.isOut() && !pin.isLinked() && value != null) {
-            float left = labelX + labelWidth, right = area.right - grid;
+            float left = labelX + labelWidth, right = area.right - padding - labelWidth;
             if (left >= right) return;
             ink.setColor(header);
             canvas.drawRoundRect(left, y - grid * 0.58f, right, y + grid * 0.58f,
@@ -549,10 +609,11 @@ final class BlueprintOverview {
 
     private static String labelValue(PinBase value) {
         if (value instanceof PinString string) return string.getValue();
-        if (value instanceof PinNumber<?> || value instanceof PinBoolean || value instanceof PinValueArea) {
-            return value.toString();
-        }
-        return null;
+        if (value instanceof PinValueArea range) return "(" + range.rawMin() + "~" + range.rawMax() + ")";
+        if (value instanceof PinNumber<?> || value instanceof PinBoolean) return value.toString();
+        // 复杂值保留类型标识，避免解码图片或遍历整份列表。
+        PinInfo info = value == null ? null : PinInfo.getPinInfo(value);
+        return info == null ? null : info.getTitle();
     }
 
     private void drawText(Canvas canvas, String value, float x, float baseline, float width, float size) {
@@ -578,6 +639,7 @@ final class BlueprintOverview {
         final Map<String, Slot> slots = new LinkedHashMap<>();
         RenderNode previewNode;
         Geometry layout;
+        BlueprintRenderer.Stamp stamp;
         float rowStart;
 
         Card(Action action) {

@@ -15,7 +15,7 @@ public final class BlueprintWindow {
     public static final int MIN_LIMIT = 8;
     public static final int MAX_LIMIT = 48;
 
-    // 编辑缩放下限以上仍可保留真实卡片，只省略难以操作的针脚值控件。
+    // 只限制离屏控件预取和定位倍率，屏内针脚值不随缩放收起。
     public static final float WIDGET_SCALE = 0.35f;
     public static final int WIDGET_PREFETCH_COUNT = 3;
 

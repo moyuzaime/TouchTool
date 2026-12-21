@@ -405,7 +405,7 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
 
         panScroller = new OverScroller(context);
         gridSize = DisplayUtil.dp2px(context, GRID_DP_SIZE);
-        overview = new BlueprintOverview(context, gridSize, this::postInvalidateOnAnimation);
+        overview = new BlueprintOverview(context, gridSize, this::postInvalidateOnAnimation, renderer);
         previewInk.setStyle(Paint.Style.STROKE);
         previewInk.setStrokeWidth(gridSize * 0.25f);
 
@@ -646,7 +646,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
     private void setCameraScale(float value) {
         boolean wasOverview = isOverview();
         scale = value;
-        if (scale < compactThreshold()) widgetQueue.clear();
         if (wasOverview != isOverview()) {
             lastRefreshVp.setEmpty();
             if (isOverview()) {
@@ -2343,7 +2342,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         else card.clearDragRest();
         updateSpatialBounds(action);
 
-        card.setCompact(keepCompact(card));
         boolean visible;
         boolean wasVisible = card.isNeedDraw();
         if (cardW <= 0 || cardH <= 0) {
@@ -2430,7 +2428,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         if (card.getScaleX() != scale) card.setScaleX(scale);
         if (card.getScaleY() != scale) card.setScaleY(scale);
         card.updateCardPos(pos.x * g + cameraBaseOffsetX, pos.y * g + cameraBaseOffsetY);
-        card.setCompact(keepCompact(card));
         card.setNeedDraw(true);
         scheduleReposition(card);
     }
@@ -2509,16 +2506,6 @@ public class CardLayoutView extends FrameLayout implements TaskSaveListener, Var
         }
         updateCardsPos();
         invalidate();
-    }
-
-    // 捏合跨过编辑阈值时，已显示的值保持原样，已隐藏的等松手后再恢复。
-    // 编辑倍率下自绘和原生使用相同信息量。预取仍从 35% 开始，屏外不抢建编辑器。
-    private float compactThreshold() {
-        return BlueprintRenderer.enabled() ? BlueprintCamera.MIN_SCALE : BlueprintWindow.WIDGET_SCALE;
-    }
-
-    private boolean keepCompact(ActionCard card) {
-        return scale < compactThreshold() || (touchState == TouchState.TOUCH_SCALE && card.isCompact());
     }
 
     private boolean isPanCardWorkPaused() {

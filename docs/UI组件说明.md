@@ -404,13 +404,13 @@
 
 1. 在「更多」菜单选择「适应整图」，将当前任务的所有卡片居中放进画布。
 
-[<img src="ui/images/blueprint-overview.png" alt="真机显示 1,001 张卡片的整图总览" width="396">](ui/images/blueprint-overview.png)
+[<img src="ui/images/blueprint-overview.png" alt="真机显示 1,000 张延时卡的整图总览" width="396">](ui/images/blueprint-overview.png)
 
-2. 总览显示卡片标题、可见针脚、常见值和连线。拖动空白处平移，点卡片放大并定位到编辑视图。
+2. 缩到 20% 以下仍显示卡片当前展开的针脚和连线。大蓝图中，相同卡面可共用缩略图，其他卡片按针脚绘制标题和常用值，图片、列表等复杂值用类型标识。拖动空白处平移，点卡片放大后编辑。
 
 [<img src="ui/images/small-blueprint-zoom.png" alt="小蓝图缩到 20% 以下仍显示真实卡片和连线" width="720">](ui/images/small-blueprint-zoom.png)
 
-1. 小蓝图在 20% 以下继续显示原卡片和真实连线。双指缩放时画布跟随两指中点，抬起一指后可接着平移。
+1. 小蓝图在 20% 以下保留原卡片的针脚值控件和真实连线。手动折叠的针脚仍需点眼睛展开。双指缩放时画布跟随两指中点，抬起一指后可接着平移。
 
 [↑ 返回操作索引](#ui-index)
 

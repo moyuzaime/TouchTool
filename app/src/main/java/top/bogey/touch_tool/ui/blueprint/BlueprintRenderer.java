@@ -230,6 +230,11 @@ final class BlueprintRenderer {
     }
 
     Stamp resolve(Context c, Task task, Action action) {
+        return resolve(c, task, action, true);
+    }
+
+    // 总览限制新模板数量，避免在首帧为大量不同的值逐一创建布局。
+    Stamp resolve(Context c, Task task, Action action, boolean allowRecord) {
         Configuration config = c.getResources().getConfiguration();
         if (!config.equals(configuration) || c.getTheme() != theme) {
             clear();
@@ -240,7 +245,7 @@ final class BlueprintRenderer {
         String key = key(action, task);
         if (key == null) return null;
         Stamp stamp = cache.get(key);
-        if (stamp == null) {
+        if (stamp == null && allowRecord) {
             try {
                 stamp = record(c, task, action);
             } catch (RuntimeException unsupported) {

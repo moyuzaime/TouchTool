@@ -397,9 +397,9 @@
     {
       "source": "small-blueprint-zoom.png",
       "out": "small-blueprint-zoom.png",
-      "crop": [0, 1440, 1440, 310],
+      "crop": [0, 1280, 1440, 320],
       "boxes": [
-        {"n": 1, "x": 68, "y": 27, "w": 1306, "h": 246}
+        {"n": 1, "x": 68, "y": 28, "w": 1306, "h": 266}
       ]
     },
     {
