@@ -1,5 +1,17 @@
 # 执行引擎对照
 
+## 主线构建与启动
+
+| 构建 | 打包和启动行为 |
+|---|---|
+| 默认 Release | 使用 Cargo 和 Android NDK 编译 arm64 Rust 库。应用启动时配置任务引擎，首次执行时按需加载。缺少编译工具时构建失败。 |
+| `-PappIdSuffix=.rust` | 与正式版共用启动配置，使用独立包名和应用数据，可在 K70 验证原生执行。 |
+| `-PappIdSuffix=.java` | 签名 Release 对照包，始终排除 Rust 库，保留 Java 和既有 C++。 |
+| `-PrustCore=false` | 构建时排除 Rust 库，关闭默认入口。保留原包名时可作为回退版本构建。 |
+| Debug 与 `-Pr0Benchmark=true` | 保留显式测试开关。基准包由对照组配置执行路径。 |
+
+启动配置不改变任务存档。预检不支持的入口、任务或原生能力按现有规则交给 Java。执行中已提交的操作不得因引擎切换而重放。系统动作仍由 Android 适配器处理，实验控制帧缓存和固定布局仍关闭。
+
 ## R19 集合
 
 [能力清单](../docs/reports/performance/R19/actions.md) · [批处理与回退](../docs/reports/performance/R19/README.md)。计划语义版本 4。集合对象及资源引用由 Java 持有，控制帧只处理出口。单出口集合写入执行 performWrite 后交还后继。计算输出借出集合、修改输出交出原成员，重置时解除旧引用。切片逐项复制，拼接保留成员共享。遍历和排序仍用原 Java 迭代器及比较器。
@@ -10,7 +22,7 @@
 
 ## R17 数值和条件
 
-- 本阶段[能力表](../docs/reports/performance/R17/actions.md)由 engine_matrix.py 生成。候选开关默认关闭。计算快照只对闭环预检通过的固定 NUMBER_TO_INT 编码 I32 模式，普通快照仍保留选择对象。计划语义版本为 2。取整遵循 Java 的半数向正无穷、long 收窄 int 和 ceil/floor 直接转 int。
+- 本阶段[能力表](../docs/reports/performance/R17/actions.md)由 engine_matrix.py 生成。计算快照只对闭环预检通过的固定 NUMBER_TO_INT 编码 I32 模式，普通快照仍保留选择对象。计划语义版本为 2。取整遵循 Java 的半数向正无穷、long 收窄 int 和 ceil/floor 直接转 int。
 - RustVm.TraceReader 归单个运行所有，只在交付返回后复用等长数组，禁止在回调中重入。外部 trace() 始终返回新数组。末批精确等长，取消、异常与终态不再交付旧记录。有限数运算溢出时保留失败行，Java 发布输出后在复制位置抛错，未完成的变量写入不生效。
 - 数值比较、范围判断、反转、组合条件和随机来源沿用 Java 按需读取。无循环条件直写要求手动入口、可达、局部同型、保存关闭。数学公式仅在控制帧中为不带连线的短固定公式保留一个 exp4j 模板，每次复制后再绑定变量。空白构造错误与解析错误分开处理。
 - [K70 数据与复算](../docs/reports/performance/R17/README.md)分列直接运算、端到端执行和队列排空。小任务不自动切换。

@@ -36,6 +36,10 @@ val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
 val appIdSuffix: String = (findProperty("appIdSuffix") as String?)?.trim().orEmpty()
 // 独立压测包使用本机调试签名，禁止覆盖用户的正式应用。
 val r0Benchmark = providers.gradleProperty("r0Benchmark").orNull == "true"
+// 同一个开关控制 Release 原生库打包和引擎入口。Java 对照包不会被全局属性误开启。
+val rustOverride = providers.gradleProperty("rustCore").orNull?.toBooleanStrict()
+val javaComparison = !r0Benchmark && appIdSuffix == ".java"
+val releaseRust = !javaComparison && (rustOverride ?: true)
 // 减包试验只允许显式指定的 .r0 变体，默认发布和调试配置保持原样。
 val sizeProbe = providers.gradleProperty("r23Apk").orNull
 val sizeProbes = setOf("compressed", "r8", "r8Resources", "r8ResourcesCompressed", "r8ResourcesScoped")
@@ -54,8 +58,8 @@ fun ApplicationBuildType.setAppLabels(suffix: String) {
 }
 
 configure<ApplicationExtension> {
-    // 独立 Rust 测试包直接对签名后的 Release 执行设备测试。
-    if (appIdSuffix == ".rust") testBuildType = "release"
+    // 两个并存包直接对签名后的 Release 执行设备测试。
+    if (appIdSuffix == ".rust" || javaComparison) testBuildType = "release"
     if (r0Benchmark) {
         testBuildType = "release"
         // ML Kit 在宿主进程发现注册器，识别实现和模型仅随测试 APK 分发。
@@ -103,12 +107,14 @@ configure<ApplicationExtension> {
     buildTypes {
 
         debug {
+            resValue("bool", "rust_engine_default", "false")
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
             setAppLabels("Debug")
         }
 
         release {
+            resValue("bool", "rust_engine_default", (releaseRust && !r0Benchmark).toString())
             isMinifyEnabled = sizeProbe?.startsWith("r8") == true
             if (isMinifyEnabled) {
                 isShrinkResources = sizeProbe?.startsWith("r8Resources") == true
@@ -233,7 +239,8 @@ val cargoName = if (System.getProperty("os.name").startsWith("Windows")) "cargo.
 val localCargo = file("$cargoHome/bin/$cargoName")
 val haveCargo = localCargo.isFile || System.getenv("PATH").orEmpty().split(File.pathSeparator)
         .any { File(it, cargoName).isFile }
-if (providers.gradleProperty("rustCore").orNull?.toBooleanStrict() ?: haveCargo) {
+val debugRust = rustOverride ?: haveCargo
+if (releaseRust || debugRust) {
     val rust = rootProject.file("rust")
     val os = System.getProperty("os.name").lowercase()
     val windows = os.startsWith("windows")
@@ -249,6 +256,8 @@ if (providers.gradleProperty("rustCore").orNull?.toBooleanStrict() ?: haveCargo)
     val target = "aarch64-linux-android"
     androidComponents.onVariants { androidVariant ->
         val variant = androidVariant.name
+        val includeRust = if (androidVariant.buildType == "release") releaseRust else debugRust
+        if (!includeRust) return@onVariants
         val cap = variant.replaceFirstChar { it.uppercase() }
 
         val artifacts = layout.buildDirectory.dir("rust/target")
