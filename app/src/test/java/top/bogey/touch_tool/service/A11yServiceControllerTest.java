@@ -59,24 +59,6 @@ public class A11yServiceControllerTest {
         int waits;
         boolean needsRepair = true;
         boolean restoreAfterStop;
-        boolean bound;
-        boolean preserve;
-        long generation;
-
-        @Override
-        boolean preserveSwitch() {
-            return preserve;
-        }
-
-        @Override
-        boolean systemBound() {
-            return bound;
-        }
-
-        @Override
-        long generation() {
-            return generation;
-        }
 
         @Override
         boolean canRestoreAfterStop() {
@@ -246,71 +228,11 @@ public class A11yServiceControllerTest {
     }
 
     @Test
-    public void rustUpdateWaitsForLocalCallbackWhenAlreadyBound() {
-        FakeAccess access = new FakeAccess();
-        access.bound = true;
-        assertFalse(A11yServiceController.rebind(access, SELF, true,
-                new A11yServiceController.BindingProbe(0, access.current)));
-        assertEquals(0, access.writes);
-    }
-
-    @Test
-    public void rustRecoveryIgnoresStaleConnectionAndRevocation() {
-        FakeAccess access = new FakeAccess();
-        A11yServiceController.BindingProbe probe = new A11yServiceController.BindingProbe(0, access.current);
-        access.generation++;
-        assertFalse(A11yServiceController.rebind(access, SELF, true, probe));
-        access.generation = 0;
-        access.restoreAfterStop = true;
-        access.current = OTHER_A;
-        assertFalse(A11yServiceController.rebind(access, SELF, true, probe));
-        assertEquals(0, access.writes);
-    }
-
-    @Test
-    public void rustRecoveryDoesNotOverwriteAnotherBuildDuringFinalCheck() {
-        String sibling = SELF.replace("touch_tool/", "touch_tool.debug/");
-        FakeAccess access = new FakeAccess() {
-            @Override
-            boolean systemBound() {
-                current += ":" + sibling;
-                return false;
-            }
-        };
-        assertFalse(A11yServiceController.rebind(access, SELF, true,
-                new A11yServiceController.BindingProbe(0, access.current)));
-        assertEquals(0, access.writes);
-        assertEquals(OTHER_A + ":" + SELF + ":" + sibling, access.current);
-    }
-
-    // 运行中切换应用时，已开启的开关不写关，已被关闭的开关也不自动重开。
-    @Test
-    public void iqooRuntimeDisconnectLeavesSwitchUntouched() {
-        assertTrue(A11yServiceController.preserveSwitch(35, "vivo", "iQOO"));
-        assertFalse(A11yServiceController.preserveSwitch(34, "vivo", "iQOO"));
-        assertFalse(A11yServiceController.preserveSwitch(35, "Xiaomi", "Redmi"));
-        FakeAccess access = new FakeAccess();
-        access.preserve = true;
-        access.generation = 1;
-        for (String current : new String[]{OTHER_A + ":" + SELF, OTHER_A}) {
-            access.current = current;
-            assertFalse(A11yServiceController.rebind(access, SELF, true,
-                    new A11yServiceController.BindingProbe(1, current)));
-            assertEquals(current, access.current);
-            assertEquals(0, access.writes);
-        }
-        access.current = SELF;
-        assertTrue(A11yServiceController.rebind(access, SELF, false));
-        assertEquals(2, access.writes);
-    }
-
-    @Test
     public void rustStableDisconnectRepairsOnlyThisPackage() {
         FakeAccess access = new FakeAccess();
         String rust = SELF.replace("touch_tool/", "touch_tool.rust/");
         access.current = SELF + ":" + rust;
-        assertTrue(A11yServiceController.rebind(access, rust, true,
-                new A11yServiceController.BindingProbe(0, access.current)));
+        assertTrue(A11yServiceController.rebind(access, rust, true));
         assertEquals(2, access.writes);
         assertEquals(SELF + ":" + rust, access.current);
     }
