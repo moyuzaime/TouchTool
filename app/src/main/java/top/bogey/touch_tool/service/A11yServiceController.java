@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.bogey.touch_tool.MainApplication;
+import top.bogey.touch_tool.R;
 import top.bogey.touch_tool.bean.save.setting.SettingSaver;
 import top.bogey.touch_tool.service.super_user.CmdResult;
 import top.bogey.touch_tool.service.super_user.ISuperUser;
@@ -111,17 +112,27 @@ public class A11yServiceController {
         if (!pending.isDone()) return pending;
         if (working.get()) return CompletableFuture.completedFuture(null);
         pending = new CompletableFuture<>();
-        scheduleCheck(context.getApplicationContext(), pending, allowRetry);
+        Context app = context.getApplicationContext();
+        if (app.getResources().getBoolean(R.bool.rust_engine_default)) {
+            // 快照也在恢复线程读取，不让主线程等待系统设置。每轮最多主动解绑一次。
+            CompletableFuture<Void> check = pending;
+            long generation = MainAccessibilityService.connectionGeneration;
+            worker.execute(() -> scheduleCheck(app, check, false,
+                    new BindingProbe(generation, new Access(app).read())));
+        } else {
+            scheduleCheck(app, pending, allowRetry, null);
+        }
         return pending;
     }
 
-    // 给系统自行重连的机会，第一次失败后在冷却期结束时再检查一次。
-    private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry) {
-        long delay = Math.max(RECONNECT_GRACE_MS, nextHealAt - SystemClock.elapsedRealtime());
+    // Rust 版留出完整冷却期给系统重连，其它构建沿用原来的短等待和重试。
+    private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry, BindingProbe probe) {
+        long grace = probe == null ? RECONNECT_GRACE_MS : HEAL_COOLDOWN_MS;
+        long delay = Math.max(grace, nextHealAt - SystemClock.elapsedRealtime());
         worker.schedule(() -> {
             try {
-                if (autoEnabled() && !connected() && !restart(app, true) && allowRetry) {
-                    scheduleCheck(app, check, false);
+                if (autoEnabled() && !connected() && !restart(app, true, probe) && allowRetry) {
+                    scheduleCheck(app, check, false, probe);
                     return;
                 }
                 check.complete(null);
@@ -144,17 +155,17 @@ public class A11yServiceController {
 
     // 手动重启允许补回未启用的组件，调用方在后台等待真实连接结果。
     public static boolean restart(Context context) {
-        return restart(context, false);
+        return restart(context, false, null);
     }
 
     // 同一次重启引起的 onUnbind 和 onDestroy 不再安排下一轮重启。
-    private static boolean restart(Context context, boolean automatic) {
+    private static boolean restart(Context context, boolean automatic, BindingProbe probe) {
         if (!working.compareAndSet(false, true)) return false;
         try {
             Access access = new Access(context);
             if (automatic) nextHealAt = SystemClock.elapsedRealtime() + HEAL_COOLDOWN_MS;
             long generation = MainAccessibilityService.connectionGeneration;
-            if (!rebind(access, selfComponent(context), automatic)) return false;
+            if (!rebind(access, selfComponent(context), automatic, probe)) return false;
             long deadline = SystemClock.elapsedRealtime() + 5000;
             while (SystemClock.elapsedRealtime() < deadline) {
                 if (connected() && generation != MainAccessibilityService.connectionGeneration) return true;
@@ -173,17 +184,36 @@ public class A11yServiceController {
 
     // 系统可能在读配置期间自行连上，真正移除前再核对一次。
     static boolean rebind(Access access, String component, boolean automatic) {
+        return rebind(access, component, automatic, null);
+    }
+
+    // Rust 版在等待系统重连前后核对同一份授权。中途连过、被撤权或其它包改过列表都放弃本轮。
+    static final class BindingProbe {
+        final long generation;
+        final String initial;
+
+        BindingProbe(long generation, String initial) {
+            this.generation = generation;
+            this.initial = initial;
+        }
+    }
+
+    static boolean rebind(Access access, String component, boolean automatic, BindingProbe probe) {
         String current = access.read();
         if (current == null) return false;
+        if (probe != null && (probe.generation != access.generation() || !current.equals(probe.initial))) return false;
         if (!contains(current, component)) {
             // 强停会移除组件。确认重开后重读一次，保留检查期间其它服务的变化。
             if (automatic) {
                 if (!access.canRestoreAfterStop()) return false;
                 current = access.read();
                 if (current == null || contains(current, component) || !access.needsRepair()) return false;
+                if (probe != null && (!current.equals(probe.initial) || probe.generation != access.generation())) return false;
             }
             return access.write(append(current, component));
         }
+        if (probe != null && (access.systemBound() || !current.equals(access.read())
+                || probe.generation != access.generation())) return false;
         if (automatic && !access.needsRepair()) return false;
         if (!access.write(removeComponent(current, component))) return false;
         access.awaitRemoval();
@@ -237,6 +267,15 @@ public class A11yServiceController {
 
         boolean needsRepair() {
             return autoEnabled() && !connected();
+        }
+
+        // 系统已经绑定、应用连接回调还在排队时不拆服务。
+        boolean systemBound() {
+            return AppUtil.isAccessibilityServiceEnabled(context);
+        }
+
+        long generation() {
+            return MainAccessibilityService.connectionGeneration;
         }
 
         // 只在上次已连接、未正常解绑且本进程尚未连过时补启。Android 15 起再核对强停标记。

@@ -59,6 +59,18 @@ public class A11yServiceControllerTest {
         int waits;
         boolean needsRepair = true;
         boolean restoreAfterStop;
+        boolean bound;
+        long generation;
+
+        @Override
+        boolean systemBound() {
+            return bound;
+        }
+
+        @Override
+        long generation() {
+            return generation;
+        }
 
         @Override
         boolean canRestoreAfterStop() {
@@ -225,6 +237,55 @@ public class A11yServiceControllerTest {
         assertEquals(OTHER_A + ":" + SELF, access.current);
         assertEquals(1, access.writes);
         assertEquals(0, access.waits);
+    }
+
+    @Test
+    public void rustUpdateWaitsForLocalCallbackWhenAlreadyBound() {
+        FakeAccess access = new FakeAccess();
+        access.bound = true;
+        assertFalse(A11yServiceController.rebind(access, SELF, true,
+                new A11yServiceController.BindingProbe(0, access.current)));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void rustRecoveryIgnoresStaleConnectionAndRevocation() {
+        FakeAccess access = new FakeAccess();
+        A11yServiceController.BindingProbe probe = new A11yServiceController.BindingProbe(0, access.current);
+        access.generation++;
+        assertFalse(A11yServiceController.rebind(access, SELF, true, probe));
+        access.generation = 0;
+        access.restoreAfterStop = true;
+        access.current = OTHER_A;
+        assertFalse(A11yServiceController.rebind(access, SELF, true, probe));
+        assertEquals(0, access.writes);
+    }
+
+    @Test
+    public void rustRecoveryDoesNotOverwriteAnotherBuildDuringFinalCheck() {
+        String sibling = SELF.replace("touch_tool/", "touch_tool.debug/");
+        FakeAccess access = new FakeAccess() {
+            @Override
+            boolean systemBound() {
+                current += ":" + sibling;
+                return false;
+            }
+        };
+        assertFalse(A11yServiceController.rebind(access, SELF, true,
+                new A11yServiceController.BindingProbe(0, access.current)));
+        assertEquals(0, access.writes);
+        assertEquals(OTHER_A + ":" + SELF + ":" + sibling, access.current);
+    }
+
+    @Test
+    public void rustStableDisconnectRepairsOnlyThisPackage() {
+        FakeAccess access = new FakeAccess();
+        String rust = SELF.replace("touch_tool/", "touch_tool.rust/");
+        access.current = SELF + ":" + rust;
+        assertTrue(A11yServiceController.rebind(access, rust, true,
+                new A11yServiceController.BindingProbe(0, access.current)));
+        assertEquals(2, access.writes);
+        assertEquals(SELF + ":" + rust, access.current);
     }
 
     @Test

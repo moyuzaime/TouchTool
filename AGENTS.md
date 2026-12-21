@@ -5,7 +5,7 @@
 ## 项目概览
 
 - 技术栈：Android / Java、ViewBinding、Material3、RecyclerView + ItemTouchHelper、data-binding 布局。
-- 构建：`gradlew.bat :app:assembleDebug`。本机需先设置 `JAVA_HOME`（本机实际路径 `C:\Program Files\Android\Android Studio\jbr`）。
+- 只维护 Rust Release 版，保留 Debug 构建配置。构建与单测用 `gradlew.bat "-PappIdSuffix=.rust" :app:testReleaseUnitTest :app:assembleRelease`。本机 `JAVA_HOME` 为 `C:\Program Files\Android\Android Studio\jbr`。
 - 提交信息风格：`feat(scope): 中文标题` + 中文正文要点；默认推送到 `fork` 的 `test` 分支（`git push fork HEAD:test`），除非另有说明。
 - 功能与改动清单见 `更新日志.md`（总更新日志，本仓库唯一更新日志）。
 - 远端：`origin` = 上游 `https://github.com/mr-bogey/TouchTool`，`fork` = 本项目 `https://github.com/moyuzaime/TouchTool`；取上游改动用 `git fetch origin`，推送只推 `fork`，默认推 `test` 分支。
@@ -16,7 +16,7 @@
 2. 保持项目既有写法与风格，代码方法加简短中文注释。
 3. **自动提交与推送**：每次任务完成并通过相关校验后，自动提交本次任务的改动并推送到 `fork` 的 `test` 分支（`git push fork HEAD:test`），无需另行确认。用户明确要求暂不提交、暂不推送或指定其他分支时按要求执行。`origin` 只用于取上游改动。
 4. 真机专属行为（真实传感器、厂商 ROM 差异、真实无障碍事件分发）默认在真机上验证；真机不在线时才说明待验证项。
-5. **改动完成自动装机（默认真机）**：构建（含单测）通过后，默认把 debug APK 装到在线真机并在真机上做操作验证——`adb devices` 里取非 `emulator-*` 的在线设备 serial，`adb -s <真机 serial> install -r app/build/outputs/apk/debug/app-debug.apk`。仅当真机不在线（或用户明确要求）时才回退模拟器：启动 `D:\AndroidDev\sdk\emulator\emulator.exe -avd touchtool`（已在运行则直接复用），等 `adb devices` 里出现 `emulator-*` 后安装，并说明回退原因。装完报告装到了哪个设备（型号/serial，多台在线时列出来）；真机安装被拒绝（未开 USB 安装、签名冲突等）时说明原因，不静默改走模拟器。安装前不用询问。
+5. **改动完成自动装机**：单测与构建通过后，核对 Release 签名、Rust 原生库与包名 `top.bogey.touch_tool.rust`，仅在 K70 真机上用 `adb -s <K70 serial> install -r app/build/outputs/apk/release/app-release.apk` 覆盖安装并验证。安装前无需询问，完成后报告型号和 serial。设备离线或安装失败时说明原因及待验证项，不改用其他设备。
 6. **卡片说明同步**：新增卡片或更新卡片内容（针脚、选项、行为等）时，必须同步更新 `docs/卡片使用说明.md` 并按 `docs/cards/README.md` 在模拟器上渲染对应 PNG。新增卡片默认使用项目浅色默认主题，关闭动态配色，标准字号、320 dpi、全展开。预览按原图宽度的 40% 取整，上限 320 px，点击查看原图。运行 `python tools/docs/gen_cards_html.py` 同步预览和站点，再用 `--check` 校验。
 7. **UI 文档同步**：新增或改动界面/交互组件（按钮、弹窗、选择组、多选浮层、悬浮窗等）时，必须同步更新 `docs/UI组件说明.md` 与对应截图；截图原图放 `docs/ui/images/src/`，在 `docs/ui/annotations.json` 登记红框编号后运行 `python tools/docs/annotate_ui.py`，并用 `--check` 校验。
 8. **虚拟屏说明同步**：`docs/虚拟屏使用说明.md` 由 `tools/docs/gen_display_guide.py` 根据代码事实（设置页布局/文案、建屏参数、flags、屏生命周期、失败原因、动作卡、预览与录制参数）与 `tools/docs/display_guide_data.json` 生成。改这些来源后执行 `./gradlew.bat generateDocs`；`./gradlew.bat checkDocs` 会校验说明是否漂移。新增/修改档位时若数据键对不上，生成会直接报错并指出要补哪一项。
@@ -126,7 +126,7 @@
 
 - **事件类触发器的前台宿主**：传感器（摇一摇/翻转/接近/光线）、音量键长按、媒体键、应用安装卸载由 `MonitorService` 前台服务托管（与无障碍服务解耦，传感器阈值硬编码并带冷却）；UDP 接收由 `UdpReceiverService` 按端口注册表监听（端口冲突记日志）；两者与 `HttpServerService` 同一套 refresh/端口注册模式。
 
-- **无障碍服务掉线自愈**：进程启动、前台恢复、服务解绑和销毁共用 `A11yServiceController` 的队列。自动恢复要求 `APP_AUTO_RESTART_SERVICE`、`APP_SERVICE` 开启、`APP_SERVICE_MANUAL_OFF` 为假。常规重绑要求本组件仍在系统启用列表里。强停后首次打开主界面可补回缺项，要求上次连接未正常解绑（`APP_SERVICE_LAST_CONNECTED`）且本进程尚未连过。Android 15 起还要核对最新启动记录的进程名和 `wasForceStopped()`，HyperOS 冷启动记录的 pid 可能为 0。等待 1.5 秒后仍断开才重绑，冷却 10 秒，失败最多再检查一次。手动重启可补启本组件。写回前重读列表以保留其它服务变化，超时不调用 `disableSelf()`。进程内 `MinuteCheck` 复用恢复线程，以 1 分钟固定延迟检查连接，不唤醒设备、不补跑，正常时只读内存，掉线时只尝试一次。进程被回收后兜底用 `A11yRecoveryJob`（JobScheduler ID 7311，15 分钟周期，受系统待机和自启动限制）；自动重启或功能关闭时撤销，已登记不能重复 schedule，否则会重置时间或停止执行中的任务。进程重建、前台服务和 JobService 共用同一轮检查，JobService 等检查和重试完成再结束。服务重连后由 `prepareFloatWindow()` 直接准备悬浮窗，不启动 Activity。
+- **无障碍服务掉线自愈**：进程启动、前台恢复、服务解绑和销毁共用 `A11yServiceController` 的队列。自动恢复要求 `APP_AUTO_RESTART_SERVICE`、`APP_SERVICE` 开启、`APP_SERVICE_MANUAL_OFF` 为假。常规重绑要求本组件仍在系统启用列表里。强停后首次打开主界面可补回缺项，要求上次连接未正常解绑（`APP_SERVICE_LAST_CONNECTED`）且本进程尚未连过。Android 15 起还要核对最新启动记录的进程名和 `wasForceStopped()`，HyperOS 冷启动记录的 pid 可能为 0。Rust Release 自动检查等待 10 秒，连接代数、启用列表变化或系统已绑定时跳过重绑。每轮最多主动解绑一次。手动重启可补启本组件。写回前重读列表以保留其它服务变化，超时不调用 `disableSelf()`。进程内 `MinuteCheck` 复用恢复线程，以 1 分钟固定延迟检查连接，不唤醒设备、不补跑，正常时只读内存，掉线时只尝试一次。进程被回收后兜底用 `A11yRecoveryJob`（JobScheduler ID 7311，15 分钟周期，受系统待机和自启动限制）；自动重启或功能关闭时撤销，已登记不能重复 schedule，否则会重置时间或停止执行中的任务。进程重建、前台服务和 JobService 共用同一轮检查，JobService 等检查和重试完成再结束。服务重连后由 `prepareFloatWindow()` 直接准备悬浮窗，不启动 Activity。
 
 - **开机自启**：`BootReceiver` 在 `APP_AUTO_START` 开启时拉起 MainActivity 并 `restartAccessibilityService()` 重绑一次；`service/receiver/BootCompletedReceiver` 只做开机标记（`tryStartMainActivity`），两者职责不同。
 
