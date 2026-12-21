@@ -56,6 +56,10 @@ public class MainApplication extends Application implements Thread.UncaughtExcep
         MMKV.initialize(this);
         SettingSaver.APP_RUN_TIMES.add();
         SettingSaver.getInstance().init(this);
+        // 仅并存测试包默认启用 Rust，正式版、Debug 和压测包沿用各自的开关。
+        if ("top.bogey.touch_tool.rust".equals(getPackageName())) {
+            top.bogey.touch_tool.runtime.engine.EngineOptions.configure(true);
+        }
         // 进程被系统回收时没有解绑回调，从后台组件重建也要检查一次。
         A11yServiceController.syncBackgroundCheck(this);
         AppUtil.scheduleAccessibilityRestart(this);

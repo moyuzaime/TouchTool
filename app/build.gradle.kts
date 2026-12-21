@@ -54,6 +54,8 @@ fun ApplicationBuildType.setAppLabels(suffix: String) {
 }
 
 configure<ApplicationExtension> {
+    // 独立 Rust 测试包直接对签名后的 Release 执行设备测试。
+    if (appIdSuffix == ".rust") testBuildType = "release"
     if (r0Benchmark) {
         testBuildType = "release"
         // ML Kit 在宿主进程发现注册器，识别实现和模型仅随测试 APK 分发。

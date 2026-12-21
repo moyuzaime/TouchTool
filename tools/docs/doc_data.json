@@ -2542,6 +2542,16 @@
    ],
    "verify": "调试构建、单元测试和文档校验通过。touchtool 模拟器验证侧滑、自动收拢、位置锁定及横竖屏设置。",
    "device": "厂商全面屏返回手势与侧边条触摸区的兼容性。"
+  },
+  {
+   "id": "365",
+   "title": "点击助手 Rust 独立测试包",
+   "points": [
+    "- 使用 `-PappIdSuffix=.rust -PrustCore=true` 构建 Release，包名为 `top.bogey.touch_tool.rust`，可与原版并存，应用数据和权限独立。",
+    "- 仅该包启动时默认启用 Rust 任务引擎，预检不支持的任务沿用 Java 回退。设备测试直接检查启动配置、原生库及延时任务实际执行路径。"
+   ],
+   "verify": "Release 单元测试、APK 签名及模拟器原生执行路径检查。",
+   "device": "不同 arm64 机型的任务兼容性与运行稳定性。"
   }
  ]
 }
