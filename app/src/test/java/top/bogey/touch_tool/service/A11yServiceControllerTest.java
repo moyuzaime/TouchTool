@@ -60,7 +60,13 @@ public class A11yServiceControllerTest {
         boolean needsRepair = true;
         boolean restoreAfterStop;
         boolean bound;
+        boolean preserve;
         long generation;
+
+        @Override
+        boolean preserveSwitch() {
+            return preserve;
+        }
 
         @Override
         boolean systemBound() {
@@ -275,6 +281,27 @@ public class A11yServiceControllerTest {
                 new A11yServiceController.BindingProbe(0, access.current)));
         assertEquals(0, access.writes);
         assertEquals(OTHER_A + ":" + SELF + ":" + sibling, access.current);
+    }
+
+    // 运行中切换应用时，已开启的开关不写关，已被关闭的开关也不自动重开。
+    @Test
+    public void iqooRuntimeDisconnectLeavesSwitchUntouched() {
+        assertTrue(A11yServiceController.preserveSwitch(35, "vivo", "iQOO"));
+        assertFalse(A11yServiceController.preserveSwitch(34, "vivo", "iQOO"));
+        assertFalse(A11yServiceController.preserveSwitch(35, "Xiaomi", "Redmi"));
+        FakeAccess access = new FakeAccess();
+        access.preserve = true;
+        access.generation = 1;
+        for (String current : new String[]{OTHER_A + ":" + SELF, OTHER_A}) {
+            access.current = current;
+            assertFalse(A11yServiceController.rebind(access, SELF, true,
+                    new A11yServiceController.BindingProbe(1, current)));
+            assertEquals(current, access.current);
+            assertEquals(0, access.writes);
+        }
+        access.current = SELF;
+        assertTrue(A11yServiceController.rebind(access, SELF, false));
+        assertEquals(2, access.writes);
     }
 
     @Test

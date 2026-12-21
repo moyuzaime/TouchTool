@@ -180,30 +180,17 @@ public class MainAccessibilityService extends AccessibilityService {
             if (packageName.isEmpty() || className.isEmpty()) return;
             // 采集窗口事件，供设置页的日志查看，不去重
             AppLog.add(AppLog.CATEGORY_ACTIVITY, packageName, className);
-            // 桌面应用需要检查实际界面与事件是否匹配
             if (taskInfoSummary.isLauncherApp(packageName)) {
-                AccessibilityNodeInfo root = getRootInActiveWindow();
-                if (root != null && root.getPackageName() != null) {
-                    if (!Objects.equals(packageName, root.getPackageName().toString())) {
-                        // 界面不匹配直接退出
-                        return;
-                    }
-                }
+                checkLauncher(packageName, className);
+                return;
             }
+            if (taskInfoSummary.isActivityClass(packageName, className)) cancelLauncherCheck();
             taskInfoSummary.enterActivity(packageName, className);
         } else if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            // 部分桌面切回桌面不发窗口状态变化事件，按激活窗口兜底
-            String windowPackage = null;
-            for (AccessibilityWindowInfo window : getWindows()) {
-                if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                if (!window.isActive()) continue;
-                AccessibilityNodeInfo root = window.getRoot();
-                if (root == null || root.getPackageName() == null) continue;
-                windowPackage = root.getPackageName().toString();
-                break;
-            }
-            if (windowPackage != null && taskInfoSummary.isLauncherApp(windowPackage)) {
-                taskInfoSummary.enterLauncher(windowPackage);
+            // 仅激活窗口切换需要兜底，位置、标题和层级变化不读取应用节点。
+            if (Build.VERSION.SDK_INT < 28 || event.getWindowChanges() == 0
+                    || (event.getWindowChanges() & AccessibilityEvent.WINDOWS_CHANGE_ACTIVE) != 0) {
+                checkLauncher(null, null);
             }
         } else if (eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
             if (packageName == null || className == null) return;
@@ -242,6 +229,65 @@ public class MainAccessibilityService extends AccessibilityService {
         }
     }
 
+    private final LauncherWindowCheck launcherCheck = new LauncherWindowCheck();
+    private final Handler launcherHandler = new Handler(Looper.getMainLooper());
+    private final Runnable readLauncher = this::readLauncherWindow;
+
+    // 等同一轮窗口状态事件先到达，避免切应用时同步等待远端根节点。
+    private void checkLauncher(String launcher, String activity) {
+        if (launcherCheck.request(launcher, activity)) launcherHandler.postDelayed(readLauncher, 80);
+    }
+
+    private void cancelLauncherCheck() {
+        launcherHandler.removeCallbacks(readLauncher);
+        launcherCheck.invalidate();
+    }
+
+    // 只向主线程交付包名，不持有原始事件或跨线程传递节点。
+    private void readLauncherWindow() {
+        LauncherWindowCheck.Request request = launcherCheck.begin();
+        if (request == null) return;
+        try {
+            ThreadUtil.getExecutorService().execute(() -> {
+                String active = null;
+                try {
+                    AccessibilityNodeInfo root = getRootInActiveWindow();
+                    if (root != null) {
+                        try {
+                            if (root.getPackageName() != null) active = root.getPackageName().toString();
+                        } finally {
+                            if (Build.VERSION.SDK_INT < 33) root.recycle();
+                        }
+                    }
+                } catch (RuntimeException error) {
+                    AppLog.e("无障碍服务", "读取活动窗口失败", error);
+                } finally {
+                    String result = active;
+                    launcherHandler.post(() -> finishLauncherCheck(request, result));
+                }
+            });
+        } catch (RejectedExecutionException error) {
+            launcherCheck.finish(request);
+            AppLog.e("无障碍服务", "桌面检查未能提交", error);
+        }
+    }
+
+    // 查询期间已切到其它应用或解绑时，丢弃过期结果。
+    private void finishLauncherCheck(LauncherWindowCheck.Request request, String active) {
+        boolean current = launcherCheck.finish(request);
+        if (launcherCheck.hasPending()) launcherHandler.postDelayed(readLauncher, 80);
+        if (!current || !isConnected() || MainApplication.getInstance().getService() != this) return;
+        try {
+            if (request.launcher() == null) {
+                if (active != null) taskInfoSummary.enterLauncher(active);
+            } else if (active == null || request.launcher().equals(active)) {
+                taskInfoSummary.enterActivity(request.launcher(), request.activity());
+            }
+        } catch (RuntimeException error) {
+            AppLog.e("无障碍服务", "更新桌面状态失败", error);
+        }
+    }
+
     // 事件的屏号：Android 13+ 事件自带 displayId；更早的版本按窗口 id 遍历各屏窗口反查
     private int displayIdOf(AccessibilityEvent event) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -277,6 +323,7 @@ public class MainAccessibilityService extends AccessibilityService {
         try {
             SettingSaver.APP_SERVICE_LAST_CONNECTED.set(true);
             connectionGeneration++;
+            AppLog.d("无障碍服务", "系统已连接，代次 " + connectionGeneration);
             connected.setValue(true);
             // 系统无障碍已连接：用户没主动关过总开关就视为首次授权、自动补开，
             // 授予无障碍权限后无需再进设置页点一次总开关
@@ -296,6 +343,9 @@ public class MainAccessibilityService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        cancelLauncherCheck();
+        AppLog.d("无障碍服务", "系统解绑，代次 " + connectionGeneration);
+        A11yServiceController.logDisconnect(this);
         invalidateFrames();
         // 系统设置中正常停用服务会收到解绑，强行停止进程则没有这个回调。
         SettingSaver.APP_SERVICE_LAST_CONNECTED.set(false);
@@ -341,6 +391,9 @@ public class MainAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        cancelLauncherCheck();
+        AppLog.d("无障碍服务", "服务销毁，代次 " + connectionGeneration);
+        if (isConnected()) A11yServiceController.logDisconnect(this);
         super.onDestroy();
         invalidateFrames();
         GamepadInputManager.getInstance().resetBackgroundState();

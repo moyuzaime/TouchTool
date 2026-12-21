@@ -39,6 +39,7 @@ public class A11yServiceController {
         if (!connected()) scheduleRestart(MainApplication.getInstance(), false);
     });
     private static CompletableFuture<Void> pending = CompletableFuture.completedFuture(null);
+    private static long pendingGeneration;
     private static final AtomicBoolean working = new AtomicBoolean();
     private static volatile long nextHealAt;
     private static volatile boolean mainOpened;
@@ -58,6 +59,17 @@ public class A11yServiceController {
     public static void onMainOpened(Context context) {
         mainOpened = true;
         scheduleRestart(context);
+    }
+
+    // 只记录本组件的开关状态，区分系统撤销、连接中断和应用发起的重启。
+    static void logDisconnect(Context context) {
+        Context app = context.getApplicationContext();
+        boolean restarting = working.get();
+        worker.execute(() -> {
+            String current = new Access(app).read();
+            String state = current == null ? "未知" : contains(current, selfComponent(app)) ? "开" : "关";
+            AppLog.d(TAG, "断开后系统开关=" + state + "，应用重启中=" + restarting);
+        });
     }
 
     // 只为仍获系统授权、开启自动恢复的服务登记后台检查，读写设置与重绑串行。
@@ -109,14 +121,16 @@ public class A11yServiceController {
     // 分钟检查发现掉线时只尝试一次，复用已有恢复流程，不额外安排第二次重试。
     private static synchronized CompletableFuture<Void> scheduleRestart(Context context, boolean allowRetry) {
         if (!autoEnabled() || connected()) return CompletableFuture.completedFuture(null);
-        if (!pending.isDone()) return pending;
+        long generation = MainAccessibilityService.connectionGeneration;
+        // 等待期间系统已重连又断开，旧检查的授权快照已失效，不能吞掉新一轮解绑。
+        if (canShareCheck(pending, pendingGeneration, generation)) return pending;
         if (working.get()) return CompletableFuture.completedFuture(null);
+        pendingGeneration = generation;
         pending = new CompletableFuture<>();
         Context app = context.getApplicationContext();
         if (app.getResources().getBoolean(R.bool.rust_engine_default)) {
             // 快照也在恢复线程读取，不让主线程等待系统设置。每轮最多主动解绑一次。
             CompletableFuture<Void> check = pending;
-            long generation = MainAccessibilityService.connectionGeneration;
             worker.execute(() -> scheduleCheck(app, check, false,
                     new BindingProbe(generation, new Access(app).read())));
         } else {
@@ -125,12 +139,21 @@ public class A11yServiceController {
         return pending;
     }
 
+    // 同一次断开触发的 onUnbind、onDestroy 和前台检查共用一次恢复。
+    static boolean canShareCheck(CompletableFuture<Void> check, long previous, long current) {
+        return !check.isDone() && previous == current;
+    }
+
     // Rust 版留出完整冷却期给系统重连，其它构建沿用原来的短等待和重试。
     private static void scheduleCheck(Context app, CompletableFuture<Void> check, boolean allowRetry, BindingProbe probe) {
         long grace = probe == null ? RECONNECT_GRACE_MS : HEAL_COOLDOWN_MS;
         long delay = Math.max(grace, nextHealAt - SystemClock.elapsedRealtime());
         worker.schedule(() -> {
             try {
+                if (probe != null && probe.generation != MainAccessibilityService.connectionGeneration) {
+                    check.complete(null);
+                    return;
+                }
                 if (autoEnabled() && !connected() && !restart(app, true, probe) && allowRetry) {
                     scheduleCheck(app, check, false, probe);
                     return;
@@ -215,6 +238,8 @@ public class A11yServiceController {
         if (probe != null && (access.systemBound() || !current.equals(access.read())
                 || probe.generation != access.generation())) return false;
         if (automatic && !access.needsRepair()) return false;
+        // 本进程已连接后收到系统解绑，避免在切换应用期间自动把仍开启的开关写关。
+        if (automatic && probe != null && probe.generation > 0 && access.preserveSwitch()) return false;
         if (!access.write(removeComponent(current, component))) return false;
         access.awaitRemoval();
         // 解绑期间其它应用也可能改动列表，每次只向最新值补回本组件。
@@ -257,6 +282,12 @@ public class A11yServiceController {
         return service != null && service.isConnected();
     }
 
+    // vivo/iQOO Android 15 的运行中解绑只等待系统恢复，冷启动和手动重启保持原有行为。
+    static boolean preserveSwitch(int sdk, String manufacturer, String brand) {
+        return sdk == 35 && ("vivo".equalsIgnoreCase(manufacturer) || "iQOO".equalsIgnoreCase(brand)
+                || "vivo".equalsIgnoreCase(brand) || "iQOO".equalsIgnoreCase(manufacturer));
+    }
+
     // 隔离系统设置和等待操作，便于模拟不同 ROM 的解绑时序。
     static class Access {
         private final Context context;
@@ -267,6 +298,10 @@ public class A11yServiceController {
 
         boolean needsRepair() {
             return autoEnabled() && !connected();
+        }
+
+        boolean preserveSwitch() {
+            return A11yServiceController.preserveSwitch(Build.VERSION.SDK_INT, Build.MANUFACTURER, Build.BRAND);
         }
 
         // 系统已经绑定、应用连接回调还在排队时不拆服务。
