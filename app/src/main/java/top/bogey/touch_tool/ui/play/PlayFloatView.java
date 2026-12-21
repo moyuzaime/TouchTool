@@ -5,9 +5,11 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorInflater;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.ViewConfiguration;
 import android.graphics.Path;
@@ -15,6 +17,7 @@ import android.graphics.Point;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Size;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -23,6 +26,7 @@ import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.shape.ShapeAppearanceModel;
@@ -74,11 +78,13 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     private boolean leftEdge;
     private float progress;
     private float anchorFraction;
-    private int handleInset;
     private int handleColor;
     private int panelColor;
     private float handleWidth;
     private float handleHeight;
+    private Drawable tabArrow;
+    private static final int TAB_HEIGHT_DP = 36;
+    private static final int TAB_RADIUS_DP = 10;
     private boolean touching;
     private boolean moved;
     private boolean swiping;
@@ -258,6 +264,31 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         int base = BUTTON_DP_SIZE * 2 / 3;
         int width = Math.round(DisplayUtil.dp2px(context, base + (BUTTON_DP_SIZE - base) / 2 * (size - 1)));
         DisplayUtil.setViewWidth(view, width);
+        if (SettingSaver.MANUAL_PANEL_SWIPE.get() == 0) {
+            // 点击模式使用贴边圆角按钮，底部保留透明触摸区。
+            float r = DisplayUtil.dp2px(context, TAB_RADIUS_DP);
+            GradientDrawable surface = new GradientDrawable();
+            surface.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
+            int fill = DisplayUtil.getAttrColor(context, com.google.android.material.R.attr.colorSurfaceContainerHighest);
+            int primary = DisplayUtil.getAttrColor(context, androidx.appcompat.R.attr.colorPrimary);
+            surface.setColor(new ColorStateList(new int[][]{{android.R.attr.state_pressed}, {}},
+                    new int[]{ColorUtils.blendARGB(fill, primary, 0.12f), fill}));
+            Drawable arrow = AppCompatResources.getDrawable(context, R.drawable.icon_keyboard_arrow_left).mutate();
+            arrow.setTint(primary);
+            LayerDrawable tab = new LayerDrawable(new Drawable[]{surface, arrow});
+            int height = Math.round(DisplayUtil.dp2px(context, TAB_HEIGHT_DP));
+            int icon = Math.round(DisplayUtil.dp2px(context, 20));
+            tab.setLayerHeight(0, height);
+            tab.setLayerGravity(0, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+            tab.setLayerSize(1, icon, icon);
+            tab.setLayerGravity(1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            tab.setLayerInsetTop(1, (height - icon) / 2);
+            view.setStateListAnimator(null);
+            view.setAlpha(1f);
+            view.setBackground(tab);
+            DisplayUtil.setViewHeight(view, Math.round(DisplayUtil.dp2px(context, 48)));
+            return;
+        }
         view.setBackgroundResource(R.drawable.manual_play_handle);
         if (view.getId() == R.id.dragSpaceButton) {
             view.setStateListAnimator(AnimatorInflater.loadStateListAnimator(context, R.animator.manual_play_handle));
@@ -266,10 +297,9 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         int h = Math.round(DisplayUtil.dp2px(context, SettingSaver.MANUAL_PANEL_LENGTH.get()));
         LayerDrawable layers = (LayerDrawable) view.getBackground().mutate();
         layers.setLayerSize(0, w, h);
-        layers.setLayerInsetRight(0, Math.round(DisplayUtil.dp2px(context, 4)));
+        layers.setLayerInsetRight(0, w);
         ((GradientDrawable) layers.getDrawable(0)).setCornerRadius(w / 2f);
-        DisplayUtil.setViewHeight(view, Math.max(h + Math.round(DisplayUtil.dp2px(context, 8)),
-                Math.round(DisplayUtil.dp2px(context, 48))));
+        DisplayUtil.setViewHeight(view, h + 2 * w);
         view.invalidate();
     }
 
@@ -285,7 +315,16 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
     private void applyHandle() {
         styleHandle(binding.dragSpaceButton);
         LayerDrawable layers = (LayerDrawable) binding.dragSpaceButton.getBackground();
-        handleInset = layers.getLayerInsetRight(0);
+        if (SettingSaver.MANUAL_PANEL_SWIPE.get() == 0) {
+            tabArrow = AppCompatResources.getDrawable(getContext(), R.drawable.icon_keyboard_arrow_left).mutate();
+            tabArrow.setTint(DisplayUtil.getAttrColor(getContext(), androidx.appcompat.R.attr.colorPrimary));
+            int half = Math.round(DisplayUtil.dp2px(getContext(), 10));
+            tabArrow.setBounds(-half, -half, half, half);
+            handleWidth = binding.dragSpaceButton.getLayoutParams().width;
+            handleHeight = layers.getLayerHeight(0);
+            return;
+        }
+        tabArrow = null;
         handleWidth = layers.getLayerWidth(0);
         handleHeight = layers.getLayerHeight(0);
     }
@@ -340,16 +379,15 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         playHide(false);
         leftEdge = inLeft();
         handleColor = DisplayUtil.getAttrColor(getContext(), com.google.android.material.R.attr.colorOnSurface);
-        // 从细条当前的按压透明度起步，收起时回到静止透明度。
-        float alpha = expand ? binding.dragSpaceButton.getAlpha() : 0.62f;
-        handleColor = ColorUtils.setAlphaComponent(handleColor, Math.round(255 * alpha));
+        // 展开从按下的亮色起步，收起落到细条的静止透明度。
+        if (!expand) handleColor = ColorUtils.setAlphaComponent(handleColor, Math.round(255 * 0.62f));
         panelColor = binding.playButtonBox.getCardBackgroundColor().getDefaultColor();
         // 收放过程共用较高一端的窗口，以同一纵向百分比对齐两种轮廓。
         anchorFraction = SettingSaver.MANUAL_PANEL_CUSTOM.get() ? positionSetting().get() / 100f : 0f;
         binding.getRoot().setMinimumHeight(binding.dragSpaceButton.getLayoutParams().height);
         progress = expand ? 0f : 1f;
         transition = ValueAnimator.ofFloat(progress, 1f - progress);
-        transition.setDuration(expand ? 240 : 200);
+        transition.setDuration(tabArrow != null ? (expand ? 210 : 180) : (expand ? 290 : 240));
         transition.setInterpolator(new PathInterpolator(0.32f, 0f, 0.25f, 1f));
         transition.addUpdateListener(animation -> {
             progress = (float) animation.getAnimatedValue();
@@ -376,7 +414,7 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         transition.start();
     }
 
-    // 从侧边条的实际边界过渡到卡片，裁剪揭开任务列表。
+    // 从收起按钮或侧边条的实际边界过渡到卡片，裁剪揭开任务列表。
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (transition == null) {
@@ -385,27 +423,35 @@ public class PlayFloatView extends FrameLayout implements FloatInterface, ITaskL
         }
         View panel = binding.playButtonBox;
         float unit = handleWidth;
-        float inset = handleInset;
+        float inset = tabArrow == null ? unit : 0;
         float x = leftEdge ? inset : getWidth() - unit - inset;
         float rest = 1f - progress;
         float left = x * rest + panel.getLeft() * progress;
         float right = (x + unit) * rest + panel.getRight() * progress;
-        int touchHeight = binding.dragSpaceButton.getLayoutParams().height;
-        float handleTop = (touchHeight - handleHeight) / 2 + (getHeight() - touchHeight) * anchorFraction;
+        float handleTop = inset + (getHeight() - binding.dragSpaceButton.getLayoutParams().height) * anchorFraction;
         float top = handleTop * rest + panel.getY() * progress;
         float bottom = (handleTop + handleHeight) * rest + (panel.getY() + panel.getHeight()) * progress;
         float endRadius = padding == 0 ? DisplayUtil.dp2px(getContext(), BUTTON_DP_SIZE / 2f) : Math.min(panel.getWidth(), panel.getHeight()) / 2f;
-        float startRadius = unit / 2;
+        float startRadius = tabArrow == null ? unit / 2 : DisplayUtil.dp2px(getContext(), TAB_RADIUS_DP);
         float radius = startRadius * rest + endRadius * progress;
-        float edgeRadius = startRadius * rest + (padding == 0 ? 0 : endRadius * progress);
+        float edgeRadius = (tabArrow == null ? startRadius * rest : 0) + (padding == 0 ? 0 : endRadius * progress);
         corners[0] = corners[1] = corners[6] = corners[7] = leftEdge ? edgeRadius : radius;
         corners[2] = corners[3] = corners[4] = corners[5] = leftEdge ? radius : edgeRadius;
         surfacePath.rewind();
         surfacePath.addRoundRect(left, top, right, bottom, corners, Path.Direction.CW);
-        surfacePaint.setColor(ColorUtils.blendARGB(handleColor, panelColor, Math.min(1f, progress * 2)));
+        surfacePaint.setColor(tabArrow == null ? ColorUtils.blendARGB(handleColor, panelColor, Math.min(1f, progress * 2)) : panelColor);
         canvas.drawPath(surfacePath, surfacePaint);
         int save = canvas.save();
         canvas.clipPath(surfacePath);
+        if (tabArrow != null && progress < 0.55f) {
+            int arrowSave = canvas.save();
+            canvas.translate((left + right) / 2, top + handleHeight / 2);
+            if (leftEdge) canvas.scale(-1, 1);
+            canvas.rotate(90 * progress);
+            tabArrow.setAlpha(Math.round(255 * (1 - progress / 0.55f)));
+            tabArrow.draw(canvas);
+            canvas.restoreToCount(arrowSave);
+        }
         super.dispatchDraw(canvas);
         canvas.restoreToCount(save);
     }
