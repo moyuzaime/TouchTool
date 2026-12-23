@@ -18,6 +18,15 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         fun refreshAll() = views.toList().forEach { it.refresh() }
     }
     private var id = 0L
+    private var pendingShortcut:String?=null
+    // 首帧之后才有根任务和有效窗口，系统入口在此之前先暂存。
+    fun openShortcut(payload:String){
+        if(id==0L || backend==0){pendingShortcut=payload;return}
+        applyResult(Bridge.iconResult(id,payload))
+    }
+    private val pad by lazy { GamepadBridge(this,{id},{refresh()}) }
+    override fun dispatchKeyEvent(e:KeyEvent)=(role==0 && pad.key(e)) || super.dispatchKeyEvent(e)
+    override fun dispatchGenericMotionEvent(e:MotionEvent)=(role==0 && pad.motion(e)) || super.dispatchGenericMotionEvent(e)
     private lateinit var target:Surface
     private lateinit var render:Handler
     private var drawing=false
@@ -33,6 +42,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     private val semantics=Semantics()
     private val shadow=SpannableStringBuilder()
     init {
+        AppPickerBridge.init(context)
         Bridge.resources = context.applicationContext.resources
         isOpaque=role==0
         surfaceTextureListener=this
@@ -50,6 +60,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     override fun onSurfaceTextureSizeChanged(t:SurfaceTexture,w:Int,h:Int) = refresh()
     override fun onSurfaceTextureUpdated(t:SurfaceTexture) {}
     override fun onSurfaceTextureDestroyed(t:SurfaceTexture):Boolean {
+        if(role==0)pad.close()
         removeCallbacks(timer)
         removeCallbacks(hold)
         removeCallbacks(follow)
@@ -93,6 +104,10 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
                 if (backend!=path || path==0)Log.i("TouchP0","window=$key role=$role path=$path size=${w}x$h drawUs=$cost")
                 backend=path
                 semantics.update(snapshot,d)
+                if(role==0){
+                    pad.sync()
+                    pendingShortcut?.let{pendingShortcut=null;applyResult(Bridge.iconResult(id,it))}
+                }
                 if(again)postOnAnimation { refresh() }
                 else if(Bridge.action(0,-7)==1)postDelayed(timer,1000)
             }
@@ -104,7 +119,39 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
             20->{removeCallbacks(follow);postDelayed(follow,300)}
             17->postDelayed({ refreshAll() },1501)
             10,11,12,13->platform(context,code)
-            14,21,22->{
+            32,33,34->{
+                val request=Bridge.snapshot(id,code)
+                val activity=context as? MainActivity
+                if(activity!=null)activity.pickField(request) else Bridge.fieldResult(request)
+            }
+            35->{
+                val req=org.json.JSONObject(Bridge.snapshot(id,35))
+                ScriptPreviewBridge.run(req.toString()){output->
+                    req.put("result",output)
+                    if(Bridge.fieldResult(req.toString())!=0)refreshAll()
+                }
+            }
+            88,89,90->{
+                if(editing)applyResult(16)
+                val owner=id
+                ShortcutBridge.request(context,code,Bridge.snapshot(owner,code)){json->
+                    applyResult(Bridge.iconResult(owner,json))
+                }
+            }
+            31->{
+                val owner=id
+                ScreenPickerBridge.open(context,Bridge.snapshot(owner,31)){value->
+                    if(Bridge.screenResult(owner,value)!=0)refreshAll()
+                }
+            }
+            85->{
+                if(editing)applyResult(16)
+                val owner=id
+                AppPickerBridge.load(context,Bridge.snapshot(owner,85)){json->
+                    if(owner==id)applyResult(Bridge.appData(owner,json))
+                }
+            }
+            14,21,22,86,87->{
                 editorMode=code
                 editing=true
                 requestFocus()
@@ -139,9 +186,10 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     // 原版长按 300 ms，进入边缘后即使没有新的 MOVE 也继续滚动。
     private val follow=Runnable { applyResult(Bridge.action(id,82)) }
     private val hold=Runnable {
-        when(Bridge.action(id,80)){
+        when(val result=Bridge.action(id,80)){
             18->performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             19->performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            else->applyResult(result)
         }
         refresh()
     }
@@ -177,17 +225,19 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     override fun onCreateInputConnection(info:EditorInfo):InputConnection? {
         if(!editing)return null
         info.inputType=when(editorMode){
+            86,87->InputType.TYPE_CLASS_TEXT
             21->InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
             22->InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
             else->InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         info.imeOptions=EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        if(editorMode!=14)info.imeOptions=info.imeOptions or EditorInfo.IME_ACTION_DONE
+        if(editorMode!=14)info.imeOptions=info.imeOptions or (if(editorMode==86) EditorInfo.IME_ACTION_SEARCH else EditorInfo.IME_ACTION_DONE)
         info.initialSelStart=Selection.getSelectionStart(shadow)
         info.initialSelEnd=Selection.getSelectionEnd(shadow)
         return object:BaseInputConnection(this,true){
             override fun getEditable():Editable=shadow
             override fun performEditorAction(actionCode:Int):Boolean{
+                if(editorMode==86 && actionCode==EditorInfo.IME_ACTION_SEARCH){applyResult(16);return true}
                 if(editorMode==14 || actionCode!=EditorInfo.IME_ACTION_DONE)return super.performEditorAction(actionCode)
                 applyResult(Bridge.action(id,1056))
                 return true

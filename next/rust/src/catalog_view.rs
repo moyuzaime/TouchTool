@@ -198,12 +198,14 @@ impl Card<'_> {
                     rect(if p.out { x - 17. - tw } else { x + 17. }, y - 10., tw, 20.)
                 }
             });
-            self.label(
-                self.area(title.x, title.y, title.w, title.h),
-                if p.vertical { 11. } else { 12. },
-                self.text,
-                &p.title,
-            );
+            if p.class() != "PinIconExecute" {
+                self.label(
+                    self.area(title.x, title.y, title.w, title.h),
+                    if p.vertical { 11. } else { 12. },
+                    self.text,
+                    &p.title,
+                );
+            }
             if p.vertical {
                 for n in 0..18 {
                     let cut = (n - 10).max(0) as f32;
@@ -321,7 +323,7 @@ impl Card<'_> {
                 continue;
             }
             if let Some(r) = widget.filter(|r| r.w > 0.) {
-                self.pin_control(p, r);
+                self.pin_control(p, r, CAT.cards[m.def].id == "SCRIPT" && p.origin == 2);
             }
             if let Some(r) = local(p, row, &p.copy)
                 .map(|mut r| {
@@ -372,7 +374,7 @@ impl Card<'_> {
         }
     }
     // 复合输入按原顺序各自登记命中，范围锁在两个输入框前景。
-    fn composite_control(&mut self, p: &Pin, r: Rect) {
+    pub(super) fn composite_control(&mut self, p: &Pin, r: Rect) {
         let range = p.class() == "PinValueArea";
         let locked = range && p.range_locked();
         let labels: &[&str] = match p.class() {
@@ -452,8 +454,93 @@ impl Card<'_> {
             );
         }
     }
+    // 采样结果只在预览槽绘制，整张图和轨迹 JSON 不写入无障碍标题。
+    fn sample_thumbnail(&mut self, p: &Pin, r: Rect) {
+        match p.class() {
+            "PinColor" => {
+                let b = self.area(r.x, r.y + 6., r.w - 36., 24.);
+                let rgb = crate::screen_picker::color(&p.value);
+                self.fill(b, 0., rgb);
+                let light =
+                    ((rgb >> 16) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114) > 128000;
+                self.label(
+                    b,
+                    12.,
+                    if light { 0 } else { 0xffffff },
+                    if p.value.is_empty() {
+                        "(0,0,0)"
+                    } else {
+                        &p.value
+                    },
+                );
+            }
+            "PinImage" => {
+                if crate::shortcut::is_icon(&p.value) {
+                    icon(
+                        self.s,
+                        self.area(r.x + 2., r.y + 2., 32., 32.),
+                        self.fg,
+                        &p.value,
+                    );
+                    if matches!(
+                        p.kind.as_str(),
+                        "PinImage/IMAGE/FILE_CONTENT" | "PinImage/IMAGE/WITH_ICON"
+                    ) {
+                        self.hit(
+                            field(p.uid, 6),
+                            self.area(r.x, r.y, 36., 36.),
+                            "预览图片",
+                            false,
+                        );
+                    }
+                    return;
+                }
+                // 只解析固定长度的缩略图，避免每次绘制解码 PNG。
+                if let Some((_, tail)) = p.value.split_once(r#""pixels":["#) {
+                    if let Some((pixels, _)) = tail.split_once(']') {
+                        for (i, v) in pixels.split(',').take(256).enumerate() {
+                            if let Ok(c) = v.parse::<u32>() {
+                                self.fill(
+                                    self.area(
+                                        r.x + 2. + (i % 16) as f32 * 2.,
+                                        r.y + 2. + (i / 16) as f32 * 2.,
+                                        2.1,
+                                        2.1,
+                                    ),
+                                    0.,
+                                    c,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&p.value) {
+                    let w = v["width"].as_f64().unwrap_or(1.) as f32;
+                    let h = v["height"].as_f64().unwrap_or(1.) as f32;
+                    if let Some(points) = v["points"].as_array() {
+                        for p in points.iter().step_by(points.len().div_ceil(144).max(1)) {
+                            let x = p[2].as_f64().unwrap_or_default() as f32 / w.max(1.);
+                            let y = p[3].as_f64().unwrap_or_default() as f32 / h.max(1.);
+                            self.fill(
+                                self.area(r.x + 2. + 30. * x, r.y + 2. + 30. * y, 2., 2.),
+                                1.,
+                                self.fg,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
     // 控件只占导出的值区域，复制按钮、移除按钮、拖柄仍各有独立位置。
-    fn pin_control(&mut self, p: &Pin, r: Rect) {
+    fn pin_control(&mut self, p: &Pin, r: Rect, script: bool) {
+        if matches!(p.class(), "PinApplication" | "PinApplications") {
+            let b = self.area(r.x, r.y, r.w, r.h);
+            crate::apps::draw_value(self.s, self.id, p, b, self.z, [self.fg, self.bg, self.text]);
+            return;
+        }
         if matches!(p.class(), "PinArea" | "PinPoint" | "PinValueArea") {
             self.composite_control(p, r);
             return;
@@ -528,22 +615,41 @@ impl Card<'_> {
                 };
                 let x = r.x + r.w - 36.;
                 self.pin_button(x, r.y, name);
-                if p.class() == "PinColor" {
-                    let b = self.area(r.x, y - 12., r.w - 36., 24.);
-                    self.fill(b, 0., 0);
+                if matches!(p.class(), "PinColor" | "PinTouchPath" | "PinImage") {
+                    self.sample_thumbnail(p, r);
+                    self.hit(
+                        field(p.uid, VALUE),
+                        self.area(x, r.y, 36., 36.),
+                        &p.title,
+                        false,
+                    );
+                    return;
+                } else if p.class() == "PinMultiSelect" && r.w > 36. {
                     self.label(
-                        b,
+                        self.area(r.x, y - 14., r.w - 36., 28.),
                         12.,
-                        self.text,
-                        if p.value.is_empty() {
-                            "(0,0,0)"
-                        } else {
-                            &p.value
-                        },
+                        self.fg,
+                        &p.value.replace('\n', "、"),
                     );
                 } else if p.class() == "PinApplications" && r.w > 36. {
                     icon(self.s, self.area(r.x, y - 12., 24., 24.), self.fg, "apps");
                 }
+            }
+            "PinNodeFilterList" => {
+                let v = if p.caption.is_empty() {
+                    "无条件"
+                } else {
+                    &p.caption
+                };
+                self.label(self.area(r.x, y - 14., r.w - 36., 28.), 12., self.fg, v);
+                self.pin_button(r.x + r.w - 36., r.y, "icon_data_array");
+                self.hit(
+                    field(p.uid, VALUE),
+                    self.area(r.x + r.w - 36., r.y, 36., 36.),
+                    "条件列表",
+                    false,
+                );
+                return;
             }
             "PinSingleSelect" | "PinMultiSelectDropdown" => {
                 let value = if p.class() == "PinMultiSelectDropdown" {
@@ -576,6 +682,7 @@ impl Card<'_> {
             }
             _ => {
                 let extra = match p.class() {
+                    _ if script => "icon_edit",
                     "PinUrlString" => "content_copy",
                     "PinTaskString" => "icon_assignment",
                     "PinVariableString" => "icon_upload",
@@ -590,14 +697,51 @@ impl Card<'_> {
                 if !extra.is_empty() {
                     w -= 36.;
                     self.pin_button(r.x + w, r.y, extra);
+                    if script
+                        || matches!(p.class(), "PinFileContentString" | "PinNodePathTextString")
+                    {
+                        self.hit(
+                            component(p.uid, 5),
+                            self.area(r.x, r.y, w, r.h),
+                            &p.title,
+                            false,
+                        );
+                    }
+                    self.hit(
+                        field(p.uid, VALUE),
+                        self.area(r.x + w, r.y, 36., 36.),
+                        &format!("选择{}", p.title),
+                        false,
+                    );
                 }
                 if p.class() == "PinIconExecute" {
-                    self.outline(
-                        self.area(r.x + (r.w - 36.) / 2., r.y, 36., 36.),
-                        18.,
-                        self.text,
-                        self.bg,
+                    let x = r.x + (r.w - 36.) / 2.;
+                    let bounds = self.area(x, r.y, 36., 36.);
+                    self.outline(bounds, 18., self.text, self.bg);
+                    if !p.icon.is_empty() {
+                        icon(
+                            self.s,
+                            self.area(x + 6., r.y + 6., 24., 24.),
+                            self.fg,
+                            &p.icon,
+                        );
+                    }
+                    self.hit(field(p.uid, 6), bounds, "请选择一个图标", false);
+                    let top = r.y + r.h - 36.;
+                    self.outline(self.area(r.x, top + 3.5, w, 30.), 15., self.text, self.bg);
+                    self.label(
+                        self.area(r.x + 3., top + 5., w - 6., 27.),
+                        12.,
+                        self.fg,
+                        p.show(),
                     );
+                    self.hit(
+                        field(p.uid, VALUE),
+                        self.area(r.x, top, w, 36.),
+                        "执行名称",
+                        false,
+                    );
+                    return;
                 }
                 let top = r.y + r.h - 36.;
                 self.outline(self.area(r.x, top + 3.5, w, 30.), 15., self.text, self.bg);
@@ -607,6 +751,9 @@ impl Card<'_> {
                     self.fg,
                     p.show(),
                 );
+                if !extra.is_empty() {
+                    return;
+                }
             }
         }
         self.hit(

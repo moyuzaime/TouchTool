@@ -52,7 +52,22 @@
 
 - 选择器顶部 ① 在预设、任务和变量之间切换。预设页左侧 ② 滚动选组，右侧 ③ 点卡片加入蓝图。拖出连线到空白处时按源针脚筛选。自动接线后，第一次撤销恢复原连线，第二次撤销移除刚加的卡片。整理按开始卡、执行分支和参数列排布，锁定卡和孤立卡不移动。
 - 点右下角 ④ 打开搜索。在中图 ① 输入中文、拼音或首字母，② 展示匹配动作。示例 `szxj` 同时匹配「数值相加」和「数值相减」。
-- 右图点 ① 添加针脚。长按 ② 的整行拖动换位，点减号移除。成组针脚一起移动。③ 可撤销或重做。应用、图片、位置和设备录入等专用操作尚未全部接入。
+- 右图点 ① 添加针脚。长按 ② 的整行拖动换位，点减号移除。成组针脚一起移动。③ 可撤销或重做。
+
+| 应用选择 | 手柄录入 | 图标选择 | 多选下拉 |
+|---|---|---|---|
+| [<img src="ui/images/rust-apps.png" width="205" alt="应用选择">](ui/images/rust-apps.png) | [<img src="ui/images/rust-pad.png" width="205" alt="手柄录入">](ui/images/rust-pad.png) | [<img src="ui/images/rust-icons.png" width="205" alt="图标选择">](ui/images/rust-icons.png) | [<img src="ui/images/rust-multi.png" width="205" alt="多选下拉">](ui/images/rust-multi.png) |
+
+| 控件条件 | 脚本预览 | 公式函数 | 公式针脚 |
+|---|---|---|---|
+| [<img src="ui/images/rust-conditions.png" width="205" alt="控件条件">](ui/images/rust-conditions.png) | [<img src="ui/images/rust-script.png" width="205" alt="脚本预览">](ui/images/rust-script.png) | [<img src="ui/images/rust-functions.png" width="205" alt="公式函数">](ui/images/rust-functions.png) | [<img src="ui/images/rust-expression.png" width="205" alt="公式针脚">](ui/images/rust-expression.png) |
+
+以上为 K70 上的测试窗口。手柄使用模拟输入，应用示例只展示系统设置。
+
+- 应用页在 ① 搜索，② 切换筛选，点 ③ 选择应用。列表范围取决于系统可见性。手柄页在 ① 选择任意手柄或指定手柄，在 ② 选按键，③ 录入或测试，④ 设置触发方式。
+- 图标页在 ① 切换来源，在 ② 选择图标。多选下拉在 ① 搜索或清空，在 ② 逐项勾选。搜索范围包括选项标题、说明和原始值，支持正则表达式。例如在「打开应用」的启动标记中输入「新建任务栈」可找到对应标记。
+- 控件条件可以增删，确认后回填。脚本页在 ② 编辑，使用顶部 ① 预览，③ 查看输出。公式可插入函数，卡片按表达式中的单字母变量生成参数针脚。
+- 位置、区域、颜色、图片和控件取样需要用户主动启用取样服务并发起取样。手势预览只显示轨迹。测试使用模拟画面，未开启手机的取样权限。
 
 | 手动执行半展开 | 框选两张卡 |
 |---|---|

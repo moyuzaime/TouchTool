@@ -311,6 +311,9 @@ impl Graph {
         if f < FIELD || (f < 65536 && f % 8 != VALUE) {
             return 14;
         }
+        if f >= 65536 && uid(f) == 8 && self.cards.get(&i).is_some_and(|a| a.manual) {
+            return 21;
+        }
         let Some(p) = self
             .cards
             .get(&i)
@@ -319,7 +322,7 @@ impl Graph {
         else {
             return 14;
         };
-        if p.dynamic && p.title == "针脚名" || f >= 65536 && f % 8 >= 6 {
+        if p.dynamic && p.title == "针脚名" || f >= 65536 && f % 8 >= 5 {
             return 14;
         }
         if f >= 65536 {
@@ -335,7 +338,11 @@ impl Graph {
     pub(crate) fn commit_number(&mut self, text: &str) {
         let (i, f) = decode(self.popup);
         self.update(i, |a| {
-            let Some(p) = a.model.as_mut().and_then(|m| m.pin_mut(f)) else {
+            let Some(p) = (if a.manual && uid(f) == 8 {
+                Some(&mut a.point)
+            } else {
+                a.model.as_mut().and_then(|m| m.pin_mut(f))
+            }) else {
                 return;
             };
             let v = text.trim();
@@ -366,9 +373,17 @@ impl Graph {
             self.pin(k);
             return if self.last_pin.is_some() { 20 } else { 1 };
         }
+        if a.manual && uid(f) == 8 {
+            self.popup = k;
+            return if f >= 65536 { 14 } else { 31 };
+        }
         let Some(pin) = a.model.as_ref().and_then(|m| m.pin(f)) else {
             return 0;
         };
+        if f % 8 == VALUE && f < 65536 && crate::screen_picker::supported(pin) {
+            self.popup = k;
+            return 31;
+        }
         if (f % 8 == VALUE || f >= 65536)
             && !(pin.dynamic && pin.title == "针脚名")
             && matches!(pin.class(), "PinDate" | "PinTime" | "PinPeriodic")
@@ -423,6 +438,9 @@ impl Graph {
                     self.update(i, |a| {
                         let p = a.model.as_mut().unwrap().pin_mut(f).unwrap();
                         p.value = value.value;
+                        p.object_id = value.object_id;
+                        p.caption = value.caption;
+                        p.icon = value.icon;
                         p.range_lock = None;
                         p.options = value.options;
                         p.index = value.index;

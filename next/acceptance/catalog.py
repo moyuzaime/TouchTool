@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,9 +49,23 @@ def main():
     files = {tests: "".join(rows)}
     names = {"icon_graph_2", "icon_add", "icon_settings", "icon_line_curve", "icon_variables",
              "icon_area", "icon_palette", "icon_image", "icon_data_array", "icon_gesture", "icon_drag_pan", "icon_my_location", "icon_remove"}
+    names.update(['icon_check_circle', 'icon_cancel', 'icon_help', 'icon_more_horiz', 'icon_search', 'icon_check', 'icon_zoom_out_map', 'icon_drag_left_top', 'icon_drag_right_bottom', 'icon_radio_button_checked', 'icon_keyboard_arrow_up', 'icon_keyboard_arrow_left', 'icon_keyboard_arrow_right', 'icon_visibility', 'icon_zoom_in_map', 'icon_assignment', 'icon_notifications', 'icon_folder', 'icon_widgets', 'icon_text_fields', 'icon_upload', 'icon_share', 'icon_edit', 'icon_delete'])
+    dialog = ROOT / "app/src/main/java/top/bogey/touch_tool/ui/blueprint/selecter/select_icon/SelectIconDialog.java"
+    names.update(re.findall(r"R.drawable.(icon_\w+)", dialog.read_text(encoding="utf8").split("private List<Integer> getPresetIcons()")[1].split("return icons;")[0]))
+    # 原版多选按标题、说明和原始值过滤，说明从同一组选项资源逐位提取。
+    arrays = {node.attrib["name"]: [item.text or "" for item in node.findall("item")]
+              for node in ET.parse(ROOT / "app/src/main/res/values/string_array.xml").findall("string-array")}
     for card in cards:
         for pin in card["pins"]:
             clean(pin)
+            if pin["type"].startswith("PinMultiSelect/"):
+                for key in ("activity_flag", "intent_category", "image_search_scales"):
+                    if pin.get("options") == arrays[key]:
+                        details = arrays[key + "_desc"]
+                        if len(details) != len(arrays[key]):
+                            raise ValueError(f"多选说明与选项数量不符 {key}")
+                        pin["descriptions"] = details
+                        break
         names.add(card["icon"])
     mapping = ["// 由 next/acceptance/catalog.py 从 test 图标生成。", "package org.touchtool.next", "", "internal val actionIcons = mapOf("]
     for name in sorted(names):

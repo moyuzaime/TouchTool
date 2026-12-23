@@ -10,6 +10,7 @@ pub(crate) use objects::Shared;
 use objects::*;
 #[derive(Default)]
 pub struct Picker {
+    pub target: Option<(i32, usize, usize)>,
     pub tab: usize,
     pub scope: usize,
     pub search: bool,
@@ -44,6 +45,10 @@ impl Picker {
     }
     pub fn close(&mut self) {
         self.open();
+        if let Some((_, tab, scope)) = self.target.take() {
+            self.tab = tab;
+            self.scope = scope;
+        }
         self.search = false
     }
 }
@@ -207,10 +212,26 @@ pub fn draw(
         s.node(EDIT, b, "搜索", false)
     }
     for (i, label) in ["预设", "任务", "变量"].iter().enumerate() {
-        let unit = (w - 16.) / 3.;
+        if p.target.is_some() && p.tab != i {
+            continue;
+        }
+        let unit = if p.target.is_some() {
+            w - 16.
+        } else {
+            (w - 16.) / 3.
+        };
         s.button(
             80 + i as i32,
-            rect(8. + i as f32 * unit, ty, unit - 2., 40.),
+            rect(
+                if p.target.is_some() {
+                    8.
+                } else {
+                    8. + i as f32 * unit
+                },
+                ty,
+                unit - 2.,
+                40.,
+            ),
             label,
             if p.tab == i { tonal } else { bg },
             primary,

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_sampler_description">仅在你点击取样时获取当前屏幕的图片、颜色或控件路径，供蓝图针脚使用。</string>
+</resources>

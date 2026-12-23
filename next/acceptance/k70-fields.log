@@ -1,0 +1,24 @@
+12-23 16:57:36.362 14198 14213 I TestRunner: finished: controls(org.touchtool.next.FieldDeviceTest)
+12-23 16:57:36.369 14198 14213 I TestRunner: finished: iconPixels(org.touchtool.next.AppPickerDeviceTest)
+12-23 16:57:36.736 14198 14213 I TestRunner: finished: systemAppAndActivities(org.touchtool.next.AppPickerDeviceTest)
+12-23 16:57:36.928 14198 14213 I TestRunner: finished: bindRecordTestAndSave(org.touchtool.next.GamepadDeviceTest)
+12-23 16:57:36.932 14198 14213 I TestRunner: finished: simulatedFrames(org.touchtool.next.ScreenPickerDeviceTest)
+12-23 16:57:36.934 14198 14213 I TestRunner: run finished: 5 tests, 0 failed, 0 ignored
+12-23 16:57:42.952 14257 14272 I TouchP0 : selector 40/238
+12-23 16:57:43.407 14257 14272 I TouchP0 : selector 80/238
+12-23 16:57:43.900 14257 14272 I TouchP0 : selector 120/238
+12-23 16:57:44.358 14257 14272 I TouchP0 : selector 160/238
+12-23 16:57:44.802 14257 14272 I TouchP0 : selector 200/238
+12-23 16:57:45.244 14257 14272 I TouchP0 : 238 presets searched, added, rendered and undone
+12-23 16:57:45.292 14257 14272 I TouchP0 : task and variable created, inserted and undone
+12-23 16:57:45.320 14257 14272 I TestRunner: finished: presets(org.touchtool.next.CatalogDeviceTest)
+12-23 16:57:46.947 14257 14272 I TestRunner: finished: overlays(org.touchtool.next.PrototypeTest)
+12-23 16:58:05.656 14257 14272 I TouchP0 : selector size=1080x2160 colors=205
+12-23 16:58:32.467 14257 14272 I TouchP0 : 100 Presentation windows released, render threads=0
+12-23 16:58:32.494 14257 14272 I TestRunner: finished: presentation(org.touchtool.next.PrototypeTest)
+12-23 16:58:32.563 14257 14272 I TouchP0 : 100 surfaces released, remaining=0
+12-23 16:58:32.563 14257 14272 I TestRunner: finished: resourceChurn(org.touchtool.next.PrototypeTest)
+12-23 16:58:32.564 14257 14272 I TestRunner: run finished: 4 tests, 0 failed, 0 ignored
+12-23 16:59:08.404 15452 15477 I TouchP0 : UiAutomation focus, click, switch, back OK
+12-23 16:59:09.112 15452 15477 I TestRunner: finished: systemReader(org.touchtool.next.PrototypeTest)
+12-23 16:59:09.115 15452 15477 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

@@ -61,6 +61,7 @@ pub fn decode(k: i32) -> (i32, i32) {
 pub struct Action {
     pub reference: Option<u64>,
     pub model: Option<Model>,
+    pub point: Pin,
     pub wires: Vec<(i32, i32)>,
     pub linked: Vec<i32>,
     pub manual: bool,
@@ -80,6 +81,13 @@ impl Action {
         values[ANCHOR as usize] = 4;
         Self {
             model: None,
+            point: if manual {
+                let mut p = CAT.cards[index("MANUAL_START")].pins[8].clone();
+                p.uid = 8;
+                p
+            } else {
+                Pin::default()
+            },
             reference: None,
             wires: vec![],
             linked: vec![],
@@ -127,7 +135,11 @@ impl Action {
         let width = if self.rows() == 0 {
             156.
         } else if self.manual {
-            312.
+            if self.single() {
+                336.
+            } else {
+                312.
+            }
         } else {
             168. + (self.content.chars().count().saturating_sub(3).min(10) * 12) as f32
         };
@@ -146,7 +158,12 @@ pub struct Graph {
     pub options_offset: f32,
     pub resizing: Option<(i32, f32, f32)>,
     pub temporal: [i64; 3],
-    pub gamepad: Option<Model>,
+    pub apps: Option<crate::apps::Picker>,
+    pub task_id: u64,
+    pub expanded: Option<crate::expanded::Dialog>,
+    pub fields: crate::editors::Fields,
+    pub icons: Option<crate::shortcut::Dialog>,
+    pub gamepad: Option<crate::gamepad::Dialog>,
     pub drag_pin: Option<(i32, i32, f32, f32)>,
     pub group: usize,
     pub jump: Option<[f32; 2]>,
@@ -227,7 +244,53 @@ impl Graph {
         old
     }
     pub(super) fn apply(&mut self, delta: Change) {
-        let old = self.swap(delta);
+        // 公式的文本输入接线时不再保留字母行。与该次连线同一条命令回滚。
+        let mut old = self.swap(delta);
+        let mut candidates = std::collections::BTreeSet::new();
+        for (id, prev) in &old {
+            candidates.insert(*id);
+            for card in prev.iter().chain(self.cards.get(id)) {
+                for &(_, target) in &card.wires {
+                    let (to, slot) = decode(target);
+                    if slot == field(0, SLOT) {
+                        candidates.insert(to);
+                    }
+                }
+            }
+        }
+        let formula: Vec<_> = candidates
+            .into_iter()
+            .filter_map(|id| {
+                let a = self.cards.get(&id)?;
+                (a.definition().id == "MATH_EXPRESSION").then_some((id, a.linked.contains(&0)))
+            })
+            .collect();
+        if !formula.is_empty() {
+            let mut changes = BTreeMap::new();
+            for (id, linked) in formula {
+                let mut a = self.cards[&id].clone();
+                a.model.as_mut().unwrap().expression(linked);
+                changes.insert(id, a);
+            }
+            let mut clean = Vec::new();
+            for (&id, a) in &self.cards {
+                let keep = |&(_, k): &(i32, i32)| {
+                    let (j, f) = decode(k);
+                    changes.get(&j).is_none_or(|dest| dest.port(f).is_some())
+                };
+                if changes.contains_key(&id) || !a.wires.iter().all(keep) {
+                    let mut c = changes.get(&id).unwrap_or(a).clone();
+                    c.wires.retain(keep);
+                    clean.push((id, Some(c)));
+                }
+            }
+            let touched: std::collections::BTreeSet<_> = old.iter().map(|(id, _)| *id).collect();
+            old.extend(
+                self.swap(clean)
+                    .into_iter()
+                    .filter(|(id, _)| !touched.contains(id)),
+            );
+        }
         if old.is_empty() {
             return;
         }
@@ -238,6 +301,11 @@ impl Graph {
         self.redo.clear();
     }
     pub fn clear(&mut self) {
+        self.apps = None;
+        self.icons = None;
+        self.expanded = None;
+        self.fields = Default::default();
+        self.gamepad = None;
         self.jump = None;
         self.branches.clear();
         self.undo.clear();
@@ -291,7 +359,7 @@ impl Graph {
             .get(&i)
             .is_some_and(|at| at.elapsed() < Duration::from_millis(1500))
     }
-    pub fn add(&mut self, a: Action) {
+    pub fn add(&mut self, mut a: Action) {
         if self.serial >= 14000 {
             return;
         }
@@ -305,6 +373,15 @@ impl Graph {
         }
         let id = self.serial;
         self.serial += 1;
+        if a.definition().id == "OUT_CALL_START" {
+            if let Some(p) = a
+                .model
+                .as_mut()
+                .and_then(|m| m.pins.iter_mut().find(|p| p.class() == "PinUrlString"))
+            {
+                p.value = format!("tt://do_action?TASK_ID={}&ACTION_ID={id}", self.task_id);
+            }
+        }
         // 空白处加卡先落入画布，自动连接另记一次，找不到兼容槽位也保留新卡。
         let moving = self.pending_move.take();
         let source = self.source.take();

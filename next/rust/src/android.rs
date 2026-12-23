@@ -52,6 +52,14 @@ struct Output {
     requested: bool,
     size: (u32, u32),
 }
+// 保留原有单通道字形图集，照片与应用图标单独按实际占用行上传。
+pub const ATLAS_WIDTH: usize = 2048;
+#[derive(Default)]
+struct Cursor {
+    x: usize,
+    y: usize,
+    row: usize,
+}
 pub struct Quad {
     pub x: f32,
     pub y: f32,
@@ -62,10 +70,12 @@ pub struct Quad {
     pub u: usize,
     pub v: usize,
     pub text: bool,
+    pub rgba: bool,
 }
 pub struct Batch {
     pub items: Vec<Quad>,
     pub alpha: Vec<u8>,
+    pub rgba: Vec<u8>,
 }
 
 impl Batch {
@@ -79,9 +89,10 @@ impl Batch {
         let mut cache = HashMap::new();
         let mut result = Self {
             items: Vec::new(),
-            alpha: vec![0; 2048],
+            alpha: vec![0; ATLAS_WIDTH],
+            rgba: vec![],
         };
-        let (mut x, mut y, mut row) = (0, 0, 0);
+        let mut cursors = [Cursor::default(), Cursor::default()];
         for item in items {
             let b = item.bounds;
             let mut q = Quad {
@@ -94,22 +105,26 @@ impl Batch {
                 u: 0,
                 v: 0,
                 text: !item.text.is_empty(),
+                rgba: false,
             };
             if q.text {
-                let w = (q.w as usize).min(2048);
+                let w = (q.w as usize).min(ATLAS_WIDTH);
                 let h = (q.h as usize).min(512);
                 q.w = w as f32;
                 q.h = h as f32;
                 let key = (item.text, w, h, (item.size * d).round() as i32);
+                q.rgba = key.3 < 0 && (key.0.starts_with("app:") || key.0.starts_with("photo:"));
                 if let Some(&(u, v)) = cache.get(&key) {
                     q.u = u;
                     q.v = v
                 } else {
-                    if x + w > 2048 {
-                        x = 0;
-                        y += row;
-                        row = 0;
+                    let cursor = &mut cursors[usize::from(q.rgba)];
+                    if cursor.x + w > ATLAS_WIDTH {
+                        cursor.x = 0;
+                        cursor.y += cursor.row;
+                        cursor.row = 0;
                     }
+                    let (x, y) = (cursor.x, cursor.y);
                     if y + h > 2048 {
                         continue;
                     }
@@ -129,19 +144,25 @@ impl Batch {
                         .l()?;
                     let mask = env.auto_local(JByteArray::from(mask));
                     let bytes = env.convert_byte_array(&*mask)?;
-                    if bytes.len() != w * h {
+                    let (atlas, channels) = if q.rgba {
+                        (&mut result.rgba, 4)
+                    } else {
+                        (&mut result.alpha, 1)
+                    };
+                    let stride = w * channels;
+                    if bytes.len() != stride * h {
                         continue;
                     }
-                    row = row.max(h);
-                    result.alpha.resize((y + row) * 2048, 0);
-                    for (j, line) in bytes.chunks_exact(w).enumerate() {
-                        let p = (y + j) * 2048 + x;
-                        result.alpha[p..p + w].copy_from_slice(line)
+                    cursor.row = cursor.row.max(h);
+                    atlas.resize((y + cursor.row) * ATLAS_WIDTH * channels, 0);
+                    for (j, line) in bytes.chunks_exact(stride).enumerate() {
+                        let p = ((y + j) * ATLAS_WIDTH + x) * channels;
+                        atlas[p..p + stride].copy_from_slice(line)
                     }
                     q.u = x;
                     q.v = y;
                     cache.insert(key, (x, y));
-                    x += w;
+                    cursor.x += w;
                 }
             }
             result.items.push(q)
@@ -222,9 +243,21 @@ impl Batch {
                     if a < b {
                         line[(x + a as i32) as usize..(x + b as i32) as usize].fill(rgb)
                     }
+                } else if q.rgba {
+                    // Android ARGB_8888 的原生缓冲区为预乘 RGBA，源颜色不能再次乘透明度。
+                    let p = ((q.v + j) * ATLAS_WIDTH + q.u + start) * 4;
+                    let src = &self.rgba[p..p + (end - start) * 4];
+                    let left = (x + start as i32) as usize;
+                    for (pixel, rgba) in line[left..].iter_mut().zip(src.chunks_exact(4)) {
+                        let inverse = 255 - u32::from(rgba[3]);
+                        for c in 0..4 {
+                            let dst = (u32::from(pixel[c]) * inverse + 127) / 255;
+                            pixel[c] = rgba[c].saturating_add(dst as u8)
+                        }
+                    }
                 } else {
                     for i in start..end {
-                        let alpha = self.alpha[(q.v + j) * 2048 + q.u + i] as u32;
+                        let alpha = self.alpha[(q.v + j) * ATLAS_WIDTH + q.u + i] as u32;
                         if alpha == 0 {
                             continue;
                         }
@@ -334,7 +367,15 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_snapshot(
     guard(|| {
         let s = {
             let r = core();
-            if what == 1 {
+            if (88..=90).contains(&what) {
+                r.icon_request()
+            } else if (32..=35).contains(&what) {
+                r.demo.graph.fields.request.clone()
+            } else if what == 85 {
+                r.demo.graph.app_request()
+            } else if what == 31 {
+                r.demo.graph.screen_request()
+            } else if what == 1 {
                 r.text.clone()
             } else if what == 2 {
                 format!(
@@ -437,5 +478,93 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_draw(
             }
             batch.software(out, w, h) as i32
         })
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_appData(
+    mut env: JNIEnv,
+    _: JObject,
+    id: jlong,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        let payload: String = data.into();
+        let mut r = core();
+        if r.page != 4 || r.windows.get(&(id as u64)).is_none_or(|w| w.role != 0) {
+            return 0;
+        }
+        r.demo.graph.app_data(&payload)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_gamepad(
+    mut env: JNIEnv,
+    _: JObject,
+    id: jlong,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        let payload: String = data.into();
+        let mut r = core();
+        if r.page != 4 || r.windows.get(&(id as u64)).is_none_or(|w| w.role != 0) {
+            return 0;
+        }
+        r.gamepad_event(id as u64, &payload)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_screenResult(
+    mut env: JNIEnv,
+    _: JObject,
+    _id: jlong,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        let payload: String = data.into();
+        let mut r = core();
+        if r.page != 4 {
+            return 0;
+        }
+        r.demo.graph.screen_result(&payload)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_fieldResult(
+    mut env: JNIEnv,
+    _: JObject,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        core().demo.graph.platform_value(&String::from(data))
+    })
+}
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_iconResult(
+    mut env: JNIEnv,
+    _: JObject,
+    _id: jlong,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        core().icon_result(&String::from(data))
     })
 }

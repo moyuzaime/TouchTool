@@ -6,6 +6,7 @@ struct V {
     @location(3) info: vec4f,
 }
 @group(0) @binding(0) var atlas: texture_2d<f32>;
+@group(0) @binding(1) var images: texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index) i:u32, @location(0) bounds:vec4f,
     @location(1) color:vec4f, @location(2) info:vec4f, @location(3) screen:vec2f) -> V {
     let corner=vec2f(f32(i & 1u),f32(i >> 1u));
@@ -20,6 +21,10 @@ struct V {
 }
 @fragment fn fs(v:V)->@location(0) vec4f {
     var alpha=1.;
+    // 预乘图像直接参与源覆盖混合，不使用主题色。
+    if v.info.w>1.5 {
+        return textureLoad(images,vec2i(v.local+v.info.xy),0);
+    }
     if v.info.w>0. {
         alpha=textureLoad(atlas,vec2i(v.local+v.info.xy),0).r;
     } else {

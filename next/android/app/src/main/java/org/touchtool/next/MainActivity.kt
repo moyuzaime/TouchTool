@@ -29,9 +29,67 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(page)
+        ShortcutBridge.launch(intent)?.let {page.openShortcut(it)}
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { goBack() }
         }
+    }
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent)
+        ShortcutBridge.launch(intent)?.let { page.openShortcut(it) }
+    }
+    private var pendingField:org.json.JSONObject?=null
+    // 铃声、文档由系统选择。仅在 RESULT_OK 后读用户选中的 URI。
+    @Suppress("DEPRECATION")
+    internal fun pickField(request:String){
+        val req=org.json.JSONObject(request)
+        val code=req.getInt("command")
+        val value=req.optString("initial")
+        pendingField=req
+        try{
+            val picker=when(code){
+                32->Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply{
+                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_ALL)
+                    if(value.isNotEmpty())putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,Uri.parse(value))
+                }
+                33->Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                else->{
+                    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("链接",value))
+                    finishField(req)
+                    return
+                }
+            }
+            startActivityForResult(picker,700+code)
+        }catch(_:ActivityNotFoundException){finishField(req)}
+    }
+    private fun finishField(req:org.json.JSONObject){
+        pendingField=null
+        page.applyResult(Bridge.fieldResult(req.toString()))
+    }
+    @Deprecated("系统选择结果")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        if(ShortcutBridge.result(this,requestCode,resultCode,data))return
+        val req=pendingField
+        if(req==null || requestCode!=req.getInt("command")+700){
+            super.onActivityResult(requestCode,resultCode,data);return
+        }
+        if(resultCode!=RESULT_OK){finishField(req);return}
+        val resolver=contentResolver
+        Thread{
+            runCatching{
+                if(requestCode==732){
+                    val uri=data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                    val title=uri?.let{android.media.RingtoneManager.getRingtone(this,it)?.getTitle(this)}
+                    req.put("value",uri?.toString().orEmpty()).put("label",title.orEmpty())
+                }else{
+                    data?.data?.let {uri->
+                        resolver.openInputStream(uri)?.bufferedReader()?.use{req.put("value",it.readText())}
+                    }
+                }
+            }
+            runOnUiThread{finishField(req)}
+        }.start()
     }
     private fun goBack() {
         if (Bridge.action(0,-9) == 0) finish() else page.applyResult(16)

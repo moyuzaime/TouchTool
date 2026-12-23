@@ -483,3 +483,121 @@ fn move_to_blank_selects_same_side_and_records_two_steps() {
     g.history(false);
     assert_eq!(g.cards.len(), 2);
 }
+
+#[test]
+fn conditions_cancel_and_reference_reselection() {
+    let (mut r, id) = open();
+    r.demo.graph = Graph::default();
+    r.demo.graph.add(Action::from_def(index("FIND_NODE")));
+    let k = key(0, field(30, VALUE));
+    assert_eq!(r.begin_field(k), 1);
+    r.filter_action(91);
+    assert_eq!(r.filter_action(1001), 14);
+    r.edit("x.*".into(), 0, 0, -1, -1);
+    r.filter_action(91);
+    r.filter_action(1003);
+    r.filter_action(605);
+    r.filter_action(56);
+    let value = |r: &Runtime| {
+        r.demo.graph.cards[&0].model.as_ref().unwrap().pins[30]
+            .value
+            .clone()
+    };
+    let before = value(&r);
+    assert_eq!(before, r#"[[0,"x.*"],[5,""]]"#);
+    r.begin_field(k);
+    r.filter_action(1002);
+    r.back();
+    assert_eq!(value(&r), before);
+    r.demo.graph.history(false);
+    assert_eq!(value(&r), "");
+    r.demo.graph = Graph::default();
+    r.demo.graph.add(Action::from_def(index("SWITCH_TASK")));
+    let hit = key(0, field(2, VALUE));
+    layout(&mut r, id);
+    assert_eq!(r.activate(id, hit), 1);
+    assert_eq!(r.demo.graph.picker.tab, 1);
+    let s = layout(&mut r, id);
+    assert!(!s.nodes.iter().any(|n| matches!(n.id, 80 | 82)));
+    r.activate(id, 501);
+    layout(&mut r, id);
+    assert_eq!(r.activate(id, 2000), 16);
+    assert_eq!(r.demo.graph.cards.len(), 1);
+    assert!(r.demo.graph.cards[&0].model.as_ref().unwrap().pins[2]
+        .object_id
+        .is_some());
+}
+#[test]
+fn inline_formula_and_expression_wire_undo() {
+    let mut g = Graph::default();
+    for name in ["MATH_EXPRESSION", "NUMBER_ADD", "PARSE_JSON"] {
+        g.add(Action::from_def(index(name)))
+    }
+    let expr = key(0, field(0, VALUE));
+    g.popup = expr;
+    g.write_string("a+b+a+sin(x)+xx+2h");
+    let ids = |g: &Graph| {
+        g.cards[&0].model.as_ref().unwrap().pins[2..]
+            .iter()
+            .map(|p| (p.title.clone(), p.uid))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(&g),
+        vec![("a".into(), 2), ("b".into(), 3), ("x".into(), 4)]
+    );
+    g.connect(key(1, field(2, SLOT)), key(0, field(3, SLOT)));
+    assert_eq!(g.pairs().len(), 1);
+    g.write_string("x+a");
+    assert!(g.pairs().is_empty());
+    g.history(false);
+    assert_eq!(g.pairs().len(), 1);
+    assert_eq!(ids(&g).len(), 3);
+}
+#[test]
+fn multi_search_descriptions_patterns_and_invalid_input() {
+    let opts = |id: &str| {
+        CAT.cards[index(id)]
+            .pins
+            .iter()
+            .find(|p| !p.descriptions.is_empty())
+            .unwrap()
+    };
+    assert_eq!(opts("OPEN_APP").matching_options("^新建任务栈"), [0]);
+    assert_eq!(
+        opts("OPEN_APP").matching_options("FLAG_ACTIVITY_(NEW_TASK|NO_HISTORY)"),
+        [0, 1]
+    );
+    assert_eq!(opts("FIND_IMAGE").matching_options("模板原尺寸"), [2]);
+    assert_eq!(opts("FIND_IMAGE").matching_options("^150$"), [4]);
+    assert_eq!(opts("OPEN_APP").matching_options("(").len(), 19);
+    assert!(!opts("SEND_BROADCAST").matching_options("浏览").is_empty());
+}
+
+#[test]
+fn filtered_multi_select_retains_original_index() {
+    let (mut r, id) = open();
+    r.demo.graph = Graph::default();
+    r.demo.graph.add(Action::from_def(index("GET_NODE_INFO")));
+    let p = key(0, field(1, VALUE));
+    layout(&mut r, id);
+    r.activate(id, p);
+    r.edit("身份".into(), 2, 2, -1, -1);
+    let s = layout(&mut r, id);
+    assert!(s.nodes.iter().any(|n| n.id == 601));
+    assert!(!s.nodes.iter().any(|n| n.id == 600));
+    r.activate(id, 601);
+    assert_eq!(r.demo.graph.popup, p);
+    layout(&mut r, id);
+    r.activate(id, 94);
+    assert_eq!(
+        r.demo.graph.cards[&0].model.as_ref().unwrap().pins[1].value,
+        ""
+    );
+    r.back();
+    r.demo.graph.history(false);
+    assert_eq!(
+        r.demo.graph.cards[&0].model.as_ref().unwrap().pins[1].value,
+        "控件身份"
+    );
+}

@@ -50,6 +50,27 @@ pub(crate) struct Shared {
     snapshot: Vec<(Entry, Option<Graph>)>,
 }
 impl Shared {
+    // 试运行按全局变量名称或对象编号取只读初值，不把编辑中的任务变量传出。
+    pub(crate) fn preview_variables(&self) -> std::collections::BTreeMap<String, String> {
+        let mut vars = std::collections::BTreeMap::new();
+        for e in self.objects.iter().filter(|e| e.var && e.owner == 0) {
+            let value = match (e.form, TYPES.get(e.key).map(|t| t.1)) {
+                (1, _) => "[]",
+                (2, _) => "{}",
+                (_, Some("PinDouble")) => "0",
+                (_, Some("PinBoolean")) => "false",
+                _ => "",
+            };
+            vars.entry(e.title.clone())
+                .or_insert_with(|| value.to_owned());
+            vars.insert(e.id.to_string(), value.to_owned());
+        }
+        vars
+    }
+    pub(crate) fn task_id(&self) -> u64 {
+        self.active
+    }
+
     pub(crate) fn root_index(&self, current: usize) -> Option<usize> {
         if self.parents.is_empty() {
             Some(current)
@@ -63,6 +84,41 @@ impl Shared {
     }
 }
 impl Runtime {
+    // 快捷方式以当前任务对象为目标，标题只用于桌面显示。
+    pub(crate) fn shortcut_target(&mut self) -> Option<(u64, String)> {
+        self.sync_roots();
+        let sh = &self.picker_shared;
+        let entry = sh.objects.iter().find(|e| e.id == sh.active && !e.var)?;
+        Some((entry.id, entry.title.clone()))
+    }
+
+    // 打开前先校验任务与外部调用卡，旧入口不重定向至重名任务。
+    pub(crate) fn open_shortcut(&mut self, task: u64, card: i32) -> i32 {
+        self.sync_roots();
+        if !self
+            .picker_shared
+            .objects
+            .iter()
+            .any(|e| e.id == task && !e.var)
+            || self
+                .document(task)
+                .and_then(|g| g.cards.get(&card))
+                .is_none_or(|a| a.definition().id != "OUT_CALL_START")
+        {
+            return 0;
+        }
+        while self.picker_return() {}
+        self.demo.graph.clear();
+        self.page = 4;
+        self.demo.menu = false;
+        if self.picker_shared.active != task {
+            return self.enter_task(task);
+        }
+        self.pan = [0.; 2];
+        self.zoom = 1.;
+        self.refresh_picker();
+        16
+    }
     // 首页任务保留原顺序，改名不影响选择器和卡片的引用。
     fn sync_roots(&mut self) {
         let sh = &mut self.picker_shared;
@@ -83,9 +139,38 @@ impl Runtime {
             sh.active = sh.roots.get(self.current).copied().unwrap_or_default()
         }
     }
+    // 选择已有对象时只回写针脚；执行任务卡还需重建被引用任务的参数行。
+    pub(crate) fn select_object(&mut self, hit: i32) -> i32 {
+        let g = &mut self.demo.graph;
+        let Some((target, _, _)) = g.picker.target else {
+            return 0;
+        };
+        let Some(e) = g.picker.items.get((hit - 2000) as usize).cloned() else {
+            return 0;
+        };
+        let (i, f) = decode(target);
+        let Some(mut a) = g.cards.get(&i).cloned() else {
+            return 0;
+        };
+        if a.definition().id == "EXECUTE_TASK" {
+            let Some(fresh) = e.action(None) else {
+                return 0;
+            };
+            a.reference = fresh.reference;
+            a.model = fresh.model;
+        } else if let Some(p) = a.model.as_mut().and_then(|m| m.pin_mut(f)) {
+            p.object_id = Some(e.id);
+            p.value = e.title;
+        }
+        g.remove_or_update(vec![(i, Some(a))]);
+        g.picker.close();
+        g.popup = 0;
+        16
+    }
     pub(crate) fn refresh_picker(&mut self) {
         self.sync_roots();
         let sh = &self.picker_shared;
+        self.demo.graph.task_id = sh.task_id();
         let mut items = sh.objects.clone();
         for e in &mut items {
             e.usable = true;
@@ -98,6 +183,26 @@ impl Runtime {
         // 连线选择窗在构建标签和祖先分组前先过滤候选，避免留下空标签。
         let source = self.demo.graph.source.and_then(|k| self.demo.graph.port(k));
         let var = self.demo.graph.picker.tab == 2;
+        let target = self.demo.graph.picker.target;
+        if let Some((k, _, _)) = target {
+            let (i, f) = decode(k);
+            if let Some(pin) = self
+                .demo
+                .graph
+                .cards
+                .get(&i)
+                .and_then(|a| a.model.as_ref())
+                .and_then(|m| m.pin(f))
+            {
+                if pin.kind.ends_with("/TASK_ID") {
+                    items.retain(|e| e.usable)
+                } else if pin.class() == "PinTaskString" {
+                    for e in &mut items {
+                        e.usable = true
+                    }
+                }
+            }
+        }
         items.retain(|e| e.var == var && (source.is_none() || e.action(source).is_some()));
         let linking = source.is_some();
         let p = &mut self.demo.graph.picker;
@@ -118,7 +223,7 @@ impl Runtime {
                 p.sections.push((owner, format!("👨{}", e.title)))
             }
         }
-        let mut queue = if sh.active == 0 || linking {
+        let mut queue = if sh.active == 0 || linking || target.is_some() {
             vec![]
         } else {
             vec![sh.active]
@@ -143,6 +248,9 @@ impl Runtime {
             })
             .collect();
         groups.sort();
+        if target.is_some() {
+            groups.clear()
+        }
         for tag in groups {
             p.sections.push((0, format!("🔗{tag}")))
         }
@@ -1118,6 +1226,17 @@ impl Runtime {
 // 同步已有变量卡的显示名、类型和任务入口，不覆盖已编辑的值和连线。
 fn sync_references(g: &mut Graph, items: &[Entry]) {
     for a in g.cards.values_mut() {
+        if let Some(m) = a.model.as_mut() {
+            for p in &mut m.pins {
+                if let Some(id) = p.object_id {
+                    p.value = items
+                        .iter()
+                        .find(|e| e.id == id)
+                        .map(|e| e.title.clone())
+                        .unwrap_or_default();
+                }
+            }
+        }
         let Some(id) = a.reference else { continue };
         let Some(e) = items.iter().find(|e| e.id == id) else {
             continue;

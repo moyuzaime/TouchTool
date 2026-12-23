@@ -100,6 +100,7 @@ pub struct Pin {
     pub add: Vec<Pin>,
     pub options: Vec<String>,
     pub keys: Vec<String>,
+    pub descriptions: Vec<String>,
     pub index: i32,
     pub value: String,
     #[serde(rename = "box")]
@@ -118,8 +119,14 @@ pub struct Pin {
     pub origin: usize,
     #[serde(skip)]
     pub range_lock: Option<bool>,
+    #[serde(skip)]
+    pub object_id: Option<u64>,
+    #[serde(skip)]
+    pub caption: String,
+    #[serde(skip)]
+    pub icon: String,
 }
-fn text_width(text: &str) -> f32 {
+pub(crate) fn text_width(text: &str) -> f32 {
     text.chars()
         .map(|c| if c.is_ascii() { 6.5 } else { 12.5 })
         .sum()
@@ -180,6 +187,9 @@ impl Pin {
         self.class().starts_with("PinMultiSelect")
     }
     pub fn show(&self) -> &str {
+        if !self.caption.is_empty() {
+            return &self.caption;
+        }
         if self.multi() {
             &self.value
         } else {
@@ -193,7 +203,7 @@ impl Pin {
             "PinArea" => 196.,
             "PinBoolean" => 52.,
             "PinValueArea" => 120.,
-            "PinMultiSelect" => 36.,
+            "PinMultiSelect" => 36. + text_width(self.show()).min(196.),
             "PinSingleSelect" => 42. + text_width(self.show()),
             "PinMultiSelectDropdown" => {
                 42. + if self.value.is_empty() {
@@ -203,16 +213,24 @@ impl Pin {
                 }
             }
             "PinNodePathTextString" => 92.,
-            "PinList" | "PinNodeFilterList" => 0.,
+            "PinList" => 0.,
+            "PinNodeFilterList" => 110.,
             _ => 56.,
         }
     }
     // 选项变宽时，行内其他按钮也须同步后移。
     pub fn growth(&self, def: usize) -> f32 {
+        if matches!(self.class(), "PinApplication" | "PinApplications") {
+            return crate::apps::growth(self);
+        }
         if self.widget.len() != 4
             || !matches!(
                 self.class(),
-                "PinSingleSelect" | "PinMultiSelectDropdown" | "PinString" | "PinSingleLineString"
+                "PinMultiSelect"
+                    | "PinSingleSelect"
+                    | "PinMultiSelectDropdown"
+                    | "PinString"
+                    | "PinSingleLineString"
             )
         {
             return 0.;
@@ -257,7 +275,8 @@ impl Pin {
             if set.contains(&option) {
                 set.retain(|v| *v != option)
             } else {
-                set.push(option)
+                set.push(option);
+                set.sort_by_key(|s| self.options.iter().position(|o| o == s))
             }
             self.value = set.join("\n")
         } else {

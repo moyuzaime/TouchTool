@@ -43,6 +43,7 @@ android {
 }
 
 dependencies {
+    implementation(files(rootProject.file("app/libs/rhino-1.7.15.jar")))
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

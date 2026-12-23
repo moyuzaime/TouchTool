@@ -3,11 +3,17 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[cfg(target_os = "android")]
 mod android;
+mod apps;
 mod arrange;
 mod blueprint;
 mod catalog;
+mod editors;
+mod expanded;
+mod gamepad;
 mod links;
 mod picker;
+mod screen_picker;
+mod shortcut;
 use catalog::*;
 #[cfg(test)]
 mod blueprint_tests;
@@ -136,11 +142,31 @@ impl Runtime {
         if self.page == 4 && self.demo.graph.popup == 45 {
             self.demo.graph.picker.offset = [0.; 2]
         }
+        if let Some(p) = self.demo.graph.apps.as_mut() {
+            p.search(&input);
+        }
+        if let Some(p) = self.demo.graph.gamepad.as_mut() {
+            p.edit(&input);
+        }
+        if let Some(p) = self.demo.graph.icons.as_mut() {
+            p.filter(&input)
+        }
+        if let Some(q) = self.demo.graph.fields.multi.as_mut() {
+            q.clone_from(&input);
+            self.demo.graph.options_offset = 0.;
+        }
         self.text = input;
+        self.expanded_changed();
     }
     // 蓝图和编辑框回到任务列表，验证页回到工具。
     fn back(&mut self) -> i32 {
         if self.page == 4 {
+            if self.demo.graph.expanded.is_some() {
+                return self.expanded_action(50);
+            }
+            if self.demo.graph.apps.is_some() {
+                return self.app_action(50);
+            }
             if self.demo.menu {
                 self.demo.menu = false;
                 return 1;
@@ -153,7 +179,15 @@ impl Runtime {
             }
             let graph = &mut self.demo.graph;
             if graph.popup != 0 {
+                if graph.fields.filter.as_mut().is_some_and(|d| d.back()) {
+                    return 16;
+                }
                 graph.commit_inline(&self.text);
+                graph.fields = Default::default();
+                graph.icons = None;
+                if graph.gamepad.as_mut().is_some_and(|p| p.back()) {
+                    return 16;
+                }
                 graph.gamepad = None;
                 graph.picker.close();
                 graph.options_offset = 0.;
@@ -180,7 +214,35 @@ impl Runtime {
             return 0;
         }
         if self.page == 4 && w.role == 0 {
+            if self.demo.graph.expanded.is_some() {
+                return self.expanded_action(hit);
+            }
+            if let Some(result) = self.icon_action(hit) {
+                return result;
+            }
+            if self.demo.graph.fields.filter.is_some() {
+                return self.filter_action(hit);
+            }
+            if self.demo.graph.fields.script {
+                return self.script_action(hit);
+            }
+            if hit >= BASE && decode(hit).1 >= FIELD {
+                let result = self.begin_field(hit);
+                if result != 0 {
+                    return result;
+                }
+            }
+            let w = &self.windows[&id];
             let graph = &mut self.demo.graph;
+            if graph.apps.is_some() {
+                return self.app_action(hit);
+            }
+            if hit == 4133 && graph.gamepad.is_some() {
+                let s = graph.gamepad.as_mut().unwrap().focus_threshold();
+                let n = s.encode_utf16().count();
+                self.edit(s, 0, n, -1, -1);
+                return 21;
+            }
             if let Some(result) = graph.special_dialog(hit) {
                 return result;
             }
@@ -240,11 +302,24 @@ impl Runtime {
                 75..=89 | 500..=527 | 4000..=9999 if graph.popup == 45 => {
                     return self.picker_action(hit)
                 }
+                2000..=3999 if graph.popup == 45 && graph.picker.target.is_some() => {
+                    return self.select_object(hit)
+                }
                 53 | 54 | 1000..=1241 | 2000..=3999 if graph.popup == 45 => {
                     if !graph.choose(hit, &w.scene, self.pan, self.zoom) {
                         return 0;
                     }
                     result = 16
+                }
+                3 if graph.fields.multi.is_some() => return 86,
+                94 if graph.fields.multi.is_some() => {
+                    let (i, f) = decode(graph.popup);
+                    graph.update(i, |a| {
+                        if let Some(p) = a.model.as_mut().and_then(|m| m.pin_mut(f)) {
+                            p.value.clear()
+                        }
+                    });
+                    return 1;
                 }
                 300..=499 if graph.popup >= BASE => return graph.temporal_action(hit),
                 600..=999 if graph.popup >= BASE => {
@@ -323,20 +398,47 @@ impl Runtime {
                         }
                         return 0;
                     }
+                    if (FIELD..65536).contains(&f) && f % 8 == VALUE {
+                        if let Some(p) = graph.cards[&i].model.as_ref().and_then(|m| m.pin(f)) {
+                            if matches!(p.class(), "PinTaskString" | "PinVariableString") {
+                                let tab = if p.class() == "PinTaskString" { 1 } else { 2 };
+                                let picker = &mut graph.picker;
+                                picker.open();
+                                picker.target = Some((hit, picker.tab, picker.scope));
+                                picker.tab = tab;
+                                picker.scope = 0;
+                                graph.popup = 45;
+                                self.refresh_picker();
+                                return 1;
+                            }
+                        }
+                    }
+                    if f >= FIELD && graph.is_app_hit(hit) {
+                        return self.open_apps(hit);
+                    }
                     if (21..=25).contains(&f) || (FIELD..65536).contains(&f) && f % 8 >= 6 {
                         return graph.special_click(hit);
                     }
                     if f >= FIELD {
                         result = graph.edit_pin(hit);
                         if result == 14 {
-                            let p = graph.cards[&i].model.as_ref().unwrap().pin(f).unwrap();
+                            let a = &graph.cards[&i];
+                            let p = if a.manual {
+                                &a.point
+                            } else {
+                                a.model.as_ref().unwrap().pin(f).unwrap()
+                            };
                             let text = if f >= 65536 {
                                 p.parts().get((f % 8) as usize).cloned().unwrap_or_default()
                             } else {
                                 p.value.clone()
                             };
                             let n = text.encode_utf16().count();
-                            let code = graph.number_input();
+                            let code = if p.class() == "PinSingleLineString" {
+                                87
+                            } else {
+                                graph.number_input()
+                            };
                             self.edit(text, n, n, -1, -1);
                             return code;
                         }
@@ -556,6 +658,19 @@ impl Runtime {
                     return 0;
                 }
                 let graph = &mut self.demo.graph;
+                if graph.apps.is_some() {
+                    g.moved = true;
+                    return graph.app_long(g.hit);
+                }
+                if g.hit == EDIT && graph.inline_string() {
+                    let code = self.open_expanded(EDIT);
+                    if code != 0 {
+                        if let Some(w) = self.windows.get_mut(&id) {
+                            w.drag = None
+                        }
+                    }
+                    return code;
+                }
                 if g.hit == 0 {
                     graph.area = Some(scene::Rect::default());
                     g.moved = true;
@@ -581,6 +696,16 @@ impl Runtime {
                         graph.wire = Some((g.hit, g.start));
                         g.moved = true;
                         return 19;
+                    }
+                    if graph.popup == 0 && !is_slot(f) {
+                        let hit = g.hit;
+                        let code = self.open_expanded(hit);
+                        if code != 0 {
+                            if let Some(w) = self.windows.get_mut(&id) {
+                                w.drag = None
+                            }
+                            return code;
+                        }
                     }
                 }
                 0
@@ -645,6 +770,26 @@ impl Runtime {
                         );
                         return 1;
                     }
+                    if let Some(p) = graph.expanded.as_mut() {
+                        p.scroll(scroll);
+                        return 1;
+                    }
+                    if let Some(p) = graph.icons.as_mut() {
+                        p.swipe(dx, dy, first, scroll, s.graph.w, s.graph.h);
+                        return 1;
+                    }
+                    if let Some(d) = graph.fields.filter.as_mut() {
+                        d.scroll(scroll, s.graph.h);
+                        return 1;
+                    }
+                    if let Some(p) = graph.gamepad.as_mut() {
+                        p.scroll(g.hit, scroll, s.graph.w, s.graph.h);
+                        return 1;
+                    }
+                    if let Some(apps) = graph.apps.as_mut() {
+                        apps.scroll(scroll);
+                        return 1;
+                    }
                     if graph.popup == 45 && !graph.picker.creating {
                         let col = usize::from(g.start[0] >= 96.);
                         graph.picker.scroll(col, scroll);
@@ -658,8 +803,14 @@ impl Runtime {
                             .and_then(|a| a.model.as_ref())
                             .and_then(|m| m.pin(f))
                         {
-                            graph.options_offset = (graph.options_offset + scroll)
-                                .clamp(0., (pin.options.len() as f32 * 44. - s.graph.h).max(0.));
+                            let max = if let Some(q) = graph.fields.multi.as_ref() {
+                                pin.matching_options(q).len() as f32 * 44.
+                                    - (s.graph.h - 64.).min(220.)
+                            } else {
+                                pin.options.len() as f32 * 44. - s.graph.h
+                            };
+                            graph.options_offset =
+                                (graph.options_offset + scroll).clamp(0., max.max(0.));
                             return 1;
                         }
                     }

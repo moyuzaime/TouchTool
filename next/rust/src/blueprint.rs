@@ -164,29 +164,24 @@ impl Card<'_> {
                 x + w - 4.
             }
             19 => {
-                icon(
+                let mut p = CAT.cards[index("MANUAL_START")].pins[5].clone();
+                p.uid = 5;
+                p.value = a.content.clone();
+                let w = 60. + crate::apps::growth(&p);
+                let b = self.area(x - 4., y - 18., w, 36.);
+                crate::apps::draw_value(
                     self.s,
-                    self.area(x - 4., y - 12., 24., 24.),
-                    self.fg,
-                    "apps",
+                    self.id,
+                    &p,
+                    b,
+                    self.z,
+                    [self.fg, self.bg, self.text],
                 );
-                self.outline(
-                    self.area(x + 24., y - 14., 28., 28.),
-                    14.,
-                    self.text,
-                    self.bg,
-                );
-                icon(
-                    self.s,
-                    self.area(x + 26., y - 12., 24., 24.),
-                    self.text,
-                    "apps",
-                );
-                x + 52.
+                x + w - 4.
             }
             _ => {
-                self.label(self.area(x, y - 15., 76., 30.), 12., self.text, "0,0");
-                x + 76.
+                self.composite_control(&a.point, rect(x, y - 18., 148., 36.));
+                x + 148.
             }
         };
         let paste = self.clip.is_some_and(|v| v.compatible(f));
@@ -788,6 +783,32 @@ impl Editor {
             return;
         }
         let (i, f) = decode(g.popup);
+        if let Some(d) = &g.expanded {
+            d.draw(s, input, [surface, tonal, primary, ink, sub]);
+            return;
+        }
+        if let Some(p) = &g.icons {
+            p.draw(s, [surface, tonal, primary, on, ink]);
+            return;
+        }
+        if let Some(d) = &g.fields.filter {
+            d.draw(s, input, [surface, tonal, primary, ink, sub]);
+            return;
+        }
+        if g.fields.system != 0 && !g.fields.script {
+            return;
+        }
+        if g.fields.script {
+            g.fields
+                .draw_script(s, input, [surface, tonal, primary, ink, sub]);
+            return;
+        }
+        if g.draw_apps(s, input, [surface, tonal, primary, on, ink]) || g.screen_request_active() {
+            return;
+        }
+        if g.draw_multi(s, anchor, [surface, tonal, primary, ink, sub]) {
+            return;
+        }
         if g.draw_temporal(s, [surface, tonal, primary, on, ink]) {
             return;
         }

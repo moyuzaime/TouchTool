@@ -77,18 +77,9 @@ impl Card<'_> {
         }
         let w = self.b.w / self.z;
         let m = a.model.as_ref().unwrap();
-        let key = &m.pins[5].value;
-        let empty = key.is_empty();
-        let summary = if empty {
-            "请选择按键".to_owned()
-        } else {
-            let trigger = if m.pins[6].index == 2 {
-                format!("长按 {} ms", m.pins[7].value)
-            } else {
-                m.pins[6].show().into()
-            };
-            format!("{} · {} · {}", key, trigger, m.pins[8].show())
-        };
+        let summary = crate::gamepad::summary(m);
+        let empty = summary.is_none();
+        let summary = summary.as_deref().unwrap_or("请选择按键");
         self.label(
             self.area(
                 8.,
@@ -106,7 +97,7 @@ impl Card<'_> {
             } else {
                 self.text
             },
-            &summary,
+            summary,
         );
         let button = self.area(w - 112.5, y, 104.5, 48.);
         self.fill(button, 24., if self.s.dark { 0x49454f } else { 0xd9d9d9 });
@@ -435,7 +426,7 @@ impl Graph {
                 self.update(i, |a| a.model.as_mut().unwrap().append_param(f == ADD_EXEC))
             }
             GAMEPAD if CAT.cards[m.def].id == "GAMEPAD_START" => {
-                self.gamepad = Some(m.clone());
+                self.gamepad = Some(crate::gamepad::Dialog::new(m));
                 self.popup = hit;
                 self.options_offset = 0.
             }
@@ -454,6 +445,9 @@ impl Graph {
     }
     // 返回键和点击卡片外部都结束同一次行内编辑。
     pub(crate) fn inline_target(&self) -> bool {
+        if self.inline_string() {
+            return true;
+        }
         if self.number_input() != 14 {
             return true;
         }
@@ -478,6 +472,10 @@ impl Graph {
         })
     }
     pub(crate) fn commit_inline(&mut self, text: &str) {
+        if self.inline_string() {
+            self.write_string(text);
+            return;
+        }
         if self.number_input() != 14 {
             self.commit_number(text);
             return;
@@ -571,58 +569,10 @@ impl Graph {
         if f != GAMEPAD {
             return None;
         }
-        let draft = self.gamepad.as_mut()?;
-        match hit {
-            4100..=4123 => draft.pins[5].value = KEYS[(hit - 4100) as usize].into(),
-            4124..=4126 => draft.pins[6].index = hit - 4124,
-            4127..=4128 => draft.pins[8].index = hit - 4127,
-            4129 => {
-                if draft.pins[5].value.is_empty()
-                    || draft.pins[8].index == 1 && draft.pins[9].value.is_empty()
-                {
-                    return Some(1);
-                }
-                let model = self.gamepad.take();
-                self.update(i, |a| a.model = model);
-                self.popup = 0;
-            }
-            50 | 55 => {
-                self.gamepad = None;
-                self.popup = 0
-            }
-            _ => return None,
-        }
-        Some(1)
+        self.pad_click(i, hit)
     }
 }
-const KEYS: [&str; 24] = [
-    "A（下方）",
-    "B（右侧）",
-    "X（左侧）",
-    "Y（上方）",
-    "十字键上",
-    "十字键下",
-    "十字键左",
-    "十字键右",
-    "LB（左肩）",
-    "RB（右肩）",
-    "LT（左扳机）",
-    "RT（右扳机）",
-    "LS（左摇杆按下）",
-    "RS（右摇杆按下）",
-    "左摇杆上",
-    "左摇杆下",
-    "左摇杆左",
-    "左摇杆右",
-    "右摇杆上",
-    "右摇杆下",
-    "右摇杆左",
-    "右摇杆右",
-    "开始",
-    "选择",
-];
 impl Graph {
-    // 手柄的按键、触发方式和设备范围沿用原顺序，横屏按可用宽度增列。
     pub(super) fn draw_special_dialog(
         &self,
         s: &mut Scene,
@@ -679,85 +629,9 @@ impl Graph {
         if f != GAMEPAD {
             return false;
         }
-        let Some(m) = &self.gamepad else { return false };
-        let cols = if w > h { 6 } else { 3 };
-        let rows = KEYS.len() / cols;
-        let lines = rows + 7;
-        let width = (w - 32.).min(640.);
-        let row = ((h - 36.) / lines as f32).min(48.);
-        let x = (w - width) / 2.;
-        let y = (h - lines as f32 * row) / 2.;
-        let body = |n: usize| rect(x + 12., y + n as f32 * row, width - 24., row);
-        s.fill(rect(x, y, width, row * lines as f32), 24., surface);
-        s.label(body(0), 19., ink, "配置手柄");
-        let choice = |s: &mut Scene,
-                      id: i32,
-                      line: usize,
-                      col: usize,
-                      count: usize,
-                      text: &str,
-                      sel: bool| {
-            let b = body(line);
-            let cw = b.w / count as f32;
-            s.button(
-                id,
-                rect(b.x + cw * col as f32 + 1., b.y + 2., cw - 2., b.h - 4.),
-                text,
-                if sel { primary } else { tonal },
-                if sel { on } else { ink },
-                14.,
-                sel,
-            )
-        };
-        for (n, name) in m.pins[8].options.iter().enumerate() {
-            choice(s, 4127 + n as i32, 1, n, 2, name, m.pins[8].choice() == n)
+        if let Some(d) = &self.gamepad {
+            d.draw(s, [surface, tonal, primary, on, ink]);
         }
-        let key = &m.pins[5].value;
-        s.label(
-            body(2),
-            14.,
-            ink,
-            if m.pins[8].index == 1 {
-                "没有检测到手柄，请先连接蓝牙或 USB 手柄"
-            } else if key.is_empty() {
-                "请选择按键"
-            } else {
-                key
-            },
-        );
-        for (n, &name) in KEYS.iter().enumerate() {
-            choice(
-                s,
-                4100 + n as i32,
-                3 + n / cols,
-                n % cols,
-                cols,
-                name,
-                name == key,
-            )
-        }
-        s.label(body(rows + 3), 15., ink, "触发方式");
-        for (n, name) in m.pins[6].options.iter().enumerate() {
-            choice(
-                s,
-                4124 + n as i32,
-                rows + 4,
-                n,
-                3,
-                name,
-                m.pins[6].choice() == n,
-            )
-        }
-        if m.pins[6].index == 2 {
-            s.label(
-                body(rows + 5),
-                14.,
-                ink,
-                &format!("长按阈值（毫秒）  {}", m.pins[7].value),
-            )
-        }
-        choice(s, 55, rows + 6, 0, 2, "取消", false);
-        choice(s, 4129, rows + 6, 1, 2, "保存", true);
         true
     }
 }
