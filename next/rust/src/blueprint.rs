@@ -1,198 +1,396 @@
-//! P0 静态样例。按基线的 dp 尺寸绘制，不读取旧图，也不把压力测试网格当作任务。
+//! 原版普通卡布局。绘制、读屏与命中共用同一组内容坐标。
 use super::{
-    scene::{rect, Scene},
+    graph::*,
+    scene::{rect, Rect, Scene},
     START,
 };
 #[derive(Default)]
-pub struct Demo {
-    pub compact: bool,
-    pub menu: bool,
+pub struct Editor {
     pub dynamic: bool,
-    collapsed: [bool; 2],
-    locked: [bool; 2],
-    flags: [bool; 3],
-    long: bool,
+    pub readonly: bool,
+    pub menu: bool,
+    pub graph: Graph,
+    pub clip: Option<Clip>,
 }
-
-// 卡片内的相对坐标只在一次变换中应用相机倍率。
+fn icon(s: &mut Scene, b: Rect, c: u32, name: &str) {
+    s.label(b, -24., c, name)
+}
 struct Card<'a> {
     s: &'a mut Scene,
-    x: f32,
-    y: f32,
+    b: Rect,
     z: f32,
-    bg: u32,
     fg: u32,
+    bg: u32,
     text: u32,
-    border: u32,
+    id: i32,
+    clip: Option<&'a Clip>,
 }
 impl Card<'_> {
-    fn area(&self, x: f32, y: f32, w: f32, h: f32) -> super::scene::Rect {
+    fn area(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
         rect(
-            self.x + x * self.z,
-            self.y + y * self.z,
+            self.b.x + x * self.z,
+            self.b.y + y * self.z,
             w * self.z,
             h * self.z,
         )
     }
-    fn box_at(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
-        self.s.fill(self.area(x, y, w, h), r * self.z, color);
+    fn fill(&mut self, b: Rect, r: f32, c: u32) {
+        self.s.fill(b, r * self.z, c)
     }
-    #[allow(clippy::too_many_arguments)]
-    fn title(&mut self, x: f32, y: f32, w: f32, h: f32, size: f32, c: u32, text: &str) {
-        self.s.label(self.area(x, y, w, h), size * self.z, c, text);
+    fn outline(&mut self, b: Rect, r: f32, c: u32, inside: u32) {
+        self.fill(b, r, c);
+        let d = self.z;
+        self.fill(
+            rect(b.x + d, b.y + d, b.w - 2. * d, b.h - 2. * d),
+            (r - 1.).max(0.),
+            inside,
+        )
     }
-    #[allow(clippy::too_many_arguments)]
-    fn hit(&mut self, id: i32, x: f32, y: f32, w: f32, h: f32, name: &str, on: bool) {
-        self.s.node(id, self.area(x, y, w, h), name, on);
+    fn label(&mut self, b: Rect, size: f32, c: u32, v: &str) {
+        self.s.label(b, size * self.z, c, v)
     }
-    fn outline(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, c: u32) {
-        self.box_at(x, y, w, h, r, c);
-        self.box_at(x + 1., y + 1., w - 2., h - 2., (r - 1.).max(0.), self.bg);
+    fn hit(&mut self, f: i32, b: Rect, title: &str, checked: bool) {
+        self.s.node(key(self.id, f), b, title, checked)
     }
-    fn copy(&mut self, x: f32, y: f32) {
-        self.box_at(x, y + 3., 2., 19., 1., self.fg);
-        self.box_at(x, y + 20., 15., 2., 1., self.fg);
-        self.outline(x + 4., y, 15., 18., 2., self.fg);
-    }
-    fn header(&mut self, w: f32, h: f32, i: usize, locked: bool, collapsed: bool) {
-        self.box_at(0., 2., w, h, 16., self.border);
-        self.outline(0., 0., w, h, 16., self.border);
-        let t = if i == 0 { 0. } else { 36. };
-        self.title(
-            8.,
-            t,
-            66.,
-            36.,
-            16.,
-            self.fg,
-            if i == 0 {
-                "手动执行"
-            } else {
-                "弹出提示"
-            },
-        );
-        self.title(w - 36., t, 36., 36., 22., self.text, "✎");
-        let y = t + 54.;
-        self.box_at(5., y - 9., 26., 18., 9., self.fg);
-        self.box_at(12., y - 6., 12., 12., 6., self.bg);
-        self.box_at(15., y - 3., 6., 6., 3., self.fg);
-        if collapsed {
-            self.title(1., y - 17., 34., 34., 28., self.text, "╱")
+    fn button(&mut self, f: i32, x: f32, y: f32, name: &str, title: &str, checked: bool) {
+        let c = if f == DELETE { 0xba2924 } else { self.fg };
+        if f == DELETE && checked {
+            self.fill(self.area(x + 2., y + 2., 32., 32.), 16., c)
         }
-        self.hit(
-            30 + i as i32,
-            0.,
-            y - 18.,
-            36.,
-            36.,
-            "展开或收起",
-            !collapsed,
+        icon(
+            self.s,
+            self.area(x + 3., y + 3., 30., 30.),
+            if f == DELETE && checked { 0xffffff } else { c },
+            name,
         );
-        let x = w - 90.;
-        self.outline(x - 6., y - 12., 12., 16., 6., self.fg);
-        if !locked {
-            self.box_at(x - 7., y - 8., 4., 5., 0., self.bg)
+        self.hit(f, self.area(x, y, 36., 36.), title, checked)
+    }
+    fn slot(&mut self, y: f32, input: bool, linked: bool) {
+        let c = if linked { self.fg } else { self.text };
+        let b = self.area(23., y - 9., 18., 12.);
+        self.fill(b, 3., c);
+        for i in 0..8 {
+            let d = i as f32;
+            self.fill(self.area(23. + d, y + 2. + d, 18. - d * 2., 1.3), 0., c)
         }
-        self.box_at(x - 9., y - 4., 18., 15., 3., self.fg);
-        self.box_at(x - 2., y + 1., 4., 4., 2., self.bg);
-        self.hit(32 + i as i32, x - 17., y - 18., 34., 36., "锁定", locked);
-        self.copy(w - 64., y - 11.);
-        self.box_at(w - 26., y - 7., 16., 18., 2., 0xbb3638);
-        self.box_at(w - 28., y - 10., 20., 3., 1., 0xbb3638);
-        self.box_at(w - 22., y - 12., 8., 3., 1., 0xbb3638);
-        for dx in [16., 22.] {
-            self.box_at(w - dx, y - 4., 2., 12., 1., self.bg)
+        if !linked {
+            self.fill(self.area(24., y - 8., 16., 11.), 2., self.bg);
+            for i in 0..7 {
+                let d = i as f32;
+                self.fill(
+                    self.area(24. + d, y + 2. + d, 16. - d * 2., 1.2),
+                    0.,
+                    self.bg,
+                )
+            }
         }
-        self.title(
-            w - 42.,
-            h - 56.,
-            36.,
-            20.,
-            11.,
-            self.text,
-            if i == 0 { "0,0" } else { "0,48" },
-        );
-    }
-    fn pin(&mut self, y: f32, label: &str, c: u32) {
-        self.outline(
-            0.,
-            y - 9.,
-            18.,
-            18.,
-            if label == "应用或界面" { 3. } else { 9. },
-            c,
-        );
-        self.title(
-            25.,
-            y - 13.,
-            label.chars().count() as f32 * 12.5,
-            26.,
-            12.,
-            self.text,
-            label,
-        );
-    }
-    fn switch(&mut self, id: i32, x: f32, y: f32, on: bool, name: &str) {
-        let color = if on { self.fg } else { self.text };
-        self.outline(x, y - 12., 39., 24., 12., color);
-        if on {
-            self.box_at(x, y - 12., 39., 24., 12., color)
-        }
-        let r = if on { 9. } else { 6. };
-        self.box_at(
-            x + if on { 18. } else { 6. },
-            y - r,
-            r * 2.,
-            r * 2.,
-            r,
-            if on { self.bg } else { color },
-        );
-        self.copy(x + 52., y - 11.);
-        self.hit(id, x - 3., y - 16., 45., 32., name, on);
-    }
-    fn select(&mut self, x: f32, y: f32, w: f32, name: &str) {
-        self.outline(x, y - 14., w, 28., 14., self.text);
-        self.title(x + 3., y - 13., w - 22., 26., 13., self.fg, name);
-        self.title(x + w - 22., y - 14., 18., 24., 17., self.fg, "⌄");
-        self.copy(x + w + 12., y - 11.);
-    }
-    fn exec(&mut self, y: f32, input: bool) {
-        self.title(
-            14.,
-            if input { y + 9. } else { y - 28. },
-            36.,
-            19.,
+        self.label(
+            self.area(14., if input { y + 9. } else { y - 28. }, 36., 19.),
             11.,
             self.text,
             "执行",
         );
-        self.box_at(23., y - 8., 18., 11., 2., self.fg);
-        for j in 0..8 {
-            self.box_at(
-                23. + j as f32,
-                y + 2. + j as f32,
-                18. - j as f32 * 2.,
-                1.2,
-                0.,
-                self.fg,
+        self.hit(
+            if input { INPUT } else { OUTPUT },
+            self.area(14., if input { y - 9. } else { y - 23. }, 36., 32.),
+            if input {
+                "执行输入"
+            } else {
+                "执行输出"
+            },
+            linked,
+        )
+    }
+    fn row(&mut self, a: &Action, y: f32, f: i32, name: &str) {
+        let color = match f {
+            CONTENT => 0xbb15b3,
+            LENGTH => 0x1662af,
+            INTERRUPT | EXPAND | FIXED => 0xc33837,
+            _ => self.text,
+        };
+        self.outline(
+            self.area(0., y - 9., 18., 18.),
+            if f == 19 { 3. } else { 9. },
+            color,
+            self.bg,
+        );
+        let len = name.chars().count() as f32 * 12.5;
+        self.label(self.area(25., y - 13., len, 26.), 12., self.text, name);
+        let x = 38. + len;
+        let end = match f {
+            ENABLE | SHOW | INTERRUPT | EXPAND | FIXED => {
+                let on = a.values[f as usize] != 0;
+                let x = x + 2.;
+                let c = if on { self.fg } else { self.text };
+                self.outline(
+                    self.area(x, y - 12., 39., 24.),
+                    12.,
+                    c,
+                    if on { c } else { self.bg },
+                );
+                let r = if on { 9. } else { 6. };
+                self.fill(
+                    self.area(x + if on { 18. } else { 6. }, y - r, 2. * r, 2. * r),
+                    r,
+                    if on { self.bg } else { c },
+                );
+                self.hit(f, self.area(x - 3., y - 16., 45., 32.), name, on);
+                x + 39.
+            }
+            RESTART | DISPLAY | LENGTH | ANCHOR | GRAVITY => {
+                let v = a.options(f)[a.values[f as usize]];
+                let w = 36. + v.chars().count() as f32 * 12.;
+                let b = self.area(x, y - 14., w, 28.);
+                self.outline(b, 14., self.text, self.bg);
+                self.label(self.area(x + 3., y - 13., w - 24., 26.), 12., self.fg, v);
+                icon(
+                    self.s,
+                    self.area(x + w - 23., y - 12., 24., 24.),
+                    self.fg,
+                    "keyboard_arrow_down",
+                );
+                self.hit(f, b, &format!("{name}，{v}"), false);
+                x + w
+            }
+            CONTENT => {
+                let w = self.b.w / self.z - 113.;
+                let b = self.area(x - 4., y - 15., w, 30.);
+                self.outline(b, 15., self.text, self.bg);
+                self.label(self.area(x, y - 14., w - 8., 28.), 12., self.fg, &a.content);
+                self.hit(f, b, name, false);
+                x + w - 4.
+            }
+            19 => {
+                icon(
+                    self.s,
+                    self.area(x - 4., y - 12., 24., 24.),
+                    self.fg,
+                    "apps",
+                );
+                self.outline(
+                    self.area(x + 24., y - 14., 28., 28.),
+                    14.,
+                    self.text,
+                    self.bg,
+                );
+                icon(
+                    self.s,
+                    self.area(x + 26., y - 12., 24., 24.),
+                    self.text,
+                    "apps",
+                );
+                x + 52.
+            }
+            _ => {
+                self.label(self.area(x, y - 15., 76., 30.), 12., self.text, "0,0");
+                x + 76.
+            }
+        };
+        let paste = self.clip.is_some_and(|v| v.compatible(f));
+        icon(
+            self.s,
+            self.area(end + 9., y - 14., 28., 28.),
+            self.fg,
+            if paste { "content_paste" } else { "copy" },
+        );
+        if f <= GRAVITY {
+            self.hit(
+                CLIP + f,
+                self.area(end + 5., y - 18., 36., 36.),
+                if paste {
+                    "粘贴针脚值"
+                } else {
+                    "复制针脚值"
+                },
+                false,
             )
         }
     }
-}
-impl Demo {
-    pub fn toggle(&mut self, id: i32, enabled: &mut bool) {
-        let flip = |b: &mut bool| *b = !*b;
-        match id {
-            30 | 31 => flip(&mut self.collapsed[(id - 30) as usize]),
-            32 | 33 => flip(&mut self.locked[(id - 32) as usize]),
-            34 => flip(enabled),
-            35..=37 => flip(&mut self.flags[(id - 35) as usize]),
-            38 => flip(&mut self.long),
-            _ => {}
+    fn draw(&mut self, a: &Action, g: &Graph) {
+        let w = self.b.w / self.z;
+        let h = self.b.h / self.z;
+        let incoming = g.incoming(self.id).is_some();
+        let top = !a.manual && (a.level != 0 || incoming);
+        let bottom = a.level != 0 || a.next.is_some();
+        let t = if top { 36. } else { 0. };
+        let title = if a.manual {
+            "手动执行"
+        } else {
+            "弹出提示"
+        };
+        let sel = g.selected.contains(&self.id);
+        self.hit(BODY, self.b, title, sel);
+        let line = if self.s.dark { 0x454545 } else { 0xcfcfcf };
+        self.outline(self.b, 16., if sel { self.fg } else { line }, self.bg);
+        if sel {
+            self.outline(self.area(1., 1., w - 2., h - 2.), 15., self.fg, self.bg)
         }
+        icon(
+            self.s,
+            self.area(w / 2. - 32., 4., 64., 64.),
+            if self.s.dark { 0x37353c } else { 0xe6e6e6 },
+            if a.manual { "waving_hand" } else { "toast" },
+        );
+        self.label(self.area(8., t, 66., 36.), 16., self.fg, title);
+        self.button(NOTE, w - 36., t, "edit", "编辑卡片说明", false);
+        let y = t + 36.;
+        self.button(
+            EYE,
+            0.,
+            y,
+            ["visibility_off", "symptoms", "visibility"][a.level as usize],
+            [
+                "已收起，切换卡片展开状态",
+                "已部分展开，切换卡片展开状态",
+                "已全部展开，切换卡片展开状态",
+            ][a.level as usize],
+            a.level != 0,
+        );
+        self.button(
+            LOCK,
+            w - 108.,
+            y,
+            if a.locked { "lock" } else { "lock_open" },
+            if a.locked {
+                "解锁卡片"
+            } else {
+                "锁定卡片"
+            },
+            a.locked,
+        );
+        self.button(COPY, w - 72., y, "content_copy", "复制卡片", false);
+        let armed = g.armed(self.id);
+        self.button(
+            DELETE,
+            w - 36.,
+            y,
+            "delete",
+            if armed {
+                "确认删除"
+            } else {
+                "删除卡片"
+            },
+            armed,
+        );
+        let row = y + 54. + a.note_height();
+        if !a.note.is_empty() {
+            self.label(
+                self.area(8., y + 36., w - 16., 24.),
+                12.,
+                self.text,
+                &a.note,
+            )
+        }
+        if top {
+            self.slot(9., true, incoming)
+        }
+        if bottom {
+            self.slot(h - 9., false, a.next.is_some())
+        }
+        let rows: &[(i32, &str)] = if a.manual {
+            if a.level > 0 {
+                self.label(
+                    self.area(w - 78., row - 14., 54., 28.),
+                    12.,
+                    self.text,
+                    "触发界面",
+                );
+                self.outline(
+                    self.area(w - 18., row - 9., 18., 18.),
+                    9.,
+                    self.text,
+                    self.bg,
+                )
+            }
+            if a.level == 1 {
+                &[
+                    (ENABLE, "启用"),
+                    (RESTART, "重入策略"),
+                    (INTERRUPT, "中断条件"),
+                    (19, "应用或界面"),
+                ]
+            } else if a.single() {
+                &[
+                    (ENABLE, "启用"),
+                    (RESTART, "重入策略"),
+                    (INTERRUPT, "中断条件"),
+                    (SHOW, "执行时显示"),
+                    (19, "应用或界面"),
+                    (DISPLAY, "显示模式"),
+                    (20, "窗相对屏位置"),
+                    (ANCHOR, "悬浮窗锚点"),
+                    (GRAVITY, "屏幕锚点"),
+                    (FIXED, "锁定位置"),
+                ]
+            } else {
+                &[
+                    (ENABLE, "启用"),
+                    (RESTART, "重入策略"),
+                    (INTERRUPT, "中断条件"),
+                    (SHOW, "执行时显示"),
+                    (19, "应用或界面"),
+                    (DISPLAY, "显示模式"),
+                    (EXPAND, "自动展开"),
+                ]
+            }
+        } else {
+            &[(CONTENT, "内容"), (LENGTH, "时长")]
+        };
+        for (j, &(f, n)) in rows.iter().take(a.rows()).enumerate() {
+            self.row(a, row + 36. * j as f32, f, n)
+        }
+        let pos = format!("{},{}", a.pos[0], a.pos[1]);
+        let width = pos.len() as f32 * 6.5 + 4.;
+        self.label(
+            self.area(
+                w - width - 10.,
+                h - if bottom { 56. } else { 20. },
+                width,
+                20.,
+            ),
+            11.,
+            self.text,
+            &pos,
+        );
     }
+}
 
-    // 背景、纵向执行线和卡片同用内容坐标，工具栏最后覆盖并优先命中。
+// 连线和拖动中的临时线共享卡片槽位坐标，先于卡片绘制。
+fn wire(s: &mut Scene, [x, y]: [f32; 2], [u, v]: [f32; 2], z: f32, c: u32) {
+    let d = 3. * z;
+    let mut segment = |a: f32, b: f32, p: f32, q: f32| {
+        s.fill(
+            rect(
+                a.min(p) - d / 2.,
+                b.min(q) - d / 2.,
+                (a - p).abs() + d,
+                (b - q).abs() + d,
+            ),
+            d / 2.,
+            c,
+        )
+    };
+    if v >= y + 24. * z {
+        let mid = (y + v) * 0.5;
+        segment(x, y, x, mid);
+        segment(x, mid, u, mid);
+        segment(u, mid, u, v)
+    } else {
+        let r = y + 24. * z;
+        let t = v - 24. * z;
+        let m = if (x - u).abs() < 48. * z {
+            x.min(u) - 48. * z
+        } else {
+            (x + u) / 2.
+        };
+        segment(x, y, x, r);
+        segment(x, r, m, r);
+        segment(m, r, m, t);
+        segment(m, t, u, t);
+        segment(u, t, u, v)
+    }
+}
+impl Editor {
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
@@ -202,7 +400,7 @@ impl Demo {
         zoom: f32,
         pan: [f32; 2],
         task: &(String, bool),
-        sample: bool,
+        input: &str,
         elapsed: Option<u64>,
         primary: u32,
         tonal: u32,
@@ -211,19 +409,39 @@ impl Demo {
         sub: u32,
         grid: u32,
     ) {
+        let g = &self.graph;
         let z = zoom * 0.75;
-        let x = (w - 312. * 0.75) / 2. + pan[0];
-        let y = 62. + pan[1];
-        let bg = if s.dark { 0x15131b } else { 0xfcf9ff };
+        let origin = [(w - 234.) / 2. + pan[0], 62. + pan[1]];
+        // test 的主题色来自 values 和 values-night，工具栏使用 surfaceContainerHigh。
+        let (primary, tonal, on, ink, sub, grid) = if self.dynamic {
+            (primary, tonal, on, ink, sub, grid)
+        } else if s.dark {
+            (0xf2f2f2, 0x262626, 0x0a0a0a, 0xf2f2f2, 0xc7c7c7, 0x353535)
+        } else {
+            (0, 0xececec, 0xffffff, 0x1a1a1a, 0x5a5a5a, 0xdbdbdb)
+        };
+        let bg = if s.dark { 0x121212 } else { 0xfafafa };
+        let surface = if s.dark { 0x1a1a1a } else { 0xf7f7f7 };
+        let fg = if self.dynamic {
+            primary
+        } else if s.dark {
+            0xf2f2f2
+        } else {
+            0x000000
+        };
         s.graph = rect(0., 0., w, h);
         s.fill(s.graph, 0., bg);
-        let step = if z < 0.5 { 60. * z } else { 12. * z };
-        for i in 0..2 {
-            let origin = [x, y][i];
-            let mut a = origin.rem_euclid(step);
+        let mut step = CELL * z;
+        for _ in 0..2 {
+            if step < 4. {
+                step *= 10.
+            }
+        }
+        for (i, &o) in origin.iter().enumerate() {
+            let mut a = o.rem_euclid(step);
             while a < [w, h][i] {
-                let k = ((a - origin) / step).round() as i32;
-                let thickness = if k == 0 {
+                let k = ((a - o) / step).round() as i32;
+                let d = if k == 0 {
                     1.4
                 } else if k % 10 == 0 {
                     0.7
@@ -232,130 +450,245 @@ impl Demo {
                 };
                 s.fill(
                     if i == 0 {
-                        rect(a, 0., thickness, h)
+                        rect(a, 0., d, h)
                     } else {
-                        rect(0., a, w, thickness)
+                        rect(0., a, w, d)
                     },
                     0.,
                     grid,
                 );
-                a += step;
+                a += step
             }
         }
-        if sample {
-            let first = self.compact || self.collapsed[0];
-            let last = self.compact || self.collapsed[1];
-            let h1 = if first { 144. } else { 378. };
-            let h2 = if last { 180. } else { 234. };
-            let dark = s.dark;
-            let mut card = Card {
-                s,
-                x,
-                y,
-                z,
-                bg: tonal,
-                fg: primary,
-                text: ink,
-                border: if dark { 0x796e92 } else { 0xb3a6d3 },
-            };
-            card.box_at(30., h1 - 5., 4., 64., 2., primary);
-            card.header(312., h1, 0, self.locked[0], first);
-            if !first {
-                for (i, title) in [
-                    "启用",
-                    "重入策略",
-                    "中断条件",
-                    "执行时显示",
-                    "应用或界面",
-                    "显示模式",
-                    "自动展开",
-                ]
-                .iter()
-                .enumerate()
-                {
-                    card.pin(
-                        90. + i as f32 * 36.,
-                        title,
-                        if i == 2 || i == 6 { 0xc23943 } else { sub },
-                    );
+        let slot = |id, output| {
+            let b = g.bounds(id, origin, z);
+            [
+                b.x + 32. * z,
+                if output {
+                    b.y + b.h - 9. * z
+                } else {
+                    b.y + 9. * z
+                },
+            ]
+        };
+        for (&i, a) in &g.cards {
+            if let Some(next) = a.next {
+                if let Some((k, p)) = g.wire.filter(|_| g.moving) {
+                    if k == key(i, OUTPUT) {
+                        wire(s, p, slot(next, false), z, fg);
+                        continue;
+                    }
+                    if k == key(next, INPUT) {
+                        wire(s, slot(i, true), p, z, fg);
+                        continue;
+                    }
                 }
-                card.title(230., 76., 58., 28., 12., ink, "触发界面");
-                card.outline(294., 81., 18., 18., 9., sub);
-                card.switch(34, 66., 90., task.1, "启用");
-                card.select(88., 126., 84., "重新执行");
-                card.switch(35, 90., 162., self.flags[0], "中断条件");
-                card.switch(36, 102., 198., self.flags[1], "执行时显示");
-                card.title(94., 216., 52., 36., 23., ink, "▣ ⠿");
-                card.copy(163., 223.);
-                card.select(88., 270., 84., "集合显示");
-                card.switch(37, 90., 306., self.flags[2], "自动展开");
+                wire(s, slot(i, true), slot(next, false), z, fg)
             }
-            card.exec(h1 - 9., false);
-            card.y += (h1 + 54.) * z;
-            card.header(190., h2, 1, self.locked[1], last);
-            card.exec(9., true);
-            if !last {
-                card.pin(126., "内容", 0xc047b2);
-                card.outline(60., 111., 85., 30., 15., sub);
-                card.title(60., 111., 85., 30., 13., primary, "运行成功");
-                card.copy(156., 115.);
-                card.pin(162., "时长", 0x2364b5);
-                card.select(60., 162., 52., if self.long { "长" } else { "短" });
-                card.hit(38, 60., 147., 52., 30., "时长", self.long);
+        }
+        if let Some((k, p)) = g.wire.filter(|_| !g.moving) {
+            let (i, f) = decode(k);
+            if f == OUTPUT {
+                wire(s, slot(i, true), p, z, fg)
+            } else {
+                wire(s, p, slot(i, false), z, fg)
             }
-            card.exec(h2 - 9., false);
-        } else {
-            s.label(
-                rect(0., h / 2. - 22., w, 44.),
-                14.,
-                sub,
-                "空白蓝图 · P0 仅展示示例",
-            );
+        }
+        for (&i, a) in g
+            .cards
+            .iter()
+            .filter(|(i, _)| Some(**i) != g.front)
+            .chain(g.front.and_then(|i| g.cards.get_key_value(&i)))
+        {
+            let b = g.bounds(i, origin, z);
+            if b.clip(s.graph).is_none() {
+                continue;
+            }
+            let start = s.nodes.len();
+            let dark = s.dark;
+            Card {
+                s,
+                b,
+                z,
+                fg,
+                bg: if g.selected.contains(&i) {
+                    if self.dynamic {
+                        tonal
+                    } else if dark {
+                        0x4a4a4a
+                    } else {
+                        0xd9d9d9
+                    }
+                } else {
+                    surface
+                },
+                text: sub,
+                id: i,
+                clip: self.clip.as_ref(),
+            }
+            .draw(a, g);
+            if self.readonly {
+                s.nodes.truncate(start)
+            }
+        }
+        if let Some(r) = g.area {
+            for side in [0., 1.] {
+                let mut u = 0.;
+                while u < r.w {
+                    s.fill(rect(r.x + u, r.y + side * r.h, 6., 1.5), 0., primary);
+                    u += 10.
+                }
+                let mut v = 0.;
+                while v < r.h {
+                    s.fill(rect(r.x + side * r.w, r.y + v, 1.5, 6.), 0., primary);
+                    v += 10.
+                }
+            }
         }
         let unit = if w >= 400. { 36. } else { 32. };
-        let left = (w - unit * 6. - 24.).clamp(48., 140.);
+        let count = if w < 360. { 4. } else { 6. };
+        let jump = if g.jump.is_some() { unit } else { 0. };
+        let left = (w - unit * count - 24. - jump).clamp(36., 140.);
         s.fill(rect(8., 8., left, 36.), 18., tonal);
-        s.label(rect(8., 8., 36., 36.), 21., primary, "←");
-        s.label(rect(42., 8., left - 38., 36.), 16., primary, &task.0);
-        s.node(24, rect(8., 8., left, 36.), "返回", false);
-        let x = w - unit * 6. - 8.;
-        s.fill(rect(x, 8., unit * 6., 36.), 18., tonal);
-        for (i, icon) in [
-            "↶",
-            "↷",
-            "⚲",
-            if elapsed.is_some() { "■" } else { "▶" },
-            "▣",
-            "•••",
+        icon(s, rect(14., 14., 24., 24.), primary, "arrow_back");
+        if left >= 54. {
+            s.label(rect(42., 8., left - 38., 36.), 16., primary, &task.0)
+        }
+        s.node(24, rect(8., 8., left, 36.), "返回上一级", false);
+        let x = w - unit * count - 8.;
+        s.fill(rect(x - jump, 8., unit * count + jump, 36.), 18., tonal);
+        if jump > 0. {
+            let b = rect(x - unit, 8., unit, 36.);
+            s.fill(b, 18., primary);
+            s.label(b, 11., on, "跳回");
+            s.node(73, b, "跳回跳转前的卡片位置", false)
+        }
+        if count < 6. {
+            s.fill(rect(w - unit * 2. - 8., 48., unit * 2., 36.), 18., tonal)
+        }
+        for (i, (id, name, title, active)) in [
+            (46, "undo", "撤销", !self.readonly && g.available(false)),
+            (47, "redo", "重做", !self.readonly && g.available(true)),
+            (48, "search", "搜索卡片", false),
+            (
+                START,
+                if elapsed.is_some() {
+                    "stop"
+                } else {
+                    "play_arrow"
+                },
+                if elapsed.is_some() {
+                    "停止"
+                } else {
+                    "运行"
+                },
+                !g.cards.is_empty(),
+            ),
+            (49, "save", "保存任务", false),
+            (41, "more_horiz", "更多任务操作", true),
         ]
-        .iter()
+        .into_iter()
         .enumerate()
         {
-            let b = rect(x + i as f32 * unit, 8., unit, 36.);
-            let active = i == 5 || i == 3 && sample;
-            s.label(
-                b,
-                if i == 5 { 13. } else { 19. },
-                if active { primary } else { sub },
-                icon,
-            );
-            if i == 3 && sample {
-                s.node(
-                    START,
-                    b,
-                    if elapsed.is_some() {
-                        "停止"
-                    } else {
-                        "运行"
-                    },
-                    elapsed.is_some(),
-                )
+            let mut b = rect(w - unit * (6 - i) as f32 - 8., 8., unit, 36.);
+            if count < 6. && i < 2 {
+                b.x += 4. * unit;
+                b.y = 48.
             }
-            if i == 5 {
-                s.node(41, b, "更多", self.menu)
+            icon(
+                s,
+                rect(b.x + unit / 2. - 12., b.y + 6., 24., 24.),
+                if active { primary } else { sub },
+                name,
+            );
+            if active {
+                s.node(id, b, title, id == START && elapsed.is_some())
+            }
+        }
+        if !g.selected.is_empty() && !self.readonly {
+            let locked = g.selected.iter().any(|id| g.cards[id].locked);
+            s.fill(rect(w / 2. - 114., h - 60., 228., 48.), 24., tonal);
+            for (j, (id, name, title)) in [
+                (0, "radio_button_unchecked", "暂存"),
+                (0, "swap_horiz", "转为自定义任务"),
+                (
+                    70,
+                    if locked { "lock" } else { "lock_open" },
+                    "锁定所选卡片",
+                ),
+                (71, "content_copy", "复制所选卡片"),
+                (
+                    72,
+                    "delete",
+                    if g.armed(-1) {
+                        "确认删除"
+                    } else {
+                        "删除所选卡片"
+                    },
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let x = w / 2. + (j as f32 - 2.) * 44.;
+                let b = rect(x - 20., h - 56., 40., 40.);
+                let confirm = id == 72 && g.armed(-1);
+                if confirm {
+                    s.fill(b, 20., 0xba2924)
+                }
+                icon(
+                    s,
+                    rect(x - 12., h - 48., 24., 24.),
+                    if confirm {
+                        0xffffff
+                    } else if id == 72 {
+                        0xba2924
+                    } else {
+                        primary
+                    },
+                    name,
+                );
+                if id != 0 {
+                    s.node(id, b, title, if id == 70 { locked } else { confirm })
+                }
+            }
+        } else {
+            s.fill(rect(w / 2. - 68., h - 60., 136., 48.), 24., tonal);
+            for (i, (id, name, title)) in [
+                (
+                    40,
+                    if self.readonly {
+                        "visibility_off"
+                    } else {
+                        "visibility"
+                    },
+                    "锁定蓝图编辑",
+                ),
+                (45, "add", "添加卡片"),
+                (44, "refresh", "整理卡片"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let x = w / 2. + (i as f32 - 1.) * 44.;
+                let b = rect(x - 20., h - 56., 40., 40.);
+                if i == 1 {
+                    s.fill(b, 20., primary)
+                }
+                icon(
+                    s,
+                    rect(x - 12., h - 48., 24., 24.),
+                    if i == 1 { on } else { primary },
+                    name,
+                );
+                if i == 0 || !self.readonly {
+                    s.node(id, b, title, i == 0 && self.readonly)
+                }
             }
         }
         if self.menu {
+            s.nodes.clear();
+            s.node(41, s.graph, "关闭", false);
             s.button(
                 42,
                 rect(w - 166., 50., 158., 48.),
@@ -364,38 +697,157 @@ impl Demo {
                 primary,
                 15.,
                 false,
-            );
-        }
-        s.fill(rect(w / 2. - 64., h - 56., 128., 44.), 22., tonal);
-        s.button(
-            40,
-            rect(w / 2. - 62., h - 55., 40., 42.),
-            "◉",
-            tonal,
-            primary,
-            21.,
-            self.compact,
-        );
-        s.nodes.last_mut().unwrap().title = "展开或收起样例".into();
-        s.fill(rect(w / 2. - 17., h - 51., 34., 34.), 17., primary);
-        s.label(rect(w / 2. - 17., h - 51., 34., 34.), 22., on, "＋");
-        s.button(
-            42,
-            rect(w / 2. + 22., h - 55., 40., 42.),
-            "↻",
-            tonal,
-            primary,
-            21.,
-            false,
-        );
-        s.nodes.last_mut().unwrap().title = "复位视图".into();
-        if let Some(n) = elapsed {
-            s.label(
-                rect(8., h - 50., 74., 32.),
-                13.,
-                primary,
-                &format!("{:02}:{:02}", n / 60, n % 60),
             )
+        }
+        if g.popup == 0 {
+            return;
+        }
+        let anchor = s
+            .nodes
+            .iter()
+            .find(|n| n.id == g.popup)
+            .map(|n| n.bounds)
+            .unwrap_or_default();
+        s.nodes.clear();
+        s.node(50, s.graph, "取消", false);
+        if g.popup == 74 {
+            let width = (w - 36.).min(400.);
+            let x = (w - width) / 2.;
+            let row = ((h - 112.) / g.branches.len() as f32).clamp(1., 48.);
+            let height = row * g.branches.len() as f32 + 112.;
+            let y = (h - height) / 2.;
+            s.fill(rect(x, y, width, height), 24., surface);
+            s.label(rect(x, y, width, 56.), 18., ink, "选择要跳转的线条");
+            for (j, &id) in g.branches.iter().enumerate() {
+                let name = if g.cards[&id].manual {
+                    "手动执行"
+                } else {
+                    "弹出提示"
+                };
+                s.button(
+                    100 + j as i32,
+                    rect(x, y + 56. + j as f32 * row, width, row),
+                    &format!("{}. {name} · 执行", j + 1),
+                    surface,
+                    ink,
+                    14.,
+                    false,
+                )
+            }
+            s.button(
+                55,
+                rect(x + width - 88., y + height - 52., 72., 42.),
+                "取消",
+                surface,
+                primary,
+                14.,
+                false,
+            );
+            return;
+        }
+        if g.popup == 45 {
+            let x = 16.;
+            let y = h * 0.16;
+            s.fill(rect(0., y, w, h - y), 24., surface);
+            for (i, n) in ["预设", "任务", "变量"].iter().enumerate() {
+                let width = (w - 32.) / 3.;
+                let b = rect(x + width * i as f32, y + 16., width - 2., 42.);
+                s.fill(b, 18., if i == 0 { tonal } else { bg });
+                s.label(b, 14., ink, n)
+            }
+            for (i, title) in ["开始", "消息"].iter().enumerate() {
+                if g.source.is_none() || i == 1 {
+                    s.button(
+                        51 + i as i32,
+                        rect(x, y + 68. + i as f32 * 46., 80., 44.),
+                        title,
+                        if g.group == i { tonal } else { bg },
+                        primary,
+                        14.,
+                        g.group == i,
+                    )
+                }
+            }
+            let manual = g.group == 0 && g.source.is_none();
+            let b = rect(x + 88., y + 68., w - 120., 52.);
+            s.fill(b, 15., tonal);
+            icon(
+                s,
+                rect(b.x + 12., b.y + 12., 28., 28.),
+                primary,
+                if manual { "waving_hand" } else { "toast" },
+            );
+            let name = if manual {
+                "手动执行"
+            } else {
+                "弹出提示"
+            };
+            s.label(b, 15., primary, name);
+            s.node(if manual { 53 } else { 54 }, b, name, false);
+            return;
+        }
+        let (i, f) = decode(g.popup);
+        if f == NOTE || f == CONTENT {
+            let width = (w - 40.).min(440.);
+            let x = (w - width) * 0.5;
+            let y = ((h - 196.) * 0.5).max(0.);
+            let compact = h < 196.;
+            let b = if compact {
+                rect(12., (h - 48.) * 0.5, w - 176., 48.)
+            } else {
+                rect(x + 16., y + 60., width - 32., 56.)
+            };
+            if !compact {
+                s.fill(rect(x, y, width, 196.), 28., surface);
+                s.label(
+                    rect(x, y + 10., width, 42.),
+                    18.,
+                    ink,
+                    if f == NOTE { "修改备注" } else { "内容" },
+                )
+            }
+            s.fill(b, 14., tonal);
+            s.label(b, 16., ink, input);
+            s.node(3, b, "编辑文本", false);
+            let x = if compact { w - 156. } else { x + width - 160. };
+            let y = if compact { b.y } else { y + 132. };
+            s.button(
+                55,
+                rect(x, y, 70., 48.),
+                "取消",
+                surface,
+                primary,
+                14.,
+                false,
+            );
+            s.button(
+                56,
+                rect(x + 74., y, 70., 48.),
+                "确定",
+                primary,
+                on,
+                14.,
+                false,
+            )
+        } else {
+            let list = g.cards[&i].options(f);
+            let rh = (h / list.len() as f32).min(46.);
+            let height = rh * list.len() as f32;
+            let x = anchor.x.min(w - 136.).max(0.);
+            let y = (anchor.y + anchor.h).min(h - height).max(0.);
+            s.fill(rect(x, y, 136., height), 12., surface);
+            for (idx, name) in list.iter().enumerate() {
+                let selected = g.cards[&i].values[f as usize] == idx;
+                s.button(
+                    60 + idx as i32,
+                    rect(x, y + idx as f32 * rh, 136., rh),
+                    name,
+                    if selected { tonal } else { surface },
+                    ink,
+                    14.,
+                    selected,
+                )
+            }
         }
     }
 }

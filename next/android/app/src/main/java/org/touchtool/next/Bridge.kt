@@ -18,6 +18,37 @@ object Bridge {
     external fun edit(id: Long, text: String, a: Int, b: Int, c: Int, e: Int): Long
     external fun draw(id: Long, surface: Surface, w: Int, h: Int, density: Float, font: Float, night: Int, accent: Int): Int
 
+    // Rust 传入图标资源名和像素边界，Android 只栅格化原版矢量资源。
+    @Volatile internal var resources: android.content.res.Resources? = null
+    private val icons = mapOf(
+        "content_paste" to R.drawable.icon_content_paste,
+        "copy" to R.drawable.icon_copy,
+        "swap_horiz" to R.drawable.icon_swap_horiz,
+        "radio_button_unchecked" to R.drawable.icon_radio_button_unchecked,
+        "add" to R.drawable.icon_add,
+        "apps" to R.drawable.icon_apps,
+        "arrow_back" to R.drawable.icon_arrow_back,
+        "content_copy" to R.drawable.icon_content_copy,
+        "delete" to R.drawable.icon_delete,
+        "edit" to R.drawable.icon_edit,
+        "keyboard_arrow_down" to R.drawable.icon_keyboard_arrow_down,
+        "lock" to R.drawable.icon_lock,
+        "lock_open" to R.drawable.icon_lock_open,
+        "more_horiz" to R.drawable.icon_more_horiz,
+        "play_arrow" to R.drawable.icon_play_arrow,
+        "redo" to R.drawable.icon_redo,
+        "refresh" to R.drawable.icon_refresh,
+        "save" to R.drawable.icon_save,
+        "search" to R.drawable.icon_search,
+        "stop" to R.drawable.icon_stop,
+        "symptoms" to R.drawable.icon_symptoms,
+        "toast" to R.drawable.icon_toast,
+        "undo" to R.drawable.icon_undo,
+        "visibility" to R.drawable.icon_visibility,
+        "visibility_off" to R.drawable.icon_visibility_off,
+        "waving_hand" to R.drawable.icon_waving_hand,
+    )
+
     private val cache = object : LruCache<String, ByteArray>(4 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
@@ -27,13 +58,17 @@ object Bridge {
         val key = "$w/$h/$size/$value"
         cache.get(key)?.let { return it }
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size.toFloat()
+            textSize = kotlin.math.abs(size.toFloat())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             color = Color.WHITE
         }
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
         val text = TextUtils.ellipsize(value.replace('\n',' '), paint, w.toFloat(), TextUtils.TruncateAt.END).toString()
-        Canvas(bitmap).drawText(text, (w - paint.measureText(text)) / 2, (h - paint.ascent() - paint.descent()) / 2, paint)
+        if (size < 0) {
+            val icon = requireNotNull(resources).getDrawable(icons.getValue(value), null)
+            icon.setBounds(0,0,w,h)
+            icon.draw(Canvas(bitmap))
+        } else Canvas(bitmap).drawText(text, (w - paint.measureText(text)) / 2, (h - paint.ascent() - paint.descent()) / 2, paint)
         val bytes = ByteArray(bitmap.byteCount)
         bitmap.copyPixelsToBuffer(ByteBuffer.wrap(bytes))
         val stride = bitmap.rowBytes

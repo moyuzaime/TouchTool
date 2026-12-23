@@ -32,6 +32,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     private val semantics=Semantics()
     private val shadow=SpannableStringBuilder()
     init {
+        Bridge.resources = context.applicationContext.resources
         isOpaque=role==0
         surfaceTextureListener=this
         isFocusableInTouchMode=true
@@ -49,6 +50,9 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     override fun onSurfaceTextureUpdated(t:SurfaceTexture) {}
     override fun onSurfaceTextureDestroyed(t:SurfaceTexture):Boolean {
         removeCallbacks(timer)
+        removeCallbacks(hold)
+        removeCallbacks(follow)
+        removeCallbacks(edgeTick)
         views.remove(this)
         Frames.drop(render,id,target,t)
         id=0
@@ -96,6 +100,8 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     fun applyResult(code:Int){
         when(code){
             0->return
+            20->{removeCallbacks(follow);postDelayed(follow,300)}
+            17->postDelayed({ refreshAll() },1501)
             10,11,12,13->platform(context,code)
             14->{
                 editing=true
@@ -128,6 +134,23 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         }
         refreshAll()
     }
+    // 原版长按 300 ms，进入边缘后即使没有新的 MOVE 也继续滚动。
+    private val follow=Runnable { applyResult(Bridge.action(id,82)) }
+    private val hold=Runnable {
+        when(Bridge.action(id,80)){
+            18->performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            19->performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        refresh()
+    }
+    private val edgeTick=object:Runnable{
+        override fun run(){
+            if(id!=0L && Bridge.action(id,81)==1){
+                refresh()
+                postDelayed(this,16)
+            }
+        }
+    }
     override fun onTouchEvent(e:MotionEvent):Boolean{
         if(id==0L)return false
         val up=e.actionMasked==MotionEvent.ACTION_POINTER_UP
@@ -137,7 +160,12 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         val x=(e.getX(i)+e.getX(j))/(2*density)
         val y=(e.getY(i)+e.getY(j))/(2*density)
         val span=hypot(e.getX(i)-e.getX(j),e.getY(i)-e.getY(j))/density
-        applyResult(Bridge.action(id,e.actionMasked,x,y,span))
+        removeCallbacks(edgeTick)
+        if(e.actionMasked!=MotionEvent.ACTION_MOVE) removeCallbacks(hold)
+        val result=Bridge.action(id,e.actionMasked,x,y,span)
+        if(e.actionMasked==MotionEvent.ACTION_DOWN)postDelayed(hold,300)
+        if(e.actionMasked==MotionEvent.ACTION_MOVE && result!=0)postDelayed(edgeTick,16)
+        applyResult(result)
         if(e.actionMasked==MotionEvent.ACTION_UP)performClick()
         return true
     }
@@ -263,7 +291,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
                 setSource(view,n);setParent(view)
                 packageName=context.packageName
                 className=if(n==3)"android.widget.EditText" else "android.widget.Button"
-                if(n in 34..37 || n in 4000..4999){
+                if((n>=10000 && ((n-10000)%64 in 8..11 || (n-10000)%64==16)) || n in 4000..4999){
                     className="android.widget.Switch"
                     isCheckable=true
                     isChecked=node.selected

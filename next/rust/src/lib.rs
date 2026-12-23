@@ -4,6 +4,10 @@
 #[cfg(target_os = "android")]
 mod android;
 mod blueprint;
+#[cfg(test)]
+mod blueprint_tests;
+mod graph;
+use graph::*;
 #[cfg(target_os = "android")]
 mod gpu;
 mod scene;
@@ -23,7 +27,8 @@ const THEME: i32 = 6;
 
 #[derive(Default)]
 struct Runtime {
-    demo: blueprint::Demo,
+    demo: blueprint::Editor,
+    documents: HashMap<usize, Graph>,
     page: i32,
     group: usize,
     tasks: Vec<(String, bool)>,
@@ -57,6 +62,7 @@ struct Gesture {
     span: f32,
     hit: i32,
     moved: bool,
+    pointer: [f32; 2],
 }
 
 impl Runtime {
@@ -67,6 +73,7 @@ impl Runtime {
         }
         if self.serial == 0 {
             self.zoom = 1.;
+            self.demo.graph = Graph::sample();
             self.tasks.push(("计时示例".into(), true));
         }
         self.serial += 1;
@@ -124,6 +131,20 @@ impl Runtime {
     }
     // 蓝图和编辑框回到任务列表，验证页回到工具。
     fn back(&mut self) -> i32 {
+        if self.page == 4 {
+            if self.demo.menu {
+                self.demo.menu = false;
+                return 1;
+            }
+            let graph = &mut self.demo.graph;
+            if graph.popup != 0 {
+                graph.popup = 0;
+                graph.source = None;
+                graph.place = None;
+                return 16;
+            }
+            graph.clear();
+        }
         self.page = match self.page {
             0 => return 0,
             3 => 1,
@@ -138,25 +159,126 @@ impl Runtime {
         if !w.scene.nodes.iter().any(|n| n.id == hit) {
             return 0;
         }
+        if self.page == 4 && w.role == 0 {
+            let graph = &mut self.demo.graph;
+            let mut result = 1;
+            match hit {
+                73 => {
+                    if let Some(pan) = graph.jump.take() {
+                        self.pan = pan
+                    }
+                }
+                100..=9999 if graph.popup == 74 => {
+                    if let Some(&i) = graph.branches.get((hit - 100) as usize) {
+                        graph.focus(i, w.scene.graph, &mut self.pan, self.zoom)
+                    }
+                }
+                70..=72 => result = graph.batch(hit),
+                40 => {
+                    self.demo.readonly = !self.demo.readonly;
+                    graph.selected.clear()
+                }
+                41 => self.demo.menu = !self.demo.menu,
+                42 => {
+                    self.demo.menu = false;
+                    let mut low = [f32::INFINITY; 2];
+                    let mut high = [f32::NEG_INFINITY; 2];
+                    for &i in graph.cards.keys() {
+                        let b = graph.bounds(i, [0.; 2], 0.75);
+                        low[0] = low[0].min(b.x);
+                        low[1] = low[1].min(b.y);
+                        high[0] = high[0].max(b.x + b.w);
+                        high[1] = high[1].max(b.y + b.h);
+                    }
+                    if !graph.cards.is_empty() {
+                        let b = w.scene.graph;
+                        self.zoom = ((b.w - 32.) / (high[0] - low[0]))
+                            .min((b.h - 132.) / (high[1] - low[1]))
+                            .clamp(0.01, 2.5);
+                        self.pan = [
+                            117. - (low[0] + high[0]) * self.zoom * 0.5,
+                            b.h / 2. - 62. - (low[1] + high[1]) * self.zoom * 0.5,
+                        ]
+                    }
+                }
+                44 => graph.arrange(),
+                45 => {
+                    graph.popup = 45;
+                    graph.source = None;
+                    graph.place = None
+                }
+                46 | 47 => graph.history(hit == 47),
+                50 | 55 => return self.back(),
+                51 | 52 => graph.group = (hit - 51) as usize,
+                53 | 54 => {
+                    let mut a = Action::new(hit == 53, [0; 2]);
+                    let [width, height] = a.size(false);
+                    let b = w.scene.graph;
+                    a.pos = graph.place.take().unwrap_or_else(|| {
+                        Graph::position(
+                            &w.scene,
+                            (b.w - width * self.zoom * 0.75) / 2.,
+                            (b.h - height * self.zoom * 0.75) / 2.,
+                            self.pan,
+                            self.zoom,
+                        )
+                    });
+                    graph.add(a);
+                    graph.popup = 0;
+                }
+                56 | 60..=68 => {
+                    if graph.popup < BASE {
+                        return 0;
+                    }
+                    let (i, f) = decode(graph.popup);
+                    if hit != 56
+                        && ((hit - 60) as usize >= graph.cards[&i].options(f).len()
+                            || !matches!(f, DISPLAY | RESTART | LENGTH | GRAVITY | ANCHOR))
+                    {
+                        return 0;
+                    }
+                    graph.update(i, |a| match f {
+                        NOTE => a.note = self.text.clone(),
+                        CONTENT => a.content = self.text.clone(),
+                        _ => a.values[f as usize] = (hit - 60) as usize,
+                    });
+                    graph.popup = 0;
+                    result = 16;
+                }
+                BASE.. => {
+                    let (i, f) = decode(hit);
+                    if !graph.cards.contains_key(&i) {
+                        return 0;
+                    }
+                    if f >= CLIP {
+                        Clip::use_on(&mut self.demo.clip, graph, i, f - CLIP)
+                    } else {
+                        result = graph.click(hit)
+                    }
+                    if matches!(f, NOTE | CONTENT) {
+                        let a = &graph.cards[&i];
+                        let text = if f == NOTE { &a.note } else { &a.content };
+                        let len = text.encode_utf16().count();
+                        let value = text.clone();
+                        self.edit(value, len, len, -1, -1);
+                        return 14;
+                    }
+                }
+                START => return if self.started.is_none() { 10 } else { 11 },
+                24 => return self.back(),
+                EDIT => return 14,
+                _ => {
+                    graph.selected.clear();
+                    return 1;
+                }
+            }
+            self.tasks[self.current].1 = graph
+                .cards
+                .values()
+                .any(|a| a.manual && a.values[ENABLE as usize] != 0);
+            return result;
+        }
         match hit {
-            30..=39 => {
-                self.demo.toggle(hit, &mut self.tasks[self.current].1);
-                1
-            }
-            40 => {
-                self.demo.compact = !self.demo.compact;
-                1
-            }
-            41 => {
-                self.demo.menu = !self.demo.menu;
-                1
-            }
-            42 => {
-                self.pan = [0.; 2];
-                self.zoom = 1.;
-                self.demo.menu = false;
-                1
-            }
             43 => {
                 self.demo.dynamic = !self.demo.dynamic;
                 1
@@ -204,7 +326,13 @@ impl Runtime {
                 };
                 match hit / 1000 {
                     2 => {
-                        self.current = index;
+                        if self.current != index {
+                            self.demo.graph.clear();
+                            self.documents
+                                .insert(self.current, std::mem::take(&mut self.demo.graph));
+                            self.demo.graph = self.documents.remove(&index).unwrap_or_default();
+                            self.current = index;
+                        }
                         self.page = 4;
                         self.demo.menu = false;
                         self.pan = [0.; 2];
@@ -221,6 +349,16 @@ impl Runtime {
                     }
                     _ => {
                         task.1 = !task.1;
+                        let graph = if self.current == index {
+                            Some(&mut self.demo.graph)
+                        } else {
+                            self.documents.get_mut(&index)
+                        };
+                        if let Some(graph) = graph {
+                            for card in graph.cards.values_mut().filter(|a| a.manual) {
+                                card.values[ENABLE as usize] = task.1 as usize;
+                            }
+                        }
                         1
                     }
                 }
@@ -273,7 +411,25 @@ impl Runtime {
         let s = &w.scene;
         match action {
             0 | 5 | 6 => {
-                let hit = s.hit(x, y);
+                let mut hit = s.hit(x, y);
+                if self.page == 4 && w.role == 0 {
+                    let graph = &mut self.demo.graph;
+                    graph.area = None;
+                    graph.moving = false;
+                    if action != 0 {
+                        graph.settle();
+                        graph.wire = None;
+                        hit = 0
+                    }
+                    if hit >= BASE {
+                        let (i, f) = decode(hit);
+                        if f == BODY && graph.cards.get(&i).is_some_and(|a| a.locked) {
+                            hit = 0
+                        } else if matches!(f, BODY | INPUT | OUTPUT) {
+                            graph.front = Some(i)
+                        }
+                    }
+                }
                 w.drag = Some(Gesture {
                     start: [x, y],
                     origin: self.pan,
@@ -281,25 +437,146 @@ impl Runtime {
                     span,
                     hit,
                     moved: action != 0,
+                    pointer: [x, y],
                 });
                 0
             }
+            82 if w.role == 0 && self.page == 4 => {
+                if self.demo.graph.popup == 0 && w.drag.is_none() {
+                    self.demo.graph.follow(s.graph, &mut self.pan, self.zoom)
+                } else {
+                    self.demo.graph.last_pin = None
+                }
+                1
+            }
+            80 => {
+                // 平台只提供长按计时信号，当前手势能否进入框选或挪线由 Rust 决定。
+                let Some(g) = w.drag.as_mut() else { return 0 };
+                if g.moved
+                    || w.role != 0
+                    || self.page != 4
+                    || self.demo.readonly
+                    || self.zoom * 0.75 < 0.2
+                {
+                    return 0;
+                }
+                let graph = &mut self.demo.graph;
+                if g.hit == 0 {
+                    graph.area = Some(scene::Rect::default());
+                    g.moved = true;
+                    return 18;
+                }
+                if g.hit >= BASE {
+                    let (i, f) = decode(g.hit);
+                    if graph.cards.get(&i).is_some_and(|a| {
+                        !a.locked
+                            && ((f == OUTPUT && a.next.is_some())
+                                || (f == INPUT && graph.incoming(i).is_some()))
+                    }) {
+                        graph.moving = true;
+                        graph.wire = Some((g.hit, g.start));
+                        g.moved = true;
+                        return 19;
+                    }
+                }
+                0
+            }
+            81 => {
+                let Some(g) = w.drag.as_mut() else { return 0 };
+                if !g.moved || w.role != 0 || self.page != 4 {
+                    return 0;
+                }
+                let graph = &mut self.demo.graph;
+                if graph.area.is_none()
+                    && graph.wire.is_none()
+                    && (g.hit < BASE || decode(g.hit).1 != BODY)
+                {
+                    return 0;
+                }
+                let step = [edge(g.pointer[0], s.graph.w), edge(g.pointer[1], s.graph.h)];
+                if step == [0.; 2] {
+                    return 0;
+                }
+                for (i, d) in step.into_iter().enumerate() {
+                    self.pan[i] += d;
+                    g.start[i] += d
+                }
+                if graph.area.is_some() {
+                    graph.select(
+                        g.start,
+                        g.pointer,
+                        [(s.graph.w - 234.) / 2. + self.pan[0], 62. + self.pan[1]],
+                        self.zoom * 0.75,
+                    )
+                } else if graph.wire.is_none() {
+                    graph.offset =
+                        std::array::from_fn(|i| (g.pointer[i] - g.start[i]) / (self.zoom * 0.75))
+                }
+                1
+            }
             2 => {
                 let Some(g) = w.drag.as_mut() else { return 0 };
+                g.pointer = [x, y];
                 let dx = x - g.start[0];
                 let dy = y - g.start[1];
-                if dx.hypot(dy) > 6. || span > 0. {
+                let first = !g.moved;
+                if dx.abs().max(dy.abs()) > 8. || span > 0. {
                     g.moved = true
                 }
                 if !g.moved || !s.graph.contains(g.start[0], g.start[1]) {
                     return 0;
+                }
+                if self.page == 4 && w.role == 0 {
+                    let graph = &mut self.demo.graph;
+                    if graph.area.is_some() {
+                        graph.select(
+                            g.start,
+                            [x, y],
+                            [(s.graph.w - 234.) / 2. + self.pan[0], 62. + self.pan[1]],
+                            self.zoom * 0.75,
+                        );
+                        return 1;
+                    }
+                    if graph.popup != 0 || self.demo.menu {
+                        return 0;
+                    }
+                    if g.hit >= BASE {
+                        let (i, f) = decode(g.hit);
+                        if !graph.cards.contains_key(&i) {
+                            return 0;
+                        }
+                        match f {
+                            BODY => {
+                                if first {
+                                    if !graph.selected.contains(&i) {
+                                        graph.selected = vec![i]
+                                    }
+                                    g.start = [x, y];
+                                    return 1;
+                                }
+                                graph.offset = [dx / (0.75 * self.zoom), dy / (0.75 * self.zoom)];
+                                return 1;
+                            }
+                            INPUT | OUTPUT => {
+                                if !graph.cards[&i].locked {
+                                    graph.selected.clear();
+                                    graph.wire = Some((g.hit, [x, y]))
+                                }
+                                return 1;
+                            }
+                            _ => return 0,
+                        }
+                    }
+                    if g.hit != 0 {
+                        return 0;
+                    }
                 }
                 let factor = if span > 0. && g.span > 0. {
                     span / g.span
                 } else {
                     1.
                 };
-                self.zoom = (g.scale * factor).clamp(0.25, 2.5);
+                self.zoom = (g.scale * factor).clamp(if self.page == 4 { 0.01 } else { 0.25 }, 2.5);
                 for i in 0..2 {
                     let origin = if self.page == 4 {
                         [(s.graph.w - 234.) / 2., 62.]
@@ -314,6 +591,24 @@ impl Runtime {
             }
             1 | 3 => {
                 let Some(g) = w.drag.take() else { return 0 };
+                if self.page == 4 && w.role == 0 {
+                    let graph = &mut self.demo.graph;
+                    if graph.area.take().is_some() && action == 1 {
+                        return 1;
+                    }
+                    if action == 3 {
+                        graph.moving = false;
+                        graph.offset = [0.; 2];
+                        graph.wire = None
+                    } else if g.moved && g.hit >= BASE {
+                        graph.settle();
+                        graph.drop_wire(s, x, y, self.pan, self.zoom);
+                        return 1;
+                    } else if !g.moved && g.hit == 0 {
+                        graph.selected.clear();
+                        return 1;
+                    }
+                }
                 if action == 3 {
                     self.pan = g.origin;
                     self.zoom = g.scale;
@@ -384,17 +679,17 @@ mod tests {
         assert_eq!(r.activate(id, 2000), 16);
         let s = r.layout(id, 412., 850., 1., false, 0).unwrap();
         assert!(s.items.iter().any(|v| v.text == "弹出提示"));
-        assert!(s.nodes.iter().any(|n| n.id == 34 && n.selected));
-        assert!(!s.nodes.iter().any(|n| n.id >= 100));
-        r.activate(id, 34);
+        assert!(s.nodes.iter().any(|n| n.id == key(0, ENABLE) && n.selected));
+        assert!(!s.nodes.iter().any(|n| (100..1100).contains(&n.id)));
+        r.activate(id, key(0, ENABLE));
         assert!(!r.tasks[0].1);
-        r.activate(id, 30);
+        r.activate(id, key(0, EYE));
         assert!(!r
             .layout(id, 412., 850., 1., false, 0)
             .unwrap()
             .nodes
             .iter()
-            .any(|n| n.id == 34));
+            .any(|n| n.id == key(0, ENABLE)));
         assert_eq!(r.back(), 16);
         assert_eq!(r.page, 0);
     }

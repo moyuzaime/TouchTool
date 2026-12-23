@@ -1,0 +1,124 @@
+12-23 15:36:44.603 20038 20038 I TouchP0 : window=1 role=1 path=1 size=518x182 drawUs=12488
+12-23 15:36:44.620 20038 20038 I TouchP0 : window=2 role=2 path=1 size=518x182 drawUs=4810
+12-23 15:36:46.385 20038 20038 I TouchP0 : window=3 role=0 path=2 size=1080x2160 drawUs=80464
+12-23 15:36:47.096 20038 20070 I TouchP0 : tasks size=1080x2160 colors=126
+12-23 15:36:47.193 20038 20038 I TouchP0 : window=4 role=1 path=1 size=518x182 drawUs=1298
+12-23 15:36:47.195 20038 20038 I TouchP0 : window=5 role=2 path=1 size=518x182 drawUs=1563
+12-23 15:36:48.271 20038 20070 I TouchP0 : create size=1080x2160 colors=91
+12-23 15:36:49.387 20038 20070 I TouchP0 : compact size=2160x220 colors=51
+12-23 15:36:51.718 20038 20070 I TouchP0 : blueprint size=1080x2160 colors=173
+12-23 15:36:54.181 20038 20070 I TouchP0 : half size=1080x2160 colors=169
+12-23 15:37:02.359 20038 20070 I TouchP0 : selected size=1080x2160 colors=182
+12-23 15:37:05.871 20038 20070 I TouchP0 : bench size=1080x2160 colors=248
+12-23 15:37:05.948 20038 20038 I TouchP0 : window=6 role=0 path=1 size=1080x2160 drawUs=8683
+12-23 15:37:06.862 20038 20070 I TouchP0 : software size=1080x2160 colors=228
+12-23 15:37:07.855 20038 20070 I TouchP0 : night size=1080x2160 colors=229
+12-23 15:37:09.187 20038 20070 I TouchP0 : land size=2160x1080 colors=222
+12-23 15:37:09.254 20038 20038 I TouchP0 : window=7 role=0 path=2 size=2160x1080 drawUs=64093
+12-23 15:37:10.145 20038 20070 I TouchP0 : recovered size=2160x1080 colors=264
+12-23 15:37:11.813 20038 20070 I TouchP0 : blueprint-night-land size=2160x1080 colors=140
+12-23 15:37:11.956 20038 20038 I TouchP0 : window=8 role=1 path=1 size=380x144 drawUs=11180
+12-23 15:37:12.072 20038 20038 I TouchP0 : window=9 role=1 path=1 size=380x144 drawUs=1612
+12-23 15:37:12.184 20038 20038 I TouchP0 : window=10 role=1 path=1 size=380x144 drawUs=1560
+12-23 15:37:12.293 20038 20038 I TouchP0 : window=11 role=1 path=1 size=380x144 drawUs=6223
+12-23 15:37:12.411 20038 20038 I TouchP0 : window=12 role=1 path=1 size=380x144 drawUs=1023
+12-23 15:37:12.515 20038 20038 I TouchP0 : window=13 role=1 path=1 size=380x144 drawUs=1260
+12-23 15:37:12.627 20038 20038 I TouchP0 : window=14 role=1 path=1 size=380x144 drawUs=1475
+12-23 15:37:12.738 20038 20038 I TouchP0 : window=15 role=1 path=1 size=380x144 drawUs=2613
+12-23 15:37:12.870 20038 20038 I TouchP0 : window=16 role=1 path=1 size=380x144 drawUs=1600
+12-23 15:37:12.985 20038 20038 I TouchP0 : window=17 role=1 path=1 size=380x144 drawUs=1264
+12-23 15:37:13.100 20038 20038 I TouchP0 : window=18 role=1 path=1 size=380x144 drawUs=1480
+12-23 15:37:13.233 20038 20038 I TouchP0 : window=19 role=1 path=1 size=380x144 drawUs=7882
+12-23 15:37:13.328 20038 20038 I TouchP0 : window=20 role=1 path=1 size=380x144 drawUs=1807
+12-23 15:37:13.446 20038 20038 I TouchP0 : window=21 role=1 path=1 size=380x144 drawUs=3723
+12-23 15:37:13.568 20038 20038 I TouchP0 : window=22 role=1 path=1 size=380x144 drawUs=1412
+12-23 15:37:13.684 20038 20038 I TouchP0 : window=23 role=1 path=1 size=380x144 drawUs=4586
+12-23 15:37:13.816 20038 20038 I TouchP0 : window=24 role=1 path=1 size=380x144 drawUs=4946
+12-23 15:37:13.908 20038 20038 I TouchP0 : window=25 role=1 path=1 size=380x144 drawUs=2759
+12-23 15:37:14.016 20038 20038 I TouchP0 : window=26 role=1 path=1 size=380x144 drawUs=1376
+12-23 15:37:14.131 20038 20038 I TouchP0 : window=27 role=1 path=1 size=380x144 drawUs=1683
+12-23 15:37:14.253 20038 20038 I TouchP0 : window=28 role=1 path=1 size=380x144 drawUs=2807
+12-23 15:37:14.373 20038 20038 I TouchP0 : window=29 role=1 path=1 size=380x144 drawUs=4381
+12-23 15:37:14.502 20038 20038 I TouchP0 : window=30 role=1 path=1 size=380x144 drawUs=4085
+12-23 15:37:14.631 20038 20038 I TouchP0 : window=31 role=1 path=1 size=380x144 drawUs=15227
+12-23 15:37:14.731 20038 20038 I TouchP0 : window=32 role=1 path=1 size=380x144 drawUs=4334
+12-23 15:37:14.845 20038 20038 I TouchP0 : window=33 role=1 path=1 size=380x144 drawUs=1808
+12-23 15:37:14.960 20038 20038 I TouchP0 : window=34 role=1 path=1 size=380x144 drawUs=1620
+12-23 15:37:15.085 20038 20038 I TouchP0 : window=35 role=1 path=1 size=380x144 drawUs=4493
+12-23 15:37:15.213 20038 20038 I TouchP0 : window=36 role=1 path=1 size=380x144 drawUs=3385
+12-23 15:37:15.351 20038 20038 I TouchP0 : window=37 role=1 path=1 size=380x144 drawUs=3786
+12-23 15:37:15.483 20038 20038 I TouchP0 : window=38 role=1 path=1 size=380x144 drawUs=2119
+12-23 15:37:15.610 20038 20038 I TouchP0 : window=39 role=1 path=1 size=380x144 drawUs=2336
+12-23 15:37:15.747 20038 20038 I TouchP0 : window=40 role=1 path=1 size=380x144 drawUs=2305
+12-23 15:37:15.880 20038 20038 I TouchP0 : window=41 role=1 path=1 size=380x144 drawUs=1816
+12-23 15:37:16.039 20038 20038 I TouchP0 : window=42 role=1 path=1 size=380x144 drawUs=5210
+12-23 15:37:16.163 20038 20038 I TouchP0 : window=43 role=1 path=1 size=380x144 drawUs=2381
+12-23 15:37:16.312 20038 20038 I TouchP0 : window=44 role=1 path=1 size=380x144 drawUs=4773
+12-23 15:37:16.453 20038 20038 I TouchP0 : window=45 role=1 path=1 size=380x144 drawUs=2413
+12-23 15:37:16.593 20038 20038 I TouchP0 : window=46 role=1 path=1 size=380x144 drawUs=2193
+12-23 15:37:16.755 20038 20038 I TouchP0 : window=47 role=1 path=1 size=380x144 drawUs=4365
+12-23 15:37:16.872 20038 20038 I TouchP0 : window=48 role=1 path=1 size=380x144 drawUs=9993
+12-23 15:37:16.987 20038 20038 I TouchP0 : window=49 role=1 path=1 size=380x144 drawUs=1172
+12-23 15:37:17.136 20038 20038 I TouchP0 : window=50 role=1 path=1 size=380x144 drawUs=2293
+12-23 15:37:17.296 20038 20038 I TouchP0 : window=51 role=1 path=1 size=380x144 drawUs=6358
+12-23 15:37:17.406 20038 20038 I TouchP0 : window=52 role=1 path=1 size=380x144 drawUs=2737
+12-23 15:37:17.526 20038 20038 I TouchP0 : window=53 role=1 path=1 size=380x144 drawUs=2016
+12-23 15:37:17.672 20038 20038 I TouchP0 : window=54 role=1 path=1 size=380x144 drawUs=3197
+12-23 15:37:17.830 20038 20038 I TouchP0 : window=55 role=1 path=1 size=380x144 drawUs=2501
+12-23 15:37:17.969 20038 20038 I TouchP0 : window=56 role=1 path=1 size=380x144 drawUs=3523
+12-23 15:37:18.094 20038 20038 I TouchP0 : window=57 role=1 path=1 size=380x144 drawUs=3218
+12-23 15:37:18.239 20038 20038 I TouchP0 : window=58 role=1 path=1 size=380x144 drawUs=3167
+12-23 15:37:18.387 20038 20038 I TouchP0 : window=59 role=1 path=1 size=380x144 drawUs=2427
+12-23 15:37:18.529 20038 20038 I TouchP0 : window=60 role=1 path=1 size=380x144 drawUs=3484
+12-23 15:37:18.659 20038 20038 I TouchP0 : window=61 role=1 path=1 size=380x144 drawUs=1715
+12-23 15:37:18.785 20038 20038 I TouchP0 : window=62 role=1 path=1 size=380x144 drawUs=2836
+12-23 15:37:18.948 20038 20038 I TouchP0 : window=63 role=1 path=1 size=380x144 drawUs=2506
+12-23 15:37:19.087 20038 20038 I TouchP0 : window=64 role=1 path=1 size=380x144 drawUs=1849
+12-23 15:37:19.243 20038 20038 I TouchP0 : window=65 role=1 path=1 size=380x144 drawUs=1915
+12-23 15:37:19.394 20038 20038 I TouchP0 : window=66 role=1 path=1 size=380x144 drawUs=2366
+12-23 15:37:19.548 20038 20038 I TouchP0 : window=67 role=1 path=1 size=380x144 drawUs=2284
+12-23 15:37:19.691 20038 20038 I TouchP0 : window=68 role=1 path=1 size=380x144 drawUs=2162
+12-23 15:37:19.845 20038 20038 I TouchP0 : window=69 role=1 path=1 size=380x144 drawUs=2491
+12-23 15:37:19.984 20038 20038 I TouchP0 : window=70 role=1 path=1 size=380x144 drawUs=1455
+12-23 15:37:20.133 20038 20038 I TouchP0 : window=71 role=1 path=1 size=380x144 drawUs=1776
+12-23 15:37:20.273 20038 20038 I TouchP0 : window=72 role=1 path=1 size=380x144 drawUs=3915
+12-23 15:37:20.432 20038 20038 I TouchP0 : window=73 role=1 path=1 size=380x144 drawUs=2145
+12-23 15:37:20.565 20038 20038 I TouchP0 : window=74 role=1 path=1 size=380x144 drawUs=2922
+12-23 15:37:20.726 20038 20038 I TouchP0 : window=75 role=1 path=1 size=380x144 drawUs=3326
+12-23 15:37:20.839 20038 20038 I TouchP0 : window=76 role=1 path=1 size=380x144 drawUs=4155
+12-23 15:37:20.963 20038 20038 I TouchP0 : window=77 role=1 path=1 size=380x144 drawUs=3519
+12-23 15:37:21.131 20038 20038 I TouchP0 : window=78 role=1 path=1 size=380x144 drawUs=4301
+12-23 15:37:21.239 20038 20038 I TouchP0 : window=79 role=1 path=1 size=380x144 drawUs=1430
+12-23 15:37:21.382 20038 20038 I TouchP0 : window=80 role=1 path=1 size=380x144 drawUs=1795
+12-23 15:37:21.515 20038 20038 I TouchP0 : window=81 role=1 path=1 size=380x144 drawUs=3800
+12-23 15:37:21.663 20038 20038 I TouchP0 : window=82 role=1 path=1 size=380x144 drawUs=2779
+12-23 15:37:21.814 20038 20038 I TouchP0 : window=83 role=1 path=1 size=380x144 drawUs=2784
+12-23 15:37:21.941 20038 20038 I TouchP0 : window=84 role=1 path=1 size=380x144 drawUs=1706
+12-23 15:37:22.073 20038 20038 I TouchP0 : window=85 role=1 path=1 size=380x144 drawUs=1854
+12-23 15:37:22.203 20038 20038 I TouchP0 : window=86 role=1 path=1 size=380x144 drawUs=3536
+12-23 15:37:22.345 20038 20038 I TouchP0 : window=87 role=1 path=1 size=380x144 drawUs=2028
+12-23 15:37:22.503 20038 20038 I TouchP0 : window=88 role=1 path=1 size=380x144 drawUs=2190
+12-23 15:37:22.631 20038 20038 I TouchP0 : window=89 role=1 path=1 size=380x144 drawUs=5756
+12-23 15:37:22.782 20038 20038 I TouchP0 : window=90 role=1 path=1 size=380x144 drawUs=6241
+12-23 15:37:22.913 20038 20038 I TouchP0 : window=91 role=1 path=1 size=380x144 drawUs=4458
+12-23 15:37:23.040 20038 20038 I TouchP0 : window=92 role=1 path=1 size=380x144 drawUs=3388
+12-23 15:37:23.177 20038 20038 I TouchP0 : window=93 role=1 path=1 size=380x144 drawUs=1737
+12-23 15:37:23.342 20038 20038 I TouchP0 : window=94 role=1 path=1 size=380x144 drawUs=3177
+12-23 15:37:23.506 20038 20038 I TouchP0 : window=95 role=1 path=1 size=380x144 drawUs=3430
+12-23 15:37:23.656 20038 20038 I TouchP0 : window=96 role=1 path=1 size=380x144 drawUs=1950
+12-23 15:37:23.803 20038 20038 I TouchP0 : window=97 role=1 path=1 size=380x144 drawUs=2112
+12-23 15:37:23.914 20038 20038 I TouchP0 : window=98 role=1 path=1 size=380x144 drawUs=3745
+12-23 15:37:24.020 20038 20038 I TouchP0 : window=99 role=1 path=1 size=380x144 drawUs=2896
+12-23 15:37:24.144 20038 20038 I TouchP0 : window=100 role=1 path=1 size=380x144 drawUs=5676
+12-23 15:37:24.248 20038 20038 I TouchP0 : window=101 role=1 path=1 size=380x144 drawUs=4747
+12-23 15:37:24.375 20038 20038 I TouchP0 : window=102 role=1 path=1 size=380x144 drawUs=2106
+12-23 15:37:24.532 20038 20038 I TouchP0 : window=103 role=1 path=1 size=380x144 drawUs=3610
+12-23 15:37:24.673 20038 20038 I TouchP0 : window=104 role=1 path=1 size=380x144 drawUs=4268
+12-23 15:37:24.825 20038 20038 I TouchP0 : window=105 role=1 path=1 size=380x144 drawUs=2564
+12-23 15:37:24.955 20038 20038 I TouchP0 : window=106 role=1 path=1 size=380x144 drawUs=3241
+12-23 15:37:25.115 20038 20038 I TouchP0 : window=107 role=1 path=1 size=380x144 drawUs=4424
+12-23 15:37:25.166 20038 20070 I TouchP0 : 100 Presentation windows released, render threads=0
+12-23 15:37:25.166 20038 20070 I TouchP0 : editor retained
+12-23 15:37:25.276 20038 20070 I TouchP0 : 100 surfaces released, remaining=0
+12-23 15:37:49.592 21333 21333 I TouchP0 : window=1 role=0 path=2 size=1440x2992 drawUs=82615
+12-23 15:37:49.992 21333 21353 I TouchP0 : UiAutomation focus, click, switch, back OK

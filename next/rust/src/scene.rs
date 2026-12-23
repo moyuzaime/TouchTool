@@ -276,7 +276,7 @@ impl Runtime {
                     self.zoom,
                     self.pan,
                     &self.tasks[self.current],
-                    self.current == 0,
+                    &self.text,
                     elapsed,
                     primary,
                     tonal,

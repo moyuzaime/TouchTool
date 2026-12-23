@@ -113,18 +113,72 @@ class PrototypeTest {
                 }
             }
             SystemClock.sleep(350)
-            click(30)
-            ui{assertNull(node(34))}
-            click(30)
-            ui{assertTrue(node(34)!!.isSelected)}
-            click(34)
-            ui{assertFalse(node(34)!!.isSelected)}
-            click(34)
+            click(10001)
+            ui{assertNull(node(10008))}
+            click(10001)
+            ui{assertTrue(node(10008)!!.isSelected)}
+            click(10008)
+            ui{assertFalse(node(10008)!!.isSelected)}
+            click(10008)
             ui{
-                assertTrue(view.accessibilityNodeProvider.performAction(30,64,null))
-                assertTrue(node(30)!!.isAccessibilityFocused)
-                assertTrue(view.accessibilityNodeProvider.performAction(30,128,null))
+                assertTrue(view.accessibilityNodeProvider.performAction(10001,64,null))
+                assertTrue(node(10001)!!.isAccessibilityFocused)
+                assertTrue(view.accessibilityNodeProvider.performAction(10001,128,null))
             }
+            // 半展开保留普通针脚，完全展开后才能切换显示模式。
+            ui{assertNull(node(10013))}
+            capture("half")
+            click(10001)
+            click(10040)
+            ui{assertEquals("粘贴针脚值",node(10041)!!.contentDescription)}
+            click(10041)
+            ui{assertTrue(node(10009)!!.isChecked)}
+            click(46)
+            ui{assertFalse(node(10009)!!.isChecked)}
+            click(10013)
+            click(61)
+            ui{assertNotNull(node(10016));assertNull(node(10011))}
+            click(46)
+            ui{assertNotNull(node(10011))}
+            click(10067)
+            ui{assertNotNull(node(10128))}
+            click(10132)
+            click(10132)
+            ui{assertNull(node(10128))}
+            click(46)
+            ui{assertNotNull(node(10128))}
+            click(47)
+            ui{assertNull(node(10128))}
+            click(40)
+            ui{assertNull(node(10001));assertNull(node(46))}
+            click(40)
+            click(10078)
+            click(61)
+            ui{assertTrue(node(10078)!!.contentDescription.contains("长"))}
+            click(46)
+            // 单击等待双击窗口后跳转，保留跳回位置；点空白退出选中。
+            click(10007)
+            waitFor("缺少跳回按钮"){var found=false;ui{found=node(73)!=null};found}
+            click(73)
+            click(10064)
+            ui{assertNotNull(node(45))}
+            fun motion(action:Int,x:Float,y:Float){
+                ui{
+                    val now=SystemClock.uptimeMillis()
+                    val e=MotionEvent.obtain(now,now,action,x,y,0)
+                    view.dispatchTouchEvent(e)
+                    e.recycle()
+                }
+            }
+            motion(0,152f,158f)
+            SystemClock.sleep(410)
+            motion(2,620f,1370f)
+            motion(1,620f,1370f)
+            capture("selected")
+            click(71)
+            ui{assertNotNull(node(10192));assertNotNull(node(10256))}
+            click(46)
+            ui{assertNull(node(10192));assertNull(node(10256))}
             click(24)
             click(22)
             click(43)
@@ -145,6 +199,10 @@ class PrototypeTest {
             click(5)
             capture("recovered")
             ui{assertEquals("Vulkan 恢复",2,view.backend)}
+            click(24)
+            click(20)
+            click(2000)
+            capture("blueprint-night-land")
             ui{dialog.dismiss()}
             waitFor("旧窗口代次未退出"){Bridge.action(0,-5)==0}
             // 轮换真实 Android 窗口和 Surface，验证 Render 线程最终退出。
@@ -214,7 +272,7 @@ class PrototypeTest {
             waitFor("选中状态未刷新"){find(automation.rootInActiveWindow,"启用")?.isChecked==false}
             node("启用").performAction(AccessibilityNodeInfo.ACTION_CLICK)
             SystemClock.sleep(250)
-            node("返回").performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            node("返回上一级").performAction(AccessibilityNodeInfo.ACTION_CLICK)
             node("新增任务")
             Log.i("TouchP0","UiAutomation focus, click, switch, back OK")
         } finally {

@@ -30,7 +30,23 @@ fn export_scenes() {
         for item in &scene.items {
             let Rect { x, y, w, h } = item.bounds;
             let color = item.color;
-            if item.text.is_empty() {
+            if item.size < 0. {
+                // 测试预览复用 Android 原图标路径，所有已接入图标均为 960 方形视口。
+                let xml = std::fs::read_to_string(format!(
+                    "../android/app/src/main/res/drawable/icon_{}.xml",
+                    item.text
+                ))
+                .unwrap();
+                let attr = |name: &str| {
+                    xml.split_once(&format!(r#"android:{name}=""#))
+                        .and_then(|(_, tail)| tail.split('"').next())
+                };
+                assert_eq!(attr("viewportWidth"), Some("960"));
+                assert_eq!(attr("viewportHeight"), Some("960"));
+                let path = attr("pathData").unwrap();
+                let dy = attr("translateY").unwrap_or("0");
+                writeln!(svg,r##"<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="0 0 960 960"><path transform="translate(0 {dy})" fill="#{color:06x}" d="{path}"/></svg>"##).unwrap();
+            } else if item.text.is_empty() {
                 let r = item.radius;
                 writeln!(svg,r##"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="#{color:06x}"/>"##).unwrap();
             } else {
