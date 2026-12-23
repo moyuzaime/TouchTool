@@ -1,0 +1,432 @@
+﻿类别,基线ID,用途或阶段,新ID,验收预期
+动作,MANUAL_START,手动执行,trigger.manual,连点两次得到两个不同的运行编号
+动作,SEND_TOAST,弹出提示,message.toast,显示文本 5 一次，迟到回执不重放
+动作,NUMBER_ADD,数值相加,math.add,2 加 3 得 5，整型溢出报错
+动作,STRING_FROM_OBJECT,转换为文本,text.format,整数 5 输出字符串 5
+动作,VARIABLE_CHANGE_START,变量变化,trigger.variable,写入相同值不重复触发
+动作,COUNTDOWN_START,倒计时,trigger.countdown,取消后到期不会产生事件
+动作,CUSTOM_START,自定义开始,task.entry,参数按稳定端口 ID 绑定
+动作,CUSTOM_END,自定义结束,task.return,多返回值顺序变更不串值
+动作,EXECUTE_TASK,执行任务,task.call,子任务失败保留调用点及子图位置
+动作,STOP_TASK,停止任务,task.stop,重复停止只产生一次终态
+动作,IS_TASK_RUNNING,任务是否运行中,task.is_running,最后一个并发实例退出后返回假
+动作,GET_ALL_RUNNING_TASK,获取所有运行中的任务,task.list_running,并发结束时快照不含重复实例
+动作,GET_VARIABLE,读取变量,var.read,同名局部量与全局量按引用 ID 区分
+动作,SET_VARIABLE,写入变量,var.write,类型错误不覆盖旧值
+动作,GET_OR_SET_VARIABLE,读写变量,var.access,读写模式切换校验失效的连线
+动作,IF_LOGIC,如果…就…,flow.if,只执行所选分支
+动作,WAIT_IF_LOGIC,等待条件成立,flow.wait_until,条件始终为假时按截止时间退出
+动作,SWITCH_LOGIC,选择执行,flow.switch,没有匹配项时走默认出口
+动作,FOR_LOGIC,循环执行…次,flow.repeat,起止值均包含，正反向和负端点可用，步长零按 1，越界结束且完成出口一次
+动作,WHILE_LOGIC,条件循环执行,flow.while,循环体内修改条件后重新求值
+动作,SEQUENCE_LOGIC,顺序执行,flow.sequence,拖动分支后按显示顺序执行
+动作,RANDOM_LOGIC,随机执行,flow.random,固定随机源可重放分支选择
+动作,PARALLEL_LOGIC,并行执行,flow.parallel,乱序完成按分支声明顺序收集
+动作,DELAY,延时,flow.delay,暂停期间冻结剩余时长
+动作,LOG,输出日志,log.write,关闭详细日志后显式日志仍记录
+动作,MUTEX_LOCK,加锁,sync.lock,等锁时可取消，持锁方退出释放锁
+动作,MUTEX_UNLOCK,解锁,sync.unlock,非持有者解锁返回错误
+动作,ATOMIC_ADD,原子累加,sync.add,两个分支各加一千次，终值为两千
+动作,ASYNC,异步执行,async.spawn,父任务停止时子任务同步取消
+动作,AWAIT_ASYNC,等待完成,async.await,已完成的子任务立即返回结果
+动作,CANCEL_ASYNC,取消子任务,async.cancel,取消后迟到结果不覆盖终态
+动作,GET_CURRENT_TIME,获取时间,time.now,虚拟时钟前进后再次读取新时间
+动作,NUMBER_SUB,数值相减,math.sub,交换输入后结果符号相反
+动作,NUMBER_MUL,数值相乘,math.mul,三个动态输入包含零时结果为零
+动作,NUMBER_DIV,数值相除,math.div,核对零除数返回 0、非零结果和连续求值
+动作,NUMBER_MOD,取余数,math.mod,负数取余与被除数同号
+动作,NUMBER_ABS,取绝对值,math.abs,最小有符号整数取绝对值报溢出
+动作,NUMBER_GREATER,数值比较,math.compare,相等时区分大于与大于等于
+动作,NUMBER_RANDOM,随机数,math.random,固定种子可复现，对照反向区间和相同上下界
+动作,NUMBER_TO_INT,取整,math.to_int,正负小数按指定舍入规则转换
+动作,CHECK_NUMBER_IN_VALUE_AREA,数值范围判断,math.contains,闭区间两端均命中
+动作,NUMBER_TO_VALUE_AREA,组合为数值范围,math.range,下界大于上界拒绝构造
+动作,MATH_EXPRESSION,数学公式,math.eval,未定义变量定位到表达式位置
+动作,STRING_TO_NUMBER,文本转数值,text.parse_number,无效文本和超范围整数均报错
+动作,STRING_APPEND,文本拼接,text.concat,重排动态针脚后按新顺序拼接
+动作,STRING_SUBSTRING,文本截取,text.slice,中英文和表情截取不拆分码点
+动作,STRING_REGEX,文本正则匹配,text.regex,无效模式报错，零长匹配可终止
+动作,STRING_SPLIT,文本分割,text.split,首尾空段按声明保留
+动作,STRING_EQUAL,文本比较,text.equals,忽略大小写选项可切换
+动作,STRING_REPLACE,文本替换,text.replace,区分替换首项与全部
+动作,STRING_ENCODE,文本编码,text.encode,中文按指定编码转换为字节
+动作,STRING_DECODE,文本解码,text.decode,非法字节按严格模式报错
+动作,PARSE_JSON,JSON解析,json.parse,大整数不经浮点舍入
+动作,BOOLEAN_AND,条件组合,bool.combine,短路时不求值右侧
+动作,BOOLEAN_NOT,反转条件,bool.not,连续两次反转恢复初值
+动作,COLOR_EQUAL,颜色比较,color.equals,透明度是否参与比较由参数确定
+动作,AREA_TO_INT,区域转数值,rect.unpack,负坐标拆分保持符号
+动作,AREA_FROM_INT,数值转区域,rect.create,反向矩形拒绝构造
+动作,AREA_OFFSET,区域偏移,rect.offset,平移后宽高保持不变
+动作,CHECK_AREA_CONTAIN_POS,位置是否在区域里,rect.contains,左上包含，右下不包含
+动作,CHECK_AREA_RELATION,区域关系,rect.relation,相邻但不相交可区分
+动作,GET_AREA_INTERSECTION,取区域交集,rect.intersection,无交集返回空
+动作,GET_AREA_CENTER,取区域中心,rect.center,奇数宽高按约定取整
+动作,GET_AREA_RANDOM,取区域随机位置,rect.random,固定种子下结果始终在区域内
+动作,POINT_TO_INT,位置转数值,point.unpack,横纵坐标不互换
+动作,POINT_FROM_INT,数值转位置,point.create,负坐标可表达
+动作,POINT_OFFSET,位置偏移,point.offset,坐标溢出拒绝计算
+动作,POINT_TO_TOUCH,位置转为手势,gesture.from_point,单点转换生成一次点击
+动作,POINTS_TO_TOUCH,位置列表转为手势,gesture.from_points,空列表拒绝，路径点顺序保持
+动作,LIST_MAKE,新建列表,list.create,空列表显式指定元素类型
+动作,LIST_SIZE,列表长度,list.size,多字节字符串仍计一个元素
+动作,LIST_IS_EMPTY,列表是否为空,list.empty,清空后返回真
+动作,LIST_CONTAIN,是否包含元素,list.contains,零次和多次匹配分别返回假和真
+动作,LIST_ADD,添加元素,list.add,新集合追加后原快照不变
+动作,LIST_REMOVE,移除索引元素,list.remove_at,越界不产生部分更新
+动作,LIST_REMOVE_OBJECT,移除元素对象,list.remove_value,重复值按声明删除首项或全部
+动作,LIST_APPEND,列表拼接,list.concat,空列表与非空列表拼接保序
+动作,LIST_CLEAR,清空列表,list.clear,清空后保留元素类型
+动作,LIST_GET,获取元素,list.get,负下标和长度下标报错
+动作,LIST_SET,设置元素,list.set,替换合法下标后长度不变
+动作,LIST_INDEX_OF,元素索引,list.index_of,不存在返回声明的未命中值
+动作,LIST_SUBLIST,获取子列表,list.slice,空区间和末端区间合法
+动作,LIST_FOREACH,遍历列表,list.each,遍历快照不受循环体写入影响
+动作,LIST_SORT,列表排序,list.sort,相等键保持原顺序
+动作,LIST_REVERSE,列表翻转,list.reverse,反转两次与原列表一致
+动作,MAP_MAKE,新建字典,map.create,核对重复键、值类型和动态输入顺序
+动作,MAP_SIZE,字典长度,map.size,覆写已有键不增加长度
+动作,MAP_IS_EMPTY,字典是否为空,map.empty,删除最后一键后返回真
+动作,MAP_CONTAIN_KEY,字典是否包含键,map.contains_key,值为空时键仍存在
+动作,MAP_CONTAIN_VALUE,字典是否包含值,map.contains_value,多个键同值时可命中
+动作,MAP_SET,添加或替换值,map.put,更新已有键不移动插入位置
+动作,MAP_REMOVE,移除键值对,map.remove,删除缺失键不破坏已有数据
+动作,MAP_APPEND,字典拼接,map.merge,重复键按声明优先级合并
+动作,MAP_CLEAR,清空字典,map.clear,清空后保留键值类型
+动作,MAP_GET,获取值,map.get,缺失键和显式空值可区分
+动作,MAP_KEYS,获取所有键,map.keys,返回插入顺序的键
+动作,MAP_VALUES,获取所有值,map.values,值与键列表逐项对应
+动作,MAP_FOREACH,遍历字典,map.each,遍历时更新变量不改变当前快照
+动作,APPLICATION_START,进应用或界面时执行,trigger.enter_app,仅匹配所选包和界面
+动作,APPLICATION_QUIT_START,退出应用时执行,trigger.leave_app,同包内切换界面不误判退出应用
+动作,APPLICATION_FREEFORM_START,应用进入小窗时执行,trigger.freeform,窗口模式未变时不重复触发
+动作,TIME_START,定时执行,trigger.at_time,改时区后按本地时间重排且不重复
+动作,NOTIFICATION_START,收到新通知时执行,trigger.notification,同一毫秒两条不同通知均可到达
+动作,NETWORK_START,网络状态变更时执行,trigger.network,同一网络抖动只提交最后状态
+动作,BATTERY_START,电池状态变更时执行,trigger.battery,合并短时重复广播并保留最终电量
+动作,SCREEN_START,屏幕状态变更时执行,trigger.screen,息屏和解锁按不同事件过滤
+动作,BLUETOOTH_START,蓝牙连接变更时执行,trigger.bluetooth,对指定设备分别验证连接与断开
+动作,RECEIVED_SHARE_START,收到分享时执行,trigger.share,分享文件的 URI 授权失效可诊断
+动作,BROADCAST_START,收到广播时执行,trigger.broadcast,改广播名后旧名无效且数字参数可读
+动作,OUT_CALL_START,外部调用,trigger.external,无授权的外部调用无法启动任务
+动作,SUNRISE_SUNSET_START,日出日落,trigger.solar,极昼或极夜返回无事件
+动作,SENSOR_START,传感器,trigger.sensor,退订后传感器回调停止
+动作,INVERT_START,倒立开始,trigger.inverted,阈值附近抖动不重复起跑
+动作,VOLUME_KEY_START,音量键,trigger.volume_key,长按与单击按配置区分
+动作,MEDIA_BUTTON_START,媒体键,trigger.media_key,服务解绑后不接收媒体键
+动作,GAMEPAD_START,手柄输入,trigger.gamepad,不同手柄的同一按键按设备过滤
+动作,APPLICATION_INSTALLED_START,应用安装卸载,trigger.package,应用升级与卸载事件区分
+动作,LOGCAT_START,Logcat 日志,trigger.logcat,连续轮询不重复投递同一条记录
+动作,CRON_TRIGGER,cron 定时,trigger.cron,跨月重算下次时间，非法表达式拒绝保存
+动作,SWITCH_TASK,开关任务,task.enable,禁用立即退订并刷新已打开的运行面板
+动作,WAIT_NODE,等待控件,node.wait,控件出现与超时竞争只返回一次
+动作,OPEN_APP,打开应用,app.launch,未安装时报告目标包
+动作,OPEN_URI_SCHEME,打开链接,app.open_uri,无处理程序时走失败出口
+动作,OPEN_SHORTCUT,打开快捷方式,app.shortcut,快捷方式已删除时给出明确错误
+动作,GET_CURRENT_APPLICATION,获取当前应用,app.foreground,多屏时返回指定屏前台应用
+动作,CHECK_IN_APPLICATION,是否在应用内,app.matches,包名相同但界面不匹配时为假
+动作,STRING_TO_APP,文本转应用或界面,app.resolve,缺失组件与仅指定包名可区分
+动作,WAIT_IN_APPLICATION,等待在应用内,app.wait,超时后监听器数量归零
+动作,WAIT_FREEFORM,等待应用进入小窗,app.wait_freeform,小窗因权限不可用时终止等待
+动作,MOVE_APP_DISPLAY,移动应用到屏幕,display.move,目标屏失效时不移动到主屏
+动作,HOME_TAKEOVER,回桌面时托管应用,display.takeover,退出托管时释放相关屏幕租约
+动作,CAST_APP,应用流转（投到虚拟屏并保持）,display.cast,任务停止后按租约决定留屏或释放
+动作,SHELL,执行Shell命令,system.shell,超时终止子进程并限制输出大小
+动作,SHARE_TO,分享到,system.share,文本与文件分别使用正确类型和授权
+动作,SYSTEM_KEY,模拟按键,system.key,拒绝授权后不注入按键
+动作,SEND_GAMEPAD_INPUT,发送手柄输入,system.gamepad,在指定目标上验证按下与抬起配对
+动作,PLAY_RINGTONE,播放铃声,audio.play,铃声不存在时不保留播放句柄
+动作,STOP_RINGTONE,停止铃声,audio.stop,只停止指定实例的播放
+动作,TEXT_TO_SPEECH,文本转语音,audio.speak,引擎初始化失败时释放等待
+动作,VIBRATE,震动,system.vibrate,停止任务中断持续振动
+动作,SEND_NOTIFICATION,发送通知,message.notify,通知权限拒绝可诊断
+动作,SEND_BROADCAST,发送广播,message.broadcast,限包广播仅由目标包收到
+动作,WRITE_TO_CLIPBOARD,复制到剪贴板,clipboard.write,写入空文本行为可预测
+动作,READ_FROM_CLIPBOARD,从剪贴板读取,clipboard.read,受限读取与空剪贴板可区分
+动作,SWITCH_SCREEN,开关屏幕,screen.toggle,对指定屏验证目标电源状态
+动作,SCREEN_OFF,熄屏,screen.off,无权限时失败并保留屏幕状态
+动作,INVERT_STATE,倒立状态,sensor.inverted,传感器缺失返回能力不可用
+动作,GET_SCREEN_STATUS,获取屏幕状态,screen.status,区分亮屏与已解锁
+动作,SWITCH_CAPTURE,屏幕录制开关,capture.toggle,授权撤回时终止录制并关闭输出
+动作,CHECK_CAPTURE_READY,屏幕录制状态,capture.ready,录制已停止时返回假
+动作,GET_BATTERY_STATUS,获取电池状态,battery.status,缺失字段标为空值
+动作,GET_NETWORK_STATUS,获取网络状态,network.status,断网后清除上次网络类型
+动作,GET_WIFI_INFO,获取WiFi信息,wifi.info,无定位权限时说明字段受限
+动作,GET_BLUETOOTH_DEVICES,获取蓝牙设备,bluetooth.list,蓝牙关闭与未授权分开报告
+动作,CONNECT_WIFI,连接 WiFi,wifi.connect,用户拒绝连接后不循环发起
+动作,CONNECT_BLUETOOTH,连接蓝牙设备,bluetooth.connect,目标断开时解除监听
+动作,GET_CURRENT_DATE,获取日期,time.date,固定时区下验证跨年日期
+动作,GET_VOLUME,获取音量,audio.volume,不同音频流独立取值
+动作,SET_VOLUME,设置音量,audio.set_volume,越界输入按声明范围处理
+动作,SENSOR_WATCH,等待传感器,sensor.wait,多个等待者按各自条件独立完成
+动作,SYSTEM_SETTING,系统设置,system.setting,缺少写权限时原设置保持不变
+动作,NOTIFICATION_REPLY,通知回复,notification.reply,不支持回复时走失败出口
+动作,NOTIFICATION_BUTTON,通知按钮,notification.action,通知消失后不执行失效操作
+动作,NOTIFICATION_CLEAR,清除通知,notification.dismiss,仅清除目标通知
+动作,SPEECH_RECOGNIZE,语音识别,audio.recognize,拒绝麦克风权限后释放会话
+动作,FIND_NODE,查找控件,node.find,多窗口同名控件按窗口和屏过滤
+动作,IS_NODE_EXIST,控件是否存在,node.exists,空树返回假
+动作,GET_NODE_INFO,获取控件信息,node.info,缺失属性返回空，筛选不丢已连线输出
+动作,GET_NODE_CHILDREN,获取子控件,node.children,子树变化后快照顺序不串位
+动作,GET_NODE_PARENT,获取父控件,node.parent,根节点没有父节点时返回空
+动作,GET_WINDOWS,获取所有窗口,node.windows,浮层与应用窗口按屏分组
+动作,CHECK_NODE_VALID,是有效控件?,node.valid,会话结束后旧句柄失效
+动作,NODE_TOUCH,点击控件,node.click,过期节点不触发点击
+动作,EDITTEXT_INPUT,输入框输入文本,node.input,不可编辑控件走失败出口
+动作,EDITTEXT_PASTE,输入框粘贴,node.paste,粘贴失败能释放临时资源
+动作,PICK_NODE,手动选择控件,node.pick,冻结快照选中后重新验证实时节点
+动作,SCROLL_CONTAINER,滚动容器,node.scroll,滚到边界停止重试
+动作,TOUCH_NODE_FIND,查找并点击,node.find_click,搜索失败时不注入点击
+动作,GET_VIEW_TEXT,按 ViewId 取文本,node.view_text,同 ID 多结果按约定顺序返回
+动作,EXPORT_UI_TREE,导出 UI 树,node.export,密码字段脱敏，超大树分批输出
+动作,TOUCH,执行手势,gesture.dispatch,手势被中断只返回一次取消
+动作,TOUCH_POINT,点击位置,gesture.tap,核对目标屏、旋转及安全边界
+动作,GESTURE,手势滑动,gesture.swipe,起终点和时长符合要求
+动作,MULTI_TOUCH_GESTURE,双指手势,gesture.multi,两指时间轴重叠且全部抬起
+动作,UDP_RECEIVE_START,UDP 接收,trigger.udp,停用任务后端口可重新绑定
+动作,HTTP_SERVER_START,本地 HTTP 服务器,trigger.http,并发请求与响应编号一一对应
+动作,HTTP_REQUEST,HTTP 请求,http.request,本地夹具覆盖重定向、超时和取消
+动作,UDP_SEND,UDP 发送,udp.send,回环校验多字节文本与空报文
+动作,HTTP_SERVER_RESPONSE,服务器响应,http.respond,同一请求只能应答一次
+动作,LLM_QUERY,云端 LLM,llm.query,本地模拟服务验证超时与密钥脱敏
+动作,WS_CONNECT,WebSocket 连接,ws.connect,握手失败后句柄归零
+动作,WS_SEND,WebSocket 发送,ws.send,已断线时不静默重发
+动作,WS_RECEIVE,WebSocket 接收,ws.receive,取消等待后不吞掉下一条消息
+动作,WS_CLOSE,WebSocket 关闭,ws.close,重复关闭无残留连接
+动作,STRING_ENCRYPT,文本加密,text.encrypt,配置引用缺失时拒绝执行且不记明文
+动作,CRYPTO,通用加解密,crypto.transform,使用标准库公开样例验证互通
+动作,WRITE_FILE_LINE,编辑行,file.edit_line,编辑末行保留原换行风格
+动作,READ_FILE_LINE,读取一行,file.read_line,空行与文件结束可区分
+动作,READ_ALL_FILE_LINES,读取所有行,file.read_lines,超出读取上限明确报错
+动作,CREATE_FILE,创建,file.create,重名时不静默覆盖
+动作,READ_FILE,读取文件,file.read,URI 授权撤回时关闭描述符
+动作,WRITE_FILE,写入文件,file.write,分别验证覆盖和追加
+动作,FILE_EXISTS,文件是否存在,file.exists,无权限与不存在分开报告
+动作,DELETE_FILE,删除文件,file.delete,仅删除用户选定范围内的目标
+动作,LIST_DIR,列出目录,file.list,空目录返回空列表
+动作,COPY_FILE,复制文件,file.copy,取消后清理未完成的目标文件
+动作,ZIP_ARCHIVE,压缩/解压,file.archive,拒绝目录逃逸和超限展开
+动作,WAIT_SCREEN_CHANGE,等待屏幕变化,screen.wait_change,静止帧超时，变化帧返回命中区域
+动作,GET_OCR_TEXT,OCR识别文本,ocr.read,无文字图片返回空列表
+动作,IS_OCR_TEXT_EXIST,OCR文本是否存在,ocr.contains,仅在指定区域有目标时命中
+动作,FIND_OCR_TEXT,OCR查找文本,ocr.find,缩放后返回原屏坐标
+动作,READ_SCREEN_TEXT,读取屏幕文本,screen.read_text,返回文字及实际来源，空屏无旧结果
+动作,GET_IMAGE,获取屏幕界面,image.capture,旋转时丢弃旧尺寸帧
+动作,LOAD_IMAGE,加载图片,image.load,损坏文件与超大分辨率可诊断
+动作,CROP_IMAGE,裁剪图片,image.crop,负坐标和空交集按边界策略处理
+动作,RESIZE_IMAGE,缩放图片,image.resize,非整数缩放后尺寸与采样约定一致
+动作,SAVE_IMAGE,保存图片,image.save,写入中断不发布半张图片
+动作,FIND_IMAGE,识别图片,image.find,阈值前后命中结果符合标注
+动作,FIND_IMAGES,识别所有匹配图片,image.find_all,重叠匹配按约定抑制且顺序稳定
+动作,FIND_IMAGE_BATCH,批量识别图片,image.batch,批量与逐模板结果一致
+动作,IS_IMAGE_EXIST,图片是否存在,image.exists,模板大于搜索区时返回假
+动作,TOUCH_IMAGE,点击图片,image.click,屏幕代次改变后不点击旧结果
+动作,CREATE_QRCODE,生成二维码,qr.create,中文内容生成后可扫码还原
+动作,PARSE_QRCODE,解析二维码,qr.read,多码图按位置稳定排序
+动作,PARSE_BARCODE,条码识别,barcode.read,无条码图像返回空结果
+动作,YOLO_DETECT,目标识别,vision.detect,模型缺失可定位，坐标还原到输入图
+动作,GET_COLOR,获取颜色,color.sample,边缘像素可取，越界拒绝
+动作,FIND_COLORS,识别颜色,color.find,容差边界命中且遍历顺序固定
+动作,FIND_MULTI_COLORS,多点找色,color.pattern,任一偏移点越界则跳过候选
+动作,IS_COLOR_EXIST,颜色是否存在,color.exists,空区域内返回假
+动作,TOUCH_COLOR,点击颜色,color.click,未命中时无手势
+动作,SCRIPT,脚本,script.run,死循环超时退出，未授权能力不可用
+动作,CHOICE_LOGIC,手动选择执行,dialog.choose_branch,按返回键走取消出口
+动作,LIST_CHOICE,手动选择元素,dialog.choose_item,同名选项按项 ID 区分
+动作,STICK,贴图到屏幕上,overlay.stick,旋转后贴图保持在可见范围
+动作,CLOSE_STICK,关闭贴图,overlay.close_stick,重复关闭不影响其他窗口
+动作,SELECTION_DIALOG,阻塞式选择,dialog.select,停止任务时关闭弹窗并释放等待
+动作,INPUT_CONFIG,配置面板,dialog.configure,必填校验失败不提交半份配置
+动作,SHOW_TEXT,区域备注,editor.note,移动备注可撤销，编译无指令
+动作,STRING_TO_SINGLE_SELECT,新建单选,text.choice,重名选项仍保留稳定键
+动作,PICK_AREA,手动选择区域,rect.pick,取消选择不保留遮罩
+动作,MARK_AREA,标记区域,rect.mark,旋转或停止时清理标记窗口
+设置,APP_RUN_TIMES,运行次数,,默认值、修改、重启与重置
+设置,APP_RUNNING_ERROR,运行错误,,默认值、修改、重启与重置
+设置,FLOAT_VIEW_POS,悬浮窗位置,,默认值、修改、重启与重置
+设置,NODE_PICKER_PICK_TYPE,控件选择器选择方式,,默认值、修改、重启与重置
+设置,APP_SERVICE,服务是否已启用,,默认值、修改、重启与重置
+设置,APP_SERVICE_MANUAL_OFF,用户是否主动关闭过服务总开关：主动关过后系统无障碍重连也不自动开启,,默认值、修改、重启与重置
+设置,APP_SERVICE_LAST_CONNECTED,上次无障碍连接是否未收到正常的解绑回调,,默认值、修改、重启与重置
+设置,SHOW_APP_SERVICE_ENABLE_TIPS,是否已显示服务开启提示,,默认值、修改、重启与重置
+设置,APP_HIDE_ACTIVITY_BACKGROUND,隐藏应用后台,,默认值、修改、重启与重置
+设置,APP_KEEP_ALIVE_SERVICE,前台保活服务,,默认值、修改、重启与重置
+设置,PERMISSION_SUPER_USER,超级用户权限,,默认值、修改、重启与重置
+设置,PERMISSION_NOTIFICATION,通知权限,,默认值、修改、重启与重置
+设置,PERMISSION_EXACT_ALARM,精确时间权限,,默认值、修改、重启与重置
+设置,PERMISSION_BLUETOOTH,蓝牙权限,,默认值、修改、重启与重置
+设置,PERMISSION_LOCATION,定位权限,,默认值、修改、重启与重置
+设置,TASK_AUTO_BACKUP,自动备份,,默认值、修改、重启与重置
+设置,TASK_AUTO_BACKUP_TIMES,自动备份次数,,默认值、修改、重启与重置
+设置,TASK_GESTURE_TRACE,是否手势轨迹,,默认值、修改、重启与重置
+设置,TASK_TARGET_MARK,是否显示目标标记,,默认值、修改、重启与重置
+设置,TASK_RUNNING_TIPS,是否显示任务运行提示,,默认值、修改、重启与重置
+设置,TASK_DETAIL_LOG,是否记录任务详细日志,,默认值、修改、重启与重置
+设置,TASK_RESET_DETAIL_LOG,是否每次重置任务运行日志,,默认值、修改、重启与重置
+设置,TASK_VOLUME_KEY_STOP,是否启用音量键关闭任务,,默认值、修改、重启与重置
+设置,DISPLAY_SCREENS,虚拟屏配置列表,,默认值、修改、重启与重置
+设置,DISPLAY_DEFAULT_ID,默认屏幕标识,,默认值、修改、重启与重置
+设置,DISPLAY_SHOW_TEMP,临时屏显示开关,,默认值、修改、重启与重置
+设置,DISPLAY_SHOW_THUMB,屏幕缩略图显示,,默认值、修改、重启与重置
+设置,DISPLAY_PARK_MAIN,主屏应用托管,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_MODE,任务默认运行屏幕,,默认值、修改、重启与重置
+设置,TASK_GESTURE_PACING,手势节奏（0 = 自然，1 = 瞬时；瞬时供回放/测试使用）,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_PREVIEW,虚拟屏实时预览悬浮窗,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_PREVIEW_CLICK_THROUGH,预览窗口点击穿透（F3，可选）：开启后预览只显示画面，触摸落到下面的应用,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_RECORD,任务录制（C4，调试用）：把虚拟屏画面按 JPEG 序列 + 时间戳清单录到缓存目录；默认关闭,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_PROFILE,建屏参数（A1）：JSON 字符串，空串表示跟随主屏,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_FLAGS_PRESET,flags 预设（A4）：0 兼容 / 1 默认 / 2 独占,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_KEEP_ALIVE_MODE,屏生命周期默认策略（A3）：0 销毁 / 1 保留到空闲 / 2 保留指定分钟,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_KEEP_ALIVE_MINUTES,保留指定分钟策略的默认分钟数,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_MAIN_TAKEOVER_TIMEOUT,主屏接管超时（分钟，0 = 不超时）,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_AUTO_MOVE_BACK,切走后自动把应用挪回虚拟屏（默认关闭，避免抢用户界面）,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_AUTO_MOVE_DELAY,自动移入屏幕的延迟,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_SMALL_WINDOW_TAKEOVER,小窗出现时自动收进虚拟屏（默认关闭，避免抢用户界面）,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_SMALL_WINDOW_DELAY,小窗收进前等待秒数（0 表示立即）,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_ACTIVITY_KEEP,挂机保活方式（E1）：0 关闭 / 1 前台服务+白名单 / 2 定期活性触摸 / 3 PARTIAL_WAKE_LOCK,,默认值、修改、重启与重置
+设置,TASK_DISPLAY_ACTIVITY_KEEP_INTERVAL,保活活性触摸间隔（分钟）,,默认值、修改、重启与重置
+设置,LLM_BASE_URL,云端服务地址,,默认值、修改、重启与重置
+设置,LLM_MODEL,模型名称,,默认值、修改、重启与重置
+设置,LLM_API_KEY,访问密钥（新库仅持有凭据引用）,,默认值、修改、重启与重置
+设置,LLM_PROFILES_JSON,多配置档案管理,,默认值、修改、重启与重置
+设置,LLM_ACTIVE_PROFILE_ID,当前启用的档案,,默认值、修改、重启与重置
+设置,LLM_PROFILES_MIGRATED,档案初始化状态（仅核对新库初始化，不迁移旧字段）,,默认值、修改、重启与重置
+设置,TASK_QUICK_TASK_ID,快捷执行的任务绑定,,默认值、修改、重启与重置
+设置,TASK_BRANCH_LIMIT,单次任务运行的并行分支上限（0 = 不限制）,,默认值、修改、重启与重置
+设置,BLUEPRINT_EDITABLE,蓝图是否可编辑,,默认值、修改、重启与重置
+设置,BLUEPRINT_LAST_GROUP,蓝图最后打开的分组,,默认值、修改、重启与重置
+设置,APP_AUTO_RESTART_SERVICE,无障碍服务自动重启,,默认值、修改、重启与重置
+设置,APP_AUTO_START,开机启动,,默认值、修改、重启与重置
+设置,APP_LOG_ENABLED,应用日志开关,,默认值、修改、重启与重置
+设置,APP_LOG_EVENT,事件日志,,默认值、修改、重启与重置
+设置,BLUEPRINT_LAST_SUB_GROUP,蓝图最后打开的子分组,,默认值、修改、重启与重置
+设置,TASK_LAST_GROUP,任务页最后停留的分组,,默认值、修改、重启与重置
+设置,BLUEPRINT_CARD_SEARCH_EXPAND,蓝图卡片搜索展开状态,,默认值、修改、重启与重置
+设置,BLUEPRINT_CARD_EXPAND_STATE,蓝图卡片默认展开状态,,默认值、修改、重启与重置
+设置,BLUEPRINT_CARD_ARRANGE_PADDING,蓝图卡片整理时默认间距,,默认值、修改、重启与重置
+设置,BLUEPRINT_SEARCH_WITH_PINYIN,蓝图搜索带拼音,,默认值、修改、重启与重置
+设置,BLUEPRINT_SEARCH_WITH_POSITION,蓝图搜索带位置,,默认值、修改、重启与重置
+设置,BLUEPRINT_SEARCH_WITH_CASE,蓝图搜索带大小写,,默认值、修改、重启与重置
+设置,BLUEPRINT_SEARCH_WITH_REGEX,蓝图搜索带正则,,默认值、修改、重启与重置
+设置,FREE_FORM_OPTIMIZE,小窗优化,,默认值、修改、重启与重置
+设置,NIGHT_MODE,夜间模式,,默认值、修改、重启与重置
+设置,DYNAMIC_COLOR,动态颜色,,默认值、修改、重启与重置
+设置,DYNAMIC_COLOR_OPTIONS,动态配色选项,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_EXPAND_STATE,手动执行悬浮窗展开状态,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_IDLE,手动执行悬浮窗位置,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_SECONDS,空闲等待时长,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_RUN,运行时面板行为,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_RESUME,恢复时面板行为,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_SWIPE,侧滑呼出,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_DISTANCE,侧滑距离,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_LENGTH,侧边细条长度,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_THICKNESS,侧边细条厚度,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_SIDE,贴边方向,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_LOCK,面板位置锁定,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_CUSTOM,自定义面板布局,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_PORTRAIT,竖屏面板配置,,默认值、修改、重启与重置
+设置,MANUAL_PANEL_LANDSCAPE,横屏面板配置,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_POS,手动执行浮窗坐标,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_SHOW_TYPE,手动执行悬浮窗显示时机,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_BUTTON_PAUSE_TYPE,手动执行悬浮窗按钮暂停/停止,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_BUTTON_LONG_PRESS_JUMP,手动执行悬浮窗按钮长按跳转,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_HIDE_TYPE,手动执行悬浮窗隐藏策略,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_HIDE_WHEN_SCREENSHOT,手动执行悬浮窗是否截屏时隐藏,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_BUTTON_HIDE_WHEN_EXECUTE,手动执行悬浮窗按钮是否执行时隐藏,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_NOT_USED_FADE,手动执行悬浮窗是否未使用时淡化,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_NOT_USED_FADE_LEVEL,手动执行悬浮窗淡化程度,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_PADDING,手动执行悬浮窗贴边距离,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_BUTTON_WIDTH,手动执行悬浮窗按钮宽度,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_BUTTON_HEIGHT,手动执行悬浮窗按钮高度,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_SINGLE_BUTTON_SIZE,手动执行悬浮窗独立按钮大小,,默认值、修改、重启与重置
+设置,MANUAL_PLAY_VIEW_ZOOM_SIZE,手动执行悬浮窗收起时宽度,,默认值、修改、重启与重置
+针脚,EXECUTE.NORMAL,ExecutePinSlotView,,连线、编辑与重开，自定义 否
+针脚,EXECUTE.WITH_ICON,PinWidgetExecute,,连线、编辑与重开，自定义 否
+针脚,EXECUTE.WITH_STRING,PinWidgetExecute,,连线、编辑与重开，自定义 否
+针脚,ADD.NORMAL,PinWidgetAdd,,连线、编辑与重开，自定义 否
+针脚,OBJECT.NORMAL,NormalPinSlotView,,连线、编辑与重开，自定义 否
+针脚,OBJECT.DYNAMIC,NormalPinSlotView,,连线、编辑与重开，自定义 否
+针脚,LIST.NORMAL,ListPinSlotView,,连线、编辑与重开，自定义 否
+针脚,LIST.MULTI_SELECT,PinWidgetList,,连线、编辑与重开，自定义 否
+针脚,LIST.MULTI_SELECT_DROPDOWN,PinWidgetMultiSelectDropdown,,连线、编辑与重开，自定义 否
+针脚,LIST.NODE_FILTER,PinWidgetNodeFilterList,,连线、编辑与重开，自定义 否
+针脚,MAP.NORMAL,MapPinSlotView,,连线、编辑与重开，自定义 否
+针脚,STRING.NORMAL,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.URL,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.SHORTCUT,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.RINGTONE,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.AUTO_PIN,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.FILE_CONTENT,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.SINGLE_LINE,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.NODE_PATH,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.NODE_PATH_TEXT,PinWidgetString,,连线、编辑与重开，自定义 是
+针脚,STRING.TASK_ID,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.ALL_TASK_ID,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.VARIABLE_ID,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.ALL_VARIABLE_ID,PinWidgetString,,连线、编辑与重开，自定义 否
+针脚,STRING.SINGLE_SELECT,PinWidgetSelect,,连线、编辑与重开，自定义 是
+针脚,NUMBER.INTEGER,PinWidgetNumber,,连线、编辑与重开，自定义 否
+针脚,NUMBER.FLOAT,PinWidgetNumber,,连线、编辑与重开，自定义 否
+针脚,NUMBER.LONG,PinWidgetNumber,,连线、编辑与重开，自定义 否
+针脚,NUMBER.DOUBLE,PinWidgetNumber,,连线、编辑与重开，自定义 是
+针脚,NUMBER.DATE,PinWidgetNumber,,连线、编辑与重开，自定义 是
+针脚,NUMBER.TIME,PinWidgetNumber,,连线、编辑与重开，自定义 是
+针脚,NUMBER.PERIODIC,PinWidgetNumber,,连线、编辑与重开，自定义 否
+针脚,BOOLEAN.NORMAL,PinWidgetBoolean,,连线、编辑与重开，自定义 是
+针脚,VALUE_AREA.NORMAL,PinWidgetValueArea,,连线、编辑与重开，自定义 是
+针脚,POINT.NORMAL,PinWidgetPoint,,连线、编辑与重开，自定义 是
+针脚,AREA.NORMAL,PinWidgetArea,,连线、编辑与重开，自定义 是
+针脚,TOUCH.NORMAL,PinWidgetTouch,,连线、编辑与重开，自定义 是
+针脚,NODE.NORMAL,NormalPinSlotView,,连线、编辑与重开，自定义 是
+针脚,IMAGE.NORMAL,PinWidgetImage,,连线、编辑与重开，自定义 是
+针脚,COLOR.NORMAL,PinWidgetColor,,连线、编辑与重开，自定义 是
+针脚,APP.NORMAL,PinWidgetApp,,连线、编辑与重开，自定义 是
+针脚,APPS.MULTI_APP_WITH_ACTIVITY,PinWidgetApps,,连线、编辑与重开，自定义 是
+系统组件,.ui.MainActivity,activity,,启动、分享和打开新版文件均路由到正确页面
+系统组件,.ui.display.ScreenActivity,activity,,目标屏打开与销毁后资源释放
+系统组件,.ui.setting.DisplaySettingActivity,activity,,显示配置修改后重开仍生效
+系统组件,.ui.FloatViewActivity,activity,,浮层窗口退出后焦点归还
+系统组件,.ui.shortcut.ShortcutRunActivity,activity,,绑定新版任务，删除后快捷入口失效
+系统组件,.ui.shortcut.TaskerPluginEditActivity,activity,,Tasker 编辑、取消、保存与回读配置
+系统组件,.ui.PermissionActivity,activity,,授权、拒绝与返回后的状态一致
+系统组件,.ui.InstantActivity,activity,,外部快速调用只派发一次
+系统组件,com.google.android.accessibility.selecttospeak.SelectToSpeakService,service,,服务连接、事件、手势、断开与开关关闭后不再重试
+系统组件,.service.capture.CaptureService,service,,录屏同意、拒绝、撤销及帧释放
+系统组件,.service.A11yRecoveryJob,service,,服务重连作业去重和取消
+系统组件,.service.KeepAliveService,service,,保活通知、用户停止和资源收尾
+系统组件,.service.UdpReceiverService,service,,收发报文、端口冲突和退订
+系统组件,.service.HttpServerService,service,,HTTP 与 MCP 随对应任务启停
+系统组件,.service.MonitorService,service,,监测条件切换后旧订阅失效
+系统组件,.service.LogcatService,service,,日志增量、去重、停止与输出上限
+系统组件,.service.notification.NotificationService,service,,通知按条件逐条传递，撤权后停收
+系统组件,.service.tile.AppInfoFloatViewTileService,service,,磁贴打开应用信息浮窗
+系统组件,.service.tile.LogFloatViewTileService,service,,磁贴打开日志浮窗
+系统组件,.service.tile.NodeInfoFloatViewTileService,service,,磁贴打开节点拾取窗口
+系统组件,.service.tile.TaskTileService,service,,磁贴执行绑定任务且状态可刷新
+系统组件,.service.receiver.BootCompletedReceiver,receiver,,重启仅重建已开启的新版订阅
+系统组件,.service.widget.TaskWidgetReceiver,receiver,,组件点击传达对应任务 ID
+系统组件,.service.widget.TaskWidgetProvider,receiver,,多实例组件刷新与删除互不影响
+系统组件,.service.TaskerPluginReceiver,receiver,,Tasker 外部执行与结果核对
+系统组件,androidx.core.content.FileProvider,provider,,分享授权文件，撤权后不可继续使用
+系统组件,rikka.shizuku.ShizukuProvider,provider,,Shizuku 服务可用、未授权与断连恢复
+系统组件,.service.BootReceiver,receiver,,开机自启按开关打开界面并请求重连，避免和其他开机入口重复派发
+产品场景,U01,P0、P6,,首次启动显示空任务库，服务状态与系统一致。权限自检、跳转、返回、保活、错误报告和诊断分享可用
+产品场景,U02,P3、P6,,新建目录、标签和任务，筛选、搜索、排序、切换标签、批量选择、启停、移动、复制和删除后重开核对
+产品场景,U03,P3、P6,,导入新版文件，分别按 ID 覆盖和创建副本。验证嵌套引用、全局变量、同名编号、取消和无效文件回滚
+产品场景,U04,P3、P5,,按分组、名称和针脚类型加卡，拖线与改线、展开三态、备注、动态针脚增删和长按排序，检查存档与执行顺序
+产品场景,U05,P3,,画布平移、双指和单手缩放、适应整图、搜索定位、跳回、跨屏连线、贴边滚动、拖卡吸附、选择和对齐均无错位
+产品场景,U06,P3、P6,,编辑锁定、框选、剪切复制粘贴、批量删卡、撤销重做、窄屏顶栏和整图导出可用，切任务不串历史
+产品场景,U07,P6,,任务代码、卡片代码、局部子任务、变量、标签和卡片管理，搜索定位、格式化、复制粘贴、校验、应用和撤销完整可用
+产品场景,U08,P5、P6,,自定义任务、输入输出、局部和全局变量、动态参数、嵌套调用与返回，重命名和删除后引用明确
+产品场景,U09,P4、P6,,手动运行可选屏，任务并发、排队、暂停、恢复、停止、超时与子任务收尾，实时树形日志定位和清空不串运行实例
+产品场景,U10,P4、P6,,集合与单按钮悬浮窗、贴边箭头、侧滑细条、收放、位置、透明度和运行时隐藏。关闭任务后不残留按钮
+产品场景,U11,P4、P6,,节点快照、路径回绑、拾取模式、应用信息、手势录制回放、区域标记、贴图与可交互预览，窗口退出后清理
+产品场景,U12,P4、P5,,截屏、裁剪、找图、颜色、多点、OCR、条码、目标识别及模型管理。预览与运行结果一致，插件缺失可定位
+产品场景,U13,P4、P6,,按[虚拟屏说明](虚拟屏使用说明.md)逐档测试创建、自定义参数、应用选择、镜像、触摸、旋转、保活、截图、录制和销毁
+产品场景,U14,P4、P6,,回桌面托管、智能接管、主副屏切换、应用恢复及手柄配置和输入。目标屏消失不能误操作主屏
+产品场景,U15,P4、P5,,时间、日出日落、Cron、通知、分享、应用、按键、广播、传感器、网络、电量和日志事件。任务编辑和重启后无重复订阅
+产品场景,U16,P4、P5,,Root、Shizuku 与无障碍的能力选择、断连恢复、指令取消、输出上限、文件目录选择与压缩包往返
+产品场景,U17,P5,,HTTP 客户端和服务端、MCP、UDP、WebSocket 分别做回环，验证端口占用、超时、结果变量、停止和连接释放
+产品场景,U18,P5、P6,,脚本编辑和运行、表达式、插件安装状态与空态、模型提供商和自定义地址、连接测试、切换配置及密钥脱敏
+产品场景,U19,P6,,下拉单选和多选、条件组、数字和文本弹窗、应用选择、颜色和手势编辑、语言输入、取消恢复、横屏双栏及动态色
+产品场景,U20,P6、P7,,应用日志、任务日志、详细日志与录制，开始停止、清空、筛选、导出、缓存分类清理、备份和恢复不误删任务

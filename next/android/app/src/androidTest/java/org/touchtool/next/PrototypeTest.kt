@@ -1,0 +1,261 @@
+package org.touchtool.next
+
+import android.content.*
+import android.graphics.*
+import android.media.ImageReader
+import android.os.*
+import android.util.Log
+import android.view.*
+import android.view.inputmethod.EditorInfo
+import android.app.Presentation
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityEvent
+import android.hardware.display.DisplayManager
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+/** 在 K70 的独立 Surface 上取回真实像素，避免采集其他应用和锁屏内容。 */
+class PrototypeTest {
+    private val inst=InstrumentationRegistry.getInstrumentation()
+    private val context=inst.targetContext
+    private fun waitFor(message:String,check:()->Boolean){
+        repeat(100){if(check())return;SystemClock.sleep(50)}
+        fail(message)
+    }
+    private fun save(name:String,b:Bitmap) {
+        val dir=File(context.getExternalFilesDir(null),"p0").apply{mkdirs()}
+        File(dir,"$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+        val colors=mutableSetOf<Int>()
+        for(y in 0 until b.height step 9)for(x in 0 until b.width step 9)colors.add(b.getPixel(x,y))
+        Log.i("TouchP0","$name size=${b.width}x${b.height} colors=${colors.size}")
+        assertTrue(name,colors.size>4)
+    }
+    // 实际窗口生命周期、输入法代理、读屏节点与服务共存。
+    @Test fun presentation(){
+        val service=Intent(context,CounterService::class.java)
+        context.startForegroundService(service)
+        waitFor("无页面启动服务"){Bridge.action(0,-7)==1}
+        val runs=Bridge.action(0,-6)
+        val reader=ImageReader.newInstance(1080,2160,PixelFormat.RGBA_8888,3)
+        val thread=HandlerThread("P0Capture").apply{start()}
+        reader.setOnImageAvailableListener({it.acquireLatestImage()?.close()},Handler(thread.looper))
+        val dm=context.getSystemService(DisplayManager::class.java)
+        val display=dm.createVirtualDisplay("P0",1080,2160,420,reader.surface,DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
+        lateinit var dialog:Presentation
+        lateinit var view:RustView
+        fun ui(block:()->Unit)=inst.runOnMainSync(block)
+        fun node(id:Int)=view.accessibilityNodeProvider.createAccessibilityNodeInfo(id)
+        fun click(id:Int) {
+            ui{assertTrue("node $id",view.accessibilityNodeProvider.performAction(id,16,null))}
+            SystemClock.sleep(350)
+        }
+        fun capture(name:String){
+            SystemClock.sleep(450)
+            lateinit var frame:Bitmap
+            ui{frame=requireNotNull(view.bitmap)}
+            save(name,frame)
+            frame.recycle()
+        }
+        try {
+            ui{
+                dialog=Presentation(context,display.display)
+                view=RustView(dialog.context,0)
+                dialog.setContentView(view)
+                dialog.show()
+            }
+            waitFor("未生成任务页"){var ready=false;ui{ready=node(27)!=null};ready}
+            capture("tasks")
+            ui{assertTrue(view.onKeyDown(KeyEvent.KEYCODE_TAB,KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_TAB)))}
+            context.startService(Intent(context,CounterService::class.java).putExtra("overlay",true))
+            waitFor("主页面与两个浮窗同时存在"){Bridge.action(0,-5)==3}
+            context.startService(Intent(context,CounterService::class.java).setAction("close"))
+            waitFor("仅保留主窗口"){Bridge.action(0,-5)==1}
+            assertEquals(runs,Bridge.action(0,-6))
+            click(27)
+            ui{
+                val connection=requireNotNull(view.onCreateInputConnection(EditorInfo()))
+                connection.setComposingText("ren",1)
+                assertTrue(Bridge.snapshot(0,2).endsWith("0 3"))
+                connection.commitText("第一行\n第二行",1)
+                connection.setSelection(0,7)
+                assertTrue(Bridge.snapshot(0,2).startsWith("0 7 "))
+                connection.commitText("测试".repeat(8192),1)
+                assertEquals(16384,Bridge.snapshot(0,1).length)
+                connection.setSelection(0,16384)
+                connection.commitText("任务👩‍💻",1)
+                connection.deleteSurroundingText(1,0)
+                assertEquals("任务",Bridge.snapshot(0,1))
+                connection.commitText("测试",1)
+                assertEquals("任务测试",Bridge.snapshot(0,1))
+            }
+            capture("create")
+            display.resize(2160,220,420)
+            SystemClock.sleep(600)
+            ui{
+                assertEquals("任务测试",Bridge.snapshot(0,1))
+                assertEquals(220,view.height)
+            }
+            capture("compact")
+            display.resize(1080,2160,420)
+            SystemClock.sleep(600)
+            click(29)
+            click(25)
+            click(2000)
+            capture("blueprint")
+            ui{
+                val down=SystemClock.uptimeMillis()
+                for((action,y) in listOf(0 to 1750f,2 to 1610f,3 to 1610f)){
+                    val e=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,830f,y,0)
+                    view.dispatchTouchEvent(e)
+                    e.recycle()
+                }
+            }
+            SystemClock.sleep(350)
+            click(30)
+            ui{assertNull(node(34))}
+            click(30)
+            ui{assertTrue(node(34)!!.isSelected)}
+            click(34)
+            ui{assertFalse(node(34)!!.isSelected)}
+            click(34)
+            ui{
+                assertTrue(view.accessibilityNodeProvider.performAction(30,64,null))
+                assertTrue(node(30)!!.isAccessibilityFocused)
+                assertTrue(view.accessibilityNodeProvider.performAction(30,128,null))
+            }
+            click(24)
+            click(22)
+            click(43)
+            ui{assertTrue(node(43)!!.isSelected)}
+            click(43)
+            click(21)
+            click(23)
+            capture("bench")
+            ui{assertEquals(2,view.backend)}
+            click(5)
+            capture("software")
+            ui{assertEquals(1,view.backend)}
+            click(6)
+            capture("night")
+            display.resize(2160,1080,420)
+            SystemClock.sleep(700)
+            capture("land")
+            click(5)
+            capture("recovered")
+            ui{assertEquals("Vulkan 恢复",2,view.backend)}
+            ui{dialog.dismiss()}
+            waitFor("旧窗口代次未退出"){Bridge.action(0,-5)==0}
+            // 轮换真实 Android 窗口和 Surface，验证 Render 线程最终退出。
+            repeat(100){index->
+                ui{
+                    dialog=Presentation(context,display.display)
+                    view=RustView(dialog.context,1)
+                    dialog.setContentView(view)
+                    dialog.window!!.setLayout(380,144)
+                    dialog.show()
+                }
+                waitFor("第 $index 个窗口未绘制"){var ready=false;ui{ready=view.backend==1};ready}
+                ui{dialog.dismiss()}
+                waitFor("第 $index 个窗口未销毁"){Bridge.action(0,-5)==0}
+            }
+            waitFor("渲染线程未结束"){Thread.getAllStackTraces().keys.none{it.name=="TouchRender" && it.isAlive}}
+            Log.i("TouchP0","100 Presentation windows released, render threads=0")
+            repeat(2){Bridge.action(0,-9)}
+            if(Bridge.snapshot(0,1).isNotEmpty())Log.i("TouchP0","editor retained")
+            waitFor("窗口未释放"){Bridge.action(0,-5)==0}
+            assertEquals(1,Bridge.action(0,-7))
+        }finally{
+            ui{runCatching{dialog.dismiss()}}
+            display.release()
+            reader.close()
+            thread.quitSafely()
+            context.stopService(service)
+        }
+        waitFor("服务未释放"){Bridge.action(0,-7)==0}
+    }
+
+    // 经过系统 UiAutomation 读取实际主屏窗口，验证虚拟子节点的跨进程服务接口。
+    @Test fun systemReader(){
+        val automation=inst.uiAutomation
+        // 部分 ROM 会挂起后台 startActivitySync，改由测试宿主启动并限时等待主窗口。
+        val monitor=inst.addMonitor(MainActivity::class.java.name,null,false)
+        val activity=try {
+            val name=ComponentName(context,MainActivity::class.java).flattenToString()
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("am start -n $name")).use { it.readBytes() }
+            requireNotNull(monitor.waitForActivityWithTimeout(8000)){"主页面未启动"}
+        } finally {
+            inst.removeMonitor(monitor)
+        }
+        fun find(n:AccessibilityNodeInfo?,title:String):AccessibilityNodeInfo?{
+            if(n==null||n.packageName!=context.packageName)return null
+            if(n.contentDescription?.toString()==title)return n
+            for(i in 0 until n.childCount)find(n.getChild(i),title)?.let{return it}
+            return null
+        }
+        fun node(title:String):AccessibilityNodeInfo {
+            var result:AccessibilityNodeInfo?=null
+            waitFor("系统读屏节点 $title"){result=find(automation.rootInActiveWindow,title);result!=null}
+            return requireNotNull(result)
+        }
+        try {
+            // 兼容同一个测试进程先完成横屏和绘制用例。
+            repeat(2){if(Bridge.action(0,-9)!=0)inst.runOnMainSync{RustView.refreshAll()}}
+            val task=node("计时示例")
+            val event=automation.executeAndWaitForEvent({
+                assertTrue(task.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+            },{it.packageName==context.packageName && it.eventType==AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED},3000)
+            assertEquals("计时示例",event.contentDescription.toString())
+            assertTrue(task.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val sw=node("启用")
+            assertTrue(sw.isCheckable && sw.isChecked)
+            assertTrue(sw.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            waitFor("选中状态未刷新"){find(automation.rootInActiveWindow,"启用")?.isChecked==false}
+            node("启用").performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            SystemClock.sleep(250)
+            node("返回").performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            node("新增任务")
+            Log.i("TouchP0","UiAutomation focus, click, switch, back OK")
+        } finally {
+            inst.runOnMainSync{activity.finish()}
+            waitFor("Activity 窗口未回收"){Bridge.action(0,-5)==0}
+        }
+    }
+
+    @Test fun resourceChurn(){
+        val initial=Bridge.action(0,-5)
+        assertEquals(0L,Bridge.attach(999,0,0))
+        repeat(100){i->
+            val id=Bridge.attach(1,1,0)
+            val reader=ImageReader.newInstance(296,104,PixelFormat.RGBA_8888,3)
+            try{
+                assertEquals(1,Bridge.draw(id,reader.surface,296,104,2f,1f,i%2,0))
+                if(i==0)reader.acquireLatestImage()!!.use { assertEquals(296,it.width) }
+            }finally{
+                Bridge.release(id)
+                reader.close()
+            }
+            assertEquals(0,Bridge.action(id,1001))
+        }
+        assertEquals(0,Bridge.action(0,-8))
+        assertEquals(initial,Bridge.action(0,-5))
+        Log.i("TouchP0","100 surfaces released, remaining=0")
+    }
+    @Test fun overlays(){
+        val i=Intent(context,CounterService::class.java).putExtra("overlay",true)
+        try{
+            context.startForegroundService(i)
+            waitFor("双浮层未挂载"){Bridge.action(0,-5)==2}
+            SystemClock.sleep(1150)
+            val runs=Bridge.action(0,-6)
+            context.startService(i)
+            SystemClock.sleep(200)
+            assertEquals(runs,Bridge.action(0,-6))
+            assertEquals(2,Bridge.action(0,-5))
+            context.startService(i.setAction("close"))
+            waitFor("浮层未回收"){Bridge.action(0,-5)==0}
+        }finally{context.stopService(i)}
+        waitFor("计时未结束"){Bridge.action(0,-7)==0}
+    }
+}

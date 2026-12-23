@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.TouchTool" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F6F5FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

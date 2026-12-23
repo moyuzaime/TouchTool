@@ -1,0 +1,129 @@
+package org.touchtool.next
+
+import android.app.*
+import android.content.*
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.Toast
+
+/** 只处理 Android 平台请求；页面路由和命中由 Rust 决定。 */
+class MainActivity : Activity() {
+    private lateinit var page: RustView
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        page = RustView(this,0)
+        page.setOnApplyWindowInsetsListener { view, insets ->
+            val p = if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                intArrayOf(i.left,i.top,i.right,i.bottom)
+            } else intArrayOf(0,0,0,0)
+            val lp = view.layoutParams as ViewGroup.MarginLayoutParams
+            if (lp.leftMargin != p[0] || lp.topMargin != p[1] || lp.rightMargin != p[2] || lp.bottomMargin != p[3]) {
+                lp.setMargins(p[0],p[1],p[2],p[3])
+                view.layoutParams = lp
+            }
+            insets
+        }
+        setContentView(page)
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { goBack() }
+        }
+    }
+    private fun goBack() {
+        if (Bridge.action(0,-9) == 0) finish() else page.applyResult(16)
+    }
+    // 33 及以上已在 onCreate 注册系统手势回调，此处只供旧版本。
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Deprecated("旧系统返回键")
+    override fun onBackPressed() = goBack()
+    override fun onResume() { super.onResume(); page.refresh() }
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        page.requestApplyInsets()
+        page.refresh()
+    }
+}
+
+// 只有用户操作可以启动计时服务或请求系统授权。
+internal fun platform(context: Context, command: Int) {
+    val intent = Intent(context,CounterService::class.java)
+    when(command) {
+        10,12 -> {
+            if (command == 12 && !Settings.canDrawOverlays(context)) {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            }
+            intent.putExtra("overlay",command==12)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+        }
+        11 -> context.stopService(intent)
+        13 -> context.startService(intent.setAction("close"))
+    }
+}
+
+/** 计时实例不依赖 Activity，可由通知停止。 */
+class CounterService : Service() {
+    private val overlays = mutableListOf<RustView>()
+    private val wm get() = getSystemService(WindowManager::class.java)
+    override fun onBind(i:Intent?) = null
+    override fun onCreate(){
+        super.onCreate()
+        val channel = "rust_p0_timer"
+        val manager = getSystemService(NotificationManager::class.java)
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(channel,"原型计时",NotificationManager.IMPORTANCE_LOW))
+            Notification.Builder(this,channel)
+        } else Notification.Builder(this)
+        val stop = PendingIntent.getService(this,1,Intent(this,CounterService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
+        val show = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
+        startForeground(101,builder.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("点击助手 · P0 计时中")
+            .setContentIntent(show).addAction(android.R.drawable.ic_media_pause,"停止",stop).build())
+        Bridge.action(0,-1)
+        RustView.refreshAll()
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int{
+        when(intent?.action){
+            "stop" -> stopSelf()
+            "close" -> closeWindows()
+            else -> if (intent?.getBooleanExtra("overlay",false)==true && overlays.isEmpty() && Settings.canDrawOverlays(this)) {
+                try {
+                    for (role in 1..2) {
+                        val view = RustView(this,role)
+                        val d = resources.displayMetrics.density
+                        val type = if(Build.VERSION.SDK_INT>=26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+                        val lp = WindowManager.LayoutParams((148*d).toInt(), (52*d).toInt(), type,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT)
+                        lp.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                        lp.x = (8*d).toInt()
+                        lp.y = ((role*64-96)*d).toInt()
+                        wm.addView(view,lp)
+                        overlays.add(view)
+                    }
+                    Bridge.action(0,-3)
+                    RustView.refreshAll()
+                } catch (_:WindowManager.BadTokenException) { overlayFailure() }
+                  catch (_:SecurityException) { overlayFailure() }
+            }
+        }
+        return START_NOT_STICKY
+    }
+    private fun overlayFailure(){
+        closeWindows()
+        Toast.makeText(this,"无法打开悬浮窗，请检查系统权限",Toast.LENGTH_SHORT).show()
+    }
+    private fun closeWindows(){
+        overlays.forEach { wm.removeViewImmediate(it) }
+        overlays.clear()
+        Bridge.action(0,-4)
+        RustView.refreshAll()
+    }
+    override fun onDestroy(){
+        Bridge.action(0,-2)
+        closeWindows()
+        super.onDestroy()
+    }
+}

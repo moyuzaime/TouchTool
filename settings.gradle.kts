@@ -30,3 +30,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "TouchTool"
 include(":app")
+
+include(":nextApp")
+project(":nextApp").projectDir = file("next/android/app")
