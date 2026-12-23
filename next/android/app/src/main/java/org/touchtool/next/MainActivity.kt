@@ -10,6 +10,15 @@ import android.provider.Settings
 import android.view.*
 import android.widget.Toast
 
+/** 与 test 的 MainApplication 使用同一内存压力阈值，覆盖没有 Activity 的取样时段。 */
+class TouchApplication : Application() {
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level:Int) {
+        super.onTrimMemory(level)
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)RecognitionBridge.trim()
+    }
+}
+
 internal const val MODEL_MANAGER_LINK = "tt://open_tool?model_manager"
 
 // 显式 Intent 也须匹配完整链接，额外参数、片段及其他工具不进入模型管理。

@@ -78,9 +78,9 @@ K70 的 [模型与识别测试记录](acceptance/k70-models.log)、[连续测试
 
 - HyperOS 在纯后台离屏测试中记录了 `freezeUid SUCCESS`，同时测试线程的超时器也停止推进。启动前台 Activity 解除冻结后，测试超时立即返回。`ForegroundRenderRule` 通过测试宿主限时启动本应用，在前台运行目录、特殊控件、手柄与取样面板测试，结束后回收页面。设备需先解锁，不需要调整电池策略。首页标签图标和示例分组使用独立无障碍编号。
 - APK 使用 `libtouch_core.so`、项目内置 OpenCV 的 `libopencv_java4.so`、NDK 的 `libc++_shared.so` 和 LiteRT 2.3 的 `libLiteRt.so`、`liblitert_jni.so`。LiteRT 的 Kotlin 元数据版本高于当前插件，`:nextApp` 配置跳过版本检查，仅使用其 Java Interpreter 接口。
-- OCR 从应用私有 `files/model/<目录>/metadata.json` 与同目录的检测、识别 `.tflite` 文件读取，未预装模型。ZIP 根目录需包含 `metadata.json` 和各 `modelName` 对应的 `.tflite`。仅接受平铺的文件，最多 256 项、解包后共 512 MiB、元数据不超过 4 MiB。同 id 导入先验证文件和配置再替换。识别时才由 LiteRT 加载模型，导入成功不保证模型可推理。`androidTest/assets/det.tflite` 与 `rec.tflite` 是常量输出的测试图，只验证加载、检测外框、置信度、文字解码和区域偏移。真实模型的准确率尚未验证。
-- [原图与测试范围](../docs/UI组件说明.md#分项对照)列出测试样例的差别。多尺度模板使用 OpenCV 区域平均缩小或线性放大，二值掩码按输出尺寸取最近邻。灰度满分匹配会在相关系数受舍入影响时复核像素。尚未复刻 TouchVision 的模板缓存和 NEON 实现。
-- Rust 匹配器在合成图上检查七种参数分支。复杂轮廓面积、遮罩、边缘匹配、定向检测框和性能数据可能与原版不同。Android 8 起连续笔画可保留至少 120 毫秒的停顿，Android 7 采用连续路径。节点详情的来源布局无法获取时显示短横线。系统文件选择器回传、跨应用试点、长时间多指轨迹及逐像素一致性未验收。
+- OCR 从应用私有 `files/model/<目录>/metadata.json` 与同目录的检测、识别 `.tflite` 文件读取，未预装模型。ZIP 根目录需包含 `metadata.json` 和各 `modelName` 对应的 `.tflite`。仅接受平铺的文件，最多 256 项、解包后共 512 MiB、元数据不超过 4 MiB。同 id 导入先验证文件和配置再替换。识别时才由 LiteRT 加载模型，导入成功不保证模型可推理。`androidTest/assets/det.tflite` 与 `rec.tflite` 是常量输出的测试图，只验证加载、检测外框、置信度、文字解码和区域偏移。另在 K70 用真实 PaddleOCRv5 模型校验中文、数字和 15 行中文的识别顺序。测试包不附带该模型。
+- [原图与测试范围](../docs/UI组件说明.md#分项对照)列出测试样例的差别。多尺度模板使用 OpenCV 区域平均缩小或线性放大，二值掩码按输出尺寸取最近邻。灰度满分匹配会在相关系数受舍入影响时复核像素。TouchVision 缓存上限 32 MiB、512 项，按内容核验并复用派生模板。内存紧张时清理。上次未命中后可用 ARM64 NEON 平方差排除，遇到候选或预算不足仍执行原搜索，OpenCV 对照不读写该缓存。
+- Rust 匹配器在合成图上检查七种参数分支。复杂轮廓面积、遮罩、边缘匹配、定向检测框和性能数据可能与原版不同。Android 8 起连续笔画可保留长按与停顿，Android 7 采用连续路径。节点详情的来源布局无法获取时显示短横线。[K70 专项记录](acceptance/k70-vision.log)覆盖系统 ZIP 选择器回传和双指长轨迹。未验证跨应用试点及逐像素、逐帧一致性。
 
 ## 初版 P0 验证记录 · 2026-12-23
 

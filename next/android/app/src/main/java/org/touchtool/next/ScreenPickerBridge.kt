@@ -143,7 +143,8 @@ internal object ScreenPickerBridge {
 
     /** 仅显示已由用户请求并获系统接受的手势。独立透明层不接收输入。 */
     internal class TraceLayer(context:Context,points:JSONArray,private val tint:Int): View(context) {
-        private val start=SystemClock.uptimeMillis()
+        private var playTime=0
+        private var animator: android.animation.ValueAnimator?=null
         private val rows=List(points.length()){i->IntArray(5){j->points.getJSONArray(i).getInt(j)}}
         val bounds=Rect(rows.minOf{it[2]}-20,rows.minOf{it[3]}-20,rows.maxOf{it[2]}+20,rows.maxOf{it[3]}+20)
         val duration=rows.last()[0].coerceAtLeast(1)
@@ -172,17 +173,60 @@ internal object ScreenPickerBridge {
                 if(row[4]!=0) prev.remove(row[1])
             }
         }
+        // 首帧挂载后开始，沿用 Android 动画时长缩放，离开窗口立即取消。
+        fun start(finished:()->Unit) {
+            animator=android.animation.ValueAnimator.ofInt(0,duration).apply {
+                duration=this@TraceLayer.duration.toLong()
+                interpolator=android.view.animation.LinearInterpolator()
+                addUpdateListener {
+                    playTime=it.animatedValue as Int
+                    invalidate()
+                }
+                addListener(object: android.animation.AnimatorListenerAdapter(){
+                    override fun onAnimationEnd(animation:android.animation.Animator) {
+                        if(isAttachedToWindow) animate().alpha(0f).withEndAction { finished() }
+                    }
+                })
+                start()
+            }
+        }
+        override fun onDetachedFromWindow(){
+            animator?.removeAllListeners()
+            animator?.cancel()
+            animator=null
+            animate().cancel()
+            super.onDetachedFromWindow()
+        }
         override fun onDraw(canvas:Canvas) {
-            val time=(SystemClock.uptimeMillis()-start).toInt()
             getLocationOnScreen(origin)
             canvas.save()
             canvas.translate(-origin[0].toFloat(),-origin[1].toFloat())
-            render(canvas,time)
+            render(canvas,playTime)
             canvas.restore()
-            if(time<duration)postInvalidateOnAnimation()
+
         }
     }
     external fun frame(event: String): String
+
+    // 使用与面板相同的 Android 字体和实际像素宽度，保留原始识别文本作为整行点击值。
+    internal fun layoutOcrRows(hits:JSONArray,density:Float,image:Boolean) {
+        val width=((if(image)226 else 218)*density).toInt().coerceAtLeast(1)
+        val paint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply{textSize=14f*density}
+        for(i in 0 until hits.length()){
+            val row=hits.optJSONObject(i) ?: continue
+            val value=row.optString("text")
+            if(value.isEmpty())continue
+            val layout=android.text.StaticLayout.Builder.obtain(value,0,value.length,paint,width)
+                .setIncludePad(false).build()
+            val lines=JSONArray()
+            for(j in 0 until layout.lineCount){
+                val line=value.substring(layout.getLineStart(j),layout.getLineEnd(j)).trimEnd('\r','\n')
+                val measured=kotlin.math.ceil(paint.measureText(line)/density).toInt()+2
+                lines.put(JSONArray().put(line).put(measured))
+            }
+            row.put("visualLines",lines)
+        }
+    }
     private var current: Panel? = null
     fun close() { current?.finish("") }
     fun result(code: Int, result: Int, data: Intent?): Boolean {
@@ -238,6 +282,104 @@ internal object ScreenPickerBridge {
         private var captureRegion: JSONArray? = null
         var shot: Bitmap? = null
         var items = JSONArray()
+        private var transition: android.animation.ValueAnimator? = null
+        private var sheetShift:Float?=null
+        private var leaving: View? = null
+        internal var opening = ""
+        internal var fraction = 1f
+        // 系统菜单由触发控件的矩形展开，节点抽屉从屏幕底部入场。滚动和搜索不重播。
+        private fun marker(data:JSONArray,kind:String):Int =
+            (0 until data.length()).firstOrNull {data.getJSONArray(it).optString(0)==kind} ?: -1
+        private fun replaceItems(next:JSONArray) {
+            val oldPopup=marker(items,"popup")
+            val oldSheet=marker(items,"sheet")
+            val popup=marker(next,"popup")
+            val sheet=marker(next,"sheet")
+            val delta=if(oldSheet>=0 && sheet>=0) items.getJSONArray(oldSheet).getInt(2)-next.getJSONArray(sheet).getInt(2) else 0
+            val dragging=sheet>=0 && next.getJSONArray(sheet).optBoolean(5)
+            if (dragging && opening=="sheet") clearMotion()
+            val entering=when{
+                popup>=0 && oldPopup<0->"popup"
+                sheet>=0 && (oldSheet<0 || (!dragging && delta!=0))->"sheet"
+                else->""
+            }
+            if(entering.isNotEmpty()){
+                clearMotion()
+                opening=entering
+                sheetShift=if(delta==0)null else delta.toFloat()
+                fraction=0f
+                transition=android.animation.ValueAnimator.ofFloat(0f,1f).apply {
+                    duration=if(entering=="popup")250L else 512L
+                    interpolator=android.view.animation.LinearInterpolator()
+                    addUpdateListener { fraction=it.animatedValue as Float; invalidate() }
+                    start()
+                }
+            } else if (shown && ((oldPopup>=0 && popup<0)||(oldSheet>=0 && sheet<0))) {
+                clearMotion()
+                val index=if(oldPopup>=0)oldPopup else oldSheet
+                val commands=JSONArray()
+                for(i in index+1 until items.length()) commands.put(items.getJSONArray(i))
+                val header=items.getJSONArray(index)
+                runCatching { leaveLayer(header,commands) }
+            }
+            items=next
+        }
+        private fun clearMotion(){
+            transition?.cancel()
+            transition=null
+            fraction=1f
+            opening=""
+            leaving?.let { v->
+                v.animate().cancel()
+                runCatching { wm.removeViewImmediate(v) }
+            }
+            leaving=null
+        }
+        // 退出只保留菜单/抽屉指令，不持有或复制屏幕画面。浮层不接收点击且在下次取样前立即释放。
+        private fun leaveLayer(header:JSONArray,commands:JSONArray) {
+            val rect=Rect(header.getInt(1),header.getInt(2),header.getInt(3),header.getInt(4))
+            val ghost=object:View(context){
+                override fun onDraw(canvas:Canvas){
+                    canvas.translate(-rect.left.toFloat(),-rect.top.toFloat())
+                    drawItems(canvas,commands)
+                }
+            }
+            val params=WindowManager.LayoutParams(rect.width(),rect.height(),lp.type,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
+            params.gravity=Gravity.START or Gravity.TOP
+            params.x=rect.left
+            params.y=rect.top
+            wm.addView(ghost,params)
+            leaving=ghost
+            val motion=ghost.animate()
+            if(header.getString(0)=="popup") motion.alpha(0f).setDuration(300)
+            else motion.translationY(rect.height().toFloat()).setDuration(512).setInterpolator(android.view.animation.DecelerateInterpolator(2.5f))
+            motion.withEndAction {
+                if(leaving===ghost) {
+                    leaving=null
+                    runCatching { wm.removeViewImmediate(ghost) }
+                }
+            }.start()
+        }
+        private val revealCurve=android.view.animation.PathInterpolator(0f,0f,.2f,1f)
+        private val sheetCurve=android.view.animation.DecelerateInterpolator(2.5f)
+        internal fun enterLayer(canvas:Canvas,header:JSONArray) {
+            if(opening!=header.getString(0) || fraction>=1f)return
+            if(opening=="sheet") {
+                val dy=(sheetShift?:(header.getInt(4)-header.getInt(2)).toFloat())*(1f-sheetCurve.getInterpolation(fraction))
+                canvas.translate(0f,dy)
+                return
+            }
+            val f=revealCurve.getInterpolation(fraction)
+            val alpha=(255f*(.1f+.9f*(fraction*2.5f).coerceAtMost(1f))).roundToInt()
+            fun mix(i:Int):Float=header.getInt(i)*f+header.getInt(i+4)*(1f-f)
+            val box=RectF(mix(1),mix(2),mix(3),mix(4))
+            canvas.saveLayerAlpha(box,alpha)
+            canvas.clipRect(box)
+            canvas.translate(box.centerX()-(header.getInt(1)+header.getInt(3))/2f,
+                box.centerY()-(header.getInt(2)+header.getInt(4))/2f)
+        }
         var full = false
         var shown = false
         private var detachBack: (() -> Unit)? = null
@@ -289,9 +431,7 @@ internal object ScreenPickerBridge {
             if(Build.VERSION.SDK_INT>=28) params.layoutInDisplayCutoutMode=lp.layoutInDisplayCutoutMode
             wm.addView(layer,params)
             trace=layer
-            main.postDelayed({
-                if(trace===layer)layer.animate().alpha(0f).withEndAction { if(trace===layer)removeTrace() }
-            },layer.duration.toLong())
+            layer.post { if (trace===layer) layer.start { if(trace===layer)removeTrace() } }
         }
         var busy = false
         var previousX = 0
@@ -339,7 +479,6 @@ internal object ScreenPickerBridge {
         }
         var focusX = 0
         var focusY = 0
-        var playback = 0L
         var treeSnapshot = JSONArray()
         var documentCode = 0
         val timeout = Runnable { finish("") }
@@ -366,6 +505,7 @@ internal object ScreenPickerBridge {
             finish("")
         }
         fun removePanel() {
+            clearMotion()
             detachBack?.invoke()
             detachBack=null
             if (shown) runCatching { wm.removeViewImmediate(this) }
@@ -410,10 +550,8 @@ internal object ScreenPickerBridge {
                     dispatch(event("parameter").put("name","查找区域").put("value",value))
                 }
                 "copy" -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("颜色",result.getString("value")))
-                "sample" -> { playback=0L; sample() }
+                "sample" -> sample()
                 "play" -> {
-                    playback = SystemClock.uptimeMillis()
-                    invalidate()
                     // 仅本次按下播放按钮并松开才回放；自动刷新和恢复页面不触发。
                     if (input.optString("op") == "touch" && input.optInt("a") == MotionEvent.ACTION_UP && request.optBoolean("canPlay")) {
                         // 回放期间浮窗不接收任何点击，防止轨迹再次按下播放键。
@@ -428,7 +566,7 @@ internal object ScreenPickerBridge {
                         }
                         val orientation = wm.defaultDisplay.rotation
                         val accepted = service != null && SampleGesture.replay(service, result.getJSONArray("points"),size,
-                            {current===this && busy && orientation==wm.defaultDisplay.rotation && service===ScreenSampleService.active},::restoreTouch)
+                            {current===this && busy && orientation==wm.defaultDisplay.rotation && service===ScreenSampleService.active},::restoreTouch,pointTap=kind=="PinPoint")
                         if (accepted) runCatching { showTrace(result.getJSONArray("points")) } else restoreTouch()
                         if (!accepted) Toast.makeText(context,"无法回放，请检查无障碍服务和手势范围",Toast.LENGTH_SHORT).show()
                     }
@@ -456,7 +594,7 @@ internal object ScreenPickerBridge {
                     move()
                 }
                 "draw" -> {
-                    items = result.getJSONArray("items")
+                    replaceItems(result.getJSONArray("items"))
                     full = result.getBoolean("full")
                     lp.flags = if(full) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
                         else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -539,7 +677,7 @@ internal object ScreenPickerBridge {
                         else -> dispatch(e)
                     }
                 }.onFailure { fail() }
-            },150)
+            },300)
         }
         // 只保留用户确认的裁剪结果。PNG 编码移出 UI 线程。
         private fun crop(rect: JSONArray) {
@@ -691,7 +829,26 @@ internal object ScreenPickerBridge {
                     if(current!==this || task.get()){bitmap?.recycle();return@run}
                     matched.forEach{it.recycle()}
                     boxes=result.optJSONArray("hits")?:JSONArray()
-                    matched=if(bitmap!=null && cfg.optString("name")=="找图测试")thumbnails(bitmap,boxes) else emptyList()
+                    if(ocr)layoutOcrRows(boxes,d,kind=="PinImage")
+                    matched=when {
+                        bitmap==null -> emptyList()
+                        ocr && kind=="PinArea" -> {
+                            // 仅保留用户选取部分的低分辨率副本，不缓存整张截图。
+                            val r=cfg.getJSONArray("rect")
+                            val src=Rect(r.getInt(0),r.getInt(1),r.getInt(2),r.getInt(3))
+                            if(!src.intersect(0,0,bitmap.width,bitmap.height))emptyList()
+                            else {
+                                val factor=minOf(1f,240*d/src.width(),96*d/src.height())
+                                val thumb=Bitmap.createBitmap((src.width()*factor).toInt().coerceAtLeast(1),
+                                    (src.height()*factor).toInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888)
+                                Canvas(thumb).drawBitmap(bitmap,src,Rect(0,0,thumb.width,thumb.height),Paint(Paint.FILTER_BITMAP_FLAG))
+                                result.put("areaImage",true)
+                                listOf(thumb)
+                            }
+                        }
+                        cfg.optString("name") in setOf("找图测试","颜色测试") -> thumbnails(bitmap,boxes)
+                        else -> emptyList()
+                    }
                     bitmap?.recycle()
                     var completed=false
                     fun complete(){
@@ -714,7 +871,11 @@ internal object ScreenPickerBridge {
                         val x=(hit.getInt(0)+hit.getInt(2))/2
                         val y=(hit.getInt(1)+hit.getInt(3))/2
                         val points=JSONArray().put(JSONArray(listOf(0,0,x,y,0))).put(JSONArray(listOf(50,0,x,y,1)))
-                        if(x in 0 until size.x && y in 0 until size.y && SampleGesture.replay(service,points,size,{current===this && busy && rotation==wm.defaultDisplay.rotation},::complete,{showTrace(points)})){
+                        if(x in 0 until size.x && y in 0 until size.y && SampleGesture.replay(service,points,size,{current===this && busy && rotation==wm.defaultDisplay.rotation},::complete,{
+                            result.put("clicked",true)
+                            if(ocr)result.put("clickedBounds",hit)
+                            showTrace(points)
+                        },pointTap=true)){
                             main.postDelayed({complete()},1500)
                             return@run
                         }
@@ -865,8 +1026,6 @@ internal object ScreenPickerBridge {
             if (pts.length()==0) return
             val paths = mutableMapOf<Int,Path>()
             val all = Path()
-            val elapsed = if (playback>0 && bounds!=null) SystemClock.uptimeMillis()-playback else Long.MAX_VALUE
-            val animating = elapsed < pts.getJSONArray(pts.length()-1).getLong(0)
             val extent = RectF()
             for (i in 0 until pts.length()) {
                 val a = pts.getJSONArray(i)
@@ -874,27 +1033,29 @@ internal object ScreenPickerBridge {
                 val x = a.getInt(2).toFloat()
                 val y = a.getInt(3).toFloat()
                 if (i==0) extent.set(x,y,x,y) else extent.union(x,y)
-                if (animating && a.getLong(0)>elapsed) continue
                 val path = paths.getOrPut(id) { Path().apply { moveTo(x,y) } }
                 path.lineTo(x,y)
                 if (a.getInt(4)!=0) { all.addPath(path); paths.remove(id) }
             }
             paths.values.forEach { all.addPath(it) }
             if (bounds!=null) {
-                val source = extent
-                source.inset(-1f,-1f)
-                val target = RectF(bounds.getInt(0).toFloat(),bounds.getInt(1).toFloat(),bounds.getInt(2).toFloat(),bounds.getInt(3).toFloat())
-                val transform = Matrix()
-                transform.setRectToRect(source,target,Matrix.ScaleToFit.CENTER)
-                all.transform(transform)
+                // TouchPathView 采用固定 5px 线宽，单轴轨迹不会沿另一轴放大。
+                val width=(bounds.getInt(2)-bounds.getInt(0)-10).coerceAtLeast(1)
+                val height=(bounds.getInt(3)-bounds.getInt(1)-10).coerceAtLeast(1)
+                val scale=minOf(if(extent.width()==0f)1f else width/extent.width(),
+                    if(extent.height()==0f)1f else height/extent.height())
+                val matrix=Matrix()
+                matrix.setScale(scale,scale)
+                matrix.postTranslate(bounds.getInt(0)+width/2f-extent.centerX()*scale,
+                    bounds.getInt(1)+height/2f-extent.centerY()*scale)
+                all.transform(matrix)
             }
             p.color=color(data.getInt(2))
             p.style=Paint.Style.STROKE
-            p.strokeWidth=3*d
+            p.strokeWidth=if(bounds==null)10f else 5f
             p.strokeCap=Paint.Cap.ROUND
+            p.strokeJoin=Paint.Join.ROUND
             canvas.drawPath(all,p)
-            // 只绘制浮窗内的轨迹，不分发触摸事件。
-            if (animating) postInvalidateOnAnimation() else playback=0L
         }
         // 平台仅栅格化 Rust 布局命令。全屏坐标包含系统栏和刘海偏移。
         override fun onDraw(canvas: Canvas) {
@@ -920,6 +1081,10 @@ internal object ScreenPickerBridge {
                 for (r in regions) if (r.width()*r.height() in visibleAreas) canvas.drawRect(r,reveal)
                 canvas.restoreToCount(layer)
             }
+            drawItems(canvas,items)
+        }
+        private fun drawItems(canvas:Canvas,items:JSONArray) {
+            val saved=canvas.save()
             for (i in 0 until items.length()) {
                 val a=items.getJSONArray(i)
                 fun f(index: Int)=a.getInt(index).toFloat()
@@ -929,6 +1094,7 @@ internal object ScreenPickerBridge {
                 p.style=Paint.Style.FILL
                 p.strokeWidth=d
                 when (a.getString(0)) {
+                    "sheet","popup"->enterLayer(canvas,a)
                     "offset" -> canvas.translate(x,y)
                     "fill","box"->{
                         if (a.getString(0)=="box") p.style=Paint.Style.STROKE
@@ -973,6 +1139,7 @@ internal object ScreenPickerBridge {
                     }
                 }
             }
+            canvas.restoreToCount(saved)
         }
     }
 }

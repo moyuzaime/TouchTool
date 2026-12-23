@@ -31,17 +31,23 @@ class PickerLayoutDeviceTest {
         val w = (400*d).toInt()
         val h = (760*d).toInt()
         fun event(op:String) = JSONObject().put("op",op).put("w",w).put("h",h)
-        fun send(data:JSONObject)=JSONObject(ScreenPickerBridge.frame(data.toString()))
+        fun send(data:JSONObject):JSONObject {
+            if(data.optString("op")=="tested") data.optJSONArray("hits")?.let {
+                ScreenPickerBridge.layoutOcrRows(it,d,kind=="PinImage")
+            }
+            return JSONObject(ScreenPickerBridge.frame(data.toString()))
+        }
         fun tap(x:Int,y:Int):JSONObject {
             val action=event("touch").put("x",x).put("y",y)
             send(action.put("a",0))
             return send(action.put("a",1))
         }
-        fun capture(name:String, data:JSONObject) {
+        fun capture(name:String, data:JSONObject, sample:Bitmap?=null) {
             val width=data.getInt("w")
             val height=data.getInt("h")
             val panel=ScreenPickerBridge.Panel(host,null,JSONObject().put("kind",kind),{})
             panel.size.set(w,h)
+            panel.preview=sample
             panel.full=data.getBoolean("full")
             panel.items=data.getJSONArray("items")
             assertTrue(panel.items.length()>1)
@@ -54,6 +60,7 @@ class PickerLayoutDeviceTest {
         fun start(type:String,value:String="",test:JSONArray?=null):JSONObject {
             kind=type
             return send(event("init").put("kind",type).put("d",d.toDouble()).put("value",value)
+                .put("models",JSONArray().put("PaddleOcr"))
                 .put("canPlay",type=="PinTouchPath").put("test",test))
         }
         val configs=JSONArray().put(JSONObject().put("name","找图测试").put("type","FIND_IMAGE")
@@ -65,6 +72,89 @@ class PickerLayoutDeviceTest {
         val params=tap((145*d).toInt(),(24*d).toInt())
         assertTrue(params.toString().contains("恢复卡片值"))
         capture("threshold",params)
+        // 同一份正式绘制命令覆盖高级组合、复核开关、模板多选及恢复入口。
+        val advanced=JSONObject("""{
+            "相似度":{"value":"87"},"识别方式":{"value":"高级组合"},"查找区域":{"value":""},
+            "匹配算法":{"value":"边缘","options":["彩色","灰度","边缘"]},
+            "搜索策略":{"value":"降采样","options":["原图","降采样","金字塔"]},
+            "加速倍率":{"value":"两倍","options":["自动","两倍","四倍"]},
+            "边缘灵敏度":{"value":"中","options":["自动","低","中","高"]},
+            "颜色复核":{"value":"false"},
+            "模板比例":{"value":"","options":["0.5 倍","0.8 倍","1.0 倍","1.2 倍","1.5 倍"]}
+        }""")
+        fun action(scene:JSONObject,title:String):JSONObject {
+            val ops=scene.getJSONArray("items")
+            val row=(0 until ops.length()).map { ops.getJSONArray(it) }.first { it.optString(3)==title }
+            return tap(row.getInt(1),row.getInt(2))
+        }
+        fun testPage(type:String,name:String,fields:JSONObject):JSONObject {
+            val preview=start(type,"",JSONArray().put(JSONObject().put("name",name).put("fields",fields)))
+            assertEquals("recognize",action(preview,"swap_horiz").getString("op"))
+            return send(event("resize"))
+        }
+        val vision=testPage("PinImage","找图测试",advanced)
+        val settings=action(vision,"识别参数")
+        assertTrue(settings.toString().contains("颜色复核"))
+        capture("vision-settings",settings)
+        val scales=action(settings,"1.2 倍")
+        val applied=action(scales,"应用并识别")
+        assertEquals("1.2 倍",applied.getJSONObject("params").getString("模板比例"))
+        capture("node-test",testPage("PinNodePathString","控件测试",JSONObject("""{"精确身份":{"value":"true"}}""")))
+        val nodeCase=send(event("tested").put("hits",JSONArray("[[0,50,320,100],[40,300,160,390]]"))
+            .put("nodeDetails",JSONArray("""[{"text":"确定","clazz":"android.widget.Button","id":"screen:id/ok","clickable":true},{"text":"取消","clazz":"android.widget.Button"}]""")))
+        assertTrue(nodeCase.toString().contains("screen:id"))
+        capture("node-test-summary",nodeCase)
+        val nodeNext=action(nodeCase,"下一项")
+        assertTrue(nodeNext.toString().contains("取消"))
+        val nodeDetail=action(nodeNext,"属性 2/2")
+        capture("node-test-detail",nodeDetail)
+        val nodeOps=nodeDetail.getJSONArray("items")
+        val nodeFold=(0 until nodeOps.length()).map { nodeOps.getJSONArray(it) }.last { it.optString(3)=="icon_zoom_in_map" }
+        capture("node-test-folded",tap(nodeFold.getInt(1),nodeFold.getInt(2)))
+        // 模拟单行图片、长文本原文、回填及多命中；不调用系统识别或触摸服务。
+        val sample=Bitmap.createBitmap(496,130,Bitmap.Config.ARGB_8888)
+        Canvas(sample).apply {
+            drawColor(android.graphics.Color.WHITE)
+            drawText("TOUCH 2026",248f,86f,android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textAlign=android.graphics.Paint.Align.CENTER
+                color=android.graphics.Color.BLACK
+                textSize=58f
+            })
+        }
+        val ocr=JSONObject("""{"模型":{"value":"PaddleOcr"},"置信度":{"value":"60"},"文本":{"value":"2026"}}""")
+        testPage("PinImage","OCR 测试",ocr)
+        fun query(value:String)=send(event("parameter").put("name","文本").put("value",value))
+        val one=JSONArray().put(JSONObject().put("text","TOUCH 2026").put("confidence",96))
+        val hit=send(event("tested").put("hits",one))
+        assertTrue(hit.toString().contains("已匹配"))
+        assertFalse(hit.toString().contains("展开原文"))
+        capture("ocr-query-hit",hit,sample)
+        val miss=query("2030")
+        assertTrue(miss.toString().contains("未匹配"))
+        capture("ocr-query-miss",miss,sample)
+        // 与 test 的十五行 OCR 样例使用相同画布、文字、字号与查询条件。
+        val longImage=OcrFixture.image()
+        val ocrRows=JSONArray()
+        OcrFixture.labels.forEach { label -> ocrRows.put(JSONObject().put("text",label).put("confidence",99)) }
+        ocr.getJSONObject("置信度").put("value","77")
+        ocr.getJSONObject("文本").put("value","王者")
+        testPage("PinImage","OCR 测试",ocr)
+        val compact=send(event("tested").put("hits",ocrRows))
+        capture("ocr-query-compact",compact,longImage)
+        val expanded=action(compact,"icon_keyboard_arrow_down")
+        assertTrue(expanded.toString().contains("轻点原文填入待查文本"))
+        capture("ocr-query-expanded",expanded,longImage)
+        val selected=action(expanded,"日历")
+        assertTrue(selected.toString().contains("日历"))
+        capture("ocr-query-picked",selected,longImage)
+        assertTrue(query("时|通").toString().contains("下一项"))
+        val wrapText="这个识别结果需要自动换行才能完整显示全部文字\n末行点按回填原文"
+        val wrapPanel=send(event("tested").put("hits",JSONArray().put(JSONObject().put("text",wrapText).put("confidence",99))))
+        val wrapOpen=action(wrapPanel,"icon_keyboard_arrow_down")
+        assertTrue(wrapOpen.toString().contains("末行点按回填原文"))
+        capture("ocr-query-wrapped",wrapOpen,longImage)
+        longImage.recycle()
+        sample.recycle()
         start("PinArea")
         send(event("full"))
         send(event("touch").put("a",0).put("x",w/5).put("y",h/3))

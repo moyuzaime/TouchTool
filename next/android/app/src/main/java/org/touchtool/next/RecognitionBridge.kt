@@ -1,5 +1,7 @@
 package org.touchtool.next
 
+import java.util.function.BooleanSupplier
+import java.util.concurrent.atomic.AtomicBoolean
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
@@ -12,10 +14,17 @@ import java.util.concurrent.Executors
 internal object RecognitionBridge {
     private val main=Handler(Looper.getMainLooper())
     private val worker=Executors.newSingleThreadExecutor()
-    private external fun search(screen:IntArray,target:IntArray,config:String):String
+    private external fun search(screen:IntArray,target:IntArray,config:String,cancel:BooleanSupplier?):String
+
+    private external fun nativeTrim()
+    external fun cacheMetrics():LongArray
+    @Volatile private var used=false
+
+    // 内存压力回调不负责加载原生库。
+    fun trim(){if(used)nativeTrim()}
 
     // 同一行必须匹配同一层，正则从根开始逐层查找。
-    internal fun nodes(tree:JSONArray,query:String,regex:Boolean,exact:Boolean):JSONArray {
+    internal fun nodes(tree:JSONArray,query:String,regex:Boolean,exact:Boolean,details:JSONArray?=null,indices:JSONArray?=null):JSONArray {
         val hits=JSONArray()
         val lines=query.trimEnd().lines()
         if(query.isBlank() || lines.size>97)return hits
@@ -23,16 +32,23 @@ internal object RecognitionBridge {
         val paths=ArrayList<List<String>>()
         var best=0
         var candidate:JSONArray?=null
+        var bestNode=-1
+        // 坐标和属性始终使用相同的命中顺序，避免重叠控件之间错配。
+        fun append(box:JSONArray,i:Int):JSONArray {
+            indices?.put(i)
+            details?.put(tree.getJSONArray(i).optJSONObject(6) ?: JSONObject())
+            return hits.put(box)
+        }
         for(i in 0 until tree.length()){
             val n=tree.getJSONArray(i)
             val path=paths.getOrNull(n.getInt(4)).orEmpty()+n.getString(5)
             paths.add(path)
             val box=JSONArray(List(4){ n.getInt(it) })
             if(regex){
-                if(path.size==patterns.size && patterns.indices.all { patterns[it].containsMatchIn(path[it]) })hits.put(box)
+                if(path.size==patterns.size && patterns.indices.all { patterns[it].containsMatchIn(path[it]) })append(box,i)
                 continue
             }
-            if(path==lines)return hits.put(box)
+            if(path==lines)return append(box,i)
             if(exact || path.size>31)continue
             var index=path.lastIndex
             var score=0
@@ -53,9 +69,9 @@ internal object RecognitionBridge {
                 }
                 index--
             }
-            if(anchor && score>=30 && score>best){candidate=box;best=score}
+            if(anchor && score>=30 && score>best){candidate=box;best=score;bestNode=i}
         }
-        candidate?.let { hits.put(it) }
+        candidate?.let { append(it,bestNode) }
         return hits
     }
 
@@ -89,7 +105,9 @@ internal object RecognitionBridge {
     }
 
     private fun match(frame:Bitmap,image:Bitmap?,cfg:JSONObject,
-                      openCv:Boolean=cfg.optJSONObject("params")?.optString("识图引擎")=="OpenCV 对照"):JSONArray {
+                      openCv:Boolean=cfg.optJSONObject("params")?.optString("识图引擎")=="OpenCV 对照",cancelled:()->Boolean={false}):JSONArray {
+        val stop=BooleanSupplier { cancelled() }
+        if(cancelled())return JSONArray()
         val start=System.nanoTime()
         val screen=pixels(frame)
         val sourceNs=System.nanoTime()-start
@@ -98,7 +116,7 @@ internal object RecognitionBridge {
         cfg.put("width",frame.width)
         if(cfg.getString("kind")=="PinColor"){
             val rgb=cfg.getString("value").ifBlank{"(0,0,0)"}.substringBefore("@").trim('(',')').split(",").map { it.trim().toInt() }
-            return JSONArray(search(screen,intArrayOf(Color.rgb(rgb[0],rgb[1],rgb[2])),cfg.put("tw",1).toString()))
+            return JSONArray(search(screen,intArrayOf(Color.rgb(rgb[0],rgb[1],rgb[2])),cfg.put("tw",1).toString(),null))
         }
         requireNotNull(image)
         val p=cfg.getJSONObject("params")
@@ -108,16 +126,17 @@ internal object RecognitionBridge {
         val extract=System.nanoTime()
         val original=pixels(image)
         templateNs+=System.nanoTime()-extract
-        for(scale in scales.ifEmpty { if(p.optString("识别方式")=="多尺度识别")listOf(.8,1.0,1.2) else listOf(1.0) }){
+        val factors=scales.ifEmpty { if(p.optString("识别方式")=="多尺度识别")listOf(.8,1.0,1.2) else listOf(1.0) }
+        cfg.put("tw",image.width).put("multiScale",factors.size>1).put("openCv",openCv)
+        used=true
+        for(scale in factors){
             val w=kotlin.math.round(image.width*scale).toInt()
             val h=kotlin.math.round(image.height*scale).toInt()
             if(w !in 8..frame.width || h !in 8..frame.height)continue
-            val prepare=System.nanoTime()
-            val target=OpenCvPreview.scaledTemplate(original,image.width,scale)
-            templateNs+=System.nanoTime()-prepare
-            cfg.put("tw",w)
+            if(cancelled())return JSONArray()
             val before=System.nanoTime()
-            val rows=JSONArray(search(screen,target,cfg.put("openCv",openCv).toString()))
+            val rows=JSONArray(search(screen,original,cfg.put("scale",scale).toString(),stop))
+            if(cancelled())return JSONArray()
             searchNs+=System.nanoTime()-before
             repeat(rows.length()){ hits.add(rows.getJSONArray(it).put((scale*100).toInt())) }
         }
@@ -177,7 +196,7 @@ internal object RecognitionBridge {
         return best
     }
 
-    // 同一帧反复运行相同配置，每轮独立计算，用户可在轮次之间停止。
+    // 同一帧反复运行相同配置，每轮独立计算，支持轮次、比例和 SSD 条带之间停止。
     private fun measure(frame:Bitmap,image:Bitmap?,cfg:JSONObject,result:JSONObject,cancelled:()->Boolean,progress:(Int)->Unit):JSONArray {
         val runs=cfg.optInt("runs",1)
         if(runs==0){
@@ -185,7 +204,7 @@ internal object RecognitionBridge {
             val reports=JSONArray()
             fun measureOne(cv:Boolean):JSONArray{
                 val start=System.nanoTime()
-                val hits=match(frame,image,cfg,cv)
+                val hits=match(frame,image,cfg,cv,cancelled)
                 val elapsed=(System.nanoTime()-start)/1e6
                 reports.put(JSONObject().put("mode",if(cv)"OpenCV" else "TouchVision")
                     .put("elapsed",elapsed.toInt()).put("duration",elapsed)
@@ -195,6 +214,7 @@ internal object RecognitionBridge {
             val first=measureOne(firstCv)
             if(cancelled())return JSONArray()
             val second=measureOne(!firstCv)
+            if(cancelled())return JSONArray()
             val same=first.toString()==second.toString()
             repeat(2){reports.getJSONObject(it).put("same",same)}
             result.put("bench",reports).put("same",same)
@@ -207,10 +227,11 @@ internal object RecognitionBridge {
         for(i in times.indices){
             if(cancelled())return JSONArray()
             val start=System.nanoTime()
-            val next=match(frame,image,cfg)
+            val next=match(frame,image,cfg,cancelled=cancelled)
+            if(cancelled())return JSONArray()
             times[i]=System.nanoTime()-start
             if(i==0)hits=next else if(next.toString()!=hits.toString())changed++
-            if((i+1)%10==0)main.post {progress(i+1)}
+            if((i+1)%10==0)main.post {if(!cancelled())progress(i+1)}
         }
         val first=times.first()
         times.sort()
@@ -244,18 +265,35 @@ internal object RecognitionBridge {
             if(source!==frame && source!==image)source.recycle()
             return
         }
+        // 一次停止即锁定本轮请求。结果已排入主线程时仍需过滤旧命中和进度。
+        val stopped=AtomicBoolean(false)
+        fun isStopped():Boolean{
+            if(!stopped.get() && cancelled())stopped.set(true)
+            return stopped.get()
+        }
         val template=image?.copy(Bitmap.Config.ARGB_8888,false)
         worker.execute {
             try {
-                val hits=if(tree!=null)nodes(tree,cfg.getString("value"),cfg.optString("name")=="正则路径测试",p.optBoolean("精确身份",true))
-                else if(cfg.optBoolean("bench"))measure(requireNotNull(frame),template,cfg,reply,cancelled,progress)
-                else match(requireNotNull(frame),template,cfg)
+                val hits=if(isStopped())JSONArray() else if(tree!=null){
+                    val details=JSONArray()
+                    val indices=JSONArray()
+                    val matches=nodes(tree,cfg.getString("value"),cfg.optString("name")=="正则路径测试",p.optBoolean("精确身份",true),details,indices)
+                    reply.put("nodeDetails",details)
+                    // 详情与查找使用同一次冻结的树，重叠兄弟节点按原始索引定位。
+                    if(matches.length()>0)reply.put("nodeIndices",indices).put("nodeTree",tree)
+                    matches
+                }
+                else if(cfg.optBoolean("bench"))measure(requireNotNull(frame),template,cfg,reply,::isStopped,progress)
+                else match(requireNotNull(frame),template,cfg,cancelled=::isStopped)
                 reply.put("hits",hits)
                 if(cfg.has("timings"))reply.put("timings",cfg.getString("timings"))
             }catch(_:LinkageError){reply.put("error","无法加载识图引擎")}
             catch(_:Exception){reply.put("error","识别失败，请重试")}
             finally{template?.recycle()}
-            main.post { done(reply) }
+            main.post {
+                if(isStopped())done(JSONObject().put("op","tested").put("hits",JSONArray()).put("error","取消"))
+                else done(reply)
+            }
         }
     }
 }

@@ -127,6 +127,7 @@ struct ChoiceMenu {
     frame: Value,
     config: Value,
     bounds: Box4,
+    anchor: Box4,
     scroll: i32,
     limit: i32,
     row: i32,
@@ -183,6 +184,7 @@ impl Picker {
             frame,
             config,
             bounds: [left, top, left + width, top + height],
+            anchor: [x + l, y + t, x + r, y + b],
             scroll,
             limit,
             row,
@@ -201,6 +203,8 @@ impl Picker {
         } else {
             (0xececec, 0x1b1b1b, 0xcdcdcd, 0xdcd7eb)
         };
+        let [al, at, ar, ab] = popup.anchor;
+        items.push(json!(["popup", l, t, r, b, al, at, ar, ab]));
         items.push(json!(["fill", l, t, r, b, panel, 16]));
         items.push(json!(["box", l, t, r, b, stroke, 16]));
         let selected = text(&popup.config["value"]);
@@ -327,6 +331,8 @@ struct Picker {
     dark: bool,
     folded: bool,
     tree: bool,
+    sheet_offset: i32,
+    sheet_start: i32,
     query: String,
     node_mode: usize,
     node_filter: usize,
@@ -357,6 +363,7 @@ impl Picker {
     fn reset(&mut self) {
         self.mode = 0;
         self.tree = false;
+        self.sheet_offset = 0;
         self.details = Default::default();
         self.expanded.clear();
         self.menu = 0;
@@ -581,11 +588,31 @@ impl Picker {
                 self.menu = 0;
                 self.scroll = 0;
             }
+            46 if self.test.node_preview.is_some() => {
+                if let Some((nodes, selected, rect)) = self.test.node_preview.take() {
+                    self.nodes = nodes;
+                    self.selected = selected;
+                    self.rect = rect;
+                }
+                return self.detail_button(id);
+            }
             45..=48 | 50..=77 => return self.detail_button(id),
             44 => self.menu = 0,
-            8 => self.tree = true,
+            8 => {
+                self.tree = true;
+                self.sheet_offset = 0;
+            }
+            79 => {
+                self.sheet_offset = if self.sheet_offset == 0 {
+                    self.sheet_peek()
+                } else {
+                    0
+                }
+            }
             9 => self.tree = false,
-            18 => return json!({"op":"search","text":self.query,"y":self.h*3/10}),
+            18 => {
+                return json!({"op":"search","text":self.query,"y":self.h*3/10+self.sheet_offset+self.dp(48)})
+            }
             20000.. => {
                 let i = (id - 20000) as usize;
                 if let Some(info) = self
@@ -792,7 +819,24 @@ impl Picker {
                 self.reset();
             }
             "tested" => {
+                self.test.ocr_index = 0;
+                self.test.expanded = false;
+                self.test.raw_scroll = 0;
                 self.test.result = e.clone();
+                // 试点重新识别后，按实际点击框定位新列表中的匹配项。
+                if let Some(bounds) = e["clickedBounds"].as_array().filter(|b| b.len() == 4) {
+                    self.test.ocr_index = self
+                        .test
+                        .ocr_matches()
+                        .iter()
+                        .position(|row| {
+                            ["left", "top", "right", "bottom"]
+                                .iter()
+                                .enumerate()
+                                .all(|(i, key)| row[*key] == bounds[i])
+                        })
+                        .unwrap_or(0);
+                }
             }
             "parameter"
                 if matches!(text(&e["name"]), "控件身份" | "控件路径")
@@ -894,6 +938,9 @@ impl Picker {
                 let action = n(&e["a"]);
                 let (x, y) = (n(&e["x"]), n(&e["y"]));
                 if action == 3 {
+                    if self.pressed == -3 {
+                        self.sheet_offset = self.sheet_start;
+                    }
                     if self.kind == "PinTouchPath" && self.full {
                         if self.mode == 1 {
                             self.points.clear();
@@ -907,6 +954,7 @@ impl Picker {
                 }
                 if action == 0 {
                     self.last = [x, y];
+                    self.sheet_start = self.sheet_offset;
                     self.pressed = self
                         .buttons
                         .iter()
@@ -916,7 +964,7 @@ impl Picker {
                 }
                 if self.pressed == -119 {
                     let x0 = self.dp(30);
-                    let length = (self.dp(196)).max(1);
+                    let length = self.dp(self.test.panel_width() - 60).max(1);
                     let level = ((x - x0).clamp(0, length) * 100 + length / 2) / length;
                     let key = if self.test.rows[self.test.row]["name"] == "OCR 测试" {
                         "置信度"
@@ -929,13 +977,31 @@ impl Picker {
                     }
                     return self.draw();
                 }
-                if !self.full && self.test.testing() && !self.folded && self.last[1] >= self.dp(46)
+                if !self.full
+                    && !self.details.open
+                    && self.test.testing()
+                    && !self.folded
+                    && self.last[1] >= self.dp(46)
                 {
                     if action == 0 && self.pressed == 0 {
                         self.pressed = -80;
                     }
-                    if action == 2 && (self.pressed == -81 || (self.last[1] - y).abs() > self.dp(5))
+                    if action == 2
+                        && (matches!(self.pressed, -82 | -81)
+                            || (self.last[1] - y).abs() > self.dp(5))
                     {
+                        if (self.pressed <= -10000 || self.pressed == -82)
+                            && self.test.raw_limit > 0
+                        {
+                            self.test.raw_scroll = self
+                                .test
+                                .raw_scroll
+                                .saturating_add(self.last[1] - y)
+                                .clamp(0, self.test.raw_limit);
+                            self.pressed = -82;
+                            self.last[1] = y;
+                            return self.draw();
+                        }
                         self.test_scroll = self.test_scroll.saturating_add(self.last[1] - y).max(0);
                         self.pressed = -81;
                         self.last[1] = y.max(self.dp(46));
@@ -1020,7 +1086,7 @@ impl Picker {
                         }
                     }
                 } else if self.tree {
-                    if action == 1 && y < self.h * 3 / 10 {
+                    if action == 1 && y < self.h * 3 / 10 + self.sheet_offset {
                         return self.button(9);
                     }
                 } else if !self.full {
@@ -1653,7 +1719,14 @@ impl Picker {
             self.draw_nodes(&mut items, [surface, ink, primary]);
         }
         if self.details.open {
+            // 测试浮窗内复用属性面板，只在当前浮窗范围内绘制和命中。
+            let screen = (self.w, self.h);
+            if self.test.node_preview.is_some() {
+                self.buttons.clear();
+                (self.w, self.h) = (w, h);
+            }
             self.draw_detail(&mut items, [surface, ink, primary]);
+            (self.w, self.h) = screen;
         }
         json!({"op":"draw","w":w,"h":h,"full":self.full,"items":items,"zoom":self.zoom,"x":self.rect[0],"y":self.rect[1],"tree":self.tree,"rgb":self.picked,"range":self.range})
     }
@@ -1711,6 +1784,16 @@ mod tests {
         p.event(&json!({"op":"back"}));
         assert!(!p.zoom);
         assert_eq!(p.value, "(8,12,16)");
+    }
+    #[test]
+    fn trial_tap_tracks_live_ocr_position() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinArea","w":1080,"h":1920,"d":2,"test":[{"name":"OCR 测试","fields":{"文本":{"value":"编号"}}}]}));
+        let rows = json!([{"text":"无关"},{"text":"编号一","left":0,"top":1,"right":2,"bottom":3},{"text":"编号二","left":10,"top":11,"right":12,"bottom":13}]);
+        p.event(&json!({"op":"tested","clicked":true,"hits":rows,"clickedBounds":[10,11,12,13]}));
+        assert_eq!(p.test.ocr_hit().unwrap()["text"], "编号二");
+        p.event(&json!({"op":"tested","hits":rows}));
+        assert_eq!(p.test.ocr_index, 0);
     }
     #[test]
     fn manual_window_position_roundtrip() {

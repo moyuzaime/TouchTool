@@ -30,12 +30,14 @@ class ScreenPickerDeviceTest {
         val w=(400*d).toInt()
         val h=(760*d).toInt()
         fun msg(op:String)=event(op).put("w",w).put("h",h)
-        fun write(name:String,kind:String,frame:JSONObject) {
+        fun write(name:String,kind:String,frame:JSONObject,opening:String="",fraction:Float=1f) {
             val width=frame.getInt("w")
             val height=frame.getInt("h")
             val panel=ScreenPickerBridge.Panel(host,null,JSONObject().put("kind",kind),{})
             panel.full=frame.getBoolean("full")
             panel.items=frame.getJSONArray("items")
+            panel.opening=opening
+            panel.fraction=fraction
             panel.size.set(w,h)
             panel.layout(0,0,width,height)
             val out=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888)
@@ -74,18 +76,48 @@ class ScreenPickerDeviceTest {
         trace.render(android.graphics.Canvas(bitmap),40)
         assertEquals(android.graphics.Color.BLUE,bitmap.getPixel((90*d).toInt(),(222.5*d).toInt()))
         assertEquals(android.graphics.Color.TRANSPARENT,bitmap.getPixel((180*d).toInt(),(290*d).toInt()))
+        // 同一条合成轨迹导出中间帧和结束帧，校验第二条手指不与第一条串线。
+        val dual=JSONArray()
+        for(i in 0 until samples.length()){
+            val row=samples.getJSONArray(i)
+            dual.put(row)
+            dual.put(JSONArray().put(row.getInt(0)).put(2).put(w-row.getInt(2)).put(h-row.getInt(3)).put(row.getInt(4)))
+        }
+        val paths=ScreenPickerBridge.TraceLayer(host,dual,0xff00a9c7.toInt())
+        for ((name,time) in listOf("half" to 80,"end" to 160)){
+            bitmap.eraseColor(0xffe7e8ee.toInt())
+            paths.render(android.graphics.Canvas(bitmap),time)
+            assertEquals(0xff00a9c7.toInt(),bitmap.getPixel((90*d).toInt(),(222.5*d).toInt()))
+            assertEquals(0xff00a9c7.toInt(),bitmap.getPixel(w-(90*d).toInt(),h-(222.5*d).toInt()))
+            assertEquals(0xffe7e8ee.toInt(),bitmap.getPixel(w/2,h/2))
+            assertEquals(if(time==80)0xffe7e8ee.toInt() else 0xff00a9c7.toInt(),bitmap.getPixel((240*d).toInt(),(230*d).toInt()))
+            java.io.File(dir,"rust-picker-trace-$name.png").outputStream().use {
+                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+            }
+        }
         bitmap.recycle()
         val kind="PinNodePathString"
         send(msg("init").put("kind",kind).put("d",d.toDouble()))
         val nodes=JSONArray().put(JSONArray().put(0).put(0).put(w).put(h).put(-1).put("Root[0]"))
         val sheet=button(send(msg("full").put("nodes",nodes)),"more_horiz")
         assertTrue(sheet.getBoolean("tree"))
+        assertTrue(sheet.toString().contains("\"sheet\""))
+        write("node-sheet-enter",kind,sheet,"sheet",.15f)
         val x=w-(28*d).toInt()
-        val y=h*3/10+(26*d).toInt()
+        val handle=h*3/10+(24*d).toInt()
+        send(touch(0,w/2,handle))
+        val collapsed=send(touch(1,w/2,handle))
+        write("node-sheet-peek",kind,collapsed)
+        val low=h-(104*d).toInt()
+        send(touch(0,w/2,low))
+        send(touch(1,w/2,low))
+        val y=h*3/10+(74*d).toInt()
         send(touch(0,x,y))
         val menu=send(touch(1,x,y))
         assertTrue(menu.toString().contains("可编辑"))
-        val top=h*3/10+(52*d).toInt()
+        assertTrue(menu.toString().contains("\"popup\""))
+        write("node-menu-enter",kind,menu,"popup",.24f)
+        val top=h*3/10+(100*d).toInt()
         send(touch(0,w*3/4,top+(300*d).toInt()))
         send(touch(2,w*3/4,top+(50*d).toInt()))
         val scrolled=send(touch(1,w*3/4,top+(50*d).toInt()))
@@ -120,6 +152,9 @@ class ScreenPickerDeviceTest {
         val size=android.graphics.Point(200,400)
         val gesture=SampleGesture.build(JSONArray("[[0,0,50,80,0],[50,0,50,80,1]]"),size)
         assertEquals(1,gesture?.strokeCount)
+        val one=SampleGesture.steps(JSONArray("[[0,0,50,80,0],[50,0,50,80,1]]"),size,true)
+        assertEquals(1,one.size)
+        assertEquals(50L,one.single().getStroke(0).duration)
         assertEquals(50L,gesture?.getStroke(0)?.duration)
         assertNull(SampleGesture.build(JSONArray("[[0,0,50,80,0],[50,0,400,80,1]]"),size))
         val bitmap=android.graphics.Bitmap.createBitmap(100,200,android.graphics.Bitmap.Config.ARGB_8888)

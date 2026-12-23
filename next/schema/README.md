@@ -20,3 +20,9 @@
 - 工具页节点 95 进入管理页，96 复制模型管理链接。在管理页内 96 代表导入。`action(-11)` 用于链接入口，`action(-10,x)` 恢复手势轨迹偏好。
 - 返回 91 时用 `snapshot(id,91)` 读取 `op`。`list`、`import`、`delete`、`save` 在 OCR 工作线程串行处理。`copy` 只把指定标签复制到剪贴板。返回 92 时在两秒后重绘删除按钮，第二次点击按单个模型的时间戳确认。
 - `modelResult` 接收按时间排序的 `models`。OCR 行带 `detThreshold`、`boxScore`、`unclipRatio`，YOLO 行带 `labels`。离开页面后到达的结果只更新卡片选项，不改变当前路由。
+
+## 识别回传
+
+- OCR 试点成功时 `clickedBounds` 携带当前命中框。面板按此框恢复选中序号，重新识别时默认从第一条开始。`visualLines` 是按设备字体测得的显示行，点任一续行都使用原始 `text`。
+- 控件命中的 `hits`、`nodeDetails`、`nodeIndices` 按相同次序返回。`nodeTree` 是本次查找的节点快照，详情通过节点索引切换父子、同级，不以坐标推测身份。
+- `RecognitionBridge.cacheMetrics()` 依次返回缓存字节数、缓存项数、命中次数、缓存代次、平方差探测数、提前排除数和向量块数。取消检查在搜索条带之间执行，主线程回调前再次过滤已作废的命中。

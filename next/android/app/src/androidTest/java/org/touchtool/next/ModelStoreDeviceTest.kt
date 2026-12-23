@@ -117,7 +117,19 @@ class ModelStoreDeviceTest {
             frame("rust-model-dark",1)
             assertTrue(frame("rust-model-wide",0,wide).containsKey(51))
             assertTrue(frame("",1,wide).containsKey(51))
-            click(120)
+            // 不合法的阈值、框置信度和外扩比例必须整体拒绝，取消后恢复原值。
+            for ((i, value) in listOf("0","1.1","11").withIndex()) {
+                assertEquals(22,click(120+i))
+                type(value)
+            }
+            frame("rust-model-invalid")
+            assertEquals(16,click(51))
+            assertFalse(frame().containsKey(57))
+            click(1000)
+            assertEquals(16,click(57))
+            click(1000)
+            assertEquals(22,click(120))
+            assertEquals("0.1",Bridge.snapshot(id,1))
             type("0.45")
             assertEquals(91,click(51))
             val save=request()

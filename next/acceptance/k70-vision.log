@@ -1,0 +1,16 @@
+12-23 18:09:52.283 29951 29967 I TouchP0 : DocumentsUI cancel: unchanged
+12-23 18:09:55.579 29951 29967 I TouchP0 : DocumentsUI OCR: [{"text":"中文文字识别","confidence":99,"left":75,"top":55,"right":474,"bottom":132},{"text":"1234567890","confidence":99,"left":70,"top":192,"right":447,"bottom":257}]
+12-23 18:10:11.130 30913 30968 I TouchP0 : Self sample: own node, center RGB and replay ACTION_UP verified
+12-23 18:10:15.987 30913 30913 I TouchP0 : Multi replay: down=1 up=1 moves=193 cancel=0 elapsed=4843
+12-23 18:11:46.297 32289 32311 I TouchP0 : Vision cache: bytes=30384 entries=7 hits=8 probes=3 rejected=2 neonBlocks=6825 afterTrim=0
+12-23 18:11:50.568 32289 32311 I TestRunner: run finished: 19 tests, 0 failed, 0 ignored
+12-23 18:15:01.236  2829  2850 I TouchP0 : DocumentsUI OCR list: [首页, 通知, 日历, 设置, 文件管理, 备忘录, 相册, 音乐, 时钟, 计算器, 应用商店, 天气, 地图, 联系人, 王者荣耀]
+12-23 18:20:11.002  8099  8118 I TouchP0 : Vision cache: bytes=30384 entries=7 hits=8 probes=3 rejected=2 neonBlocks=6825 afterTrim=0
+12-23 18:20:13.967  8099  8118 I TestRunner: run finished: 32 tests, 0 failed, 0 ignored
+12-23 18:20:15.915 10009 10033 I TouchP0 : DocumentsUI cancel: unchanged
+12-23 18:20:19.218 10009 10033 I TouchP0 : DocumentsUI OCR: [{"text":"中文文字识别","confidence":99,"left":75,"top":55,"right":474,"bottom":132},{"text":"1234567890","confidence":99,"left":70,"top":192,"right":447,"bottom":257}]
+12-23 18:20:19.791 10009 10033 I TouchP0 : DocumentsUI OCR list: [首页, 通知, 日历, 设置, 文件管理, 备忘录, 相册, 音乐, 时钟, 计算器, 应用商店, 天气, 地图, 联系人, 王者荣耀]
+12-23 18:20:20.527 10009 10033 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
+12-23 18:20:23.796 10594 10610 I TouchP0 : Self sample: own node, center RGB and replay ACTION_UP verified
+12-23 18:20:28.682 10594 10594 I TouchP0 : Multi replay: down=1 up=1 moves=195 cancel=0 elapsed=4867
+12-23 18:20:29.634 10594 10610 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

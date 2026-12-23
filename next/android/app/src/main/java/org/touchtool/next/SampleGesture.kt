@@ -53,7 +53,9 @@ internal object SampleGesture {
                 val id = row.getInt(1)
                 if (row.getLong(0) != time || !seen.add(id)) break
                 val to = Point(row.getInt(2),row.getInt(3))
-                val from = last[id] ?: to
+                val from = last[id] ?: Point(to)
+                // 原版连续笔画不能起止重合；紧贴右边界时改向左偏 1px。
+                if (from==to && size.x>1) to.x+=if(to.x==size.x-1)-1 else 1
                 val more = row.getInt(4)==0
                 val path = Path().apply {
                     moveTo(from.x.toFloat(),from.y.toFloat())
@@ -76,8 +78,13 @@ internal object SampleGesture {
         return gestures
     }
 
-    fun replay(service: AccessibilityService, points: JSONArray, size: Point, valid: () -> Boolean, complete: () -> Unit, success: () -> Unit = {}): Boolean = runCatching {
-        val steps = if (android.os.Build.VERSION.SDK_INT >= 26) timeline(points,size) else listOfNotNull(build(points,size))
+    // 点击取点使用单笔画。轨迹录入才分帧投递，避免系统把用户要求的 50ms 点击拆成两次。
+    internal fun steps(points:JSONArray,size:Point,pointTap:Boolean):List<GestureDescription> {
+        if (pointTap || android.os.Build.VERSION.SDK_INT < 26) return listOfNotNull(build(points,size))
+        return timeline(points,size)
+    }
+    fun replay(service: AccessibilityService, points: JSONArray, size: Point, valid: () -> Boolean, complete: () -> Unit, success: () -> Unit = {}, pointTap: Boolean=false): Boolean = runCatching {
+        val steps = steps(points,size,pointTap)
         if (steps.isEmpty()) return false
         fun send(index: Int): Boolean = valid() && service.dispatchGesture(steps[index],object : AccessibilityService.GestureResultCallback(){
             override fun onCompleted(gestureDescription: GestureDescription) {

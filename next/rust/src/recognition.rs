@@ -34,6 +34,7 @@ fn allowed(name: &str, title: &str) -> bool {
                 | "原图复核"
                 | "最多匹配数"
                 | "识图引擎"
+                | "限制自研算子单线程"
         ),
         "颜色测试" => matches!(title, "相似度" | "区域限制"),
         "控件测试" => title == "精确身份",
@@ -188,12 +189,13 @@ use engine::search;
 pub(crate) use engine::{contour2, external_mask};
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_search(
-    mut env: jni::JNIEnv,
+pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_search<'local>(
+    mut env: jni::JNIEnv<'local>,
     _: jni::objects::JObject,
     screen: jni::objects::JIntArray,
     target: jni::objects::JIntArray,
     config: jni::objects::JString,
+    cancel: jni::objects::JObject<'local>,
 ) -> jni::sys::jstring {
     let out = (|| {
         let input: String = env.get_string(&config).ok()?.into();
@@ -211,7 +213,10 @@ pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_search(
             &read(&screen)?,
             &read(&target)?,
             &cfg,
-            &mut engine::Kernel { env: &mut env },
+            &mut engine::Kernel {
+                env: &mut env,
+                cancel,
+            },
         );
         if env.exception_check().ok()? {
             return None;

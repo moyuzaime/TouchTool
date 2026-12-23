@@ -1565,10 +1565,10 @@
       "source": "rust-node-tree.png",
       "out": "rust-node-tree.png",
       "boxes": [
-        {"n": 1, "x": 11, "y": 806, "w": 688, "h": 154},
-        {"n": 2, "x": 726, "y": 804, "w": 242, "h": 162},
-        {"n": 3, "x": 974, "y": 809, "w": 417, "h": 154},
-        {"n": 4, "x": 1184, "y": 1481, "w": 197, "h": 146}
+        {"n": 1, "x": 11, "y": 974, "w": 688, "h": 154},
+        {"n": 2, "x": 726, "y": 972, "w": 242, "h": 162},
+        {"n": 3, "x": 974, "y": 977, "w": 417, "h": 154},
+        {"n": 4, "x": 1184, "y": 1650, "w": 197, "h": 146}
       ]
     },
     {
@@ -1685,6 +1685,150 @@
       "out": "rust-picker-node-menu.png",
       "boxes": [
         {"n": 1, "x": 699, "y": 708, "w": 639, "h": 1635}
+      ]
+    },
+    {
+      "source": "rust-ocr-import.png",
+      "out": "rust-ocr-import.png",
+      "boxes": [
+        {"n": 1, "x": 23, "y": 214, "w": 708, "h": 311}
+      ]
+    },
+    {
+      "source": "rust-ocr-input.png",
+      "out": "rust-ocr-input.png",
+      "boxes": []
+    },
+    {
+      "source": "rust-multi-replay.png",
+      "out": "rust-multi-replay.png",
+      "boxes": []
+    },
+    {
+      "source": "rust-picker-trace-half.png",
+      "out": "rust-picker-trace-half.png",
+      "boxes": [
+        {"n": 1, "x": 162, "y": 644, "w": 522, "h": 428},
+        {"n": 2, "x": 712, "y": 1584, "w": 535, "h": 442}
+      ]
+    },
+    {
+      "source": "rust-picker-trace-end.png",
+      "out": "rust-picker-trace-end.png",
+      "boxes": [
+        {"n": 1, "x": 167, "y": 555, "w": 1061, "h": 527},
+        {"n": 2, "x": 288, "y": 1584, "w": 962, "h": 540}
+      ]
+    },
+    {
+      "source": "rust-picker-node-sheet-enter.png",
+      "out": "rust-picker-node-sheet-enter.png",
+      "boxes": [
+        {"n": 1, "x": 19, "y": 1618, "w": 1361, "h": 145}
+      ]
+    },
+    {
+      "source": "rust-picker-node-sheet-peek.png",
+      "out": "rust-picker-node-sheet-peek.png",
+      "boxes": [
+        {"n": 1, "x": 435, "y": 2155, "w": 535, "h": 232}
+      ]
+    },
+    {
+      "source": "rust-picker-node-menu-enter.png",
+      "out": "rust-picker-node-menu-enter.png",
+      "boxes": [
+        {"n": 1, "x": 783, "y": 1060, "w": 555, "h": 942}
+      ]
+    },
+    {
+      "source": "rust-vision-settings.png",
+      "out": "rust-vision-settings.png",
+      "boxes": [
+        {"n": 1, "x": 35, "y": 286, "w": 849, "h": 504},
+        {"n": 2, "x": 40, "y": 910, "w": 842, "h": 229}
+      ]
+    },
+    {
+      "source": "rust-node-test.png",
+      "out": "rust-node-test.png",
+      "boxes": [
+        {"n": 1, "x": 30, "y": 168, "w": 999, "h": 302},
+        {"n": 2, "x": 839, "y": 477, "w": 192, "h": 129}
+      ]
+    },
+    {
+      "source": "rust-node-test-summary.png",
+      "out": "rust-node-test-summary.png",
+      "boxes": [
+        {"n": 1, "x": 34, "y": 727, "w": 984, "h": 309},
+        {"n": 2, "x": 47, "y": 1046, "w": 963, "h": 163}
+      ]
+    },
+    {
+      "source": "rust-node-test-detail.png",
+      "out": "rust-node-test-detail.png",
+      "boxes": [
+        {"n": 1, "x": 22, "y": 110, "w": 98, "h": 108},
+        {"n": 2, "x": 64, "y": 411, "w": 929, "h": 162}
+      ]
+    },
+    {
+      "source": "rust-node-test-folded.png",
+      "out": "rust-node-test-folded.png",
+      "boxes": [
+        {"n": 1, "x": 25, "y": 112, "w": 113, "h": 111}
+      ]
+    },
+    {
+      "source": "rust-model-invalid.png",
+      "out": "rust-model-invalid.png",
+      "boxes": [
+        {"n": 1, "x": 61, "y": 641, "w": 746, "h": 426},
+        {"n": 2, "x": 616, "y": 1079, "w": 158, "h": 80}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-hit.png",
+      "out": "rust-ocr-query-hit.png",
+      "boxes": [
+        {"n": 1, "x": 43, "y": 1082, "w": 839, "h": 165}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-miss.png",
+      "out": "rust-ocr-query-miss.png",
+      "boxes": [
+        {"n": 1, "x": 42, "y": 1074, "w": 843, "h": 139}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-compact.png",
+      "out": "rust-ocr-query-compact.png",
+      "boxes": [
+        {"n": 1, "x": 228, "y": 1322, "w": 489, "h": 131}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-expanded.png",
+      "out": "rust-ocr-query-expanded.png",
+      "boxes": [
+        {"n": 1, "x": 53, "y": 1528, "w": 821, "h": 394}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-picked.png",
+      "out": "rust-ocr-query-picked.png",
+      "boxes": [
+        {"n": 1, "x": 21, "y": 910, "w": 875, "h": 166},
+        {"n": 2, "x": 47, "y": 1656, "w": 163, "h": 90}
+      ]
+    },
+    {
+      "source": "rust-ocr-query-wrapped.png",
+      "out": "rust-ocr-query-wrapped.png",
+      "boxes": [
+        {"n": 1, "x": 35, "y": 1364, "w": 854, "h": 242}
       ]
     }
   ]

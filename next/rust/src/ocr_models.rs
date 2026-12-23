@@ -172,9 +172,10 @@ impl Runtime {
                     .each_ref()
                     .map(|s| s.trim().parse::<f32>().unwrap_or(f32::NAN));
                 m.errors = std::array::from_fn(|j| !(values[j] > 0. && values[j] <= MAX[j]));
-                if let Some(j) = m.errors.iter().position(|e| *e) {
+                if m.errors.contains(&true) {
+                    // test 使用默认正按钮，校验失败同样关闭，重开从已保存值初始化。
+                    m.modal = None;
                     m.focus = None;
-                    m.popup_offset = j as f32 * 82.;
                     return 16;
                 }
                 let msg = json!({"op":"save","id":row.id,"detThreshold":values[0],"boxScore":values[1],"unclipRatio":values[2]});
@@ -378,7 +379,18 @@ impl Manager {
                 y += 16. * f
             }
             let time = format!("{}-{}", row.kind, row.date);
-            let tw = ((crate::catalog::text_width(&time) + 3.) * f).min((width - 16.).max(0.));
+            // 日期右对齐，先保留大写模型名和数字的完整宽度，剩余空间才给作者。
+            let units = time
+                .chars()
+                .map(|c| match c {
+                    'A'..='Z' => 0.75,
+                    '0'..='9' => 0.6,
+                    '-' => 0.44,
+                    _ => 1.04,
+                })
+                .sum::<f32>();
+            let date_font = (12. * f).min((width - 20.).max(1.) / units);
+            let tw = (date_font * units + 4.).min((width - 16.).max(0.));
             let aw = width - 16. - tw;
             if aw > 12. {
                 left(
@@ -391,7 +403,7 @@ impl Manager {
             }
             s.label(
                 rect(x + width - 8. - tw, y, tw, 16. * f),
-                12. * f,
+                date_font,
                 sub,
                 &time,
             )
@@ -702,6 +714,8 @@ mod tests {
         assert_eq!(tap(&mut r, id, APPLY), 16);
         assert_eq!(r.models.errors, [true; 3]);
         assert_eq!(r.models.request["op"], "list");
+        assert!(r.models.modal.is_none());
+        tap(&mut r, id, ROW);
         assert_eq!(tap(&mut r, id, 57), 16);
         tap(&mut r, id, ROW);
         assert_eq!(r.models.draft, ["0.1", "0.3", "1.5"]);

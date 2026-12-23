@@ -37,19 +37,27 @@ internal object OpenCvPreview {
             bgr[i*3+2]=(pixel ushr 16).toByte()
             if(mask!=null)mask[i]=if(pixel<0)(-1).toByte() else 0
         }
-        fun resize(bytes:ByteArray,channels:Int)=matrix(bytes,width,channels){ src->
-            output { dst->
-                if(channels==1) Imgproc.resize_0(src,dst,w.toDouble(),h.toDouble(),0.0,0.0,0)
-                else Imgproc.resize_0(src,dst,0.0,0.0,factor,factor,if(factor<1)3 else 1)
-                ByteArray(w*h*channels).also { check(Mat.nGetB(dst,0,0,it.size,it)==it.size) }
-            }
-        }
+        fun resize(bytes:ByteArray,channels:Int)=resizePlane(bytes,width,channels,factor,channels==1)
         val rgb=resize(bgr,3)
         val alpha=mask?.let { resize(it,1) }
         return IntArray(w*h){ i->
             (if(alpha==null || alpha[i].toInt()!=0) -0x1000000 else 0) or
                 ((rgb[i*3+2].toInt() and 255) shl 16) or
                 ((rgb[i*3+1].toInt() and 255) shl 8) or (rgb[i*3].toInt() and 255)
+        }
+    }
+
+    // 掩码走最近邻，灰度与 BGR 通道使用相同的颜色插值。
+    @JvmStatic fun resizePlane(bytes:ByteArray,width:Int,channels:Int,factor:Double,mask:Boolean):ByteArray {
+        val w=kotlin.math.round(width*factor).toInt()
+        val h=kotlin.math.round((bytes.size/(width*channels))*factor).toInt()
+        require(w>0 && h>0)
+        return matrix(bytes,width,channels){ src->
+            output { dst->
+                if(mask) Imgproc.resize_0(src,dst,w.toDouble(),h.toDouble(),0.0,0.0,0)
+                else Imgproc.resize_0(src,dst,0.0,0.0,factor,factor,if(factor<1)3 else 1)
+                ByteArray(w*h*channels).also { check(Mat.nGetB(dst,0,0,it.size,it)==it.size) }
+            }
         }
     }
 

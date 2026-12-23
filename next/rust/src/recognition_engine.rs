@@ -1,5 +1,11 @@
 //! 屏幕和模板使用相同特征、同一坐标系；降采样只影响候选搜索。
 use serde_json::Value;
+#[path = "recognition_cache.rs"]
+mod cache;
+#[path = "recognition_ssd.rs"]
+mod ssd;
+use cache::{Op, Pattern, CACHE};
+
 type Hit = [usize; 5];
 type Region = [usize; 4];
 #[derive(Clone, Copy)]
@@ -106,6 +112,7 @@ impl Plan {
 }
 
 // 在原图内裁剪后统一降采样，避免奇数起点引入一像素偏移。
+#[cfg_attr(test, derive(Clone))]
 struct Plane {
     bytes: Vec<u8>,
     mask: Vec<u8>,
@@ -125,15 +132,14 @@ impl Plane {
             vec![]
         };
         for y in t..bottom {
-            for &v in &im.data[y * im.w + l..y * im.w + right] {
-                if gray {
-                    bytes.push(luma(v) as u8)
-                } else {
-                    bytes.extend_from_slice(&[v as u8, (v >> 8) as u8, (v >> 16) as u8])
-                }
-                if mask.capacity() > 0 {
-                    mask.push(if v < 0 { 255 } else { 0 })
-                }
+            let row = &im.data[y * im.w + l..y * im.w + right];
+            if gray {
+                bytes.extend(row.iter().map(|&v| luma(v) as u8))
+            } else {
+                ssd::bgr(row, &mut bytes)
+            }
+            if mask.capacity() > 0 {
+                mask.extend(row.iter().map(|&v| if v < 0 { 255 } else { 0 }))
             }
         }
         Self {
@@ -231,9 +237,68 @@ impl Plane {
 #[cfg(target_os = "android")]
 pub(super) struct Kernel<'a, 'b> {
     pub env: &'a mut jni::JNIEnv<'b>,
+    pub cancel: jni::objects::JObject<'b>,
 }
 #[cfg(target_os = "android")]
 impl Kernel<'_, '_> {
+    // 仅由 JNI 调用线程检查当前请求；辅助线程只读取原子停止标志。
+    fn cancelled(&mut self) -> bool {
+        if self.cancel.is_null() {
+            return false;
+        }
+        self.env.exception_check().unwrap_or(true)
+            || self
+                .env
+                .call_method(&self.cancel, "getAsBoolean", "()Z", &[])
+                .and_then(|v| v.z())
+                .unwrap_or(true)
+    }
+    // 缩放的颜色和透明掩码仍使用同一 OpenCV 4.11 算子，缓存命中时不进 JNI。
+    fn resize(&mut self, t: &Plane, factor: f64) -> Option<Plane> {
+        use jni::objects::{JByteArray, JValue};
+        let w = (t.w as f64 * factor).round_ties_even() as usize;
+        let h = (t.h as f64 * factor).round_ties_even() as usize;
+        let mut process = |input: &[u8], channels: usize, mask: bool| {
+            if self.env.exception_check().ok()? {
+                return None;
+            }
+            let data = self
+                .env
+                .with_local_frame(8, |env| -> jni::errors::Result<_> {
+                    let pixels = env.byte_array_from_slice(input)?;
+                    let v = env
+                        .call_static_method(
+                            "org/touchtool/next/OpenCvPreview",
+                            "resizePlane",
+                            "([BIIDZ)[B",
+                            &[
+                                JValue::Object(&pixels),
+                                JValue::Int(t.w as i32),
+                                JValue::Int(channels as i32),
+                                JValue::Double(factor),
+                                JValue::Bool(mask.into()),
+                            ],
+                        )?
+                        .l()?;
+                    env.convert_byte_array(JByteArray::from(v))
+                })
+                .ok()?;
+            (data.len() == w * h * channels).then_some(data)
+        };
+        let bytes = process(&t.bytes, t.c, false)?;
+        let mask = if t.mask.is_empty() {
+            vec![]
+        } else {
+            process(&t.mask, 1, true)?
+        };
+        Some(Plane {
+            bytes,
+            mask,
+            w,
+            h,
+            c: t.c,
+        })
+    }
     fn edges(&mut self, data: &[u8], w: usize, low: i32) -> Option<Vec<u8>> {
         use jni::objects::{JByteArray, JValue};
         if self.env.exception_check().ok()? {
@@ -295,6 +360,12 @@ impl Kernel<'_, '_> {
 pub(super) struct Kernel;
 #[cfg(not(target_os = "android"))]
 impl Kernel {
+    fn cancelled(&mut self) -> bool {
+        false
+    }
+    fn resize(&mut self, t: &Plane, factor: f64) -> Option<Plane> {
+        (factor == 0.5).then(|| t.reduce(2))
+    }
     fn edges(&mut self, g: &[u8], w: usize, low: i32) -> Option<Vec<u8>> {
         let mut out = vec![0; g.len()];
         for y in 1..g.len() / w - 1 {
@@ -504,20 +575,26 @@ impl Pass {
         out
     }
 }
-fn contour_planes(k: &mut Kernel, s: &Plane, t: &Plane, low: i32) -> Option<(Plane, Plane)> {
-    let tmp = t.edges(k, low)?;
+fn reduced(t: &Pattern, factor: usize) -> Pattern {
+    CACHE
+        .derive(t, Op::Reduce(factor), || Some(t.reduce(factor)))
+        .unwrap()
+}
+fn outline(k: &mut Kernel, t: &Pattern, low: i32) -> Option<Pattern> {
+    CACHE.derive(t, Op::Edge(low), || t.edges(k, low))
+}
+fn contour_planes(k: &mut Kernel, s: &Plane, t: &Pattern, low: i32) -> Option<(Plane, Pattern)> {
+    let tmp = outline(k, t, low)?;
     if tmp.bytes.iter().filter(|&&i| i > 0).count() < 4 {
         return None;
     }
     Some((s.edges(k, low)?, tmp))
 }
-fn detect(k: &mut Kernel, s: &Plane, t: &Plane, p: &Plan, raw: bool) -> Vec<Hit> {
+fn detect(k: &mut Kernel, s: &Plane, t: &Pattern, p: &Plan, raw: bool) -> Vec<Hit> {
     let threshold = p.threshold as f32 / 100.;
     let mut low = if t.mask.is_empty() { p.edge } else { 0 };
     if low == -1 {
-        low = if t
-            .edges(k, 50)
-            .is_some_and(|e| e.bytes.iter().filter(|&&x| x > 0).count() >= 8)
+        low = if outline(k, t, 50).is_some_and(|e| e.bytes.iter().filter(|&&x| x > 0).count() >= 8)
         {
             50
         } else {
@@ -535,7 +612,7 @@ fn detect(k: &mut Kernel, s: &Plane, t: &Plane, p: &Plan, raw: bool) -> Vec<Hit>
         }
     }
     let mut factor = 1 << levels;
-    let small = (factor > 1).then(|| (s.reduce(factor), t.reduce(factor)));
+    let small = (factor > 1).then(|| (s.reduce(factor), reduced(t, factor)));
     let (src, tmp) = if let Some((a, b)) = &small {
         if !b.mask.is_empty() && b.mask.iter().all(|x| *x == 0) {
             factor = 1;
@@ -589,7 +666,7 @@ fn detect(k: &mut Kernel, s: &Plane, t: &Plane, p: &Plan, raw: bool) -> Vec<Hit>
     let mut out_h = tmp.h * factor;
     if pyramid {
         for level in (0..levels).rev() {
-            let layer = (level > 0).then(|| (s.reduce(1 << level), t.reduce(1 << level)));
+            let layer = (level > 0).then(|| (s.reduce(1 << level), reduced(t, 1 << level)));
             let (a, b) = layer.as_ref().map(|(a, b)| (a, b)).unwrap_or((s, t));
             let outline = if low > 0 {
                 contour_planes(k, a, b, low)
@@ -673,19 +750,93 @@ pub(super) fn search_kernel(
         coord(2).min(s.w),
         coord(3).min(s.h),
     ];
-    if r[0] + t.w > r[2] || r[1] + t.h > r[3] {
-        return vec![];
-    }
-    let plan = Plan::new(cfg, t.w.min(t.h));
     if cfg["kind"] == "PinColor" {
-        return colors(s, r, target[0], cfg, plan.threshold);
+        if r[0] >= r[2] || r[1] >= r[3] {
+            return vec![];
+        }
+        return colors(s, r, target[0], cfg, Plan::new(cfg, 1).threshold);
     }
-    if t.w.min(t.h) < 8 {
+    let scale = cfg["scale"].as_f64().unwrap_or(1.);
+    if !(0.5..=1.5).contains(&scale) {
         return vec![];
     }
-    let src = Plane::from(s, r, plan.gray, false);
-    let tmp = Plane::from(t, [0, 0, t.w, t.h], plan.gray, true);
-    let mut hits = detect(k, &src, &tmp, &plan, cfg["openCv"] == true);
+    let tw = (t.w as f64 * scale).round_ties_even() as usize;
+    let th = (t.h as f64 * scale).round_ties_even() as usize;
+    if tw.min(th) < 8 || r[0] + tw > r[2] || r[1] + th > r[3] {
+        return vec![];
+    }
+    let plan = Plan::new(cfg, tw.min(th));
+    let raw = cfg["openCv"] == true;
+    let mut tmp = CACHE.original(t, raw);
+    if !tmp.mask.is_empty() && tmp.mask.iter().all(|&a| a == 0) {
+        return vec![];
+    }
+    if plan.gray {
+        tmp = CACHE
+            .derive(&tmp, Op::Gray, || {
+                Some(Plane {
+                    bytes: tmp.gray(),
+                    mask: tmp.mask.clone(),
+                    w: tmp.w,
+                    h: tmp.h,
+                    c: 1,
+                })
+            })
+            .unwrap();
+    }
+    if scale != 1. {
+        let Some(next) = CACHE.derive(&tmp, Op::Scale(scale.to_bits()), || k.resize(&tmp, scale))
+        else {
+            return vec![];
+        };
+        tmp = next;
+    }
+    let src = std::sync::Arc::new(Plane::from(s, r, plan.gray, false));
+    let probe = !raw
+        && !plan.gray
+        && plan.edge == 0
+        && !plan.balanced
+        && plan.levels == 0
+        && plan.limit == 1
+        && (90..100).contains(&plan.threshold)
+        && scale == 1.
+        && cfg["multiScale"] != true
+        && matches!(
+            cfg["params"]["识别方式"].as_str(),
+            Some("标准识别" | "高级组合")
+        )
+        && (cfg["params"]["识别方式"] != "高级组合"
+            || !matches!(
+                cfg["params"]["搜索策略"].as_str(),
+                Some("降采样" | "金字塔")
+            ))
+        && tw * th <= 16384
+        && src.w * src.h >= 4096.max(4 * tw * th)
+        && (!tmp.mask.is_empty() || tmp.flat());
+    if probe
+        && tmp.should_probe()
+        && ssd::reject(
+            src.clone(),
+            tmp.image.clone(),
+            CACHE.stats(&tmp),
+            plan.threshold,
+            cfg["params"]["限制自研算子单线程"] == "true",
+            &mut || k.cancelled(),
+        )
+    {
+        return vec![];
+    }
+    // 中断不能回落到全图搜索，也不能将取消记为本次未命中。
+    if k.cancelled() {
+        return vec![];
+    }
+    let mut hits = detect(k, &src, &tmp, &plan, raw);
+    if k.cancelled() {
+        return vec![];
+    }
+    if probe {
+        tmp.missed(hits.is_empty())
+    }
     for hit in &mut hits {
         hit[0] += r[0];
         hit[2] += r[0];
@@ -984,4 +1135,39 @@ mod tests {
         }
         assert_eq!(contour2(&ring, 12, 0), 242);
     }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_nativeTrim(
+    _: jni::JNIEnv,
+    _: jni::objects::JObject,
+) {
+    CACHE.clear()
+}
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_cacheMetrics(
+    env: jni::JNIEnv,
+    _: jni::objects::JObject,
+) -> jni::sys::jlongArray {
+    use std::sync::atomic::Ordering::Relaxed;
+    let [bytes, entries, hits, epoch] = CACHE.snapshot();
+    let values = [
+        bytes,
+        entries,
+        hits,
+        epoch,
+        ssd::PROBES.load(Relaxed),
+        ssd::REJECTIONS.load(Relaxed),
+        ssd::VECTOR_BLOCKS.load(Relaxed),
+    ]
+    .map(|v| v as i64);
+    let Ok(out) = env.new_long_array(values.len() as i32) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_long_array_region(&out, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    out.into_raw()
 }

@@ -75,6 +75,15 @@ class RecognitionDeviceTest {
         assertEquals(23,row.getInt("right"))
         assertEquals(34,row.getInt("bottom"))
     }
+    @Test fun overlappingNodesRetainOwnDetails(){
+        val tree=JSONArray().put(JSONArray(listOf(0,0,80,80,-1,"Root")))
+        for(i in 1..2)tree.put(JSONArray(listOf(2,4,20,40,0,"Button$i",JSONObject().put("text","按钮$i"))))
+        val details=JSONArray()
+        val hits=RecognitionBridge.nodes(tree,"Root\nButton.*",true,true,details)
+        assertEquals(2,hits.length())
+        assertEquals("按钮1",details.getJSONObject(0).getString("text"))
+        assertEquals("按钮2",details.getJSONObject(1).getString("text"))
+    }
     @Test fun exactAndRegexPath(){
         val tree=JSONArray().put(JSONArray(listOf(0,0,80,80,-1,"Root[1]")))
             .put(JSONArray(listOf(2,4,20,40,0,"Text[id=hello][1]")))

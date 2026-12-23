@@ -66,9 +66,21 @@ impl Picker {
     pub(super) fn draw_nodes(&mut self, items: &mut Vec<Value>, [surface, ink, primary]: [i32; 3]) {
         let (w, h) = (self.w, self.h);
         let dp = |n: i32| (n as f32 * self.d).round() as i32;
-        let top = h * 3 / 10;
+        let base = h * 3 / 10 + self.sheet_offset;
+        let top = base + dp(48);
         self.buttons.clear();
-        items.push(json!(["fill", 0, top, w, h, surface, 24]));
+        items.push(json!(["sheet", 0, base, w, h, self.pressed == -3]));
+        items.push(json!(["fill", 0, base, w, h + dp(24), surface, 24]));
+        items.push(json!([
+            "fill",
+            w / 2 - dp(16),
+            base + dp(22),
+            w / 2 + dp(16),
+            base + dp(26),
+            0x99989c,
+            2
+        ]));
+        self.buttons.push(([0, base, w, top], 79));
         items.push(json!(["icon", dp(22), top + dp(26), "search", ink]));
         let field = (w - dp(192)).max(w / 4);
         items.push(json!([
@@ -133,59 +145,6 @@ impl Picker {
         ]));
         let y0 = top + dp(52);
         let row_h = dp(48);
-        if self.menu != 0 {
-            self.buttons.clear();
-            self.buttons.push(([0, 0, w, h], 44));
-            let labels: &[&str] = if self.menu == 1 { &TYPES } else { &FILTERS };
-            let row_h = dp(48);
-            let left = if self.menu == 1 { dp(8) } else { w / 2 };
-            let right = left + (w / 2 - dp(8)).min(dp(180));
-            let visible = (h - y0 - dp(8))
-                .min(dp(412))
-                .min(row_h * labels.len() as i32 + dp(16))
-                .max(1);
-            let limit = (row_h * labels.len() as i32 + dp(16) - visible).max(0);
-            self.menu_scroll = self.menu_scroll.clamp(0, limit);
-            let fill = if self.dark { 0x35343b } else { 0xececec };
-            items.push(json!(["fill", left, y0, right, y0 + visible, fill, 16]));
-            items.push(json!([
-                "box",
-                left,
-                y0,
-                right,
-                y0 + visible,
-                if self.dark { 0x54545a } else { 0xcecece },
-                16
-            ]));
-            for (idx, label) in labels.iter().enumerate() {
-                let y = y0 + dp(8) + idx as i32 * row_h - self.menu_scroll;
-                if y + row_h / 2 < y0 + dp(8) || y + row_h / 2 > y0 + visible - dp(8) {
-                    continue;
-                }
-                let width = dp(14 * label.chars().count() as i32).min(right - left - dp(16));
-                let x = (left + dp(24) + width / 2).min(right - dp(8) - width / 2);
-                items.push(json!(["text", x, y + row_h / 2, label, 14, ink, width]));
-                self.buttons.push((
-                    [left, y.max(y0), right, (y + row_h).min(y0 + visible)],
-                    30 + idx as i32,
-                ));
-            }
-            if limit > 0 {
-                let track = visible - dp(16);
-                let len = (track * visible / (visible + limit)).max(dp(10));
-                let y = y0 + dp(8) + (track - len) * self.menu_scroll / limit;
-                items.push(json!([
-                    "fill",
-                    right - dp(11),
-                    y,
-                    right - dp(7),
-                    y + len,
-                    0x99989c,
-                    0
-                ]));
-            }
-            return;
-        }
         // 只检索用户刚刚取样或导入的内容；无效正则回退普通文本匹配。
         let q = self.query.to_lowercase();
         let regex = if q.is_empty() {
@@ -311,6 +270,79 @@ impl Picker {
                 .push(([x + dp(12), y, x + dp(60), y + row_h], 20000 + id as i32));
             self.buttons
                 .push(([w - dp(52), y, w, y + row_h], 10000 + id as i32));
+        }
+        if self.menu != 0 {
+            self.buttons.clear();
+            self.buttons.push(([0, 0, w, h], 44));
+            let labels: &[&str] = if self.menu == 1 { &TYPES } else { &FILTERS };
+            let row_h = dp(48);
+            let anchor = x - space * (3 - self.menu as i32);
+            let width = dp(180).min(w - dp(16)).max(1);
+            let left = anchor.min(w - width - dp(8)).max(0);
+            let right = left + width;
+            let below = h - y0 - dp(8);
+            let above = top - dp(32);
+            let visible = below
+                .max(above)
+                .min(dp(412))
+                .min(row_h * labels.len() as i32 + dp(16))
+                .max(1);
+            let y0 = if below >= visible {
+                y0
+            } else {
+                (top - visible).max(0)
+            };
+            let limit = (row_h * labels.len() as i32 + dp(16) - visible).max(0);
+            self.menu_scroll = self.menu_scroll.clamp(0, limit);
+            let fill = if self.dark { 0x35343b } else { 0xececec };
+            items.push(json!([
+                "popup",
+                left,
+                y0,
+                right,
+                y0 + visible,
+                anchor,
+                top + dp(6),
+                anchor + space,
+                top + dp(46)
+            ]));
+            items.push(json!(["fill", left, y0, right, y0 + visible, fill, 16]));
+            items.push(json!([
+                "box",
+                left,
+                y0,
+                right,
+                y0 + visible,
+                if self.dark { 0x54545a } else { 0xcecece },
+                16
+            ]));
+            for (idx, label) in labels.iter().enumerate() {
+                let y = y0 + dp(8) + idx as i32 * row_h - self.menu_scroll;
+                if y + row_h / 2 < y0 + dp(8) || y + row_h / 2 > y0 + visible - dp(8) {
+                    continue;
+                }
+                let width = dp(14 * label.chars().count() as i32).min(right - left - dp(16));
+                let x = (left + dp(24) + width / 2).min(right - dp(8) - width / 2);
+                items.push(json!(["text", x, y + row_h / 2, label, 14, ink, width]));
+                self.buttons.push((
+                    [left, y.max(y0), right, (y + row_h).min(y0 + visible)],
+                    30 + idx as i32,
+                ));
+            }
+            if limit > 0 {
+                let track = visible - dp(16);
+                let len = (track * visible / (visible + limit)).max(dp(10));
+                let y = y0 + dp(8) + (track - len) * self.menu_scroll / limit;
+                items.push(json!([
+                    "fill",
+                    right - dp(11),
+                    y,
+                    right - dp(7),
+                    y + len,
+                    0x99989c,
+                    0
+                ]));
+            }
         }
     }
 }
@@ -465,7 +497,36 @@ impl Picker {
         }
         self.draw()
     }
+    pub(super) fn sheet_peek(&self) -> i32 {
+        (self.h - self.h * 3 / 10 - self.dp(128)).max(0)
+    }
     pub(super) fn node_drag(&mut self, x: i32, y: i32, action: i32) -> bool {
+        if self.tree && !self.details.open && self.menu == 0 {
+            let dy = y - self.last[1];
+            if action == 2 && (self.pressed == -3 || (self.pressed == 79 && dy.abs() > self.dp(4)))
+            {
+                self.pressed = -3;
+                self.sheet_offset = (self.sheet_offset + dy)
+                    .clamp(0, (self.h - self.h * 3 / 10 - self.dp(8)).max(0));
+                self.last = [x, y];
+                return true;
+            }
+            if action == 1 && self.pressed == -3 {
+                self.pressed = 0;
+                let peek = self.sheet_peek();
+                if self.sheet_offset > peek + self.dp(64) {
+                    self.tree = false;
+                    self.sheet_offset = 0;
+                } else {
+                    self.sheet_offset = if self.sheet_offset > peek / 2 {
+                        peek
+                    } else {
+                        0
+                    };
+                }
+                return true;
+            }
+        }
         if action != 2 {
             return false;
         }
@@ -779,6 +840,56 @@ mod tests {
         assert_eq!(p.range, [55, 100]);
     }
 
+    #[test]
+    fn sheet_and_menu_markers_keep_anchor_and_bounds() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinNodePathString","w":400,"h":760}));
+        p.event(&json!({"op":"full","w":400,"h":760,"nodes":[[0,0,400,760,-1,"Root",{}]]}));
+        let sheet = p.button(8);
+        let rows = sheet["items"].as_array().unwrap();
+        assert!(rows
+            .iter()
+            .any(|item| *item == json!(["sheet", 0, 228, 400, 760, false])));
+        let menu = p.button(29);
+        let rows = menu["items"].as_array().unwrap();
+        let split = rows.iter().position(|item| item[0] == "popup").unwrap();
+        assert!(rows[..split].iter().any(|item| item[3] == "Root"));
+        let marker = &rows[split];
+        assert_eq!(marker[2], 328);
+        assert_eq!(marker[4], 740);
+        assert!(n(&marker[5]) <= 372 && n(&marker[7]) >= 372);
+        assert_eq!(marker[6], 282);
+        let dismissed = p.button(44);
+        assert!(dismissed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item[0] != "popup"));
+    }
+    #[test]
+    fn drawer_handle_tap_drag_and_cancel() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinNodePathString","w":400,"h":760}));
+        p.event(&json!({"op":"full","w":400,"h":760}));
+        p.button(8);
+        let finger = |a, y| json!({"op":"touch","a":a,"x":200,"y":y});
+        for a in [0, 1] {
+            p.event(&finger(a, 252));
+        }
+        assert_eq!(p.sheet_offset, 404);
+        for (a, y) in [(0, 656), (2, 410), (3, 410)] {
+            p.event(&finger(a, y));
+        }
+        assert_eq!(p.sheet_offset, 404);
+        for (a, y) in [(0, 656), (2, 410), (1, 410)] {
+            p.event(&finger(a, y));
+        }
+        assert_eq!(p.sheet_offset, 0);
+        for (a, y) in [(0, 252), (2, 750), (1, 750)] {
+            p.event(&finger(a, y));
+        }
+        assert!(!p.tree && p.full);
+    }
     #[test]
     fn detail_menu_and_copy_actions() {
         let mut p = Picker::default();

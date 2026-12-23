@@ -18,12 +18,18 @@ struct RecognitionPanel {
     choices: Vec<(String, String)>,
     last_area: String,
     bench_options: bool,
+    image_preview: bool,
+    ocr_index: usize,
+    raw_scroll: i32,
+    raw_limit: i32,
+    node_preview: Option<(Vec<Value>, Option<usize>, Box4)>,
 }
 impl RecognitionPanel {
     fn new(e: &Value) -> Self {
         let mut s = Self {
             rows: e["test"].as_array().cloned().unwrap_or_default(),
             models: e["models"].clone(),
+            image_preview: e["kind"] == "PinImage",
             ..Self::default()
         };
         s.choose = s.rows.len() > 1;
@@ -37,6 +43,7 @@ impl RecognitionPanel {
             return 264;
         }
         match text(&self.rows[self.row]["name"]) {
+            "OCR 测试" if self.image_preview => 264,
             "OCR 测试" | "颜色测试" => 256,
             "控件测试" | "正则路径测试" => 304,
             _ => 264,
@@ -55,7 +62,13 @@ impl RecognitionPanel {
                 result[k] = v["value"].clone()
             }
         }
-        if result["模型"] == "" && self.models[0].is_string() {
+        if !result["模型"].is_null()
+            && self.models[0].is_string()
+            && !self
+                .models
+                .as_array()
+                .is_some_and(|v| v.contains(&result["模型"]))
+        {
             result["模型"] = self.models[0].clone()
         }
         result
@@ -109,19 +122,27 @@ impl RecognitionPanel {
     }
     // 对已识别的行重新匹配，不重复调用模型。无效正则沿用原版子串回退。
     fn ocr_hit(&self) -> Option<&Value> {
+        self.ocr_matches().get(self.ocr_index).copied()
+    }
+    fn ocr_matches(&self) -> Vec<&Value> {
         let query = text(&self.values["文本"]).to_lowercase();
         if query.is_empty() {
-            return None;
+            return vec![];
         }
         let re = regex::RegexBuilder::new(&query)
             .size_limit(1 << 20)
             .build()
             .ok();
-        self.result["hits"].as_array()?.iter().find(|row| {
-            let value = text(&row["text"]).to_lowercase();
-            re.as_ref()
-                .map_or_else(|| value.contains(&query), |re| re.is_match(&value))
-        })
+        self.result["hits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| {
+                let value = text(&row["text"]).to_lowercase();
+                re.as_ref()
+                    .map_or_else(|| value.contains(&query), |re| re.is_match(&value))
+            })
+            .collect()
     }
     fn set(&mut self, k: &str, v: &str) {
         if self.edit {
@@ -131,7 +152,13 @@ impl RecognitionPanel {
             self.draft[k] = json!(v)
         } else {
             self.values[k] = json!(v);
+            self.ocr_index = 0;
+            if k == "文本" && self.result.is_object() {
+                self.result["clicked"] = json!(false)
+            }
             if k != "文本" {
+                self.expanded = false;
+                self.raw_scroll = 0;
                 self.result = Value::Null
             }
         }
@@ -172,6 +199,32 @@ impl Picker {
         }
         let t = &mut self.test;
         match id {
+            -505 => {
+                let i = n(&t.result["selected"]).max(0) as usize;
+                let Some(hit) = t.result["hits"][i].as_array() else {
+                    return self.draw();
+                };
+                if hit.len() < 4 || t.node_preview.is_some() {
+                    return self.draw();
+                }
+                let info = &t.result["nodeDetails"][i];
+                let path = self.value.lines().last().unwrap_or_default();
+                t.node_preview = Some((std::mem::take(&mut self.nodes), self.selected, self.rect));
+                let selected = t.result["nodeIndices"][i].as_u64().map(|v| v as usize);
+                let tree = t.result["nodeTree"].as_array();
+                if let (Some(index), Some(rows)) = (
+                    selected,
+                    tree.filter(|rows| selected.is_some_and(|j| j < rows.len())),
+                ) {
+                    self.nodes.clone_from(rows);
+                    self.select_node(index);
+                } else {
+                    self.nodes
+                        .push(json!([hit[0], hit[1], hit[2], hit[3], -1, path, info]));
+                    self.select_node(0);
+                }
+                return self.detail_button(45);
+            }
             -504 => {
                 return json!({"op":"testEdit","name":if self.kind=="PinNodePathTextString"{"控件路径"}else{"控件身份"},"value":self.value})
             }
@@ -337,8 +390,14 @@ impl Picker {
                 t.values = t.original();
                 t.result = Value::Null
             }
+            -112 if t.rows[t.row]["name"] == "OCR 测试" => {
+                let count = t.ocr_matches().len().max(1);
+                t.ocr_index = (t.ocr_index + 1) % count;
+                t.result["clicked"] = json!(false);
+            }
             -112 => {
                 let count = t.result["hits"].as_array().map_or(1, Vec::len).max(1);
+                t.result["clicked"] = json!(false);
                 t.result["selected"] = json!((n(&t.result["selected"]) as usize + 1) % count)
             }
             -199..=-120 => {
@@ -361,7 +420,7 @@ impl Picker {
                     if field["multi"] == true {
                         return json!({"op":"testChoice","list":opts,"name":k,"value":current,"multi":true});
                     }
-                    if opts.len() > 2 {
+                    if opts.len() > 2 || k == "模型" {
                         return json!({"op":"testChoice","list":opts,"name":k,"value":current});
                     }
                     t.set(&k, &next)
@@ -369,6 +428,17 @@ impl Picker {
                     t.set(&k, if current == "true" { "false" } else { "true" })
                 } else if k != "模型" {
                     return json!({"op":"testEdit","name":k,"value":current});
+                }
+            }
+            ..=-10000 => {
+                let Some(value) = t.result["hits"][(id.unsigned_abs() - 10000) as usize]["text"]
+                    .as_str()
+                    .map(str::to_owned)
+                else {
+                    return self.draw();
+                };
+                if !t.values["文本"].is_null() {
+                    t.set("文本", &value)
                 }
             }
             -299..=-200 => {
@@ -686,8 +756,8 @@ impl VisionSheet {
         }
         y += 110;
         if hits.len() > 1 {
-            self.pill([8, y, 248, 30], -112, "下一项", false);
-            y += 34
+            self.next_target(264, y + 1, idx, hits.len());
+            y += 48
         }
         let elapsed = n(&result["elapsed"]);
         let status = if let Some(err) = result["error"].as_str() {
@@ -819,6 +889,8 @@ impl Picker {
                 y += 40;
             }
             y + 46
+        } else if t.rows[t.row]["name"] == "OCR 测试" {
+            v.ocr(t)
         } else if width != 264 {
             v.other_test(t, &self.value)
         } else if t.edit {
@@ -870,7 +942,7 @@ impl Picker {
             v.hit([181, 8, 76, 36], -103);
             v.pill([8, height - 46, 96, 36], -102, "取消", false);
             v.pill([110, height - 46, 146, 36], -101, "应用并识别", true)
-        } else if t.choose || width != 264 {
+        } else if t.choose || width != 264 || t.rows[t.row]["name"] == "OCR 测试" {
             let title = if t.choose {
                 "选择测试卡片"
             } else {
@@ -997,24 +1069,43 @@ mod vision_panel_tests {
 }
 
 impl VisionSheet {
+    // 多命中时按红框位置显示序号，点按后切到下一项。
+    fn next_target(&mut self, width: i32, y: i32, idx: usize, total: usize) {
+        self.pill([8, y, width - 16, 40], -112, "", false);
+        self.label(
+            width / 2,
+            y + 20,
+            width - 20,
+            &format!("红框 {}/{}  ·  下一项", idx + 1, total),
+            14,
+            self.sub,
+        );
+    }
     fn round_icon(&mut self, x: i32, y: i32, id: i32, name: &str) {
         self.fill([x - 14, y - 14, 28, 28], self.primary, 14);
         self.icon(x, y, name, self.on);
         self.hit([x - 17, y - 17, 34, 34], id);
     }
     // Material 离散滑杆。原版步长为 1，刻度按可用宽度抽样。
-    fn slider(&mut self, y: i32, k: &str, s: &str) {
+    fn slider(&mut self, y: i32, k: &str, s: &str, width: i32) {
         let value = s.parse::<i32>().unwrap_or(0).clamp(0, 100);
-        self.label(128, y + 7, 230, &format!("{k}：{value}"), 14, self.ink);
-        let x = 30 + (196 * value + 50) / 100;
+        self.label(
+            width / 2,
+            y + 7,
+            230,
+            &format!("{k}：{value}"),
+            14,
+            self.ink,
+        );
+        let x = 30 + ((width - 60) * value + 50) / 100;
         if x > 27 {
             self.fill([22, y + 24, x - 28, 16], self.primary, 5)
         }
-        if x < 226 {
-            self.fill([x + 6, y + 24, 228 - x, 16], self.line, 5)
+        if x < width - 30 {
+            self.fill([x + 6, y + 24, width - 28 - x, 16], self.line, 5)
         }
         for i in 0..=25 {
-            let px = 30 + (196 * i + 12) / 25;
+            let px = 30 + ((width - 60) * i + 12) / 25;
             if (px - x).abs() > 6 {
                 self.fill(
                     [px - 2, y + 30, 4, 4],
@@ -1024,66 +1115,15 @@ impl VisionSheet {
             }
         }
         self.fill([x - 2, y + 10, 4, 44], self.primary, 2);
-        self.hit([10, y + 11, 236, 44], -119);
+        self.hit([10, y + 11, width - 20, 44], -119);
     }
     fn other_test(&mut self, t: &mut RecognitionPanel, path: &str) -> i32 {
         let name = text(&t.rows[t.row]["name"]);
-        let ocr = name == "OCR 测试";
         let color = name == "颜色测试";
         let width = t.panel_width();
         let mut y = 48;
-        if ocr {
-            t.actions.push("模型".into());
-            self.outline([8, y, 204, 40], self.line, 16);
-            self.label(
-                110,
-                y + 20,
-                200,
-                if t.models[0].is_null() {
-                    "需要Ocr模型"
-                } else {
-                    text(&t.values["模型"])
-                },
-                14,
-                self.sub,
-            );
-            self.hit([8, y, 204, 40], -120);
-            self.round_icon(230, y + 14, -106, "icon_text_fields");
-            y += 46;
-            self.slider(y, "置信度", text(&t.values["置信度"]));
-            y += 62;
-            if !t.values["文本"].is_null() {
-                t.actions.push("文本".into());
-                self.outline([8, y, 240, 36], self.sub, 4);
-                let value = text(&t.values["文本"]);
-                self.label(
-                    128,
-                    y + 18,
-                    230,
-                    if value.is_empty() {
-                        "待查文本"
-                    } else {
-                        value
-                    },
-                    13,
-                    self.ink,
-                );
-                self.hit([8, y, 240, 36], -121);
-                y += 40;
-                if t.rows[t.row]["fields"]["文本"]["linked"] == true {
-                    self.label(
-                        128,
-                        y + 8,
-                        240,
-                        "仅保存本地文本，运行时以连线为准",
-                        11,
-                        self.sub,
-                    );
-                    y += 18
-                }
-            }
-        } else if color {
-            self.slider(y, "相似度", text(&t.values["相似度"]));
+        if color {
+            self.slider(y, "相似度", text(&t.values["相似度"]), width);
             y += 67;
             if !t.values["区域限制"].is_null() {
                 self.pill([31, y, 88, 40], -108, "全屏", false);
@@ -1134,19 +1174,14 @@ impl VisionSheet {
             .map(Vec::as_slice)
             .unwrap_or_default();
         let idx = n(&t.result["selected"]).max(0) as usize;
-        let query = text(&t.values["文本"]);
+        if color && hits.len() > 1 {
+            self.next_target(width, y + 4, idx, hits.len());
+            y += 48;
+        }
         let status = if let Some(err) = t.result["error"].as_str() {
             err.into()
         } else if t.result.is_null() {
             "待识别".into()
-        } else if ocr {
-            if query.is_empty() {
-                format!("识别结果 · {} 条", hits.len())
-            } else if let Some(hit) = t.ocr_hit() {
-                format!("已匹配 · 置信度 {}%", n(&hit["confidence"]))
-            } else {
-                "未匹配".into()
-            }
         } else if let Some(hit) = hits.get(idx) {
             format!(
                 "已找到 ({}, {})",
@@ -1156,9 +1191,14 @@ impl VisionSheet {
         } else {
             "未找到匹配结果".into()
         };
+        let status = if t.result["clicked"] == true {
+            format!("{status} · 已点击")
+        } else {
+            status
+        };
         let sw = (status.chars().count() as i32 * 12).min(width - 16);
         self.label(
-            if ocr || color { 128 } else { 8 + sw / 2 },
+            if color { 128 } else { 8 + sw / 2 },
             y + 8,
             sw + 2,
             &status,
@@ -1166,39 +1206,54 @@ impl VisionSheet {
             self.sub,
         );
         y += 18;
-        if ocr {
-            if let Some(hit) = t.ocr_hit() {
-                self.label(104, y + 18, 188, text(&hit["text"]), 13, self.ink);
-                self.round_icon(226, y + 18, -107, "icon_touch_app");
-                y += 40;
-            }
-            if !hits.is_empty() {
-                self.pill(
-                    [8, y, 240, 30],
-                    -110,
-                    &format!(
-                        "{}原文 · {} 条",
-                        if t.expanded { "收起" } else { "展开" },
-                        hits.len()
-                    ),
-                    false,
-                );
-                y += 34;
-                if t.expanded {
-                    for (i, h) in hits.iter().take(100).enumerate() {
-                        self.label(128, y + 15, 238, text(&h["text"]), 12, self.ink);
-                        if !t.values["文本"].is_null() {
-                            self.hit([8, y, 240, 30], -200 - i as i32)
-                        }
-                        y += 30;
-                    }
+        if let Some(hit) = hits.get(idx).filter(|_| !color) {
+            let info = &t.result["nodeDetails"][idx];
+            let field = |k: &str| info[k].as_str().filter(|v| !v.is_empty()).unwrap_or("—");
+            let summary = format!(
+                "文本  {}\n描述  {}\n{}\nID  {}\n中心 ({}, {})  {}",
+                field("text"),
+                field("desc"),
+                field("clazz"),
+                field("id"),
+                (n(&hit[0]) + n(&hit[2])) / 2,
+                (n(&hit[1]) + n(&hit[3])) / 2,
+                if info["clickable"] == true {
+                    "可点击"
+                } else {
+                    "不可点击"
                 }
+            );
+            let lines = result_lines(&summary, 272, 12);
+            let h = lines.len().min(6) as i32 * 16;
+            self.fill(
+                [8, y, 288, h + 64],
+                if self.primary == 0 {
+                    0xf7f7f7
+                } else {
+                    0x29282e
+                },
+                12,
+            );
+            for (j, (line, tw)) in lines.into_iter().take(6).enumerate() {
+                self.label(16 + tw / 2, y + 16 + j as i32 * 16, tw, line, 12, self.ink)
             }
-        } else {
-            if hits.len() > 1 {
-                self.pill([8, y, width - 16, 30], -112, "下一项", false);
-                y += 34
+            y += h + 12;
+            let multi = hits.len() > 1;
+            let label = if multi {
+                format!("属性 {}/{}", idx + 1, hits.len())
+            } else {
+                "查看属性".into()
+            };
+            let bw = if multi { 136 } else { 272 };
+            self.fill([16, y, bw, 40], self.bg, 20);
+            self.label(16 + bw / 2, y + 20, bw, &label, 14, self.ink);
+            self.hit([16, y, bw, 40], -505);
+            if multi {
+                self.pill([152, y, 136, 40], -112, "下一项", false)
             }
+            y += 56;
+        }
+        {
             if !hits.is_empty() {
                 self.items.push(json!([
                     "match",
@@ -1241,10 +1296,13 @@ fn picker_test_slider_and_node_edit_targets() {
             assert_eq!(p.button(-504)["name"], title);
             assert_eq!(p.button(-107)["touch"], true);
         } else {
-            assert_eq!(scene["w"], 512);
+            assert_eq!(scene["w"], if kind == "PinImage" { 528 } else { 512 });
             let slider = p.buttons.iter().find(|(_, id)| *id == -119).unwrap().0;
             let y = (slider[1] + slider[3]) / 2;
-            for (action, x, expected) in [(0, 60, "0"), (2, 256, "50"), (1, 452, "100")] {
+            let width = n(&scene["w"]);
+            for (action, x, expected) in
+                [(0, 60, "0"), (2, width / 2, "50"), (1, width - 60, "100")]
+            {
                 p.event(&json!({"op":"touch","a":action,"x":x,"y":y}));
                 assert_eq!(p.test.values[key], expected);
             }
@@ -1268,4 +1326,387 @@ fn ocr_text_changes_reuse_rows_and_pin_trial_target() {
     p.button(-200);
     assert_eq!(p.test.values["文本"], "ABC 123");
     assert!(p.test.ocr_hit().is_some());
+}
+
+impl VisionSheet {
+    // 图片模式头部保留原图；选区模式用同一组参数，省去图片行。
+    fn ocr(&mut self, t: &mut RecognitionPanel) -> i32 {
+        let w = t.panel_width();
+        let cx = w / 2;
+        let mut y = 48;
+        if t.image_preview {
+            self.items.push(json!([
+                "image",
+                self.px(8),
+                self.px(44),
+                self.px(w - 8),
+                self.px(140)
+            ]));
+            y += 96
+        } else if t.result["areaImage"] == true {
+            self.items.push(json!([
+                "match",
+                self.px(8),
+                self.px(44),
+                self.px(w - 8),
+                self.px(140),
+                0
+            ]));
+            y += 96;
+        }
+        let query = t.values["文本"].as_str();
+        if t.rows[t.row]["fields"]["文本"]["linked"] == true {
+            self.label(
+                cx,
+                y + 9,
+                w - 16,
+                "仅保存本地文本，运行时以连线为准",
+                11,
+                self.sub,
+            );
+            y += 20;
+        }
+        t.actions.push("模型".into());
+        let enabled = t.models[0].is_string();
+        self.outline([8, y, w - 52, 40], self.line, 16);
+        self.label(
+            cx - 18,
+            y + 20,
+            w - 60,
+            if enabled {
+                text(&t.values["模型"])
+            } else {
+                "需要Ocr模型"
+            },
+            14,
+            self.sub,
+        );
+        if enabled {
+            self.hit([8, y, w - 52, 40], -120);
+            self.round_icon(w - 26, y + 14, -106, "icon_text_fields")
+        } else {
+            self.fill([w - 40, y, 28, 28], self.line, 12);
+            self.icon(w - 26, y + 14, "icon_text_fields", self.sub)
+        }
+        y += 55;
+        self.slider(y, "置信度", text(&t.values["置信度"]), w);
+        y += 64;
+        let hits = t.result["hits"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if query.is_some() {
+            t.actions.push("文本".into());
+        }
+        t.raw_limit = 0;
+        let matches = t.ocr_matches();
+        let hit = matches.get(t.ocr_index).copied();
+        let can_touch =
+            hit.is_some_and(|r| n(&r["right"]) > n(&r["left"]) && n(&r["bottom"]) > n(&r["top"]));
+        if let Some(q) = query {
+            let box_w = w - 16;
+            self.outline([8, y, box_w, 53], 0x797979, 12);
+            if q.is_empty() {
+                self.label(52, y + 27, 68, "待查文本", 14, self.sub)
+            } else {
+                self.fill([20, y - 7, 58, 14], self.bg, 0);
+                self.label(49, y, 56, "待查文本", 12, self.sub);
+                let tw = (q
+                    .chars()
+                    .map(|c| if c.is_ascii() { 8 } else { 14 })
+                    .sum::<i32>()
+                    + 2)
+                .min(box_w - 28);
+                self.label(24 + tw / 2, y + 27, tw, q, 14, self.ink)
+            }
+            self.hit([8, y, box_w, 53], -121);
+            y += 54;
+            if matches.len() > 1 {
+                self.next_target(w, y + 5, t.ocr_index, matches.len());
+                y += 48;
+            }
+            if can_touch {
+                self.pill([8, y + 5, w - 16, 40], -107, "", false);
+                self.label(cx, y + 25, w - 24, "测试匹配并点击", 14, self.sub);
+                y += 48;
+            }
+        }
+        let raw = hits.first().map_or("", |r| text(&r["text"])).trim();
+        let short = hits.len() == 1 && raw.encode_utf16().count() <= 16 && !raw.contains('\n');
+        let status = if let Some(err) = t.result["error"].as_str() {
+            err.to_owned()
+        } else if t.result.is_null() {
+            "待识别".into()
+        } else if hits.is_empty() {
+            if query.is_some() {
+                "没有达到置信度要求的文字"
+            } else {
+                "未找到匹配结果"
+            }
+            .into()
+        } else if query.is_none() {
+            if short {
+                raw.to_owned()
+            } else {
+                format!("识别结果 · {} 条", hits.len())
+            }
+        } else if let Some(hit) = hit {
+            format!("已匹配 · 置信度 {}%", n(&hit["confidence"]))
+        } else if query == Some("") {
+            "未判断匹配".into()
+        } else {
+            "未匹配".into()
+        };
+        let status = if t.result["clicked"] == true {
+            format!("{status} · 已点击")
+        } else {
+            status
+        };
+        self.label(cx, y + 9, w - 16, &status, 12, self.sub);
+        y += 19;
+        if let Some(row) = hit {
+            self.fill(
+                [8, y, w - 16, 38],
+                if self.bg == 0xe6e6e6 {
+                    0xe1e1e1
+                } else {
+                    0x444448
+                },
+                16,
+            );
+            self.label(
+                cx,
+                y + 19,
+                w - 24,
+                &format!("✓ {}", text(&row["text"])),
+                16,
+                self.ink,
+            );
+            y += 39
+        }
+        let details = query.is_some() && !short && !hits.is_empty();
+        if details {
+            y += 4;
+            self.pill([cx - 63, y, 126, 36], -110, "", false);
+            self.label(
+                cx - 9,
+                y + 18,
+                102,
+                &format!(
+                    "{}原文 · {} 条",
+                    if t.expanded { "收起" } else { "展开" },
+                    hits.len()
+                ),
+                12,
+                self.sub,
+            );
+            self.icon(
+                cx + 50,
+                y + 18,
+                if t.expanded {
+                    "icon_keyboard_arrow_up"
+                } else {
+                    "icon_keyboard_arrow_down"
+                },
+                self.sub,
+            );
+            y += 40;
+            if t.expanded {
+                self.label(cx, y + 8, w - 20, "轻点原文填入待查文本", 11, self.sub);
+                y += 18
+            }
+        }
+        if !hits.is_empty()
+            && (if query.is_some() {
+                if short {
+                    hit.is_none()
+                } else {
+                    t.expanded
+                }
+            } else {
+                !short
+            })
+        {
+            let lines: Vec<_> = hits
+                .iter()
+                .enumerate()
+                .flat_map(|(i, r)| {
+                    let parts = if let Some(measured) = r["visualLines"].as_array() {
+                        measured
+                            .iter()
+                            .map(|line| (text(&line[0]), n(&line[1])))
+                            .collect()
+                    } else {
+                        result_lines(text(&r["text"]), w - 38, 14)
+                    };
+                    parts.into_iter().map(move |(line, tw)| (i, line, tw))
+                })
+                .collect();
+            let total = lines.len() as i32 * 20;
+            let height = total.min(120);
+            t.raw_limit = self.px(total - height);
+            let off = ((t.raw_scroll.min(t.raw_limit) as f32) / self.d).round() as i32;
+            for (row, &(i, line, tw)) in lines.iter().enumerate().skip((off / 20) as usize).take(7)
+            {
+                let top = y + 20 * row as i32 - off;
+                if top + 10 < y || top + 10 >= y + height {
+                    continue;
+                }
+                self.label(
+                    if short { cx } else { 16 + tw / 2 },
+                    top + 10,
+                    tw,
+                    line,
+                    14,
+                    self.ink,
+                );
+                self.hit(
+                    [
+                        8,
+                        top.max(y),
+                        w - 16,
+                        (top + 20).min(y + height) - top.max(y),
+                    ],
+                    -10000 - i as i32,
+                )
+            }
+            if t.raw_limit > 0 {
+                let rh = (height * height / total).max(6);
+                self.fill(
+                    [w - 20, y + off * (height - rh) / (total - height), 4, rh],
+                    0x929197,
+                    0,
+                )
+            }
+            y += height;
+        }
+        y + 46
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn ocr_query_summary_and_scrolled_row_taps() {
+    let mut p = Picker::default();
+    p.event(&json!({"op":"init","w":800,"h":1520,"d":2,"kind":"PinImage","models":["PaddleOcr","Latin"],"test":[{"name":"OCR 测试","fields":{"模型":{"value":"PaddleOcr"},"置信度":{"value":"60"},"文本":{"value":"2026"}}}]}));
+    p.button(-113);
+    let has = |s: &Value, label: &str| {
+        s["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| text(&c[3]).contains(label))
+    };
+    let hit = p.event(&json!({"op":"tested","hits":[{"text":"TOUCH 2026","confidence":96}]}));
+    assert_eq!(hit["w"], 528);
+    assert!(has(&hit, "已匹配"));
+    assert!(!has(&hit, "展开原文"));
+    assert!(p.buttons.iter().all(|(_, id)| *id != -107));
+    let miss = p.event(&json!({"op":"parameter","name":"文本","value":"2030"}));
+    assert!(has(&miss, "未匹配") && has(&miss, "TOUCH 2026"));
+    let mut rows:Vec<_>=(1..=12).map(|i|json!({"text":format!("测试项目 {i}"),"confidence":88,"left":10,"top":i*40,"right":60,"bottom":i*40+30})).collect();
+    rows.push(json!({"text":"TOUCH 2026","confidence":96}));
+    p.test.set("文本", "2026");
+    let compact = p.event(&json!({"op":"tested","hits":rows}));
+    let tap = |p: &mut Picker, s: &Value, label: &str| {
+        let cmd = s["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c[3] == label)
+            .unwrap();
+        let mut e = json!({"op":"touch","a":0,"x":cmd[1],"y":cmd[2]});
+        p.event(&e);
+        e["a"] = json!(1);
+        p.event(&e)
+    };
+    let expanded = tap(&mut p, &compact, "icon_keyboard_arrow_down");
+    assert!(has(&expanded, "轻点原文填入待查文本"));
+    let picked = tap(&mut p, &expanded, "测试项目 1");
+    assert!(has(&picked, "下一项"));
+    assert_eq!(p.button(-107)["ocrAnchor"]["text"], "测试项目 1");
+    p.button(-112);
+    assert_eq!(p.button(-107)["ocrAnchor"]["text"], "测试项目 10");
+    assert_eq!(p.button(-120)["op"], "testChoice");
+    let r = p.buttons.iter().find(|(_, id)| *id == -10003).unwrap().0;
+    let mut e = json!({"op":"touch","a":0,"x":r[0]+5,"y":r[1]+8});
+    p.event(&e);
+    e["a"] = json!(2);
+    e["y"] = json!(r[1] - 88);
+    p.event(&e);
+    e["a"] = json!(1);
+    p.event(&e);
+    assert!(p.test.raw_scroll > 0);
+    assert_eq!(p.test.values["文本"], "测试项目 1");
+}
+
+// 按可见字素换行，调用方保留识别项索引，续行与首行点按回填同一段文字。
+fn result_lines(input: &str, limit: i32, size: i32) -> Vec<(&str, i32)> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let mut rows = Vec::new();
+    for paragraph in input.split('\n') {
+        let line = paragraph.trim_end_matches('\r');
+        let (mut start, mut width) = (0, 0);
+        for (i, g) in line.grapheme_indices(true) {
+            let step = match g {
+                "i" | "l" | "." | "," | " " => 5,
+                "W" | "M" | "@" | "m" => size,
+                _ if g.is_ascii() => size * 2 / 3,
+                _ if g.len() > 3 => size + 3,
+                _ => size,
+            };
+            if i > start && width + step + 2 > limit {
+                rows.push((&line[start..i], width + 2));
+                start = i;
+                width = 0;
+            }
+            width += step;
+        }
+        rows.push((&line[start..], width + 2));
+    }
+    rows
+}
+
+#[cfg(test)]
+#[test]
+fn test_node_summary_fold_and_restore() {
+    let mut p = Picker::default();
+    p.event(&json!({"op":"init","w":800,"h":1520,"d":2,"kind":"PinNodePathString","test":[{"name":"控件测试","fields":{"精确身份":{"value":"true"}}}]}));
+    p.button(-113);
+    let first=p.event(&json!({"op":"tested","hits":[[0,50,320,100],[40,300,160,390]],"nodeDetails":[{"text":"确定","clickable":true},{"text":"取消"}]}));
+    assert!(first.to_string().contains("属性 1/2"));
+    assert!(p.button(-112).to_string().contains("文本  取消"));
+    let rect = p.rect;
+    assert!(p.button(-505).to_string().contains("icon_close"));
+    assert!(p.button(47).to_string().contains("icon_widgets"));
+    p.button(47);
+    assert_eq!(p.button(53)["value"], "取消");
+    p.button(46);
+    assert_eq!(p.rect, rect);
+    assert!(!p.details.open);
+    p.event(
+        &json!({"op":"tested","hits":[[1,2,20,30]],"nodeIndices":[2],
+        "nodeTree":[[0,0,99,99,-1,"根",{}],[1,2,20,30,0,"按钮一",{}],[1,2,20,30,0,"按钮二",{}]]}),
+    );
+    p.button(-505);
+    assert_eq!(p.selected, Some(2));
+    p.button(16);
+    assert_eq!(p.selected, Some(1));
+    p.button(14);
+    assert_eq!(p.selected, Some(0));
+    p.button(46);
+    assert!(p.nodes.is_empty());
+}
+#[cfg(test)]
+#[test]
+fn wrapped_ocr_keeps_original_hit() {
+    let mut p = Picker::default();
+    p.event(&json!({"op":"init","w":800,"h":1520,"d":2,"kind":"PinImage","models":["PaddleOcr"],"test":[{"name":"OCR 测试","fields":{"模型":{"value":"PaddleOcr"},"置信度":{"value":"60"},"文本":{"value":"2026"}}}]}));
+    p.button(-113);
+    let raw = "这个识别结果需要自动换行才能完整显示全部文字\n末行点按回填原文";
+    p.event(&json!({"op":"tested","hits":[{"text":raw,"confidence":99}]}));
+    assert!(p.button(-110).to_string().contains("末行点按回填原文"));
+    assert_eq!(p.buttons.iter().filter(|(_, id)| *id == -10000).count(), 3);
+    p.button(-10000);
+    assert_eq!(p.test.values["文本"], raw);
 }

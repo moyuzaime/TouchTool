@@ -92,8 +92,8 @@
 | [<img src="ui/images/rust-recognize.png" width="205" alt="找图测试">](ui/images/rust-recognize.png) | [<img src="ui/images/rust-threshold.png" width="205" alt="识别参数">](ui/images/rust-threshold.png) | [<img src="ui/images/rust-color.png" width="205" alt="颜色测试">](ui/images/rust-color.png) | [<img src="ui/images/rust-ocr.png" width="205" alt="OCR 测试">](ui/images/rust-ocr.png) |
 
 - 找图测试 ① 打开参数，② 选识别方式和区域，③ 可同帧测速或重新识别。「识别并点击」会在当前画面重新确认目标。参数页 ① 修改阈值，② 选择偏好，③ 应用并识别。回到浮窗点保存才会写入卡片。
-- 颜色测试 ① 调整相似度，② 重新识别或试点。OCR 测试 ① 显示模型，② 调整置信度。图中为未安装模型的状态。可从[模型管理](#rust-模型管理)导入 ZIP。
-- 实测范围包括原型自身测试页的真实截屏、节点获取和一次短划动回放。控件树往返、识别与参数测试使用合成数据，未在其他应用上执行试点。
+- 颜色测试 ① 调整相似度，② 重新识别或试点。OCR 测试 ① 显示模型，② 调整置信度。图中为 PaddleOcr 模型。可从[模型管理](#rust-模型管理)导入 ZIP。
+- 实测范围包括原型自身测试页截屏、节点获取、短划动及双指长轨迹。未在其他应用上执行识别试点。
 
 
 ### Rust 模型管理
@@ -127,11 +127,50 @@
 | [智能识别](ui/images/src/vision-smart.png) | [查看](ui/images/src/rust-threshold.png) | 80% 阈值、精度优先与均衡、恢复卡片值、取消及应用。参数保存和试跑分开。 |
 | [找图预览](ui/images/src/vision-preview.png) | [查看](ui/images/src/rust-recognize.png) | 左右两栏、相似度与重新识别。存档显示命中图，右图为空结果，未核对命中图像素。 |
 | [颜色测试](ui/images/src/picker-color-test.png) | [查看](ui/images/src/rust-color.png) | 相似度 92、全屏、重选区域和试点按钮。未在其他应用执行点击。 |
-| [OCR测试](ui/images/src/picker-ocr-test.png) | [查看](ui/images/src/rust-ocr.png) | 置信度 75，区域取样入口。存档安装了 PaddleOcr，右图为没有模型时的提示。 |
+| [OCR测试](ui/images/src/picker-ocr-test.png) | [查看](ui/images/src/rust-ocr.png) | 置信度 75，区域取样入口。两侧都展示 PaddleOcr，核对置信度和区域入口。 |
 | [控件属性](ui/images/src/picker-node-details.png) | [查看](ui/images/src/rust-node-details.png) | 属性行、复制、上一层与下一层。原图只有面板，右图保留控件树背景。 |
 | [控件菜单](ui/images/src/picker-node-menu.png) | [查看](ui/images/src/rust-picker-node-menu.png) | 核对入口和排列。节点数据由测试构造。 |
-| [普通手势](ui/images/src/picker-gesture-plain.png) | [查看](ui/images/src/rust-picker-gesture-plain.png) | 核对无回放按钮时的轨迹与底栏。真实多指长轨迹尚未验证。 |
+| [普通手势](ui/images/src/picker-gesture-plain.png) | [查看](ui/images/src/rust-picker-gesture-plain.png) | 核对无回放按钮时的轨迹与底栏。双指实测见下方事件分布。 |
+| [高级组合](ui/images/src/vision-settings.png) | [查看](ui/images/src/rust-vision-settings.png) | 阈值 87、边缘、降采样、倍率、颜色复核、模板多选和应用。 |
+| [控件测试](ui/images/src/picker-node-test.png) | [查看](ui/images/src/rust-node-test.png) | 核对身份输入区、精确开关、识别与点击入口。 |
+| [OCR 命中](ui/images/src/ocr-query-hit.png) | [查看](ui/images/src/rust-ocr-query-hit.png) | 查询 2026，检查匹配摘要和命中文字。 |
+| [OCR 未命中](ui/images/src/ocr-query-miss.png) | [查看](ui/images/src/rust-ocr-query-miss.png) | 改为 2030，检查未匹配状态和原文保留。 |
+| [OCR 折叠](ui/images/src/ocr-query-compact.png) | [查看](ui/images/src/rust-ocr-query-compact.png) | 15 行中文，查询「王者」，列表默认折叠。 |
+| [OCR 展开](ui/images/src/ocr-query-expanded.png) | [查看](ui/images/src/rust-ocr-query-expanded.png) | 展开后核对前六行、滚动条和回填提示。 |
+| [OCR 回填](ui/images/src/ocr-query-picked.png) | [查看](ui/images/src/rust-ocr-query-picked.png) | 点「日历」后核对查询框、命中摘要和展开状态。 |
 | [区域微调](ui/images/src/area-picker-zones.png) | [查看](ui/images/src/rust-area.png) | 核对边角、拖动和操作条随框位置。两图选区和底图不同。 |
+
+
+### Rust 真机识别与手势
+
+以下记录来自 Redmi K70。真实推理和手势只使用自有测试内容。屏幕取样、手势分发及文件选择器回传独立运行，常规回归不投递系统手势。见[设备记录](../next/acceptance/k70-vision.log)。
+
+| 系统导入后 | 真实模型输入 | 无效参数示例 | 双指事件分布 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-ocr-import.png" width="190" alt="系统导入后">](ui/images/rust-ocr-import.png) | [<img src="ui/images/rust-ocr-input.png" width="190" alt="真实模型输入">](ui/images/rust-ocr-input.png) | [<img src="ui/images/rust-model-invalid.png" width="190" alt="无效参数示例">](ui/images/rust-model-invalid.png) | [<img src="ui/images/rust-multi-replay.png" width="190" alt="双指事件分布">](ui/images/rust-multi-replay.png) |
+
+- 文件选择器取消后列表保持为空。选中测试 ZIP 后，模型管理页显示 PaddleOcr。测试使用 PaddleOCRv5 的检测模型和两种宽度的识别模型。模型文件和系统文件列表不入库。
+- 两行输入的输出分别为「中文文字识别」与「1234567890」，置信度均为 99%。另用 `test` 的 680 × 1600 样例，在置信度 77 下核对 15 行中文，文字和顺序全部相符。这组结果只代表这两张图。
+- 当三项中的任何一项无效时，点「确定」仍会关闭参数页，重开保留已保存的三个值。
+- 双指轨迹包含 49 帧、半秒停顿和先后抬起。图中白色、黄色为测试页实际收到的两指触点，未绘制轨迹外的屏幕内容。
+
+| 轨迹中段 | 轨迹结束 | 抽屉进入 | 抽屉收起 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-picker-trace-half.png" width="190" alt="轨迹中段">](ui/images/rust-picker-trace-half.png) | [<img src="ui/images/rust-picker-trace-end.png" width="190" alt="轨迹结束">](ui/images/rust-picker-trace-end.png) | [<img src="ui/images/rust-picker-node-sheet-enter.png" width="190" alt="抽屉进入">](ui/images/rust-picker-node-sheet-enter.png) | [<img src="ui/images/rust-picker-node-sheet-peek.png" width="190" alt="抽屉收起">](ui/images/rust-picker-node-sheet-peek.png) |
+
+打开「手势轨迹」后，执行过程按时间插值，显示结束后淡出。节点抽屉可以拖到 128 dp 收起态，再向上拖动展开。[菜单展开帧](ui/images/rust-picker-node-menu-enter.png)与[展开后](ui/images/rust-picker-node-menu.png)分别展示动画过程与可滚动列表。上述动画图片取自受控进度，未将关键帧视为逐帧一致的证明。
+
+| 控件测试 | 控件摘要 | 查看属性 | 属性折叠 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-node-test.png" width="190" alt="控件测试">](ui/images/rust-node-test.png) | [<img src="ui/images/rust-node-test-summary.png" width="190" alt="控件摘要">](ui/images/rust-node-test-summary.png) | [<img src="ui/images/rust-node-test-detail.png" width="190" alt="查看属性">](ui/images/rust-node-test-detail.png) | [<img src="ui/images/rust-node-test-folded.png" width="190" alt="属性折叠">](ui/images/rust-node-test-folded.png) |
+
+多条命中时「下一项」切换目标。「属性」打开当前目标的详情，支持收起、恢复、复制以及按冻结树切换父子和同级节点。即使两个控件边界相同，也按树中序号读取各自的属性。
+
+| 命中 | 未命中 | 折叠原文 | 展开原文 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-ocr-query-hit.png" width="190" alt="命中">](ui/images/rust-ocr-query-hit.png) | [<img src="ui/images/rust-ocr-query-miss.png" width="190" alt="未命中">](ui/images/rust-ocr-query-miss.png) | [<img src="ui/images/rust-ocr-query-compact.png" width="190" alt="折叠原文">](ui/images/rust-ocr-query-compact.png) | [<img src="ui/images/rust-ocr-query-expanded.png" width="190" alt="展开原文">](ui/images/rust-ocr-query-expanded.png) |
+
+点[原文中的「日历」](ui/images/rust-ocr-query-picked.png)回填查询条件。展开后原文列表独立滚动，点[长文本的续行](ui/images/rust-ocr-query-wrapped.png)也会填入完整文字。识别面板截图用固定结果复现界面，真实模型的输出单独记在设备记录里。
 
 | 手动执行半展开 | 框选两张卡 |
 |---|---|
