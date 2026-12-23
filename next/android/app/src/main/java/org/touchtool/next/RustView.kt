@@ -23,6 +23,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     private var drawing=false
     private var again=false
     private var editing=false
+    private var editorMode=14
     internal var backend=0
         private set
     private val timer=Runnable { refresh() }
@@ -103,7 +104,8 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
             20->{removeCallbacks(follow);postDelayed(follow,300)}
             17->postDelayed({ refreshAll() },1501)
             10,11,12,13->platform(context,code)
-            14->{
+            14,21,22->{
+                editorMode=code
                 editing=true
                 requestFocus()
                 shadow.replace(0,shadow.length,Bridge.snapshot(id,1))
@@ -174,12 +176,22 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     // 输入法代理保留 Android 组合区，Rust 负责正文和字形边界。
     override fun onCreateInputConnection(info:EditorInfo):InputConnection? {
         if(!editing)return null
-        info.inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        info.inputType=when(editorMode){
+            21->InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+            22->InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            else->InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
         info.imeOptions=EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        if(editorMode!=14)info.imeOptions=info.imeOptions or EditorInfo.IME_ACTION_DONE
         info.initialSelStart=Selection.getSelectionStart(shadow)
         info.initialSelEnd=Selection.getSelectionEnd(shadow)
         return object:BaseInputConnection(this,true){
             override fun getEditable():Editable=shadow
+            override fun performEditorAction(actionCode:Int):Boolean{
+                if(editorMode==14 || actionCode!=EditorInfo.IME_ACTION_DONE)return super.performEditorAction(actionCode)
+                applyResult(Bridge.action(id,1056))
+                return true
+            }
             private fun sync(ok:Boolean):Boolean{
                 val cs=getComposingSpanStart(shadow)
                 val ce=getComposingSpanEnd(shadow)
@@ -291,7 +303,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
                 setSource(view,n);setParent(view)
                 packageName=context.packageName
                 className=if(n==3)"android.widget.EditText" else "android.widget.Button"
-                if((n>=10000 && ((n-10000)%64 in 8..11 || (n-10000)%64==16)) || n in 4000..4999){
+                if((n in 10000 until 0x10000000 && ((n-10000)%64 in 8..11 || (n-10000)%64==16)) || n in 4000..4999){
                     className="android.widget.Switch"
                     isCheckable=true
                     isChecked=node.selected

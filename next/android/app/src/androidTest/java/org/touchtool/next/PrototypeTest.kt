@@ -180,6 +180,58 @@ class PrototypeTest {
             click(46)
             ui{assertNull(node(10192));assertNull(node(10256))}
             click(24)
+            click(26)
+            var fresh=0
+            ui{fresh=(2001..2010).first{node(it)?.contentDescription?.toString()=="任务测试"}}
+            click(fresh)
+            click(45)
+            capture("selector")
+            click(75)
+            ui{requireNotNull(view.onCreateInputConnection(EditorInfo())).commitText("szxj",1)}
+            capture("search")
+            click(1111)
+            capture("number")
+            val add=0x10000000+64+3*8+2
+            click(add)
+            click(add)
+            capture("dynamic")
+            val extra=0x10000000+64+4*8
+            ui{assertNotNull(node(extra+1));assertNotNull(node(extra+3))}
+            // 整行长按跨过相邻行，校验稳定节点随原对象换位及撤销。
+            fun bounds(key:Int)=Rect().also{requireNotNull(node(key)).getBoundsInParent(it)}
+            lateinit var first:Rect
+            lateinit var second:Rect
+            val started=SystemClock.uptimeMillis()
+            fun dragRow(action:Int,y:Int)=ui{
+                val e=MotionEvent.obtain(started,SystemClock.uptimeMillis(),action,first.exactCenterX(),y.toFloat(),0)
+                view.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            ui{first=bounds(extra+4);second=bounds(extra+12)}
+            dragRow(MotionEvent.ACTION_DOWN,first.centerY())
+            SystemClock.sleep(440)
+            dragRow(MotionEvent.ACTION_MOVE,second.centerY())
+            SystemClock.sleep(160)
+            dragRow(MotionEvent.ACTION_UP,second.centerY())
+            SystemClock.sleep(400)
+            ui{assertTrue("长按排序",bounds(extra+4).top>bounds(extra+12).top)}
+            click(46)
+            ui{assertEquals(first.top,bounds(extra+4).top)}
+            click(extra+1)
+            ui{
+                val info=EditorInfo()
+                val input=requireNotNull(view.onCreateInputConnection(info))
+                assertEquals(android.text.InputType.TYPE_CLASS_NUMBER,info.inputType and android.text.InputType.TYPE_MASK_CLASS)
+                input.commitText("-3.5",1)
+                input.performEditorAction(EditorInfo.IME_ACTION_DONE)
+            }
+            SystemClock.sleep(400)
+            click(extra+3)
+            ui{assertNull(node(extra+1))}
+            click(46)
+            ui{assertNotNull(node(extra+1))}
+            click(24)
+            click(25)
             click(22)
             click(43)
             ui{assertTrue(node(43)!!.isSelected)}

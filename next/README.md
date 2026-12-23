@@ -2,7 +2,7 @@
 
 [实施方案](../docs/Rust重构实施方案.md) · [带标注的操作说明](../docs/UI组件说明.md#rust-p0) · [窗口接口](schema/README.md) · [K70 原始记录](acceptance/k70-p0.log)
 
-**定位**　这是技术验证包。主界面沿用任务、工具、设置三个入口。首次启动在内存中生成一张计时示例，点卡片进入蓝图。右下角加号创建临时任务，退出进程即丢弃。原有数据没有迁移器，应用不打开旧存档。运行按钮仅启停单个前台计时实例。原型在内存中编辑手动执行、弹出提示与两者间的执行线。点击、拖动及读屏操作共用 Rust 命中区域。
+**定位**　这是技术验证包。主界面沿用任务、工具、设置三个入口。首次启动在内存中生成一张计时示例，点卡片进入蓝图。右下角加号创建临时任务，退出进程即丢弃。原有数据没有迁移器，应用不打开旧存档。运行按钮仅启停单个前台计时实例。原型在内存中编辑动作卡片、针脚、执行线和数据线。点击、拖动及读屏操作共用 Rust 命中区域。
 
 | 任务 | 新增任务 | 蓝图 |
 |---|---|---|
@@ -13,10 +13,10 @@
 ## 模块和取舍
 
 - `:nextApp` 对应 `next/android/app`。沿用根 Wrapper、AGP 9.4.1、AndroidBuildConfig、JBR 21 和 NDK 30.0.15729638。SDK 24–37，arm64-v8a。`:app` 保留原工程，新包的图标从 `test@916b6566` 同名矢量资源复制，运行时不加载原应用。默认 Release 与在用程序同包。签名目录默认读根目录 keystore，独立工作树可从命令行传入原仓库的本地目录。禁止把密钥或密码放入版本库。
-- `next/rust` 使用 Rust 1.91.1 和锁定的 Cargo 依赖。Rust 维护导航、文本和选区、计时、相机、图元及命中区域。`scene.rs` 同步生成场景和语义树，`blueprint.rs` 单独绘制手动执行与弹出提示，工具页的 25 × 40 重复矩形用于压力测试。两者与正式动作注册表无关。
+- `next/rust` 使用 Rust 1.91.1 和锁定的 Cargo 依赖。Rust 维护导航、文本和选区、计时、相机、图元及命中区域。`scene.rs` 同步生成场景和语义树，`blueprint.rs` 和 `catalog_view.rs` 绘制原版动作，工具页的 25 × 40 重复矩形用于压力测试。压力测试图元不参与加卡。
 - 检查了 Slint 1.14.1 标准 Android 后端的 `android_main` 与 AndroidApp 入口。P0 需要由服务单独创建窗口并共用 Kotlin 宿主，因此先采用方案中的自绘备选路径。未实现 Slint 自定义平台，也没有 Slint 与 wgpu 的同机对照数据。Slint 未打入 APK。
 - `wgpu 24.0.5` 使用 Vulkan，在主窗口将图元批量实例化。JNI 向系统字体栅格服务按不同的文字、尺寸请求掩码，同帧重复文本共享图集。浮窗及软件模式直接写入带 stride 的 RGBA8888 缓冲。软件模式切回 Vulkan 时，旧 Surface 的 CPU 生产者连接会导致重新连接失败，先释放旧代次再连接新包装。后端切换由设备测试断言。Kotlin 负责 TextureView、系统回调、输入代理、无障碍节点提供器、通知和服务。图形队列与主线程分开，空闲不申请连续帧。
-- 直接依赖 wgpu、raw-window-handle、pollster、jni、unicode-segmentation，来源和校验摘要以 Cargo.lock 为准。wgpu、jni 和 raw-window-handle 提供 MIT 或 Apache-2.0 许可，pollster 提供 Apache-2.0，Unicode 分词库许可见对应版本 Cargo.toml。字体使用设备系统字体。发版前仍需归档传递依赖的完整许可及符号。`build/outputs/symbols/release` 保留未剥离库。
+- 直接依赖 wgpu、raw-window-handle、pollster、jni、libc、serde、serde_json、unicode-segmentation，来源和校验摘要以 Cargo.lock 为准。wgpu、jni 和 raw-window-handle 提供 MIT 或 Apache-2.0 许可，pollster 提供 Apache-2.0，Unicode 分词库许可见对应版本 Cargo.toml。字体使用设备系统字体。发版前仍需归档传递依赖的完整许可及符号。`build/outputs/symbols/release` 保留未剥离库。
 - `acceptance/baseline.csv` 是 916b6566 的 431 条范围索引，含 242 个动作、99 个设置、42 个针脚组合、28 个组件和 20 个产品场景。`baseline.py` 用固定提交与文件中的标识交叉核验。核对范围不增加已实现数量。P1 起按实施方案单独挂接每项运行证据。
 
 ## 构建和复测
@@ -53,16 +53,18 @@ adb -s dae279cb shell am start -W -n top.bogey.touch_tool.rust/org.touchtool.nex
 
 ## 蓝图编辑验证 · 2026-12-23
 
-本次以 `test@916b6566` 的 `ActionCard`、`PinView`、`CardLayoutView`、`BlueprintView` 和两张全展开卡图为基准。`graph.rs` 维护整格位置、执行线、针脚值和撤销记录。`blueprint_tests.rs` 使用 Rust 场景命中与状态断言。原版图见 [手动执行](../docs/cards/MANUAL_START.png) 和 [弹出提示](../docs/cards/SEND_TOAST.png)。[实测截图与操作步骤](../docs/UI组件说明.md#rust-p0)覆盖全展开、半展开、框选和深色横屏。
+基准为 `test@916b6566`。按 [原版卡图导出步骤](../docs/cards/README.md) 在 320 dpi 模拟器运行 Debug 卡图服务，导出目录同时写入 `_blueprint.json`。运行 `python next/acceptance/catalog.py <导出目录>/_blueprint.json --check` 校验动作、分组、针脚、实测布局、连接类型、测试清单和矢量图标。去掉 `--check` 可重新生成。Release 只读取编译进 Rust 的目录。
 
-K70 机型 23113RKC6C，serial `dae279cb`。Release APK 5,482,806 字节，签名、包名和 arm64 Rust 库核对通过。Rust 15 个单测和 SVG 导出通过。两套 JVM 测试、Release 构建及新模块 Lint 通过。设备测试分两组执行，窗口、双浮层和缓冲区三项耗时 40.821 秒，主屏 UiAutomation 耗时 1.398 秒。[设备日志](acceptance/k70-blueprint.log)记录各窗口和资源回收结果。主屏另测拖动提示卡、撤销、双击断线、拖接恢复。
+[实测截图与操作步骤](../docs/UI组件说明.md#rust-p0) · [K70 遍历记录](acceptance/k70-catalog.log) · [前次双卡记录](acceptance/k70-blueprint.log)
 
 | 范围 | 当前状态 |
 |---|---|
-| 单卡 | 两张卡可复制、锁定、修改备注、二次确认删除、收放针脚。显示模式决定可见行。布尔、单选、文本可一次性复制粘贴 |
-| 画布 | 支持平移缩放、拖动对齐、边缘滚动、框选和批量锁定、复制、删除。撤销与重做最多 50 条，离开蓝图清空历史 |
+| 加卡 | 注册 242 项。预设 28 组共 238 个不同动作，支持中文、拼音和首字母。任务和变量另有入口。原版 GET_VARIABLE、SET_VARIABLE 无独立加卡按钮 |
+| 单卡 | 支持复制、锁定、备注、二次确认删除和展开状态。按动作条件显示针脚，动态组可增删、整行长按排序并撤销 |
+| 针脚 | 执行线和数据线按方向与类型匹配，拖至空白处按针脚筛选，自动接线与加卡可分别撤销。支持布尔、数字、单选、多选、日期时间、坐标分项和范围锁定等编辑 |
+| 画布 | 支持平移缩放、拖动对齐、边缘滚动、框选和批量锁定、复制、删除。按开始卡和自定义开始卡整理执行分支和参数列，锁定及孤立卡片不动。撤销与重做最多 50 条，离开蓝图清空历史 |
 | 执行线 | 支持拖接可见执行槽位、双击断开、长按移动、单击跳转和跳回。连线路径、圆角、动画和遮挡命中仍需逐项比对 |
-| 尚未还原 | 其余 240 个注册动作、全部分组、完整搜索和任务菜单、暂存组、转自定义任务、应用和位置选择器、数据连线、动态针脚排序、大图模式与持久化。当前卡宽、文本编辑、选中反馈、默认应用缩略图及整理算法未达到逐像素和全场景一致 |
+| 尚未还原 | 应用、图片、真实控件和位置等专用选择，手柄设备录入，完整任务菜单、暂存组、转自定义任务、大图模式、持久化及执行。部分特殊卡、文本编辑、弹窗、连线及动画与原版有差异 |
 
 ## 初版 P0 验证记录 · 2026-12-23
 

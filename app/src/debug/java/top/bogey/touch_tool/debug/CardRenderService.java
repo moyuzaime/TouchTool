@@ -99,6 +99,7 @@ public class CardRenderService extends Service {
         startForeground(NOTIFICATION_ID, notification);
     }
 
+    private BlueprintCatalog catalog;
     private File outputDir;
     private ContextThemeWrapper themed;
     private List<RenderJob> jobs;
@@ -142,6 +143,7 @@ public class CardRenderService extends Service {
             jobs.add(new RenderJob(ActionType.FIND_NODE, i, R.string.find_node_action_type));
             jobs.add(new RenderJob(ActionType.IS_NODE_EXIST, i, R.string.is_node_exist_action_type));
         }
+        catalog = new BlueprintCatalog();
         renderIndex = 0;
         success = 0;
         failed = 0;
@@ -203,7 +205,10 @@ public class CardRenderService extends Service {
 
             // 先测量布局再导出文本尺寸（未测量时控件宽高为 0）
             Bitmap bitmap = renderCard(card);
-            if (job.isDefault()) dumpTexts(job.type, card);
+            if (job.isDefault()) {
+                dumpTexts(job.type, card);
+                catalog.record(info, cardTask, action, card);
+            }
 
             if (bitmap == null) {
                 failed++;
@@ -280,6 +285,12 @@ public class CardRenderService extends Service {
         } catch (Exception ignored) {
         }
 
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "_blueprint.json"))) {
+            stream.write(catalog.export().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            failed++;
+            failLog.append("蓝图结构导出失败 ").append(e).append("\n");
+        }
         File marker = new File(dir, "_DONE.txt");
         try (FileOutputStream stream = new FileOutputStream(marker)) {
             stream.write(("success=" + success + " failed=" + failed + "\n" + failLog).getBytes());

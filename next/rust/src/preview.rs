@@ -34,7 +34,7 @@ fn export_scenes() {
                 // 测试预览复用 Android 原图标路径，所有已接入图标均为 960 方形视口。
                 let xml = std::fs::read_to_string(format!(
                     "../android/app/src/main/res/drawable/icon_{}.xml",
-                    item.text
+                    item.text.trim_start_matches("icon_")
                 ))
                 .unwrap();
                 let attr = |name: &str| {

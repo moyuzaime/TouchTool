@@ -1,5 +1,8 @@
 //! 原版普通卡布局。绘制、读屏与命中共用同一组内容坐标。
+#[path = "special.rs"]
+mod special;
 use super::{
+    catalog::*,
     graph::*,
     scene::{rect, Rect, Scene},
     START,
@@ -211,15 +214,23 @@ impl Card<'_> {
         let h = self.b.h / self.z;
         let incoming = g.incoming(self.id).is_some();
         let top = !a.manual && (a.level != 0 || incoming);
-        let bottom = a.level != 0 || a.next.is_some();
-        let t = if top { 36. } else { 0. };
-        let title = if a.manual {
-            "手动执行"
-        } else {
-            "弹出提示"
-        };
+        let linked = g.linked(key(self.id, OUTPUT));
+        let bottom = a.level != 0 || linked;
+        let layout = a
+            .model
+            .as_ref()
+            .map(|m| m.layout(a.level, a.note_height(), &a.linked));
+        let t = layout
+            .as_ref()
+            .map_or(if top { 36. } else { 0. }, |l| l.top);
+        let title = a.title();
+        let kind = a.definition().layout.as_str();
         let sel = g.selected.contains(&self.id);
         self.hit(BODY, self.b, title, sel);
+        if kind == "ShowTextActionCard" {
+            self.show_text(a, g);
+            return;
+        }
         let line = if self.s.dark { 0x454545 } else { 0xcfcfcf };
         self.outline(self.b, 16., if sel { self.fg } else { line }, self.bg);
         if sel {
@@ -229,122 +240,132 @@ impl Card<'_> {
             self.s,
             self.area(w / 2. - 32., 4., 64., 64.),
             if self.s.dark { 0x37353c } else { 0xe6e6e6 },
-            if a.manual { "waving_hand" } else { "toast" },
+            &a.definition().icon,
         );
-        self.label(self.area(8., t, 66., 36.), 16., self.fg, title);
+        self.label(
+            self.area(
+                8.,
+                t,
+                (title.chars().count() as f32 * 16. + 3.).min(w - 46.),
+                36.,
+            ),
+            16.,
+            self.fg,
+            title,
+        );
         self.button(NOTE, w - 36., t, "edit", "编辑卡片说明", false);
-        let y = t + 36.;
-        self.button(
-            EYE,
-            0.,
-            y,
-            ["visibility_off", "symptoms", "visibility"][a.level as usize],
-            [
-                "已收起，切换卡片展开状态",
-                "已部分展开，切换卡片展开状态",
-                "已全部展开，切换卡片展开状态",
-            ][a.level as usize],
-            a.level != 0,
-        );
-        self.button(
-            LOCK,
-            w - 108.,
-            y,
-            if a.locked { "lock" } else { "lock_open" },
-            if a.locked {
-                "解锁卡片"
-            } else {
-                "锁定卡片"
-            },
-            a.locked,
-        );
-        self.button(COPY, w - 72., y, "content_copy", "复制卡片", false);
-        let armed = g.armed(self.id);
-        self.button(
-            DELETE,
-            w - 36.,
-            y,
-            "delete",
-            if armed {
-                "确认删除"
-            } else {
-                "删除卡片"
-            },
-            armed,
-        );
-        let row = y + 54. + a.note_height();
+        let y = t + 36. + a.note_height() + self.extra_header(a, t + 36.);
+        if kind != "CustomActionCard" {
+            self.button(
+                EYE,
+                0.,
+                y,
+                ["visibility_off", "symptoms", "visibility"][a.level as usize],
+                [
+                    "已收起，切换卡片展开状态",
+                    "已部分展开，切换卡片展开状态",
+                    "已全部展开，切换卡片展开状态",
+                ][a.level as usize],
+                a.level != 0,
+            );
+        }
+        self.card_buttons(a, g, y);
+        let row = y + 54.;
         if !a.note.is_empty() {
             self.label(
-                self.area(8., y + 36., w - 16., 24.),
+                self.area(8., y - 24., w - 16., 24.),
                 12.,
                 self.text,
                 &a.note,
             )
         }
-        if top {
-            self.slot(9., true, incoming)
-        }
-        if bottom {
-            self.slot(h - 9., false, a.next.is_some())
-        }
-        let rows: &[(i32, &str)] = if a.manual {
-            if a.level > 0 {
-                self.label(
-                    self.area(w - 78., row - 14., 54., 28.),
-                    12.,
-                    self.text,
-                    "触发界面",
-                );
-                self.outline(
-                    self.area(w - 18., row - 9., 18., 18.),
-                    9.,
-                    self.text,
-                    self.bg,
-                )
-            }
-            if a.level == 1 {
-                &[
-                    (ENABLE, "启用"),
-                    (RESTART, "重入策略"),
-                    (INTERRUPT, "中断条件"),
-                    (19, "应用或界面"),
-                ]
-            } else if a.single() {
-                &[
-                    (ENABLE, "启用"),
-                    (RESTART, "重入策略"),
-                    (INTERRUPT, "中断条件"),
-                    (SHOW, "执行时显示"),
-                    (19, "应用或界面"),
-                    (DISPLAY, "显示模式"),
-                    (20, "窗相对屏位置"),
-                    (ANCHOR, "悬浮窗锚点"),
-                    (GRAVITY, "屏幕锚点"),
-                    (FIXED, "锁定位置"),
-                ]
-            } else {
-                &[
-                    (ENABLE, "启用"),
-                    (RESTART, "重入策略"),
-                    (INTERRUPT, "中断条件"),
-                    (SHOW, "执行时显示"),
-                    (19, "应用或界面"),
-                    (DISPLAY, "显示模式"),
-                    (EXPAND, "自动展开"),
-                ]
-            }
+        if let (Some(l), Some(m)) = (&layout, &a.model) {
+            self.catalog_rows(m, l, g);
         } else {
-            &[(CONTENT, "内容"), (LENGTH, "时长")]
-        };
-        for (j, &(f, n)) in rows.iter().take(a.rows()).enumerate() {
-            self.row(a, row + 36. * j as f32, f, n)
+            if top {
+                self.slot(9., true, incoming)
+            }
+            if bottom {
+                self.slot(h - 9., false, linked)
+            }
+            let rows: &[(i32, &str)] = if a.manual {
+                if a.level > 0 {
+                    self.label(
+                        self.area(w - 78., row - 14., 54., 28.),
+                        12.,
+                        self.text,
+                        "触发界面",
+                    );
+                    self.outline(
+                        self.area(w - 18., row - 9., 18., 18.),
+                        9.,
+                        self.text,
+                        self.bg,
+                    )
+                }
+                if a.level == 1 {
+                    &[
+                        (ENABLE, "启用"),
+                        (RESTART, "重入策略"),
+                        (INTERRUPT, "中断条件"),
+                        (19, "应用或界面"),
+                    ]
+                } else if a.single() {
+                    &[
+                        (ENABLE, "启用"),
+                        (RESTART, "重入策略"),
+                        (INTERRUPT, "中断条件"),
+                        (SHOW, "执行时显示"),
+                        (19, "应用或界面"),
+                        (DISPLAY, "显示模式"),
+                        (20, "窗相对屏位置"),
+                        (ANCHOR, "悬浮窗锚点"),
+                        (GRAVITY, "屏幕锚点"),
+                        (FIXED, "锁定位置"),
+                    ]
+                } else {
+                    &[
+                        (ENABLE, "启用"),
+                        (RESTART, "重入策略"),
+                        (INTERRUPT, "中断条件"),
+                        (SHOW, "执行时显示"),
+                        (19, "应用或界面"),
+                        (DISPLAY, "显示模式"),
+                        (EXPAND, "自动展开"),
+                    ]
+                }
+            } else {
+                &[(CONTENT, "内容"), (LENGTH, "时长")]
+            };
+            for (j, &(f, n)) in rows.iter().take(a.rows()).enumerate() {
+                self.row(a, row + 36. * j as f32, f, n)
+            }
+            for n in 0..5 {
+                let f = field(n, SLOT);
+                if a.port(f).is_none() {
+                    continue;
+                }
+                if let Some([x, y]) = catalog_view::slot_center(a, f, self.b, self.z) {
+                    let d = 12. * self.z;
+                    if a.level > 0 || a.linked.contains(&n) {
+                        self.hit(
+                            f,
+                            rect(x - d, y - d, 2. * d, 2. * d),
+                            &a.port(f).unwrap().title,
+                            a.linked.contains(&n),
+                        )
+                    }
+                }
+            }
         }
         let pos = format!("{},{}", a.pos[0], a.pos[1]);
         let width = pos.len() as f32 * 6.5 + 4.;
         self.label(
             self.area(
                 w - width - 10.,
-                h - if bottom { 56. } else { 20. },
+                h - layout
+                    .as_ref()
+                    .map_or(if bottom { 56. } else { 20. }, |l| l.bottom + 20.),
                 width,
                 20.,
             ),
@@ -460,38 +481,54 @@ impl Editor {
                 a += step
             }
         }
-        let slot = |id, output| {
-            let b = g.bounds(id, origin, z);
-            [
-                b.x + 32. * z,
-                if output {
-                    b.y + b.h - 9. * z
-                } else {
-                    b.y + 9. * z
-                },
-            ]
-        };
-        for (&i, a) in &g.cards {
-            if let Some(next) = a.next {
-                if let Some((k, p)) = g.wire.filter(|_| g.moving) {
-                    if k == key(i, OUTPUT) {
-                        wire(s, p, slot(next, false), z, fg);
-                        continue;
-                    }
-                    if k == key(next, INPUT) {
-                        wire(s, slot(i, true), p, z, fg);
-                        continue;
-                    }
+        let draw_line = |s: &mut Scene, k: i32, from: [f32; 2], to: [f32; 2]| {
+            let Some(pin) = g.port(k) else { return };
+            if pin.vertical {
+                wire(s, from, to, z, fg)
+            } else {
+                let d = 3. * z;
+                let mid = (from[0] + to[0]) / 2.;
+                for (u, v) in [
+                    (from, [mid, from[1]]),
+                    ([mid, from[1]], [mid, to[1]]),
+                    ([mid, to[1]], to),
+                ] {
+                    s.fill(
+                        rect(
+                            u[0].min(v[0]) - d / 2.,
+                            u[1].min(v[1]) - d / 2.,
+                            (v[0] - u[0]).abs() + d,
+                            (v[1] - u[1]).abs() + d,
+                        ),
+                        d / 2.,
+                        pin.color,
+                    )
                 }
-                wire(s, slot(i, true), slot(next, false), z, fg)
             }
+        };
+        for (k, target) in g.pairs() {
+            let (Some(mut a), Some(mut b)) =
+                (endpoint(g, k, origin, z), endpoint(g, target, origin, z))
+            else {
+                continue;
+            };
+            if let Some((start, p)) = g.wire.filter(|_| g.moving) {
+                if start == k {
+                    a = p
+                }
+                if start == target {
+                    b = p
+                }
+            }
+            draw_line(s, k, a, b);
         }
         if let Some((k, p)) = g.wire.filter(|_| !g.moving) {
-            let (i, f) = decode(k);
-            if f == OUTPUT {
-                wire(s, slot(i, true), p, z, fg)
-            } else {
-                wire(s, p, slot(i, false), z, fg)
+            if let Some(a) = endpoint(g, k, origin, z) {
+                if g.port(k).is_some_and(|p| p.out) {
+                    draw_line(s, k, a, p)
+                } else {
+                    draw_line(s, k, p, a)
+                }
             }
         }
         for (&i, a) in g
@@ -500,7 +537,12 @@ impl Editor {
             .filter(|(i, _)| Some(**i) != g.front)
             .chain(g.front.and_then(|i| g.cards.get_key_value(&i)))
         {
-            let b = g.bounds(i, origin, z);
+            let mut b = g.bounds(i, origin, z);
+            if let Some((_, dx, dy)) = g.resizing.filter(|v| v.0 == i) {
+                let [width, height] = special::memo_size(a, dx, dy);
+                b.w = width * z;
+                b.h = height * z;
+            }
             if b.clip(s.graph).is_none() {
                 continue;
             }
@@ -719,11 +761,7 @@ impl Editor {
             s.fill(rect(x, y, width, height), 24., surface);
             s.label(rect(x, y, width, 56.), 18., ink, "选择要跳转的线条");
             for (j, &id) in g.branches.iter().enumerate() {
-                let name = if g.cards[&id].manual {
-                    "手动执行"
-                } else {
-                    "弹出提示"
-                };
+                let name = g.cards[&id].title();
                 s.button(
                     100 + j as i32,
                     rect(x, y + 56. + j as f32 * row, width, row),
@@ -746,48 +784,53 @@ impl Editor {
             return;
         }
         if g.popup == 45 {
-            let x = 16.;
-            let y = h * 0.16;
-            s.fill(rect(0., y, w, h - y), 24., surface);
-            for (i, n) in ["预设", "任务", "变量"].iter().enumerate() {
-                let width = (w - 32.) / 3.;
-                let b = rect(x + width * i as f32, y + 16., width - 2., 42.);
-                s.fill(b, 18., if i == 0 { tonal } else { bg });
-                s.label(b, 14., ink, n)
-            }
-            for (i, title) in ["开始", "消息"].iter().enumerate() {
-                if g.source.is_none() || i == 1 {
-                    s.button(
-                        51 + i as i32,
-                        rect(x, y + 68. + i as f32 * 46., 80., 44.),
-                        title,
-                        if g.group == i { tonal } else { bg },
-                        primary,
-                        14.,
-                        g.group == i,
-                    )
-                }
-            }
-            let manual = g.group == 0 && g.source.is_none();
-            let b = rect(x + 88., y + 68., w - 120., 52.);
-            s.fill(b, 15., tonal);
-            icon(
-                s,
-                rect(b.x + 12., b.y + 12., 28., 28.),
-                primary,
-                if manual { "waving_hand" } else { "toast" },
-            );
-            let name = if manual {
-                "手动执行"
-            } else {
-                "弹出提示"
-            };
-            s.label(b, 15., primary, name);
-            s.node(if manual { 53 } else { 54 }, b, name, false);
+            super::picker::draw(g, s, w, h, input, bg, surface, tonal, primary, ink, sub);
             return;
         }
         let (i, f) = decode(g.popup);
-        if f == NOTE || f == CONTENT {
+        if g.draw_temporal(s, [surface, tonal, primary, on, ink]) {
+            return;
+        }
+        if g.inline_target() {
+            s.nodes.clear();
+            s.node(56, s.graph, "完成编辑", false);
+            s.fill(anchor, if f == NOTE { 0. } else { 15. * z }, primary);
+            if f != NOTE && anchor.w > 4. * z && anchor.h > 4. * z {
+                s.fill(
+                    rect(
+                        anchor.x + 2. * z,
+                        anchor.y + 2. * z,
+                        anchor.w - 4. * z,
+                        anchor.h - 4. * z,
+                    ),
+                    13. * z,
+                    surface,
+                );
+            }
+            s.label(
+                anchor,
+                if f == NOTE { 16. * z } else { 12. * z },
+                if f == NOTE { on } else { ink },
+                input,
+            );
+            s.node(3, anchor, "编辑文本", false);
+            return;
+        }
+        if g.draw_special_dialog(s, [surface, tonal, primary, on, ink]) {
+            return;
+        }
+        let pin = if f >= FIELD {
+            g.cards
+                .get(&i)
+                .and_then(|c| c.model.as_ref())
+                .and_then(|m| m.pin(f))
+        } else {
+            None
+        };
+        if f >= FIELD && pin.is_none() {
+            return;
+        }
+        if f == NOTE || f == CONTENT || pin.is_some_and(|p| p.options.is_empty()) {
             let width = (w - 40.).min(440.);
             let x = (w - width) * 0.5;
             let y = ((h - 196.) * 0.5).max(0.);
@@ -803,7 +846,11 @@ impl Editor {
                     rect(x, y + 10., width, 42.),
                     18.,
                     ink,
-                    if f == NOTE { "修改备注" } else { "内容" },
+                    if f == NOTE {
+                        "修改备注"
+                    } else {
+                        pin.map_or("内容", |p| p.title.as_str())
+                    },
                 )
             }
             s.fill(b, 14., tonal);
@@ -830,18 +877,38 @@ impl Editor {
                 false,
             )
         } else {
-            let list = g.cards[&i].options(f);
-            let rh = (h / list.len() as f32).min(46.);
+            let list: Vec<&str> = if let Some(p) = pin {
+                p.options.iter().map(String::as_str).collect()
+            } else {
+                g.cards[&i].options(f).to_vec()
+            };
+            let rh = 44.;
             let height = rh * list.len() as f32;
             let x = anchor.x.min(w - 136.).max(0.);
-            let y = (anchor.y + anchor.h).min(h - height).max(0.);
+            let y = (anchor.y + anchor.h).min(h - height).max(0.)
+                - g.options_offset.min((height - h).max(0.));
             s.fill(rect(x, y, 136., height), 12., surface);
             for (idx, name) in list.iter().enumerate() {
-                let selected = g.cards[&i].values[f as usize] == idx;
+                if y + (idx + 1) as f32 * rh < 0. || y + idx as f32 * rh > h {
+                    continue;
+                }
+                let selected = if let Some(p) = pin {
+                    if p.multi() {
+                        p.value.lines().any(|t| t == *name)
+                    } else {
+                        p.choice() == idx
+                    }
+                } else {
+                    g.cards[&i].values[f as usize] == idx
+                };
                 s.button(
-                    60 + idx as i32,
+                    if pin.is_some() {
+                        600 + idx as i32
+                    } else {
+                        60 + idx as i32
+                    },
                     rect(x, y + idx as f32 * rh, 136., rh),
-                    name,
+                    if name.is_empty() { " " } else { name },
                     if selected { tonal } else { surface },
                     ink,
                     14.,
@@ -851,3 +918,7 @@ impl Editor {
         }
     }
 }
+
+#[path = "catalog_view.rs"]
+mod catalog_view;
+use catalog_view::endpoint;

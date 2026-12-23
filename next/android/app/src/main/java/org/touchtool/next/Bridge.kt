@@ -65,7 +65,7 @@ object Bridge {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
         val text = TextUtils.ellipsize(value.replace('\n',' '), paint, w.toFloat(), TextUtils.TruncateAt.END).toString()
         if (size < 0) {
-            val icon = requireNotNull(resources).getDrawable(icons.getValue(value), null)
+            val icon = requireNotNull(resources).getDrawable(actionIcons[value] ?: icons.getValue(value), null)
             icon.setBounds(0,0,w,h)
             icon.draw(Canvas(bitmap))
         } else Canvas(bitmap).drawText(text, (w - paint.measureText(text)) / 2, (h - paint.ascent() - paint.descent()) / 2, paint)

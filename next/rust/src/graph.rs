@@ -1,4 +1,5 @@
 //! 蓝图编辑状态。卡片坐标为 12 dp 整格，拖动余量不写入任务。
+use super::catalog::*;
 use super::scene::{Rect, Scene};
 use std::{
     collections::BTreeMap,
@@ -43,13 +44,25 @@ pub fn choices(field: i32) -> &'static [&'static str] {
     }]
 }
 pub fn key(i: i32, f: i32) -> i32 {
-    BASE + i * 64 + f
+    if f >= FIELD {
+        0x10000000 + i * 131072 + f
+    } else {
+        BASE + i * 64 + f
+    }
 }
 pub fn decode(k: i32) -> (i32, i32) {
-    ((k - BASE) / 64, (k - BASE) % 64)
+    if k >= 0x10000000 {
+        ((k - 0x10000000) / 131072, k % 131072)
+    } else {
+        ((k - BASE) / 64, (k - BASE) % 64)
+    }
 }
 #[derive(Clone, PartialEq, Debug)]
 pub struct Action {
+    pub reference: Option<u64>,
+    pub model: Option<Model>,
+    pub wires: Vec<(i32, i32)>,
+    pub linked: Vec<i32>,
     pub manual: bool,
     pub pos: [i32; 2],
     pub level: u8,
@@ -66,6 +79,10 @@ impl Action {
         values[ENABLE as usize] = 1;
         values[ANCHOR as usize] = 4;
         Self {
+            model: None,
+            reference: None,
+            wires: vec![],
+            linked: vec![],
             manual,
             pos,
             level: 2,
@@ -100,8 +117,13 @@ impl Action {
         }
     }
     pub fn size(&self, incoming: bool) -> [f32; 2] {
+        if let Some(m) = &self.model {
+            let l = m.layout(self.level, self.note_height(), &self.linked);
+            return [l.w, l.h];
+        }
         let top = !self.manual && (self.level != 0 || incoming);
-        let bottom = self.level != 0 || self.next.is_some();
+        let bottom =
+            self.level != 0 || self.next.is_some() || self.wires.iter().any(|(f, _)| *f == OUTPUT);
         let width = if self.rows() == 0 {
             156.
         } else if self.manual {
@@ -119,6 +141,13 @@ impl Action {
 type Change = Vec<(i32, Option<Action>)>;
 #[derive(Default)]
 pub struct Graph {
+    pub picker: super::picker::Picker,
+    pub clipboard: Option<Pin>,
+    pub options_offset: f32,
+    pub resizing: Option<(i32, f32, f32)>,
+    pub temporal: [i64; 3],
+    pub gamepad: Option<Model>,
+    pub drag_pin: Option<(i32, i32, f32, f32)>,
     pub group: usize,
     pub jump: Option<[f32; 2]>,
     pub branches: Vec<i32>,
@@ -135,10 +164,20 @@ pub struct Graph {
     pub wire: Option<(i32, [f32; 2])>,
     pub popup: i32,
     pub source: Option<i32>,
+    pub pending_move: Option<i32>,
     pub place: Option<[i32; 2]>,
     pub last_pin: Option<(i32, Instant)>,
 }
 impl Graph {
+    // 复制子图时保留卡片编号分配位置，手势和撤销记录由新文档独立维护。
+    pub(crate) fn copy_document(&self) -> Self {
+        Self {
+            cards: self.cards.clone(),
+            serial: self.serial,
+            ..Default::default()
+        }
+    }
+
     pub fn sample() -> Self {
         let mut g = Self::default();
         let mut start = Action::new(true, [0, 0]);
@@ -151,9 +190,9 @@ impl Graph {
         g
     }
     pub fn incoming(&self, i: i32) -> Option<i32> {
-        self.cards
-            .iter()
-            .find_map(|(&id, a)| (a.next == Some(i)).then_some(id))
+        self.cards.iter().find_map(|(&id, a)| {
+            (a.next == Some(i) || a.wires.iter().any(|(_, t)| *t == key(i, INPUT))).then_some(id)
+        })
     }
     // 每条历史只交换变动的卡片，删除和恢复同时处理指向它的执行线。
     fn swap(&mut self, delta: Change) -> Change {
@@ -171,10 +210,23 @@ impl Graph {
                 },
             ));
         }
+        for a in self.cards.values_mut() {
+            a.linked.clear()
+        }
+        for (a, b) in self.pairs() {
+            for k in [a, b] {
+                let (i, f) = decode(k);
+                if f >= FIELD {
+                    if let Some(card) = self.cards.get_mut(&i) {
+                        card.linked.push(uid(f))
+                    }
+                }
+            }
+        }
         self.selected.retain(|i| self.cards.contains_key(i));
         old
     }
-    fn apply(&mut self, delta: Change) {
+    pub(super) fn apply(&mut self, delta: Change) {
         let old = self.swap(delta);
         if old.is_empty() {
             return;
@@ -196,9 +248,13 @@ impl Graph {
         self.offset = [0.; 2];
         self.wire = None;
         self.last_pin = None;
+        self.drag_pin = None;
+        self.resizing = None;
+        self.picker.close();
         self.moving = false;
         self.area = None;
         self.source = None;
+        self.pending_move = None;
         self.place = None;
     }
     pub fn history(&mut self, redo: bool) {
@@ -235,21 +291,43 @@ impl Graph {
             .get(&i)
             .is_some_and(|at| at.elapsed() < Duration::from_millis(1500))
     }
-    pub fn add(&mut self, mut a: Action) {
+    pub fn add(&mut self, a: Action) {
+        if self.serial >= 14000 {
+            return;
+        }
+        if a.definition().single
+            && self
+                .cards
+                .values()
+                .any(|c| c.definition().id == a.definition().id)
+        {
+            return;
+        }
         let id = self.serial;
         self.serial += 1;
-        let mut delta = vec![];
-        if let Some(pin) = self.source.take() {
-            let (i, f) = decode(pin);
-            if f == INPUT {
-                a.next = Some(i)
-            } else if let Some(mut c) = self.cards.get(&i).cloned() {
-                c.next = Some(id);
-                delta.push((i, Some(c)))
+        // 空白处加卡先落入画布，自动连接另记一次，找不到兼容槽位也保留新卡。
+        let moving = self.pending_move.take();
+        let source = self.source.take();
+        self.apply(vec![(id, Some(a))]);
+        let Some(k) = source else { return };
+        let card = &self.cards[&id];
+        let Some(slot) = card.ports().into_iter().find(|&f| {
+            let target = key(id, f);
+            if let Some(start) = moving {
+                self.opposite(start)
+                    .iter()
+                    .all(|&end| self.accepts(end, target))
+            } else {
+                self.accepts(k, target)
             }
+        }) else {
+            return;
+        };
+        if let Some(start) = moving {
+            self.move_endpoint(start, key(id, slot))
+        } else {
+            self.connect(k, key(id, slot))
         }
-        delta.push((id, Some(a)));
-        self.apply(delta);
     }
     // 第一次追踪连线时保存相机，连续跳转不覆盖原来的位置。
     pub fn focus(&mut self, i: i32, view: Rect, pan: &mut [f32; 2], zoom: f32) {
@@ -267,19 +345,7 @@ impl Graph {
         let Some((pin, _)) = self.last_pin.take() else {
             return;
         };
-        let (i, f) = decode(pin);
-        self.branches = if f == OUTPUT {
-            self.cards
-                .get(&i)
-                .and_then(|c| c.next)
-                .into_iter()
-                .collect()
-        } else {
-            self.cards
-                .iter()
-                .filter_map(|(&id, a)| (a.next == Some(i)).then_some(id))
-                .collect()
-        };
+        self.branches = self.opposite(pin).iter().map(|&p| decode(p).0).collect();
         match self.branches.len() {
             0 => {}
             1 => self.focus(self.branches[0], view, pan, zoom),
@@ -292,24 +358,7 @@ impl Graph {
             .take()
             .is_some_and(|(pin, t)| pin == k && t.elapsed() < Duration::from_millis(300))
         {
-            let (i, f) = decode(k);
-            let delta = self
-                .cards
-                .iter()
-                .filter(|(id, a)| {
-                    if f == OUTPUT {
-                        **id == i
-                    } else {
-                        a.next == Some(i)
-                    }
-                })
-                .map(|(&id, a)| {
-                    let mut b = a.clone();
-                    b.next = None;
-                    (id, Some(b))
-                })
-                .collect();
-            self.apply(delta);
+            self.disconnect(k);
         } else {
             self.last_pin = Some((k, Instant::now()))
         }
@@ -336,7 +385,13 @@ impl Graph {
             EYE => self.update(i, |a| {
                 a.level = match a.level {
                     2 => 0,
-                    0 if a.manual => 1,
+                    0 if a.manual
+                        || a.model
+                            .as_ref()
+                            .is_some_and(|m| m.pins.iter().any(|p| p.hidden)) =>
+                    {
+                        1
+                    }
                     _ => 2,
                 }
             }),
@@ -347,6 +402,8 @@ impl Graph {
                 copy.pos[1] += 1;
                 copy.locked = false;
                 copy.next = None;
+                copy.wires.clear();
+                copy.linked.clear();
                 self.add(copy)
             }
             DELETE => {
@@ -363,7 +420,7 @@ impl Graph {
                         delta.push((id, Some(before)))
                     }
                 }
-                self.apply(delta)
+                self.remove_or_update(delta)
             }
             ENABLE..=EXPAND | FIXED => self.update(i, |a| a.values[f as usize] ^= 1),
             RESTART | DISPLAY | LENGTH | ANCHOR | GRAVITY | NOTE | CONTENT => self.popup = k,
@@ -395,22 +452,6 @@ impl Graph {
             .collect();
         self.apply(delta);
     }
-    pub fn connect(&mut self, k: i32, target: i32) {
-        if target < BASE {
-            return;
-        }
-        let (i, f) = decode(k);
-        let (j, g) = decode(target);
-        if i == j || !matches!((f, g), (INPUT, OUTPUT) | (OUTPUT, INPUT)) {
-            return;
-        }
-        let (from, to) = if f == OUTPUT { (i, j) } else { (j, i) };
-        if self.cards.get(&to).is_some_and(|c| !c.manual && !c.locked)
-            && self.cards.get(&from).is_some_and(|c| !c.locked)
-        {
-            self.update(from, |a| a.next = Some(to))
-        }
-    }
     pub fn bounds(&self, i: i32, origin: [f32; 2], z: f32) -> Rect {
         let a = &self.cards[&i];
         let [w, h] = a.size(self.incoming(i).is_some());
@@ -426,41 +467,6 @@ impl Graph {
             h * z,
         )
     }
-    // 长按已连接的执行槽位时，同一输入的所有上游一起迁移。
-    pub fn move_endpoint(&mut self, k: i32, target: i32) {
-        if target < BASE || target == k {
-            return;
-        }
-        let (i, f) = decode(k);
-        let (j, to) = decode(target);
-        if f != to || self.cards.get(&j).is_none_or(|c| c.locked) {
-            return;
-        }
-        if f == INPUT {
-            if self.cards[&j].manual || self.cards[&j].next == Some(i) {
-                return;
-            }
-            let changes = self
-                .cards
-                .iter()
-                .filter(|(_, a)| a.next == Some(i))
-                .map(|(&id, a)| {
-                    let mut b = a.clone();
-                    b.next = Some(j);
-                    (id, Some(b))
-                })
-                .collect();
-            self.apply(changes)
-        } else if f == OUTPUT {
-            let mut a = self.cards[&i].clone();
-            let mut b = self.cards[&j].clone();
-            if a.next.is_none() || a.next == Some(j) {
-                return;
-            }
-            b.next = a.next.take();
-            self.apply(vec![(i, Some(a)), (j, Some(b))])
-        }
-    }
     // 多选复制重建内部执行线，外部线不随副本带入。
     pub fn batch(&mut self, command: i32) -> i32 {
         let mut delta = vec![];
@@ -474,6 +480,9 @@ impl Graph {
                 }
             }
             71 => {
+                if self.selected.len() > (14000 - self.serial) as usize {
+                    return 0;
+                }
                 let map: BTreeMap<_, _> = self
                     .selected
                     .iter()
@@ -488,6 +497,14 @@ impl Graph {
                     a.pos[0] += 1;
                     a.pos[1] += 1;
                     a.next = a.next.and_then(|id| map.get(&id).copied());
+                    a.wires = a
+                        .wires
+                        .iter()
+                        .filter_map(|&(f, k)| {
+                            let (t, slot) = decode(k);
+                            map.get(&t).map(|id| (f, key(*id, slot)))
+                        })
+                        .collect();
                     delta.push((j, Some(a)))
                 }
                 self.selected = map.values().copied().collect();
@@ -511,7 +528,7 @@ impl Graph {
             _ => return 0,
         }
         self.confirm.remove(&-1);
-        self.apply(delta);
+        self.remove_or_update(delta);
         1
     }
     // 框选按相交判断，不要求整张卡落进框中。
@@ -536,44 +553,22 @@ impl Graph {
             return;
         };
         let target = scene.hit(x, y);
-        if std::mem::take(&mut self.moving) {
-            self.move_endpoint(k, target);
-            return;
-        }
+        let moving = std::mem::take(&mut self.moving);
         if target == 0 {
+            self.picker.open();
             self.popup = 45;
-            self.source = Some(k);
+            self.pending_move = moving.then_some(k);
+            self.source = if moving {
+                self.opposite(k).first().copied()
+            } else {
+                Some(k)
+            };
             self.place = Some(Self::position(scene, x, y, pan, zoom))
+        } else if moving {
+            self.move_endpoint(k, target)
         } else {
             self.connect(k, target)
         }
-    }
-    // 从开始动作沿执行出口排列。原版默认留四格，无入口的卡不参与。
-    pub fn arrange(&mut self) {
-        let mut x = 0;
-        let mut delta = vec![];
-        let mut seen = std::collections::BTreeSet::new();
-        for (&root, _) in self.cards.iter().filter(|(_, a)| a.manual) {
-            let mut cur = Some(root);
-            let mut y = 0;
-            let mut width = 0;
-            while let Some(i) = cur {
-                if !seen.insert(i) {
-                    break;
-                }
-                let mut c = self.cards[&i].clone();
-                let [w, h] = c.size(!c.manual);
-                width = width.max((w / CELL).round() as i32);
-                cur = c.next;
-                if !c.locked {
-                    c.pos = [x, y];
-                    delta.push((i, Some(c)))
-                }
-                y += (h / CELL).round() as i32 + 4;
-            }
-            x += width + 4;
-        }
-        self.apply(delta);
     }
     pub fn position(scene: &Scene, x: f32, y: f32, pan: [f32; 2], zoom: f32) -> [i32; 2] {
         let step = CELL * zoom * 0.75;

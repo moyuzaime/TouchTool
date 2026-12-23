@@ -3,7 +3,12 @@
 #![cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[cfg(target_os = "android")]
 mod android;
+mod arrange;
 mod blueprint;
+mod catalog;
+mod links;
+mod picker;
+use catalog::*;
 #[cfg(test)]
 mod blueprint_tests;
 mod graph;
@@ -27,6 +32,7 @@ const THEME: i32 = 6;
 
 #[derive(Default)]
 struct Runtime {
+    picker_shared: picker::Shared,
     demo: blueprint::Editor,
     documents: HashMap<usize, Graph>,
     page: i32,
@@ -127,6 +133,9 @@ impl Runtime {
         };
         self.composing =
             (cs >= 0 && ce >= cs && ce as usize <= n).then_some([cs as usize, ce as usize]);
+        if self.page == 4 && self.demo.graph.popup == 45 {
+            self.demo.graph.picker.offset = [0.; 2]
+        }
         self.text = input;
     }
     // 蓝图和编辑框回到任务列表，验证页回到工具。
@@ -136,10 +145,21 @@ impl Runtime {
                 self.demo.menu = false;
                 return 1;
             }
+            if self.demo.graph.popup == 45 && self.picker_back() {
+                return 16;
+            }
+            if self.demo.graph.popup == 0 && self.picker_return() {
+                return 1;
+            }
             let graph = &mut self.demo.graph;
             if graph.popup != 0 {
+                graph.commit_inline(&self.text);
+                graph.gamepad = None;
+                graph.picker.close();
+                graph.options_offset = 0.;
                 graph.popup = 0;
                 graph.source = None;
+                graph.pending_move = None;
                 graph.place = None;
                 return 16;
             }
@@ -161,6 +181,9 @@ impl Runtime {
         }
         if self.page == 4 && w.role == 0 {
             let graph = &mut self.demo.graph;
+            if let Some(result) = graph.special_dialog(hit) {
+                return result;
+            }
             let mut result = 1;
             match hit {
                 73 => {
@@ -203,34 +226,78 @@ impl Runtime {
                 }
                 44 => graph.arrange(),
                 45 => {
+                    graph.picker.open();
                     graph.popup = 45;
                     graph.source = None;
-                    graph.place = None
+                    graph.pending_move = None;
+                    graph.place = None;
+                    self.refresh_picker();
+                    return 1;
                 }
                 46 | 47 => graph.history(hit == 47),
                 50 | 55 => return self.back(),
-                51 | 52 => graph.group = (hit - 51) as usize,
-                53 | 54 => {
-                    let mut a = Action::new(hit == 53, [0; 2]);
-                    let [width, height] = a.size(false);
-                    let b = w.scene.graph;
-                    a.pos = graph.place.take().unwrap_or_else(|| {
-                        Graph::position(
-                            &w.scene,
-                            (b.w - width * self.zoom * 0.75) / 2.,
-                            (b.h - height * self.zoom * 0.75) / 2.,
-                            self.pan,
-                            self.zoom,
-                        )
+                90 => return 0,
+                75..=89 | 500..=527 | 4000..=9999 if graph.popup == 45 => {
+                    return self.picker_action(hit)
+                }
+                53 | 54 | 1000..=1241 | 2000..=3999 if graph.popup == 45 => {
+                    if !graph.choose(hit, &w.scene, self.pan, self.zoom) {
+                        return 0;
+                    }
+                    result = 16
+                }
+                300..=499 if graph.popup >= BASE => return graph.temporal_action(hit),
+                600..=999 if graph.popup >= BASE => {
+                    let (i, f) = decode(graph.popup);
+                    let Some(pin) = graph
+                        .cards
+                        .get(&i)
+                        .and_then(|c| c.model.as_ref())
+                        .and_then(|m| m.pin(f))
+                    else {
+                        return 0;
+                    };
+                    let multi = pin.multi();
+                    graph.update(i, |a| {
+                        a.model
+                            .as_mut()
+                            .unwrap()
+                            .pin_mut(f)
+                            .unwrap()
+                            .change((hit - 600) as usize)
                     });
-                    graph.add(a);
-                    graph.popup = 0;
+                    if !multi {
+                        graph.popup = 0;
+                        graph.options_offset = 0.
+                    }
                 }
                 56 | 60..=68 => {
                     if graph.popup < BASE {
                         return 0;
                     }
+                    if graph.inline_target() {
+                        graph.commit_inline(&self.text);
+                        graph.popup = 0;
+                        return 16;
+                    }
                     let (i, f) = decode(graph.popup);
+                    if f >= FIELD {
+                        if hit != 56 {
+                            return 0;
+                        }
+                        let value = self.text.clone();
+                        graph.update(i, |a| {
+                            if let Some(p) = a.model.as_mut().and_then(|m| m.pin_mut(f)) {
+                                if f >= 65536 {
+                                    p.set_part((f % 8) as usize, &value)
+                                } else {
+                                    p.value = value
+                                }
+                            }
+                        });
+                        graph.popup = 0;
+                        return 16;
+                    }
                     if hit != 56
                         && ((hit - 60) as usize >= graph.cards[&i].options(f).len()
                             || !matches!(f, DISPLAY | RESTART | LENGTH | GRAVITY | ANCHOR))
@@ -250,7 +317,30 @@ impl Runtime {
                     if !graph.cards.contains_key(&i) {
                         return 0;
                     }
-                    if f >= CLIP {
+                    if f == 24 {
+                        if let Some(id) = graph.cards[&i].reference {
+                            return self.enter_task(id);
+                        }
+                        return 0;
+                    }
+                    if (21..=25).contains(&f) || (FIELD..65536).contains(&f) && f % 8 >= 6 {
+                        return graph.special_click(hit);
+                    }
+                    if f >= FIELD {
+                        result = graph.edit_pin(hit);
+                        if result == 14 {
+                            let p = graph.cards[&i].model.as_ref().unwrap().pin(f).unwrap();
+                            let text = if f >= 65536 {
+                                p.parts().get((f % 8) as usize).cloned().unwrap_or_default()
+                            } else {
+                                p.value.clone()
+                            };
+                            let n = text.encode_utf16().count();
+                            let code = graph.number_input();
+                            self.edit(text, n, n, -1, -1);
+                            return code;
+                        }
+                    } else if f >= CLIP {
                         Clip::use_on(&mut self.demo.clip, graph, i, f - CLIP)
                     } else {
                         result = graph.click(hit)
@@ -266,16 +356,18 @@ impl Runtime {
                 }
                 START => return if self.started.is_none() { 10 } else { 11 },
                 24 => return self.back(),
-                EDIT => return 14,
+                EDIT => return graph.number_input(),
                 _ => {
                     graph.selected.clear();
                     return 1;
                 }
             }
-            self.tasks[self.current].1 = graph
-                .cards
-                .values()
-                .any(|a| a.manual && a.values[ENABLE as usize] != 0);
+            if let Some(i) = self.picker_shared.root_index(self.current) {
+                self.tasks[i].1 = graph
+                    .cards
+                    .values()
+                    .any(|a| a.manual && a.values[ENABLE as usize] != 0);
+            }
             return result;
         }
         match hit {
@@ -338,6 +430,7 @@ impl Runtime {
                         self.pan = [0.; 2];
                         self.zoom = 1.;
                         self.selected = 0;
+                        self.refresh_picker();
                         16
                     }
                     3 => {
@@ -415,6 +508,8 @@ impl Runtime {
                 if self.page == 4 && w.role == 0 {
                     let graph = &mut self.demo.graph;
                     graph.area = None;
+                    graph.drag_pin = None;
+                    graph.resizing = None;
                     graph.moving = false;
                     if action != 0 {
                         graph.settle();
@@ -425,7 +520,7 @@ impl Runtime {
                         let (i, f) = decode(hit);
                         if f == BODY && graph.cards.get(&i).is_some_and(|a| a.locked) {
                             hit = 0
-                        } else if matches!(f, BODY | INPUT | OUTPUT) {
+                        } else if f == BODY || is_slot(f) {
                             graph.front = Some(i)
                         }
                     }
@@ -468,11 +563,20 @@ impl Runtime {
                 }
                 if g.hit >= BASE {
                     let (i, f) = decode(g.hit);
-                    if graph.cards.get(&i).is_some_and(|a| {
-                        !a.locked
-                            && ((f == OUTPUT && a.next.is_some())
-                                || (f == INPUT && graph.incoming(i).is_some()))
-                    }) {
+                    if graph.cards.get(&i).is_some_and(|a| !a.locked) {
+                        if let Some(n) = s.nodes.iter().rev().find(|n| {
+                            n.id >= BASE
+                                && decode(n.id).0 == i
+                                && decode(n.id).1 >= FIELD
+                                && decode(n.id).1 % 8 == DRAG
+                                && n.bounds.contains(g.start[0], g.start[1])
+                        }) {
+                            graph.drag_pin = Some((n.id, n.id, 0., 0.));
+                            g.moved = true;
+                            return 18;
+                        }
+                    }
+                    if is_slot(f) && graph.linked(g.hit) && !graph.cards[&i].locked {
                         graph.moving = true;
                         graph.wire = Some((g.hit, g.start));
                         g.moved = true;
@@ -487,6 +591,9 @@ impl Runtime {
                     return 0;
                 }
                 let graph = &mut self.demo.graph;
+                if graph.drag_pin.is_some() {
+                    return 0;
+                }
                 if graph.area.is_none()
                     && graph.wire.is_none()
                     && (g.hit < BASE || decode(g.hit).1 != BODY)
@@ -516,6 +623,7 @@ impl Runtime {
             }
             2 => {
                 let Some(g) = w.drag.as_mut() else { return 0 };
+                let scroll = g.pointer[1] - y;
                 g.pointer = [x, y];
                 let dx = x - g.start[0];
                 let dy = y - g.start[1];
@@ -537,6 +645,28 @@ impl Runtime {
                         );
                         return 1;
                     }
+                    if graph.popup == 45 && !graph.picker.creating {
+                        let col = usize::from(g.start[0] >= 96.);
+                        graph.picker.scroll(col, scroll);
+                        return 1;
+                    }
+                    if graph.popup >= BASE {
+                        let (i, f) = decode(graph.popup);
+                        if let Some(pin) = graph
+                            .cards
+                            .get(&i)
+                            .and_then(|a| a.model.as_ref())
+                            .and_then(|m| m.pin(f))
+                        {
+                            graph.options_offset = (graph.options_offset + scroll)
+                                .clamp(0., (pin.options.len() as f32 * 44. - s.graph.h).max(0.));
+                            return 1;
+                        }
+                    }
+                    if let Some((start, _, _, _)) = graph.drag_pin {
+                        graph.drag_row(start, dx, dy, self.zoom * 0.75);
+                        return 1;
+                    }
                     if graph.popup != 0 || self.demo.menu {
                         return 0;
                     }
@@ -546,7 +676,15 @@ impl Runtime {
                             return 0;
                         }
                         match f {
+                            25 => {
+                                graph.resizing =
+                                    Some((i, dx / (0.75 * self.zoom), dy / (0.75 * self.zoom)));
+                                return 1;
+                            }
                             BODY => {
+                                if graph.cards[&i].locked {
+                                    return 0;
+                                }
                                 if first {
                                     if !graph.selected.contains(&i) {
                                         graph.selected = vec![i]
@@ -557,7 +695,7 @@ impl Runtime {
                                 graph.offset = [dx / (0.75 * self.zoom), dy / (0.75 * self.zoom)];
                                 return 1;
                             }
-                            INPUT | OUTPUT => {
+                            _ if is_slot(f) => {
                                 if !graph.cards[&i].locked {
                                     graph.selected.clear();
                                     graph.wire = Some((g.hit, [x, y]))
@@ -593,6 +731,15 @@ impl Runtime {
                 let Some(g) = w.drag.take() else { return 0 };
                 if self.page == 4 && w.role == 0 {
                     let graph = &mut self.demo.graph;
+                    graph.resizing = None;
+                    if let Some((first, last, _, _)) = graph.drag_pin.take() {
+                        if action == 1 && first != last {
+                            let (i, f) = decode(first);
+                            graph
+                                .update(i, |a| a.model.as_mut().unwrap().reorder(f, decode(last).1))
+                        }
+                        return 1;
+                    }
                     if graph.area.take().is_some() && action == 1 {
                         return 1;
                     }
@@ -601,8 +748,19 @@ impl Runtime {
                         graph.offset = [0.; 2];
                         graph.wire = None
                     } else if g.moved && g.hit >= BASE {
+                        if decode(g.hit).1 == 25 {
+                            graph.special_resize(
+                                g.hit,
+                                (x - g.start[0]) / (self.zoom * 0.75),
+                                (y - g.start[1]) / (self.zoom * 0.75),
+                            );
+                            return 1;
+                        }
                         graph.settle();
                         graph.drop_wire(s, x, y, self.pan, self.zoom);
+                        if graph.popup == 45 {
+                            self.refresh_picker();
+                        }
                         return 1;
                     } else if !g.moved && g.hit == 0 {
                         graph.selected.clear();
