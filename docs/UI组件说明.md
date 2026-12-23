@@ -92,9 +92,46 @@
 | [<img src="ui/images/rust-recognize.png" width="205" alt="找图测试">](ui/images/rust-recognize.png) | [<img src="ui/images/rust-threshold.png" width="205" alt="识别参数">](ui/images/rust-threshold.png) | [<img src="ui/images/rust-color.png" width="205" alt="颜色测试">](ui/images/rust-color.png) | [<img src="ui/images/rust-ocr.png" width="205" alt="OCR 测试">](ui/images/rust-ocr.png) |
 
 - 找图测试 ① 打开参数，② 选识别方式和区域，③ 可同帧测速或重新识别。「识别并点击」会在当前画面重新确认目标。参数页 ① 修改阈值，② 选择偏好，③ 应用并识别。回到浮窗点保存才会写入卡片。
-- 颜色测试 ① 调整相似度，② 重新识别或试点。OCR 测试 ① 显示模型，② 调整置信度。图中为未安装模型的状态。原型尚无模型管理页面。
+- 颜色测试 ① 调整相似度，② 重新识别或试点。OCR 测试 ① 显示模型，② 调整置信度。图中为未安装模型的状态。可从[模型管理](#rust-模型管理)导入 ZIP。
 - 实测范围包括原型自身测试页的真实截屏、节点获取和一次短划动回放。控件树往返、识别与参数测试使用合成数据，未在其他应用上执行试点。
 
+
+### Rust 模型管理
+
+| 工具入口 | 模型列表 | OCR 检测参数 | 模型标签 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-tools.png" width="198" alt="模型管理">](ui/images/rust-tools.png) | [<img src="ui/images/rust-model.png" width="198" alt="模型列表">](ui/images/rust-model.png) | [<img src="ui/images/rust-model-params.png" width="198" alt="OCR检测参数">](ui/images/rust-model-params.png) | [<img src="ui/images/rust-model-labels.png" width="198" alt="YOLO标签">](ui/images/rust-model-labels.png) |
+
+| 删除确认 | 深色参数页 | 横屏参数页 | 手势轨迹 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-model-delete.png" width="198" alt="删除确认">](ui/images/rust-model-delete.png) | [<img src="ui/images/rust-model-dark.png" width="198" alt="深色参数页">](ui/images/rust-model-dark.png) | [<img src="ui/images/rust-model-wide.png" width="198" alt="横屏参数页">](ui/images/rust-model-wide.png) | [<img src="ui/images/rust-trace.png" width="198" alt="手势轨迹">](ui/images/rust-trace.png) |
+
+1. 点工具页的 ①「模型管理」进入，点右侧 ② 链接图标复制 `tt://open_tool?model_manager`。[空列表](ui/images/src/rust-model-empty.png)右下角「+」选择 ZIP 文件。模型保存在应用私有目录。
+2. 点 OCR 卡片，填写二值化阈值、框置信度和文本外扩比例。前两项大于 0 且不超过 1，第三项大于 0 且不超过 10。点「确定」统一保存，点「取消」放弃草稿。YOLO 卡片会打开标签列表，点标签复制。
+3. 点删除按钮后图标反色，在两秒内再点同一项才删除。到时自动复位。删除前请保留模型包。
+4. 在「设置」的「任务设置」展开「运行反馈」，可打开「手势轨迹」。默认关闭。当前设置组只接入这一项。
+
+| 空白手势 | 普通手势 | 手势标记 | 控件菜单 |
+| --- | --- | --- | --- |
+| [<img src="ui/images/rust-picker-gesture-empty.png" width="198" alt="空白手势">](ui/images/rust-picker-gesture-empty.png) | [<img src="ui/images/rust-picker-gesture-plain.png" width="198" alt="普通手势">](ui/images/rust-picker-gesture-plain.png) | [<img src="ui/images/rust-picker-gesture-marked.png" width="198" alt="手势标记">](ui/images/rust-picker-gesture-marked.png) | [<img src="ui/images/rust-picker-node-menu.png" width="198" alt="控件菜单">](ui/images/rust-picker-node-menu.png) |
+
+录入前只有透明遮罩，合成背景显示为灰色。此时用系统返回取消。抬手后显示选框和确认按钮。普通预览没有回放按钮。
+
+#### 分项对照
+
+左列链接为 `test` 分支随库提供的截图，右列为 K70 上的 Rust Release 测试。模型页使用 864 × 1728 的独立绘制窗口，取样面板按设备密度绘制合成输入。存档图包含模拟器和单组件截图，两列的背景、密度与测试数据不同。表中只核对列出的行为。
+
+| test 存档 | K70 原图 | 对照范围与差异 |
+| --- | --- | --- |
+| [删除确认](ui/images/src/model-delete-confirm.png) | [查看](ui/images/src/rust-model-delete.png) | 同一模型名和描述。首次点击反色，两秒后复位，再次连点才删除。原图为居中的单行组件，右图为双列列表。 |
+| [智能识别](ui/images/src/vision-smart.png) | [查看](ui/images/src/rust-threshold.png) | 80% 阈值、精度优先与均衡、恢复卡片值、取消及应用。参数保存和试跑分开。 |
+| [找图预览](ui/images/src/vision-preview.png) | [查看](ui/images/src/rust-recognize.png) | 左右两栏、相似度与重新识别。存档显示命中图，右图为空结果，未核对命中图像素。 |
+| [颜色测试](ui/images/src/picker-color-test.png) | [查看](ui/images/src/rust-color.png) | 相似度 92、全屏、重选区域和试点按钮。未在其他应用执行点击。 |
+| [OCR测试](ui/images/src/picker-ocr-test.png) | [查看](ui/images/src/rust-ocr.png) | 置信度 75，区域取样入口。存档安装了 PaddleOcr，右图为没有模型时的提示。 |
+| [控件属性](ui/images/src/picker-node-details.png) | [查看](ui/images/src/rust-node-details.png) | 属性行、复制、上一层与下一层。原图只有面板，右图保留控件树背景。 |
+| [控件菜单](ui/images/src/picker-node-menu.png) | [查看](ui/images/src/rust-picker-node-menu.png) | 核对入口和排列。节点数据由测试构造。 |
+| [普通手势](ui/images/src/picker-gesture-plain.png) | [查看](ui/images/src/rust-picker-gesture-plain.png) | 核对无回放按钮时的轨迹与底栏。真实多指长轨迹尚未验证。 |
+| [区域微调](ui/images/src/area-picker-zones.png) | [查看](ui/images/src/rust-area.png) | 核对边角、拖动和操作条随框位置。两图选区和底图不同。 |
 
 | 手动执行半展开 | 框选两张卡 |
 |---|---|

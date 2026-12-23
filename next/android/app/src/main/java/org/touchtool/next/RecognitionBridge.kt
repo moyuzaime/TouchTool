@@ -81,6 +81,13 @@ internal object RecognitionBridge {
         return hits
     }
 
+    // 跨尺度按较小矩形的覆盖率去重，严格超过 60% 才抑制。
+    private fun overlap(a:JSONArray,b:JSONArray):Boolean {
+        fun span(k:Int)=(minOf(a.getInt(k+2),b.getInt(k+2))-maxOf(a.getInt(k),b.getInt(k))).coerceAtLeast(0)
+        fun area(x:JSONArray)=(x.getInt(2)-x.getInt(0))*(x.getInt(3)-x.getInt(1))
+        return span(0)*span(1)*5>minOf(area(a),area(b))*3
+    }
+
     private fun match(frame:Bitmap,image:Bitmap?,cfg:JSONObject,
                       openCv:Boolean=cfg.optJSONObject("params")?.optString("识图引擎")=="OpenCV 对照"):JSONArray {
         val start=System.nanoTime()
@@ -96,20 +103,21 @@ internal object RecognitionBridge {
         requireNotNull(image)
         val p=cfg.getJSONObject("params")
         val scales=if(p.optString("识别方式")=="多尺度识别" || p.optString("识别方式")=="高级组合")
-            p.optString("模板比例").lines().mapNotNull { it.substringBefore(" ").toFloatOrNull()?.takeIf { n->n in 0.5f..1.5f } } else emptyList()
+            p.optString("模板比例").lines().mapNotNull { it.substringBefore(" ").toDoubleOrNull()?.takeIf { n->n in 0.5..1.5 } } else emptyList()
         val hits=ArrayList<JSONArray>()
-        for(scale in scales.ifEmpty { if(p.optString("识别方式")=="多尺度识别")listOf(.8f,1f,1.2f) else listOf(1f) }){
-            val w=(image.width*scale).toInt()
-            val h=(image.height*scale).toInt()
-            if(w !in 1..frame.width || h !in 1..frame.height)continue
+        val extract=System.nanoTime()
+        val original=pixels(image)
+        templateNs+=System.nanoTime()-extract
+        for(scale in scales.ifEmpty { if(p.optString("识别方式")=="多尺度识别")listOf(.8,1.0,1.2) else listOf(1.0) }){
+            val w=kotlin.math.round(image.width*scale).toInt()
+            val h=kotlin.math.round(image.height*scale).toInt()
+            if(w !in 8..frame.width || h !in 8..frame.height)continue
             val prepare=System.nanoTime()
-            val resized=Bitmap.createScaledBitmap(image,w,h,true)
-            val target=try{pixels(resized)}finally{if(resized!==image)resized.recycle()}
+            val target=OpenCvPreview.scaledTemplate(original,image.width,scale)
             templateNs+=System.nanoTime()-prepare
             cfg.put("tw",w)
             val before=System.nanoTime()
-            val rows=if(openCv)OpenCvPreview.search(screen,target,cfg)
-                else JSONArray(search(screen,target,cfg.toString()))
+            val rows=JSONArray(search(screen,target,cfg.put("openCv",openCv).toString()))
             searchNs+=System.nanoTime()-before
             repeat(rows.length()){ hits.add(rows.getJSONArray(it).put((scale*100).toInt())) }
         }
@@ -118,7 +126,12 @@ internal object RecognitionBridge {
             "FIND_IMAGE_BATCH"->100
             else->1
         }
-        val rows=JSONArray(hits.sortedByDescending { it.getInt(4) }.take(limit))
+        val selected=ArrayList<JSONArray>()
+        for(hit in hits.sortedByDescending { it.getInt(4) }){
+            if(selected.none { other-> overlap(hit,other) })selected.add(hit)
+            if(selected.size==limit)break
+        }
+        val rows=JSONArray(selected)
         if(!cfg.optBoolean("bench")){
             val first=rows.optJSONArray(0)
             val location=if(first==null)"未命中" else {

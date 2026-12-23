@@ -135,6 +135,53 @@ class ScreenSampleService : AccessibilityService() {
 }
 
 internal object ScreenPickerBridge {
+    private const val TRACE = "TASK_GESTURE_TRACE"
+    fun traceEnabled(context: Context) = context.getSharedPreferences("settings",Context.MODE_PRIVATE).getBoolean(TRACE,false)
+    fun setTrace(context: Context, enabled: Boolean) {
+        context.getSharedPreferences("settings",Context.MODE_PRIVATE).edit().putBoolean(TRACE,enabled).apply()
+    }
+
+    /** 仅显示已由用户请求并获系统接受的手势。独立透明层不接收输入。 */
+    internal class TraceLayer(context:Context,points:JSONArray,private val tint:Int): View(context) {
+        private val start=SystemClock.uptimeMillis()
+        private val rows=List(points.length()){i->IntArray(5){j->points.getJSONArray(i).getInt(j)}}
+        val bounds=Rect(rows.minOf{it[2]}-20,rows.minOf{it[3]}-20,rows.maxOf{it[2]}+20,rows.maxOf{it[3]}+20)
+        val duration=rows.last()[0].coerceAtLeast(1)
+        private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+            color=tint
+            strokeWidth=10f
+            strokeCap=Paint.Cap.ROUND
+            strokeJoin=Paint.Join.ROUND
+            style=Paint.Style.STROKE
+        }
+        private val origin=IntArray(2)
+        // 同指针相邻两帧之间线性插值，多指手势各自维护起点。
+        internal fun render(canvas:Canvas,time:Int) {
+            val prev=mutableMapOf<Int,IntArray>()
+            if (rows.all { it[2]==rows[0][2] && it[3]==rows[0][3] }) {
+                canvas.drawCircle(rows[0][2].toFloat(),rows[0][3].toFloat(),10f,paint)
+                return
+            }
+            for (row in rows) {
+                val last=prev.put(row[1],row)?:continue
+                if (last[0]>time) continue
+                val f=((time-last[0]).toFloat()/(row[0]-last[0]).coerceAtLeast(1)).coerceIn(0f,1f)
+                val x=last[2].toFloat()
+                val y=last[3].toFloat()
+                canvas.drawLine(x,y,x+(row[2]-x)*f,y+(row[3]-y)*f,paint)
+                if(row[4]!=0) prev.remove(row[1])
+            }
+        }
+        override fun onDraw(canvas:Canvas) {
+            val time=(SystemClock.uptimeMillis()-start).toInt()
+            getLocationOnScreen(origin)
+            canvas.save()
+            canvas.translate(-origin[0].toFloat(),-origin[1].toFloat())
+            render(canvas,time)
+            canvas.restore()
+            if(time<duration)postInvalidateOnAnimation()
+        }
+    }
     external fun frame(event: String): String
     private var current: Panel? = null
     fun close() { current?.finish("") }
@@ -193,6 +240,59 @@ internal object ScreenPickerBridge {
         var items = JSONArray()
         var full = false
         var shown = false
+        private var detachBack: (() -> Unit)? = null
+        // 仅全屏取样/菜单接收系统返回。点击空白录入手势前也能取消。
+        private fun syncBack() {
+            if (!full) {
+                detachBack?.invoke()
+                detachBack = null
+                return
+            }
+            if (detachBack!=null) return
+            isFocusableInTouchMode = true
+            requestFocus()
+            if (Build.VERSION.SDK_INT >= 33) {
+                val back = findOnBackInvokedDispatcher() ?: return
+                val callback = android.window.OnBackInvokedCallback {
+                    if (current===this && full) dispatch(event("back"))
+                }
+                back.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback)
+                detachBack={ back.unregisterOnBackInvokedCallback(callback) }
+            }
+        }
+        override fun dispatchKeyEvent(key: KeyEvent): Boolean {
+            if (full && key.keyCode==KeyEvent.KEYCODE_BACK) {
+                if (key.action==KeyEvent.ACTION_UP && !key.isCanceled) dispatch(event("back"))
+                return true
+            }
+            return super.dispatchKeyEvent(key)
+        }
+        private var trace:TraceLayer?=null
+        private fun removeTrace() {
+            trace?.let {
+                it.animate().cancel()
+                runCatching { wm.removeViewImmediate(it) }
+            }
+            trace=null
+        }
+        private fun showTrace(points:JSONArray) {
+            if (!traceEnabled(context) || service==null) return
+            removeTrace()
+            val layer=TraceLayer(context,points,0xff00a9c7.toInt())
+            val box=layer.bounds
+            val params=WindowManager.LayoutParams(box.width(),box.height(),lp.type,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT)
+            params.gravity=Gravity.TOP or Gravity.START
+            params.x=box.left
+            params.y=box.top
+            if(Build.VERSION.SDK_INT>=28) params.layoutInDisplayCutoutMode=lp.layoutInDisplayCutoutMode
+            wm.addView(layer,params)
+            trace=layer
+            main.postDelayed({
+                if(trace===layer)layer.animate().alpha(0f).withEndAction { if(trace===layer)removeTrace() }
+            },layer.duration.toLong())
+        }
         var busy = false
         var previousX = 0
         var previousY = 0
@@ -266,12 +366,15 @@ internal object ScreenPickerBridge {
             finish("")
         }
         fun removePanel() {
+            detachBack?.invoke()
+            detachBack=null
             if (shown) runCatching { wm.removeViewImmediate(this) }
             shown = false
         }
         fun finish(reply: String) {
             if (current !== this) return
             current = null
+            removeTrace()
             main.removeCallbacksAndMessages(null)
             removeEditor()
             removePanel()
@@ -296,7 +399,6 @@ internal object ScreenPickerBridge {
                 "benchStop" -> { work.set(true);busy=false;dispatch(event("tested").put("error","取消")) }
                 "recognize" -> recognize(result,input.optString("op")=="touch" && input.optInt("a")==MotionEvent.ACTION_UP)
                 "testEdit" -> edit(0,0,result)
-                "testChoice" -> testChoice(result)
                 "save" -> {
                     request.put("applied",result.optJSONObject("applied"))
                     if (kind != "PinImage") request.put("value",result.getString("value"))
@@ -324,8 +426,10 @@ internal object ScreenPickerBridge {
                             lp.flags=lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                             if (shown) runCatching { wm.updateViewLayout(this,lp) }.onFailure { fail() }
                         }
-                        val accepted = service != null && SampleGesture.replay(service, result.getJSONArray("points"),size,{current===this && busy},::restoreTouch)
-                        if (!accepted) restoreTouch()
+                        val orientation = wm.defaultDisplay.rotation
+                        val accepted = service != null && SampleGesture.replay(service, result.getJSONArray("points"),size,
+                            {current===this && busy && orientation==wm.defaultDisplay.rotation && service===ScreenSampleService.active},::restoreTouch)
+                        if (accepted) runCatching { showTrace(result.getJSONArray("points")) } else restoreTouch()
                         if (!accepted) Toast.makeText(context,"无法回放，请检查无障碍服务和手势范围",Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -337,7 +441,7 @@ internal object ScreenPickerBridge {
                     dispatch(event("pixel").put("pixel",rgb))
                 }
                 "crop" -> crop(result.getJSONArray("rect"))
-                "edit" -> edit(result.getInt("index"),result.getInt("value"))
+                "edit" -> edit(result.getInt("index"),result.getInt("value"),anchor=result.optJSONArray("anchor"))
                 "swap" -> {
                     panelY = (size.y - lp.height - panelY).coerceAtLeast(0)
                     move()
@@ -354,10 +458,12 @@ internal object ScreenPickerBridge {
                 "draw" -> {
                     items = result.getJSONArray("items")
                     full = result.getBoolean("full")
+                    lp.flags = if(full) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                        else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     zoom = result.optBoolean("zoom")
                     if (kind=="PinColor") {
                         if (!full || zoom) { matchedRgb=-1; regions=emptyList() }
-                        else matchColor(result)
+                        else if (!result.optBoolean("choice")) matchColor(result)
                     }
                     focusX = result.optInt("x")
                     focusY = result.optInt("y")
@@ -372,6 +478,7 @@ internal object ScreenPickerBridge {
                     }
                     move()
                     if (!shown) { wm.addView(this,lp); shown = true }
+                    syncBack()
                     invalidate()
                 }
             }
@@ -607,7 +714,7 @@ internal object ScreenPickerBridge {
                         val x=(hit.getInt(0)+hit.getInt(2))/2
                         val y=(hit.getInt(1)+hit.getInt(3))/2
                         val points=JSONArray().put(JSONArray(listOf(0,0,x,y,0))).put(JSONArray(listOf(50,0,x,y,1)))
-                        if(x in 0 until size.x && y in 0 until size.y && SampleGesture.replay(service,points,size,{current===this && busy && rotation==wm.defaultDisplay.rotation},::complete)){
+                        if(x in 0 until size.x && y in 0 until size.y && SampleGesture.replay(service,points,size,{current===this && busy && rotation==wm.defaultDisplay.rotation},::complete,{showTrace(points)})){
                             main.postDelayed({complete()},1500)
                             return@run
                         }
@@ -660,44 +767,40 @@ internal object ScreenPickerBridge {
             matrix.setRectToRect(RectF(0f,0f,b.width.toFloat(),b.height.toFloat()),bounds,Matrix.ScaleToFit.CENTER)
             canvas.drawBitmap(b,matrix,null)
         }
-        private fun testChoice(cfg:JSONObject){
-            val list=cfg.getJSONArray("list")
-            val options=Array(list.length()){list.getString(it)}
-            val name=cfg.getString("name")
-            val old=cfg.optString("value")
-            fun select(v:String){dispatch(event("parameter").put("name",name).put("value",v))}
-            val builder=android.app.AlertDialog.Builder(context).setTitle(name)
-            if(cfg.optBoolean("multi")){
-                val checked=BooleanArray(options.size){options[it] in old.lines()}
-                builder.setMultiChoiceItems(options,checked){_,i,b->checked[i]=b}
-                    .setPositiveButton("确定"){_,_->select(options.filterIndexed { i,_->checked[i] }.joinToString("\n"))}
-                    .setNegativeButton("取消",null)
-            }else builder.setSingleChoiceItems(options,options.indexOf(old)){dialog,i->dialog.dismiss();select(options[i])}
-            val dialog=builder.create()
-            dialog.window?.setType(lp.type)
-            dialog.show()
-        }
-        private fun edit(index: Int, initial: Int, parameter:JSONObject?=null) {
+        // Rust 提供点击字段的实际边界，横向排列或面板滚动后仍原位编辑。
+        private fun edit(index: Int, initial: Int, parameter:JSONObject?=null, anchor:JSONArray?=parameter?.optJSONArray("anchor")) {
             removeEditor()
             val input = EditText(context)
-            input.setText(parameter?.optString("value") ?: initial.toString())
-            input.selectAll()
             input.gravity = Gravity.CENTER
-            input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            input.inputType = if (parameter==null) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED else android.text.InputType.TYPE_CLASS_NUMBER
             input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            val count = when(kind) { "PinPoint" -> 2; "PinColor" -> 3; else -> 4 }
             val multiline=parameter?.optString("name").orEmpty() in listOf("控件身份","控件路径")
             if(multiline){
                 input.inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 input.imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 input.gravity=Gravity.START or Gravity.TOP
-                input.setSelection(input.length())
                 input.isVerticalScrollBarEnabled=true
-            }else if(parameter?.optString("name")=="文本")input.inputType=android.text.InputType.TYPE_CLASS_TEXT
-            val fieldWidth = if(parameter!=null)lp.width-(20*d).toInt() else (lp.width-16*d).toInt()/count
-            val params = WindowManager.LayoutParams(fieldWidth,((if(multiline)124 else 42)*d).toInt(),lp.type,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
-            params.x = lp.x+(8*d).toInt()+fieldWidth*index
-            params.y = lp.y+((if (parameter!=null || kind=="PinColor") 46 else if (request.optBoolean("canPlay")) 49 else 33)*d).toInt()
+            } else if (parameter?.optString("name")=="文本") {
+                input.inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            input.setText(parameter?.optString("value") ?: initial.toString())
+            if (multiline) input.setSelection(input.length()) else input.selectAll()
+            input.textSize=13f
+            val dark=resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
+            input.setTextColor(if (dark) Color.WHITE else Color.BLACK)
+            input.background=android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius=12*d
+                setColor(if(dark) 0xff29282e.toInt() else 0xfff7f7f7.toInt())
+                setStroke((1.5f*d).roundToInt(),if(dark) 0xffd0bcff.toInt() else 0xff6750a4.toInt())
+            }
+            input.setPadding((4*d).toInt(),(2*d).toInt(),(4*d).toInt(),(2*d).toInt())
+            val left=anchor?.optInt(0) ?: (8*d).toInt()
+            val top=anchor?.optInt(1) ?: (46*d).toInt()
+            val width=((anchor?.optInt(2) ?: lp.width)-left).coerceAtLeast((36*d).toInt())
+            val height=((anchor?.optInt(3) ?: (top+42*d).toInt())-top).coerceAtLeast(((if(multiline)80 else 36)*d).toInt())
+            val params = WindowManager.LayoutParams(width,height,lp.type,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
+            params.x=(lp.x+left).coerceIn(0,(size.x-width).coerceAtLeast(0))
+            params.y=(lp.y+top).coerceIn(0,(size.y-height).coerceAtLeast(0))
             params.gravity = lp.gravity
             params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
             fun commit() {
@@ -706,6 +809,13 @@ internal object ScreenPickerBridge {
                 if(parameter!=null)dispatch(event("parameter").put("name",parameter.getString("name")).put("value",input.text.toString()))
                 else dispatch(event("edit").put("index",index).put("value",input.text.toString().toIntOrNull() ?: 0))
             }
+            if (parameter==null) input.addTextChangedListener(object:android.text.TextWatcher {
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) = Unit
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) = Unit
+                override fun afterTextChanged(s:android.text.Editable?) {
+                    if (editor===input) dispatch(event("edit").put("index",index).put("value",s.toString().toIntOrNull()?:0))
+                }
+            })
             if(!multiline)input.setOnEditorActionListener { _,_,_ -> commit(); true }
             input.setOnTouchListener { _,motion -> if (motion.action==MotionEvent.ACTION_OUTSIDE) commit(); false }
             wm.addView(input,params)
@@ -717,7 +827,7 @@ internal object ScreenPickerBridge {
             measureScreen()
             // 旧帧仅能在原方向裁剪，旋转后回到预览，由用户重新选择。
             removeEditor()
-            if (full) dispatch(event("rotate")) else move()
+            dispatch(event(if (full) "rotate" else "resize"))
         }
         @android.annotation.SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -729,7 +839,7 @@ internal object ScreenPickerBridge {
                 previousX = x
                 previousY = y
             }
-            val input = event("touch").put("held",e.eventTime-e.downTime).put("a",e.actionMasked).put("rawX",x).put("rawY",y)
+            val input = event("touch").put("panelX",lp.x).put("panelY",lp.y).put("held",e.eventTime-e.downTime).put("a",e.actionMasked).put("rawX",x).put("rawY",y)
                 .put("x",if(full)x else e.x.toInt()).put("y",if(full)y else e.y.toInt())
             if (full && kind=="PinColor") shot?.let {
                 input.put("pixel",it.getPixel(x.coerceIn(0,it.width-1),y.coerceIn(0,it.height-1)))
@@ -738,7 +848,10 @@ internal object ScreenPickerBridge {
                 val points = JSONArray()
                 for (i in 0 until e.pointerCount) {
                     val end = (e.actionMasked==MotionEvent.ACTION_UP || e.actionMasked==MotionEvent.ACTION_POINTER_UP) && e.actionIndex==i
-                    points.put(JSONArray().put(e.getPointerId(i)).put(e.getX(i).toInt()+origin[0]).put(e.getY(i).toInt()+origin[1]).put(if(end)1 else 0))
+                    val history=e.historySize-1
+                    val px=if(history>=0)e.getHistoricalX(i,history) else e.getX(i)
+                    val py=if(history>=0)e.getHistoricalY(i,history) else e.getY(i)
+                    points.put(JSONArray().put(e.getPointerId(i)).put(px.toInt()+origin[0]).put(py.toInt()+origin[1]).put(if(end)1 else 0))
                 }
                 input.put("points",points).put("t",e.eventTime-e.downTime).put("time",e.eventTime)
             }
@@ -816,6 +929,7 @@ internal object ScreenPickerBridge {
                 p.style=Paint.Style.FILL
                 p.strokeWidth=d
                 when (a.getString(0)) {
+                    "offset" -> canvas.translate(x,y)
                     "fill","box"->{
                         if (a.getString(0)=="box") p.style=Paint.Style.STROKE
                         p.color=color(a.getInt(5))

@@ -27,7 +27,9 @@ class RecognitionDeviceTest {
         val source=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
         try {
             source.eraseColor(Color.BLACK)
-            for(y in 0 until 32)for(x in 0 until 32)
+            // 边缘模板与屏幕使用相同的外边界上下文，避免裁剪处人为产生边缘。
+            template.eraseColor(Color.BLACK)
+            for(y in 3 until 29)for(x in 3 until 29)
                 template.setPixel(x,y,Color.rgb((x*59+y*3)%256,(x*5+y*67)%256,(x*37+y*51)%256))
             Canvas(source).drawBitmap(template,32f,16f,null)
             val settings=JSONObject().put("相似度","100").put("识别偏好","均衡")
@@ -83,5 +85,47 @@ class RecognitionDeviceTest {
         assertEquals(0,recognize(null,null,input,tree).length())
         input.put("name","正则路径测试")
         assertEquals(1,recognize(null,null,input,tree).length())
+    }
+
+    // 透明背景不计入差值；命中框仍带透明留白，并使用原屏幕坐标。
+    @Test fun alphaMaskAndOffset(){
+        val template=Bitmap.createBitmap(24,24,Bitmap.Config.ARGB_8888)
+        val source=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+        val params=JSONObject().put("识别方式","边缘识别").put("颜色复核","true").put("相似度","99")
+        val req=JSONObject().put("params",params).put("kind","PinImage").put("name","找图测试")
+            .put("type","FIND_IMAGE").put("rect",JSONArray("[19,9,89,83]"))
+        try{
+            source.eraseColor(Color.BLUE)
+            template.eraseColor(Color.TRANSPARENT)
+            for(y in 4..19)for(x in 4..19){
+                val c=Color.rgb(x*11,y*12,32)
+                template.setPixel(x,y,c)
+                source.setPixel(47+x,29+y,c)
+            }
+            for(engine in listOf("TouchVision","OpenCV 对照")){
+                params.put("识图引擎",engine)
+                val row=recognize(source,template,req).getJSONArray(0)
+                assertEquals(listOf(47,29,71,53),List(4){row.getInt(it)})
+                assertTrue(row.getInt(4)>=99)
+            }
+            template.eraseColor(Color.TRANSPARENT)
+            assertEquals(0,recognize(source,template,req).length())
+        }finally{source.recycle();template.recycle()}
+    }
+
+    @Test fun colorContourAndAreaLimits(){
+        System.loadLibrary("touch_core")
+        val source=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+        try{
+            source.eraseColor(Color.BLACK)
+            for(y in 12 until 52)for(x in 24 until 64)
+                if(x !in 38..49 || y !in 26..37)source.setPixel(x,y,Color.RED)
+            val rows=RecognitionBridge.colors(source,"(255,0,0)",100)
+            assertEquals(1,rows.length())
+            val box=rows.getJSONArray(0)
+            assertEquals(listOf(26,14,62,50),List(4){box.getInt(it)})
+            assertEquals(1,RecognitionBridge.colors(source,"(255,0,0)@1296..1296",100).length())
+            assertEquals(0,RecognitionBridge.colors(source,"(255,0,0)@1..1295",100).length())
+        }finally{source.recycle()}
     }
 }

@@ -12,6 +12,18 @@ import java.util.concurrent.TimeUnit
 
 /** 两个引擎处理同一张合成图，不需要屏幕权限或用户内容。 */
 class OpenCvPreviewDeviceTest {
+    @Test fun scaleSeparatesColorAndMask() {
+        val pixels=IntArray(16){if(it%2==0)Color.RED else Color.TRANSPARENT}
+        val half=OpenCvPreview.scaledTemplate(pixels,4,0.5)
+        assertEquals(4,half.size)
+        // 缩小后红色通道取区域平均，不能连同掩码一起做双线性插值。
+        for(pixel in half)assertEquals(Color.rgb(128,0,0),pixel)
+        val large=OpenCvPreview.scaledTemplate(pixels,4,1.5)
+        assertEquals(36,large.size)
+        assertEquals(listOf(255,255,0,255,255,0),large.take(6).map {Color.alpha(it)})
+        assertSame(pixels,OpenCvPreview.scaledTemplate(pixels,4,1.0))
+    }
+
     @Test fun compareOnIdenticalFrame(){
         System.loadLibrary("touch_core")
         val source=Bitmap.createBitmap(96,80,Bitmap.Config.ARGB_8888)

@@ -18,6 +18,7 @@ object Bridge {
     external fun gamepad(id:Long,payload:String):Int
     external fun screenResult(id:Long,value:String):Int
     external fun iconResult(id:Long,payload:String):Int
+    external fun modelResult(value:String):Int
     external fun fieldResult(value:String):Int
     external fun snapshot(id: Long, what: Int): String
     external fun edit(id: Long, text: String, a: Int, b: Int, c: Int, e: Int): Long

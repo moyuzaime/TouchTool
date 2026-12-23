@@ -34,55 +34,57 @@ internal object SampleGesture {
         return if (active.isEmpty() && count > 0) builder.build() else null
     }
 
-    // 长时间未收到移动事件视为原地停留。Android 8 起连续笔画在停顿前后保持同一触点。
+    // 单次录入按各帧间隔衔接笔画。相同坐标保持触点，某指抬起后其余手指继续。
     @android.annotation.TargetApi(26)
     fun timeline(points: JSONArray, size: Point): List<GestureDescription> {
-        val fallback = build(points,size) ?: return emptyList()
-        val frames = (0 until points.length()).map { points.getJSONArray(it) }.groupBy { it.getLong(0) }
-        val times = frames.keys.toList()
-        val cuts = sortedSetOf(0L,times.last())
-        for ((a,b) in times.zipWithNext()) {
-            if (b-a >= 120L) {
-                cuts.add(a)
-                cuts.add(b-16)
-            }
-        }
-        if (cuts.size<=2) return listOf(fallback)
-        val fingers = frames.values.flatten().groupBy { it.getInt(1) }
-        val continuing = mutableMapOf<Int, GestureDescription.StrokeDescription>()
+        if (build(points,size) == null) return emptyList()
+        val last = mutableMapOf<Int,Point>()
+        val active = mutableMapOf<Int,GestureDescription.StrokeDescription>()
         val gestures = mutableListOf<GestureDescription>()
-        for ((a,b) in cuts.zipWithNext()) {
+        var previous = 0L
+        var first = 0
+        while (first < points.length()) {
+            val time = points.getJSONArray(first).getLong(0)
             val builder = GestureDescription.Builder()
-            var used = false
-            for ((id,rows) in fingers) {
-                val begin = maxOf(a,rows.first().getLong(0))
-                val end = minOf(b,rows.last().getLong(0))
-                if (begin >= end) continue
-                val from = rows.last { it.getLong(0) <= begin }
-                val path = Path()
-                path.moveTo(from.getInt(2).toFloat(),from.getInt(3).toFloat())
-                for (row in rows) if (row.getLong(0) > begin && row.getLong(0) <= end) {
-                    path.lineTo(row.getInt(2).toFloat(),row.getInt(3).toFloat())
+            val seen=mutableSetOf<Int>()
+            val before=active.keys.toSet()
+            while (first < points.length()) {
+                val row = points.getJSONArray(first)
+                val id = row.getInt(1)
+                if (row.getLong(0) != time || !seen.add(id)) break
+                val to = Point(row.getInt(2),row.getInt(3))
+                val from = last[id] ?: to
+                val more = row.getInt(4)==0
+                val path = Path().apply {
+                    moveTo(from.x.toFloat(),from.y.toFloat())
+                    lineTo(to.x.toFloat(),to.y.toFloat())
                 }
-                val more = rows.last().getLong(0)>end
-                val stroke = continuing.remove(id)?.continueStroke(path,begin-a,end-begin,more)
-                    ?: GestureDescription.StrokeDescription(path,begin-a,end-begin,more)
-                if (more) continuing[id]=stroke
+                val duration = (time-previous).coerceAtLeast(1L)
+                val stroke = active.remove(id)?.continueStroke(path,0L,duration,more)
+                    ?: GestureDescription.StrokeDescription(path,0L,duration,more)
+                if (more) {
+                    active[id]=stroke
+                    last[id]=to
+                } else last.remove(id)
                 builder.addStroke(stroke)
-                used = true
+                first++
             }
-            if (!used) return listOf(fallback)
+            if (!seen.containsAll(before)) return emptyList()
             gestures.add(builder.build())
+            previous=time
         }
         return gestures
     }
 
-    fun replay(service: AccessibilityService, points: JSONArray, size: Point, valid: () -> Boolean, complete: () -> Unit): Boolean = runCatching {
+    fun replay(service: AccessibilityService, points: JSONArray, size: Point, valid: () -> Boolean, complete: () -> Unit, success: () -> Unit = {}): Boolean = runCatching {
         val steps = if (android.os.Build.VERSION.SDK_INT >= 26) timeline(points,size) else listOfNotNull(build(points,size))
         if (steps.isEmpty()) return false
         fun send(index: Int): Boolean = valid() && service.dispatchGesture(steps[index],object : AccessibilityService.GestureResultCallback(){
             override fun onCompleted(gestureDescription: GestureDescription) {
-                if (index == steps.lastIndex || !runCatching { send(index+1) }.getOrDefault(false)) complete()
+                if (index==steps.lastIndex) {
+                    if (valid()) runCatching { success() }
+                    complete()
+                } else if (!runCatching { send(index+1) }.getOrDefault(false)) complete()
             }
             override fun onCancelled(gestureDescription: GestureDescription) = complete()
         },null)

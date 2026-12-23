@@ -122,10 +122,187 @@ pub(crate) fn color(value: &str) -> u32 {
         0
     }
 }
+// 选项菜单在触发字段上下空间较大的一侧显示，保留背景预览和原始行序。
+struct ChoiceMenu {
+    frame: Value,
+    config: Value,
+    bounds: Box4,
+    scroll: i32,
+    limit: i32,
+    row: i32,
+    down: Option<usize>,
+    last: i32,
+}
+impl Picker {
+    fn show_choices(&mut self, config: Value, [l, t, r, b]: Box4, [x, y]: [i32; 2]) -> Value {
+        let Some(rows) = config["list"].as_array().filter(|a| !a.is_empty()) else {
+            return self.draw();
+        };
+        let row = self.dp(48);
+        let pad = self.dp(8);
+        let max_width = self.dp(320).min(self.w).max(1);
+        let longest = rows
+            .iter()
+            .map(|s| {
+                text(s)
+                    .chars()
+                    .map(|c| if c.is_ascii() { 7 } else { 14 })
+                    .sum::<i32>()
+            })
+            .max()
+            .unwrap_or(0);
+        let width = (r - l)
+            .max(self.dp(180))
+            .max(self.dp(longest + 48))
+            .min(max_width);
+        let left = (x + l).clamp(0, self.w - width);
+        let above = (y + t - self.dp(32)).max(0);
+        let below = (self.h - y - b - self.dp(48)).max(0);
+        let natural = rows.len() as i32 * row + 2 * pad;
+        let height = natural.min(above.max(below).max(row)).min(self.h);
+        let top = (if natural <= below || below >= above {
+            y + b
+        } else {
+            y + t - height
+        })
+        .clamp(0, self.h - height);
+        let limit = natural - height;
+        let scroll = rows
+            .iter()
+            .position(|s| *s == config["value"])
+            .map_or(0, |i| (i as i32 * row - height / 2).clamp(0, limit));
+        let mut frame = self.draw();
+        frame["full"] = json!(true);
+        frame["choice"] = json!(true);
+        frame["w"] = json!(self.w);
+        frame["h"] = json!(self.h);
+        let items = frame["items"].as_array_mut().unwrap();
+        items.insert(0, json!(["offset", x, y]));
+        items.push(json!(["offset", -x, -y]));
+        self.popup = Some(ChoiceMenu {
+            frame,
+            config,
+            bounds: [left, top, left + width, top + height],
+            scroll,
+            limit,
+            row,
+            down: None,
+            last: 0,
+        });
+        self.choice_frame()
+    }
+    fn choice_frame(&self) -> Value {
+        let popup = self.popup.as_ref().unwrap();
+        let [l, t, r, b] = popup.bounds;
+        let mut frame = popup.frame.clone();
+        let items = frame["items"].as_array_mut().unwrap();
+        let (panel, ink, stroke, active) = if self.dark {
+            (0x343338, 0xeeeeee, 0x59575f, 0x544f67)
+        } else {
+            (0xececec, 0x1b1b1b, 0xcdcdcd, 0xdcd7eb)
+        };
+        items.push(json!(["fill", l, t, r, b, panel, 16]));
+        items.push(json!(["box", l, t, r, b, stroke, 16]));
+        let selected = text(&popup.config["value"]);
+        for (index, label) in popup.config["list"].as_array().unwrap().iter().enumerate() {
+            let y = t + self.dp(8) + index as i32 * popup.row - popup.scroll;
+            if y + popup.row / 2 < t + self.dp(7) || y + popup.row / 2 > b - self.dp(7) {
+                continue;
+            }
+            if selected.lines().any(|s| s == text(label)) {
+                items.push(json!([
+                    "fill",
+                    l + self.dp(8),
+                    y.max(t),
+                    r - self.dp(8),
+                    (y + popup.row).min(b),
+                    active,
+                    14
+                ]));
+            }
+            let room = (r - l - self.dp(48)).max(1);
+            let width = self
+                .dp(text(label)
+                    .chars()
+                    .map(|c| if c.is_ascii() { 7 } else { 14 })
+                    .sum())
+                .min(room);
+            items.push(json!([
+                "text",
+                l + self.dp(24) + width / 2,
+                y + popup.row / 2,
+                label,
+                14,
+                ink,
+                room
+            ]));
+        }
+        if popup.limit > 0 {
+            let track = b - t - self.dp(16);
+            let len = (track * track / (track + popup.limit).max(1)).max(self.dp(10));
+            let y = t + self.dp(8) + (track - len) * popup.scroll / popup.limit;
+            items.push(json!([
+                "fill",
+                r - self.dp(11),
+                y,
+                r - self.dp(7),
+                y + len,
+                0x99989c,
+                0
+            ]));
+        }
+        frame
+    }
+    fn choice_touch(&mut self, e: &Value) -> Value {
+        let (x, y, a) = (n(&e["x"]), n(&e["y"]), n(&e["a"]));
+        let mut p = self.popup.take().unwrap();
+        if a == 3 || a == 0 && !contains(p.bounds, x, y) {
+            if p.config["multi"] == true && a != 3 {
+                return self.event(
+                    &json!({"op":"parameter","name":p.config["name"],"value":p.config["value"]}),
+                );
+            }
+            return self.draw();
+        }
+        let pos = y - p.bounds[1] - self.dp(8) + p.scroll;
+        let index = (pos >= 0 && contains(p.bounds, x, y)).then_some((pos / p.row) as usize);
+        if a == 0 {
+            p.down = index;
+            p.last = y
+        }
+        if a == 2 && (p.down.is_none() || (y - p.last).abs() > self.dp(4)) {
+            p.scroll = (p.scroll + p.last - y).clamp(0, p.limit);
+            p.down = None;
+            p.last = y;
+        }
+        if a == 1 && p.down == index {
+            if let Some(label) = index
+                .and_then(|i| p.config["list"].get(i))
+                .and_then(Value::as_str)
+            {
+                if p.config["multi"] != true {
+                    return self
+                        .event(&json!({"op":"parameter","name":p.config["name"],"value":label}));
+                }
+                let mut selected: Vec<_> = text(&p.config["value"]).lines().collect();
+                if selected.contains(&label) {
+                    selected.retain(|s| *s != label)
+                } else {
+                    selected.push(label)
+                }
+                p.config["value"] = json!(selected.join("\n"));
+            }
+        }
+        self.popup = Some(p);
+        self.choice_frame()
+    }
+}
+
 #[derive(Default)]
 struct Picker {
     test: RecognitionPanel,
     test_scroll: i32,
+    popup: Option<ChoiceMenu>,
     kind: String,
     value: String,
     full: bool,
@@ -210,8 +387,31 @@ impl Picker {
         }
         if self.kind == "PinTouchPath" {
             let data = serde_json::from_str::<Value>(&self.value).unwrap_or_default();
-            self.anchor = n(&data["anchor"]);
+            self.tap = 0;
+            self.anchor = n(&data["anchor"]).clamp(0, 3);
             self.points = serde_json::from_value(data["points"].clone()).unwrap_or_default();
+            // 与 PinTouchPath.getPathParts 相同，先取相对锚点的距离，再按屏幕短边还原。
+            let old = [n(&data["width"]), n(&data["height"])];
+            let new = [self.w, self.h];
+            if old[0] > 0 && old[1] > 0 && old != new {
+                let scale = self.w.min(self.h) as f32 / old[0].min(old[1]) as f32;
+                for p in &mut self.points {
+                    for k in 0..2 {
+                        let far = (self.anchor >> k) & 1;
+                        let offset = p[2 + k].saturating_sub(far * old[k]);
+                        p[2 + k] = ((offset as f32 * scale) as i32).saturating_add(far * new[k]);
+                    }
+                }
+            }
+            // 异常导入数据不能回放，也不把越界手势自动改到屏幕边缘。
+            if self.points.len() > 8192
+                || self
+                    .points
+                    .iter()
+                    .any(|p| p[2] < 0 || p[3] < 0 || p[2] >= self.w || p[3] >= self.h)
+            {
+                self.points.clear();
+            }
         }
         self.picked = color(&self.value) as i32;
         self.limits = [0, 0];
@@ -448,16 +648,68 @@ impl Picker {
         }
         Some(r)
     }
+    // 标记框包含四个 32dp 锚点和两侧各 8dp 留白。贴边时只挪框，不改变轨迹。
+    fn mark_bounds(&self) -> Option<Box4> {
+        let [l, t, r, b] = self.path_bounds()?;
+        let pad = self.dp(40);
+        let width = (r.saturating_sub(l).saturating_add(pad * 2)).min(self.w);
+        let height = (b.saturating_sub(t).saturating_add(pad * 2)).min(self.h);
+        let x = l.saturating_sub(pad).clamp(0, self.w - width);
+        let y = t.saturating_sub(pad).clamp(0, self.h - height);
+        Some([x, y, x + width, y + height])
+    }
+    // 按原录入节奏补 100ms 的长按帧。已抬起的手指不再出现在停顿中。
+    fn record_frame(&mut self, e: &Value) {
+        let Some(points) = e["points"].as_array() else {
+            return;
+        };
+        let last = self.points.last().map_or(0, |p| p[0]);
+        let time = n(&e["t"]).saturating_sub(self.first_time).max(last);
+        if time - last > 100 {
+            let mut active: Vec<_> = self
+                .points
+                .iter()
+                .rev()
+                .take_while(|p| p[0] == last)
+                .filter(|p| p[4] == 0)
+                .copied()
+                .collect();
+            active.reverse();
+            if !active.is_empty() {
+                let mut next = last;
+                while time - next > 100 && self.points.len() + active.len() + points.len() <= 8192 {
+                    next += 100;
+                    for p in &mut active {
+                        p[0] = next;
+                    }
+                    self.points.extend_from_slice(&active);
+                }
+            }
+        }
+        if points.len() + self.points.len() > 8192 {
+            self.points.clear();
+            self.mode = 4;
+            return;
+        }
+        for p in points {
+            self.points.push([
+                time,
+                n(&p[0]),
+                n(&p[1]).clamp(0, self.w - 1),
+                n(&p[2]).clamp(0, self.h - 1),
+                n(&p[3]),
+            ]);
+        }
+    }
     fn gesture(&mut self, e: &Value, x: i32, y: i32, action: i32) {
         if action == 0 {
             self.last = [x, y];
             self.moved = false;
             self.first_time = 0;
-            self.mode = match self.path_bounds() {
+            self.mode = match self.mark_bounds() {
                 None => 1,
-                Some([l, t, r, b]) => {
-                    let pad = self.dp(12);
-                    if contains([l - pad, t - pad, r + pad, b + pad], x, y) {
+                Some(mark) => {
+                    if contains(mark, x, y) {
                         2
                     } else {
                         3
@@ -471,20 +723,12 @@ impl Picker {
                 self.points.clear();
                 self.first_time = n(&e["t"])
             }
-            if let Some(points) = e["points"].as_array() {
-                for p in points
-                    .iter()
-                    .take(8192usize.saturating_sub(self.points.len()))
-                {
-                    self.points.push([
-                        n(&e["t"]) - self.first_time,
-                        n(&p[0]),
-                        n(&p[1]),
-                        n(&p[2]),
-                        n(&p[3]),
-                    ]);
-                }
+            self.record_frame(e);
+        } else if self.mode == 4 {
+            if action == 1 {
+                self.mode = 0;
             }
+            return;
         } else if action == 2 && self.last != [x, y] {
             self.moved = true;
             let divisor = if self.mode == 3 { 5 } else { 1 };
@@ -521,6 +765,17 @@ impl Picker {
         }
     }
     fn event(&mut self, e: &Value) -> Value {
+        if self.popup.is_some() {
+            match text(&e["op"]) {
+                "touch" => return self.choice_touch(e),
+                "back" | "rotate" => {
+                    self.popup = None;
+                    return self.draw();
+                }
+                "init" => self.popup = None,
+                _ => {}
+            }
+        }
         match text(&e["op"]) {
             "init" => {
                 *self = Self {
@@ -621,7 +876,16 @@ impl Picker {
                 }
             }
             "pixel" => self.picked = n(&e["pixel"]) & 0xffffff,
-            "rotate" => return self.button(1),
+            "resize" | "rotate" => {
+                self.w = n(&e["w"]).max(1);
+                self.h = n(&e["h"]).max(1);
+                if self.full {
+                    return self.button(1);
+                }
+                if self.kind == "PinTouchPath" {
+                    self.reset();
+                }
+            }
             "back" if self.details.open => return self.button(46),
             "back" if self.menu != 0 => return self.button(44),
             "back" if self.tree => return self.button(9),
@@ -630,6 +894,13 @@ impl Picker {
                 let action = n(&e["a"]);
                 let (x, y) = (n(&e["x"]), n(&e["y"]));
                 if action == 3 {
+                    if self.kind == "PinTouchPath" && self.full {
+                        if self.mode == 1 {
+                            self.points.clear();
+                        }
+                        self.tap = 0;
+                        self.mode = 0;
+                    }
                     self.pressed = 0;
                     self.zoom = false;
                     return self.draw();
@@ -726,7 +997,26 @@ impl Picker {
                                 self.select_node((id - 100) as usize);
                                 return self.draw();
                             }
-                            return self.button(id);
+                            let anchor = self
+                                .buttons
+                                .iter()
+                                .rev()
+                                .find(|(r, i)| *i == id && contains(*r, x, y))
+                                .map(|(r, _)| *r)
+                                .unwrap_or_default();
+                            let mut reply = self.button(id);
+                            match text(&reply["op"]) {
+                                "testChoice" => {
+                                    return self.show_choices(
+                                        reply,
+                                        anchor,
+                                        [n(&e["panelX"]), n(&e["panelY"])],
+                                    )
+                                }
+                                "testEdit" | "edit" => reply["anchor"] = json!(anchor),
+                                _ => {}
+                            }
+                            return reply;
                         }
                     }
                 } else if self.tree {
@@ -1155,33 +1445,56 @@ impl Picker {
                     ]));
                 }
                 "PinTouchPath" => {
+                    items.push(json!(["mask", 0, 0, 0, 0]));
                     items.push(json!(["path", self.points, accent]));
-                    if self.mode != 1 {
-                        if let Some([l, t, r, b]) = self.path_bounds() {
-                            let gap = dp(12);
-                            items.push(json!([
-                                "box",
-                                l - gap,
-                                t - gap,
-                                r + gap,
-                                b + gap,
-                                accent,
-                                0
-                            ]));
+                    if self.mode == 0 {
+                        if let Some([left, top, right, bottom]) = self.mark_bounds() {
+                            items.push(json!(["box", left, top, right, bottom, accent, 0]));
+                            for i in 0..4 {
+                                let x = if i % 2 == 0 {
+                                    left + dp(16)
+                                } else {
+                                    right - dp(16)
+                                };
+                                let y = if i < 2 { top + dp(16) } else { bottom - dp(16) };
+                                let name = if self.anchor == i {
+                                    "icon_radio_button_checked"
+                                } else {
+                                    "radio_button_unchecked"
+                                };
+                                items.push(json!(["icon", x, y, name, primary]));
+                                self.buttons.push((
+                                    [x - dp(16), y - dp(16), x + dp(16), y + dp(16)],
+                                    10 + i,
+                                ));
+                            }
+                            let [l, _, r, _] = self.path_bounds().unwrap();
+                            let x = ((l + r) / 2).clamp(dp(44).min(w / 2), (w - dp(44)).max(w / 2));
+                            let y = if bottom + dp(56) <= h {
+                                bottom + dp(32)
+                            } else if top >= dp(56) {
+                                top - dp(32)
+                            } else {
+                                (top + bottom) / 2
+                            };
+                            for (i, (id, name)) in tools.iter().enumerate() {
+                                let x = x + dp(if i == 0 { -22 } else { 22 });
+                                items.push(json!([
+                                    "fill",
+                                    x - dp(20),
+                                    y - dp(20),
+                                    x + dp(20),
+                                    y + dp(20),
+                                    primary,
+                                    20
+                                ]));
+                                items.push(json!(["icon", x, y, name, surface]));
+                                self.buttons
+                                    .push(([x - dp(21), y - dp(21), x + dp(21), y + dp(21)], *id));
+                            }
                         }
                     }
-                    for i in 0..4 {
-                        items.push(button(
-                            if i % 2 == 0 { dp(27) } else { w - dp(27) },
-                            if i < 2 { dp(58) } else { h - dp(58) },
-                            10 + i,
-                            if self.anchor == i {
-                                "icon_radio_button_checked"
-                            } else {
-                                "radio_button_unchecked"
-                            },
-                        ));
-                    }
+                    return json!({"op":"draw","w":w,"h":h,"full":true,"items":items});
                 }
                 "PinArea" | "PinImage" => {
                     items.push(json!(["mask", l, t, r, b]));
@@ -1464,6 +1777,105 @@ mod tests {
         p.button(1);
         assert_eq!(p.rect, [200, 300, 400, 600]);
     }
+    #[test]
+    fn gesture_origin_and_short_edge_scaling() {
+        let mut p = Picker::default();
+        let value=json!({"points":[[0,0,330,590,0],[80,0,332,593,1]],"anchor":3,"width":360,"height":640}).to_string();
+        p.event(&json!({"op":"init","kind":"PinTouchPath","w":720,"h":1600,"value":value,"canPlay":true}));
+        assert_eq!(
+            p.button(7)["points"],
+            json!([[0, 0, 660, 1500, 0], [80, 0, 664, 1506, 1]])
+        );
+        p.event(&json!({"op":"resize","w":640,"h":360}));
+        assert_eq!(p.points[0], [0, 0, 610, 310, 0]);
+        p.event(&json!({"op":"resize","w":360,"h":640}));
+        assert_eq!(p.points[0], [0, 0, 330, 590, 0]);
+    }
+    #[test]
+    fn gesture_marks_follow_edges_and_cancel_cleanly() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinTouchPath","w":360,"h":720}));
+        p.event(&json!({"op":"full","w":360,"h":720}));
+        assert!(p.buttons.is_empty());
+        let tap = |a, t| json!({"op":"touch","x":359,"y":719,"points":[[0,359,719,a]],"a":a,"t":t});
+        p.event(&tap(0, 0));
+        p.event(&tap(3, 20));
+        assert!(p.points.is_empty() && p.buttons.is_empty());
+        p.event(&tap(0, 0));
+        p.event(&tap(1, 351));
+        assert_eq!(
+            p.points.iter().map(|p| p[0]).collect::<Vec<_>>(),
+            vec![0, 100, 200, 300, 351]
+        );
+        assert_eq!(p.mark_bounds(), Some([280, 640, 360, 720]));
+        assert_eq!(p.buttons.len(), 6);
+        for (rect, _) in &p.buttons {
+            assert!(rect[0] >= 0 && rect[1] >= 0 && rect[2] <= 360 && rect[3] <= 720);
+        }
+        p.event(&json!({"op":"touch","x":310,"y":675,"a":0}));
+        assert!(p.buttons.is_empty());
+        p.event(&json!({"op":"touch","x":280,"y":625,"a":2}));
+        p.event(&json!({"op":"touch","x":280,"y":625,"a":1}));
+        assert_eq!(p.path_bounds(), Some([329, 669, 329, 669]));
+    }
+
+    #[test]
+    fn multiple_fingers_pause_and_release_independently() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinTouchPath","w":360,"h":720}));
+        p.event(&json!({"op":"full","w":360,"h":720}));
+        p.gesture(&json!({"points":[[0,10,20,0]],"t":0}), 10, 20, 0);
+        p.gesture(
+            &json!({"points":[[0,17,21,0],[3,80,120,0]],"t":350}),
+            17,
+            21,
+            5,
+        );
+        p.gesture(
+            &json!({"points":[[0,17,21,1],[3,90,130,0]],"t":560}),
+            17,
+            21,
+            6,
+        );
+        p.gesture(&json!({"points":[[3,110,130,1]],"t":800}), 110, 130, 1);
+        assert_eq!(p.points[0], [0, 0, 17, 21, 0]);
+        assert_eq!(p.points.last(), Some(&[450, 3, 110, 130, 1]));
+        assert_eq!(
+            p.points.iter().filter(|v| v[0] > 210 && v[1] == 0).count(),
+            0
+        );
+        assert_eq!(p.points.iter().filter(|v| v[0] == 310).count(), 1);
+        for now in [1000, 1220] {
+            p.gesture(&Value::Null, 60, 70, 0);
+            p.gesture(&json!({"time":now}), 60, 70, 1);
+        }
+        assert_eq!(p.points.len(), 5);
+        assert!(p.points.iter().all(|v| [0, 210, 450].contains(&v[0])));
+    }
+
+    #[test]
+    fn choice_popup_and_input_anchor() {
+        let mut p = Picker::default();
+        p.event(&json!({"op":"init","kind":"PinPoint","w":360,"h":720}));
+        let field = p.buttons.iter().find(|(_, id)| *id == 20).unwrap().0;
+        let touch = |a, x, y| json!({"op":"touch","x":x,"y":y,"a":a});
+        p.event(&touch(0, 30, 54));
+        let edit = p.event(&touch(1, 30, 54));
+        assert_eq!(edit["anchor"], json!(field));
+        let opts = json!({"name":"模型","value":"甲","list":["甲","乙","丙"]});
+        p.show_choices(opts.clone(), [8, 40, 95, 78], [150, 555]);
+        let [x, top, _, bottom] = p.popup.as_ref().unwrap().bounds;
+        assert_eq!(bottom, 595);
+        p.event(&touch(0, x + 30, top + 80));
+        p.event(&touch(1, x + 30, top + 80));
+        assert_eq!(p.test.values["模型"], "乙");
+        p.show_choices(opts, [8, 40, 95, 78], [150, 10]);
+        assert_eq!(p.popup.as_ref().unwrap().bounds[1], 88);
+        p.event(&json!({"op":"back"}));
+        assert!(p.popup.is_none());
+        assert_eq!(p.test.values["模型"], "乙");
+    }
+
     #[test]
     fn recorded_path_moves_and_clears() {
         let mut p = Picker::default();

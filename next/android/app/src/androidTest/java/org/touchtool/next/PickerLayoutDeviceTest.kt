@@ -57,7 +57,7 @@ class PickerLayoutDeviceTest {
                 .put("canPlay",type=="PinTouchPath").put("test",test))
         }
         val configs=JSONArray().put(JSONObject().put("name","找图测试").put("type","FIND_IMAGE")
-            .put("fields",JSONObject("""{"相似度":{"value":"90"},"识别方式":{"value":"智能识别"},"识别偏好":{"value":"均衡","options":["精度优先","均衡","速度优先"]},"查找区域":{"value":""}}""")))
+            .put("fields",JSONObject("""{"相似度":{"value":"80"},"识别方式":{"value":"智能识别"},"识别偏好":{"value":"精度优先","options":["精度优先","均衡"]},"查找区域":{"value":""}}""")))
         val test=start("PinImage","",configs)
         val switch=tap(test.getInt("w")-(22*d).toInt(),(20*d).toInt())
         assertEquals("recognize",switch.getString("op"))
@@ -93,14 +93,15 @@ class PickerLayoutDeviceTest {
         assertTrue(details.toString().contains("全部属性"))
         capture("node-details",details)
         for ((file,mode,field) in listOf(Triple("ocr","OCR 测试","置信度"),Triple("color","颜色测试","相似度"))) {
-            val fields=JSONObject().put(field,JSONObject().put("value","75"))
+            val fields=JSONObject().put(field,JSONObject().put("value",if(file=="ocr")"75" else "92"))
             if (file=="ocr") fields.put("模型",JSONObject().put("value",""))
+            else fields.put("区域限制",JSONObject().put("value","1080(10,20,300,400)"))
             val cfg=JSONArray().put(JSONObject().put("name",mode).put("fields",fields))
-            val preview=if(file=="ocr") start("PinImage","",cfg) else start("PinColor","(255,0,0)",cfg)
+            val preview=if(file=="ocr") start("PinArea","1080(50,50,300,300)",cfg) else start("PinColor","(255,0,0)",cfg)
             val ops=preview.getJSONArray("items")
             val btn=(0 until ops.length()).map { ops.getJSONArray(it) }.first {it.optString(3)=="swap_horiz"}
             val result=tap(btn.getInt(1),btn.getInt(2))
-            val data=if(result.optString("op")=="recognize") send(event("tested").put("hits",JSONArray())) else result
+            val data=if(result.optString("op")=="recognize") send(event("resize")) else result
             capture(file,data)
         }
         capture("gesture",start("PinTouchPath","""{"points":[[0,0,100,120,0],[200,0,350,350,0],[500,0,450,220,1]]}"""))

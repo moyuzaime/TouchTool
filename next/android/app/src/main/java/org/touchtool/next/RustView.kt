@@ -19,8 +19,16 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     }
     private var id = 0L
     private var pendingShortcut:String?=null
+    private var pendingModelManager=false
+    // 冷启动时先等 Rust 首帧建立窗口，避免向已释放或未挂载的窗口派发。
+    fun openModelManager(){
+        pendingShortcut=null
+        pendingModelManager=id==0L || backend==0
+        if(!pendingModelManager)applyResult(Bridge.action(id,-11))
+    }
     // 首帧之后才有根任务和有效窗口，系统入口在此之前先暂存。
     fun openShortcut(payload:String){
+        pendingModelManager=false
         if(id==0L || backend==0){pendingShortcut=payload;return}
         applyResult(Bridge.iconResult(id,payload))
     }
@@ -54,6 +62,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         render=Frames.acquire()
         id=Bridge.attach(1,role,display?.displayId?:0)
         check(id!=0L){"Rust 窗口协议版本不匹配"}
+        if (role==0) Bridge.action(id,-10,if(ScreenPickerBridge.traceEnabled(context)) 1f else 0f)
         views.add(this)
         refresh()
     }
@@ -106,6 +115,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
                 semantics.update(snapshot,d)
                 if(role==0){
                     pad.sync()
+                    if(pendingModelManager)openModelManager()
                     pendingShortcut?.let{pendingShortcut=null;applyResult(Bridge.iconResult(id,it))}
                 }
                 if(again)postOnAnimation { refresh() }
@@ -117,6 +127,13 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         when(code){
             0->return
             20->{removeCallbacks(follow);postDelayed(follow,300)}
+            91->{
+                if(editing)applyResult(16)
+                (context as? MainActivity)?.requestModels(Bridge.snapshot(id,91))
+            }
+            92->postDelayed({ refreshAll() },2001)
+            93->(context as? MainActivity)?.copyModelText(MODEL_MANAGER_LINK)
+            94,95->ScreenPickerBridge.setTrace(context,code==94)
             17->postDelayed({ refreshAll() },1501)
             10,11,12,13->platform(context,code)
             32,33,34->{

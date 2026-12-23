@@ -13,6 +13,7 @@ mod gamepad;
 mod links;
 #[cfg(any(test, target_os = "android"))]
 mod ocr;
+mod ocr_models;
 mod picker;
 mod recognition;
 mod screen_picker;
@@ -41,9 +42,11 @@ const THEME: i32 = 6;
 
 #[derive(Default)]
 struct Runtime {
+    models: ocr_models::Manager,
     picker_shared: picker::Shared,
     demo: blueprint::Editor,
     documents: HashMap<usize, Graph>,
+    model_options: [Vec<String>; 2],
     page: i32,
     group: usize,
     tasks: Vec<(String, bool)>,
@@ -62,6 +65,8 @@ struct Runtime {
     software: bool,
     dark: Option<bool>,
     overlays: bool,
+    feedback_open: bool,
+    gesture_trace: bool,
 }
 struct Window {
     role: i32,
@@ -89,6 +94,7 @@ impl Runtime {
         if self.serial == 0 {
             self.zoom = 1.;
             self.demo.graph = Graph::sample();
+            self.demo.graph.set_model_options(&self.model_options);
             self.tasks.push(("计时示例".into(), true));
         }
         self.serial += 1;
@@ -142,6 +148,11 @@ impl Runtime {
         };
         self.composing =
             (cs >= 0 && ce >= cs && ce as usize <= n).then_some([cs as usize, ce as usize]);
+        if self.page == 7 {
+            self.models.edit(&input);
+            self.text = input;
+            return;
+        }
         if self.page == 4 && self.demo.graph.popup == 45 {
             self.demo.graph.picker.offset = [0.; 2]
         }
@@ -163,6 +174,9 @@ impl Runtime {
     }
     // 蓝图和编辑框回到任务列表，验证页回到工具。
     fn back(&mut self) -> i32 {
+        if self.page == 7 {
+            return self.model_back();
+        }
         if self.page == 4 {
             if self.demo.graph.expanded.is_some() {
                 return self.expanded_action(50);
@@ -215,6 +229,9 @@ impl Runtime {
         };
         if !w.scene.nodes.iter().any(|n| n.id == hit) {
             return 0;
+        }
+        if self.page == 7 && w.role == 0 {
+            return self.model_action(hit);
         }
         if self.page == 4 && w.role == 0 {
             if self.demo.graph.expanded.is_some() {
@@ -483,6 +500,20 @@ impl Runtime {
             return result;
         }
         match hit {
+            95 => self.open_ocr_models(),
+            96 => 93,
+            97 if self.page == 2 => {
+                self.feedback_open = !self.feedback_open;
+                1
+            }
+            98 if self.page == 2 && self.feedback_open => {
+                self.gesture_trace = !self.gesture_trace;
+                if self.gesture_trace {
+                    94
+                } else {
+                    95
+                }
+            }
             43 => {
                 self.demo.dynamic = !self.demo.dynamic;
                 1
@@ -540,6 +571,7 @@ impl Runtime {
                             self.documents
                                 .insert(self.current, std::mem::take(&mut self.demo.graph));
                             self.demo.graph = self.documents.remove(&index).unwrap_or_default();
+                            self.demo.graph.set_model_options(&self.model_options);
                             self.current = index;
                         }
                         self.page = 4;
@@ -774,6 +806,9 @@ impl Runtime {
                 if !g.moved || !s.graph.contains(g.start[0], g.start[1]) {
                     return 0;
                 }
+                if self.page == 7 && w.role == 0 {
+                    return self.models.scroll(scroll);
+                }
                 if self.page == 4 && w.role == 0 {
                     let graph = &mut self.demo.graph;
                     if graph.area.is_some() {
@@ -971,6 +1006,27 @@ mod tests {
                 assert_eq!(rt.activate(id, button), 1);
                 assert_eq!(rt.group, 0);
             }
+        }
+    }
+
+    #[test]
+    fn gesture_feedback_defaults_off_and_keeps_navigation_clear() {
+        let mut r = Runtime::default();
+        let id = r.attach(1, 0, 0);
+        r.page = 2;
+        assert!(!r.gesture_trace);
+        for (w, h) in [(360., 780.), (780., 360.)] {
+            let scene = r.layout(id, w, h, 1., false, 0).unwrap();
+            assert!(!scene.nodes.iter().any(|n| n.id == 98));
+            assert_eq!(r.activate(id, 97), 1);
+            let scene = r.layout(id, w, h, 1., false, 0).unwrap();
+            let row = scene.nodes.iter().find(|n| n.id == 98).unwrap().bounds;
+            assert!(row.y + row.h <= h - 76.);
+            assert_eq!(r.activate(id, 98), 94);
+            assert!(r.gesture_trace);
+            assert_eq!(r.activate(id, 98), 95);
+            assert!(!r.gesture_trace);
+            assert_eq!(r.activate(id, 97), 1);
         }
     }
 

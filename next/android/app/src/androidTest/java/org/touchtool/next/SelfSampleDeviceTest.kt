@@ -77,7 +77,7 @@ class SelfSampleDeviceTest {
         val path=JSONArray("[[0,0,${x-20},$y,0],[90,0,$x,$y,1]]")
         inst.runOnMainSync {
             check(ownWindow())
-            check(SampleGesture.replay(active,path,size,::ownWindow){completed.countDown()})
+            check(SampleGesture.replay(active,path,size,::ownWindow,complete={completed.countDown()}))
         }
         assertTrue(completed.await(3,TimeUnit.SECONDS))
         assertTrue(received.await(3,TimeUnit.SECONDS))

@@ -153,6 +153,7 @@ impl Action {
 type Change = Vec<(i32, Option<Action>)>;
 #[derive(Default)]
 pub struct Graph {
+    model_options: [Vec<String>; 2],
     pub picker: super::picker::Picker,
     pub clipboard: Option<Pin>,
     pub options_offset: f32,
@@ -212,6 +213,30 @@ impl Graph {
         })
     }
     // 每条历史只交换变动的卡片，删除和恢复同时处理指向它的执行线。
+    // 模型选项跟随已安装列表，撤销旧卡片也不能恢复已删除模型。
+    pub(super) fn set_model_options(&mut self, options: &[Vec<String>; 2]) {
+        self.model_options.clone_from(options);
+        for card in self.cards.values_mut() {
+            Self::bind_model(card, options);
+        }
+    }
+    fn bind_model(card: &mut Action, options: &[Vec<String>; 2]) {
+        let kind = match card.definition().id.as_str() {
+            "GET_OCR_TEXT" | "FIND_OCR_TEXT" | "IS_OCR_TEXT_EXIST" => 0,
+            "YOLO_DETECT" => 1,
+            _ => return,
+        };
+        if let Some(pin) = card.model.as_mut().and_then(|m| {
+            m.pins
+                .iter_mut()
+                .find(|p| p.title == "模型" && p.class() == "PinSingleSelect")
+        }) {
+            pin.options.clone_from(&options[kind]);
+            if pin.index as usize >= pin.options.len() {
+                pin.index = 0
+            }
+        }
+    }
     fn swap(&mut self, delta: Change) -> Change {
         let mut old = vec![];
         for (id, new) in delta {
@@ -220,7 +245,8 @@ impl Graph {
             }
             old.push((
                 id,
-                if let Some(card) = new {
+                if let Some(mut card) = new {
+                    Self::bind_model(&mut card, &self.model_options);
                     self.cards.insert(id, card)
                 } else {
                     self.cards.remove(&id)

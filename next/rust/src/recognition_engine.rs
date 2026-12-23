@@ -19,58 +19,12 @@ impl<'a> Image<'a> {
             h: data.len() / w,
         })
     }
-    // 逐层平均，取样边界使用外层有效像素，避免假黑边。
-    fn reduce(self) -> Vec<i32> {
-        let mut data = Vec::with_capacity(self.w / 2 * (self.h / 2));
-        for y in (0..self.h - 1).step_by(2) {
-            for x in (0..self.w - 1).step_by(2) {
-                let i = y * self.w + x;
-                let block = [
-                    self.data[i],
-                    self.data[i + 1],
-                    self.data[i + self.w],
-                    self.data[i + self.w + 1],
-                ];
-                let mean = |s: u32| block.iter().map(|c| (c >> s) & 255).sum::<i32>() / 4;
-                data.push(mean(24) << 24 | mean(16) << 16 | mean(8) << 8 | mean(0))
-            }
-        }
-        data
-    }
-    // 使用 Sobel 梯度强度，忽略模板外边框，过少边缘点时回退彩色。
-    fn edges(self, cut: i32) -> Vec<i32> {
-        let gray: Vec<_> = self.data.iter().map(|&c| luma(c)).collect();
-        let mut data = vec![0; self.data.len()];
-        for y in 1..self.h - 1 {
-            for x in 1..self.w - 1 {
-                let i = y * self.w + x;
-                let (u, b) = (i - self.w, i + self.w);
-                let dx = gray[u + 1] - gray[u - 1] + 2 * (gray[i + 1] - gray[i - 1]) + gray[b + 1]
-                    - gray[b - 1];
-                let dy =
-                    gray[b + 1] - gray[u + 1] + 2 * (gray[b] - gray[u]) + gray[b - 1] - gray[u - 1];
-                let magnitude = dx.abs() + dy.abs();
-                data[i] = if magnitude >= cut {
-                    -1
-                } else {
-                    0xff000000u32 as i32
-                }
-            }
-        }
-        data
-    }
 }
 fn luma(c: i32) -> i32 {
-    (((c >> 16) & 255) * 77 + ((c >> 8) & 255) * 150 + (c & 255) * 29) >> 8
-}
-fn difference(a: i32, b: i32, gray: bool) -> usize {
-    if gray {
-        return luma(a).abs_diff(luma(b)) as usize;
-    }
-    let diff = |shift: u32| ((a >> shift) & 255).abs_diff((b >> shift) & 255);
-    (diff(16) + diff(8) + diff(0)).div_ceil(3) as usize
+    (((c >> 16) & 255) * 4899 + ((c >> 8) & 255) * 9617 + (c & 255) * 1868 + 8192) >> 14
 }
 struct Plan {
+    balanced: bool,
     gray: bool,
     levels: usize,
     verify: bool,
@@ -90,14 +44,14 @@ impl Plan {
         let mode = &p["识别方式"];
         let custom = mode == "高级组合";
         let smart = mode == "智能识别";
-        let pyramid = mode == "金字塔识别" || custom && p["搜索策略"] == "金字塔";
+        let mut pyramid = mode == "金字塔识别" || custom && p["搜索策略"] == "金字塔";
         let fast = mode == "快速识别" || custom && p["搜索策略"] == "降采样";
         let edge = if mode == "边缘识别" || custom && p["匹配算法"] == "边缘" {
             match p["边缘灵敏度"].as_str() {
-                Some("低") => 360,
-                Some("中") => 200,
-                Some("高") => 80,
-                _ => 144,
+                Some("低") => 80,
+                Some("中") => 50,
+                Some("高") => 20,
+                _ => -1,
             }
         } else {
             0
@@ -112,22 +66,23 @@ impl Plan {
             match p["加速倍率"].as_str() {
                 Some("两倍") => 1,
                 Some("四倍") => 2,
-                _ if size >= 64 => 2,
+                _ if size >= 128 => 2,
                 _ => 1,
             }
-        } else if balanced && size >= 24 {
-            if size >= 96 {
-                2
+        } else if balanced && size >= 32 {
+            if size >= 128 {
+                pyramid = true;
+                3
             } else {
                 1
             }
         } else {
             0
         };
-        while levels > 0 && size >> levels < 5 {
+        while levels > 0 && size >> levels < 8 {
             levels -= 1
         }
-        let verify = if edge > 0 {
+        let verify = if edge != 0 {
             p["颜色复核"] == "true"
         } else {
             pyramid || smart || fast && p["原图复核"] != "false"
@@ -138,6 +93,7 @@ impl Plan {
             _ => 1,
         };
         Self {
+            balanced,
             gray: custom && p["匹配算法"] == "灰度",
             levels,
             verify,
@@ -148,178 +104,562 @@ impl Plan {
         }
     }
 }
-// 先比较代表点，再在候选坐标复查；保留每个重叠簇的最佳位置。
-fn scan(
-    screen: Image,
-    template: Image,
-    areas: &[Region],
-    threshold: usize,
-    limit: usize,
-    gray: bool,
-    edge: bool,
-) -> Vec<Hit> {
-    let (tw, th) = (template.w, template.h);
-    let mut points = Vec::new();
-    let step = ((tw * th) as f64 / 4096.).sqrt().ceil().max(1.) as usize;
-    let mut edge_count = 0;
-    for y in (0..th).step_by(step) {
-        for x in (0..tw).step_by(step) {
-            let c = template.data[y * tw + x];
-            if c as u32 >> 24 > 0 {
-                points.push((y * screen.w + x, c));
-                if c == -1 {
-                    edge_count += 1
+
+// 在原图内裁剪后统一降采样，避免奇数起点引入一像素偏移。
+struct Plane {
+    bytes: Vec<u8>,
+    mask: Vec<u8>,
+    w: usize,
+    h: usize,
+    c: usize,
+}
+impl Plane {
+    fn from(im: Image, r: Region, gray: bool, pattern: bool) -> Self {
+        let [l, t, right, bottom] = r;
+        let (w, h) = (right - l, bottom - t);
+        let c = if gray { 1 } else { 3 };
+        let mut bytes = Vec::with_capacity(w * h * c);
+        let mut mask = if pattern && im.data.iter().any(|v| (*v as u32 >> 24) < 255) {
+            Vec::with_capacity(w * h)
+        } else {
+            vec![]
+        };
+        for y in t..bottom {
+            for &v in &im.data[y * im.w + l..y * im.w + right] {
+                if gray {
+                    bytes.push(luma(v) as u8)
+                } else {
+                    bytes.extend_from_slice(&[v as u8, (v >> 8) as u8, (v >> 16) as u8])
+                }
+                if mask.capacity() > 0 {
+                    mask.push(if v < 0 { 255 } else { 0 })
                 }
             }
         }
+        Self {
+            bytes,
+            mask,
+            w,
+            h,
+            c,
+        }
     }
-    if points.is_empty() {
-        return vec![];
+    fn crop(&self, r: Region) -> Self {
+        let [x, y, right, bottom] = r;
+        let (w, h) = (right - x, bottom - y);
+        let mut bytes = Vec::with_capacity(w * h * self.c);
+        for j in y..bottom {
+            bytes.extend_from_slice(
+                &self.bytes[(j * self.w + x) * self.c..(j * self.w + right) * self.c],
+            )
+        }
+        Self {
+            bytes,
+            mask: vec![],
+            w,
+            h,
+            c: self.c,
+        }
     }
-    let mut anchors = Vec::new();
-    for i in 0..points.len().min(10) {
-        anchors.push(points[i * points.len() / points.len().min(10)])
+    fn gray(&self) -> Vec<u8> {
+        if self.c == 1 {
+            return self.bytes.clone();
+        }
+        self.bytes
+            .chunks_exact(3)
+            .map(|p| {
+                ((1868 * p[0] as u32 + 9617 * p[1] as u32 + 4899 * p[2] as u32 + 8192) >> 14) as u8
+            })
+            .collect()
     }
-    let mut hits: Vec<Hit> = Vec::new();
-    let mut budget = (100 - threshold) * 255;
-    let denominator = if edge {
-        edge_count.max(1)
-    } else {
-        points.len()
-    };
-    for &[left, top, right, bottom] in areas {
-        if left + tw > right || top + th > bottom {
+    fn flat(&self) -> bool {
+        let (mut sum, mut sq) = (0f64, 0f64);
+        for v in self.gray() {
+            let f = v as f64;
+            sum += f;
+            sq += f * f
+        }
+        let n = (self.w * self.h) as f64;
+        sq / n - (sum / n).powi(2) < 1.
+    }
+    fn reduce(&self, s: usize) -> Self {
+        let dim = |n: usize| (n as f64 / s as f64).round_ties_even() as usize;
+        let (w, h, c) = (dim(self.w), dim(self.h), self.c);
+        let mut bytes = vec![0; w * h * c];
+        let mut mask = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let mut sum = [0usize; 3];
+                let mut count = 0;
+                for yy in y * s..((y + 1) * s).min(self.h) {
+                    for xx in x * s..((x + 1) * s).min(self.w) {
+                        let base = (yy * self.w + xx) * c;
+                        for (k, value) in sum.iter_mut().enumerate().take(c) {
+                            *value += self.bytes[base + k] as usize
+                        }
+                        count += 1;
+                    }
+                }
+                for k in 0..c {
+                    bytes[(y * w + x) * c + k] = ((sum[k] + count / 2) / count) as u8
+                }
+                if !self.mask.is_empty() {
+                    mask.push(self.mask[(y * self.h / h) * self.w + x * self.w / w])
+                }
+            }
+        }
+        Self {
+            bytes,
+            mask,
+            w,
+            h,
+            c,
+        }
+    }
+    fn edges(&self, k: &mut Kernel, low: i32) -> Option<Self> {
+        let gray = self.gray();
+        let bytes = k.edges(&gray, self.w, low)?;
+        Some(Self {
+            bytes,
+            w: self.w,
+            h: self.h,
+            c: 1,
+            mask: vec![],
+        })
+    }
+}
+#[cfg(target_os = "android")]
+pub(super) struct Kernel<'a, 'b> {
+    pub env: &'a mut jni::JNIEnv<'b>,
+}
+#[cfg(target_os = "android")]
+impl Kernel<'_, '_> {
+    fn edges(&mut self, data: &[u8], w: usize, low: i32) -> Option<Vec<u8>> {
+        use jni::objects::{JByteArray, JValue};
+        if self.env.exception_check().ok()? {
+            return None;
+        }
+        self.env
+            .with_local_frame(8, |env| -> jni::errors::Result<_> {
+                let pixels = env.byte_array_from_slice(data)?;
+                let v = env
+                    .call_static_method(
+                        "org/touchtool/next/OpenCvPreview",
+                        "edges",
+                        "([BII)[B",
+                        &[
+                            JValue::Object(&pixels),
+                            JValue::Int(w as i32),
+                            JValue::Int(low),
+                        ],
+                    )?
+                    .l()?;
+                env.convert_byte_array(JByteArray::from(v))
+            })
+            .ok()
+    }
+    fn scores(&mut self, s: &Plane, t: &Plane, ssd: bool) -> Option<Vec<f32>> {
+        use jni::objects::{JFloatArray, JValue};
+        if self.env.exception_check().ok()? {
+            return None;
+        }
+        self.env
+            .with_local_frame(10, |env| -> jni::errors::Result<_> {
+                let src = env.byte_array_from_slice(&s.bytes)?;
+                let tmp = env.byte_array_from_slice(&t.bytes)?;
+                let mask = env.byte_array_from_slice(&t.mask)?;
+                let v = env
+                    .call_static_method(
+                        "org/touchtool/next/OpenCvPreview",
+                        "scores",
+                        "([B[B[BIIIZ)[F",
+                        &[
+                            JValue::Object(&src),
+                            JValue::Object(&tmp),
+                            JValue::Object(&mask),
+                            JValue::Int(s.w as i32),
+                            JValue::Int(t.w as i32),
+                            JValue::Int(t.c as i32),
+                            JValue::Bool(ssd.into()),
+                        ],
+                    )?
+                    .l()?;
+                let mut data = vec![0.; (s.w - t.w + 1) * (s.h - t.h + 1)];
+                env.get_float_array_region(JFloatArray::from(v), 0, &mut data)?;
+                Ok(data)
+            })
+            .ok()
+    }
+}
+#[cfg(not(target_os = "android"))]
+pub(super) struct Kernel;
+#[cfg(not(target_os = "android"))]
+impl Kernel {
+    fn edges(&mut self, g: &[u8], w: usize, low: i32) -> Option<Vec<u8>> {
+        let mut out = vec![0; g.len()];
+        for y in 1..g.len() / w - 1 {
+            for x in 1..w - 1 {
+                let i = y * w + x;
+                if i32::from(g[i - w].abs_diff(g[i + w])) + i32::from(g[i - 1].abs_diff(g[i + 1]))
+                    > low
+                {
+                    out[i] = 255
+                }
+            }
+        }
+        Some(out)
+    }
+    fn scores(&mut self, s: &Plane, t: &Plane, ssd: bool) -> Option<Vec<f32>> {
+        Some(scalar_scores(s, t, ssd))
+    }
+}
+// 小范围复核使用逐像素平方差或各通道独立减均值的归一化相关系数。
+fn scalar_scores(s: &Plane, t: &Plane, ssd: bool) -> Vec<f32> {
+    let mut out = Vec::new();
+    let n = (t.w * t.h) as f64;
+    for y in 0..=s.h - t.h {
+        for x in 0..=s.w - t.w {
+            let (mut sa, mut sb) = ([0.; 3], [0.; 3]);
+            let (mut aa, mut bb, mut ab) = (0., 0., 0.);
+            for j in 0..t.h {
+                for i in 0..t.w {
+                    let index = j * t.w + i;
+                    if !t.mask.is_empty() && t.mask[index] == 0 {
+                        continue;
+                    }
+                    for z in 0..t.c {
+                        let a = s.bytes[((y + j) * s.w + x + i) * t.c + z] as f64;
+                        let b = t.bytes[index * t.c + z] as f64;
+                        if ssd {
+                            ab += (a - b) * (a - b)
+                        } else {
+                            sa[z] += a;
+                            sb[z] += b;
+                            aa += a * a;
+                            bb += b * b;
+                            ab += a * b
+                        }
+                    }
+                }
+            }
+            if !ssd {
+                for z in 0..t.c {
+                    aa -= sa[z] * sa[z] / n;
+                    bb -= sb[z] * sb[z] / n;
+                    ab -= sa[z] * sb[z] / n
+                }
+                ab = if aa > 0. && bb > 0. {
+                    ab / (aa * bb).sqrt()
+                } else {
+                    0.
+                }
+            }
+            out.push(ab as f32);
+        }
+    }
+    out
+}
+#[derive(Clone, Copy)]
+struct Peak {
+    x: usize,
+    y: usize,
+    score: f32,
+}
+fn suppress(mut hits: Vec<Peak>, t: &Plane, limit: usize, seeds: bool) -> Vec<Peak> {
+    hits.sort_by(|a, b| b.score.total_cmp(&a.score));
+    let mut out: Vec<Peak> = Vec::new();
+    for hit in hits {
+        if out.iter().any(|p| {
+            let (dx, dy) = (p.x.abs_diff(hit.x), p.y.abs_diff(hit.y));
+            if seeds {
+                dx <= t.w / 4 && dy <= t.h / 4
+            } else {
+                t.w.saturating_sub(dx) * t.h.saturating_sub(dy) * 5 > t.w * t.h * 3
+            }
+        }) {
             continue;
         }
-        for y in top..=bottom - th {
-            'candidate: for x in left..=right - tw {
-                let base = y * screen.w + x;
-                let mut err = 0;
-                for &(offset, v) in &anchors {
-                    err += difference(v, screen.data[base + offset], gray);
-                    if err * 100 > budget * anchors.len() {
-                        continue 'candidate;
-                    }
-                }
-                err = 0;
-                for &(offset, v) in &points {
-                    err += difference(v, screen.data[base + offset], gray);
-                    if err * 100 > budget * denominator {
-                        continue 'candidate;
-                    }
-                }
-                let score = 100 - (err * 100).div_ceil(255 * denominator);
-                let hit = [x, y, x + tw, y + th, score];
-                if let Some(old) = hits.iter_mut().find(|h| {
-                    h[0].abs_diff(x) < tw.div_ceil(2) && h[1].abs_diff(y) < th.div_ceil(2)
-                }) {
-                    if score > old[4] {
-                        *old = hit
-                    }
-                } else if hits.len() < limit {
-                    hits.push(hit)
-                } else if let Some(old) = hits.iter_mut().min_by_key(|h| h[4]) {
-                    if score > old[4] {
-                        *old = hit
-                    }
-                }
-                if hits.len() == limit {
-                    let floor = hits.iter().map(|h| h[4]).min().unwrap();
-                    if floor == 100 {
-                        return hits;
-                    }
-                    budget = (100 - floor) * 255;
-                }
-            }
+        out.push(hit);
+        if out.len() >= limit {
+            break;
         }
     }
-    hits.sort_by_key(|v| std::cmp::Reverse(v[4]));
-    hits
+    out
 }
-fn narrow(hits: &[Hit], factor: usize, r: Region, tw: usize, th: usize) -> Vec<Region> {
-    let pad = factor + 1;
-    hits.iter()
-        .map(|h| {
-            let (x, y) = (h[0] * factor, h[1] * factor);
+
+struct Pass {
+    raw: bool,
+    threshold: f32,
+    limit: usize,
+    seeds: bool,
+    exact: bool,
+}
+impl Pass {
+    fn scan(&self, k: &mut Kernel, s: &Plane, t: &Plane) -> Vec<Peak> {
+        if t.w > s.w || t.h > s.h {
+            return vec![];
+        }
+        let cells = if t.mask.is_empty() {
+            t.w * t.h
+        } else {
+            t.mask.iter().filter(|&&a| a != 0).count()
+        };
+        if cells == 0 {
+            return vec![];
+        }
+        let ssd = !t.mask.is_empty() || t.flat();
+        let row = s.w - t.w + 1;
+        let count = row * (s.h - t.h + 1);
+        let mut scores = if !self.raw && count <= 128 && count * t.w * t.h <= 1_500_000 {
+            scalar_scores(s, t, ssd)
+        } else {
+            let Some(map) = k.scores(s, t, ssd) else {
+                return vec![];
+            };
+            map
+        };
+        let mut hits = Vec::new();
+        for (i, v) in scores.iter_mut().enumerate() {
+            *v = if !v.is_finite() {
+                -1.
+            } else if ssd {
+                1. - (v.max(0.) / (cells * t.c) as f32).sqrt() / 255.
+            } else {
+                v.clamp(-1., 1.)
+            };
+            let (x, y) = (i % row, i / row);
+            if self.exact
+                && !ssd
+                && *v < 1.
+                && *v > 0.999
+                && (0..t.h).all(|j| {
+                    let start = ((j + y) * s.w + x) * s.c;
+                    s.bytes[start..start + t.w * t.c] == t.bytes[j * t.w * t.c..(j + 1) * t.w * t.c]
+                })
+            {
+                *v = 1.
+            }
+            if *v >= self.threshold && hits.len() < 32768 {
+                hits.push(Peak { x, y, score: *v })
+            }
+        }
+        if hits.len() < 32768 {
+            return suppress(hits, t, self.limit, self.seeds);
+        }
+        // 大片同色区域不分配百万候选，按得分图依次取峰并抑制附近窗口。
+        hits.clear();
+        for _ in 0..self.limit {
+            let Some((idx, &score)) = scores
+                .iter()
+                .enumerate()
+                .rev()
+                .max_by(|a, b| a.1.total_cmp(b.1))
+            else {
+                break;
+            };
+            if score < self.threshold {
+                break;
+            }
+            let (x, y) = (idx % row, idx / row);
+            hits.push(Peak { x, y, score });
+            for j in y.saturating_sub(t.h)..=(y + t.h).min(s.h - t.h) {
+                let overlap = t.h - j.abs_diff(y);
+                if overlap * 5 <= t.h * 3 {
+                    continue;
+                }
+                let dx = t.w - 1 - (3 * t.w * t.h) / (5 * overlap);
+                scores[j * row + x.saturating_sub(dx)..j * row + (x + dx + 1).min(row)].fill(-2.);
+            }
+        }
+        hits
+    }
+    fn refine(
+        &self,
+        k: &mut Kernel,
+        s: &Plane,
+        t: &Plane,
+        hits: &[Peak],
+        scale: usize,
+        pad: [usize; 2],
+    ) -> Vec<Peak> {
+        let mut out = Vec::new();
+        for p in hits {
+            let (x, y) = (p.x * scale, p.y * scale);
+            let r = [
+                x.saturating_sub(pad[0]),
+                y.saturating_sub(pad[1]),
+                (x + t.w + pad[0]).min(s.w),
+                (y + t.h + pad[1]).min(s.h),
+            ];
+            if r[0] + t.w > r[2] || r[1] + t.h > r[3] {
+                continue;
+            }
+            let crop = s.crop(r);
+            if let Some(mut hit) = self.scan(k, &crop, t).first().copied() {
+                hit.x += r[0];
+                hit.y += r[1];
+                out.push(hit)
+            }
+        }
+        out
+    }
+}
+fn contour_planes(k: &mut Kernel, s: &Plane, t: &Plane, low: i32) -> Option<(Plane, Plane)> {
+    let tmp = t.edges(k, low)?;
+    if tmp.bytes.iter().filter(|&&i| i > 0).count() < 4 {
+        return None;
+    }
+    Some((s.edges(k, low)?, tmp))
+}
+fn detect(k: &mut Kernel, s: &Plane, t: &Plane, p: &Plan, raw: bool) -> Vec<Hit> {
+    let threshold = p.threshold as f32 / 100.;
+    let mut low = if t.mask.is_empty() { p.edge } else { 0 };
+    if low == -1 {
+        low = if t
+            .edges(k, 50)
+            .is_some_and(|e| e.bytes.iter().filter(|&&x| x > 0).count() >= 8)
+        {
+            50
+        } else {
+            20
+        }
+    }
+    let mut levels = p.levels;
+    if p.balanced && (!t.mask.is_empty() || t.flat() || (!raw && p.limit > 1 && p.threshold == 100))
+    {
+        levels = 0
+    }
+    if p.pyramid {
+        while levels > 0 && s.w.min(s.h) >> levels < 64 {
+            levels -= 1
+        }
+    }
+    let mut factor = 1 << levels;
+    let small = (factor > 1).then(|| (s.reduce(factor), t.reduce(factor)));
+    let (src, tmp) = if let Some((a, b)) = &small {
+        if !b.mask.is_empty() && b.mask.iter().all(|x| *x == 0) {
+            factor = 1;
+            levels = 0;
+            (s, t)
+        } else {
+            (a, b)
+        }
+    } else {
+        (s, t)
+    };
+    let edges = if low > 0 {
+        contour_planes(k, src, tmp, low)
+    } else {
+        None
+    };
+    let (src, tmp) = if let Some((a, b)) = &edges {
+        (a, b)
+    } else {
+        low = 0;
+        (src, tmp)
+    };
+    let verify = p.verify && (low > 0 || factor > 1 && !p.pyramid);
+    let cutoff = if verify {
+        (threshold - 0.12).max(0.01)
+    } else {
+        threshold
+    };
+    let pyramid = p.pyramid && levels > 0;
+    // 归一化相关的灰度峰也可能因 DFT 舍入略小于一；只在对应通道逐字节相同时恢复满分。
+    let exact = !raw && p.threshold == 100 && low == 0 && levels == 0;
+    let first = Pass {
+        raw,
+        threshold: if pyramid {
+            (cutoff - 0.25).max(0.4)
+        } else {
+            cutoff
+        },
+        limit: if pyramid {
+            (p.limit * 2).max(16)
+        } else if verify {
+            (p.limit * 2).max(8)
+        } else {
+            p.limit
+        },
+        seeds: pyramid,
+        exact,
+    };
+    let mut hits = first.scan(k, src, tmp);
+    let mut out_w = tmp.w * factor;
+    let mut out_h = tmp.h * factor;
+    if pyramid {
+        for level in (0..levels).rev() {
+            let layer = (level > 0).then(|| (s.reduce(1 << level), t.reduce(1 << level)));
+            let (a, b) = layer.as_ref().map(|(a, b)| (a, b)).unwrap_or((s, t));
+            let outline = if low > 0 {
+                contour_planes(k, a, b, low)
+            } else {
+                None
+            };
+            let (a, b) = outline.as_ref().map(|(a, b)| (a, b)).unwrap_or((a, b));
+            let pass = Pass {
+                raw,
+                threshold: if level == 0 { cutoff } else { -1. },
+                limit: 1,
+                seeds: false,
+                exact: !raw && level == 0 && low == 0 && p.threshold == 100,
+            };
+            hits = pass.refine(k, a, b, &hits, 2, [(b.w / 2).max(8), (b.h / 2).max(8)]);
+        }
+        factor = 1;
+        out_w = t.w;
+        out_h = t.h;
+    }
+    if verify {
+        let pass = Pass {
+            raw,
+            threshold,
+            limit: 1,
+            seeds: false,
+            exact: !raw && p.threshold == 100,
+        };
+        hits = pass.refine(k, s, t, &hits, factor, [factor; 2]);
+        factor = 1;
+        out_w = t.w;
+        out_h = t.h;
+    }
+    if hits.is_empty() && p.balanced && levels > 0 {
+        hits = Pass {
+            raw,
+            threshold,
+            limit: p.limit,
+            seeds: false,
+            exact: false,
+        }
+        .scan(k, s, t);
+        factor = 1;
+        out_w = t.w;
+        out_h = t.h;
+    }
+    suppress(hits, if factor == 1 { t } else { tmp }, p.limit, false)
+        .into_iter()
+        .map(|hit| {
+            let (x, y) = (hit.x * factor, hit.y * factor);
             [
-                r[0].max(x.saturating_sub(pad)),
-                r[1].max(y.saturating_sub(pad)),
-                r[2].min(x + tw + pad),
-                r[3].min(y + th + pad),
+                x,
+                y,
+                (x + out_w).min(s.w),
+                (y + out_h).min(s.h),
+                (hit.score * 100.).round() as usize,
             ]
         })
         .collect()
 }
-fn run(screen: Image, template: Image, r: Region, plan: &Plan) -> Vec<Hit> {
-    let layers = plan.levels;
-    let (tw, th) = (template.w, template.h);
-    let mut images: Vec<Vec<i32>> = vec![];
-    let mut targets: Vec<Vec<i32>> = vec![];
-    for i in 0..layers {
-        let src = if i == 0 {
-            screen
-        } else {
-            Image::new(&images[i - 1], screen.w >> i).unwrap()
-        };
-        let tmp = if i == 0 {
-            template
-        } else {
-            Image::new(&targets[i - 1], tw >> i).unwrap()
-        };
-        images.push(src.reduce());
-        targets.push(tmp.reduce());
-    }
-    let mut hits = Vec::new();
-    for level in (0..=layers).rev() {
-        let scale = 1usize << level;
-        let src = if level == 0 {
-            screen
-        } else {
-            Image::new(&images[level - 1], screen.w >> level).unwrap()
-        };
-        let tmp = if level == 0 {
-            template
-        } else {
-            Image::new(&targets[level - 1], tw >> level).unwrap()
-        };
-        let region = r.map(|v| v / scale);
-        let areas = if level == layers {
-            vec![region]
-        } else {
-            narrow(&hits, 2, region, tmp.w, tmp.h)
-        };
-        let threshold = if level == 0 {
-            plan.threshold
-        } else {
-            plan.threshold.saturating_sub(25)
-        };
-        let count = if level == 0 {
-            plan.limit
-        } else {
-            (plan.limit * 3).clamp(48, 256)
-        };
-        hits = scan(src, tmp, &areas, threshold, count, plan.gray, plan.edge > 0);
-        if level > 0 && !plan.pyramid && !plan.verify {
-            for h in &mut hits {
-                h[0] *= scale;
-                h[1] *= scale;
-                h[2] = h[0] + tw;
-                h[3] = h[1] + th
-            }
-            hits.retain(|v| {
-                v[4] >= plan.threshold
-                    && v[0] >= r[0]
-                    && v[1] >= r[1]
-                    && v[2] <= r[2]
-                    && v[3] <= r[3]
-            });
-            hits.truncate(plan.limit);
-            return hits;
-        }
-    }
-    hits
-}
+#[cfg(all(test, not(target_os = "android")))]
 pub(super) fn search(pixels: &[i32], target: &[i32], cfg: &Value) -> Vec<Hit> {
+    search_kernel(pixels, target, cfg, &mut Kernel)
+}
+pub(super) fn search_kernel(
+    pixels: &[i32],
+    target: &[i32],
+    cfg: &Value,
+    k: &mut Kernel,
+) -> Vec<Hit> {
     let Some(s) = Image::new(pixels, cfg["width"].as_u64().unwrap_or_default() as usize) else {
         return vec![];
     };
@@ -336,42 +676,24 @@ pub(super) fn search(pixels: &[i32], target: &[i32], cfg: &Value) -> Vec<Hit> {
     if r[0] + t.w > r[2] || r[1] + t.h > r[3] {
         return vec![];
     }
-    let mut plan = Plan::new(cfg, t.w.min(t.h));
+    let plan = Plan::new(cfg, t.w.min(t.h));
     if cfg["kind"] == "PinColor" {
         return colors(s, r, target[0], cfg, plan.threshold);
     }
-    if plan.edge > 0 && t.data.iter().all(|&v| v as u32 >> 24 == 255) {
-        let template = t.edges(plan.edge);
-        if template.iter().filter(|&&v| v == -1).count() >= 6 {
-            let frame = s.edges(plan.edge);
-            let limit = plan.limit;
-            if plan.verify {
-                plan.limit = 100
-            }
-            let hits = run(
-                Image::new(&frame, s.w).unwrap(),
-                Image::new(&template, t.w).unwrap(),
-                r,
-                &plan,
-            );
-            if !plan.verify {
-                return hits;
-            }
-            return scan(
-                s,
-                t,
-                &narrow(&hits, 1, r, t.w, t.h),
-                plan.threshold,
-                limit,
-                false,
-                false,
-            );
-        }
+    if t.w.min(t.h) < 8 {
+        return vec![];
     }
-    plan.edge = 0;
-    run(s, t, r, &plan)
+    let src = Plane::from(s, r, plan.gray, false);
+    let tmp = Plane::from(t, [0, 0, t.w, t.h], plan.gray, true);
+    let mut hits = detect(k, &src, &tmp, &plan, cfg["openCv"] == true);
+    for hit in &mut hits {
+        hit[0] += r[0];
+        hit[2] += r[0];
+        hit[1] += r[1];
+        hit[3] += r[1]
+    }
+    hits
 }
-
 // 与 nativeMatchColor 一致，先转 HSV，再对每个分量应用 5×5 高斯核。
 fn hsv(c: i32) -> [u8; 3] {
     let (r, g, b) = ((c >> 16) & 255, (c >> 8) & 255, c & 255);
@@ -392,6 +714,81 @@ fn hsv(c: i32) -> [u8; 3] {
         ((delta * 255 + v / 2) / v) as u8,
         v as u8,
     ]
+}
+// RETR_EXTERNAL 只保留最外层边界。四连通背景与八连通前景配对，孔中孤岛归入外框。
+pub(crate) fn external_mask(mask: &[bool], w: usize) -> Vec<bool> {
+    let h = mask.len() / w;
+    let mut full = vec![true; mask.len()];
+    let mut stack = Vec::new();
+    let visit = |i: usize, full: &mut [bool], stack: &mut Vec<usize>| {
+        if !mask[i] && full[i] {
+            full[i] = false;
+            stack.push(i)
+        }
+    };
+    for x in 0..w {
+        visit(x, &mut full, &mut stack);
+        visit((h - 1) * w + x, &mut full, &mut stack)
+    }
+    for y in 0..h {
+        visit(y * w, &mut full, &mut stack);
+        visit(y * w + w - 1, &mut full, &mut stack)
+    }
+    while let Some(i) = stack.pop() {
+        if i >= w {
+            visit(i - w, &mut full, &mut stack)
+        }
+        if i + w < mask.len() {
+            visit(i + w, &mut full, &mut stack)
+        }
+        if !i.is_multiple_of(w) {
+            visit(i - 1, &mut full, &mut stack)
+        }
+        if i % w + 1 < w {
+            visit(i + 1, &mut full, &mut stack)
+        }
+    }
+    full
+}
+
+// 沿外轮廓的像素中心累加鞋带公式，返回两倍面积以保留半像素。
+pub(crate) fn contour2(mask: &[bool], w: usize, start: usize) -> u64 {
+    let dirs = [
+        (-1, 0),
+        (-1, -1),
+        (0, -1),
+        (1, -1),
+        (1, 0),
+        (1, 1),
+        (0, 1),
+        (-1, 1),
+    ];
+    let mut i = start;
+    let mut from = 0;
+    let mut first = None;
+    let mut area = 0i64;
+    for _ in 0..mask.len() * 8 {
+        let (x, y) = ((i % w) as i64, (i / w) as i64);
+        let Some((next, d)) = (0..8).find_map(|k| {
+            let d = (from + k) % 8;
+            let (u, v) = (x + dirs[d].0, y + dirs[d].1);
+            if !(0..w as i64).contains(&u) || v < 0 {
+                return None;
+            }
+            let j = v as usize * w + u as usize;
+            mask.get(j).copied().unwrap_or(false).then_some((j, d))
+        }) else {
+            break;
+        };
+        if i == start && first == Some(next) {
+            break;
+        }
+        first.get_or_insert(next);
+        area += x * dirs[d].1 - y * dirs[d].0;
+        from = (d + 6 - d % 2) % 8;
+        i = next;
+    }
+    area.unsigned_abs()
 }
 fn colors(src: Image, r: Region, c: i32, cfg: &Value, threshold: usize) -> Vec<Hit> {
     let (w, h) = (r[2] - r[0], r[3] - r[1]);
@@ -471,18 +868,19 @@ fn colors(src: Image, r: Region, c: i32, cfg: &Value, threshold: usize) -> Vec<H
             }
         }
     }
+    let mut open = external_mask(&open, w);
     let mut stack = vec![];
     let mut found = vec![];
     for root in 0..open.len() {
         if !open[root] {
             continue;
         }
+        let contour = contour2(&open, w, root);
         open[root] = false;
         stack.push(root);
-        let (mut l, mut t, mut right, mut bottom, mut count) = (w, h, 0, 0, 0usize);
+        let (mut l, mut t, mut right, mut bottom) = (w, h, 0, 0);
         while let Some(i) = stack.pop() {
             let (x, y) = (i % w, i / w);
-            count += 1;
             l = l.min(x);
             t = t.min(y);
             right = right.max(x + 1);
@@ -498,8 +896,7 @@ fn colors(src: Image, r: Region, c: i32, cfg: &Value, threshold: usize) -> Vec<H
             }
         }
         let area = (right - l) * (bottom - t);
-        let contour = count.saturating_sub(right - l + bottom - t - 1);
-        if contour > 100 && (amin..=amax).contains(&area) {
+        if contour > 200 && (amin..=amax).contains(&area) {
             found.push((
                 contour,
                 [l + r[0], t + r[1], right + r[0], bottom + r[1], 100],
@@ -523,6 +920,11 @@ mod tests {
                     | ((((x * 59 + y * 3) % 256) as i32) << 16)
                     | ((((x * 5 + y * 67) % 256) as i32) << 8)
                     | (((x * 37 + y * 51) % 256) as i32);
+                let c = if (3..29).contains(&x) && (3..29).contains(&y) {
+                    c
+                } else {
+                    0xff000000u32 as i32
+                };
                 screen[(16 + y) * 96 + 32 + x] = c;
                 template.push(c);
             }
@@ -544,5 +946,42 @@ mod tests {
                 "{mode}"
             );
         }
+    }
+
+    #[test]
+    fn transparent_mask_and_region_origin() {
+        let cfg = json!({"type":"FIND_IMAGE","width":24,"tw":8,"rect":[5,3,23,23],"params":{"相似度":"100","识别方式":"标准识别"}});
+        let mut src = vec![-16777216; 24 * 24];
+        let mut tmp = vec![0x7fffffff; 64];
+        for y in 1..7 {
+            for x in 1..7 {
+                src[(7 + y) * 24 + 9 + x] = -1;
+                tmp[y * 8 + x] = -1;
+            }
+        }
+        assert_eq!(search(&src, &tmp, &cfg), vec![[9, 7, 17, 15, 100]]);
+        assert!(search(&src, &[0x7fffffff; 64], &cfg).is_empty());
+        tmp[0] = 0x80ffffffu32 as i32;
+        assert!(search(&src, &tmp, &cfg).is_empty());
+    }
+    #[test]
+    fn correlation_and_rms_use_original_score_units() {
+        let mut cfg = json!({"type":"FIND_IMAGE","width":8,"tw":8,"rect":[0,0,8,8],"params":{"相似度":"100"}});
+        let t: Vec<i32> = (0..64).map(|v| -16777216 + v * 0x10101).collect();
+        let src: Vec<_> = t.iter().map(|v| v + 0x303030).collect();
+        assert_eq!(search(&src, &t, &cfg), vec![[0, 0, 8, 8, 100]]);
+        cfg["params"]["相似度"] = json!("80");
+        assert_eq!(
+            search(&[-1; 64], &[0xffccccccu32 as i32; 64], &cfg),
+            vec![[0, 0, 8, 8, 80]]
+        );
+        cfg["params"]["相似度"] = json!("81");
+        assert!(search(&[-1; 64], &[0xffccccccu32 as i32; 64], &cfg).is_empty());
+        assert_eq!(contour2(&[true; 144], 12, 0), 242);
+        let mut ring = [true; 144];
+        for i in 2..10 {
+            ring[i * 12 + 2..i * 12 + 10].fill(false)
+        }
+        assert_eq!(contour2(&ring, 12, 0), 242);
     }
 }

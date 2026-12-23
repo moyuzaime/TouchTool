@@ -10,12 +10,29 @@ import android.provider.Settings
 import android.view.*
 import android.widget.Toast
 
+internal const val MODEL_MANAGER_LINK = "tt://open_tool?model_manager"
+
+// 显式 Intent 也须匹配完整链接，额外参数、片段及其他工具不进入模型管理。
+internal fun Intent?.opensModelManager(): Boolean =
+    this != null && action == Intent.ACTION_VIEW && type == null && dataString == MODEL_MANAGER_LINK
+
 /** 只处理 Android 平台请求；页面路由和命中由 Rust 决定。 */
 class MainActivity : Activity() {
     private lateinit var page: RustView
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        OcrBridge.init(this)
+        // 目录扫描与推理串行，启动时不阻塞首帧。
+        val app=applicationContext
+        OcrBridge.worker.execute {
+            OcrBridge.init(app)
+            val list=ModelStore(app).list()
+            runOnUiThread {
+                if(!isDestroyed && !isFinishing) {
+                    Bridge.modelResult(list)
+                    RustView.refreshAll()
+                }
+            }
+        }
         page = RustView(this,0)
         page.setOnApplyWindowInsetsListener { view, insets ->
             val p = if (Build.VERSION.SDK_INT >= 30) {
@@ -30,15 +47,68 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(page)
-        ShortcutBridge.launch(intent)?.let {page.openShortcut(it)}
+        handleEntry(intent)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { goBack() }
         }
     }
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent)
+        handleEntry(intent)
+    }
+    private fun handleEntry(intent:Intent?) {
+        if (intent.opensModelManager()) {
+            page.openModelManager()
+            return
+        }
         ShortcutBridge.launch(intent)?.let { page.openShortcut(it) }
     }
+    // 模型页只将文件选择、剪贴板和私有目录访问交给系统。
+    fun copyModelText(text:String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("",text))
+        if(Build.VERSION.SDK_INT<33)Toast.makeText(this,"已复制",Toast.LENGTH_SHORT).show()
+    }
+
+    @Suppress("DEPRECATION")
+    fun requestModels(payload:String,uri:Uri?=null) {
+        val req=org.json.JSONObject(payload)
+        val op=req.getString("op")
+        if(op=="copy")return copyModelText(req.getString("text"))
+        if(op=="import" && uri==null) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type="application/zip"
+            },5091)
+            return
+        }
+        if(uri!=null)Toast.makeText(this,"正在导入模型…",Toast.LENGTH_SHORT).show()
+        val app=applicationContext
+        OcrBridge.worker.execute {
+            val store=ModelStore(app)
+            val result=runCatching {
+                when(op) {
+                    "import"->requireNotNull(app.contentResolver.openInputStream(requireNotNull(uri))).use(store::install)
+                    "save"->store.save(req)
+                    "delete"->store.delete(req.getString("id"))
+                }
+                if(op!="list")OcrBridge.init(app)
+                store.list()
+            }
+            runOnUiThread {
+                if(isDestroyed || isFinishing)return@runOnUiThread
+                val msg=when {
+                    result.isFailure && op=="import"->"模型导入失败"
+                    result.isFailure->"操作失败"
+                    op=="import"->"模型导入成功"
+                    op=="save"->"OCR 参数已保存"
+                    else->null
+                }
+                if(msg!=null)Toast.makeText(this,msg,Toast.LENGTH_SHORT).show()
+                result.onSuccess { page.applyResult(Bridge.modelResult(it)) }
+            }
+        }
+    }
+
     private var pendingField:org.json.JSONObject?=null
     // 铃声、文档由系统选择。仅在 RESULT_OK 后读用户选中的 URI。
     @Suppress("DEPRECATION")
@@ -70,6 +140,10 @@ class MainActivity : Activity() {
     @Deprecated("系统选择结果")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        if(requestCode==5091){
+            if(resultCode==RESULT_OK)data?.data?.let {requestModels("""{"op":"import"}""",it)}
+            return
+        }
         if(ScreenPickerBridge.result(requestCode,resultCode,data))return
         if(ShortcutBridge.result(this,requestCode,resultCode,data))return
         val req=pendingField

@@ -182,8 +182,10 @@ pub(crate) fn area(value: &str, w: i32, h: i32) -> Option<[i32; 4]> {
 #[cfg(any(test, target_os = "android"))]
 #[path = "recognition_engine.rs"]
 mod engine;
-#[cfg(any(test, target_os = "android"))]
+#[cfg(all(test, not(target_os = "android")))]
 use engine::search;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) use engine::{contour2, external_mask};
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_search(
@@ -205,7 +207,15 @@ pub extern "system" fn Java_org_touchtool_next_RecognitionBridge_search(
             env.get_int_array_region(a, 0, &mut v).ok()?;
             Some(v)
         };
-        let hits = search(&read(&screen)?, &read(&target)?, &cfg);
+        let hits = engine::search_kernel(
+            &read(&screen)?,
+            &read(&target)?,
+            &cfg,
+            &mut engine::Kernel { env: &mut env },
+        );
+        if env.exception_check().ok()? {
+            return None;
+        }
         env.new_string(json!(hits).to_string()).ok()
     })();
     out.map_or(std::ptr::null_mut(), |s| s.into_raw())
@@ -263,7 +273,7 @@ mod tests {
         let frame = [-1, -2, -1, -2, -3, -4, -3, -4];
         assert_eq!(
             search(&frame, &[-1, -2, -3, -4], &cfg),
-            vec![[0, 0, 2, 2, 100], [2, 0, 4, 2, 100]]
+            Vec::<[usize; 5]>::new()
         );
         cfg["kind"] = json!("PinColor");
         cfg["tw"] = json!(1);

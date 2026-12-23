@@ -160,6 +160,12 @@ impl Runtime {
                 },
                 false,
             );
+        } else if self.page == 7 {
+            self.models.draw(
+                &mut s,
+                [w, h, f],
+                [bg, ink, sub, surface, tonal, primary, on, grid],
+            );
         } else {
             s.fill(rect(0., 0., w, h), 0., bg);
             let g = if self.page == 3 {
@@ -423,9 +429,17 @@ impl Runtime {
                             ink,
                             if tools { "工具" } else { "设置" },
                         );
+                        let wide = w > h && w >= 504.;
+                        let cell = (w - 8.) / if wide { 4. } else { 2. };
+                        let tool_y = 64.;
+                        let settings_width = if wide { (w - 48.) / 2. } else { w - 32. };
                         s.button(
                             if tools { 23 } else { THEME },
-                            rect(16., 80., w - 32., 60.),
+                            if tools {
+                                rect(8., tool_y, cell - 8., 72.)
+                            } else {
+                                rect(16., 80., settings_width, 60.)
+                            },
                             if tools {
                                 "P0  绘制与窗口验证"
                             } else if dark {
@@ -441,7 +455,7 @@ impl Runtime {
                         if !tools {
                             s.button(
                                 43,
-                                rect(16., 152., w - 32., 56.),
+                                rect(16., 152., settings_width, 56.),
                                 if self.demo.dynamic {
                                     "关闭动态颜色"
                                 } else {
@@ -452,11 +466,160 @@ impl Runtime {
                                 16. * f,
                                 self.demo.dynamic,
                             );
+                            // 任务设置中的运行反馈组，展开状态不写入偏好。
+                            let x = if wide { 32. + settings_width } else { 16. };
+                            let y = if wide { 56. } else { 220. };
+                            let width = settings_width;
+                            let title = 15. * f;
+                            let muted = 12. * f;
+                            let subline = if self.feedback_open {
+                                if self.gesture_trace {
+                                    "已开启 1/1"
+                                } else {
+                                    "已开启 0/1"
+                                }
+                            } else if self.gesture_trace {
+                                "手势轨迹"
+                            } else {
+                                "已关闭"
+                            };
+                            let header = rect(x, y + 32., width, 68.);
+                            s.label(
+                                rect(x + 48., y, 4. * title + 4., 32.),
+                                title,
+                                primary,
+                                "任务设置",
+                            );
+                            s.fill(header, 16., if dark { 0x35333c } else { 0xe8e6ed });
+                            s.label(
+                                rect(x + 16., header.y + 22., 24., 24.),
+                                -24.,
+                                ink,
+                                "icon_visibility",
+                            );
+                            s.label(
+                                rect(x + 52., header.y + 10., 4. * title + 4., 24.),
+                                title,
+                                ink,
+                                "运行反馈",
+                            );
+                            s.label(
+                                rect(
+                                    x + 52.,
+                                    header.y + 36.,
+                                    muted * subline.chars().count() as f32 + 4.,
+                                    20.,
+                                ),
+                                muted,
+                                sub,
+                                subline,
+                            );
+                            s.label(
+                                rect(x + width - 40., header.y + 22., 24., 24.),
+                                -24.,
+                                sub,
+                                if self.feedback_open {
+                                    "icon_keyboard_arrow_up"
+                                } else {
+                                    "keyboard_arrow_down"
+                                },
+                            );
+                            s.node(97, header, "运行反馈", self.feedback_open);
+                            if self.feedback_open {
+                                let row = rect(x, header.y + 70., width, 84.);
+                                s.fill(row, 14., surface);
+                                s.label(
+                                    rect(x + 16., row.y + 30., 24., 24.),
+                                    -24.,
+                                    ink,
+                                    "icon_gesture",
+                                );
+                                s.label(
+                                    rect(x + 52., row.y + 10., 4. * title + 4., 24.),
+                                    title,
+                                    ink,
+                                    "手势轨迹",
+                                );
+                                for (i, line) in ["执行点击或手势时，", "在界面上显示轨迹"]
+                                    .iter()
+                                    .enumerate()
+                                {
+                                    s.label(
+                                        rect(
+                                            x + 52.,
+                                            row.y + 34. + 18. * i as f32,
+                                            (muted * line.chars().count() as f32 + 4.)
+                                                .min(width - 124.),
+                                            18.,
+                                        ),
+                                        muted,
+                                        sub,
+                                        line,
+                                    );
+                                }
+                                let active = self.gesture_trace;
+                                let xx = x + width - 66.;
+                                s.fill(
+                                    rect(xx, row.y + 26., 52., 32.),
+                                    16.,
+                                    if active { primary } else { sub },
+                                );
+                                if !active {
+                                    s.fill(rect(xx + 2., row.y + 28., 48., 28.), 14., surface);
+                                }
+                                let diameter = if active { 24. } else { 16. };
+                                s.fill(
+                                    rect(
+                                        xx + if active { 24. } else { 8. },
+                                        row.y + 42. - diameter / 2.,
+                                        diameter,
+                                        diameter,
+                                    ),
+                                    diameter / 2.,
+                                    if active { on } else { sub },
+                                );
+                                s.node(98, row, "手势轨迹", active);
+                            }
                         }
                         if tools {
+                            // 原版第二个工具卡片，末尾链接按钮与卡片主体分开命中。
+                            let b = rect(8. + cell, tool_y, cell - 8., 72.);
+                            s.fill(b, 16., if dark { 0x343338 } else { 0xe6e6e6 });
+                            s.label(
+                                rect(b.x + 16., b.y + 26., 20., 20.),
+                                -24.,
+                                primary,
+                                "icon_detection_and_zone",
+                            );
+                            let content = rect(b.x + 40., b.y, b.w - 88., b.h);
+                            if content.w >= 64. * f {
+                                s.label(content, 16. * f, ink, "模型管理");
+                            } else {
+                                for (j, text) in ["模型", "管理"].iter().enumerate() {
+                                    s.label(
+                                        rect(content.x, b.y + 12. + 24. * j as f32, content.w, 24.),
+                                        (16. * f).min(content.w / 2.),
+                                        ink,
+                                        text,
+                                    );
+                                }
+                            }
+                            s.node(95, b, "模型管理", false);
+                            let link = rect(b.x + b.w - 48., b.y + 12., 48., 48.);
+                            s.label(
+                                rect(link.x + 12., link.y + 12., 24., 24.),
+                                -24.,
+                                primary,
+                                "icon_link",
+                            );
+                            s.node(96, link, "复制「模型管理」的工具链接", false);
                             s.button(
                                 FLOAT,
-                                rect(16., 152., w - 32., 56.),
+                                if wide {
+                                    rect(8. + cell * 2., tool_y, cell - 8., 72.)
+                                } else {
+                                    rect(8., tool_y + 80., cell - 8., 72.)
+                                },
                                 if self.overlays {
                                     "收起悬浮窗"
                                 } else {

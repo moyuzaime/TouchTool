@@ -1550,7 +1550,7 @@
       "out": "rust-color.png",
       "boxes": [
         {"n": 1, "x": 58, "y": 155, "w": 771, "h": 206},
-        {"n": 2, "x": 608, "y": 503, "w": 258, "h": 156}
+        {"n": 2, "x": 608, "y": 685, "w": 258, "h": 156}
       ]
     },
     {
@@ -1596,6 +1596,95 @@
         {"n": 1, "x": 340, "y": 26, "w": 138, "h": 140},
         {"n": 2, "x": 18, "y": 195, "w": 465, "h": 339},
         {"n": 3, "x": 55, "y": 594, "w": 394, "h": 154}
+      ]
+    },
+    {
+      "source": "rust-tools.png",
+      "out": "rust-tools.png",
+      "boxes": [
+        {"n": 1, "x": 437, "y": 129, "w": 277, "h": 139},
+        {"n": 2, "x": 725, "y": 149, "w": 90, "h": 99}
+      ]
+    },
+    {
+      "source": "rust-model.png",
+      "out": "rust-model.png",
+      "boxes": [
+        {"n": 1, "x": 14, "y": 125, "w": 410, "h": 179},
+        {"n": 2, "x": 441, "y": 125, "w": 406, "h": 179},
+        {"n": 3, "x": 723, "y": 1560, "w": 121, "h": 121}
+      ]
+    },
+    {
+      "source": "rust-model-delete.png",
+      "out": "rust-model-delete.png",
+      "boxes": [
+        {"n": 1, "x": 343, "y": 140, "w": 69, "h": 70}
+      ]
+    },
+    {
+      "source": "rust-model-params.png",
+      "out": "rust-model-params.png",
+      "boxes": [
+        {"n": 1, "x": 58, "y": 670, "w": 746, "h": 392},
+        {"n": 2, "x": 614, "y": 1070, "w": 161, "h": 96}
+      ]
+    },
+    {
+      "source": "rust-model-dark.png",
+      "out": "rust-model-dark.png",
+      "boxes": [
+        {"n": 1, "x": 57, "y": 671, "w": 747, "h": 393}
+      ]
+    },
+    {
+      "source": "rust-model-wide.png",
+      "out": "rust-model-wide.png",
+      "boxes": [
+        {"n": 1, "x": 454, "y": 229, "w": 819, "h": 402},
+        {"n": 2, "x": 1014, "y": 656, "w": 222, "h": 89}
+      ]
+    },
+    {
+      "source": "rust-model-labels.png",
+      "out": "rust-model-labels.png",
+      "boxes": [
+        {"n": 1, "x": 83, "y": 781, "w": 685, "h": 182}
+      ]
+    },
+    {
+      "source": "rust-trace.png",
+      "out": "rust-trace.png",
+      "boxes": [
+        {"n": 1, "x": 38, "y": 636, "w": 788, "h": 186}
+      ]
+    },
+    {
+      "source": "rust-picker-gesture-plain.png",
+      "out": "rust-picker-gesture-plain.png",
+      "boxes": [
+        {"n": 1, "x": 25, "y": 102, "w": 448, "h": 377},
+        {"n": 2, "x": 50, "y": 548, "w": 403, "h": 133}
+      ]
+    },
+    {
+      "source": "rust-picker-gesture-marked.png",
+      "out": "rust-picker-gesture-marked.png",
+      "boxes": [
+        {"n": 1, "x": 65, "y": 435, "w": 1148, "h": 733},
+        {"n": 2, "x": 466, "y": 1184, "w": 335, "h": 165}
+      ]
+    },
+    {
+      "source": "rust-picker-gesture-empty.png",
+      "out": "rust-picker-gesture-empty.png",
+      "boxes": []
+    },
+    {
+      "source": "rust-picker-node-menu.png",
+      "out": "rust-picker-node-menu.png",
+      "boxes": [
+        {"n": 1, "x": 699, "y": 708, "w": 639, "h": 1635}
       ]
     }
   ]

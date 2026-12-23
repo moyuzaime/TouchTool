@@ -325,6 +325,12 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_action(
                 1
             }
             -9 => r.back(),
+            // 主窗口挂载时恢复全局手势轨迹偏好，默认关闭。
+            -10 => {
+                r.gesture_trace = x != 0.;
+                1
+            }
+            -11 => r.model_link(id as u64),
             -5 => r.windows.len() as i32,
             -6 => r.runs as i32,
             -7 => r.started.is_some() as i32,
@@ -367,7 +373,9 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_snapshot(
     guard(|| {
         let s = {
             let r = core();
-            if (88..=90).contains(&what) {
+            if what == 91 {
+                r.ocr_models_request()
+            } else if (88..=90).contains(&what) {
                 r.icon_request()
             } else if (32..=35).contains(&what) {
                 r.demo.graph.fields.request.clone()
@@ -541,6 +549,19 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_screenResult(
     })
 }
 
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_modelResult(
+    mut env: JNIEnv,
+    _: JObject,
+    value: JString,
+) -> i32 {
+    guard(|| {
+        let Ok(data) = env.get_string(&value) else {
+            return 0;
+        };
+        core().ocr_models_result(&String::from(data))
+    })
+}
 #[no_mangle]
 pub extern "system" fn Java_org_touchtool_next_Bridge_fieldResult(
     mut env: JNIEnv,
