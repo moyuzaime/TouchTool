@@ -57,12 +57,13 @@ pub fn decode(k: i32) -> (i32, i32) {
         ((k - BASE) / 64, (k - BASE) % 64)
     }
 }
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Action {
     pub reference: Option<u64>,
     pub model: Option<Model>,
     pub point: Pin,
     pub wires: Vec<(i32, i32)>,
+    #[serde(skip)]
     pub linked: Vec<i32>,
     pub manual: bool,
     pub pos: [i32; 2],
@@ -153,6 +154,7 @@ impl Action {
 type Change = Vec<(i32, Option<Action>)>;
 #[derive(Default)]
 pub struct Graph {
+    pub task_menu: crate::task_menu::TaskMenu,
     model_options: [Vec<String>; 2],
     pub picker: super::picker::Picker,
     pub clipboard: Option<Pin>,
@@ -173,7 +175,7 @@ pub struct Graph {
     pub moving: bool,
     pub front: Option<i32>,
     pub cards: BTreeMap<i32, Action>,
-    serial: i32,
+    pub(crate) serial: i32,
     undo: Vec<Change>,
     redo: Vec<Change>,
     pub selected: Vec<i32>,
@@ -189,13 +191,21 @@ pub struct Graph {
 impl Graph {
     // 复制子图时保留卡片编号分配位置，手势和撤销记录由新文档独立维护。
     pub(crate) fn copy_document(&self) -> Self {
+        let mut task_menu = crate::task_menu::TaskMenu::default();
+        task_menu.settings = self.task_menu.settings.clone();
         Self {
+            task_menu,
+            task_id: self.task_id,
             cards: self.cards.clone(),
             serial: self.serial,
             ..Default::default()
         }
     }
 
+    // 仅从真实连线恢复针脚占用状态，不写入撤销历史。
+    pub(crate) fn rebuild_links(&mut self) {
+        self.swap(vec![]);
+    }
     pub fn sample() -> Self {
         let mut g = Self::default();
         let mut start = Action::new(true, [0, 0]);
@@ -449,7 +459,7 @@ impl Graph {
         }
         self.jump.get_or_insert(*pan);
         let b = self.bounds(i, [(view.w - 234.) / 2., 62.], zoom * 0.75);
-        *pan = [(view.w - b.w) / 2. - b.x, (view.h - b.h) / 2. - b.y];
+        *pan = [(view.w - b.w) / 2. - b.x, (view.h - b.h) / 3. - b.y];
         self.selected = vec![i];
         self.front = Some(i);
         self.popup = 0;

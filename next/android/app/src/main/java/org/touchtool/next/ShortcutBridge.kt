@@ -21,7 +21,6 @@ import android.util.LruCache
 import android.widget.Toast
 import org.json.JSONObject
 import java.lang.ref.WeakReference
-import java.util.UUID
 import java.util.concurrent.Executors
 
 /** Rust 决定针脚和任务目标，桥只负责系统媒体、应用图标和固定快捷方式请求。 */
@@ -32,8 +31,6 @@ internal object ShortcutBridge {
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val images = LruCache<String, Bitmap>(48)
-    private val targets = mutableMapOf<String, String>()
-    private val tokens = mutableMapOf<String, String>()
     private data class Pending(val owner: WeakReference<Activity>, val id: Long, val direct: Boolean, val done: (String) -> Unit)
     private var pending: Pending? = null
 
@@ -45,11 +42,13 @@ internal object ShortcutBridge {
         if (intent?.action != OPEN) return null
         val token = intent.getStringExtra(TOKEN) ?: return null
         intent.removeExtra(TOKEN)
-        return targets[token]
+        return TaskStore.target(token)
     }
 
+    private fun image(key:String):Bitmap?=images.get(key) ?: TaskStore.photo(key)?.also{images.put(key,it)}
+
     fun photo(key: String): Drawable {
-        val image = images.get(key) ?: return ColorDrawable(Color.TRANSPARENT)
+        val image = image(key) ?: return ColorDrawable(Color.TRANSPARENT)
         return BitmapDrawable(Bridge.resources, image)
     }
 
@@ -120,9 +119,9 @@ internal object ShortcutBridge {
                 }
                 resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
             }.getOrNull()
+            val key=image?.let{TaskStore.photo(it)}
             main.post {
-                if (image != null && !owner.isDestroyed) {
-                    val key = "photo:" + UUID.randomUUID()
+                if (image != null && key != null && !owner.isDestroyed) {
                     images.put(key, image)
                     source.done(JSONObject().put("id", source.id).put("photo", key).toString())
                 } else if (!owner.isDestroyed) cancel()
@@ -142,7 +141,7 @@ internal object ShortcutBridge {
         val preset = name.startsWith("icon_")
         val drawable = when {
             name.startsWith("app:") -> AppPickerBridge.icon(name.removePrefix("app:"))
-            name.startsWith("photo:") -> BitmapDrawable(context.resources, images.get(name) ?: return false)
+            name.startsWith("photo:") -> BitmapDrawable(context.resources, image(name) ?: return false)
             preset -> context.getDrawable(actionIcons[name] ?: return false)?.mutate()?.apply { setTint(Color.BLACK) }
             else -> null
         } ?: return false
@@ -152,7 +151,7 @@ internal object ShortcutBridge {
         drawable.setBounds(padding, padding, size - padding, size - padding)
         drawable.draw(Canvas(image))
         val target = JSONObject().put("launch", task).put("card", card).toString()
-        val token = tokens.getOrPut(target) { UUID.randomUUID().toString() }
+        val token = TaskStore.token(target) ?: return false
         val intent = Intent(context, MainActivity::class.java).setAction(OPEN)
             .putExtra(TOKEN, token).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val info = ShortcutInfo.Builder(context, "blueprint_$token")
@@ -161,7 +160,6 @@ internal object ShortcutBridge {
             .setIntent(intent)
             .build()
         if (!manager.requestPinShortcut(info, null)) return false
-        targets[token] = target
         return true
     }
 }

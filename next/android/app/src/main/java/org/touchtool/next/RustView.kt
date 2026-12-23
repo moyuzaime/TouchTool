@@ -126,6 +126,18 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
     fun applyResult(code:Int){
         when(code){
             0->return
+            101->(context as? MainActivity)?.let { BlueprintCapture.show(it,id) }
+            102->(context as? MainActivity)?.let { TaskCode.show(it) }
+            103,107->android.widget.Toast.makeText(context,if(code==103)"没有匹配的动作" else "请重新选择运行屏幕",android.widget.Toast.LENGTH_SHORT).show()
+            104->TaskDisplays.request(context)
+            106->context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type="text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT,Bridge.snapshot(id,106))
+            },null))
+            110->TaskStore.checkpoint()
+            111->TaskRunner.toggle(context.applicationContext)
+            112->context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
+                android.content.ClipData.newPlainText("日志",Bridge.snapshot(id,112)))
             20->{removeCallbacks(follow);postDelayed(follow,300)}
             91->{
                 if(editing)applyResult(16)

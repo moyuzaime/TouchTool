@@ -6,6 +6,8 @@ use super::{
     EDIT,
 };
 mod objects;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) use objects::action_template;
 pub(crate) use objects::Shared;
 use objects::*;
 #[derive(Default)]

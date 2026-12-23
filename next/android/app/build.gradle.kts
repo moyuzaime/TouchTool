@@ -28,7 +28,7 @@ android {
         versionName = "P0.$stamp"
         ndk { abiFilters.add("arm64-v8a") }
         testApplicationId = "top.bogey.touch_tool.rust.p0test"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "org.touchtool.next.TaskTestRunner"
     }
     if (props.isNotEmpty()) {
         signingConfigs.create("nextRelease") {
@@ -48,6 +48,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.material)
     implementation(libs.litert)
     implementation(files(rootProject.file("app/libs/rhino-1.7.15.jar")))
     testImplementation(libs.junit)

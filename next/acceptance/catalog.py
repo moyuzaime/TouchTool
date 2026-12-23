@@ -47,8 +47,15 @@ def main():
             hit = {"MANUAL_START": 53, "SEND_TOAST": 54}.get(code, 1000 + idx)
             rows.append(f"{hit}\t{card['title']}\t{code}\n")
     files = {tests: "".join(rows)}
-    names = {"icon_graph_2", "icon_add", "icon_settings", "icon_line_curve", "icon_variables",
-             "icon_area", "icon_palette", "icon_image", "icon_data_array", "icon_gesture", "icon_drag_pan", "icon_my_location", "icon_remove"}
+    names = {
+        "icon_123", "icon_add", "icon_apps", "icon_area", "icon_battery_android_full",
+        "icon_close", "icon_content_copy", "icon_data_array", "icon_drag_pan", "icon_draw",
+        "icon_equal", "icon_function", "icon_gesture", "icon_graph_2", "icon_image",
+        "icon_keyboard_arrow_down", "icon_line_curve", "icon_match_case", "icon_mobile", "icon_my_location",
+        "icon_note_stack", "icon_palette", "icon_person_check", "icon_pinyin", "icon_play_arrow",
+        "icon_refresh", "icon_regular_expression", "icon_remove", "icon_settings", "icon_shuffle",
+        "icon_timer", "icon_variables",
+    }
     names.update(['icon_check_circle', 'icon_cancel', 'icon_help', 'icon_more_horiz', 'icon_search', 'icon_check', 'icon_zoom_out_map', 'icon_drag_left_top', 'icon_drag_right_bottom', 'icon_radio_button_checked', 'icon_keyboard_arrow_up', 'icon_keyboard_arrow_left', 'icon_keyboard_arrow_right', 'icon_visibility', 'icon_zoom_in_map', 'icon_assignment', 'icon_notifications', 'icon_folder', 'icon_widgets', 'icon_text_fields', 'icon_download', 'icon_upload', 'icon_share', 'icon_edit', 'icon_delete'])
     dialog = ROOT / "app/src/main/java/top/bogey/touch_tool/ui/blueprint/selecter/select_icon/SelectIconDialog.java"
     names.update(re.findall(r"R.drawable.(icon_\w+)", dialog.read_text(encoding="utf8").split("private List<Integer> getPresetIcons()")[1].split("return icons;")[0]))

@@ -1,5 +1,6 @@
 <manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- 与 test 的应用选择器一致，系统组包括没有启动入口的包，不能用 LAUNCHER 查询覆盖。 -->
@@ -14,6 +15,11 @@
         <intent><action android:name="android.settings.SETTINGS" /></intent>
     </queries>
     <application android:name=".TouchApplication" android:allowBackup="false" android:fullBackupContent="false" android:icon="@drawable/launcher" android:dataExtractionRules="@xml/backup" android:label="点击助手 · Rust P0" android:theme="@style/Theme.TouchTool">
+        <service android:name=".DisplayKeepService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keep the user-selected virtual screen active during a running task"/>
+        </service>
+        <provider android:name=".CaptureProvider" android:authorities="${applicationId}.capture"
+            android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode|density|fontScale">
             <intent-filter>

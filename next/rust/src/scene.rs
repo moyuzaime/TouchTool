@@ -283,7 +283,7 @@ impl Runtime {
                     self.pan,
                     &self.tasks[self.current],
                     &self.text,
-                    elapsed,
+                    self.execution.elapsed(self.demo.graph.task_id),
                     primary,
                     tonal,
                     on,

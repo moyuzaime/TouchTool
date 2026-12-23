@@ -12,6 +12,10 @@ import android.widget.Toast
 
 /** 与 test 的 MainApplication 使用同一内存压力阈值，覆盖没有 Activity 的取样时段。 */
 class TouchApplication : Application() {
+    override fun onCreate(){
+        super.onCreate()
+        TaskStore.init(this)
+    }
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level:Int) {
         super.onTrimMemory(level)
@@ -28,6 +32,10 @@ internal fun Intent?.opensModelManager(): Boolean =
 /** 只处理 Android 平台请求；页面路由和命中由 Rust 决定。 */
 class MainActivity : Activity() {
     private lateinit var page: RustView
+    override fun onStop(){
+        super.onStop()
+        TaskStore.checkpoint()
+    }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         // 目录扫描与推理串行，启动时不阻塞首帧。
@@ -149,6 +157,7 @@ class MainActivity : Activity() {
     @Deprecated("系统选择结果")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        if(BlueprintCapture.result(this,requestCode,resultCode,data))return
         if(requestCode==5091){
             if(resultCode==RESULT_OK)data?.data?.let {requestModels("""{"op":"import"}""",it)}
             return

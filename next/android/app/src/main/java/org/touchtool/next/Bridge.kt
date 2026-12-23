@@ -11,6 +11,7 @@ import java.nio.ByteBuffer
 /** 仅在渲染线程上栅格化系统字体，布局、颜色和业务状态均由 Rust 决定。 */
 object Bridge {
     init { System.loadLibrary("touch_core") }
+    external fun task(code:Int,value:String=""):String
     external fun attach(abi: Int, role: Int, display: Int): Long
     external fun release(id: Long)
     external fun action(id: Long, code: Int, x: Float = 0f, y: Float = 0f, span: Float = 0f): Int

@@ -11,6 +11,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+const DISPLAY_APP: i32 = 8413;
 const COMMON: &str = "top.bogey.common";
 const REQUEST: i32 = 85;
 const SYSTEM: i32 = 110;
@@ -254,7 +255,12 @@ impl Graph {
                     },
                 )
             }
-            rows.sort_by_key(|r| p.find(&r.name).is_none());
+            if p.hit == DISPLAY_APP {
+                rows.retain(|r| r.activities);
+                rows.sort_by_cached_key(|r| r.label.to_lowercase())
+            } else {
+                rows.sort_by_key(|r| p.find(&r.name).is_none());
+            }
             p.list.rows = rows;
             p.search(&p.list.query.clone());
         }
@@ -273,6 +279,24 @@ impl Graph {
     }
 }
 impl Runtime {
+    // ScreenEditor 只选一个包，默认包含系统应用，点选立即回填屏幕草稿。
+    pub(crate) fn open_display_app(&mut self) -> i32 {
+        let mut p = Picker {
+            hit: DISPLAY_APP,
+            sub: "SINGLE_APP".into(),
+            selected: vec![],
+            system: true,
+            list: List::default(),
+            detail: None,
+            info: None,
+            request: 0,
+        };
+        p.request();
+        self.demo.graph.apps = Some(p);
+        self.demo.graph.popup = REQUEST;
+        self.edit(String::new(), 0, 0, -1, -1);
+        REQUEST
+    }
     pub(crate) fn open_apps(&mut self, hit: i32) -> i32 {
         let g = &mut self.demo.graph;
         let Some(pin) = g.app_pin(hit) else { return 0 };
@@ -365,6 +389,12 @@ impl Runtime {
                 }
                 let Some(row) = p.list.row(hit) else { return 0 };
                 let pkg = row.name.clone();
+                if p.hit == DISPLAY_APP {
+                    g.task_menu.display_app(&pkg);
+                    g.apps = None;
+                    g.popup = 0;
+                    return 16;
+                }
                 if hit % 2 == 1 {
                     if p.app_only() || !row.activities {
                         return 0;

@@ -1,6 +1,6 @@
 # P0 窗口接口
 
-正式图格式和动作 schema 从 P1 开始。P0 没有任务文件、数据库或旧格式解析器。窗口协议版本为 1，Kotlin 入口在 [Bridge.kt](../android/app/src/main/java/org/touchtool/next/Bridge.kt)，Rust 边界在 [android.rs](../rust/src/android.rs)。
+P0 在 `noBackupFilesDir/blueprint` 下保存 Rust 任务快照 `tasks.json`，写入时先同步临时文件，并保留 `tasks.previous`。任务代码与磁盘快照独立，保存代码只替换当前任务子树。没有旧存档解析器。窗口协议版本为 1，Kotlin 入口在 [Bridge.kt](../android/app/src/main/java/org/touchtool/next/Bridge.kt)，Rust 边界在 [android.rs](../rust/src/android.rs)。
 
 - attach 使用版本、窗口角色和显示 ID。角色 0 为页面，1、2 为两个浮层。返回的正整数仅用于当前进程的这一代窗口，0 表示拒绝。
 - draw 与 release 串行提交给同一渲染线程。draw 输入 Surface、宽高像素、密度、字号倍率、夜间标记和系统强调色，返回 0 失败、1 软件、2 Vulkan。纹理尺寸为 0 时暂停。软件和 GPU 互切时重建 Surface 包装并更新代次。

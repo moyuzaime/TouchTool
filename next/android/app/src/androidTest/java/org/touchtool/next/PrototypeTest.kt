@@ -141,14 +141,21 @@ class PrototypeTest {
             click(46)
             ui{assertNotNull(node(10011))}
             click(10067)
-            ui{assertNotNull(node(10128))}
-            click(10132)
-            click(10132)
-            ui{assertNull(node(10128))}
+            // 任务代码恢复后不能复用历史动作号，按真实新增卡片编号验证复制与撤销。
+            fun copies():List<Int>{
+                val actions=org.json.JSONObject(Bridge.task(3)).getJSONArray("actions")
+                return List(actions.length()){actions.getJSONObject(it).getInt("id")}
+                    .filter{it!=0 && it!=1}.map{10000+64*it}
+            }
+            val duplicate=copies().single()
+            ui{assertNotNull(node(duplicate))}
+            click(duplicate+4)
+            click(duplicate+4)
+            ui{assertNull(node(duplicate))}
             click(46)
-            ui{assertNotNull(node(10128))}
+            ui{assertNotNull(node(duplicate))}
             click(47)
-            ui{assertNull(node(10128))}
+            ui{assertNull(node(duplicate))}
             click(40)
             ui{assertNull(node(10001));assertNull(node(46))}
             click(40)
@@ -176,9 +183,11 @@ class PrototypeTest {
             motion(1,620f,1370f)
             capture("selected")
             click(71)
-            ui{assertNotNull(node(10192));assertNotNull(node(10256))}
+            val pair=copies()
+            assertEquals(2,pair.size)
+            ui{pair.forEach{assertNotNull(node(it))}}
             click(46)
-            ui{assertNull(node(10192));assertNull(node(10256))}
+            ui{pair.forEach{assertNull(node(it))}}
             click(24)
             click(26)
             var fresh=0

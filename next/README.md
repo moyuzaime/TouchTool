@@ -2,7 +2,7 @@
 
 [实施方案](../docs/Rust重构实施方案.md) · [带标注的操作说明](../docs/UI组件说明.md#rust-p0) · [窗口接口](schema/README.md) · [K70 原始记录](acceptance/k70-p0.log)
 
-**定位**　这是技术验证包。主界面沿用任务、工具、设置三个入口。首次启动在内存中生成一张计时示例，点卡片进入蓝图。右下角加号创建临时任务，退出进程即丢弃。原有数据没有迁移器，应用不打开旧存档。运行按钮仅启停单个前台计时实例。原型在内存中编辑动作卡片、针脚、执行线和数据线。点击、拖动及读屏操作共用 Rust 命中区域。
+**定位**　这是重构验证包。主界面沿用任务、工具、设置三个入口。首次启动创建「计时示例」，点任务卡进入蓝图。新建任务、针脚、连线和子任务保存在应用私有目录，不读取旧版存档。蓝图运行键在无障碍服务可用时从第一个手动执行动作启动副本，再点停止。工具页的计时服务独立运行。点击、拖动及读屏操作共用 Rust 命中区域。
 
 | 任务 | 新增任务 | 蓝图 |
 |---|---|---|
@@ -47,7 +47,7 @@ aapt2 dump badging $apk
 jar tf $apk | Select-String '^lib/'
 adb -s dae279cb install -r $apk
 adb -s dae279cb install -r next/android/app/build/outputs/apk/androidTest/release/nextApp-release-androidTest.apk
-adb -s dae279cb shell am instrument -w -r top.bogey.touch_tool.rust.p0test/androidx.test.runner.AndroidJUnitRunner
+adb -s dae279cb shell am instrument -w -r top.bogey.touch_tool.rust.p0test/org.touchtool.next.TaskTestRunner
 adb -s dae279cb shell am start -W -n top.bogey.touch_tool.rust/org.touchtool.next.MainActivity
 ```
 
@@ -70,7 +70,14 @@ adb -s dae279cb shell am start -W -n top.bogey.touch_tool.rust/org.touchtool.nex
 | 屏幕取样 | 位置和区域微调、取色放大镜、手势录制和系统回放、控件树搜索与属性、`.ttl` 导入导出。只采集当前应用在主屏的窗口。取样服务不订阅持续事件，截图要求 Android 11 或以上 |
 | 识别测试 | 七种找图方式、区域与参数、同帧测速与 OpenCV 对照、颜色筛选、控件与正则路径、OCR 试读及文字匹配。识别试点前重新检查目标 |
 | 模型管理 | 工具页右上角或 `tt://open_tool?model_manager`。从 ZIP 导入 OCR 或 YOLO，编辑 OCR 检测参数，复制 YOLO 标签，两秒内再点一次删除。模型选项按时间同步到卡片 |
-| 尚未还原 | 完整任务菜单、暂存组、转自定义任务、大图模式、持久化及执行。部分特殊卡、文本编辑、弹窗、连线及动画与原版有差异 |
+| 尚未还原 | 暂存组、转自定义任务、触发器调度、全部动作的执行、全局悬浮日志、特权虚拟屏和大图后台位图缓存。部分特殊卡、文本编辑、弹窗、连线及动画与原版有差异 |
+
+### 蓝图任务链路
+
+- 更多菜单提供整图取景、日志、截图、任务代码、卡片代码、运行屏幕与记录日志细节。任务代码共用原版布局，保存时由 Rust 校验任务树和连线。取消保留原图。
+- `persistence.rs` 给当前任务、其他根任务与子树建立快照。后台合并写入，保存键和退到后台会请求立即写入。仪表通过 `TaskTestRunner` 使用单独的缓存目录。
+- `execution.rs` 从手动入口运行，支持执行线、条件、等待、顺序、循环、延时、提示、日志、写剪贴板及部分数据运算。未支持的动作会中止并记日志。[逐项执行清单](acceptance/execution.csv)列出 242 个动作定义，其中 52 个在运行代码中有显式引用，190 个未接入。显式引用不代表任意配置已通过验证。用 `python next/acceptance/execution.py --check` 复核。系统触发、跨任务调用、网络、脚本与识别等完整执行链路仍有缺项。
+- `overview.rs` 处理取景边界、20% 以下的总览、点卡恢复、整图截图与分区缓存。当前缓存的是绘制指令。虚拟屏通过 Android DisplayManager 创建，无法替代有特权的跨应用窗口操作。
 
 ## 专用控件设备验证
 

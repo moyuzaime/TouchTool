@@ -9,6 +9,7 @@ use super::{
 };
 #[derive(Default)]
 pub struct Editor {
+    overview: crate::overview::Cache,
     pub dynamic: bool,
     pub readonly: bool,
     pub menu: bool,
@@ -207,9 +208,9 @@ impl Card<'_> {
     fn draw(&mut self, a: &Action, g: &Graph) {
         let w = self.b.w / self.z;
         let h = self.b.h / self.z;
-        let incoming = g.incoming(self.id).is_some();
+        let incoming = a.model.is_none() && !a.manual && g.incoming(self.id).is_some();
         let top = !a.manual && (a.level != 0 || incoming);
-        let linked = g.linked(key(self.id, OUTPUT));
+        let linked = a.next.is_some() || a.wires.iter().any(|(field, _)| *field == OUTPUT);
         let bottom = a.level != 0 || linked;
         let layout = a
             .model
@@ -372,7 +373,7 @@ impl Card<'_> {
 }
 
 // 连线和拖动中的临时线共享卡片槽位坐标，先于卡片绘制。
-fn wire(s: &mut Scene, [x, y]: [f32; 2], [u, v]: [f32; 2], z: f32, c: u32) {
+pub(crate) fn wire(s: &mut Scene, [x, y]: [f32; 2], [u, v]: [f32; 2], z: f32, c: u32) {
     let d = 3. * z;
     let mut segment = |a: f32, b: f32, p: f32, q: f32| {
         s.fill(
@@ -405,6 +406,56 @@ fn wire(s: &mut Scene, [x, y]: [f32; 2], [u, v]: [f32; 2], z: f32, c: u32) {
         segment(m, t, u, t);
         segment(u, t, u, v)
     }
+}
+// 卡片印章使用编辑态的真实几何和控件，调用者只缓存绘制命令，不保留命中。
+pub(crate) fn stamp(s: &mut Scene, g: &Graph, id: i32, b: Rect, [bg, _, fg, text, _]: [u32; 5]) {
+    Card {
+        s,
+        b,
+        z: 1.,
+        fg,
+        bg,
+        text,
+        id,
+        clip: None,
+    }
+    .draw(&g.cards[&id], g);
+}
+pub(crate) fn draw_line(
+    g: &Graph,
+    z: f32,
+    fg: u32,
+    s: &mut Scene,
+    k: i32,
+    from: [f32; 2],
+    to: [f32; 2],
+) {
+    let Some(pin) = g.port(k) else { return };
+    if pin.vertical {
+        wire(s, from, to, z, fg)
+    } else {
+        let d = 3. * z;
+        let mid = (from[0] + to[0]) / 2.;
+        for (u, v) in [
+            (from, [mid, from[1]]),
+            ([mid, from[1]], [mid, to[1]]),
+            ([mid, to[1]], to),
+        ] {
+            s.fill(
+                rect(
+                    u[0].min(v[0]) - d / 2.,
+                    u[1].min(v[1]) - d / 2.,
+                    (v[0] - u[0]).abs() + d,
+                    (v[1] - u[1]).abs() + d,
+                ),
+                d / 2.,
+                pin.color,
+            )
+        }
+    }
+}
+pub(crate) fn stamp_endpoint(g: &Graph, key: i32) -> Option<[f32; 2]> {
+    endpoint(g, key, [0., 0.], 1.)
 }
 impl Editor {
     #[allow(clippy::too_many_arguments)]
@@ -447,125 +498,82 @@ impl Editor {
         };
         s.graph = rect(0., 0., w, h);
         s.fill(s.graph, 0., bg);
-        let mut step = CELL * z;
-        for _ in 0..2 {
-            if step < 4. {
-                step *= 10.
-            }
-        }
-        for (i, &o) in origin.iter().enumerate() {
-            let mut a = o.rem_euclid(step);
-            while a < [w, h][i] {
-                let k = ((a - o) / step).round() as i32;
-                let d = if k == 0 {
-                    1.4
-                } else if k % 10 == 0 {
-                    0.7
-                } else {
-                    0.32
+        crate::overview::grid(s, origin, z, bg, grid);
+        let colors = [
+            surface,
+            if s.dark { 0x454545 } else { 0xcfcfcf },
+            fg,
+            sub,
+            tonal,
+        ];
+        if !self.overview.draw(g, s, origin, z, colors) {
+            let draw_line = |s: &mut Scene, k, from, to| draw_line(g, z, fg, s, k, from, to);
+            for (k, target) in g.pairs() {
+                let (Some(mut a), Some(mut b)) =
+                    (endpoint(g, k, origin, z), endpoint(g, target, origin, z))
+                else {
+                    continue;
                 };
-                s.fill(
-                    if i == 0 {
-                        rect(a, 0., d, h)
-                    } else {
-                        rect(0., a, w, d)
-                    },
-                    0.,
-                    grid,
-                );
-                a += step
-            }
-        }
-        let draw_line = |s: &mut Scene, k: i32, from: [f32; 2], to: [f32; 2]| {
-            let Some(pin) = g.port(k) else { return };
-            if pin.vertical {
-                wire(s, from, to, z, fg)
-            } else {
-                let d = 3. * z;
-                let mid = (from[0] + to[0]) / 2.;
-                for (u, v) in [
-                    (from, [mid, from[1]]),
-                    ([mid, from[1]], [mid, to[1]]),
-                    ([mid, to[1]], to),
-                ] {
-                    s.fill(
-                        rect(
-                            u[0].min(v[0]) - d / 2.,
-                            u[1].min(v[1]) - d / 2.,
-                            (v[0] - u[0]).abs() + d,
-                            (v[1] - u[1]).abs() + d,
-                        ),
-                        d / 2.,
-                        pin.color,
-                    )
-                }
-            }
-        };
-        for (k, target) in g.pairs() {
-            let (Some(mut a), Some(mut b)) =
-                (endpoint(g, k, origin, z), endpoint(g, target, origin, z))
-            else {
-                continue;
-            };
-            if let Some((start, p)) = g.wire.filter(|_| g.moving) {
-                if start == k {
-                    a = p
-                }
-                if start == target {
-                    b = p
-                }
-            }
-            draw_line(s, k, a, b);
-        }
-        if let Some((k, p)) = g.wire.filter(|_| !g.moving) {
-            if let Some(a) = endpoint(g, k, origin, z) {
-                if g.port(k).is_some_and(|p| p.out) {
-                    draw_line(s, k, a, p)
-                } else {
-                    draw_line(s, k, p, a)
-                }
-            }
-        }
-        for (&i, a) in g
-            .cards
-            .iter()
-            .filter(|(i, _)| Some(**i) != g.front)
-            .chain(g.front.and_then(|i| g.cards.get_key_value(&i)))
-        {
-            let mut b = g.bounds(i, origin, z);
-            if let Some((_, dx, dy)) = g.resizing.filter(|v| v.0 == i) {
-                let [width, height] = special::memo_size(a, dx, dy);
-                b.w = width * z;
-                b.h = height * z;
-            }
-            if b.clip(s.graph).is_none() {
-                continue;
-            }
-            let start = s.nodes.len();
-            let dark = s.dark;
-            Card {
-                s,
-                b,
-                z,
-                fg,
-                bg: if g.selected.contains(&i) {
-                    if self.dynamic {
-                        tonal
-                    } else if dark {
-                        0x4a4a4a
-                    } else {
-                        0xd9d9d9
+                if let Some((start, p)) = g.wire.filter(|_| g.moving) {
+                    if start == k {
+                        a = p
                     }
-                } else {
-                    surface
-                },
-                text: sub,
-                id: i,
-                clip: self.clip.as_ref(),
+                    if start == target {
+                        b = p
+                    }
+                }
+                draw_line(s, k, a, b);
             }
-            .draw(a, g);
-            if self.readonly {
-                s.nodes.truncate(start)
+            if let Some((k, p)) = g.wire.filter(|_| !g.moving) {
+                if let Some(a) = endpoint(g, k, origin, z) {
+                    if g.port(k).is_some_and(|p| p.out) {
+                        draw_line(s, k, a, p)
+                    } else {
+                        draw_line(s, k, p, a)
+                    }
+                }
+            }
+            for (&i, a) in g
+                .cards
+                .iter()
+                .filter(|(i, _)| Some(**i) != g.front)
+                .chain(g.front.and_then(|i| g.cards.get_key_value(&i)))
+            {
+                let mut b = g.bounds(i, origin, z);
+                if let Some((_, dx, dy)) = g.resizing.filter(|v| v.0 == i) {
+                    let [width, height] = special::memo_size(a, dx, dy);
+                    b.w = width * z;
+                    b.h = height * z;
+                }
+                if b.clip(s.graph).is_none() {
+                    continue;
+                }
+                let start = s.nodes.len();
+                let dark = s.dark;
+                Card {
+                    s,
+                    b,
+                    z,
+                    fg,
+                    bg: if g.selected.contains(&i) {
+                        if self.dynamic {
+                            tonal
+                        } else if dark {
+                            0x4a4a4a
+                        } else {
+                            0xd9d9d9
+                        }
+                    } else {
+                        surface
+                    },
+                    text: sub,
+                    id: i,
+                    clip: self.clip.as_ref(),
+                }
+                .draw(a, g);
+                if self.readonly || crate::overview::active(zoom) {
+                    s.nodes.truncate(start)
+                }
             }
         }
         if let Some(r) = g.area {
@@ -619,9 +627,9 @@ impl Editor {
                 } else {
                     "运行"
                 },
-                !g.cards.is_empty(),
+                true,
             ),
-            (49, "save", "保存任务", false),
+            (49, "save", "保存任务", true),
             (41, "more_horiz", "更多任务操作", true),
         ]
         .into_iter()
@@ -724,17 +732,14 @@ impl Editor {
             }
         }
         if self.menu {
-            s.nodes.clear();
-            s.node(41, s.graph, "关闭", false);
-            s.button(
-                42,
-                rect(w - 166., 50., 158., 48.),
-                "适应整图",
-                tonal,
-                primary,
-                15.,
-                false,
-            )
+            g.task_menu
+                .draw(g, s, [w, h], [primary, tonal, on, ink, sub, grid, surface]);
+            if g.apps.is_some() {
+                s.nodes.clear();
+                s.node(50, s.graph, "取消", false);
+                g.draw_apps(s, input, [surface, tonal, primary, on, ink]);
+            }
+            return;
         }
         if g.popup == 0 {
             return;

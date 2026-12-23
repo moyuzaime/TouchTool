@@ -1,0 +1,84 @@
+<resources>
+    <style name="TaskCodeTheme" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="iconButtonSize">36dp</item>
+        <item name="iconButtonPadding">4dp</item>
+        <item name="defaultPadding">8dp</item>
+        <item name="colorPrimary">@color/theme_primary</item>
+        <item name="colorOnPrimary">@color/theme_on_primary</item>
+        <item name="colorPrimaryContainer">@color/theme_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/theme_on_primary_container</item>
+        <item name="colorSecondary">@color/theme_secondary</item>
+        <item name="colorOnSecondary">@color/theme_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/theme_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/theme_on_secondary_container</item>
+        <item name="colorTertiary">@color/theme_tertiary</item>
+        <item name="colorOnTertiary">@color/theme_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/theme_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/theme_on_tertiary_container</item>
+        <item name="colorSurface">@color/theme_surface</item>
+        <item name="colorSurfaceDim">@color/theme_surface_dim</item>
+        <item name="colorSurfaceBright">@color/theme_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/theme_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/theme_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/theme_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/theme_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/theme_surface_container_highest</item>
+        <item name="colorSurfaceVariant">@color/theme_surface_variant</item>
+        <item name="colorOnSurface">@color/theme_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/theme_on_surface_variant</item>
+        <item name="colorOutline">@color/theme_outline</item>
+        <item name="colorOutlineVariant">@color/theme_outline_variant</item>
+        <item name="colorSurfaceInverse">@color/theme_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/theme_inverse_on_surface</item>
+        <item name="colorPrimaryInverse">@color/theme_inverse_primary</item>
+    </style>
+    <attr name="iconButtonSize" format="dimension" />
+    <attr name="iconButtonPadding" format="dimension" />
+    <attr name="defaultPadding" format="dimension" />
+    <style name="Theme.TouchTool.IconButton.Standard" parent="Widget.Material3Expressive.Button.IconButton.Standard">
+        <item name="android:layout_width">?attr/iconButtonSize</item>
+        <item name="android:layout_height">?attr/iconButtonSize</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">?attr/iconButtonPadding</item>
+        <item name="iconGravity">textStart</item>
+    </style>
+    <style name="Theme.TouchTool.EditorClose" parent="Theme.TouchTool.IconButton.Standard">
+        <item name="android:layout_width">?attr/minTouchTargetSize</item>
+        <item name="android:layout_height">?attr/minTouchTargetSize</item>
+        <item name="android:contentDescription">@string/close</item>
+        <item name="icon">@drawable/icon_close</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+    <style name="Theme.TouchTool.Chip.Tool" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="chipStrokeColor">?attr/colorOutlineVariant</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+    </style>
+    <style name="TextAppearance.TouchTool.Code" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">monospace</item>
+        <item name="fontFamily">monospace</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <string name="close">关闭</string>
+    <string name="save">保存</string>
+    <string name="task_code">任务代码</string>
+    <string name="task_code_copied">已复制 %1$d 个字符</string>
+    <string name="task_code_copy">复制</string>
+    <string name="task_code_delete_text">删除</string>
+    <string name="task_code_failed">应用失败：%1$s</string>
+    <string name="task_code_field_action">动作</string>
+    <string name="task_code_field_description">描述</string>
+    <string name="task_code_field_flag">标记</string>
+    <string name="task_code_field_locate">定位</string>
+    <string name="task_code_field_subtask">子任务</string>
+    <string name="task_code_field_tags">标签</string>
+    <string name="task_code_field_title">标题</string>
+    <string name="task_code_field_variable">变量</string>
+    <string name="task_code_format">格式化</string>
+    <string name="task_code_paste">粘贴</string>
+    <string name="task_code_search">搜索</string>
+    <string name="task_code_subtask_code">子任务代码</string>
+    <string name="task_code_tags_empty">还没有可选的标签</string>
+</resources>

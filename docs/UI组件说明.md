@@ -44,7 +44,7 @@
 - 新增页的 ① 接受中文输入，② 取消或确认。确认后新任务出现在未分类中，点入是空白蓝图。
 - ① 手动执行的底部执行槽位通过 ② 执行线连接 ③ 弹出提示。点已连线的槽位跳转，点「跳回」还原视角。双击同一槽位断开，按住已有连线的槽位再拖到同方向的可用槽位可移动端点。拖到已有卡的空白处不接线。
 - ④ 底栏从左至右为锁定蓝图编辑、添加卡片、整理卡片。点卡片空白处选中，拖动时跟随指尖，松手落在整格。点单卡复制图标生成右下一格的副本，副本不带连线。删除需在 1.5 秒内再次点击确认。
-- 点开关改变布尔值，点下拉框选择选项。复制针脚值后，同类型控件旁显示粘贴图标，粘贴一次后清空。点卡片右上角的笔修改备注。顶栏运行键只启停计时，任务持久化、画布搜索和正式任务执行尚未接入。
+- 点开关改变布尔值，点下拉框选择选项。复制针脚值后，同类型控件旁显示粘贴图标，粘贴一次后清空。点卡片右上角的笔修改备注。顶栏运行键从首个手动执行动作启动副本，运行中再次点击可停止。保存键请求立即写入当前任务快照。画布搜索仍有缺项。
 
 | 预设选择器 | 搜索卡片 | 动态针脚 |
 |---|---|---|
@@ -171,6 +171,42 @@
 | [<img src="ui/images/rust-ocr-query-hit.png" width="190" alt="命中">](ui/images/rust-ocr-query-hit.png) | [<img src="ui/images/rust-ocr-query-miss.png" width="190" alt="未命中">](ui/images/rust-ocr-query-miss.png) | [<img src="ui/images/rust-ocr-query-compact.png" width="190" alt="折叠原文">](ui/images/rust-ocr-query-compact.png) | [<img src="ui/images/rust-ocr-query-expanded.png" width="190" alt="展开原文">](ui/images/rust-ocr-query-expanded.png) |
 
 点[原文中的「日历」](ui/images/rust-ocr-query-picked.png)回填查询条件。展开后原文列表独立滚动，点[长文本的续行](ui/images/rust-ocr-query-wrapped.png)也会填入完整文字。识别面板截图用固定结果复现界面，真实模型的输出单独记在设备记录里。
+
+### Rust 任务菜单与整图
+
+K70 Release 的窗口截图和离屏渲染图均使用隔离的测试任务。菜单以 `test` 当前布局为准。[原版菜单存档图](ui/images/blueprint-fit-menu.png)中的建屏参数、生命周期现在从「运行屏幕」进入。点「卡片代码」先选卡片，再在编辑器中定位。
+
+| 任务菜单 | 深色菜单 | 选择卡片 |
+|---|---|---|
+| [<img src="ui/images/rust-task-menu.png" width="185" alt="任务菜单">](ui/images/rust-task-menu.png) | [<img src="ui/images/rust-task-menu-dark.png" width="185" alt="深色菜单">](ui/images/rust-task-menu-dark.png) | [<img src="ui/images/rust-task-card-code.png" width="185" alt="选择卡片">](ui/images/rust-task-card-code.png) |
+
+任务代码使用[原版编辑器](ui/images/theme-expressive-task-code.png)的布局和两排工具，任务与针脚的数据字段采用 Rust 格式。保存时校验根编号、动作、子树和连线。错误显示在底部，关闭不写回。任务快照另存于应用私有目录，仪表验证用新的运行时重新读盘。
+
+| 任务代码 | 校验失败 | 运行中停止 |
+|---|---|---|
+| [<img src="ui/images/rust-task-code.png" width="185" alt="任务代码">](ui/images/rust-task-code.png) | [<img src="ui/images/rust-task-code-error.png" width="185" alt="校验失败">](ui/images/rust-task-code-error.png) | [<img src="ui/images/rust-task-stop.png" width="185" alt="运行中停止">](ui/images/rust-task-stop.png) |
+
+[原版停止按钮](ui/images/blueprint-stop.png)与当前按钮均位于搜索和保存之间。运行中再次点按停止。实测使用手动执行、延时、日志，停止长延时后未进入日志，缩短延时再次启动后写入日志。运行依赖无障碍服务，尚未实现所有动作和触发器。
+
+| 运行屏幕 | 自动分配 | 建屏参数 |
+|---|---|---|
+| [<img src="ui/images/rust-task-display.png" width="185" alt="运行屏幕">](ui/images/rust-task-display.png) | [<img src="ui/images/rust-task-auto.png" width="185" alt="自动分配">](ui/images/rust-task-auto.png) | [<img src="ui/images/rust-task-profiles.png" width="185" alt="建屏参数">](ui/images/rust-task-profiles.png) |
+
+| 自定义参数 | 屏生命周期 | 保留分钟数 |
+|---|---|---|
+| [<img src="ui/images/rust-task-custom.png" width="185" alt="自定义参数">](ui/images/rust-task-custom.png) | [<img src="ui/images/rust-task-life.png" width="185" alt="屏生命周期">](ui/images/rust-task-life.png) | [<img src="ui/images/rust-task-minutes.png" width="185" alt="保留分钟数">](ui/images/rust-task-minutes.png) |
+
+屏幕页可以编辑分配方式、尺寸、密度和保留时长。下图在空配置下采集。[原版屏幕管理](ui/images/screen-manager.png)还显示特权会话、应用迁移和任务关联。Rust 版使用公开接口建屏，缺少这些操作。日志目前只在蓝图内显示，收起后保留标题行，尚不支持跨应用悬浮。截图中的日志尚无记录。
+
+| 屏幕管理 | 添加虚拟屏 | 日志 | 收起日志 |
+|---|---|---|---|
+| [<img src="ui/images/rust-task-screen-manager.png" width="185" alt="屏幕管理">](ui/images/rust-task-screen-manager.png) | [<img src="ui/images/rust-task-screen-editor.png" width="185" alt="添加虚拟屏">](ui/images/rust-task-screen-editor.png) | [<img src="ui/images/rust-task-log.png" width="185" alt="日志">](ui/images/rust-task-log.png) | [<img src="ui/images/rust-task-log-folded.png" width="185" alt="收起日志">](ui/images/rust-task-log-folded.png) |
+
+「适应整图」按内容外接矩形取景，低于 20% 进入总览。对照[原版总览](ui/images/blueprint-overview.png)和[编辑倍率](ui/images/blueprint-edit-zoom.png)，本次使用 99 张卡的测试图，验证了点卡聚焦、脱离视口导出和图像解码。原版与本次样本规模不同。分区缓存、连线形状及截图弹窗仍有差异。
+
+| 适应整图 | 点卡聚焦 | 导出整图 |
+|---|---|---|
+| [<img src="ui/images/rust-blueprint-overview.png" width="185" alt="适应整图">](ui/images/rust-blueprint-overview.png) | [<img src="ui/images/rust-blueprint-focus.png" width="185" alt="点卡聚焦">](ui/images/rust-blueprint-focus.png) | [<img src="ui/images/rust-blueprint-capture.png" width="185" alt="导出整图">](ui/images/rust-blueprint-capture.png) |
 
 | 手动执行半展开 | 框选两张卡 |
 |---|---|

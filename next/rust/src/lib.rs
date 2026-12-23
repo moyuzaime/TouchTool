@@ -8,16 +8,20 @@ mod arrange;
 mod blueprint;
 mod catalog;
 mod editors;
+mod execution;
 mod expanded;
 mod gamepad;
 mod links;
 #[cfg(any(test, target_os = "android"))]
 mod ocr;
 mod ocr_models;
+mod overview;
+mod persistence;
 mod picker;
 mod recognition;
 mod screen_picker;
 mod shortcut;
+mod task_menu;
 use catalog::*;
 #[cfg(test)]
 mod blueprint_tests;
@@ -61,6 +65,8 @@ struct Runtime {
     composing: Option<[usize; 2]>,
     pan: [f32; 2],
     zoom: f32,
+    overview_floor: f32,
+    execution: execution::Execution,
     selected: usize,
     software: bool,
     dark: Option<bool>,
@@ -92,10 +98,9 @@ impl Runtime {
             return 0;
         }
         if self.serial == 0 {
+            self.overview_floor = 0.;
             self.zoom = 1.;
-            self.demo.graph = Graph::sample();
-            self.demo.graph.set_model_options(&self.model_options);
-            self.tasks.push(("计时示例".into(), true));
+            self.restore_tasks();
         }
         self.serial += 1;
         self.windows.insert(
@@ -148,6 +153,11 @@ impl Runtime {
         };
         self.composing =
             (cs >= 0 && ce >= cs && ce as usize <= n).then_some([cs as usize, ce as usize]);
+        if self.page == 4 && self.task_menu_editing() {
+            self.task_menu_commit(&input);
+            self.text = input;
+            return;
+        }
         if self.page == 7 {
             self.models.edit(&input);
             self.text = input;
@@ -185,8 +195,7 @@ impl Runtime {
                 return self.app_action(50);
             }
             if self.demo.menu {
-                self.demo.menu = false;
-                return 1;
+                return self.task_menu_back();
             }
             if self.demo.graph.popup == 45 && self.picker_back() {
                 return 16;
@@ -234,6 +243,9 @@ impl Runtime {
             return self.model_action(hit);
         }
         if self.page == 4 && w.role == 0 {
+            if self.demo.menu && hit != 42 {
+                return self.task_menu_click(hit);
+            }
             if self.demo.graph.expanded.is_some() {
                 return self.expanded_action(hit);
             }
@@ -275,6 +287,7 @@ impl Runtime {
                 }
                 100..=9999 if graph.popup == 74 => {
                     if let Some(&i) = graph.branches.get((hit - 100) as usize) {
+                        self.zoom = overview::edit_zoom(self.zoom);
                         graph.focus(i, w.scene.graph, &mut self.pan, self.zoom)
                     }
                 }
@@ -283,29 +296,24 @@ impl Runtime {
                     self.demo.readonly = !self.demo.readonly;
                     graph.selected.clear()
                 }
-                41 => self.demo.menu = !self.demo.menu,
-                42 => {
-                    self.demo.menu = false;
-                    let mut low = [f32::INFINITY; 2];
-                    let mut high = [f32::NEG_INFINITY; 2];
-                    for &i in graph.cards.keys() {
-                        let b = graph.bounds(i, [0.; 2], 0.75);
-                        low[0] = low[0].min(b.x);
-                        low[1] = low[1].min(b.y);
-                        high[0] = high[0].max(b.x + b.w);
-                        high[1] = high[1].max(b.y + b.h);
-                    }
-                    if !graph.cards.is_empty() {
-                        let b = w.scene.graph;
-                        self.zoom = ((b.w - 32.) / (high[0] - low[0]))
-                            .min((b.h - 132.) / (high[1] - low[1]))
-                            .clamp(0.01, 2.5);
-                        self.pan = [
-                            117. - (low[0] + high[0]) * self.zoom * 0.5,
-                            b.h / 2. - 62. - (low[1] + high[1]) * self.zoom * 0.5,
-                        ]
+                41 => {
+                    self.demo.menu = !self.demo.menu;
+                    if self.demo.menu {
+                        graph.task_menu.reset();
+                        return 104;
                     }
                 }
+                42 => {
+                    self.demo.menu = false;
+                    overview::fit(
+                        graph,
+                        w.scene.graph,
+                        &mut self.pan,
+                        &mut self.zoom,
+                        &mut self.overview_floor,
+                    );
+                }
+                49 => return 110,
                 44 => graph.arrange(),
                 45 => {
                     graph.picker.open();
@@ -483,7 +491,7 @@ impl Runtime {
                         return 14;
                     }
                 }
-                START => return if self.started.is_none() { 10 } else { 11 },
+                START => return 111,
                 24 => return self.back(),
                 EDIT => return graph.number_input(),
                 _ => {
@@ -525,6 +533,7 @@ impl Runtime {
             23 => {
                 self.page = 3;
                 self.pan = [0.; 2];
+                self.overview_floor = 0.;
                 self.zoom = 1.;
                 1
             }
@@ -577,6 +586,7 @@ impl Runtime {
                         self.page = 4;
                         self.demo.menu = false;
                         self.pan = [0.; 2];
+                        self.overview_floor = 0.;
                         self.zoom = 1.;
                         self.selected = 0;
                         self.refresh_picker();
@@ -623,6 +633,7 @@ impl Runtime {
             EDIT => 14,
             RESET => {
                 self.pan = [0., 0.];
+                self.overview_floor = 0.;
                 self.zoom = 1.;
                 self.selected = 0;
                 1
@@ -651,10 +662,13 @@ impl Runtime {
             return 0;
         };
         let s = &w.scene;
+        // 菜单列表的条目编号不能作为卡片、针脚或长按拖动目标。
+        let menu = self.page == 4 && w.role == 0 && self.demo.menu;
         match action {
+            80..=82 if menu && self.demo.graph.apps.is_none() => 0,
             0 | 5 | 6 => {
                 let mut hit = s.hit(x, y);
-                if self.page == 4 && w.role == 0 {
+                if self.page == 4 && w.role == 0 && !menu {
                     let graph = &mut self.demo.graph;
                     graph.area = None;
                     graph.drag_pin = None;
@@ -664,6 +678,9 @@ impl Runtime {
                         graph.settle();
                         graph.wire = None;
                         hit = 0
+                    }
+                    if overview::active(self.zoom) && graph.popup == 0 && hit >= BASE {
+                        hit = 0;
                     }
                     if hit >= BASE {
                         let (i, f) = decode(hit);
@@ -871,7 +888,11 @@ impl Runtime {
                         graph.drag_row(start, dx, dy, self.zoom * 0.75);
                         return 1;
                     }
-                    if graph.popup != 0 || self.demo.menu {
+                    if self.demo.menu {
+                        graph.task_menu.scroll(-scroll);
+                        return 1;
+                    }
+                    if graph.popup != 0 {
                         return 0;
                     }
                     if g.hit >= BASE {
@@ -918,7 +939,11 @@ impl Runtime {
                 } else {
                     1.
                 };
-                self.zoom = (g.scale * factor).clamp(if self.page == 4 { 0.01 } else { 0.25 }, 2.5);
+                self.zoom = if self.page == 4 {
+                    overview::clamp(g.scale * factor, self.overview_floor)
+                } else {
+                    (g.scale * factor).clamp(0.25, 2.5)
+                };
                 for i in 0..2 {
                     let origin = if self.page == 4 {
                         [(s.graph.w - 234.) / 2., 62.]
@@ -933,7 +958,7 @@ impl Runtime {
             }
             1 | 3 => {
                 let Some(g) = w.drag.take() else { return 0 };
-                if self.page == 4 && w.role == 0 {
+                if self.page == 4 && w.role == 0 && !menu {
                     let graph = &mut self.demo.graph;
                     graph.resizing = None;
                     if let Some((first, last, _, _)) = graph.drag_pin.take() {
@@ -967,6 +992,14 @@ impl Runtime {
                         }
                         return 1;
                     } else if !g.moved && g.hit == 0 {
+                        if action == 1
+                            && !self.demo.menu
+                            && graph.popup == 0
+                            && overview::active(self.zoom)
+                            && overview::tap(graph, s.graph, &mut self.pan, &mut self.zoom, x, y)
+                        {
+                            return 1;
+                        }
                         graph.selected.clear();
                         return 1;
                     }

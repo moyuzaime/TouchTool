@@ -12,8 +12,17 @@ use std::{
     sync::{LazyLock, Mutex, MutexGuard},
 };
 
+// 在释放运行时锁后通知后台保存线程，绘制与移动事件不入队。
+struct Changed(bool);
+impl Drop for Changed {
+    fn drop(&mut self) {
+        if self.0 {
+            persistence::changed();
+        }
+    }
+}
 static CORE: LazyLock<Mutex<Runtime>> = LazyLock::new(Default::default);
-fn core() -> MutexGuard<'static, Runtime> {
+pub(crate) fn core() -> MutexGuard<'static, Runtime> {
     CORE.lock().unwrap_or_else(|e| e.into_inner())
 }
 thread_local! {static OUTPUT:RefCell<HashMap<u64,Output>>=RefCell::new(HashMap::new());}
@@ -306,6 +315,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_action(
     span: f32,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(matches!(code, -9 | 1 | 1000..));
         let mut r = core();
         match code {
             -1 => {
@@ -352,6 +362,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_edit(
     e: i32,
 ) -> jlong {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(value) = env.get_string(&value) else {
             return -1;
         };
@@ -373,7 +384,16 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_snapshot(
     guard(|| {
         let s = {
             let r = core();
-            if what == 91 {
+            if what == 119 {
+                overview::capture(
+                    &r.demo.graph,
+                    r.windows.get(&(id as u64)).is_some_and(|w| w.scene.dark),
+                )
+            } else if matches!(what, 106 | 112) {
+                r.demo.graph.task_menu.log_text()
+            } else if what == 1 && r.task_menu_editing() {
+                r.task_menu_text()
+            } else if what == 91 {
                 r.ocr_models_request()
             } else if (88..=90).contains(&what) {
                 r.icon_request()
@@ -497,6 +517,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_appData(
     value: JString,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(data) = env.get_string(&value) else {
             return 0;
         };
@@ -517,6 +538,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_gamepad(
     value: JString,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(data) = env.get_string(&value) else {
             return 0;
         };
@@ -537,6 +559,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_screenResult(
     value: JString,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(data) = env.get_string(&value) else {
             return 0;
         };
@@ -569,6 +592,7 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_fieldResult(
     value: JString,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(data) = env.get_string(&value) else {
             return 0;
         };
@@ -583,9 +607,61 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_iconResult(
     value: JString,
 ) -> i32 {
     guard(|| {
+        let _changed = Changed(true);
         let Ok(data) = env.get_string(&value) else {
             return 0;
         };
         core().icon_result(&String::from(data))
+    })
+}
+
+// 平台只负责调度、系统能力与文档交换。
+#[no_mangle]
+pub extern "system" fn Java_org_touchtool_next_Bridge_task(
+    mut env: JNIEnv,
+    _: JObject,
+    code: i32,
+    value: JString,
+) -> jstring {
+    guard(|| {
+        let Ok(v) = env.get_string(&value) else {
+            return std::ptr::null_mut();
+        };
+        let text = String::from(v);
+        let out = match code {
+            1 => core().toggle_task(text == "1").to_string(),
+            2 => execution::step(&text),
+            3 => core().task_dump().unwrap_or_default(),
+            4 => {
+                let _changed = Changed(true);
+                core().task_apply(&text).err().unwrap_or_default()
+            }
+            5 => core()
+                .demo
+                .graph
+                .task_menu
+                .focus
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            6 => core().task_screen_request(),
+            7 => core().task_screen_result(&text).to_string(),
+            9 => {
+                let id = text.parse::<i32>().unwrap_or(0);
+                serde_json::Value::Array(
+                    (0..CAT.cards.len())
+                        .map(|n| picker::action_template(n, id, [0, 0]))
+                        .collect(),
+                )
+                .to_string()
+            }
+            8 => {
+                let r = core();
+                r.read_task_log(r.current).join("\n")
+            }
+            _ => String::new(),
+        };
+        env.new_string(out)
+            .map(|s| s.into_raw())
+            .unwrap_or_default()
     })
 }

@@ -3,7 +3,7 @@ use super::{
     graph::*,
     scene::{rect, Rect},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 #[path = "temporal.rs"]
 pub(crate) mod temporal;
 use std::{collections::BTreeMap, sync::LazyLock};
@@ -83,7 +83,7 @@ pub fn uid(f: i32) -> i32 {
 pub fn is_slot(f: i32) -> bool {
     matches!(f, INPUT | OUTPUT) || (FIELD..65536).contains(&f) && f % 8 == SLOT
 }
-#[derive(Default, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Pin {
     #[serde(rename = "type")]
@@ -111,20 +111,36 @@ pub struct Pin {
     pub widget: Vec<f32>,
     pub copy: Vec<f32>,
     pub remove: Vec<f32>,
-    #[serde(skip)]
     pub uid: i32,
-    #[serde(skip)]
     pub bundle: i32,
-    #[serde(skip)]
+    #[serde(with = "pin_origin")]
     pub origin: usize,
-    #[serde(skip)]
     pub range_lock: Option<bool>,
-    #[serde(skip)]
     pub object_id: Option<u64>,
-    #[serde(skip)]
     pub caption: String,
-    #[serde(skip)]
     pub icon: String,
+}
+// 动态行的占位值跨 Android JSON 往返时必须落在有符号整数范围内。
+mod pin_origin {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(value: &usize, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_i64(if *value == usize::MAX {
+            -1
+        } else {
+            *value as i64
+        })
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<usize, D::Error> {
+        let value = i64::deserialize(d)?;
+        if value < -1 {
+            return Err(serde::de::Error::custom("原始针脚索引无效"));
+        }
+        Ok(if value < 0 {
+            usize::MAX
+        } else {
+            value as usize
+        })
+    }
 }
 pub(crate) fn text_width(text: &str) -> f32 {
     text.chars()
@@ -296,8 +312,27 @@ impl Pin {
         }
     }
 }
-#[derive(Clone, Debug, PartialEq)]
+// 存档用动作标识，目录顺序改变不影响已有蓝图。
+mod action_key {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(def: &usize, serializer: S) -> Result<S::Ok, S::Error> {
+        let item = CAT
+            .cards
+            .get(*def)
+            .ok_or_else(|| serde::ser::Error::custom("动作不存在"))?;
+        serializer.serialize_str(&item.id)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<usize, D::Error> {
+        let id = String::deserialize(d)?;
+        CAT.cards
+            .iter()
+            .position(|a| a.id == id)
+            .ok_or_else(|| serde::de::Error::custom("未知动作"))
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Model {
+    #[serde(with = "action_key")]
     pub def: usize,
     pub pins: Vec<Pin>,
     pub title: String,

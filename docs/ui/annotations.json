@@ -1830,6 +1830,253 @@
       "boxes": [
         {"n": 1, "x": 35, "y": 1364, "w": 854, "h": 242}
       ]
+    },
+    {
+      "source": "rust-task-menu.png",
+      "out": "rust-task-menu.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 462,
+          "y": 114,
+          "w": 388,
+          "h": 738
+        }
+      ]
+    },
+    {
+      "source": "rust-task-menu-dark.png",
+      "out": "rust-task-menu-dark.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 462,
+          "y": 114,
+          "w": 388,
+          "h": 738
+        }
+      ]
+    },
+    {
+      "source": "rust-task-card-code.png",
+      "out": "rust-task-card-code.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 113,
+          "y": 552,
+          "w": 642,
+          "h": 592
+        }
+      ]
+    },
+    {
+      "source": "rust-task-code.png",
+      "out": "rust-task-code.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 24,
+          "y": 87,
+          "w": 1380,
+          "h": 360
+        }
+      ]
+    },
+    {
+      "source": "rust-task-code-error.png",
+      "out": "rust-task-code-error.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 26,
+          "y": 2848,
+          "w": 1370,
+          "h": 114
+        }
+      ]
+    },
+    {
+      "source": "rust-task-stop.png",
+      "out": "rust-task-stop.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 1000,
+          "y": 34,
+          "w": 160,
+          "h": 140
+        }
+      ]
+    },
+    {
+      "source": "rust-task-display.png",
+      "out": "rust-task-display.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 119,
+          "y": 436,
+          "w": 626,
+          "h": 868
+        }
+      ]
+    },
+    {
+      "source": "rust-task-auto.png",
+      "out": "rust-task-auto.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 116,
+          "y": 765,
+          "w": 632,
+          "h": 424
+        }
+      ]
+    },
+    {
+      "source": "rust-task-profiles.png",
+      "out": "rust-task-profiles.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 120,
+          "y": 565,
+          "w": 625,
+          "h": 598
+        }
+      ]
+    },
+    {
+      "source": "rust-task-custom.png",
+      "out": "rust-task-custom.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 124,
+          "y": 609,
+          "w": 612,
+          "h": 392
+        }
+      ]
+    },
+    {
+      "source": "rust-task-life.png",
+      "out": "rust-task-life.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 118,
+          "y": 581,
+          "w": 622,
+          "h": 484
+        }
+      ]
+    },
+    {
+      "source": "rust-task-minutes.png",
+      "out": "rust-task-minutes.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 124,
+          "y": 732,
+          "w": 626,
+          "h": 310
+        }
+      ]
+    },
+    {
+      "source": "rust-task-screen-manager.png",
+      "out": "rust-task-screen-manager.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 13,
+          "y": 18,
+          "w": 834,
+          "h": 513
+        }
+      ]
+    },
+    {
+      "source": "rust-task-screen-editor.png",
+      "out": "rust-task-screen-editor.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 20,
+          "y": 322,
+          "w": 818,
+          "h": 445
+        }
+      ]
+    },
+    {
+      "source": "rust-task-log.png",
+      "out": "rust-task-log.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 110,
+          "y": 451,
+          "w": 644,
+          "h": 829
+        }
+      ]
+    },
+    {
+      "source": "rust-task-log-folded.png",
+      "out": "rust-task-log-folded.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 110,
+          "y": 445,
+          "w": 644,
+          "h": 88
+        }
+      ]
+    },
+    {
+      "source": "rust-blueprint-overview.png",
+      "out": "rust-blueprint-overview.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 22,
+          "y": 380,
+          "w": 817,
+          "h": 949
+        }
+      ]
+    },
+    {
+      "source": "rust-blueprint-focus.png",
+      "out": "rust-blueprint-focus.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 292,
+          "y": 434,
+          "w": 290,
+          "h": 324
+        }
+      ]
+    },
+    {
+      "source": "rust-blueprint-capture.png",
+      "out": "rust-blueprint-capture.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 16,
+          "y": 16,
+          "w": 342,
+          "h": 342
+        }
+      ]
     }
   ]
 }

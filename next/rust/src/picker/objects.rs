@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Entry {
     id: u64,
     owner: u64,
@@ -17,8 +17,10 @@ pub(super) struct Entry {
     form: usize,
     key: usize,
     value: usize,
+    #[serde(skip)]
     usable: bool,
     protected: bool,
+    #[serde(skip)]
     params: Vec<Pin>,
 }
 #[derive(Default)]
@@ -37,19 +39,87 @@ pub(super) struct State {
     saved_offset: [f32; 2],
     owner: u64,
 }
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Shared {
     serial: u64,
     roots: Vec<u64>,
     tags: Vec<String>,
     objects: Vec<Entry>,
+    #[serde(skip)]
     children: HashMap<u64, Graph>,
+    #[serde(skip)]
     parents: Vec<(u64, Graph, [f32; 2], f32)>,
+    #[serde(skip)]
     active: u64,
+    #[serde(skip)]
     clipboard: Option<Entry>,
+    #[serde(skip)]
     snapshot: Vec<(Entry, Option<Graph>)>,
 }
 impl Shared {
+    // 列表、标签和对象定义保持原顺序，编辑栈、剪贴板及临时参数不存盘。
+    pub(crate) fn durable(&self) -> Self {
+        Self {
+            serial: self.serial,
+            roots: self.roots.clone(),
+            tags: self.tags.clone(),
+            objects: self.objects.clone(),
+            ..Self::default()
+        }
+    }
+    pub(crate) fn roots(&self) -> &[u64] {
+        &self.roots
+    }
+    pub(crate) fn task_ids(&self) -> impl Iterator<Item = u64> + '_ {
+        self.objects.iter().filter(|e| !e.var).map(|e| e.id)
+    }
+    // 对象必须有唯一编号，所有父对象都必须是任务且不能形成环。
+    pub(crate) fn valid_index(&self, tasks: &[(String, bool)]) -> bool {
+        use std::collections::HashSet;
+        let by_id: HashMap<_, _> = self.objects.iter().map(|e| (e.id, e)).collect();
+        let roots: HashSet<_> = self.roots.iter().copied().collect();
+        if self.serial == u64::MAX
+            || by_id.len() != self.objects.len()
+            || self.roots.len() != tasks.len()
+            || roots.len() != tasks.len()
+            || self.roots.iter().zip(tasks).any(|(id, (title, _))| {
+                by_id
+                    .get(id)
+                    .is_none_or(|e| e.title != *title || e.var || e.owner != 0)
+            })
+        {
+            return false;
+        }
+        let mut checked = HashSet::new();
+        for e in &self.objects {
+            if e.id == 0
+                || e.id > self.serial
+                || e.form > 2
+                || e.key >= TYPES.len()
+                || e.value >= TYPES.len()
+                || (!e.var && e.owner == 0 && !roots.contains(&e.id))
+            {
+                return false;
+            }
+            let mut owner = e.owner;
+            let mut seen = HashSet::new();
+            while owner != 0 && !checked.contains(&owner) {
+                let Some(parent) = by_id.get(&owner) else {
+                    return false;
+                };
+                if parent.var || !seen.insert(owner) {
+                    return false;
+                }
+                owner = parent.owner
+            }
+            checked.extend(seen);
+        }
+        true
+    }
+    pub(crate) fn restore_children(&mut self, children: HashMap<u64, Graph>) {
+        self.children = children;
+    }
+
     // 试运行按全局变量名称或对象编号取只读初值，不把编辑中的任务变量传出。
     pub(crate) fn preview_variables(&self) -> std::collections::BTreeMap<String, String> {
         let mut vars = std::collections::BTreeMap::new();
@@ -120,7 +190,7 @@ impl Runtime {
         16
     }
     // 首页任务保留原顺序，改名不影响选择器和卡片的引用。
-    fn sync_roots(&mut self) {
+    pub(crate) fn sync_roots(&mut self) {
         let sh = &mut self.picker_shared;
         for (i, (title, _)) in self.tasks.iter().enumerate() {
             if i == sh.roots.len() {
@@ -171,6 +241,7 @@ impl Runtime {
         self.sync_roots();
         let sh = &self.picker_shared;
         self.demo.graph.task_id = sh.task_id();
+        self.demo.graph.task_menu.root = sh.root_index(self.current).is_some();
         let mut items = sh.objects.clone();
         for e in &mut items {
             e.usable = true;
@@ -1137,7 +1208,7 @@ impl Graph {
 
 // 拷贝整棵任务子树，并把副本内部引用指向新对象，外部引用保持不变。
 impl Runtime {
-    fn document(&self, id: u64) -> Option<&Graph> {
+    pub(crate) fn document(&self, id: u64) -> Option<&Graph> {
         let sh = &self.picker_shared;
         if sh.active == id {
             Some(&self.demo.graph)
@@ -1445,6 +1516,12 @@ mod tests {
         assert!(scene.nodes.iter().any(|n| n.id == 2000));
         assert!(rt.demo.graph.choose(2000, &scene, [0.; 2], 1.));
         assert_eq!(rt.demo.graph.opposite(from), vec![key(2, field(3, SLOT))]);
+        // 子任务新增返回值后，代码往返必须保持调用槽位和跨方向连线。
+        let pairs = rt.demo.graph.pairs();
+        let code = rt.task_dump().unwrap();
+        rt.task_apply(&code).unwrap();
+        assert_eq!(rt.demo.graph.pairs(), pairs);
+        assert_eq!(rt.demo.graph.cards[&2].reference, Some(id));
     }
     #[test]
     fn data_output_sets_variable_and_rejects_wrong_type() {
@@ -1522,3 +1599,8 @@ mod tests {
         assert_eq!(g.picker.offset[0], y - 5.);
     }
 }
+
+#[path = "task_code.rs"]
+mod task_code;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) use task_code::action_template;
