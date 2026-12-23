@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="screen_sampler_description">仅在你点击取样时获取当前屏幕的图片、颜色或控件路径，供蓝图针脚使用。</string>
+    <string name="screen_sampler_description">点击取样时读取当前画面和控件树，用于选择蓝图针脚。仅在你点击播放时回放所选手势。</string>
 </resources>

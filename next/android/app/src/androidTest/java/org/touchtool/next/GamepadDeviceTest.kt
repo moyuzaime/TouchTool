@@ -11,7 +11,9 @@ import org.junit.Test
 class GamepadDeviceTest {
     private data class Node(val id: Int, val selected: Boolean, val label: String)
 
-    @Test fun bindRecordTestAndSave() {
+    @get:org.junit.Rule val foreground = ForegroundRenderRule()
+
+    @Test(timeout = 20000) fun bindRecordTestAndSave() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         Bridge.resources = ctx.resources
         val reader = ImageReader.newInstance(864, 1728, PixelFormat.RGBA_8888, 3)

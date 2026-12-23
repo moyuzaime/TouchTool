@@ -246,6 +246,16 @@ impl Graph {
     pub(super) fn apply(&mut self, delta: Change) {
         // 公式的文本输入接线时不再保留字母行。与该次连线同一条命令回滚。
         let mut old = self.swap(delta);
+        // 推导出的类型变化与本次接线共用同一条撤销记录。
+        let inferred = self.collection_changes(&old);
+        if !inferred.is_empty() {
+            let touched: std::collections::BTreeSet<_> = old.iter().map(|(i, _)| *i).collect();
+            old.extend(
+                self.swap(inferred)
+                    .into_iter()
+                    .filter(|(i, _)| !touched.contains(i)),
+            );
+        }
         let mut candidates = std::collections::BTreeSet::new();
         for (id, prev) in &old {
             candidates.insert(*id);

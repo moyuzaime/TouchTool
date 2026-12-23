@@ -11,7 +11,9 @@ import org.junit.Test
 
 /** 使用真实 Release 选择器、输入桥和图形后端遍历预设，避免向产品包添加测试入口。 */
 class CatalogDeviceTest {
-    @Test fun presets() {
+    @get:org.junit.Rule val foreground = ForegroundRenderRule()
+
+    @Test(timeout = 20000) fun presets() {
         val inst=InstrumentationRegistry.getInstrumentation()
         Bridge.resources=inst.targetContext.resources
         val cases=inst.context.assets.open("presets.tsv").bufferedReader().use { it.readLines() }

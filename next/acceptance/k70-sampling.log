@@ -1,0 +1,40 @@
+12-23 17:27:06.346  4309  4328 I TestRunner: finished: iconPixels(org.touchtool.next.AppPickerDeviceTest)
+12-23 17:27:07.050  4309  4328 I TestRunner: finished: systemAppAndActivities(org.touchtool.next.AppPickerDeviceTest)
+12-23 17:27:07.897  4309  4473 I TouchP0 : selector 40/238
+12-23 17:27:08.288  4309  4473 I TouchP0 : selector 80/238
+12-23 17:27:08.659  4309  4473 I TouchP0 : selector 120/238
+12-23 17:27:09.028  4309  4473 I TouchP0 : selector 160/238
+12-23 17:27:09.382  4309  4473 I TouchP0 : selector 200/238
+12-23 17:27:09.704  4309  4473 I TouchP0 : 238 presets searched, added, rendered and undone
+12-23 17:27:09.742  4309  4473 I TouchP0 : task and variable created, inserted and undone
+12-23 17:27:09.785  4309  4328 I TestRunner: finished: presets(org.touchtool.next.CatalogDeviceTest)
+12-23 17:27:12.086  4309  4328 I TestRunner: finished: controls(org.touchtool.next.FieldDeviceTest)
+12-23 17:27:13.152  4309  4328 I TestRunner: finished: bindRecordTestAndSave(org.touchtool.next.GamepadDeviceTest)
+12-23 17:27:13.833  4309  4328 I TestRunner: finished: packAndConfidence(org.touchtool.next.OcrPipelineDeviceTest)
+12-23 17:27:13.847  4309  4328 I TestRunner: finished: compareOnIdenticalFrame(org.touchtool.next.OpenCvPreviewDeviceTest)
+12-23 17:27:14.643  4309  4328 I TestRunner: finished: panels(org.touchtool.next.PickerLayoutDeviceTest)
+12-23 17:27:15.987  4309  4328 I TouchP0 : UiAutomation focus, click, switch, back OK
+12-23 17:27:16.747  4309  4328 I TestRunner: finished: systemReader(org.touchtool.next.PrototypeTest)
+12-23 17:27:18.324  4309  4328 I TestRunner: finished: overlays(org.touchtool.next.PrototypeTest)
+12-23 17:27:36.869  4309  4328 I TouchP0 : selector size=1080x2160 colors=205
+12-23 17:28:03.667  4309  4328 I TouchP0 : 100 Presentation windows released, render threads=0
+12-23 17:28:03.727  4309  4328 I TestRunner: finished: presentation(org.touchtool.next.PrototypeTest)
+12-23 17:28:03.815  4309  4328 I TouchP0 : 100 surfaces released, remaining=0
+12-23 17:28:03.815  4309  4328 I TestRunner: finished: resourceChurn(org.touchtool.next.PrototypeTest)
+12-23 17:28:03.816  4309  4328 I TestRunner: finished: hitReorderingNeverRedirectsTheTap(org.touchtool.next.RecognitionDeviceTest)
+12-23 17:28:03.817  4309  4328 I TestRunner: finished: liveOcrNeedsSameTextAndOverlappingLocation(org.touchtool.next.RecognitionDeviceTest)
+12-23 17:28:03.824  4309  4328 I TestRunner: finished: allModesAndRegions(org.touchtool.next.RecognitionDeviceTest)
+12-23 17:28:03.825  4309  4328 I TestRunner: finished: croppedOcrCoordinates(org.touchtool.next.RecognitionDeviceTest)
+12-23 17:28:03.826  4309  4328 I TestRunner: finished: exactAndRegexPath(org.touchtool.next.RecognitionDeviceTest)
+12-23 17:28:03.829  4309  4328 I TestRunner: finished: simulatedFrames(org.touchtool.next.ScreenPickerDeviceTest)
+12-23 17:28:03.834  4309  4328 I TestRunner: finished: archiveAndStroke(org.touchtool.next.ScreenPickerDeviceTest)
+12-23 17:28:03.998  4309  4328 I TestRunner: finished: sampleAndReplay(org.touchtool.next.SelfSampleDeviceTest)
+12-23 17:28:04.605  4309  4328 I TestRunner: run finished: 20 tests, 0 failed, 0 ignored
+
+SelfSampleDeviceTest (selfSample=true)
+INSTRUMENTATION_STATUS: test=sampleAndReplay
+INSTRUMENTATION_STATUS: test=sampleAndReplay
+Time: 2.597
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+12-23 17:20:25.509 29066 29084 I TouchP0 : Self sample: own node, center RGB and replay ACTION_UP verified

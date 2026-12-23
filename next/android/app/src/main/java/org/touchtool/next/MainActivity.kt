@@ -15,6 +15,7 @@ class MainActivity : Activity() {
     private lateinit var page: RustView
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        OcrBridge.init(this)
         page = RustView(this,0)
         page.setOnApplyWindowInsetsListener { view, insets ->
             val p = if (Build.VERSION.SDK_INT >= 30) {
@@ -69,6 +70,7 @@ class MainActivity : Activity() {
     @Deprecated("系统选择结果")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        if(ScreenPickerBridge.result(requestCode,resultCode,data))return
         if(ShortcutBridge.result(this,requestCode,resultCode,data))return
         val req=pendingField
         if(req==null || requestCode!=req.getInt("command")+700){

@@ -837,7 +837,7 @@ impl Editor {
             s.node(3, anchor, "编辑文本", false);
             return;
         }
-        if g.draw_special_dialog(s, [surface, tonal, primary, on, ink]) {
+        if g.draw_special_dialog(s, anchor, [surface, tonal, primary, on, ink]) {
             return;
         }
         let pin = if f >= FIELD {

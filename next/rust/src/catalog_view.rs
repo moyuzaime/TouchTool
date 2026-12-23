@@ -535,7 +535,7 @@ impl Card<'_> {
         }
     }
     // 控件只占导出的值区域，复制按钮、移除按钮、拖柄仍各有独立位置。
-    fn pin_control(&mut self, p: &Pin, r: Rect, script: bool) {
+    pub(super) fn pin_control(&mut self, p: &Pin, r: Rect, script: bool) {
         if matches!(p.class(), "PinApplication" | "PinApplications") {
             let b = self.area(r.x, r.y, r.w, r.h);
             crate::apps::draw_value(self.s, self.id, p, b, self.z, [self.fg, self.bg, self.text]);

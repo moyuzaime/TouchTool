@@ -37,26 +37,85 @@ class ScreenSampleService : AccessibilityService() {
         super.onDestroy()
     }
 
-    // 不读取节点文字、描述或输入值。路径仅含原版的类名、控件 ID 和层级序号。
-    internal fun boundsTree(): JSONArray {
+    // 只在用户请求取样时冻结当前窗口，密码和敏感子树不参与检索或存档。
+    internal fun boundsTree(redacted: MutableList<Rect>? = null, boundsOnly: Boolean = false, targets: MutableList<Rect>? = null): JSONArray {
         val nodes = JSONArray()
         fun visit(info: AccessibilityNodeInfo, parent: Int, index: Int, depth: Int, inherited: String) {
             try {
-                if (nodes.length() >= 2048 || depth > 96 || info.isPassword) return
                 val b = Rect()
                 info.getBoundsInScreen(b)
-                if (!info.isVisibleToUser || b.isEmpty) return
+                val input = info.inputType and 0xfff
+                if (info.isPassword || input in intArrayOf(0x81,0x91,0xe1,0x12) ||
+                    (Build.VERSION.SDK_INT >= 34 && info.isAccessibilityDataSensitive) || depth > 96) {
+                    redacted?.add(b)
+                    return
+                }
+                // 区域与取图的轻点吸附只需要可用控件边界，不读取文本及标识。
+                if (boundsOnly) {
+                    if (info.isVisibleToUser && info.isEnabled && (info.isClickable || info.isLongClickable || info.isEditable)) {
+                        nodes.put(JSONArray().put(b.left).put(b.top).put(b.right).put(b.bottom).put(-1))
+                    }
+                    for (i in 0 until info.childCount) {
+                        if (nodes.length()>=4096) break
+                        info.getChild(i)?.let { visit(it,-1,0,depth+1,"") }
+                    }
+                    return
+                }
                 val id = info.viewIdResourceName?.takeIf { it.isNotEmpty() }?.let { "[id=$it]" } ?: inherited
-                val line = "${info.className}$id[$index]"
                 val own = nodes.length()
-                nodes.put(JSONArray().put(b.left).put(b.top).put(b.right).put(b.bottom).put(parent).put(line))
+                val item = JSONObject()
+                    .put("clazz",info.className?.toString().orEmpty()).put("index",index)
+                    .put("package",info.packageName?.toString())
+                    .put("resourceName",info.viewIdResourceName)
+                    .put("scrollable",info.isScrollable)
+                    .put("hint",if (Build.VERSION.SDK_INT >= 26) info.hintText?.toString() else null)
+                    .put("actionCount",info.actionList.size).put("windowId",info.windowId)
+                    .put("inputType",info.inputType)
+                    .put("id",info.viewIdResourceName)
+                    .put("text",info.text?.take(4096)?.toString())
+                    .put("desc",info.contentDescription?.take(4096)?.toString())
+                    .put("usable",info.isEnabled && (info.isClickable || info.isLongClickable || info.isEditable))
+                    .put("visible",info.isVisibleToUser)
+                    .put("clickable",info.isClickable).put("longClickable",info.isLongClickable)
+                    .put("editable",info.isEditable).put("checkable",info.isCheckable)
+                    .put("checked",info.isChecked).put("focusable",info.isFocusable)
+                    .put("focused",info.isFocused).put("selected",info.isSelected).put("enabled",info.isEnabled)
+                nodes.put(JSONArray().put(b.left).put(b.top).put(b.right).put(b.bottom).put(parent)
+                    .put("${info.className}$id[$index]").put(item))
                 for (i in 0 until info.childCount) {
-                    if (nodes.length() >= 2048) break
+                    check(nodes.length() < 4096)
                     info.getChild(i)?.let { visit(it, own, i + 1, depth + 1, id) }
                 }
             } finally { if (Build.VERSION.SDK_INT < 33) info.recycle() }
         }
-        rootInActiveWindow?.let { visit(it, -1, 0, 0, "") }
+        // 一次取样只纳入当前应用在主屏的窗口。系统栏、输入法和其他应用即使覆盖目标也须遮蔽。
+        val activeRoot = rootInActiveWindow ?: return nodes
+        val owner = activeRoot.packageName?.toString()
+        val id = activeRoot.windowId
+        val snapshot = windows
+        var count = 0
+        try {
+            for (win in snapshot.sortedByDescending { it.id == id }) {
+                val rect = Rect().also { win.getBoundsInScreen(it) }
+                val root = if (win.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) win.root else null
+                if (root == null || owner.isNullOrEmpty() || root.packageName?.toString() != owner) {
+                    redacted?.add(rect)
+                    if (root != null && Build.VERSION.SDK_INT < 33) root.recycle()
+                    continue
+                }
+                targets?.add(rect)
+                visit(root,-1,count++,0,"")
+            }
+            if (snapshot.isEmpty()) {
+                // 没有窗口边界时只提供树检索，不导出未经筛选的截图。
+                visit(activeRoot,-1,0,0,"")
+            }
+        } finally {
+            if (Build.VERSION.SDK_INT < 33) {
+                if (snapshot.isNotEmpty()) activeRoot.recycle()
+                snapshot.forEach { it.recycle() }
+            }
+        }
         return nodes
     }
 
@@ -79,6 +138,11 @@ internal object ScreenPickerBridge {
     external fun frame(event: String): String
     private var current: Panel? = null
     fun close() { current?.finish("") }
+    fun result(code: Int, result: Int, data: Intent?): Boolean {
+        if (code != NodeSampleArchive.EXPORT && code != NodeSampleArchive.IMPORT) return false
+        current?.documentResult(code, if (result == Activity.RESULT_OK) data?.data else null)
+        return true
+    }
     fun open(context: Context, request: String, done: (String) -> Unit) {
         val activity = context as? Activity
         val data = runCatching { JSONObject(request) }.getOrNull()
@@ -105,7 +169,7 @@ internal object ScreenPickerBridge {
         runCatching { panel.start() }.onFailure { panel.fail() }
     }
 
-    private class Panel(val host: Activity, val service: ScreenSampleService?, val request: JSONObject,
+    internal class Panel(val host: Activity, val service: ScreenSampleService?, val request: JSONObject,
                         val done: (String) -> Unit) : View(service ?: host) {
         val wm = context.getSystemService(WindowManager::class.java)
         val d = resources.displayMetrics.density
@@ -124,6 +188,7 @@ internal object ScreenPickerBridge {
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         var preview: Bitmap? = null
+        private var captureRegion: JSONArray? = null
         var shot: Bitmap? = null
         var items = JSONArray()
         var full = false
@@ -135,24 +200,63 @@ internal object ScreenPickerBridge {
         var panelY = 0
         var editor: EditText? = null
         var zoom = false
+        private var matchedRgb = -1
+        private var regions = emptyList<Rect>()
+        private var visibleAreas = 0..Int.MAX_VALUE
+        private var pendingColor = false
+        // 仅在取色松手后对同一张冻结截图计算色块，过期结果直接丢弃。
+        private fun matchColor(result: JSONObject) {
+            val frame = shot ?: return
+            val rgb = result.optInt("rgb")
+            val range = result.optJSONArray("range") ?: return
+            visibleAreas = range.getInt(0)..range.getInt(1)
+            if (zoom || pendingColor || matchedRgb == rgb) return
+            pendingColor = true
+            val value = "(${rgb shr 16},${rgb shr 8 and 255},${rgb and 255})"
+            val similarity = request.optJSONArray("test")?.optJSONObject(0)?.optJSONObject("fields")
+                ?.optJSONObject("相似度")?.optString("value")?.toIntOrNull() ?: 100
+            val copy = frame.copy(Bitmap.Config.ARGB_8888,false) ?: run { pendingColor=false; return }
+            Thread({
+                val boxes = runCatching {
+                    val rows = RecognitionBridge.colors(copy,value,similarity)
+                    List(rows.length()) {
+                        val box = rows.getJSONArray(it)
+                        Rect(box.getInt(0),box.getInt(1),box.getInt(2),box.getInt(3))
+                    }
+                }.getOrDefault(emptyList())
+                copy.recycle()
+                main.post {
+                    pendingColor = false
+                    if (current !== this || !full) return@post
+                    if (shot===frame) {
+                        matchedRgb=rgb
+                        regions=boxes
+                        val areas=boxes.map { it.width()*it.height() }
+                        dispatch(event("colors").put("rgb",rgb).put("lo",areas.minOrNull()?:0).put("hi",areas.maxOrNull()?:0))
+                    } else dispatch(event("colors").put("rgb",-1))
+                }
+            },"picker-color").start()
+        }
         var focusX = 0
         var focusY = 0
         var playback = 0L
+        var treeSnapshot = JSONArray()
+        var documentCode = 0
         val timeout = Runnable { finish("") }
         fun measureScreen() { wm.defaultDisplay.getRealSize(size) }
         fun start() {
             measureScreen()
-            val init = event("init").put("kind", kind).put("d", d.toDouble())
+            val init = event("init").put("test",request.optJSONArray("test")).put("models",JSONArray(OcrBridge.models())).put("canPlay",request.optBoolean("canPlay")).put("kind", kind).put("d", d.toDouble())
                 .put("dark", resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
             if (kind == "PinImage") {
-                val png = runCatching { JSONObject(request.optString("value")).getString("png") }.getOrNull()
+                val imageData=runCatching { JSONObject(request.optString("value")) }.getOrNull()
+                captureRegion=imageData?.optJSONArray("captureRegion")?.takeIf { it.length()==4 }
+                val png=imageData?.optString("png")?.takeIf{it.isNotEmpty()}
                 if (png != null) {
                     val bytes = Base64.decode(png, Base64.NO_WRAP)
                     preview = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 }
             } else init.put("value", request.optString("value"))
-            panelX = ((size.x - 280*d)/2).toInt().coerceAtLeast(0)
-            panelY = (size.y * .25f).toInt()
             dispatch(init)
             host.moveTaskToBack(true)
         }
@@ -173,6 +277,8 @@ internal object ScreenPickerBridge {
             removePanel()
             shot?.recycle()
             preview?.recycle()
+            matched.forEach{it.recycle()}
+            work.set(true)
             frame(event("release").toString())
             done(reply)
             if (!host.isDestroyed && !host.isFinishing) runCatching {
@@ -186,13 +292,45 @@ internal object ScreenPickerBridge {
             val result = JSONObject(frame(input.toString()))
             when (result.getString("op")) {
                 "cancel" -> finish("")
+                "region" -> dispatch(event("full"))
+                "benchStop" -> { work.set(true);busy=false;dispatch(event("tested").put("error","取消")) }
+                "recognize" -> recognize(result,input.optString("op")=="touch" && input.optInt("a")==MotionEvent.ACTION_UP)
+                "testEdit" -> edit(0,0,result)
+                "testChoice" -> testChoice(result)
                 "save" -> {
+                    request.put("applied",result.optJSONObject("applied"))
                     if (kind != "PinImage") request.put("value",result.getString("value"))
                     finish(request.toString())
                 }
+                "pasteArea" -> {
+                    val data=context.getSystemService(ClipboardManager::class.java).primaryClip
+                    val value=if(data!=null && data.itemCount>0)data.getItemAt(0).text?.toString().orEmpty() else ""
+                    dispatch(event("parameter").put("name","查找区域").put("value",value))
+                }
                 "copy" -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("颜色",result.getString("value")))
                 "sample" -> { playback=0L; sample() }
-                "play" -> { playback=SystemClock.uptimeMillis(); invalidate() }
+                "play" -> {
+                    playback = SystemClock.uptimeMillis()
+                    invalidate()
+                    // 仅本次按下播放按钮并松开才回放；自动刷新和恢复页面不触发。
+                    if (input.optString("op") == "touch" && input.optInt("a") == MotionEvent.ACTION_UP && request.optBoolean("canPlay")) {
+                        // 回放期间浮窗不接收任何点击，防止轨迹再次按下播放键。
+                        busy = true
+                        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        wm.updateViewLayout(this,lp)
+                        fun restoreTouch() {
+                            if (current!==this) return
+                            busy=false
+                            lp.flags=lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+                            if (shown) runCatching { wm.updateViewLayout(this,lp) }.onFailure { fail() }
+                        }
+                        val accepted = service != null && SampleGesture.replay(service, result.getJSONArray("points"),size,{current===this && busy},::restoreTouch)
+                        if (!accepted) restoreTouch()
+                        if (!accepted) Toast.makeText(context,"无法回放，请检查无障碍服务和手势范围",Toast.LENGTH_SHORT).show()
+                    }
+                }
+                "export" -> document(NodeSampleArchive.EXPORT)
+                "import" -> document(NodeSampleArchive.IMPORT)
                 "search" -> search(result.getString("text"),result.getInt("y"))
                 "pixel" -> shot?.let {
                     val rgb = it.getPixel(result.getInt("x"),result.getInt("y"))
@@ -217,12 +355,21 @@ internal object ScreenPickerBridge {
                     items = result.getJSONArray("items")
                     full = result.getBoolean("full")
                     zoom = result.optBoolean("zoom")
+                    if (kind=="PinColor") {
+                        if (!full || zoom) { matchedRgb=-1; regions=emptyList() }
+                        else matchColor(result)
+                    }
                     focusX = result.optInt("x")
                     focusY = result.optInt("y")
                     if (!result.optBoolean("tree") && kind.startsWith("PinNode")) removeEditor()
-                    if (!full) { shot?.recycle(); shot = null }
+                    if (!full) { shot?.recycle(); shot = null; treeSnapshot=JSONArray() }
                     lp.width = result.getInt("w")
                     lp.height = result.getInt("h")
+                    // 原浮窗的默认锚点和屏幕重力均为中心，仅在首次展示时定位。
+                    if (input.optString("op") == "init") {
+                        panelX = (size.x - lp.width) / 2
+                        panelY = (size.y - lp.height) / 2
+                    }
                     move()
                     if (!shown) { wm.addView(this,lp); shown = true }
                     invalidate()
@@ -242,7 +389,20 @@ internal object ScreenPickerBridge {
                 measureScreen()
                 val e = event("full")
                 runCatching {
+                    if ((kind=="PinArea" || kind=="PinImage") && service!=null) {
+                        e.put("nodes",service.boundsTree(boundsOnly=true))
+                    }
                     when (kind) {
+                        "PinPoint","PinArea","PinTouchPath" -> {
+                            if (Build.VERSION.SDK_INT >= 30 && service!=null) service.capture { bitmap ->
+                                if (current!==this) { bitmap?.recycle(); return@capture }
+                                if (bitmap!=null && bitmap.width==size.x && bitmap.height==size.y) {
+                                    shot=bitmap
+                                    e.put("frozen",true)
+                                } else bitmap?.recycle()
+                                runCatching { dispatch(e) }.onFailure { fail() }
+                            } else dispatch(e)
+                        }
                         "PinImage","PinColor" -> if (Build.VERSION.SDK_INT >= 30) requireNotNull(service).capture { bitmap ->
                             if (current !== this) { bitmap?.recycle(); return@capture }
                             if (bitmap == null || bitmap.width != size.x || bitmap.height != size.y) {
@@ -253,8 +413,21 @@ internal object ScreenPickerBridge {
                             }
                         }
                         "PinNodePathString","PinNodePathTextString" -> {
-                            val nodes = requireNotNull(service).boundsTree()
-                            if (nodes.length()==0) fail() else dispatch(e.put("nodes",nodes))
+                            val masks = mutableListOf<Rect>()
+                            val sampler = requireNotNull(service)
+                            val targets = mutableListOf<Rect>()
+                            val nodes = sampler.boundsTree(masks, targets=targets)
+                            if (nodes.length()==0) { fail(); return@postDelayed }
+                            treeSnapshot = nodes
+                            e.put("nodes",nodes)
+                            if (Build.VERSION.SDK_INT >= 30) sampler.capture { bitmap ->
+                                if (current !== this) { bitmap?.recycle(); return@capture }
+                                if (bitmap != null && bitmap.width==size.x && bitmap.height==size.y) {
+                                    if (targets.isNotEmpty()) shot = NodeSampleArchive.mask(bitmap,targets,masks)
+                                    bitmap.recycle()
+                                } else bitmap?.recycle()
+                                runCatching { dispatch(e) }.onFailure { fail() }
+                            } else dispatch(e)
                         }
                         else -> dispatch(e)
                     }
@@ -277,7 +450,7 @@ internal object ScreenPickerBridge {
                     val pixels = JSONArray()
                     for (j in 0 until 16) for (i in 0 until 16) pixels.put(thumb.getPixel(i,j) and 0xffffff)
                     if (thumb !== owned) thumb.recycle()
-                    JSONObject().put("pixels",pixels).put("png",Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)).toString()
+                    JSONObject().put("captureRegion",rect).put("pixels",pixels).put("png",Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)).toString()
                 }
                 main.post {
                     busy = false
@@ -287,6 +460,8 @@ internal object ScreenPickerBridge {
                     } else {
                         preview?.recycle()
                         preview = owned
+                        captureRegion=rect
+                        boxes=JSONArray()
                         request.put("value",output.getOrThrow())
                         dispatch(event("cropped"))
                     }
@@ -294,6 +469,52 @@ internal object ScreenPickerBridge {
             },"TouchSample").start()
         }
 
+        @Suppress("DEPRECATION")
+        private fun document(code: Int) {
+            if (code == NodeSampleArchive.EXPORT && shot == null) {
+                Toast.makeText(context,"未能取得截图，无法导出控件树",Toast.LENGTH_SHORT).show()
+                return
+            }
+            documentCode = code
+            removeEditor()
+            removePanel()
+            val intent = if (code==NodeSampleArchive.EXPORT)
+                Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"控件树.ttl")
+            else Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            runCatching {
+                host.getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.id == host.taskId }?.moveToFront()
+                host.startActivityForResult(intent,code)
+            }.onFailure { documentResult(code,null) }
+        }
+        fun documentResult(code: Int, uri: Uri?) {
+            if (current !== this || documentCode!=code) return
+            documentCode=0
+            if (uri==null) { host.moveTaskToBack(true); dispatch(event("refresh")); return }
+            val snapshot=shot
+            val nodes=treeSnapshot
+            val dimensions=Point(size)
+            Thread({
+                val loaded=runCatching {
+                    if (code==NodeSampleArchive.EXPORT) {
+                        NodeSampleArchive.save(host.contentResolver,uri,requireNotNull(snapshot),nodes)
+                        null
+                    } else NodeSampleArchive.load(host.contentResolver,uri,dimensions)
+                }
+                main.post {
+                    val imported=loaded.getOrNull()
+                    if (current!==this) { imported?.first?.recycle();return@post }
+                    host.moveTaskToBack(true)
+                    if (loaded.isFailure) Toast.makeText(context,"无法读写控件树文件",Toast.LENGTH_SHORT).show()
+                    if (imported!=null) {
+                        shot?.recycle()
+                        shot=imported.first
+                        treeSnapshot=imported.second
+                        dispatch(event("full").put("nodes",treeSnapshot))
+                    } else dispatch(event("refresh"))
+                }
+            },"TouchNodeFile").start()
+        }
         private fun removeEditor() {
             editor?.let { runCatching { wm.removeViewImmediate(it) } }
             editor = null
@@ -307,7 +528,7 @@ internal object ScreenPickerBridge {
             input.hint = "搜索"
             input.setSingleLine()
             input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-            val params = WindowManager.LayoutParams((size.x-100*d).toInt(),(48*d).toInt(),lp.type,
+            val params = WindowManager.LayoutParams((size.x-236*d).toInt().coerceAtLeast(1),(48*d).toInt(),lp.type,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
             params.x = (44*d).toInt()
             params.y = top+(4*d).toInt()
@@ -326,27 +547,166 @@ internal object ScreenPickerBridge {
             editor=input
             input.requestFocus()
         }
-        private fun edit(index: Int, initial: Int) {
+        // 预览仅保留一张缩略图，测试完成后立即释放全分辨率截图。
+        private var matched=emptyList<Bitmap>()
+        private var work=java.util.concurrent.atomic.AtomicBoolean(false)
+        private var boxes=JSONArray()
+        private fun recognize(cfg:JSONObject,tap:Boolean){
+            val orientation=resources.configuration.orientation
+            val rotation=wm.defaultDisplay.rotation
+            val displaySize=Point(size.x,size.y)
+            work.set(true)
+            val task=java.util.concurrent.atomic.AtomicBoolean(false)
+            work=task
+            val ocr=cfg.optString("name")=="OCR 测试"
+            val liveOcr=ocr && tap && cfg.optBoolean("touch") && cfg.optJSONObject("ocrAnchor")!=null
+            if (liveOcr && kind=="PinImage" && captureRegion!=null) cfg.put("rect",captureRegion)
+            val previous=boxes.optJSONArray(cfg.optInt("selected",0))
+            val bench=cfg.optBoolean("bench")
+            if(kind=="PinImage")cfg.put("captureRegion",captureRegion)
+            var attempted=false
+            busy=true
+            removeEditor()
+            removePanel()
+            var captureStart=0L
+            fun submit(bitmap:Bitmap?,tree:JSONArray?=null){
+                if(bitmap!=null && captureStart>0)cfg.put("captureNs",System.nanoTime()-captureStart)
+                if(current!==this){bitmap?.recycle();return}
+                if(bitmap!=null && (size.x!=bitmap.width || size.y!=bitmap.height)){bitmap.recycle();fail();return}
+                val start=SystemClock.uptimeMillis()
+                fun progress(n:Int){
+                    if(current!==this || task.get())return
+                    busy=false
+                    dispatch(event("tested").put("progress",n).put("runs",cfg.optInt("runs")))
+                }
+                if(bench)progress(0)
+                RecognitionBridge.run(cfg,bitmap,preview,tree,task::get,::progress){ result->
+                    if(current!==this || task.get()){bitmap?.recycle();return@run}
+                    matched.forEach{it.recycle()}
+                    boxes=result.optJSONArray("hits")?:JSONArray()
+                    matched=if(bitmap!=null && cfg.optString("name")=="找图测试")thumbnails(bitmap,boxes) else emptyList()
+                    bitmap?.recycle()
+                    var completed=false
+                    fun complete(){
+                        if(completed || current!==this || task.get())return
+                        completed=true
+                        busy=false
+                        dispatch(result.put("elapsed",SystemClock.uptimeMillis()-start))
+                    }
+                    val selected=RecognitionBridge.locate(boxes,previous)
+                    result.put("selected",selected.coerceAtLeast(0))
+                    val hit=if (ocr) RecognitionBridge.liveOcrBox(boxes,cfg.optJSONObject("ocrAnchor")) else boxes.optJSONArray(selected)
+                    if(tap && cfg.optBoolean("touch") && ((previous!=null && selected<0) || (ocr && hit==null))){
+                        result.put("error","当前目标已变化，已取消试点")
+                    }
+                    if(tap && !bench && service!=null && cfg.optBoolean("touch") && (!ocr || liveOcr) &&
+                        hit!=null && current===this && service===ScreenSampleService.active &&
+                        !attempted && orientation==resources.configuration.orientation &&
+                        rotation==wm.defaultDisplay.rotation && displaySize==size){
+                        attempted=true
+                        val x=(hit.getInt(0)+hit.getInt(2))/2
+                        val y=(hit.getInt(1)+hit.getInt(3))/2
+                        val points=JSONArray().put(JSONArray(listOf(0,0,x,y,0))).put(JSONArray(listOf(50,0,x,y,1)))
+                        if(x in 0 until size.x && y in 0 until size.y && SampleGesture.replay(service,points,size,{current===this && busy && rotation==wm.defaultDisplay.rotation},::complete)){
+                            main.postDelayed({complete()},1500)
+                            return@run
+                        }
+                        result.put("error","点击失败")
+                    }
+                    complete()
+                }
+            }
+            main.postDelayed({
+                if(current!==this || task.get())return@postDelayed
+                if(kind=="PinImage" && preview==null){
+                    busy=false
+                    dispatch(event("tested").put("error","请先选取图片"))
+                    return@postDelayed
+                }
+                runCatching{
+                    when{
+                        kind.startsWith("PinNode")->submit(null,requireNotNull(service).boundsTree())
+                        kind=="PinImage" && ocr && !liveOcr->submit(null)
+                        service!=null && Build.VERSION.SDK_INT>=30->{
+                            captureStart=System.nanoTime()
+                            service.capture{ if(it==null){if(current===this)fail()}else submit(it) }
+                        }
+                        else->{busy=false;dispatch(event("tested").put("error","无法获取取样画面，请检查授权"))}
+                    }
+                }.onFailure{fail()}
+            },160)
+        }
+
+        private fun thumbnails(frame:Bitmap,hits:JSONArray):List<Bitmap> {
+            if(hits.length() !in 1..100)return emptyList()
+            val density=if(hits.length()==1)d else minOf(2f,kotlin.math.sqrt(500000f/hits.length()/(112*76)))
+            val padding=(16*density+.5f).toInt()
+            return List(hits.length()){i->
+                val a=hits.getJSONArray(i)
+                val src=Rect(a.getInt(0),a.getInt(1),a.getInt(2),a.getInt(3))
+                src.inset(-padding,-padding)
+                src.intersect(0,0,frame.width,frame.height)
+                val scale=minOf(1f,112*density/src.width(),76*density/src.height())
+                val width=(src.width()*scale+.5f).toInt().coerceAtLeast(1)
+                val height=(src.height()*scale+.5f).toInt().coerceAtLeast(1)
+                Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also{thumb->
+                    Canvas(thumb).drawBitmap(frame,src,Rect(0,0,width,height),Paint(Paint.FILTER_BITMAP_FLAG))
+                }
+            }
+        }
+        private fun drawMatch(canvas:Canvas,bounds:RectF,selected:Int){
+            val b=matched.getOrNull(selected)?:return
+            val matrix=Matrix()
+            matrix.setRectToRect(RectF(0f,0f,b.width.toFloat(),b.height.toFloat()),bounds,Matrix.ScaleToFit.CENTER)
+            canvas.drawBitmap(b,matrix,null)
+        }
+        private fun testChoice(cfg:JSONObject){
+            val list=cfg.getJSONArray("list")
+            val options=Array(list.length()){list.getString(it)}
+            val name=cfg.getString("name")
+            val old=cfg.optString("value")
+            fun select(v:String){dispatch(event("parameter").put("name",name).put("value",v))}
+            val builder=android.app.AlertDialog.Builder(context).setTitle(name)
+            if(cfg.optBoolean("multi")){
+                val checked=BooleanArray(options.size){options[it] in old.lines()}
+                builder.setMultiChoiceItems(options,checked){_,i,b->checked[i]=b}
+                    .setPositiveButton("确定"){_,_->select(options.filterIndexed { i,_->checked[i] }.joinToString("\n"))}
+                    .setNegativeButton("取消",null)
+            }else builder.setSingleChoiceItems(options,options.indexOf(old)){dialog,i->dialog.dismiss();select(options[i])}
+            val dialog=builder.create()
+            dialog.window?.setType(lp.type)
+            dialog.show()
+        }
+        private fun edit(index: Int, initial: Int, parameter:JSONObject?=null) {
             removeEditor()
             val input = EditText(context)
-            input.setText(initial.toString())
+            input.setText(parameter?.optString("value") ?: initial.toString())
             input.selectAll()
             input.gravity = Gravity.CENTER
             input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
             input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             val count = when(kind) { "PinPoint" -> 2; "PinColor" -> 3; else -> 4 }
-            val fieldWidth = (lp.width-20*d).toInt()/count
-            val params = WindowManager.LayoutParams(fieldWidth,(42*d).toInt(),lp.type,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
-            params.x = lp.x+(10*d).toInt()+fieldWidth*index
-            params.y = lp.y+(46*d).toInt()
+            val multiline=parameter?.optString("name").orEmpty() in listOf("控件身份","控件路径")
+            if(multiline){
+                input.inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                input.imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                input.gravity=Gravity.START or Gravity.TOP
+                input.setSelection(input.length())
+                input.isVerticalScrollBarEnabled=true
+            }else if(parameter?.optString("name")=="文本")input.inputType=android.text.InputType.TYPE_CLASS_TEXT
+            val fieldWidth = if(parameter!=null)lp.width-(20*d).toInt() else (lp.width-16*d).toInt()/count
+            val params = WindowManager.LayoutParams(fieldWidth,((if(multiline)124 else 42)*d).toInt(),lp.type,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
+            params.x = lp.x+(8*d).toInt()+fieldWidth*index
+            params.y = lp.y+((if (parameter!=null || kind=="PinColor") 46 else if (request.optBoolean("canPlay")) 49 else 33)*d).toInt()
             params.gravity = lp.gravity
             params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
             fun commit() {
                 if (editor !== input) return
                 removeEditor()
-                dispatch(event("edit").put("index",index).put("value",input.text.toString().toIntOrNull() ?: 0))
+                if(parameter!=null)dispatch(event("parameter").put("name",parameter.getString("name")).put("value",input.text.toString()))
+                else dispatch(event("edit").put("index",index).put("value",input.text.toString().toIntOrNull() ?: 0))
             }
-            input.setOnEditorActionListener { _,_,_ -> commit(); true }
+            if(!multiline)input.setOnEditorActionListener { _,_,_ -> commit(); true }
             input.setOnTouchListener { _,motion -> if (motion.action==MotionEvent.ACTION_OUTSIDE) commit(); false }
             wm.addView(input,params)
             editor = input
@@ -369,7 +729,7 @@ internal object ScreenPickerBridge {
                 previousX = x
                 previousY = y
             }
-            val input = event("touch").put("a",e.actionMasked).put("rawX",x).put("rawY",y)
+            val input = event("touch").put("held",e.eventTime-e.downTime).put("a",e.actionMasked).put("rawX",x).put("rawY",y)
                 .put("x",if(full)x else e.x.toInt()).put("y",if(full)y else e.y.toInt())
             if (full && kind=="PinColor") shot?.let {
                 input.put("pixel",it.getPixel(x.coerceIn(0,it.width-1),y.coerceIn(0,it.height-1)))
@@ -440,6 +800,13 @@ internal object ScreenPickerBridge {
                     canvas.restore()
                 }
             }
+            if (full && !zoom && kind=="PinColor" && regions.isNotEmpty()) {
+                val layer=canvas.saveLayer(null,null)
+                canvas.drawColor(0x80000000.toInt())
+                val reveal=Paint().apply { xfermode=PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+                for (r in regions) if (r.width()*r.height() in visibleAreas) canvas.drawRect(r,reveal)
+                canvas.restoreToCount(layer)
+            }
             for (i in 0 until items.length()) {
                 val a=items.getJSONArray(i)
                 fun f(index: Int)=a.getInt(index).toFloat()
@@ -484,6 +851,7 @@ internal object ScreenPickerBridge {
                         canvas.drawRect(0f,y,x,f(4),p)
                         canvas.drawRect(f(3),y,size.x.toFloat(),f(4),p)
                     }
+                    "match"->drawMatch(canvas,RectF(x,y,f(3),f(4)),a.getInt(5))
                     "image"->preview?.let {
                         val matrix=Matrix()
                         matrix.setRectToRect(RectF(0f,0f,it.width.toFloat(),it.height.toFloat()),RectF(x,y,f(3),f(4)),Matrix.ScaleToFit.CENTER)

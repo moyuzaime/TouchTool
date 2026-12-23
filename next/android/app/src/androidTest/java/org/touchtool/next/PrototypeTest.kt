@@ -306,12 +306,21 @@ class PrototypeTest {
         }
         fun node(title:String):AccessibilityNodeInfo {
             var result:AccessibilityNodeInfo?=null
-            waitFor("系统读屏节点 $title"){result=find(automation.rootInActiveWindow,title);result!=null}
+            waitFor("系统读屏节点 $title"){
+                val root = automation.rootInActiveWindow
+                if (root?.packageName == context.packageName) root.refresh()
+                result = find(root,title)
+                result != null
+            }
             return requireNotNull(result)
         }
         try {
             // 兼容同一个测试进程先完成横屏和绘制用例。
             repeat(2){if(Bridge.action(0,-9)!=0)inst.runOnMainSync{RustView.refreshAll()}}
+            // 新建任务后停在未分类，读屏必须先回到示例分组。
+            waitFor("示例页面未获得焦点"){ activity.hasWindowFocus() }
+            inst.runOnMainSync { RustView.refreshAll() }
+            assertTrue(node("P0 示例").performAction(AccessibilityNodeInfo.ACTION_CLICK))
             val task=node("计时示例")
             val event=automation.executeAndWaitForEvent({
                 assertTrue(task.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))

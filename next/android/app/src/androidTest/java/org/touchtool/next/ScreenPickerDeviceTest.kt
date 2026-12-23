@@ -30,6 +30,40 @@ class ScreenPickerDeviceTest {
         assertFalse(preview.getBoolean("full"))
         return button(preview,"save").getString("value")
     }
+    // 不连接服务、不投递手势。仅构造平台手势并检查自建节点树的 .ttl 往返。
+    @Test fun archiveAndStroke() {
+        val size=android.graphics.Point(200,400)
+        val gesture=SampleGesture.build(JSONArray("[[0,0,50,80,0],[50,0,50,80,1]]"),size)
+        assertEquals(1,gesture?.strokeCount)
+        assertEquals(50L,gesture?.getStroke(0)?.duration)
+        assertNull(SampleGesture.build(JSONArray("[[0,0,50,80,0],[50,0,400,80,1]]"),size))
+        val bitmap=android.graphics.Bitmap.createBitmap(100,200,android.graphics.Bitmap.Config.ARGB_8888)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val parts=SampleGesture.timeline(JSONArray("[[0,0,50,80,0],[20,0,60,80,0],[420,0,75,80,1]]"),size)
+            assertEquals(listOf(20L,384L,16L),parts.map { it.getStroke(0).duration })
+            assertTrue(parts[1].getStroke(0).willContinue())
+        }
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        val masked=NodeSampleArchive.mask(bitmap,listOf(android.graphics.Rect(0,0,100,80),android.graphics.Rect(0,90,100,140)),
+            listOf(android.graphics.Rect(0,100,50,120)))
+        assertEquals(android.graphics.Color.WHITE,masked.getPixel(20,10))
+        assertEquals(android.graphics.Color.BLACK,masked.getPixel(20,85))
+        assertEquals(android.graphics.Color.WHITE,masked.getPixel(80,110))
+        assertEquals(android.graphics.Color.BLACK,masked.getPixel(20,110))
+        masked.recycle()
+        val parent=JSONObject().put("clazz","Root").put("id","root").put("index",0)
+        val child=JSONObject().put("clazz","Button").put("text","模拟节点").put("index",1).put("clickable",true)
+        val rows=JSONArray().put(JSONArray("[0,0,100,200,-1,0]").put(parent))
+            .put(JSONArray("[2,8,45,90,0,0]").put(child))
+        val archive=NodeSampleArchive.encode(bitmap,rows)
+        val (decoded,tree)=NodeSampleArchive.decode(archive,size)
+        assertEquals(2,tree.length())
+        assertEquals(90,tree.getJSONArray(1).getInt(2))
+        assertEquals("Button[id=root][1]",tree.getJSONArray(1).getString(5))
+        assertEquals("模拟节点",tree.getJSONArray(1).getJSONObject(6).getString("text"))
+        decoded.recycle()
+        bitmap.recycle()
+    }
     @Test fun simulatedFrames() {
         Bridge.resources=InstrumentationRegistry.getInstrumentation().targetContext.resources
         try {

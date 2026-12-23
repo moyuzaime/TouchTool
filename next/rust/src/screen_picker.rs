@@ -1,6 +1,8 @@
 //! 屏幕取样。预览、拖选与确认均由 Rust 驱动，平台仅按请求提供当前一帧。
 use crate::{catalog::*, graph::*};
 use serde_json::{json, Value};
+#[path = "screen_nodes.rs"]
+mod screen_nodes;
 pub(crate) fn supported(p: &Pin) -> bool {
     !(p.dynamic && p.title == "针脚名")
         && (matches!(
@@ -32,9 +34,26 @@ impl Graph {
     pub(crate) fn screen_request_active(&self) -> bool {
         self.sample_pin().is_some()
     }
+    fn sample_playable(&self, p: &Pin) -> bool {
+        let card = &self.cards[&decode(self.popup).0];
+        match card.definition().id.as_str() {
+            "TOUCH" | "GESTURE" => p.class() == "PinTouchPath" && p.origin == 2,
+            "TOUCH_POINT" => p.class() == "PinPoint" && p.origin == 2,
+            "TOUCH_NODE_FIND" => {
+                p.class() == "PinPoint"
+                    && p.origin == 5
+                    && card
+                        .model
+                        .as_ref()
+                        .and_then(|m| m.pins.get(2))
+                        .is_some_and(|mode| mode.index == 4)
+            }
+            _ => false,
+        }
+    }
     pub(crate) fn screen_request(&self) -> String {
         self.sample_pin()
-            .map(|p| json!({"key":self.popup,"kind":p.class(),"value":p.value}).to_string())
+            .map(|p| json!({"key":self.popup,"kind":p.class(),"value":p.value,"test":crate::recognition::request(self,p),"canPlay":self.sample_playable(p)}).to_string())
             .unwrap_or_default()
     }
     // 只允许写回打开浮窗时的同一卡片和针脚；取消不产生历史。
@@ -55,7 +74,12 @@ impl Graph {
             let Some(value) = data["value"].as_str() else {
                 return 0;
             };
-            if self.sample_pin().is_some_and(|p| p.value != value) {
+            if data["applied"].is_object() {
+                let p = self.sample_pin().unwrap().clone();
+                if !crate::recognition::save(self, &data, &p) {
+                    return 0;
+                }
+            } else if self.sample_pin().is_some_and(|p| p.value != value) {
                 self.update(i, |a| {
                     if a.manual && uid(f) == 8 {
                         a.point.value = value.to_owned();
@@ -85,6 +109,9 @@ fn rgb(c: i32) -> String {
 }
 pub(crate) fn color(value: &str) -> u32 {
     let bytes: Vec<_> = value
+        .split('@')
+        .next()
+        .unwrap_or_default()
         .trim_matches(['(', ')'])
         .split(',')
         .filter_map(|s| s.parse::<u8>().ok())
@@ -97,6 +124,8 @@ pub(crate) fn color(value: &str) -> u32 {
 }
 #[derive(Default)]
 struct Picker {
+    test: RecognitionPanel,
+    test_scroll: i32,
     kind: String,
     value: String,
     full: bool,
@@ -107,6 +136,8 @@ struct Picker {
     last: [i32; 2],
     mode: i32,
     picked: i32,
+    limits: [i32; 2],
+    range: [i32; 2],
     nodes: Vec<Value>,
     selected: Option<usize>,
     points: Vec<[i32; 5]>,
@@ -120,6 +151,14 @@ struct Picker {
     folded: bool,
     tree: bool,
     query: String,
+    node_mode: usize,
+    node_filter: usize,
+    menu: usize,
+    menu_scroll: i32,
+    expanded: std::collections::BTreeSet<usize>,
+    details: screen_nodes::Detail,
+    can_play: bool,
+    frozen: bool,
     scroll: i32,
     zoom: bool,
     start: [i32; 2],
@@ -141,6 +180,9 @@ impl Picker {
     fn reset(&mut self) {
         self.mode = 0;
         self.tree = false;
+        self.details = Default::default();
+        self.expanded.clear();
+        self.menu = 0;
         self.query.clear();
         self.scroll = 0;
         self.zoom = false;
@@ -172,6 +214,15 @@ impl Picker {
             self.points = serde_json::from_value(data["points"].clone()).unwrap_or_default();
         }
         self.picked = color(&self.value) as i32;
+        self.limits = [0, 0];
+        self.range = self
+            .value
+            .split_once('@')
+            .and_then(|(_, r)| {
+                let (lo, hi) = r.split_once("..")?;
+                Some([lo.parse().ok()?, hi.parse().ok()?])
+            })
+            .unwrap_or([0, i32::MAX]);
         if !self.full && self.kind == "PinColor" {
             self.rect = [
                 self.picked >> 16,
@@ -185,20 +236,49 @@ impl Picker {
     fn area(&mut self, x: i32, y: i32, down: bool) {
         let [l, t, r, b] = self.rect;
         if down {
-            let near = |a: i32, b: i32| (x - a).abs().max((y - b).abs()) < self.dp(22);
+            let radius = self.dp(16);
+            let near = |a: i32, b: i32| (x - a).abs().max((y - b).abs()) < radius;
+            self.start = [x, y];
+            self.moved = false;
             self.mode = if r > l && b > t && near(l, t) {
                 1
             } else if r > l && b > t && near(r, b) {
                 2
             } else if contains(self.rect, x, y) {
                 3
+            } else if r > l && b > t {
+                if y < self.h / 2 {
+                    5
+                } else {
+                    4
+                }
             } else {
                 self.rect = [x, y, x, y];
                 2
             };
         } else {
+            self.moved |= self.start != [x, y];
             match self.mode {
                 1 => self.rect = [x.min(r - 1).max(0), y.min(b - 1).max(0), r, b],
+                4 | 5 => {
+                    let dx = (x - self.last[0]) / 5;
+                    let dy = (y - self.last[1]) / 5;
+                    if dx == 0 && dy == 0 {
+                        return;
+                    }
+                    if self.mode == 4 {
+                        self.rect = [
+                            l,
+                            t,
+                            (r + dx).max(l + 1).min(self.w),
+                            (b + dy).max(t + 1).min(self.h),
+                        ];
+                    } else {
+                        let dx = dx.clamp(-l, (self.w - r).max(-l));
+                        let dy = dy.clamp(-t, (self.h - b).max(-t));
+                        self.rect = [l + dx, t + dy, r + dx, b + dy];
+                    }
+                }
                 2 => self.rect = [l, t, x, y],
                 3 => {
                     let dx = (x - self.last[0]).clamp(-l, (self.w - r).max(-l));
@@ -219,7 +299,7 @@ impl Picker {
             t.max(b).clamp(0, self.h),
         ]
     }
-    // 只处理平台提供的可见节点的类名、资源 ID、父子关系和屏幕边界。
+    // 仅选中当前冻结树中的节点，选中时更新其可视边界。
     fn select_node(&mut self, index: usize) {
         if let Some(node) = self.nodes.get(index) {
             self.rect = std::array::from_fn(|i| n(&node[i]));
@@ -227,8 +307,10 @@ impl Picker {
         }
     }
     fn node_path(&self) -> String {
+        self.path_from(self.selected)
+    }
+    fn path_from(&self, mut i: Option<usize>) -> String {
         let mut parts = vec![];
-        let mut i = self.selected;
         while let Some(node) = i.and_then(|k| self.nodes.get(k)) {
             parts.push(text(&node[5]));
             if parts.len() > 127 {
@@ -240,13 +322,18 @@ impl Picker {
         parts.join("\n")
     }
     fn button(&mut self, id: i32) -> Value {
+        if id <= -100 || self.test.region.is_some() && matches!(id, 1 | 2) {
+            return self.test_button(id);
+        }
         match id {
             1 if !self.full => return json!({"op":"cancel"}),
             1 => {
                 self.full = false;
                 self.reset();
             }
-            2 if !self.full => return json!({"op":"save","value":self.value}),
+            2 if !self.full => {
+                return json!({"op":"save","value":self.value,"applied":self.test.applied()})
+            }
             2 => {
                 let [l, t, r, b] = self.ordered();
                 match self.kind.as_str(){
@@ -254,21 +341,72 @@ impl Picker {
                     "PinArea" if l<r&&t<b=>self.value=format!("{}({l},{t},{r},{b})",self.w),
                     "PinImage" if l<r&&t<b=>return json!({"op":"crop","rect":[l,t,r,b]}),
                     "PinImage"|"PinArea"=>return self.draw(),
-                    "PinColor"=>self.value=rgb(self.picked),
+                    "PinColor"=>{
+                        self.value=rgb(self.picked);
+                        if self.range != [0,i32::MAX] {
+                            self.value.push_str(&format!("@{}..{}",self.range[0],self.range[1]));
+                        }
+                    },
                     "PinTouchPath"=>self.value=json!({"anchor":self.anchor,"points":self.points,"width":self.w,"height":self.h}).to_string(),
                     _=>{let path=self.node_path();if path.is_empty(){return self.draw()}self.value=path;}
                 }
                 self.full = false;
                 self.reset();
+                if self.test.testing() {
+                    return self.test_button(-106);
+                }
             }
             3 => return json!({"op":"sample"}),
-            7 => return json!({"op":"play"}),
+            7 if self.can_play && !self.full => {
+                let points = if self.kind == "PinPoint" {
+                    let [x, y, _, _] = self.rect;
+                    vec![[0, 0, x, y, 0], [50, 0, x, y, 1]]
+                } else {
+                    self.points.clone()
+                };
+                return json!({"op":"play","points":points});
+            }
+            26 => return json!({"op":"export"}),
+            27 => return json!({"op":"import"}),
+            28 | 29 => {
+                self.menu = (id - 27) as usize;
+                self.menu_scroll = 0;
+            }
+            30..=41 => {
+                if self.menu == 1 {
+                    self.node_mode = (id - 30) as usize
+                } else if self.menu == 2 {
+                    self.node_filter = (id - 30) as usize
+                }
+                self.menu = 0;
+                self.scroll = 0;
+            }
+            45..=48 | 50..=77 => return self.detail_button(id),
+            44 => self.menu = 0,
             8 => self.tree = true,
             9 => self.tree = false,
-            18 => return json!({"op":"search","text":self.query,"y":self.h/4}),
-            100.. => {
-                self.select_node((id - 100) as usize);
-                self.tree = false;
+            18 => return json!({"op":"search","text":self.query,"y":self.h*3/10}),
+            20000.. => {
+                let i = (id - 20000) as usize;
+                if let Some(info) = self
+                    .nodes
+                    .get_mut(i)
+                    .and_then(|row| row.get_mut(6))
+                    .and_then(Value::as_object_mut)
+                {
+                    let visible = info.get("visible").and_then(Value::as_bool).unwrap_or(true);
+                    info.insert("visible".into(), json!(!visible));
+                }
+            }
+            10000..=19999 => {
+                self.select_node((id - 10000) as usize);
+                return self.detail_button(45);
+            }
+            100..=9999 => {
+                let i = (id - 100) as usize;
+                if !self.expanded.remove(&i) {
+                    self.expanded.insert(i);
+                }
             }
             4 => {
                 self.rect = if self.rect[0] == self.rect[2] || self.rect[1] == self.rect[3] {
@@ -281,18 +419,9 @@ impl Picker {
             6 => return json!({"op":"swap"}),
             10..=13 => self.anchor = id - 10,
             14..=17 => {
-                if let Some(i) = self.selected {
-                    let parent = n(&self.nodes[i][4]);
-                    let next = match id {
-                        14 if parent >= 0 => Some(parent as usize),
-                        15 => self.nodes.iter().position(|v| n(&v[4]) == i as i32),
-                        16 => (0..i).rev().find(|j| n(&self.nodes[*j][4]) == parent),
-                        17 => (i + 1..self.nodes.len()).find(|j| n(&self.nodes[*j][4]) == parent),
-                        _ => None,
-                    };
-                    if let Some(j) = next {
-                        self.select_node(j)
-                    }
+                if let Some(j) = self.relative_node(id, !self.details.open) {
+                    self.select_node(j);
+                    self.details.scroll = 0;
                 }
             }
             24 => return json!({"op":"copy","value":rgb(self.picked).trim_matches(['(',')'])}),
@@ -396,6 +525,8 @@ impl Picker {
             "init" => {
                 *self = Self {
                     kind: text(&e["kind"]).to_owned(),
+                    test: RecognitionPanel::new(e),
+                    can_play: e["canPlay"] == true,
                     value: text(&e["value"]).to_owned(),
                     w: n(&e["w"]).max(1),
                     h: n(&e["h"]).max(1),
@@ -405,12 +536,49 @@ impl Picker {
                 };
                 self.reset();
             }
+            "tested" => {
+                self.test.result = e.clone();
+            }
+            "parameter"
+                if matches!(text(&e["name"]), "控件身份" | "控件路径")
+                    && matches!(
+                        self.kind.as_str(),
+                        "PinNodePathString" | "PinNodePathTextString"
+                    ) =>
+            {
+                self.value = text(&e["value"]).to_owned();
+                self.test.result = Value::Null;
+            }
+            "parameter" => {
+                if e["name"] != "查找区域"
+                    || crate::recognition::area(text(&e["value"]), self.w, self.h).is_some()
+                {
+                    if matches!(text(&e["name"]), "相似度" | "置信度")
+                        && !self.test.edit
+                        && !text(&e["value"]).parse::<u8>().is_ok_and(|v| v <= 100)
+                    {
+                        return self.draw();
+                    }
+                    self.test.set(text(&e["name"]), text(&e["value"]));
+                    if !self.test.edit
+                        && self.test.testing()
+                        && matches!(text(&e["name"]), "识别方式" | "查找区域")
+                    {
+                        return self.test_button(-106);
+                    }
+                }
+            }
+            "back" if self.test.edit => return self.test_button(-102),
             "edit" => {
                 let i = n(&e["index"]) as usize;
                 if self.kind == "PinColor" && i < 3 {
                     self.rect[i] = n(&e["value"]).clamp(0, 255);
                     self.picked = (self.rect[0] << 16) | (self.rect[1] << 8) | self.rect[2];
                     self.value = rgb(self.picked);
+                    if self.range != [0, i32::MAX] {
+                        self.value
+                            .push_str(&format!("@{}..{}", self.range[0], self.range[1]));
+                    }
                 } else if i < 4 {
                     self.rect[i] = n(&e["value"]).clamp(-1000000, 1000000);
                     let [l, t, r, b] = self.rect;
@@ -423,6 +591,7 @@ impl Picker {
             }
             "full" => {
                 self.full = true;
+                self.frozen = e["frozen"] == true;
                 self.w = n(&e["w"]).max(1);
                 self.h = n(&e["h"]).max(1);
                 self.reset();
@@ -430,14 +599,31 @@ impl Picker {
             }
             "cropped" => {
                 self.full = false;
-                self.reset()
+                self.reset();
+                if self.test.testing() {
+                    return self.test_button(-106);
+                }
             }
             "search" => {
                 self.query = text(&e["text"]).to_owned();
+                self.expanded.clear();
+                if !self.query.is_empty() {
+                    self.expanded.extend(0..self.nodes.len());
+                }
                 self.scroll = 0;
+            }
+            "colors" if self.full && self.kind == "PinColor" && n(&e["rgb"]) == self.picked => {
+                let a = n(&e["lo"]).max(0);
+                let b = n(&e["hi"]).max(a);
+                self.limits = [a, b];
+                if b > 0 {
+                    self.range = [self.range[0].clamp(a, b), self.range[1].clamp(a, b)];
+                }
             }
             "pixel" => self.picked = n(&e["pixel"]) & 0xffffff,
             "rotate" => return self.button(1),
+            "back" if self.details.open => return self.button(46),
+            "back" if self.menu != 0 => return self.button(44),
             "back" if self.tree => return self.button(9),
             "back" => return self.button(1),
             "touch" => {
@@ -457,6 +643,69 @@ impl Picker {
                         .find(|(r, _)| contains(*r, x, y))
                         .map_or(0, |(_, id)| *id);
                 }
+                if self.pressed == -119 {
+                    let x0 = self.dp(30);
+                    let length = (self.dp(196)).max(1);
+                    let level = ((x - x0).clamp(0, length) * 100 + length / 2) / length;
+                    let key = if self.test.rows[self.test.row]["name"] == "OCR 测试" {
+                        "置信度"
+                    } else {
+                        "相似度"
+                    };
+                    self.test.set(key, &level.to_string());
+                    if action == 1 {
+                        self.pressed = 0;
+                    }
+                    return self.draw();
+                }
+                if !self.full && self.test.testing() && !self.folded && self.last[1] >= self.dp(46)
+                {
+                    if action == 0 && self.pressed == 0 {
+                        self.pressed = -80;
+                    }
+                    if action == 2 && (self.pressed == -81 || (self.last[1] - y).abs() > self.dp(5))
+                    {
+                        self.test_scroll = self.test_scroll.saturating_add(self.last[1] - y).max(0);
+                        self.pressed = -81;
+                        self.last[1] = y.max(self.dp(46));
+                        return self.draw();
+                    }
+                }
+                if self.full && self.kind == "PinColor" && self.limits[1] > self.limits[0] {
+                    let [a, b] = self.limits;
+                    let half = self.dp(144).min(self.w / 2 - self.dp(16)).max(1);
+                    if action == 0
+                        && (y - self.h + self.dp(152)).abs() < self.dp(24)
+                        && (x - self.w / 2).abs() <= half + self.dp(14)
+                    {
+                        self.pressed = -70;
+                    }
+                    if (-72..=-70).contains(&self.pressed) {
+                        let fraction =
+                            ((x - self.w / 2 + half) as f64 / (2 * half) as f64).clamp(0., 1.);
+                        let v = a + ((b - a) as f64 * fraction).round() as i32;
+                        if self.pressed == -70 {
+                            self.pressed = if (self.range[0] - v).abs() <= (self.range[1] - v).abs()
+                            {
+                                -71
+                            } else {
+                                -72
+                            };
+                        }
+                        if self.pressed == -71 {
+                            self.range[0] = v.min(self.range[1]);
+                        } else {
+                            self.range[1] = v.max(self.range[0]);
+                        }
+                        if action == 1 {
+                            self.pressed = 0;
+                        }
+                        return self.draw();
+                    }
+                }
+                if self.node_drag(x, y, action) {
+                    return self.draw();
+                }
                 if self.tree && action == 2 && (self.pressed >= 100 || self.pressed == -1) {
                     let dy = self.last[1] - y;
                     if self.pressed == -1 || dy.abs() > self.dp(5) {
@@ -473,11 +722,15 @@ impl Picker {
                             .iter()
                             .any(|(r, i)| *i == id && contains(*r, x, y))
                         {
+                            if self.tree && (100..10000).contains(&id) && n(&e["held"]) >= 500 {
+                                self.select_node((id - 100) as usize);
+                                return self.draw();
+                            }
                             return self.button(id);
                         }
                     }
                 } else if self.tree {
-                    if action == 1 && y < self.h / 4 {
+                    if action == 1 && y < self.h * 3 / 10 {
                         return self.button(9);
                     }
                 } else if !self.full {
@@ -486,8 +739,7 @@ impl Picker {
                     let x = x.clamp(0, self.w - 1);
                     let y = y.clamp(0, self.h - 1);
                     match self.kind.as_str() {
-                        "PinPoint" => self.rect = [x, y, x, y],
-                        "PinColor" => {
+                        "PinPoint" | "PinColor" => {
                             // 拖动以五分之一速度精调；轻点直接改到触点。像素由当前冻结截图读取。
                             if action == 0 {
                                 self.start = [x, y];
@@ -512,24 +764,35 @@ impl Picker {
                                 self.zoom = false
                             }
                             self.rect = [px, py, px, py];
-                            if px != x || py != y {
-                                return json!({"op":"pixel","x":px,"y":py});
+                            if self.kind == "PinColor" {
+                                self.limits = [0, 0];
+                                self.range = [0, i32::MAX];
+                                if px != x || py != y {
+                                    return json!({"op":"pixel","x":px,"y":py});
+                                }
+                                self.picked = n(&e["pixel"]) & 0xffffff;
                             }
-                            self.picked = n(&e["pixel"]) & 0xffffff;
                         }
                         "PinArea" | "PinImage" => {
                             self.area(x, y, action == 0);
                             if action == 1 {
-                                self.rect = self.ordered()
+                                if !self.moved {
+                                    if self.rect[0] == self.rect[2] || self.rect[1] == self.rect[3]
+                                    {
+                                        if let Some(i) = self.hit_node(x, y) {
+                                            self.select_node(i)
+                                        }
+                                    } else {
+                                        self.rect = [0; 4]
+                                    }
+                                }
+                                self.rect = self.ordered();
+                                self.mode = 0;
                             }
                         }
                         "PinTouchPath" => self.gesture(e, x, y, action),
                         _ => {
-                            if let Some(i) = self
-                                .nodes
-                                .iter()
-                                .rposition(|v| contains(std::array::from_fn(|j| n(&v[j])), x, y))
-                            {
+                            if let Some(i) = self.hit_node(x, y) {
                                 self.select_node(i)
                             }
                         }
@@ -564,36 +827,84 @@ impl Picker {
         let w = if self.full {
             self.w
         } else {
-            dp(if self.kind == "PinPoint" { 176 } else { 280 }).min(self.w)
+            dp(if self.test.testing() {
+                self.test.panel_width()
+            } else if self.test.enabled() {
+                264
+            } else {
+                match self.kind.as_str() {
+                    "PinPoint" | "PinImage" => 128,
+                    "PinTouchPath" => 144,
+                    "PinArea" => 240,
+                    "PinColor" => 224,
+                    _ => 264,
+                }
+            })
+            .min(self.w)
         };
         let h = if self.full {
             self.h
+        } else if self.test.testing() && !self.folded {
+            self.test_draw(&mut items, w, surface, ink)
         } else if self.folded {
             dp(52)
         } else {
             dp(match self.kind.as_str() {
-                "PinPoint" | "PinArea" => 136,
+                "PinPoint" | "PinArea" => {
+                    if self.can_play {
+                        134
+                    } else {
+                        118
+                    }
+                }
+                "PinImage" if self.test.enabled() => 184,
+                "PinImage" => 170,
+                "PinTouchPath" => {
+                    if self.can_play {
+                        218
+                    } else {
+                        202
+                    }
+                }
                 "PinColor" => 222,
                 _ => 204,
             })
             .min(self.h)
         };
         let cx = w / 2;
-        if !self.full {
-            items.push(json!(["fill", 0, 0, w, h, surface, 16]));
-            items.push(json!(["text", dp(49), dp(25), title, 15, ink, dp(94)]));
-            if !matches!(self.kind.as_str(), "PinPoint" | "PinTouchPath") {
-                items.push(button(
-                    w - dp(64),
-                    dp(24),
-                    5,
-                    if self.folded {
-                        "icon_zoom_out_map"
-                    } else {
-                        "icon_zoom_in_map"
-                    },
-                ));
-                items.push(button(w - dp(22), dp(24), 6, "swap_horiz"));
+        if !self.full && self.test.testing() && !self.folded {
+            if !self.test.edit && !self.test.choose {
+                for (i, name) in ["arrow_back", "save", icon].iter().enumerate() {
+                    let x = cx + (i as i32 - 1) * dp(38);
+                    let y = h - dp(26);
+                    let mut cmd = button(x, y, i as i32 + 1, name);
+                    if self.test.panel_width() != 264 {
+                        items.push(json!([
+                            "fill",
+                            x - dp(14),
+                            y - dp(14),
+                            x + dp(14),
+                            y + dp(14),
+                            primary,
+                            14
+                        ]));
+                        cmd[4] = json!(if self.dark { 0x333337 } else { 0xffffff });
+                    }
+                    items.push(cmd);
+                }
+            }
+        } else if !self.full {
+            let panel = if self.dark { 0x333337 } else { 0xe6e6e6 };
+            let title_y = if self.can_play || self.test.enabled() {
+                26
+            } else {
+                19
+            };
+            items.push(json!(["fill", 0, 0, w, h, panel, 16]));
+            items.push(json!(["text", dp(41), dp(title_y), title, 16, ink, dp(66)]));
+
+            if self.folded {
+                items.push(button(w - dp(24), dp(24), 5, "icon_zoom_out_map"));
             }
             if !self.folded {
                 match self.kind.as_str() {
@@ -634,23 +945,38 @@ impl Picker {
                             items.push(button(w - dp(28), dp(110), 24, "copy"));
                             items.push(button(w - dp(28), dp(147), 25, "copy"));
                         }
-                        let width = (w - dp(20)) / titles.len() as i32;
+                        let width = (w - dp(16)) / titles.len() as i32;
+                        let top = if self.kind == "PinColor" {
+                            50
+                        } else if self.can_play {
+                            52
+                        } else {
+                            36
+                        };
                         for (i, name) in titles.iter().enumerate() {
-                            let x = dp(10) + width * i as i32;
-                            items.push(json!(["box", x, dp(50), x + width, dp(84), ink, 16]));
+                            let x = dp(8) + width * i as i32;
+                            items.push(json!([
+                                "box",
+                                x,
+                                dp(top),
+                                x + width,
+                                dp(top + 36),
+                                if self.dark { 0xaaaaaa } else { 0x797979 },
+                                12
+                            ]));
                             items.push(json!([
                                 "fill",
                                 x + width / 2 - dp(10),
-                                dp(42),
+                                dp(top - 7),
                                 x + width / 2 + dp(10),
-                                dp(57),
-                                surface,
+                                dp(top + 7),
+                                panel,
                                 0
                             ]));
                             items.push(json!([
                                 "text",
                                 x + width / 2,
-                                dp(49),
+                                dp(top),
                                 name,
                                 11,
                                 ink,
@@ -659,24 +985,25 @@ impl Picker {
                             items.push(json!([
                                 "text",
                                 x + width / 2,
-                                dp(68),
+                                dp(top + 18),
                                 self.rect[i].to_string(),
                                 13,
                                 ink,
                                 width
                             ]));
                             self.buttons
-                                .push(([x, dp(48), x + width, dp(86)], 20 + i as i32));
+                                .push(([x, dp(top - 2), x + width, dp(top + 38)], 20 + i as i32));
                         }
                     }
-                    "PinImage" => {
-                        items.push(json!(["image", dp(12), dp(46), w - dp(12), h - dp(52)]))
+                    "PinImage" if self.test.enabled() => {
+                        items.push(json!(["image", dp(8), dp(44), w - dp(8), dp(140)]))
                     }
+                    "PinImage" => items.push(json!(["image", dp(16), dp(30), w - dp(16), dp(126)])),
                     "PinTouchPath" => items.push(json!([
                         "path",
                         self.points,
                         primary,
-                        [dp(10), dp(46), w - dp(10), h - dp(52)]
+                        [dp(8), h - dp(172), w - dp(8), h - dp(54)]
                     ])),
                     _ => {
                         for (i, line) in self
@@ -701,16 +1028,38 @@ impl Picker {
                         }
                     }
                 }
-                if self.kind == "PinTouchPath" {
-                    items.push(button(w - dp(24), dp(24), 7, "play_arrow"));
+                if self.can_play {
+                    let x = w - dp(26);
+                    items.push(json!([
+                        "fill",
+                        x - dp(14),
+                        dp(12),
+                        x + dp(14),
+                        dp(40),
+                        primary,
+                        14
+                    ]));
+                    let mut play = button(x, dp(26), 7, "play_arrow");
+                    play[4] = json!(panel);
+                    items.push(play);
                 }
                 for (i, name) in ["arrow_back", "save", icon].iter().enumerate() {
-                    items.push(button(
-                        cx + (i as i32 - 1) * dp(46),
-                        h - dp(24),
-                        i as i32 + 1,
-                        name,
-                    ));
+                    let x = cx + (i as i32 - 1) * dp(38);
+                    let y = h - dp(26);
+                    let mut cmd = button(x, y, i as i32 + 1, name);
+                    if self.kind != "PinImage" {
+                        items.push(json!([
+                            "fill",
+                            x - dp(14),
+                            y - dp(14),
+                            x + dp(14),
+                            y + dp(14),
+                            primary,
+                            14
+                        ]));
+                        cmd[4] = json!(panel);
+                    }
+                    items.push(cmd);
                 }
             }
         } else {
@@ -719,7 +1068,7 @@ impl Picker {
             let mut tools = vec![(1, "arrow_back"), (2, "icon_check")];
             match self.kind.as_str() {
                 "PinPoint" | "PinColor" => {
-                    let (x, y) = if self.zoom {
+                    let (x, y) = if self.zoom && (self.kind == "PinColor" || self.frozen) {
                         (cx, h / 2)
                     } else {
                         (self.rect[0], self.rect[1])
@@ -728,6 +1077,55 @@ impl Picker {
                     let pos = x.max(dp(64)).min(w - dp(64));
                     let top = if y > dp(112) { y - dp(64) } else { y + dp(64) };
                     let color = self.kind == "PinColor";
+                    if color && !self.zoom && self.limits[1] > self.limits[0] {
+                        let [a, b] = self.limits;
+                        let half = dp(144).min(w / 2 - dp(16)).max(1);
+                        let cy = h - dp(152);
+                        let [lo, hi] = self.range.map(|v| {
+                            cx - half + ((v - a) as i64 * (2 * half) as i64 / (b - a) as i64) as i32
+                        });
+                        items.push(json!([
+                            "fill",
+                            cx - half,
+                            cy - dp(6),
+                            cx + half,
+                            cy + dp(6),
+                            surface,
+                            6
+                        ]));
+                        items.push(json!(["fill", lo, cy - dp(6), hi, cy + dp(6), accent, 6]));
+                        for (i, tx) in [lo, hi].into_iter().enumerate() {
+                            items.push(json!([
+                                "fill",
+                                tx - dp(2),
+                                cy - dp(20),
+                                tx + dp(2),
+                                cy + dp(20),
+                                accent,
+                                2
+                            ]));
+                            if self.pressed == -71 - i as i32 {
+                                items.push(json!([
+                                    "fill",
+                                    tx - dp(40),
+                                    cy - dp(56),
+                                    tx + dp(40),
+                                    cy - dp(24),
+                                    surface,
+                                    16
+                                ]));
+                                items.push(json!([
+                                    "text",
+                                    tx,
+                                    cy - dp(40),
+                                    self.range[i].to_string(),
+                                    13,
+                                    ink,
+                                    dp(76)
+                                ]));
+                            }
+                        }
+                    }
                     items.push(json!([
                         "fill",
                         pos - dp(60),
@@ -740,7 +1138,7 @@ impl Picker {
                     let label = if color {
                         format!("#{:06X}", self.picked)
                     } else {
-                        format!("{x}, {y}")
+                        format!("{}, {}", self.rect[0], self.rect[1])
                     };
                     items.push(json!([
                         "text",
@@ -787,6 +1185,24 @@ impl Picker {
                 }
                 "PinArea" | "PinImage" => {
                     items.push(json!(["mask", l, t, r, b]));
+                    for (y, name, symbol) in [
+                        (h / 4, "位置微调区", "icon_my_location"),
+                        (3 * h / 4, "大小微调区", "icon_zoom_out_map"),
+                    ] {
+                        if l >= r || t >= b || !contains([l, t, r, b], cx, y) {
+                            items.push(json!([
+                                "fill",
+                                cx - dp(67),
+                                y - dp(19),
+                                cx + dp(67),
+                                y + dp(19),
+                                surface,
+                                19
+                            ]));
+                            items.push(json!(["icon", cx - dp(39), y, symbol, ink]));
+                            items.push(json!(["text", cx + dp(12), y, name, 14, ink, dp(81)]));
+                        }
+                    }
                     if l < r && t < b {
                         items.push(json!(["box", l, t, r, b, accent, 0]));
                         items.push(json!(["icon", l, t, "icon_drag_left_top", accent]));
@@ -817,29 +1233,83 @@ impl Picker {
                             "text",
                             cx,
                             dp(60),
-                            self.nodes[i][5],
+                            text(&self.nodes[i][6]["id"]),
                             13,
                             ink,
                             w - dp(32)
                         ]));
                     }
-                    tools.extend([
-                        (8, "more_horiz"),
-                        (14, "icon_keyboard_arrow_up"),
-                        (15, "keyboard_arrow_down"),
-                        (16, "icon_keyboard_arrow_left"),
-                        (17, "icon_keyboard_arrow_right"),
-                    ]);
+                    tools.push((8, "more_horiz"));
                 }
             }
-            let cy = if t > h - dp(116) { dp(68) } else { h - dp(68) };
+            let node = self.kind.starts_with("PinNode");
+            let area =
+                (node || matches!(self.kind.as_str(), "PinImage" | "PinArea")) && l < r && t < b;
+            let cy = if area {
+                if h < b - t + dp(56) {
+                    b - dp(32)
+                } else if h < b + dp(56) {
+                    t - dp(32)
+                } else {
+                    b + dp(32)
+                }
+            } else if t > h - dp(116) {
+                dp(68)
+            } else {
+                h - dp(88)
+            };
+            let cy = if node {
+                let cy = if area && (b - t) * 2 > h {
+                    b - dp(68)
+                } else if area && b + dp(96) < h {
+                    b + dp(32)
+                } else if area && t >= dp(96) {
+                    t - dp(64)
+                } else {
+                    h - dp(120)
+                };
+                let center = if area { (l + r) / 2 } else { cx };
+                let step = dp(36).min(w / 5);
+                let center = center.clamp(step * 5 / 2, w - step * 5 / 2);
+                for (j, name) in [
+                    "icon_keyboard_arrow_up",
+                    "keyboard_arrow_down",
+                    "icon_keyboard_arrow_left",
+                    "icon_keyboard_arrow_right",
+                    "icon_visibility",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let x = center + (j as i32 - 2) * step;
+                    let y = cy + dp(42);
+                    items.push(json!([
+                        "fill",
+                        x - step / 2,
+                        y - dp(17),
+                        x + step / 2,
+                        y + dp(17),
+                        surface,
+                        16
+                    ]));
+                    items.push(button(x, y, if j == 4 { 45 } else { 14 + j as i32 }, name));
+                }
+                cy
+            } else {
+                cy
+            };
             let step = dp(44).min((w - dp(12)) / tools.len() as i32);
-            let left = cx - step * tools.len() as i32 / 2;
+            let tw = step * tools.len() as i32;
+            let left = if area {
+                ((l + r - tw) / 2).clamp(0, w - tw)
+            } else {
+                cx - tw / 2
+            };
             items.push(json!([
                 "fill",
                 left - dp(4),
                 cy - dp(24),
-                w - left + dp(4),
+                left + tw + dp(4),
                 cy + dp(24),
                 surface,
                 24
@@ -848,76 +1318,31 @@ impl Picker {
                 items.push(button(left + step / 2 + step * i as i32, cy, id, name));
             }
         }
+        if !self.full && self.test.enabled() && !self.folded && !self.test.edit && !self.test.choose
+        {
+            let x = w - dp(26);
+            items.push(button(w - dp(62), dp(26), 5, "icon_zoom_in_map"));
+            items.push(json!([
+                "fill",
+                x - dp(14),
+                dp(12),
+                x + dp(14),
+                dp(40),
+                primary,
+                14
+            ]));
+            let mut switch = button(x, dp(26), -113, "swap_horiz");
+            switch[4] = json!(if self.dark { 0x333337 } else { 0xffffff });
+            items.push(switch);
+        }
         self.buttons.extend(targets);
         if self.tree {
-            self.buttons.clear();
-            let top = h / 4;
-            items.push(json!(["fill", 0, top, w, h, surface, 24]));
-            items.push(json!(["icon", dp(28), top + dp(28), "search", ink]));
-            items.push(json!([
-                "text",
-                cx,
-                top + dp(28),
-                if self.query.is_empty() {
-                    "搜索"
-                } else {
-                    &self.query
-                },
-                14,
-                ink,
-                w - dp(100)
-            ]));
-            items.push(json!([
-                "icon",
-                w - dp(26),
-                top + dp(28),
-                "keyboard_arrow_down",
-                ink
-            ]));
-            self.buttons.push(([0, top, w - dp(52), top + dp(56)], 18));
-            self.buttons.push(([w - dp(52), top, w, top + dp(56)], 9));
-            // 不额外请求节点内容，直接在当前快照的类名、ID、序号中筛选。
-            let q = self.query.to_lowercase();
-            let rows: Vec<_> = self
-                .nodes
-                .iter()
-                .enumerate()
-                .filter(|(_, node)| text(&node[5]).to_lowercase().contains(&q))
-                .collect();
-            let row_h = dp(44);
-            let y0 = top + dp(56);
-            self.scroll = self
-                .scroll
-                .min((rows.len() as i32 * row_h - (h - y0) + dp(48)).max(0));
-            for (index, (id, node)) in rows.into_iter().enumerate() {
-                let y = y0 + index as i32 * row_h - self.scroll;
-                if y < y0 || y + row_h > h {
-                    continue;
-                }
-                let mut depth = 0;
-                let mut parent = n(&node[4]);
-                while parent >= 0 && depth < 8 {
-                    depth += 1;
-                    parent = n(&self.nodes[parent as usize][4]);
-                }
-                let x = dp(16 + depth * 12);
-                if self.selected == Some(id) {
-                    items.push(json!(["box", dp(8), y, w - dp(8), y + row_h, primary, 10]));
-                }
-                items.push(json!(["icon", x, y + row_h / 2, "icon_visibility", ink]));
-                items.push(json!([
-                    "text",
-                    (x + w) / 2,
-                    y + row_h / 2,
-                    node[5],
-                    13,
-                    ink,
-                    w - x - dp(36)
-                ]));
-                self.buttons.push(([0, y, w, y + row_h], 100 + id as i32));
-            }
+            self.draw_nodes(&mut items, [surface, ink, primary]);
         }
-        json!({"op":"draw","w":w,"h":h,"full":self.full,"items":items,"zoom":self.zoom,"x":self.rect[0],"y":self.rect[1],"tree":self.tree})
+        if self.details.open {
+            self.draw_detail(&mut items, [surface, ink, primary]);
+        }
+        json!({"op":"draw","w":w,"h":h,"full":self.full,"items":items,"zoom":self.zoom,"x":self.rect[0],"y":self.rect[1],"tree":self.tree,"rgb":self.picked,"range":self.range})
     }
 }
 
@@ -1069,3 +1494,5 @@ mod tests {
         assert_eq!(p.node_path(), "Root[0]");
     }
 }
+
+include!("recognition_panel.rs");

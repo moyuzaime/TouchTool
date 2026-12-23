@@ -12,7 +12,9 @@ import java.io.File
 
 /** 使用独立输出验证真实命中编号和编辑结果，不拍摄手机桌面、应用目录或系统授权对话框。 */
 class FieldDeviceTest {
-    @Test fun controls() {
+    @get:org.junit.Rule val foreground = ForegroundRenderRule()
+
+    @Test(timeout = 20000) fun controls() {
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val reader=ImageReader.newInstance(864,1728,PixelFormat.RGBA_8888,3)
         Bridge.resources=ctx.resources
@@ -124,6 +126,17 @@ class FieldDeviceTest {
             // 保证截图只展示公开的系统设置应用。
             if(shown.size==1 && shown.values.first().endsWith(" com.android.settings"))frame("rust-apps")
             click(50);remove()
+            add(1191,"新建列表")
+            click(10026+serial*64)
+            assertTrue(frame("rust-list-type").containsKey(4000))
+            click(4000)
+            remove()
+            add(1208,"新建字典")
+            click(10027+serial*64)
+            assertTrue(frame("rust-map-type").containsKey(4000))
+            click(4000)
+            frame("rust-map")
+            remove()
             add(1017,"外部调用")
             assertEquals(88,click(pin(6)))
             frame("rust-icons")

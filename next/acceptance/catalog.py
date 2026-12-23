@@ -49,7 +49,7 @@ def main():
     files = {tests: "".join(rows)}
     names = {"icon_graph_2", "icon_add", "icon_settings", "icon_line_curve", "icon_variables",
              "icon_area", "icon_palette", "icon_image", "icon_data_array", "icon_gesture", "icon_drag_pan", "icon_my_location", "icon_remove"}
-    names.update(['icon_check_circle', 'icon_cancel', 'icon_help', 'icon_more_horiz', 'icon_search', 'icon_check', 'icon_zoom_out_map', 'icon_drag_left_top', 'icon_drag_right_bottom', 'icon_radio_button_checked', 'icon_keyboard_arrow_up', 'icon_keyboard_arrow_left', 'icon_keyboard_arrow_right', 'icon_visibility', 'icon_zoom_in_map', 'icon_assignment', 'icon_notifications', 'icon_folder', 'icon_widgets', 'icon_text_fields', 'icon_upload', 'icon_share', 'icon_edit', 'icon_delete'])
+    names.update(['icon_check_circle', 'icon_cancel', 'icon_help', 'icon_more_horiz', 'icon_search', 'icon_check', 'icon_zoom_out_map', 'icon_drag_left_top', 'icon_drag_right_bottom', 'icon_radio_button_checked', 'icon_keyboard_arrow_up', 'icon_keyboard_arrow_left', 'icon_keyboard_arrow_right', 'icon_visibility', 'icon_zoom_in_map', 'icon_assignment', 'icon_notifications', 'icon_folder', 'icon_widgets', 'icon_text_fields', 'icon_download', 'icon_upload', 'icon_share', 'icon_edit', 'icon_delete'])
     dialog = ROOT / "app/src/main/java/top/bogey/touch_tool/ui/blueprint/selecter/select_icon/SelectIconDialog.java"
     names.update(re.findall(r"R.drawable.(icon_\w+)", dialog.read_text(encoding="utf8").split("private List<Integer> getPresetIcons()")[1].split("return icons;")[0]))
     # 原版多选按标题、说明和原始值过滤，说明从同一组选项资源逐位提取。

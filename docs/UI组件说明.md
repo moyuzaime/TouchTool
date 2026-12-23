@@ -67,7 +67,34 @@
 - 应用页在 ① 搜索，② 切换筛选，点 ③ 选择应用。列表范围取决于系统可见性。手柄页在 ① 选择任意手柄或指定手柄，在 ② 选按键，③ 录入或测试，④ 设置触发方式。
 - 图标页在 ① 切换来源，在 ② 选择图标。多选下拉在 ① 搜索或清空，在 ② 逐项勾选。搜索范围包括选项标题、说明和原始值，支持正则表达式。例如在「打开应用」的启动标记中输入「新建任务栈」可找到对应标记。
 - 控件条件可以增删，确认后回填。脚本页在 ② 编辑，使用顶部 ① 预览，③ 查看输出。公式可插入函数，卡片按表达式中的单字母变量生成参数针脚。
-- 位置、区域、颜色、图片和控件取样需要用户主动启用取样服务并发起取样。手势预览只显示轨迹。测试使用模拟画面，未开启手机的取样权限。
+
+#### Rust 专用卡片与取样
+
+下图为 K70 使用测试数据绘制的原型界面。屏幕取样、手势回放和识别试点需要相应系统授权。请在可安全点击的页面试用。
+
+| 列表元素类型 | 字典值类型 | 新建字典 |
+|---|---|---|
+| [<img src="ui/images/rust-list-type.png" width="245" alt="列表元素类型">](ui/images/rust-list-type.png) | [<img src="ui/images/rust-map-type.png" width="245" alt="字典值类型">](ui/images/rust-map-type.png) | [<img src="ui/images/rust-map.png" width="245" alt="新建字典">](ui/images/rust-map.png) |
+
+- ① 选择列表元素类型，或分别选择字典的键和值类型。在 ② 的下拉列表中滚动选项。右图 ② 可继续添加行。兼容的下游卡片随类型更新，撤销时一起恢复。
+- 输入配置按行编辑名称、类型和默认值，改名会同步配对输出。删除后重新添加列表或字典元素，仍沿用当前列的类型。
+
+| 区域微调 | 手势回放 | 控件树 | 控件属性 |
+|---|---|---|---|
+| [<img src="ui/images/rust-area.png" width="205" alt="区域微调">](ui/images/rust-area.png) | [<img src="ui/images/rust-gesture.png" width="205" alt="手势回放">](ui/images/rust-gesture.png) | [<img src="ui/images/rust-node-tree.png" width="205" alt="控件树">](ui/images/rust-node-tree.png) | [<img src="ui/images/rust-node-details.png" width="205" alt="控件属性">](ui/images/rust-node-details.png) |
+
+- 区域页上半屏 ① 微调位置，下半屏微调尺寸。拖动 ② 的角点修改范围，③ 确认或返回。手势页点 ① 播放 ② 的轨迹，③ 可返回、保存或重录。支持回放的动作会向系统发送真实手势。
+- 控件树 ① 可搜索。② 导出或导入 `.ttl` 文件，③ 切换筛选条件。点行展开，长按选择。点 ④ 查看详情。导出包含截图及节点内容，分享前请检查隐私信息。
+- 详情 ① 切换常用与全部属性，② 复制单项，③ 导航至有对应关系的节点。未获取到的属性显示为短横线。
+
+| 找图测试 | 识别参数 | 颜色测试 | OCR 测试 |
+|---|---|---|---|
+| [<img src="ui/images/rust-recognize.png" width="205" alt="找图测试">](ui/images/rust-recognize.png) | [<img src="ui/images/rust-threshold.png" width="205" alt="识别参数">](ui/images/rust-threshold.png) | [<img src="ui/images/rust-color.png" width="205" alt="颜色测试">](ui/images/rust-color.png) | [<img src="ui/images/rust-ocr.png" width="205" alt="OCR 测试">](ui/images/rust-ocr.png) |
+
+- 找图测试 ① 打开参数，② 选识别方式和区域，③ 可同帧测速或重新识别。「识别并点击」会在当前画面重新确认目标。参数页 ① 修改阈值，② 选择偏好，③ 应用并识别。回到浮窗点保存才会写入卡片。
+- 颜色测试 ① 调整相似度，② 重新识别或试点。OCR 测试 ① 显示模型，② 调整置信度。图中为未安装模型的状态。原型尚无模型管理页面。
+- 实测范围包括原型自身测试页的真实截屏、节点获取和一次短划动回放。控件树往返、识别与参数测试使用合成数据，未在其他应用上执行试点。
+
 
 | 手动执行半展开 | 框选两张卡 |
 |---|---|

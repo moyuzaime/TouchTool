@@ -471,7 +471,7 @@ impl Runtime {
                     } else {
                         let searching = self.page == 6;
                         s.button(
-                            if searching { 24 } else { 25 },
+                            if searching { 24 } else { 30 },
                             rect(0., 8., 52., 52.),
                             if searching { "←" } else { "#" },
                             bg,

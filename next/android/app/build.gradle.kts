@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.application)
 }
 
+// LiteRT 2.3 的元数据使用 Kotlin 2.4。本模块仅调用其 Java Interpreter API。
+kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
+}
+
 val keys = file(providers.gradleProperty("touchKeysDir").orNull ?: rootProject.file("keystore"))
 val props = Properties()
 if (keys.resolve("keystore.properties").isFile) {
@@ -43,6 +48,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.litert)
     implementation(files(rootProject.file("app/libs/rhino-1.7.15.jar")))
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
@@ -53,7 +59,7 @@ abstract class NextRust : Exec() {
     @get:OutputDirectory abstract val jniDir: DirectoryProperty
 }
 
-// 新工程独立编译，旧工程的 C++、Rust 和资源都不参与打包。
+// 仅打包 OpenCV 对照库和 NDK 标准库，旧工程的业务代码不参与编译。
 val sdk = androidComponents.sdkComponents.sdkDirectory
 val ndk = common.versions.ndkVersion.get()
 val api = common.versions.minSdk.get()
@@ -69,6 +75,10 @@ androidComponents.onVariants { variant ->
         val lib = folder.resolve("$target/$name/libtouch_core.so")
         val dest = jniDir.file("arm64-v8a/libtouch_core.so")
         val symbols = layout.buildDirectory.file("outputs/symbols/$name/libtouch_core.so")
+        val opencv = rootProject.file("app/src/main/cpp/OpenCV/sdk/native/libs/arm64-v8a/libopencv_java4.so")
+        val cpp = sdk.get().file("ndk/$ndk/toolchains/llvm/prebuilt/$host/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so").asFile
+        val arm64 = jniDir.dir("arm64-v8a")
+        inputs.files(opencv, cpp).withPathSensitivity(PathSensitivity.NAME_ONLY)
         inputs.files(fileTree(source) { exclude("target/**") }).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.property("ndk", ndk)
         inputs.property("api", api)
@@ -84,6 +94,9 @@ androidComponents.onVariants { variant ->
         doLast {
             lib.copyTo(symbols.get().asFile, overwrite = true)
             lib.copyTo(dest.get().asFile, overwrite = true)
+            for (binary in listOf(opencv, cpp)) {
+                binary.copyTo(arm64.get().file(binary.name).asFile, overwrite = true)
+            }
         }
     }
     variant.sources.jniLibs?.addGeneratedSourceDirectory(task, NextRust::jniDir)

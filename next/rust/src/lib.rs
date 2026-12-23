@@ -11,7 +11,10 @@ mod editors;
 mod expanded;
 mod gamepad;
 mod links;
+#[cfg(any(test, target_os = "android"))]
+mod ocr;
 mod picker;
+mod recognition;
 mod screen_picker;
 mod shortcut;
 use catalog::*;
@@ -413,6 +416,13 @@ impl Runtime {
                             }
                         }
                     }
+                    if let Some(title) = graph.config_title(hit) {
+                        let text = title.to_owned();
+                        let n = text.encode_utf16().count();
+                        graph.popup = hit;
+                        self.edit(text, n, n, -1, -1);
+                        return 14;
+                    }
                     if f >= FIELD && graph.is_app_hit(hit) {
                         return self.open_apps(hit);
                     }
@@ -488,6 +498,11 @@ impl Runtime {
                 1
             }
             24 => self.back(),
+            // 标签图标和示例页签同向跳转，读屏节点必须独立。
+            30 => {
+                self.group = 0;
+                1
+            }
             25 | 26 => {
                 self.group = (hit - 25) as usize;
                 1
@@ -796,6 +811,9 @@ impl Runtime {
                         return 1;
                     }
                     if graph.popup >= BASE {
+                        if graph.scroll_types(s, scroll) {
+                            return 1;
+                        }
                         let (i, f) = decode(graph.popup);
                         if let Some(pin) = graph
                             .cards
@@ -937,6 +955,25 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn task_tabs_have_independent_accessibility_ids() {
+        let mut rt = Runtime::default();
+        let id = rt.attach(1, 0, 0);
+        for (w, h) in [(360., 780.), (780., 360.)] {
+            let page = rt.layout(id, w, h, 1., false, 0).unwrap();
+            let mut ids = std::collections::HashSet::new();
+            for node in &page.nodes {
+                assert!(ids.insert(node.id), "{}", node.title);
+            }
+            for button in [25, 30] {
+                assert_eq!(rt.activate(id, 26), 1);
+                assert_eq!(rt.group, 1);
+                assert_eq!(rt.activate(id, button), 1);
+                assert_eq!(rt.group, 0);
+            }
+        }
+    }
+
     #[test]
     fn service_survives_windows() {
         let mut r = Runtime::default();

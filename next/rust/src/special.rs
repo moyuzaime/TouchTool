@@ -1,5 +1,8 @@
 //! 蓝图特殊卡片。保留各自的操作栏、参数行和区域备注布局。
 use super::*;
+#[path = "collection.rs"]
+mod collection;
+use collection::{KEY, VAL};
 const ADD_PARAM: i32 = 21;
 const ADD_EXEC: i32 = 22;
 const GAMEPAD: i32 = 23;
@@ -14,6 +17,7 @@ impl Card<'_> {
         let copy_first = matches!(kind, "DynamicPinsActionCard" | "CustomActionCard");
         let no_copy = kind == "DynamicParamsActionCard" || a.definition().id == "CUSTOM_START";
         match kind {
+            "CreateListActionCard" => self.collection_buttons(a.model.as_ref().unwrap(), y),
             "CustomActionCard" => {
                 self.button(ADD_PARAM, 0., y, "add", "添加针脚", false);
                 self.button(ADD_EXEC, 36., y, "icon_graph_2", "添加执行针脚", false);
@@ -153,6 +157,7 @@ impl Card<'_> {
         {
             return false;
         }
+        let config = CAT.cards[m.def].id == "INPUT_CONFIG";
         let get = |part| field(p.uid, part);
         self.hit(get(DRAG), self.area(r.x, r.y, r.w, r.h), "拖动排序", false);
         let controls_y = if p.vertical && !p.out { r.y + 60. } else { r.y };
@@ -163,18 +168,20 @@ impl Card<'_> {
         } else {
             r.x + 122.
         };
-        self.button(
-            get(6),
-            x,
-            controls_y,
-            if p.hidden {
-                "visibility_off"
-            } else {
-                "visibility"
-            },
-            "隐藏针脚",
-            p.hidden,
-        );
+        if !config {
+            self.button(
+                get(6),
+                x,
+                controls_y,
+                if p.hidden {
+                    "visibility_off"
+                } else {
+                    "visibility"
+                },
+                "隐藏针脚",
+                p.hidden,
+            );
+        }
         let rm = if p.vertical {
             x + 36.
         } else if p.out {
@@ -238,11 +245,20 @@ impl Card<'_> {
                 "PinMap" => "icon_map",
                 _ => "icon_variables",
             };
-            self.button(get(7), tx, r.y, symbol, "单独、列表或字典", false);
+            if config {
+                // 输入配置仅开放单值。标题编辑框及默认值是两个独立命中区。
+                if !linked {
+                    self.pin_control(p, rect(r.x + 122., r.y, r.w - 270., 36.), false);
+                }
+            } else {
+                self.button(get(7), tx, r.y, symbol, "单独、列表或字典", false);
+            }
             for n in 0..=usize::from(map) {
                 let class = p.keys.get(n).map_or(p.class(), String::as_str);
                 let name = TYPES.iter().find(|v| v.0 == class).map_or("文本", |v| v.1);
-                let bx = if p.out == (n == 0) {
+                let bx = if config {
+                    r.x + r.w - 148.
+                } else if p.out == (n == 0) {
                     tx + 36.
                 } else {
                     tx - 76.
@@ -259,7 +275,7 @@ impl Card<'_> {
             "针脚连线",
             linked,
         );
-        if p.out || !linked {
+        if config || p.out || !linked {
             let (tx, ty) = if p.vertical {
                 (r.x + 6., r.y + if p.out { 42. } else { 30. })
             } else {
@@ -267,17 +283,18 @@ impl Card<'_> {
             };
             let title = self.area(tx, ty, 96., 30.);
             self.outline(title, 15., self.text, self.bg);
+            let name = if config {
+                p.title.as_str()
+            } else {
+                p.value.as_str()
+            };
             self.label(
                 title,
                 12.,
                 self.text,
-                if p.value.is_empty() {
-                    "针脚名"
-                } else {
-                    &p.value
-                },
+                if name.is_empty() { "针脚名" } else { name },
             );
-            self.hit(get(VALUE), title, "针脚名", false)
+            self.hit(get(if config { 6 } else { VALUE }), title, "针脚名", false)
         }
         true
     }
@@ -383,7 +400,12 @@ impl Model {
         p.bundle = self.serial + 1;
         p.uid = self.serial;
         p.origin = usize::MAX;
-        p.title = "针脚名".into();
+        if config {
+            p.title.clear();
+            p.frame[2] = (270. + p.widget_width()) * 2.;
+        } else {
+            p.title = "针脚名".into();
+        }
         self.serial += 1;
         self.pins.push(p.clone());
         if config {
@@ -416,12 +438,29 @@ impl Graph {
             a.model.as_mut().unwrap().text_size = Some(memo_size(a, dx, dy))
         })
     }
+    // 输入配置隐藏了显隐按钮，该位置的命中编号用于参数名称。
+    pub(crate) fn config_title(&self, hit: i32) -> Option<&str> {
+        if hit < BASE {
+            return None;
+        }
+        let (i, f) = decode(hit);
+        if !(FIELD..65536).contains(&f) || f % 8 != 6 {
+            return None;
+        }
+        let a = self.cards.get(&i)?;
+        if a.definition().id != "INPUT_CONFIG" {
+            return None;
+        }
+        let p = a.model.as_ref()?.pin(f)?;
+        p.dynamic.then_some(p.title.as_str())
+    }
     pub(crate) fn special_click(&mut self, hit: i32) -> i32 {
         let (i, f) = decode(hit);
         let Some(m) = self.cards.get(&i).and_then(|a| a.model.as_ref()) else {
             return 0;
         };
         match f {
+            FIELD..=65535 if f % 8 >= 6 && CAT.cards[m.def].id == "INPUT_CONFIG" => return 0,
             ADD_PARAM | ADD_EXEC => {
                 self.update(i, |a| a.model.as_mut().unwrap().append_param(f == ADD_EXEC))
             }
@@ -445,7 +484,7 @@ impl Graph {
     }
     // 返回键和点击卡片外部都结束同一次行内编辑。
     pub(crate) fn inline_target(&self) -> bool {
-        if self.inline_string() {
+        if self.config_title(self.popup).is_some() || self.inline_string() {
             return true;
         }
         if self.number_input() != 14 {
@@ -462,9 +501,7 @@ impl Graph {
                     p.dynamic
                         && matches!(
                             a.definition().layout.as_str(),
-                            "CustomActionCard"
-                                | "InputConfigActionCard"
-                                | "DynamicParamsActionCard"
+                            "CustomActionCard" | "DynamicParamsActionCard"
                         )
                 })
             }
@@ -490,7 +527,7 @@ impl Graph {
             } else if let Some(m) = a.model.as_mut() {
                 if let Some(bundle) = m.pin(f).map(|p| p.bundle) {
                     for p in m.pins.iter_mut().filter(|p| p.bundle == bundle) {
-                        if p.dynamic {
+                        if p.dynamic && f % 8 != 6 {
                             p.value = text.into()
                         } else {
                             p.title = text.into()
@@ -504,6 +541,16 @@ impl Graph {
     pub(crate) fn special_dialog(&mut self, hit: i32) -> Option<i32> {
         if self.popup == 0 && hit >= BASE {
             let (i, f) = decode(hit);
+            if matches!(f, KEY | VAL)
+                && self
+                    .cards
+                    .get(&i)
+                    .is_some_and(|a| a.definition().layout == "CreateListActionCard")
+            {
+                self.popup = hit;
+                self.options_offset = 0.;
+                return Some(1);
+            }
             if f >= 65536
                 && f % 8 >= 6
                 && self.cards.get(&i).is_some_and(|a| {
@@ -514,6 +561,7 @@ impl Graph {
                 })
             {
                 self.popup = hit;
+                self.options_offset = 0.;
                 return Some(1);
             }
         }
@@ -521,8 +569,19 @@ impl Graph {
             return None;
         }
         let (i, f) = decode(self.popup);
+        if matches!(f, KEY | VAL) {
+            let &(class, _) = TYPES.get((hit - 4000) as usize)?;
+            self.select_element(i, (f - KEY) as usize, class);
+            self.popup = 0;
+            self.options_offset = 0.;
+            return Some(1);
+        }
         if type_menu(f) {
             let p = self.cards.get(&i)?.model.as_ref()?.pin(f)?;
+            let config = self.cards[&i].definition().id == "INPUT_CONFIG";
+            if config && (f < 65536 || f % 8 != 6) {
+                return None;
+            }
             let mut keys = p.keys.clone();
             keys.resize(2, "PinString".into());
             let class = if f < 65536 {
@@ -534,6 +593,9 @@ impl Graph {
                 }
             } else {
                 let &(class, _) = TYPES.get((hit - 4000) as usize)?;
+                if !allowed(config, class) {
+                    return None;
+                }
                 keys[(f % 8 - 6) as usize] = class.into();
                 if matches!(p.class(), "PinList" | "PinMap") {
                     p.class()
@@ -553,7 +615,24 @@ impl Graph {
                         pin.kind = proto.kind.clone();
                         pin.color = proto.color;
                         pin.keys.clone_from(&keys);
-                        if pin.dynamic {
+                        if config {
+                            pin.value = match proto.class() {
+                                "PinBoolean" => "false",
+                                "PinDouble" => "0",
+                                "PinPoint" => "(0,0)",
+                                "PinArea" => "(0,0,0,0)",
+                                "PinValueArea" => "0,0",
+                                _ => "",
+                            }
+                            .into();
+                            pin.caption.clear();
+                            pin.icon.clear();
+                            pin.options.clear();
+                            pin.range_lock = None;
+                            if pin.dynamic {
+                                pin.frame[2] = (270. + pin.widget_width()) * 2.
+                            }
+                        } else if pin.dynamic {
                             pin.frame[2] = if proto.class() == "PinMap" {
                                 836.
                             } else {
@@ -573,17 +652,47 @@ impl Graph {
     }
 }
 impl Graph {
+    // 仅滚动锚点菜单；以实际可见的行高计算横竖屏下的滚动上限。
+    pub(crate) fn scroll_types(&mut self, scene: &Scene, delta: f32) -> bool {
+        let (i, f) = decode(self.popup);
+        if !(type_menu(f) || matches!(f, KEY | VAL)) {
+            return false;
+        }
+        let short = (FIELD..65536).contains(&f);
+        let config = self
+            .cards
+            .get(&i)
+            .is_some_and(|a| a.definition().id == "INPUT_CONFIG");
+        let count = if short {
+            3
+        } else {
+            TYPES.iter().filter(|v| allowed(config, v.0)).count()
+        };
+        let visible: f32 = scene
+            .nodes
+            .iter()
+            .filter(|n| (4000..=4052).contains(&n.id))
+            .map(|n| n.bounds.h)
+            .sum();
+        if visible == 0. {
+            return false;
+        }
+        self.options_offset =
+            (self.options_offset + delta).clamp(0., (count as f32 * 48. - visible).max(0.));
+        true
+    }
     pub(super) fn draw_special_dialog(
         &self,
         s: &mut Scene,
+        anchor: Rect,
         [surface, tonal, primary, on, ink]: [u32; 5],
     ) -> bool {
         let (_, f) = decode(self.popup);
         let w = s.graph.w;
         let h = s.graph.h;
-        if type_menu(f) {
+        if type_menu(f) || matches!(f, KEY | VAL) {
             let config = self.cards[&decode(self.popup).0].definition().id == "INPUT_CONFIG";
-            let names: Vec<_> = if f < 65536 {
+            let names: Vec<_> = if (FIELD..65536).contains(&f) {
                 vec![(4050, "单独"), (4051, "列表"), (4052, "字典")]
             } else {
                 TYPES
@@ -593,36 +702,61 @@ impl Graph {
                     .map(|(n, v)| (4000 + n as i32, v.1))
                     .collect()
             };
-            let cols = if f < 65536 {
-                1
-            } else if w > h {
-                4
+            let model = self.cards[&decode(self.popup).0].model.as_ref().unwrap();
+            let selected = if matches!(f, KEY | VAL) {
+                model.element_kind((f - KEY) as usize)
+            } else if let Some(p) = model.pin(f) {
+                if f < 65536 {
+                    p.class()
+                } else {
+                    p.keys
+                        .get((f % 8 - 6) as usize)
+                        .map_or(p.class(), String::as_str)
+                }
             } else {
-                2
+                ""
             };
-            let count = names.len().div_ceil(cols);
-            let width = (w - 40.).min(156. * cols as f32);
-            let x = (w - width) * 0.5;
-            let height = (h - 36.).min(count as f32 * 48. + 16.);
-            let y = (h - height) * 0.5;
-            s.fill(rect(x, y, width, height), 16., surface);
-            let row = (height - 16.) / count as f32;
-            let cw = (width - 16.) / cols as f32;
+            // ChoiceMenu 保持单列，优先放在锚点下方，放不下时使用较大一侧。
+            let width = anchor.w.clamp(180., 320.).min(w);
+            let x = anchor.x.clamp(0., w - width);
+            let above = anchor.y.clamp(0., h);
+            let below = (h - anchor.y - anchor.h).clamp(0., h);
+            let content = names.len() as f32 * 48.;
+            let height = (content + 16.).min(above.max(below));
+            let y = if below >= height {
+                h - below
+            } else {
+                above - height
+            };
+            s.fill(rect(x, y, width, height), 12., surface);
+            let clip = rect(x + 8., y + 8., width - 16., height - 16.);
+            let offset = self.options_offset.min((content - clip.h).max(0.));
             for (n, &(id, name)) in names.iter().enumerate() {
-                s.button(
-                    id,
-                    rect(
-                        x + 8. + (n % cols) as f32 * cw,
-                        y + 8. + row * (n / cols) as f32,
-                        cw,
-                        row,
-                    ),
-                    name,
-                    surface,
-                    ink,
-                    14.,
-                    false,
-                )
+                let b = rect(clip.x, clip.y + n as f32 * 48. - offset, clip.w, 48.);
+                let Some(area) = b.clip(clip) else { continue };
+                let checked = match id {
+                    4050 => !matches!(selected, "PinList" | "PinMap"),
+                    4051 => selected == "PinList",
+                    4052 => selected == "PinMap",
+                    _ => TYPES[(id - 4000) as usize].0 == selected,
+                };
+                if checked {
+                    s.fill(area, 8., tonal)
+                }
+                if area.h >= 18. {
+                    s.label(
+                        rect(
+                            area.x + 16.,
+                            area.y,
+                            (name.chars().count() as f32 * 14. + 4.).min(area.w - 24.),
+                            area.h,
+                        ),
+                        14.,
+                        if checked { primary } else { ink },
+                        name,
+                    )
+                }
+                s.node(id, area, name, checked)
             }
             return true;
         }
@@ -691,6 +825,30 @@ mod tests {
         assert!(g.cards[&0].note.is_empty());
     }
     #[test]
+    fn config_row_hit_targets_do_not_overlap() {
+        use crate::{Runtime, ABI};
+        let mut r = Runtime::default();
+        let window = r.attach(ABI, 0, 0);
+        r.layout(window, 412., 850., 1., false, 0);
+        r.activate(window, 2000);
+        r.demo.graph = editor("INPUT_CONFIG");
+        r.layout(window, 412., 850., 1., false, 0);
+        assert_eq!(r.activate(window, key(0, ADD_PARAM)), 1);
+        let uid = CAT.cards[index("INPUT_CONFIG")].pins.len() as i32;
+        let name = key(0, field(uid, 6));
+        let value = key(0, field(uid, VALUE));
+        let kind = key(0, component(uid, 6));
+        for (w, h, dark) in [(412., 850., false), (850., 412., true)] {
+            let scene = r.layout(window, w, h, 1., dark, 0).unwrap();
+            let row = |id| scene.nodes.iter().find(|n| n.id == id).map(|n| n.bounds);
+            assert!(row(key(0, field(uid, 7))).is_none());
+            let [a, b, c] = [name, value, kind].map(|id| row(id).unwrap());
+            assert!(a.clip(b).is_none() && b.clip(c).is_none());
+        }
+        assert_eq!(r.activate(window, name), 14);
+        assert_eq!(r.demo.graph.config_title(name), Some(""));
+    }
+    #[test]
     fn config_pair_name_type_reorder_remove() {
         let mut g = editor("INPUT_CONFIG");
         for _ in 0..2 {
@@ -698,17 +856,21 @@ mod tests {
         }
         let n = CAT.cards[index("INPUT_CONFIG")].pins.len();
         let id = n as i32;
-        g.popup = key(0, field(id, VALUE));
+        g.popup = key(0, field(id, 6));
         g.commit_inline("目标");
         g.popup = 0;
-        g.special_click(key(0, field(id, 7)));
-        assert_eq!(g.special_dialog(4052), Some(1));
-        assert_eq!(g.special_dialog(key(0, component(id, 7))), Some(1));
+        assert_eq!(g.special_click(key(0, field(id, 7))), 0);
+        g.popup = key(0, field(id, VALUE));
+        g.commit_inline("默认值");
+        assert_eq!(g.cards[&0].model.as_ref().unwrap().pins[n].value, "默认值");
+        g.popup = 0;
+        assert_eq!(g.special_dialog(key(0, component(id, 6))), Some(1));
+        assert_eq!(g.special_dialog(4018), None);
         assert_eq!(g.special_dialog(4010), Some(1));
         let m = g.cards.get_mut(&0).unwrap().model.as_mut().unwrap();
         assert_eq!(m.pins[n + 1].title, "目标");
-        assert_eq!(m.pins[n + 1].class(), "PinMap");
-        assert_eq!(m.pins[n + 1].keys, ["PinString", "PinBoolean"]);
+        assert_eq!(m.pins[n + 1].class(), "PinBoolean");
+        assert_eq!(m.pins[n].value, "false");
         m.reorder(field(id, DRAG), field(id + 2, DRAG));
         assert_eq!(m.pins[n + 3].title, "目标");
         assert_eq!(m.pins[n + 2].bundle, m.pins[n + 3].bundle);

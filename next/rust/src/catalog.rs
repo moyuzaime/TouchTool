@@ -132,6 +132,9 @@ pub(crate) fn text_width(text: &str) -> f32 {
         .sum()
 }
 impl Pin {
+    pub(crate) fn init_temporal(&mut self) {
+        temporal::init(self)
+    }
     pub fn class(&self) -> &str {
         self.kind.split('/').next().unwrap_or("")
     }
@@ -263,6 +266,15 @@ impl Pin {
         } else {
             (other, self)
         };
+        if a.class() == b.class()
+            && matches!(a.class(), "PinList" | "PinMap")
+            && a.keys
+                .iter()
+                .zip(&b.keys)
+                .any(|(x, y)| !x.is_empty() && !y.is_empty() && x != y)
+        {
+            return false;
+        }
         CAT.links.get(&a.kind).is_some_and(|v| v.contains(&b.kind))
     }
     pub fn change(&mut self, idx: usize) {
@@ -312,13 +324,15 @@ impl Model {
                 p.bundle = bundle
             }
         }
-        Self {
+        let mut model = Self {
             def,
             pins,
             title: d.title.clone(),
             serial: count,
             text_size: None,
-        }
+        };
+        model.init_fixed_collection();
+        model
     }
     pub fn pin(&self, f: i32) -> Option<&Pin> {
         self.pins.iter().find(|p| p.uid == uid(f))
@@ -369,6 +383,12 @@ impl Model {
                 p.remove = vec![0., 0., 72., 72.];
                 p.widget = vec![24., 72., 96., 72.];
                 p.slot = vec![54., 144., 36., 36.];
+            }
+            if matches!(
+                CAT.cards[self.def].id.as_str(),
+                "MAP_APPEND" | "LIST_APPEND"
+            ) {
+                p.refresh_collection_title();
             }
         }
         self.pins.splice(i..i, new);
@@ -427,7 +447,9 @@ impl Model {
         if p.always || linked {
             return true;
         }
-        if CAT.cards[self.def].layout == "CustomActionCard" {
+        if CAT.cards[self.def].layout == "CustomActionCard"
+            || CAT.cards[self.def].id == "INPUT_CONFIG" && p.dynamic
+        {
             return true;
         }
         if level == 0 {
@@ -486,7 +508,13 @@ impl Model {
         };
         let mut ext = [0f32; 4];
         let mut side = [0f32; 4];
-        let mut natural = level == 2 && self.pins.len() == d.pins.len();
+        let mut natural = level == 2
+            && self.pins.len() == d.pins.len()
+            && self
+                .pins
+                .iter()
+                .zip(&d.pins)
+                .all(|(p, q)| p.frame == q.frame);
         let mut placed = vec![];
         for (i, p) in self.pins.iter().enumerate() {
             let show = self.visible(p, level, linked.contains(&p.uid));
@@ -528,6 +556,9 @@ impl Model {
             side[col] += if p.vertical { ww } else { h };
             ext[col] = ext[col].max(if p.vertical { h } else { ww });
             placed.push((i, pos, ww, h))
+        }
+        if d.layout == "CreateListActionCard" {
+            l.w = l.w.max(self.collection_width());
         }
         l.top = ext[2];
         l.bottom = ext[3];

@@ -16,7 +16,7 @@
 - `next/rust` 使用 Rust 1.91.1 和锁定的 Cargo 依赖。Rust 维护导航、文本和选区、计时、相机、图元及命中区域。`scene.rs` 同步生成场景和语义树，`blueprint.rs` 和 `catalog_view.rs` 绘制原版动作，工具页的 25 × 40 重复矩形用于压力测试。压力测试图元不参与加卡。
 - 检查了 Slint 1.14.1 标准 Android 后端的 `android_main` 与 AndroidApp 入口。P0 需要由服务单独创建窗口并共用 Kotlin 宿主，因此先采用方案中的自绘备选路径。未实现 Slint 自定义平台，也没有 Slint 与 wgpu 的同机对照数据。Slint 未打入 APK。
 - `wgpu 24.0.5` 使用 Vulkan，在主窗口将图元批量实例化。JNI 向系统字体栅格服务按不同的文字、尺寸请求掩码，同帧重复文本共享图集。浮窗及软件模式直接写入带 stride 的 RGBA8888 缓冲。软件模式切回 Vulkan 时，旧 Surface 的 CPU 生产者连接会导致重新连接失败，先释放旧代次再连接新包装。后端切换由设备测试断言。Kotlin 负责 TextureView、系统回调、输入代理、无障碍节点提供器、通知和服务。图形队列与主线程分开，空闲不申请连续帧。
-- 直接依赖 wgpu、raw-window-handle、pollster、jni、libc、serde、serde_json、unicode-segmentation，来源和校验摘要以 Cargo.lock 为准。wgpu、jni 和 raw-window-handle 提供 MIT 或 Apache-2.0 许可，pollster 提供 Apache-2.0，Unicode 分词库许可见对应版本 Cargo.toml。字体使用设备系统字体。发版前仍需归档传递依赖的完整许可及符号。`build/outputs/symbols/release` 保留未剥离库。
+- 直接依赖 wgpu、raw-window-handle、pollster、jni、libc、serde、serde_json、regex、unicode-segmentation，来源和校验摘要以 Cargo.lock 为准。wgpu、jni 和 raw-window-handle 提供 MIT 或 Apache-2.0 许可，pollster 提供 Apache-2.0，Unicode 分词库许可见对应版本 Cargo.toml。字体使用设备系统字体。发版前仍需归档传递依赖的完整许可及符号。`build/outputs/symbols/release` 保留未剥离库。
 - `acceptance/baseline.csv` 是 916b6566 的 431 条范围索引，含 242 个动作、99 个设置、42 个针脚组合、28 个组件和 20 个产品场景。`baseline.py` 用固定提交与文件中的标识交叉核验。核对范围不增加已实现数量。P1 起按实施方案单独挂接每项运行证据。
 
 ## 构建和复测
@@ -66,17 +66,23 @@ adb -s dae279cb shell am start -W -n top.bogey.touch_tool.rust/org.touchtool.nex
 | 执行线 | 支持拖接可见执行槽位、双击断开、长按移动、单击跳转和跳回。连线路径、圆角、动画和遮挡命中仍需逐项比对 |
 | 专用选择 | 应用、活动、图标、图片、文件、铃声、任务与变量引用、多选搜索、控件条件、公式函数、全屏文本和手柄绑定。应用列表受系统可见性限制。屏幕取样需要用户启用无障碍服务并主动发起 |
 | 脚本与快捷方式 | 复用仓库中的 Rhino 1.7.15 进行限时预览，只提供日志和变量读取接口。桌面快捷方式只定位当前进程中的蓝图 |
-| 尚未还原 | 手势系统回放、识别测试设置、节点树导入导出、完整任务菜单、暂存组、转自定义任务、大图模式、持久化及执行。部分特殊卡、文本编辑、弹窗、连线及动画与原版有差异 |
+| 特殊卡片 | 列表与字典可选择元素和键值类型，联动下游并可撤销。输入配置分开编辑名称和默认值 |
+| 屏幕取样 | 位置和区域微调、取色放大镜、手势录制和系统回放、控件树搜索与属性、`.ttl` 导入导出。只采集当前应用在主屏的窗口。取样服务不订阅持续事件，截图要求 Android 11 或以上 |
+| 识别测试 | 七种找图方式、区域与参数、同帧测速与 OpenCV 对照、颜色筛选、控件与正则路径、OCR 试读及文字匹配。识别试点前重新检查目标 |
+| 尚未还原 | OCR 模型管理入口、完整任务菜单、暂存组、转自定义任务、大图模式、持久化及执行。部分特殊卡、文本编辑、弹窗、连线及动画与原版有差异 |
 
 ## 专用控件设备验证
 
-K70 的 [分组测试记录](acceptance/k70-fields.log) 与 [界面截图](../docs/UI组件说明.md) 分别记录设备测试和操作入口。手柄使用模拟设备事件，取样使用模拟帧，系统读屏测试只操作原型自身。应用和活动查询使用设备上的系统设置。
+K70 的 [连续测试记录](acceptance/k70-sampling.log) 与 [界面截图](../docs/UI组件说明.md#rust-专用卡片与取样) 分别记录设备测试和操作入口。应用与活动查询使用系统设置，手柄使用模拟设备。屏幕与手势另在授权后仅针对原型自身的单色测试页取样，确认了节点、中心像素和短划动抬起事件，随后恢复设备无障碍设置。普通仪表运行不请求该授权，也不分发手势。
 
-同一测试进程按默认顺序连续跑完 238 个预设后，曾在 FieldDeviceTest 或 GamepadDeviceTest 的离屏测试中停顿。将专用控件、预设与窗口、系统读屏分成三次启动执行。尚未确定停顿原因。
+- HyperOS 在纯后台离屏测试中记录了 `freezeUid SUCCESS`，同时测试线程的超时器也停止推进。启动前台 Activity 解除冻结后，测试超时立即返回。`ForegroundRenderRule` 通过测试宿主限时启动本应用，在前台运行目录、特殊控件、手柄与取样面板测试，结束后回收页面。设备需先解锁，不需要调整电池策略。首页标签图标和示例分组使用独立无障碍编号。
+- APK 使用 `libtouch_core.so`、项目内置 OpenCV 的 `libopencv_java4.so`、NDK 的 `libc++_shared.so` 和 LiteRT 2.3 的 `libLiteRt.so`、`liblitert_jni.so`。LiteRT 的 Kotlin 元数据版本高于当前插件，`:nextApp` 配置跳过版本检查，仅使用其 Java Interpreter 接口。
+- OCR 从应用私有 `files/model/<目录>/metadata.json` 与同目录的检测、识别 `.tflite` 文件读取，未预装模型。`androidTest/assets/det.tflite` 与 `rec.tflite` 是常量输出的测试图，只验证加载、检测外框、置信度、文字解码和区域偏移。真实模型的准确率尚未验证。
+- Rust 匹配器在合成图上检查七种参数分支。复杂轮廓面积、遮罩、边缘匹配、定向检测框和性能数据可能与原版不同。Android 8 起连续笔画可保留至少 120 毫秒的停顿，Android 7 采用连续路径。节点详情的来源布局无法获取时显示短横线。系统文件选择器回传、跨应用试点、长时间多指轨迹及逐像素一致性未验收。
 
 ## 初版 P0 验证记录 · 2026-12-23
 
-设备 23113RKC6C，serial `dae279cb`，Android 17，OS4.0.2.0.XNKCNXM。实际安装 `top.bogey.touch_tool.rust`，P0.254684037，APK 5,378,878 字节，签名与在用包一致。唯一原生库为 `lib/arm64-v8a/libtouch_core.so`。
+设备 23113RKC6C，serial `dae279cb`，Android 17，OS4.0.2.0.XNKCNXM。实际安装 `top.bogey.touch_tool.rust`，P0.254684037，APK 5,378,878 字节，签名与在用包一致。该初版的唯一原生库为 `lib/arm64-v8a/libtouch_core.so`。
 
 | 检查 | 观察结果 |
 |---|---|
