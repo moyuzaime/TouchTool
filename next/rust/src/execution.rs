@@ -3,14 +3,21 @@ use super::*;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+mod branches;
+mod collections;
+mod files;
+pub(crate) mod platform;
+mod sync;
+mod tasks;
 mod values;
 use values::*;
 #[derive(Default)]
 pub(crate) struct Execution {
+    pub(crate) saved: HashMap<u64, String>,
     serial: u64,
     last: Option<Instant>,
     jobs: HashMap<u64, Job>,
-    logs: HashMap<u64, Vec<String>>,
+    pub(crate) logs: HashMap<u64, Vec<String>>,
 }
 struct Job {
     task: u64,
@@ -38,10 +45,12 @@ impl Runtime {
             .logs
             .get(&self.log_id(index))
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_else(|| task_menu::disk_log(self.log_id(index)))
     }
     pub(crate) fn clear_task_log(&mut self, index: usize) {
-        self.execution.logs.remove(&self.log_id(index));
+        let key = self.log_id(index);
+        self.execution.logs.remove(&key);
+        task_menu::queue_log(key, &[]);
     }
     // 停止先于防抖和服务检查，手动测试不受启动卡开关限制。
     pub(crate) fn toggle_task(&mut self, enabled: bool) -> Value {
@@ -64,7 +73,69 @@ impl Runtime {
         let Some((&entry, _)) = g.cards.iter().find(|(_, a)| a.manual) else {
             return json!({"hint":if g.cards.values().any(|a|a.definition().start){"该任务由触发条件启动，无法用运行按钮测试，请做出对应的触发动作"}else{"任务里没有手动执行卡，无法用运行按钮启动"}});
         };
-        let settings = &g.task_menu.settings;
+        self.start_trigger(task, entry, 0, HashMap::new())
+    }
+    pub(crate) fn run_on_screen(&mut self, id: u64, screen: &str, enabled: bool) -> Value {
+        if !enabled {
+            return json!({"hint":"无障碍服务未开启，无法运行"});
+        }
+        let Some(g) = self.document(id) else {
+            return json!({"hint":"任务不存在"});
+        };
+        let Some((&entry, _)) = g.cards.iter().find(|(_, a)| a.manual) else {
+            return json!({"hint":"任务里没有手动执行卡，无法用运行按钮启动"});
+        };
+        let mut job = self.start_trigger(id, entry, 0, HashMap::new());
+        job["mode"] = json!(3);
+        job["display"] = json!(screen);
+        job
+    }
+    // 先处理重入策略，再从存档生成独立副本。触发器携带的数据按完整针脚编号传递。
+    pub(crate) fn start_trigger(
+        &mut self,
+        task: u64,
+        entry: i32,
+        restart: i32,
+        outputs: HashMap<i32, String>,
+    ) -> Value {
+        let Some(g) = self
+            .document(task)
+            .or_else(|| (self.demo.graph.task_id == task).then_some(&self.demo.graph))
+        else {
+            return json!({});
+        };
+        if !g.cards.get(&entry).is_some_and(|a| a.definition().start) {
+            return json!({});
+        }
+        let graph = g.copy_document();
+        let settings = graph.task_menu.settings.clone();
+        let docs = self.callees(&graph);
+        let names = self.picker_shared.variable_names(task);
+        let e = &mut self.execution;
+        let mut stops = e
+            .jobs
+            .iter()
+            .filter_map(|(&id, j)| (j.task == task).then_some(id))
+            .collect::<Vec<_>>();
+        if !stops.is_empty() && restart == 1 {
+            return json!({});
+        }
+        if stops.is_empty() || restart != 2 {
+            e.logs.remove(&task);
+            task_menu::queue_log(task, &[]);
+            for id in &stops {
+                e.jobs.remove(id);
+            }
+        } else {
+            stops.clear();
+        }
+        let mut run = Run::new(graph, entry);
+        run.graph.task_id = task;
+        run.pins = outputs;
+        run.calls.docs = docs;
+        run.names = names;
+        run.variables.clone_from(&e.saved);
+
         e.serial += 1;
         let id = e.serial;
         e.jobs.insert(
@@ -72,16 +143,15 @@ impl Runtime {
             Job {
                 task,
                 start: Instant::now(),
-                run: Arc::new(Mutex::new(Run::new(g.copy_document(), entry))),
+                run: Arc::new(Mutex::new(run)),
             },
         );
-        e.logs.remove(&task);
-        json!({"run":id,"mode":settings.mode,"display":settings.id,"profile":settings.profile,"life":settings.life,"minutes":settings.minutes,"preview":settings.preview})
+        json!({"stops":stops,"run":id,"mode":settings.mode,"display":settings.id,"profile":settings.profile,"life":settings.life,"minutes":settings.minutes,"preview":settings.preview})
     }
 }
 #[cfg(target_os = "android")]
 pub(super) fn step(text: &str) -> String {
-    let data: Value = serde_json::from_str(text).unwrap_or_default();
+    let mut data: Value = serde_json::from_str(text).unwrap_or_default();
     let id = data["run"].as_u64().unwrap_or_default();
     let Some((task, run)) = android::core()
         .execution
@@ -91,16 +161,88 @@ pub(super) fn step(text: &str) -> String {
     else {
         return "{}".into();
     };
+    {
+        let rt = android::core();
+        let roots = rt.picker_shared.roots();
+        data["running"] = json!(rt
+            .execution
+            .jobs
+            .values()
+            .filter_map(|j| roots
+                .iter()
+                .position(|t| *t == j.task)
+                .map(|n| rt.tasks[n].0.clone()))
+            .collect::<Vec<_>>());
+    }
     let mut run = run.lock().unwrap_or_else(|e| e.into_inner());
-    let out = if let Some(err) = data["error"].as_str() {
+    let mut out = if let Some(err) = data["error"].as_str() {
         Err(err.into())
     } else {
-        run.advance(&data)
+        run.scheduled(&data)
     };
     let mut rt = android::core();
+    if !rt.execution.jobs.contains_key(&id) {
+        return "{}".into();
+    }
+    if let Ok(Some(event)) = &mut out {
+        if let Some(target) = event["switch"].as_u64() {
+            if rt.update_task_state(target, event["enabled"].as_bool().unwrap_or_default()) {
+                persistence::changed();
+            }
+        }
+        if event.get("stopOthers").is_some() {
+            let all = event["stopOthers"] == true;
+            let target = event["target"].as_u64();
+            let ids = rt
+                .execution
+                .jobs
+                .iter()
+                .filter_map(|(&key, j)| {
+                    ((all && j.task != task) || (!all && Some(j.task) == target)).then_some(key)
+                })
+                .collect::<Vec<_>>();
+            for other in &ids {
+                if *other != id {
+                    rt.execution.jobs.remove(other);
+                } else {
+                    run.branches.stop = true;
+                    run.stack.clear();
+                }
+            }
+            event["stops"] = json!(ids.into_iter().filter(|n| *n != id).collect::<Vec<_>>());
+        }
+    }
+    // 对话框打开期间可能切换任务或删除针脚，只更新原图中仍存在的动态输入。
+    for (doc, card, uid, value) in run.config_updates.drain(..) {
+        let Some(pin) = rt
+            .document_mut(doc)
+            .and_then(|g| g.cards.get_mut(&card))
+            .filter(|a| a.definition().id == "INPUT_CONFIG")
+            .and_then(|a| a.model.as_mut())
+            .and_then(|m| {
+                m.pins
+                    .iter_mut()
+                    .find(|p| p.uid == uid && p.dynamic && !p.out && !p.vertical)
+            })
+        else {
+            continue;
+        };
+        if pin.options.is_empty() {
+            pin.value = value
+        } else if let Some(n) = pin.options.iter().position(|o| o == &value) {
+            pin.index = n as i32
+        } else {
+            continue;
+        }
+        persistence::changed();
+    }
     let e = &mut rt.execution;
     if !e.jobs.contains_key(&id) {
         return "{}".into();
+    }
+    if !run.saved.is_empty() {
+        e.saved.extend(run.saved.drain());
+        persistence::changed();
     }
     let log = e.logs.entry(task).or_default();
     log.append(&mut run.log);
@@ -113,25 +255,58 @@ pub(super) fn step(text: &str) -> String {
             if let Err(msg) = other {
                 log.push(msg);
             }
+            // 提前返回和错误分支只收尾本次运行，保留同任务的并发日志。
+            let prefix = format!("{id}:");
+            for line in log
+                .iter_mut()
+                .filter(|line| line.contains("\"running\":true"))
+            {
+                if let Ok(mut row) = serde_json::from_str::<Value>(line) {
+                    if row["uid"].as_str().is_some_and(|s| s.starts_with(&prefix)) {
+                        row["running"] = json!(false);
+                        *line = row.to_string();
+                    }
+                }
+            }
             e.jobs.remove(&id);
             "{}".into()
         }
     };
+    task_menu::queue_log(task, log);
     rt.task_log_refresh();
     result
 }
 enum Frame {
+    Compare(i32, Vec<String>, usize, usize, bool),
+    Call(i32, Box<Run>),
+    Join {
+        card: i32,
+        ids: Vec<u64>,
+        need: usize,
+        start: Instant,
+        timeout: i32,
+        last: usize,
+    },
+    Each(i32, std::vec::IntoIter<(String, String)>, bool),
     Card(i32, i32),
     For(i32, i64, i64, i64),
     Wait(i32, Instant),
 }
 struct Run {
+    config_updates: Vec<(u64, i32, i32, String)>,
+    calls: tasks::Calls,
+    owner: sync::Owner,
+    branches: branches::Branches,
+    saved: HashMap<u64, String>,
     entry: i32,
+    seq: u64,
+    names: HashMap<String, u64>,
     variables: HashMap<u64, String>,
     graph: Graph,
     edges: HashMap<i32, i32>,
     inputs: HashMap<i32, i32>,
     stack: Vec<Frame>,
+    pins: HashMap<i32, String>,
     outputs: HashMap<i32, String>,
     log: Vec<String>,
 }
@@ -151,14 +326,38 @@ impl Run {
         }
         Self {
             entry,
+            config_updates: Vec::new(),
+            seq: 0,
+            owner: Default::default(),
+            calls: Default::default(),
+            branches: Default::default(),
+            saved: HashMap::new(),
+            names: HashMap::new(),
             variables: HashMap::new(),
             graph,
             edges,
             inputs,
             stack: vec![Frame::Card(entry, INPUT)],
+            pins: HashMap::new(),
             outputs: HashMap::new(),
             log: vec![],
         }
+    }
+    fn resolve_text(&self, text: &str) -> String {
+        if !text.contains('{') {
+            return text.to_owned();
+        }
+        static TOKENS: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"\{([^{}]+)\}").unwrap());
+        TOKENS
+            .replace_all(text, |m: &regex::Captures| {
+                self.names
+                    .get(&m[1])
+                    .and_then(|id| self.variables.get(id))
+                    .cloned()
+                    .unwrap_or_else(|| m[0].to_owned())
+            })
+            .into_owned()
     }
     fn branch(&mut self, i: i32, n: usize) {
         let a = &self.graph.cards[&i];
@@ -178,16 +377,98 @@ impl Run {
             if self.stack.len() > 4096 {
                 return Err("嵌套层数过多".into());
             }
+            #[cfg(target_os = "android")]
+            if let Some(id) = env["run"].as_u64() {
+                if !android::core().execution.jobs.contains_key(&id) {
+                    return Ok(None);
+                }
+            }
             let Some(frame) = self.stack.pop() else {
                 return Ok(None);
             };
-            // 手动卡的中断条件在每个执行节点前重新求值。
-            if self.graph.cards[&self.entry].manual
-                && self.args(self.entry, env, &mut vec![], &mut 4096)?[0] == "true"
-            {
-                return Ok(None);
+            // 每个执行节点前重新求值，不复用上一轮事件的中断条件。
+            let start = &self.graph.cards[&self.entry];
+            let interrupt = if start.manual {
+                Some(0)
+            } else if start.definition().start {
+                start.model.as_ref().and_then(|m| {
+                    m.pins
+                        .iter()
+                        .filter(|p| !p.out && !p.vertical && p.add.is_empty())
+                        .position(|p| p.title == "中断条件")
+                })
+            } else {
+                None
+            };
+            if let Some(n) = interrupt {
+                if self
+                    .args(self.entry, env, &mut vec![], &mut 4096)?
+                    .get(n)
+                    .is_some_and(|s| s == "true")
+                {
+                    self.branches.stop = true;
+                    return Ok(None);
+                }
             }
             let (i, port, wait) = match frame {
+                // 稳定插入排序。比较分支可以经过延迟或子任务，回到续点后才读取比较值。
+                Frame::Compare(i, mut rows, mut end, mut j, after) => {
+                    if after {
+                        let args = self.args(i, env, &mut vec![], &mut 4096)?;
+                        if args.get(1).is_some_and(|v| number(v) > 0.) {
+                            rows.swap(j - 1, j);
+                            j -= 1;
+                        } else {
+                            j = 0;
+                        }
+                        if j == 0 {
+                            end += 1;
+                            j = end;
+                        }
+                    }
+                    if end >= rows.len() {
+                        self.write_source(i, json!(rows).to_string());
+                        self.branch(i, 0);
+                    } else {
+                        let outputs = self.graph.cards[&i]
+                            .model
+                            .as_ref()
+                            .unwrap()
+                            .pins
+                            .iter()
+                            .filter(|p| p.out && !p.vertical);
+                        for (p, n) in outputs.zip([j - 1, j]) {
+                            self.pins
+                                .insert(key(i, field(p.uid, SLOT)), rows[n].clone());
+                        }
+                        self.stack.push(Frame::Compare(i, rows, end, j, true));
+                        self.branch(i, 1);
+                    }
+                    continue;
+                }
+                Frame::Each(i, mut rows, list) => {
+                    if let Some((first, second)) = rows.next() {
+                        self.put(i, if list { "对象" } else { "键" }, first);
+                        self.put(i, if list { "索引" } else { "值" }, second);
+                        self.stack.push(Frame::Each(i, rows, list));
+                        self.branch(i, 0);
+                    } else {
+                        self.branch(i, 1);
+                    }
+                    continue;
+                }
+                join @ Frame::Join { .. } => {
+                    if !self.join_ready(join) {
+                        return Ok(Some(json!({"delay":5})));
+                    }
+                    continue;
+                }
+                Frame::Call(i, child) => {
+                    if let Some(event) = self.resume_child(i, child, env)? {
+                        return Ok(Some(event));
+                    }
+                    continue;
+                }
                 Frame::Card(i, p) => (i, p, None),
                 Frame::Wait(i, start) => (i, INPUT, Some(start)),
                 Frame::For(i, n, end, step) => {
@@ -203,8 +484,14 @@ impl Run {
             };
             let a = self.graph.cards.get(&i).ok_or("动作不存在")?;
             let kind = a.definition().id.as_str();
+            self.seq += 1;
             let started = Instant::now();
-            let args = self.args(i, env, &mut vec![], &mut 4096)?;
+            let mut args = self.args(i, env, &mut vec![], &mut 4096)?;
+            if matches!(kind, "STICK" | "SEND_TOAST" | "LOG") {
+                if let Some(text) = args.first_mut() {
+                    *text = self.resolve_text(text);
+                }
+            }
             if self.graph.task_menu.settings.debug && wait.is_none() {
                 let pins = a
                     .model
@@ -216,20 +503,254 @@ impl Run {
                     .zip(&args)
                     .map(|(p, v)| (p.title.as_str(), v))
                     .collect::<std::collections::BTreeMap<_, _>>();
-                self.log.push(json!({"_ttAction":true,"id":i,"title":a.title(),"time":env["time"],"elapsed":started.elapsed().as_millis(),"values":values,"depth":self.stack.iter().filter(|f|matches!(f,Frame::For(..))).count()}).to_string());
+                self.log.push(json!({"_ttAction":true,"uid":format!("{}:{}",env["run"],self.seq),"running":true,"execute":true,"id":i,"title":a.title(),"time":env["time"],"elapsed":started.elapsed().as_millis(),"values":values,"depth":self.stack.iter().filter(|f|matches!(f,Frame::For(..))).count()}).to_string());
             }
             let v = |n: usize| args.get(n).map(String::as_str).unwrap_or_default();
             let int = |n| number(v(n)) as i32;
             let mut branch = 0;
             let mut event = None;
             match kind {
-                "MANUAL_START" => {}
-                "SET_VARIABLE" => {
-                    if v(1) == "true" {
-                        return Err("变量持久化尚未接入".into());
+                "LIST_SORT" => {
+                    self.stack
+                        .push(Frame::Compare(i, collections::list(v(0)), 1, 1, false));
+                    continue;
+                }
+                "LIST_FOREACH" | "MAP_FOREACH"
+                    if a.port(port).is_some_and(|p| p.title == "跳出循环") =>
+                {
+                    if let Some(pos) = self
+                        .stack
+                        .iter()
+                        .rposition(|f| matches!(f,Frame::Each(j,..) if *j==i))
+                    {
+                        self.stack.truncate(pos)
                     }
-                    self.variables
-                        .insert(a.reference.ok_or("变量不存在")?, v(0).into());
+                    branch = 1;
+                }
+                "LIST_APPEND" | "LIST_ADD" | "LIST_CLEAR" | "LIST_REMOVE"
+                | "LIST_REMOVE_OBJECT" | "LIST_SET" | "LIST_REVERSE" | "LIST_FOREACH"
+                | "MAP_SET" | "MAP_REMOVE" | "MAP_APPEND" | "MAP_CLEAR" | "MAP_FOREACH" => {
+                    self.collection(i, kind, &args)?;
+                    continue;
+                }
+                "GET_OR_SET_VARIABLE" => {
+                    let id = a.reference.ok_or("变量不存在")?;
+                    if v(0) == "true" {
+                        if v(2) == "true" {
+                            self.saved.insert(id, v(1).into());
+                        }
+                        if self.variables.insert(id, v(1).into()).as_deref() != Some(v(1)) {
+                            event = Some(json!({"variable":{"id":id.to_string(),"value":v(1)}}));
+                        }
+                    }
+                    let value = self.variables.get(&id).cloned().unwrap_or_default();
+                    if let Some(pin) = a
+                        .model
+                        .as_ref()
+                        .and_then(|m| m.pins.iter().find(|p| p.out && !p.vertical))
+                    {
+                        self.pins.insert(key(i, field(pin.uid, SLOT)), value);
+                    }
+                }
+                "CREATE_FILE" | "WRITE_FILE" | "WRITE_FILE_LINE" | "DELETE_FILE" | "COPY_FILE" => {
+                    // test 文件卡在平台拒绝时照常沿执行针脚继续。
+                    let _ = files::write(kind, &args);
+                }
+                "STRING_REGEX" => {
+                    let mut results = vec![];
+                    let mut captures = vec![];
+                    if let Ok(re) = regex::Regex::new(v(1)) {
+                        for m in re.captures_iter(v(0)).take(65536) {
+                            results.push(m.get(0).unwrap().as_str());
+                            captures.extend(m.iter().skip(1).map(|p| p.map_or("", |x| x.as_str())));
+                        }
+                    }
+                    branch = usize::from(results.is_empty());
+                    self.put(i, "匹配结果", json!(results).to_string());
+                    self.put(i, "捕获结果", json!(captures).to_string());
+                }
+                "WS_CONNECT"
+                | "WS_SEND"
+                | "WS_RECEIVE"
+                | "WS_CLOSE"
+                | "WAIT_IN_APPLICATION"
+                | "SENSOR_WATCH"
+                | "SWITCH_SCREEN"
+                | "SCREEN_OFF"
+                | "SYSTEM_SETTING"
+                | "TOUCH_IMAGE"
+                | "TOUCH_COLOR"
+                | "READ_SCREEN_TEXT"
+                | "WAIT_SCREEN_CHANGE"
+                | "SWITCH_CAPTURE"
+                | "CHECK_CAPTURE_READY"
+                | "NOTIFICATION_REPLY"
+                | "NOTIFICATION_BUTTON"
+                | "NOTIFICATION_CLEAR"
+                | "OPEN_SHORTCUT"
+                | "CONNECT_WIFI"
+                | "CONNECT_BLUETOOTH"
+                | "LLM_QUERY"
+                | "SHELL"
+                | "SEND_GAMEPAD_INPUT"
+                | "SPEECH_RECOGNIZE"
+                | "PICK_AREA"
+                | "PICK_NODE"
+                | "MARK_AREA"
+                | "MOVE_APP_DISPLAY"
+                | "WAIT_FREEFORM"
+                | "CAST_APP"
+                | "HOME_TAKEOVER"
+                | "GET_WINDOWS"
+                | "GET_VIEW_TEXT"
+                | "EXPORT_UI_TREE"
+                | "WAIT_NODE"
+                | "NODE_TOUCH"
+                | "FIND_NODE"
+                | "IS_NODE_EXIST"
+                | "GET_NODE_INFO"
+                | "GET_NODE_CHILDREN"
+                | "GET_NODE_PARENT"
+                | "CHECK_NODE_VALID"
+                | "TOUCH_NODE_FIND"
+                | "EDITTEXT_INPUT"
+                | "EDITTEXT_PASTE"
+                | "SCROLL_CONTAINER"
+                | "CHOICE_LOGIC"
+                | "LIST_CHOICE"
+                | "SELECTION_DIALOG"
+                | "STICK"
+                | "CLOSE_STICK"
+                | "INPUT_CONFIG"
+                | "READ_FROM_CLIPBOARD"
+                | "SET_VOLUME"
+                | "VIBRATE"
+                | "SYSTEM_KEY"
+                | "OPEN_URI_SCHEME"
+                | "OPEN_APP"
+                | "SEND_BROADCAST"
+                | "SCRIPT"
+                | "ZIP_ARCHIVE"
+                | "HTTP_SERVER_RESPONSE"
+                | "HTTP_REQUEST"
+                | "UDP_SEND"
+                | "CREATE_QRCODE"
+                | "PARSE_QRCODE"
+                | "PARSE_BARCODE"
+                | "CROP_IMAGE"
+                | "RESIZE_IMAGE"
+                | "GET_IMAGE"
+                | "SAVE_IMAGE"
+                | "FIND_IMAGE"
+                | "FIND_IMAGES"
+                | "FIND_IMAGE_BATCH"
+                | "FIND_COLORS"
+                | "FIND_MULTI_COLORS"
+                | "GET_OCR_TEXT"
+                | "FIND_OCR_TEXT"
+                | "YOLO_DETECT"
+                | "SHARE_TO"
+                | "PLAY_RINGTONE"
+                | "STOP_RINGTONE"
+                | "SEND_NOTIFICATION"
+                | "TEXT_TO_SPEECH"
+                | "TOUCH"
+                | "TOUCH_POINT"
+                | "GESTURE"
+                | "MULTI_TOUCH_GESTURE" => {
+                    let reply = platform::call(a, &args, env)?;
+                    if a.definition().id == "INPUT_CONFIG" && reply["branch"] == 0 {
+                        if let (Some(m), Some(rows)) = (&a.model, reply["_inputs"].as_array()) {
+                            let inputs = m
+                                .pins
+                                .iter()
+                                .filter(|p| !p.out && !p.vertical && p.add.is_empty());
+                            if inputs.clone().zip(&args).any(|(p, v)| {
+                                p.title == "保存运行参数"
+                                    && matches!(v.as_str(), "true" | "1" | "是")
+                            }) {
+                                for (p, row) in inputs.filter(|p| p.dynamic).zip(rows) {
+                                    self.config_updates.push((
+                                        self.graph.task_id,
+                                        i,
+                                        p.uid,
+                                        platform::text(row),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    if let Some(hint) = reply["hint"].as_str() {
+                        event = Some(json!({"toast":hint}));
+                    }
+                    if let Some(message) = reply["warning"].as_str() {
+                        self.log.push(
+                            json!({"_ttNormal":true,"text":message,"time":env["time"]}).to_string(),
+                        );
+                    }
+                    branch = reply["branch"].as_u64().unwrap_or(0) as usize;
+                    if let Some(m) = &a.model {
+                        for p in m.pins.iter().filter(|p| p.out && !p.vertical) {
+                            self.pins.insert(
+                                key(i, field(p.uid, SLOT)),
+                                platform::text(&reply[&p.title]),
+                            );
+                        }
+                    }
+                }
+                "ATOMIC_ADD" => self.put(i, "结果", self.owner.add(v(0), number(v(1))).to_string()),
+                "MUTEX_UNLOCK" => {
+                    self.owner.lock(v(0), self.branches.active, true);
+                }
+                "MUTEX_LOCK" => {
+                    let locked = self.owner.lock(v(0), self.branches.active, false);
+                    let since = wait.unwrap_or_else(Instant::now);
+                    if !locked && (int(1) <= 0 || since.elapsed().as_millis() < int(1) as u128) {
+                        self.stack.push(Frame::Wait(i, since));
+                        return Ok(Some(json!({"delay":10})));
+                    }
+                    self.put(i, "是否拿到锁", locked.to_string());
+                    branch = usize::from(!locked);
+                }
+                "PARALLEL_LOGIC" => {
+                    self.parallel(i, int(0), int(1))?;
+                    return Ok(Some(json!({"delay":0})));
+                }
+                "ASYNC" | "AWAIT_ASYNC" | "CANCEL_ASYNC" => {
+                    if self.asynchronous(i, kind, v(0), int(1))? {
+                        continue;
+                    }
+                }
+                "EXECUTE_TASK" => {
+                    self.subtask(i, port, &args)?;
+                    continue;
+                }
+                "CUSTOM_START" => {}
+                "CUSTOM_END" => {
+                    self.custom_end(i, port, args);
+                    return Ok(None);
+                }
+                "SHOW_TEXT" => {}
+                "GET_ALL_RUNNING_TASK" => self.put(i, "所有任务", env["running"].to_string()),
+                "SWITCH_TASK" => {
+                    if let Some(id) = a
+                        .model
+                        .as_ref()
+                        .and_then(|m| m.pins.iter().find_map(|p| p.object_id))
+                    {
+                        event = Some(json!({"switch":id,"enabled":v(1)=="true"}));
+                    }
+                }
+                "MANUAL_START" => {}
+                _ if a.definition().start => {}
+                "SET_VARIABLE" => {
+                    let id = a.reference.ok_or("变量不存在")?;
+                    if v(1) == "true" {
+                        self.saved.insert(id, v(0).into());
+                    }
+                    if self.variables.insert(id, v(0).into()).as_deref() != Some(v(0)) {
+                        event = Some(json!({"variable":{"id":id.to_string(),"value":v(0)}}));
+                    }
                 }
                 "SEND_TOAST" => event = Some(json!({"toast":v(0),"long":v(1)=="长"||v(1)=="1"})),
                 "LOG" => {
@@ -324,8 +845,37 @@ impl Run {
                         .position(|p| p.title == v(0))
                         .unwrap_or(pins.len().saturating_sub(1));
                 }
-                "STOP_TASK" if v(0) != "true" && v(1).is_empty() => return Ok(None),
+                "STOP_TASK" if v(0) == "true" || !v(1).is_empty() => {
+                    let target = a
+                        .model
+                        .as_ref()
+                        .and_then(|m| m.pins.iter().find_map(|p| p.object_id));
+                    event = Some(json!({"stopOthers":v(0)=="true","target":target}));
+                }
+                "STOP_TASK" => {
+                    self.branches.stop = true;
+                    return Ok(None);
+                }
                 _ => return Err(format!("未支持的动作：{}", a.title())),
+            }
+            if self.graph.task_menu.settings.debug && wait.is_none() {
+                if let Some(index) = self
+                    .log
+                    .iter()
+                    .rposition(|line| line.contains("\"_ttAction\":true"))
+                {
+                    let mut row: Value = serde_json::from_str(&self.log[index]).unwrap_or_default();
+                    row["running"] = json!(false);
+                    row["elapsed"] = json!(started.elapsed().as_millis());
+                    if let Some(m) = &self.graph.cards[&i].model {
+                        for p in m.pins.iter().filter(|p| p.out && !p.vertical) {
+                            if let Some(v) = self.pins.get(&key(i, field(p.uid, SLOT))) {
+                                row["values"][&p.title] = json!(v)
+                            }
+                        }
+                    }
+                    self.log[index] = row.to_string();
+                }
             }
             self.branch(i, branch);
             if event.is_some() {

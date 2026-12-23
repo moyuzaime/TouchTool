@@ -580,6 +580,28 @@ impl Runtime {
                                 );
                                 s.node(98, row, "手势轨迹", active);
                             }
+                            let top = header.y + if self.feedback_open { 158. } else { 70. };
+                            let item = rect(x, top, width, 68.);
+                            s.fill(item, 16., if dark { 0x35333c } else { 0xe8e6ed });
+                            s.label(
+                                rect(x + 16., top + 22., 24., 24.),
+                                -24.,
+                                ink,
+                                "icon_live_help",
+                            );
+                            s.label(
+                                rect(x + 52., top + 10., width - 64., 24.),
+                                title,
+                                ink,
+                                "云端 LLM",
+                            );
+                            s.label(
+                                rect(x + 52., top + 36., width - 64., 20.),
+                                muted,
+                                sub,
+                                &self.llm_summary,
+                            );
+                            s.node(99, item, "云端 LLM", false);
                         }
                         if tools {
                             // 原版第二个工具卡片，末尾链接按钮与卡片主体分开命中。

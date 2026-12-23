@@ -630,7 +630,20 @@ pub extern "system" fn Java_org_touchtool_next_Bridge_task(
         let text = String::from(v);
         let out = match code {
             1 => core().toggle_task(text == "1").to_string(),
-            2 => execution::step(&text),
+            2 => {
+                if let Ok(vm) = env.get_java_vm() {
+                    let _ = execution::platform::VM.set(vm);
+                }
+                execution::step(&text)
+            }
+            11 => core().trigger_config().to_string(),
+            12 => core().trigger_events(&text).to_string(),
+            20 => core().task_log_float(&text),
+            22 => {
+                core().llm_summary = text;
+                String::new()
+            }
+            21 => core().screen_launch(text == "1"),
             3 => core().task_dump().unwrap_or_default(),
             4 => {
                 let _changed = Changed(true);

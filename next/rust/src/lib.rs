@@ -22,6 +22,7 @@ mod recognition;
 mod screen_picker;
 mod shortcut;
 mod task_menu;
+mod triggers;
 use catalog::*;
 #[cfg(test)]
 mod blueprint_tests;
@@ -67,10 +68,13 @@ struct Runtime {
     zoom: f32,
     overview_floor: f32,
     execution: execution::Execution,
+    triggers: triggers::Triggers,
+    pub(crate) log_float: task_menu::TaskMenu,
     selected: usize,
     software: bool,
     dark: Option<bool>,
     overlays: bool,
+    llm_summary: String,
     feedback_open: bool,
     gesture_trace: bool,
 }
@@ -510,6 +514,7 @@ impl Runtime {
         match hit {
             95 => self.open_ocr_models(),
             96 => 93,
+            99 if self.page == 2 => 115,
             97 if self.page == 2 => {
                 self.feedback_open = !self.feedback_open;
                 1

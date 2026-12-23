@@ -17,6 +17,7 @@ if (keys.resolve("keystore.properties").isFile) {
 val stamp = providers.gradleProperty("nextVersionCode").orElse("260000001").get().toInt()
 android {
     namespace = "org.touchtool.next"
+    buildFeatures { aidl = true }
     compileSdk = common.versions.targetSdk.get().toInt()
     ndkVersion = common.versions.ndkVersion.get()
     buildToolsVersion = common.versions.buildToolsVersion.get()
@@ -47,7 +48,20 @@ android {
     }
 }
 
+// 仅桥接 test 已有的 JCA 算法封装，避免引入旧版任务及存储依赖。
+val cryptoBridge = tasks.register<Sync>("syncTaskCrypto") {
+    from(rootProject.file("app/src/main/java/top/bogey/touch_tool/utils/CryptoUtil.java"))
+    into(layout.buildDirectory.dir("generated/taskCrypto/top/bogey/touch_tool/utils"))
+}
+android.sourceSets.getByName("main").java.srcDir(layout.buildDirectory.dir("generated/taskCrypto").get().asFile)
+tasks.named("preBuild").configure { dependsOn(cryptoBridge) }
+
 dependencies {
+    implementation(libs.exp4j)
+    implementation(libs.okhttp)
+    implementation("com.google.zxing:core:3.5.4")
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     implementation(libs.material)
     implementation(libs.litert)
     implementation(files(rootProject.file("app/libs/rhino-1.7.15.jar")))

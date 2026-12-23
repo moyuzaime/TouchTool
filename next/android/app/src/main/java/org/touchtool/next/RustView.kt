@@ -33,7 +33,13 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         applyResult(Bridge.iconResult(id,payload))
     }
     private val pad by lazy { GamepadBridge(this,{id},{refresh()}) }
-    override fun dispatchKeyEvent(e:KeyEvent)=(role==0 && pad.key(e)) || super.dispatchKeyEvent(e)
+    override fun dispatchKeyEvent(e:KeyEvent):Boolean{
+        if(role==0){
+            if(pad.key(e))return true
+            TaskTriggers.key(e)
+        }
+        return super.dispatchKeyEvent(e)
+    }
     override fun dispatchGenericMotionEvent(e:MotionEvent)=(role==0 && pad.motion(e)) || super.dispatchGenericMotionEvent(e)
     private lateinit var target:Surface
     private lateinit var render:Handler
@@ -124,6 +130,7 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
         }
     }
     fun applyResult(code:Int){
+        if(code==16 || code==110)TaskTriggers.refresh()
         when(code){
             0->return
             101->(context as? MainActivity)?.let { BlueprintCapture.show(it,id) }
@@ -135,6 +142,9 @@ internal class RustView @JvmOverloads constructor(context:Context,private val ro
                 putExtra(android.content.Intent.EXTRA_TEXT,Bridge.snapshot(id,106))
             },null))
             110->TaskStore.checkpoint()
+            115->TaskLlmConfig.show(context)
+            114->TaskRunner.launch(context.applicationContext,org.json.JSONObject(Bridge.task(21,if(ScreenSampleService.active!=null)"1" else "0")))
+            113->TaskLogWindow.show(context){refreshAll()}
             111->TaskRunner.toggle(context.applicationContext)
             112->context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
                 android.content.ClipData.newPlainText("日志",Bridge.snapshot(id,112)))

@@ -70,6 +70,24 @@ impl Shared {
     pub(crate) fn roots(&self) -> &[u64] {
         &self.roots
     }
+    // 魔法文本按本地、祖先、全局的次序取最近的同名变量。
+    pub(crate) fn variable_names(&self, mut owner: u64) -> HashMap<String, u64> {
+        let mut names = HashMap::new();
+        for _ in 0..=self.objects.len() {
+            for item in self.objects.iter().filter(|e| e.var && e.owner == owner) {
+                names.entry(item.title.clone()).or_insert(item.id);
+            }
+            if owner == 0 {
+                break;
+            }
+            owner = self
+                .objects
+                .iter()
+                .find(|e| e.id == owner)
+                .map_or(0, |e| e.owner);
+        }
+        names
+    }
     pub(crate) fn task_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.objects.iter().filter(|e| !e.var).map(|e| e.id)
     }
@@ -1208,6 +1226,21 @@ impl Graph {
 
 // 拷贝整棵任务子树，并把副本内部引用指向新对象，外部引用保持不变。
 impl Runtime {
+    // 批量关联运行屏幕时只编辑目标任务的配置，不切换当前蓝图。
+    pub(crate) fn document_mut(&mut self, id: u64) -> Option<&mut Graph> {
+        let sh = &mut self.picker_shared;
+        if sh.active == id {
+            Some(&mut self.demo.graph)
+        } else if let Some((_, g, _, _)) = sh.parents.iter_mut().find(|v| v.0 == id) {
+            Some(g)
+        } else if let Some(i) = sh.roots.iter().position(|n| *n == id) {
+            let graph = self.documents.entry(i).or_default();
+            graph.task_id = id;
+            Some(graph)
+        } else {
+            sh.children.get_mut(&id)
+        }
+    }
     pub(crate) fn document(&self, id: u64) -> Option<&Graph> {
         let sh = &self.picker_shared;
         if sh.active == id {

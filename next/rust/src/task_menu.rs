@@ -54,9 +54,43 @@ enum Page {
     Keep,
     Detail,
     Delete,
+    Global,
+    Link,
+    Trial,
+    Rebind,
+    ConfirmLink,
+    ChooseWindow,
+    ChooseTarget,
+    AppMenu,
+    ConfirmMove,
+}
+#[derive(Default)]
+struct Manager {
+    apps: Vec<Value>,
+    temporary: Vec<Value>,
+    connected: bool,
+    channel: String,
+    global_id: String,
+    global_mode: i32,
+    tab: i32,
+    bindings: Vec<TaskBinding>,
+    change: Option<u64>,
+    target: u64,
+    origin: Option<Value>,
+    app: Value,
+    destination: String,
+    incoming: bool,
+    existing: bool,
+}
+struct TaskBinding {
+    id: u64,
+    title: String,
+    settings: Settings,
+    manual: bool,
 }
 
 pub struct TaskMenu {
+    controls: Manager,
     pub settings: Settings,
     pub root: bool,
     pub focus: Option<i32>,
@@ -71,6 +105,11 @@ pub struct TaskMenu {
     fields: [i32; 3],
     edit: Option<usize>,
     logs: Vec<LogRow>,
+    floating: bool,
+    log_version: u64,
+    disk_version: u64,
+    target_task: u64,
+    size: [f32; 2],
     copy: Option<String>,
     collapsed: std::collections::BTreeSet<usize>,
     reveal: Cell<bool>,
@@ -91,6 +130,7 @@ pub struct TaskMenu {
 impl Default for TaskMenu {
     fn default() -> Self {
         Self {
+            controls: Manager::default(),
             settings: Settings::default(),
             root: true,
             focus: None,
@@ -105,6 +145,11 @@ impl Default for TaskMenu {
             fields: [1280, 720, 240],
             edit: None,
             logs: vec![],
+            floating: false,
+            log_version: 0,
+            disk_version: 0,
+            target_task: 0,
+            size: [0.; 2],
             copy: None,
             collapsed: Default::default(),
             reveal: Cell::new(false),
@@ -173,6 +218,7 @@ impl TaskMenu {
     // 菜单每次从首行开始，取消未保存草稿和临时定位。
     pub fn reset(&mut self) {
         self.go(Page::Menu);
+        self.controls = Manager::default();
         self.editor = None;
         self.error.clear();
         self.focus = None;
@@ -299,7 +345,9 @@ impl TaskMenu {
         [primary, tonal, on, ink, sub, line, surface]: [u32; 7],
     ) {
         s.nodes.clear();
-        s.node(41, rect(0., 0., w, h), "关闭", false);
+        if !self.floating || self.page == Page::LogTasks {
+            s.node(41, rect(0., 0., w, h), "关闭", false);
+        }
         let mut p = Panel {
             s,
             primary,
@@ -451,6 +499,22 @@ impl Runtime {
         };
         let m = &mut self.demo.graph.task_menu;
         let req = std::mem::take(&mut m.request);
+        if let Some(rows) = reply["apps"].as_array() {
+            m.controls.apps = rows.clone()
+        }
+        if let Some(rows) = reply["temporary"].as_array() {
+            m.controls.temporary = rows.clone()
+        }
+        m.controls.channel = field(&reply, "channel").into();
+        m.controls.connected = reply["connected"] == true;
+        m.controls.global_id = field(&reply, "globalId").into();
+        m.controls.global_mode = num(&reply, "globalMode").clamp(1, 3);
+        if reply["existing"].is_object() {
+            m.controls.app = reply["existing"].clone();
+            m.controls.destination = field(&req, "id").into();
+            m.controls.existing = true;
+            m.go(Page::ConfirmMove);
+        }
         if let Some(list) = reply["screens"].as_array() {
             m.screens = list.clone()
         }
@@ -520,7 +584,19 @@ impl Runtime {
                 m.editor = None;
                 m.go(Page::Manage)
             }
-            Page::Delete => m.go(Page::Detail),
+            Page::Screen if m.controls.change.is_some() => {
+                m.controls.change = None;
+                m.editor = m.controls.origin.take();
+                m.go(Page::Detail)
+            }
+            Page::Global
+            | Page::ChooseWindow
+            | Page::AppMenu
+            | Page::ChooseTarget
+            | Page::ConfirmMove => m.go(m.manager_page()),
+            Page::Delete | Page::Link | Page::Trial | Page::Rebind | Page::ConfirmLink => {
+                m.go(Page::Detail)
+            }
             _ => {
                 m.go(Page::Menu);
                 m.editor = None;
@@ -538,11 +614,24 @@ impl Runtime {
             return self.task_menu_back();
         }
         let page = self.demo.graph.task_menu.page;
+        if matches!(
+            (page, hit),
+            (Page::Screen, 8104 | 8109) | (Page::Manage, 200000..) | (Page::Detail, 8501 | 8401)
+        ) {
+            self.refresh_bindings();
+        }
+        if matches!((page, hit), (Page::ConfirmLink, 8106))
+            || page == Page::Screen
+                && hit == 8106
+                && self.demo.graph.task_menu.controls.change.is_some()
+        {
+            return self.assign_screen();
+        }
         let m = &mut self.demo.graph.task_menu;
         m.error.clear();
         m.edit = None;
         match (page, hit) {
-            (Page::Editor, 8413) => return self.open_display_app(),
+            (Page::Editor, 8413) | (Page::Detail, 8510) => return self.open_display_app(),
             (Page::Menu, 8001) => {
                 let index = self
                     .picker_shared
@@ -565,7 +654,8 @@ impl Runtime {
                 m.query.clear();
                 m.found = None;
                 m.go(Page::Log);
-                self.load_log(index)
+                self.load_log(index);
+                return 113;
             }
             (Page::Menu, 8002) => {
                 self.demo.graph.selected.clear();
@@ -600,6 +690,19 @@ impl Runtime {
                 m.settings.debug = !m.settings.debug;
                 return 16;
             }
+            (Page::Log | Page::LogTasks, _) => return self.log_activate(hit, false),
+            _ => return m.display_click(hit, &mut self.demo.menu),
+        }
+        1
+    }
+    fn log_activate(&mut self, hit: i32, float: bool) -> i32 {
+        let m = if float {
+            &mut self.log_float
+        } else {
+            &mut self.demo.graph.task_menu
+        };
+        m.edit = None;
+        match (m.page, hit) {
             (Page::Log, 8300) => m.folded = !m.folded,
             (Page::Log, 8301) => {
                 m.copy = None;
@@ -631,16 +734,22 @@ impl Runtime {
                             return 0;
                         }
                         if self.picker_shared.task_id() != target {
-                            self.task_menu_back();
+                            if !float {
+                                self.task_menu_back();
+                            }
                             while self.picker_shared.task_id() != target && self.picker_return() {}
                             if self.picker_shared.task_id() != target {
                                 self.enter_task(target);
                             }
                         }
+                        self.page = 4;
                         if let Some(w) = self.windows.values().find(|w| w.role == 0) {
                             self.demo
                                 .graph
                                 .focus(card, w.scene.graph, &mut self.pan, self.zoom)
+                        }
+                        if float {
+                            return 114;
                         }
                     }
                     _ => {
@@ -683,52 +792,219 @@ impl Runtime {
                 m.task = idx;
                 m.found = None;
                 m.go(Page::Log);
-                self.load_log(idx)
+                self.load_rows(idx, float)
             }
-            _ => return m.display_click(hit, &mut self.demo.menu),
+            _ => return 0,
         }
         1
     }
     fn load_log(&mut self, index: usize) {
-        let m = &mut self.demo.graph.task_menu;
+        self.load_rows(index, false)
+    }
+    fn load_rows(&mut self, index: usize, float: bool) {
+        let m = if float {
+            &mut self.log_float
+        } else {
+            &mut self.demo.graph.task_menu
+        };
         m.task = index;
+        m.target_task = self
+            .picker_shared
+            .roots()
+            .get(index)
+            .copied()
+            .unwrap_or_default();
         m.copy = None;
         m.collapsed.clear();
         m.logs.clear();
         m.offset.set(f32::MAX);
-        self.task_log_refresh()
+        m.found = None;
+        self.update_rows(float);
     }
-    // 日志追加保留展开层级和搜索选中。用户仍在列表底部时才跟随最新内容。
+    // 正在执行的行可以回填值；同一个节点只替换内容，不重置折叠状态或滚动位置。
     pub(crate) fn task_log_refresh(&mut self) {
-        let m = &self.demo.graph.task_menu;
-        if !self.demo.menu || m.page != Page::Log {
-            return;
+        if self.demo.menu && self.demo.graph.task_menu.page == Page::Log {
+            self.update_rows(false)
         }
-        let index = m.task;
-        let graph = self
+        if self.log_float.floating {
+            self.update_rows(true)
+        }
+    }
+    fn update_rows(&mut self, float: bool) {
+        let m = if float {
+            &self.log_float
+        } else {
+            &self.demo.graph.task_menu
+        };
+        let Some(index) = self
             .picker_shared
             .roots()
-            .get(index)
-            .and_then(|id| self.document(*id));
-        let mut rows = self.read_task_log(index);
-        let mut start = m.logs.len().min(rows.len());
-        if start > 0 && (m.logs[0].raw != rows[0] || m.logs[start - 1].raw != rows[start - 1]) {
-            start = 0
+            .iter()
+            .position(|id| *id == m.target_task)
+        else {
+            return;
+        };
+        let graph = self.document(m.target_task);
+        let version = log_store::version();
+        let rows = self.read_task_log(index);
+        let mut replacements = Vec::new();
+        for (i, raw) in rows.iter().enumerate() {
+            if m.logs.get(i).is_none_or(|r| r.raw != *raw) {
+                replacements.push((i, LogRow::parse(raw.clone(), graph)))
+            }
         }
-        let delta: Vec<_> = rows
-            .drain(start..)
-            .map(|s| LogRow::parse(s, graph))
-            .collect();
-        let m = &mut self.demo.graph.task_menu;
-        if start == 0 {
+        let m = if float {
+            &mut self.log_float
+        } else {
+            &mut self.demo.graph.task_menu
+        };
+        m.disk_version = version;
+        m.task = index;
+        if replacements.is_empty() && m.logs.len() == rows.len() {
+            return;
+        }
+        if rows.len() < m.logs.len()
+            || replacements.first().is_some_and(|(i, r)| {
+                *i == 0
+                    && m.logs
+                        .first()
+                        .is_some_and(|old| old.card != r.card || old.time != r.time)
+            })
+        {
             m.collapsed.clear();
             m.found = None
         }
         if m.found.is_none() && m.offset.get() >= m.limit.get() - 1. {
             m.offset.set(f32::MAX)
         }
-        m.logs.truncate(start);
-        m.logs.extend(delta);
+        m.logs.truncate(rows.len());
+        for (i, row) in replacements {
+            if let Some(old) = m.logs.get_mut(i) {
+                *old = row
+            } else {
+                m.logs.push(row)
+            }
+        }
+        m.log_version = m.log_version.wrapping_add(1);
+    }
+    // 独立日志窗口只收发尺寸、手势和图元，不与当前蓝图的弹窗或 IME 共用编辑状态。
+    pub(crate) fn task_log_float(&mut self, payload: &str) -> String {
+        let Ok(event) = serde_json::from_str::<Value>(payload) else {
+            return String::new();
+        };
+        let op = field(&event, "op");
+        let mut action = 0;
+        if op == "show" {
+            let origin = &self.demo.graph.task_menu;
+            if !self.demo.menu || origin.page != Page::Log {
+                return String::new();
+            }
+            let index = origin.task;
+            self.log_float = TaskMenu {
+                floating: true,
+                task: index,
+                title: origin.title.clone(),
+                names: origin.names.clone(),
+                page: Page::Log,
+                filters: self.log_float.filters,
+                ..TaskMenu::default()
+            };
+            self.task_menu_back();
+            self.load_rows(index, true);
+        }
+        if !self.log_float.floating {
+            return String::new();
+        }
+        if self.log_float.disk_version != log_store::version() {
+            self.update_rows(true)
+        }
+        match op {
+            "close" => {
+                self.log_float.floating = false;
+                self.log_float.logs.clear();
+                return String::new();
+            }
+            "poll" if event["version"].as_u64() == Some(self.log_float.log_version) => {
+                return String::new()
+            }
+            "scroll" => self
+                .log_float
+                .scroll(event["dy"].as_f64().unwrap_or_default() as f32),
+            "edit" => {
+                self.log_float.query = field(&event, "text").to_string();
+                self.log_float.found = None;
+            }
+            "click" => {
+                let hit = num(&event, "hit");
+                if hit == 41 {
+                    if self.log_float.page == Page::LogTasks {
+                        self.log_float.go(Page::Log)
+                    } else {
+                        self.log_float.floating = false;
+                        self.log_float.logs.clear();
+                        return json!({"close":true}).to_string();
+                    }
+                } else {
+                    if hit == 8310 {
+                        self.log_float.names = self
+                            .tasks
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, t)| t.1)
+                            .map(|(i, t)| (i, t.0.clone()))
+                            .collect()
+                    }
+                    action = self.log_activate(hit, true);
+                }
+            }
+            _ => {}
+        }
+        let m = &mut self.log_float;
+        m.size = ["w", "h"].map(|k| event[k].as_f64().unwrap_or(320.).clamp(1., 4096.) as f32);
+        let [w, h] = m.size;
+        let dark = event["dark"] == true;
+        let mut scene = Scene {
+            dark,
+            graph: rect(0., 0., w, h),
+            ..Default::default()
+        };
+        let palette = if dark {
+            [
+                0xf2f2f2, 0x262626, 0x0a0a0a, 0xf2f2f2, 0xc7c7c7, 0x494949, 0x1a1a1a,
+            ]
+        } else {
+            [
+                0, 0xececec, 0xffffff, 0x1a1a1a, 0x5a5a5a, 0xcccccc, 0xf7f7f7,
+            ]
+        };
+        m.draw(&self.demo.graph, &mut scene, [w, h], palette);
+        let items = scene
+            .items
+            .iter()
+            .map(|item| {
+                let b = item.bounds;
+                json!([
+                    b.x,
+                    b.y,
+                    b.w,
+                    b.h,
+                    item.radius,
+                    item.color,
+                    item.size,
+                    item.text
+                ])
+            })
+            .collect::<Vec<_>>();
+        let nodes = scene
+            .nodes
+            .iter()
+            .filter(|node| node.id != 8099)
+            .map(|node| {
+                let b = node.bounds;
+                json!([node.id, b.x, b.y, b.w, b.h, node.title, node.selected])
+            })
+            .collect::<Vec<_>>();
+        json!({"items":items,"nodes":nodes,"version":m.log_version,"action":action,"folded":m.folded,"tasks":m.page==Page::LogTasks,"query":m.query,"text":if matches!(action,106|112){m.log_text()}else{String::new()}}).to_string()
     }
 }
 #[derive(Default)]
@@ -844,10 +1120,15 @@ impl TaskMenu {
             self.offset.set(f32::MAX)
         }
     }
-    pub(crate) fn display_app(&mut self, pkg: &str) {
+    pub(crate) fn display_app(&mut self, pkg: &str) -> i32 {
+        if self.page == Page::Detail {
+            self.request = json!({"op":"launch","id":self.selected_screen(),"pkg":pkg});
+            return 104;
+        }
         if let Some(v) = self.editor.as_mut() {
             v["app"] = json!(pkg)
         }
+        16
     }
     fn options_page(&self) -> Page {
         if self.editor.is_some() {
@@ -1011,6 +1292,7 @@ impl TaskMenu {
                 };
                 if hit % 2 == 0 {
                     self.editor = Some(v.clone());
+                    self.controls.tab = 0;
                     self.go(Page::Detail)
                 } else {
                     let id = field(v, "id").to_owned();
@@ -1025,7 +1307,19 @@ impl TaskMenu {
                 }
             }
             (Page::Detail, 8400) => self.go(Page::Editor),
-            (Page::Detail, 8401) => self.go(Page::Delete),
+            (Page::Detail, 8401) => {
+                let id = self.selected_screen();
+                if id == self.controls.global_id {
+                    self.go(Page::Global);
+                    self.error = "请先修改默认运行屏幕".into()
+                } else if self.controls.bindings.iter().any(|b| b.settings.id == id) {
+                    self.go(Page::Rebind)
+                } else if self.editor.as_ref().is_some_and(|v| v["running"] == true) {
+                    self.error = "请先关闭屏幕".into()
+                } else {
+                    self.go(Page::Delete)
+                }
+            }
             (Page::Detail, 8402..=8404) | (Page::Delete, 8106) => {
                 let id = field(self.editor.as_ref().unwrap(), "id").to_owned();
                 return self.request(
@@ -1079,13 +1373,14 @@ impl TaskMenu {
                     return 104;
                 }
             }
-            _ => return 0,
+            _ => return self.manage_click(hit),
         }
         1
     }
 }
 // 每行都明确自己的控件类型，列表滚动时只绘制落入可见区域的内容。
 enum Kind {
+    Tabs(i32),
     Text,
     Choice(bool),
     Switch(bool),
@@ -1132,12 +1427,11 @@ impl Row {
     }
 }
 impl TaskMenu {
-    fn rows(&self, g: &Graph) -> (&'static str, Vec<Row>, &'static str) {
+    fn rows(&self, g: &Graph) -> (&str, Vec<Row>, &'static str) {
         use Kind::*;
         let mut rows = vec![];
         let d = &self.draft;
-        let empty = Value::Null;
-        let v = self.editor.as_ref().unwrap_or(&empty);
+        let v = self.editor.as_ref().unwrap_or(&Value::Null);
         let mut save = "";
         let title = match self.page {
             Page::Cards => {
@@ -1289,45 +1583,6 @@ impl TaskMenu {
                 save = "确定";
                 "保留分钟数"
             }
-            Page::Manage => {
-                rows.push(Row::new(0, format!("默认运行 · {}", self.global), Group));
-                rows.push(Row::new(
-                    0,
-                    format!("主屏  ·  {} × {}", self.main[0], self.main[1]),
-                    Text,
-                ));
-                rows.push(Row::new(
-                    0,
-                    format!("我的虚拟屏  ·  {}", self.screens.len()),
-                    Group,
-                ));
-                if self.screens.is_empty() {
-                    rows.push(Row::new(
-                        0,
-                        "添加一块屏幕，即可独立打开应用或关联任务。",
-                        Caption,
-                    ))
-                }
-                for (i, s) in self.screens.iter().enumerate() {
-                    let id = 200000 + 2 * i as i32;
-                    rows.push(
-                        Row::new(id, field(s, "name"), Text)
-                            .desc(self.effective(s))
-                            .icon("icon_mobile"),
-                    );
-                    rows.push(Row::new(
-                        id + 1,
-                        if s["running"] == true {
-                            "预览"
-                        } else {
-                            "启动"
-                        },
-                        Button,
-                    ));
-                }
-                rows.push(Row::new(8103, "添加虚拟屏", Button).icon("icon_add"));
-                "屏幕管理"
-            }
             Page::Editor => {
                 rows.push(Row::new(8410, "屏幕名称", Input).desc(field(v, "name")));
                 rows.push(Row::new(0, "显示参数", Group));
@@ -1392,27 +1647,12 @@ impl TaskMenu {
                     "编辑虚拟屏"
                 }
             }
-            Page::Detail => {
-                rows.push(
-                    Row::new(0, field(v, "name"), Text)
-                        .desc(self.effective(v))
-                        .icon("icon_mobile"),
-                );
-                if v["running"] == true {
-                    rows.push(Row::new(8404, "预览", Pair(8403)).desc("关闭"))
-                } else {
-                    rows.push(Row::new(8402, "启动", Button))
-                }
-                rows.push(Row::new(8400, "编辑虚拟屏", Text));
-                rows.push(Row::new(8401, "删除虚拟屏", Text).icon("icon_delete"));
-                "屏幕管理"
-            }
             Page::Delete => {
                 rows.push(Row::new(0, field(v, "name"), Text));
                 save = "删除";
                 "删除虚拟屏"
             }
-            _ => unreachable!(),
+            _ => return self.manage_rows(),
         };
         (title, rows, save)
     }
@@ -1534,6 +1774,29 @@ impl Panel<'_> {
         let title = &row.title;
         let checked = matches!(row.kind, Choice(true) | Switch(true));
         match row.kind {
+            Tabs(tab) => {
+                for (i, label) in ["应用", "任务", "配置"].into_iter().enumerate() {
+                    let r = rect(x + w * i as f32 / 3., y, w / 3., h);
+                    let selected = tab == i as i32;
+                    self.s.label(
+                        r,
+                        15.,
+                        if selected { self.primary } else { self.sub },
+                        label,
+                    );
+                    if selected {
+                        self.s.fill(
+                            rect(r.x + r.w / 2. - 20., y + h - 4., 40., 4.),
+                            2.,
+                            self.primary,
+                        )
+                    }
+                    if let Some(area) = r.clip(vis) {
+                        self.s.node(8500 + i as i32, area, label, selected)
+                    }
+                }
+                return;
+            }
             Pair(second) => {
                 for (j, (id, text)) in [(row.id, title), (second, &row.desc)]
                     .into_iter()
@@ -1626,8 +1889,12 @@ impl Panel<'_> {
 impl TaskMenu {
     // 日志窗按原版展开尺寸显示，收起后仅保留任务日志图标。
     fn log_panel(&self, p: &mut Panel, w: f32, h: f32) {
-        let bw = w.min(320.);
-        let bh = (h * 0.8).min(400.);
+        let bw = if self.floating { w } else { w.min(320.) };
+        let bh = if self.floating {
+            h
+        } else {
+            (h * 0.8).min(400.)
+        };
         let x = (w - bw) / 2.;
         let y = (h - bh) / 2.;
         if self.folded {
@@ -2065,6 +2332,104 @@ mod tests {
     }
 
     #[test]
+    fn floating_log_updates_in_place_without_changing_blueprint() {
+        let (mut rt, id) = open();
+        let task = rt.demo.graph.task_id;
+        let mut active = json!({"_ttAction":true,"uid":"9:2","id":1,"title":"测试回填","running":true,"time":"12-12 12:12:12.120","depth":0});
+        rt.execution.logs.insert(task, vec![active.to_string()]);
+        tap(&mut rt, id, 41);
+        assert_eq!(tap(&mut rt, id, 8001), 113);
+        let panel = rt.task_log_float(r#"{"op":"show","w":320,"h":400}"#);
+        assert!(panel.contains("执行中 · 测试回填"));
+        assert!(!rt.demo.menu);
+        let version: Value = serde_json::from_str(&panel).unwrap();
+        assert!(rt
+            .task_log_float(&json!({"op":"poll","version":version["version"]}).to_string())
+            .is_empty());
+        rt.task_log_float(r#"{"op":"click","hit":300001}"#);
+        active["running"] = json!(false);
+        active["values"] = json!({"输出":"完成"});
+        rt.execution.logs.get_mut(&task).unwrap()[0] = active.to_string();
+        rt.task_log_refresh();
+        let updated =
+            rt.task_log_float(&json!({"op":"poll","version":version["version"]}).to_string());
+        assert!(updated.contains("完成") && !updated.contains("执行中 · "));
+        assert_eq!(rt.log_float.found, Some(0));
+        let folded = rt.task_log_float(r#"{"op":"click","hit":8300}"#);
+        assert!(folded.contains("icon_note_stack"));
+        assert!(!rt.demo.menu);
+        rt.task_log_float(r#"{"op":"close"}"#);
+        assert!(!rt.log_float.floating);
+    }
+    #[test]
+    fn screen_task_links_and_delete_guard() {
+        let (mut rt, id) = open();
+        tap(&mut rt, id, 41);
+        rt.task_screen_result(
+            r#"{"screens":[{"id":"A","name":"主任务屏","running":false,"profile":""}]}"#,
+        );
+        for key in [8005, 8104, 200000, 8501, 8540, 500000, 8106] {
+            tap(&mut rt, id, key);
+        }
+        assert_eq!(rt.demo.graph.task_menu.settings.id, "A");
+        assert_eq!(rt.demo.graph.task_menu.settings.mode, 3);
+        tap(&mut rt, id, 8502);
+        tap(&mut rt, id, 8401);
+        assert_eq!(rt.demo.graph.task_menu.page, Page::Rebind);
+        for key in [500000, 8101, 8106] {
+            tap(&mut rt, id, key);
+        }
+        assert_eq!(rt.demo.graph.task_menu.settings.mode, 1);
+        assert!(rt.demo.graph.task_menu.settings.id.is_empty());
+        tap(&mut rt, id, 8401);
+        assert_eq!(rt.demo.graph.task_menu.page, Page::Delete);
+    }
+    #[test]
+    fn screen_move_and_global_requests_preserve_real_window_identity() {
+        let (mut rt, id) = open();
+        tap(&mut rt, id, 41);
+        rt.task_screen_result(r#"{"globalMode":1,"screens":[{"id":"s1","name":"屏一","running":true}],"apps":[{"pkg":"demo","id":"","name":"示例","task":73}]}"#);
+        for key in [8005, 8104, 8512, 400000] {
+            tap(&mut rt, id, key);
+        }
+        assert_eq!(tap(&mut rt, id, 200000), 104);
+        let request: Value = serde_json::from_str(&rt.task_screen_request()).unwrap();
+        assert_eq!(
+            request,
+            json!({"op":"move","pkg":"demo","from":"","id":"s1","task":73})
+        );
+        for key in [8503, 200000] {
+            tap(&mut rt, id, key);
+        }
+        assert_eq!(tap(&mut rt, id, 8106), 104);
+        let request: Value = serde_json::from_str(&rt.task_screen_request()).unwrap();
+        assert_eq!(request, json!({"op":"global","id":"s1","mode":3}));
+    }
+    #[test]
+    fn persisted_log_coalesces_and_clears() {
+        let path = std::env::temp_dir().join(format!(
+            "touch-log-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let first = log_store::Store::new(path.clone()).unwrap();
+        first.write(77, &["第一条".into()]);
+        first.write(77, &["完成".into(), "追加".into()]);
+        assert!(first.flush());
+        drop(first);
+        let second = log_store::Store::new(path.clone()).unwrap();
+        let _ = second.cached(77);
+        assert!(second.flush());
+        assert_eq!(second.cached(77), ["完成", "追加"]);
+        second.write(77, &[]);
+        assert!(second.flush());
+        assert!(!path.join("77.json").exists());
+        std::fs::remove_dir(path).unwrap();
+    }
+    #[test]
     fn screen_app_picker_selects_only_launchable_packages() {
         let (mut rt, id) = open();
         for key in [41, 8005, 8103] {
@@ -2083,5 +2448,682 @@ mod tests {
         let menu = &rt.demo.graph.task_menu;
         assert_eq!(menu.editor.as_ref().unwrap()["app"], "com.foo.system");
         assert_eq!(menu.page, Page::Editor);
+    }
+}
+
+// 日志与任务分开存储。渲染线程只读取缓存，首次读取和合并落盘均由工作线程完成。
+mod log_store {
+    use std::{
+        collections::{HashMap, HashSet},
+        fs,
+        io::{self, Write},
+        path::{Path, PathBuf},
+        sync::{
+            atomic::{AtomicU64, Ordering},
+            mpsc, Arc, Mutex, OnceLock,
+        },
+    };
+    enum Event {
+        Load(u64),
+        Save(u64),
+        Flush(mpsc::Sender<bool>),
+    }
+    type Lines = Arc<Vec<String>>;
+    #[derive(Default)]
+    struct Cache {
+        loaded: HashMap<u64, Lines>,
+        loading: HashSet<u64>,
+        dirty: HashMap<u64, Lines>,
+    }
+    pub(super) struct Store {
+        cache: Arc<Mutex<Cache>>,
+        tx: mpsc::Sender<Event>,
+    }
+    static STORE: OnceLock<Store> = OnceLock::new();
+    static VERSION: AtomicU64 = AtomicU64::new(1);
+    const MAX: usize = 16 * 1024 * 1024;
+
+    fn read(dir: &Path, id: u64) -> Vec<String> {
+        let path = dir.join(format!("{id}.json"));
+        if !fs::metadata(&path).is_ok_and(|v| v.len() <= MAX as u64) {
+            return vec![];
+        }
+        fs::read(path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
+            .filter(|rows| rows.len() <= 4000)
+            .unwrap_or_default()
+    }
+    fn save(dir: &Path, id: u64, rows: &[String]) -> io::Result<()> {
+        let path = dir.join(format!("{id}.json"));
+        if rows.is_empty() {
+            return match fs::remove_file(path) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            };
+        }
+        let temp = dir.join(format!("{id}.tmp"));
+        let mut file = fs::File::create(&temp)?;
+        serde_json::to_writer(&mut file, rows)?;
+        file.flush()?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(temp, path)
+    }
+    impl Store {
+        pub(super) fn new(dir: PathBuf) -> io::Result<Self> {
+            fs::create_dir_all(&dir)?;
+            let (tx, rx) = mpsc::channel();
+            let shared = Arc::new(Mutex::new(Cache::default()));
+            let cache = shared.clone();
+            std::thread::Builder::new()
+                .name("task-log-store".into())
+                .spawn(move || {
+                    let mut failed = HashSet::new();
+                    while let Ok(message) = rx.recv() {
+                        match message {
+                            Event::Flush(done) => {
+                                let _ = done.send(failed.is_empty());
+                            }
+                            Event::Load(id) => {
+                                let rows = Arc::new(read(&dir, id));
+                                let mut state = shared.lock().unwrap();
+                                if state.loading.remove(&id) {
+                                    if state.loaded.len() >= 8 {
+                                        state.loaded.clear()
+                                    }
+                                    state.loaded.insert(id, rows);
+                                    VERSION.fetch_add(1, Ordering::Release);
+                                }
+                            }
+                            Event::Save(id) => {
+                                let value = shared.lock().unwrap().dirty.remove(&id);
+                                if let Some(rows) = value {
+                                    if save(&dir, id, &rows).is_err() {
+                                        failed.insert(id);
+                                    } else {
+                                        failed.remove(&id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                })?;
+            Ok(Self { cache, tx })
+        }
+        pub(super) fn write(&self, id: u64, rows: &[String]) {
+            let mut size = 2;
+            let mut start = rows.len();
+            for row in rows.iter().rev().take(4000) {
+                // 预估 JSON 字符串的最坏转义开销，限制单任务磁盘占用。
+                size += row.len() * 6 + 3;
+                if size > MAX {
+                    break;
+                }
+                start -= 1;
+            }
+            let data = Arc::new(rows[start..].to_vec());
+            let mut state = self.cache.lock().unwrap();
+            state.loading.remove(&id);
+            if state.loaded.len() >= 8 {
+                state.loaded.clear()
+            }
+            state.loaded.insert(id, data.clone());
+            if state.dirty.insert(id, data).is_none() {
+                let _ = self.tx.send(Event::Save(id));
+            }
+        }
+        pub(super) fn cached(&self, id: u64) -> Vec<String> {
+            let data = {
+                let mut state = self.cache.lock().unwrap();
+                if let Some(lines) = state.loaded.get(&id).or_else(|| state.dirty.get(&id)) {
+                    lines.clone()
+                } else {
+                    if state.loading.insert(id) {
+                        let _ = self.tx.send(Event::Load(id));
+                    }
+                    return Vec::new();
+                }
+            };
+            data.as_ref().clone()
+        }
+        pub(super) fn flush(&self) -> bool {
+            let (tx, rx) = mpsc::channel();
+            self.tx.send(Event::Flush(tx)).is_ok() && rx.recv().unwrap_or(false)
+        }
+    }
+    pub(crate) fn open_log_store(dir: &Path) {
+        if let Ok(store) = Store::new(dir.join("logs")) {
+            let _ = STORE.set(store);
+        }
+    }
+    pub(crate) fn flush_logs() -> bool {
+        STORE.get().is_none_or(Store::flush)
+    }
+    pub(crate) fn queue_log(id: u64, rows: &[String]) {
+        if let Some(store) = STORE.get() {
+            store.write(id, rows)
+        }
+    }
+    pub(crate) fn disk_log(id: u64) -> Vec<String> {
+        STORE.get().map_or_else(Vec::new, |store| store.cached(id))
+    }
+    pub(super) fn version() -> u64 {
+        VERSION.load(Ordering::Acquire)
+    }
+}
+pub(crate) use log_store::{disk_log, queue_log};
+#[cfg(target_os = "android")]
+pub(crate) use log_store::{flush_logs, open_log_store};
+
+impl Runtime {
+    // 关联操作只改目标任务的屏幕字段，不丢失该任务独立的自动分配参数。
+    fn refresh_bindings(&mut self) {
+        let bindings = self
+            .picker_shared
+            .roots()
+            .iter()
+            .zip(&self.tasks)
+            .map(|(&id, (title, _))| {
+                let graph = self.document(id);
+                TaskBinding {
+                    id,
+                    title: title.clone(),
+                    settings: graph
+                        .map(|g| g.task_menu.settings.clone())
+                        .unwrap_or_default(),
+                    manual: graph.is_some_and(|g| g.cards.values().any(|a| a.manual)),
+                }
+            })
+            .collect();
+        self.demo.graph.task_menu.controls.bindings = bindings;
+    }
+    fn assign_screen(&mut self) -> i32 {
+        let m = &mut self.demo.graph.task_menu;
+        let (task, settings) = if let Some(id) = m.controls.change {
+            let mut settings = m.draft.clone();
+            if settings.mode == 3 {
+                let Some(v) = m.named() else { return 107 };
+                settings.name = field(v, "name").into();
+            } else {
+                settings.name.clear();
+                settings.id.clear()
+            }
+            m.editor = m.controls.origin.take();
+            m.controls.change = None;
+            (id, settings)
+        } else {
+            let Some(b) = m
+                .controls
+                .bindings
+                .iter()
+                .find(|b| b.id == m.controls.target)
+            else {
+                return 0;
+            };
+            let mut settings = b.settings.clone();
+            settings.mode = 3;
+            settings.id = m.selected_screen().into();
+            settings.name = m.screen_name(&settings.id);
+            (b.id, settings)
+        };
+        let Some(g) = self.document_mut(task) else {
+            return 0;
+        };
+        g.task_menu.settings = settings;
+        self.refresh_bindings();
+        self.demo.graph.task_menu.go(Page::Detail);
+        16
+    }
+    pub(crate) fn screen_launch(&mut self, enabled: bool) -> String {
+        let m = &self.demo.graph.task_menu;
+        let (id, screen) = (m.controls.target, m.selected_screen().to_owned());
+        if id == 0 || screen.is_empty() {
+            return "{}".into();
+        }
+        self.run_on_screen(id, &screen, enabled).to_string()
+    }
+}
+impl TaskMenu {
+    fn selected_screen(&self) -> &str {
+        self.editor.as_ref().map_or("", |v| field(v, "id"))
+    }
+    fn manager_page(&self) -> Page {
+        if self.editor.is_some() {
+            Page::Detail
+        } else {
+            Page::Manage
+        }
+    }
+    fn screen_name(&self, id: &str) -> String {
+        if id.is_empty() {
+            return "主屏".into();
+        }
+        self.screens
+            .iter()
+            .chain(&self.controls.temporary)
+            .find(|v| v["id"] == id)
+            .map_or_else(|| "指定屏幕已缺失".into(), |v| field(v, "name").into())
+    }
+    fn move_request(&mut self) -> i32 {
+        let app = &self.controls.app;
+        self.request = json!({"op":"move","id":self.controls.destination,"from":app["id"],"task":app["task"],"pkg":app["pkg"]});
+        self.go(self.manager_page());
+        104
+    }
+    fn choose_destination(&mut self, id: String) -> i32 {
+        self.controls.destination = id;
+        if !self.controls.destination.is_empty()
+            && self
+                .controls
+                .apps
+                .iter()
+                .any(|v| v["id"] == self.controls.destination && v["top"] == true)
+        {
+            self.controls.existing = false;
+            self.go(Page::ConfirmMove);
+            1
+        } else {
+            self.move_request()
+        }
+    }
+    fn manage_click(&mut self, hit: i32) -> i32 {
+        let id = self.selected_screen().to_owned();
+        match (self.page, hit) {
+            (Page::Manage, 8503) => {
+                self.draft.mode = self.controls.global_mode;
+                self.draft.id = self.controls.global_id.clone();
+                self.go(Page::Global)
+            }
+            (Page::Global, 8101..=8102) => {
+                self.draft.mode = hit - 8100;
+                self.draft.id.clear()
+            }
+            (Page::Global, 200000..) => {
+                let Some(v) = self.screens.get((hit - 200000) as usize) else {
+                    return 0;
+                };
+                self.draft.mode = 3;
+                self.draft.id = field(v, "id").into()
+            }
+            (Page::Global, 8106) => {
+                self.request = json!({"op":"global","mode":self.draft.mode,"id":self.draft.id});
+                self.go(self.manager_page());
+                return 104;
+            }
+            (Page::Manage, 8504) => return self.request("release", ""),
+            (Page::Manage, 9000..=9999) => {
+                let Some(target) = self.controls.temporary.get((hit - 9000) as usize) else {
+                    return 0;
+                };
+                let key = field(target, "id").to_owned();
+                return self.request("preview", &key);
+            }
+            (Page::Detail, 8500..=8502) => {
+                self.controls.tab = hit - 8500;
+                self.offset.set(0.)
+            }
+            (Page::Detail, 8511 | 8512) | (Page::Manage, 8511 | 8512) => {
+                self.controls.incoming = hit == 8511;
+                self.go(Page::ChooseWindow)
+            }
+            (Page::Detail | Page::ChooseWindow, 400000..=499999) => {
+                let Some(v) = self.controls.apps.get((hit - 400000) as usize) else {
+                    return 0;
+                };
+                self.controls.app = v.clone();
+                if self.page == Page::Detail {
+                    self.go(Page::AppMenu)
+                } else if self.controls.incoming {
+                    return self.choose_destination(id);
+                } else {
+                    self.go(Page::ChooseTarget)
+                }
+            }
+            (Page::AppMenu, 8520 | 8523) => {
+                self.request = json!({"op":if hit==8520{"launch"}else{"appInfo"},"id":id,"pkg":self.controls.app["pkg"]});
+                self.go(Page::Detail);
+                return 104;
+            }
+            (Page::AppMenu, 8521) => return self.choose_destination(String::new()),
+            (Page::AppMenu, 8522) => self.go(Page::ChooseTarget),
+            (Page::ChooseTarget, 8530) => return self.choose_destination(String::new()),
+            (Page::ChooseTarget, 200000..) => {
+                let Some(v) = self.screens.get((hit - 200000) as usize) else {
+                    return 0;
+                };
+                return self.choose_destination(field(v, "id").into());
+            }
+            (Page::ConfirmMove, 8106) => return self.move_request(),
+            (Page::Detail, 8540 | 8541) => {
+                self.go(if hit == 8540 { Page::Link } else { Page::Trial })
+            }
+            (Page::Link | Page::Trial | Page::Rebind | Page::Detail, 500000..) => {
+                let Some(b) = self.controls.bindings.get((hit - 500000) as usize / 2) else {
+                    return 0;
+                };
+                self.controls.target = b.id;
+                if self.page == Page::Link {
+                    self.go(Page::ConfirmLink)
+                } else if self.page == Page::Rebind || hit % 2 == 1 {
+                    self.draft = b.settings.clone();
+                    self.controls.change = Some(b.id);
+                    self.controls.origin = self.editor.take();
+                    self.go(Page::Screen)
+                } else {
+                    self.go(Page::Detail);
+                    return 114;
+                }
+            }
+            _ => return 0,
+        }
+        1
+    }
+    fn manage_rows(&self) -> (&str, Vec<Row>, &'static str) {
+        use Kind::*;
+        let mut rows = vec![];
+        let mut save = "";
+        let m = &self.controls;
+        let id = self.selected_screen();
+        let v = self.editor.as_ref().unwrap_or(&Value::Null);
+        let bindings = m
+            .bindings
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.settings.id == id)
+            .collect::<Vec<_>>();
+        let title = match self.page {
+            Page::Manage => {
+                let count = self.screens.iter().filter(|s| s["running"] == true).count()
+                    + m.temporary.len();
+                rows.push(
+                    Row::new(
+                        8503,
+                        format!(
+                            "{} {}　{} / 4 运行中",
+                            m.channel,
+                            if m.connected {
+                                "已连接"
+                            } else {
+                                "未连接"
+                            },
+                            count
+                        ),
+                        Text,
+                    )
+                    .desc(format!("默认运行 · {}", self.global))
+                    .icon("icon_settings"),
+                );
+                if !m.connected {
+                    rows.push(Row::new(
+                        0,
+                        "可编辑配置，启动前请在超级用户中连接通道",
+                        Caption,
+                    ))
+                }
+                rows.push(Row::new(
+                    0,
+                    format!("主屏  ·  {} × {}", self.main[0], self.main[1]),
+                    Group,
+                ));
+                rows.push(Row::new(8511, "移入应用", Pair(8512)).desc("移出应用"));
+                rows.push(Row::new(
+                    0,
+                    format!("我的虚拟屏  ·  {}", self.screens.len()),
+                    Group,
+                ));
+                if self.screens.is_empty() {
+                    rows.push(Row::new(
+                        0,
+                        "添加一块屏幕，即可独立打开应用或关联任务。",
+                        Caption,
+                    ))
+                }
+                for (i, s) in self.screens.iter().enumerate() {
+                    let key = 200000 + 2 * i as i32;
+                    let bound = m
+                        .bindings
+                        .iter()
+                        .filter(|b| s["id"] == b.settings.id)
+                        .count();
+                    rows.push(
+                        Row::new(
+                            key,
+                            format!("{} · {}", field(s, "name"), field(s, "state")),
+                            Text,
+                        )
+                        .desc(format!("{} · 关联 {bound} 个任务", self.effective(s)))
+                        .icon("icon_mobile"),
+                    );
+                    if s["running"] == true {
+                        rows.push(Row::new(key + 1, "预览", Pair(key)).desc("应用"))
+                    } else {
+                        rows.push(Row::new(key + 1, "启动", Button))
+                    }
+                }
+                if !m.temporary.is_empty() {
+                    rows.push(Row::new(0, "临时虚拟屏", Group));
+                    for (i, s) in m.temporary.iter().enumerate() {
+                        rows.push(
+                            Row::new(
+                                9000 + i as i32,
+                                format!("{} · {}", field(s, "owner"), field(s, "state")),
+                                Text,
+                            )
+                            .desc(format!("{} · 预览", self.effective(s)))
+                            .icon("icon_mobile"),
+                        )
+                    }
+                    rows.push(Row::new(8504, "释放空闲虚拟屏", Button))
+                }
+                rows.push(Row::new(8103, "添加虚拟屏", Button).icon("icon_add"));
+                "虚拟屏管理"
+            }
+            Page::Detail => {
+                if v["running"] == true {
+                    let top = m.apps.iter().find(|a| a["id"] == id && a["top"] == true);
+                    rows.push(
+                        Row::new(0, top.map_or("等待应用画面", |a| field(a, "name")), Text)
+                            .desc(format!("{} · {}", field(v, "state"), self.effective(v)))
+                            .icon("icon_mobile"),
+                    );
+                    rows.push(Row::new(8404, "悬浮预览", Pair(8403)).desc("关闭屏幕"))
+                } else {
+                    rows.push(Row::new(
+                        0,
+                        format!("{} · {}", self.effective(v), life(v)),
+                        Caption,
+                    ));
+                    rows.push(Row::new(8402, "启动屏幕", Button))
+                }
+                rows.push(Row::new(8500, "应用", Tabs(m.tab)));
+                match m.tab {
+                    0 if v["running"] != true => {
+                        rows.push(Row::new(0, "启动屏幕后可打开或移入应用。", Caption))
+                    }
+                    0 => {
+                        rows.push(Row::new(0, "当前屏幕应用", Group));
+                        for (i, a) in m.apps.iter().enumerate().filter(|(_, a)| a["id"] == id) {
+                            rows.push(
+                                Row::new(400000 + i as i32, field(a, "name"), Text)
+                                    .desc(field(a, "pkg"))
+                                    .icon("icon_apps"),
+                            )
+                        }
+                        if v["controlled"] != true {
+                            rows.push(Row::new(8510, "打开应用", Pair(8511)).desc("移入应用"))
+                        }
+                    }
+                    1 => {
+                        if v["controlled"] == true {
+                            rows.push(Row::new(0, "当前控制者", Group));
+                            rows.push(Row::new(0, field(v, "owner"), Text))
+                        }
+                        rows.push(Row::new(
+                            0,
+                            format!("关联任务  ·  {}", bindings.len()),
+                            Group,
+                        ));
+                        for (i, b) in bindings {
+                            let key = 500000 + i as i32 * 2;
+                            rows.push(Row::new(0, &b.title, Text));
+                            rows.push(Row::new(key, "运行", Pair(key + 1)).desc("更改屏幕"))
+                        }
+                        rows.push(Row::new(8540, "关联任务", Button).icon("icon_add"));
+                        rows.push(Row::new(8541, "临时运行其他任务", Button));
+                    }
+                    _ => {
+                        rows.push(
+                            Row::new(0, "建屏参数", Text)
+                                .icon("icon_settings")
+                                .desc(profile_label(field(v, "profile"))),
+                        );
+                        rows.push(
+                            Row::new(0, "屏幕方向", Text)
+                                .icon("icon_mobile")
+                                .desc(ORIENTATION[num(v, "orientation").clamp(0, 2) as usize]),
+                        );
+                        rows.push(
+                            Row::new(0, "生命周期", Text)
+                                .icon("icon_timer")
+                                .desc(life(v)),
+                        );
+                        rows.push(Row::new(8400, "编辑配置", Button));
+                        rows.push(Row::new(8401, "删除虚拟屏", Text).icon("icon_delete"))
+                    }
+                }
+                field(v, "name")
+            }
+            Page::Link | Page::Trial | Page::Rebind => {
+                for (i, t) in m
+                    .bindings
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| match self.page {
+                        Page::Link => t.settings.id != id,
+                        Page::Trial => t.manual,
+                        _ => t.settings.id == id,
+                    })
+                {
+                    rows.push(
+                        Row::new(500000 + i as i32 * 2, &t.title, Text).desc(&t.settings.name),
+                    )
+                }
+                if rows.is_empty() {
+                    rows.push(Row::new(
+                        0,
+                        if self.page == Page::Trial {
+                            "没有可手动运行的任务"
+                        } else {
+                            "暂无其他任务"
+                        },
+                        Caption,
+                    ))
+                }
+                match self.page {
+                    Page::Link => "关联任务",
+                    Page::Trial => "临时运行",
+                    _ => "请先为关联任务重新选屏",
+                }
+            }
+            Page::ConfirmLink => {
+                if let Some(t) = m.bindings.iter().find(|t| t.id == m.target) {
+                    let old = match t.settings.mode {
+                        0 => "跟随全局",
+                        1 => "主屏",
+                        2 => "自动分配虚拟屏",
+                        _ => &t.settings.name,
+                    };
+                    rows.push(
+                        Row::new(0, &t.title, Text)
+                            .desc(format!("{old} → {}", self.screen_name(id))),
+                    );
+                }
+                save = "关联";
+                "修改默认运行屏幕？"
+            }
+            Page::Global => {
+                for (mode, title) in [(1, "主屏"), (2, "自动分配虚拟屏")] {
+                    rows.push(Row::new(
+                        8100 + mode,
+                        title,
+                        Choice(self.draft.mode == mode),
+                    ))
+                }
+                for (i, s) in self.screens.iter().enumerate() {
+                    rows.push(
+                        Row::new(
+                            200000 + i as i32,
+                            field(s, "name"),
+                            Choice(self.draft.id == s["id"]),
+                        )
+                        .desc(self.effective(s)),
+                    )
+                }
+                save = "保存";
+                "默认运行屏幕"
+            }
+            Page::ChooseWindow => {
+                for (i, a) in m
+                    .apps
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, a)| (a["id"] != id) == m.incoming)
+                {
+                    rows.push(
+                        Row::new(400000 + i as i32, field(a, "name"), Text)
+                            .desc(self.screen_name(field(a, "id"))),
+                    )
+                }
+                if rows.is_empty() {
+                    rows.push(Row::new(0, "没有可移动的应用窗口", Caption))
+                }
+                if m.incoming {
+                    "移入应用"
+                } else {
+                    "移出应用"
+                }
+            }
+            Page::ChooseTarget => {
+                if m.app["id"] != "" {
+                    rows.push(Row::new(8530, "主屏", Text))
+                }
+                for (i, s) in self
+                    .screens
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| s["id"] != m.app["id"] && s["controlled"] != true)
+                {
+                    rows.push(
+                        Row::new(200000 + i as i32, field(s, "name"), Text).desc(field(s, "state")),
+                    )
+                }
+                "移动到"
+            }
+            Page::AppMenu => {
+                for (i, title) in ["置于前台", "移回主屏", "移至其它屏", "应用信息"]
+                    .iter()
+                    .enumerate()
+                {
+                    rows.push(Row::new(8520 + i as i32, *title, Text))
+                }
+                field(&m.app, "name")
+            }
+            Page::ConfirmMove => {
+                rows.push(Row::new(0, field(&m.app, "name"), Text).desc(format!(
+                    "{} → {}",
+                    self.screen_name(field(&m.app, "id")),
+                    self.screen_name(&m.destination)
+                )));
+                save = "移入";
+                if m.existing {
+                    "已有应用窗口"
+                } else {
+                    "将切换到后台"
+                }
+            }
+            _ => unreachable!(),
+        };
+        (title, rows, save)
     }
 }

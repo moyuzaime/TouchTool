@@ -15,6 +15,10 @@ class TouchApplication : Application() {
     override fun onCreate(){
         super.onCreate()
         TaskStore.init(this)
+        Thread {
+            val summary=TaskLlmConfig.summary(this)
+            Handler(mainLooper).post { Bridge.task(22,summary) }
+        }.start()
     }
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level:Int) {
@@ -78,7 +82,8 @@ class MainActivity : Activity() {
             page.openModelManager()
             return
         }
-        ShortcutBridge.launch(intent)?.let { page.openShortcut(it) }
+        // 只向已验证过随机令牌的、本应用创建的快捷方式开放任务执行。
+        ShortcutBridge.launch(intent)?.let { if(!TaskTriggers.shortcut(it))page.openShortcut(it) }
     }
     // 模型页只将文件选择、剪贴板和私有目录访问交给系统。
     fun copyModelText(text:String) {
@@ -192,7 +197,8 @@ class MainActivity : Activity() {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("旧系统返回键")
     override fun onBackPressed() = goBack()
-    override fun onResume() { super.onResume(); page.refresh() }
+    override fun onResume() { super.onResume(); TaskConnections.resume(this); page.refresh() }
+    override fun onPause() { TaskConnections.pause(this); super.onPause() }
     override fun onConfigurationChanged(config: Configuration) {
         super.onConfigurationChanged(config)
         page.requestApplyInsets()

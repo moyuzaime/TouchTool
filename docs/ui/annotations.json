@@ -2034,8 +2034,8 @@
           "n": 1,
           "x": 110,
           "y": 445,
-          "w": 644,
-          "h": 88
+          "w": 91,
+          "h": 107
         }
       ]
     },
@@ -2075,6 +2075,84 @@
           "y": 16,
           "w": 342,
           "h": 342
+        }
+      ]
+    },
+    {
+      "source": "rust-screen-apps.png",
+      "out": "rust-screen-apps.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 30,
+          "y": 355,
+          "w": 802,
+          "h": 389
+        }
+      ]
+    },
+    {
+      "source": "rust-screen-app-menu.png",
+      "out": "rust-screen-app-menu.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 54,
+          "y": 540,
+          "w": 760,
+          "h": 655
+        }
+      ]
+    },
+    {
+      "source": "rust-screen-tasks.png",
+      "out": "rust-screen-tasks.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 30,
+          "y": 356,
+          "w": 802,
+          "h": 355
+        }
+      ]
+    },
+    {
+      "source": "rust-screen-config.png",
+      "out": "rust-screen-config.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 30,
+          "y": 355,
+          "w": 802,
+          "h": 609
+        }
+      ]
+    },
+    {
+      "source": "rust-screen-global.png",
+      "out": "rust-screen-global.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 54,
+          "y": 560,
+          "w": 760,
+          "h": 619
+        }
+      ]
+    },
+    {
+      "source": "rust-llm-config.png",
+      "out": "rust-llm-config.png",
+      "boxes": [
+        {
+          "n": 1,
+          "x": 76,
+          "y": 285,
+          "w": 1176,
+          "h": 2090
         }
       ]
     }

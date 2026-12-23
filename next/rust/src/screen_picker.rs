@@ -310,6 +310,7 @@ struct Picker {
     kind: String,
     value: String,
     full: bool,
+    direct: bool,
     w: i32,
     h: i32,
     d: f32,
@@ -533,7 +534,7 @@ impl Picker {
             return self.test_button(id);
         }
         match id {
-            1 if !self.full => return json!({"op":"cancel"}),
+            1 if !self.full || self.direct => return json!({"op":"cancel"}),
             1 => {
                 self.full = false;
                 self.reset();
@@ -556,6 +557,9 @@ impl Picker {
                     },
                     "PinTouchPath"=>self.value=json!({"anchor":self.anchor,"points":self.points,"width":self.w,"height":self.h}).to_string(),
                     _=>{let path=self.node_path();if path.is_empty(){return self.draw()}self.value=path;}
+                }
+                if self.direct {
+                    return json!({"op":"save","value":self.value,"index":self.selected});
                 }
                 self.full = false;
                 self.reset();
@@ -809,6 +813,8 @@ impl Picker {
                     kind: text(&e["kind"]).to_owned(),
                     test: RecognitionPanel::new(e),
                     can_play: e["canPlay"] == true,
+                    direct: e["direct"] == true
+                        && matches!(text(&e["kind"]), "PinArea" | "PinNodePathString"),
                     value: text(&e["value"]).to_owned(),
                     w: n(&e["w"]).max(1),
                     h: n(&e["h"]).max(1),
@@ -817,6 +823,10 @@ impl Picker {
                     ..Default::default()
                 };
                 self.reset();
+                // 手动选择动作不经过针脚编辑预览，确认和取消直接唤醒本次任务。
+                if self.direct {
+                    return json!({"op":"sample"});
+                }
             }
             "tested" => {
                 self.test.ocr_index = 0;
@@ -1991,3 +2001,27 @@ mod tests {
 }
 
 include!("recognition_panel.rs");
+
+#[cfg(test)]
+mod run_picker_tests {
+    use super::*;
+    #[test]
+    fn direct_cancel_confirm_and_node_return() {
+        let mut p = Picker::default();
+        let init = json!({"op":"init","direct":true,"kind":"PinArea","w":600,"h":900});
+        assert_eq!(p.event(&init)["op"], "sample");
+        p.event(&json!({"op":"full","w":600,"h":900}));
+        assert_eq!(p.event(&json!({"op":"back"}))["op"], "cancel");
+        p.event(&init);
+        p.event(&json!({"op":"full","w":600,"h":900}));
+        p.rect = [40, 80, 20, 60];
+        assert_eq!(p.button(2)["value"], "600(20,60,40,80)");
+        p.event(&json!({"op":"init","direct":true,"kind":"PinNodePathString","w":600,"h":900}));
+        p.event(&json!({"op":"full","w":600,"h":900,"nodes":[[0,0,600,900,-1,"Frame[0]"],[6,6,12,12,0,"Button[1]"]]}));
+        p.select_node(1);
+        let r = p.button(2);
+        assert_eq!(r["op"], "save");
+        assert_eq!(r["index"], 1);
+        assert_eq!(r["value"], "Frame[0]\nButton[1]");
+    }
+}

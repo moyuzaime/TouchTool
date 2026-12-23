@@ -73,11 +73,15 @@ impl Run {
             ]
         };
         for (f, mut value) in pins {
-            if let Some(&wire) = self.inputs.get(&key(i, f)) {
+            if let Some(val) = self.pins.get(&key(i, f)) {
+                value = val.clone()
+            } else if let Some(&wire) = self.inputs.get(&key(i, f)) {
                 let (j, slot) = decode(wire);
                 let src = self.graph.cards.get(&j).ok_or("数据动作不存在")?;
                 let pin = src.port(slot).ok_or("数据针脚不存在")?;
-                value = if src.definition().id == "GET_VARIABLE" {
+                value = if let Some(v) = self.pins.get(&wire) {
+                    v.clone()
+                } else if src.definition().id == "GET_VARIABLE" {
                     self.variables
                         .get(&src.reference.ok_or("变量不存在")?)
                         .cloned()
@@ -86,7 +90,45 @@ impl Run {
                     v.clone()
                 } else {
                     let params = self.args(j, env, path, budget)?;
-                    calculate(src.definition().id.as_str(), &pin.title, &params, env)?
+                    match src.definition().id.as_str() {
+                        "INVERT_STATE"
+                        | "CHECK_CAPTURE_READY"
+                        | "GET_WINDOWS"
+                        | "GET_VIEW_TEXT"
+                        | "EXPORT_UI_TREE"
+                        | "FIND_NODE"
+                        | "IS_NODE_EXIST"
+                        | "GET_NODE_INFO"
+                        | "GET_NODE_CHILDREN"
+                        | "GET_NODE_PARENT"
+                        | "CHECK_NODE_VALID"
+                        | "GET_VOLUME"
+                        | "GET_NETWORK_STATUS"
+                        | "GET_WIFI_INFO"
+                        | "GET_BLUETOOTH_DEVICES"
+                        | "STRING_ENCODE"
+                        | "STRING_DECODE"
+                        | "STRING_ENCRYPT"
+                        | "CRYPTO"
+                        | "MATH_EXPRESSION"
+                        | "GET_CURRENT_APPLICATION"
+                        | "CHECK_IN_APPLICATION"
+                        | "STRING_TO_APP"
+                        | "LOAD_IMAGE"
+                        | "GET_COLOR"
+                        | "COLOR_EQUAL"
+                        | "IS_IMAGE_EXIST"
+                        | "IS_COLOR_EXIST"
+                        | "IS_OCR_TEXT_EXIST" => {
+                            platform::text(&platform::call(src, &params, env)?[&pin.title])
+                        }
+                        "GET_CURRENT_TIME" | "GET_CURRENT_DATE"
+                            if params.first().is_some_and(|x| number(x) != 0.) =>
+                        {
+                            platform::text(&platform::call(src, &params, env)?[&pin.title])
+                        }
+                        _ => calculate(src.definition().id.as_str(), &pin.title, &params, env)?,
+                    }
                 };
             }
             size += value.len();
@@ -103,9 +145,16 @@ fn calculate(kind: &str, out: &str, args: &[String], env: &Value) -> Result<Stri
     let v = |i: usize| args.get(i).map(String::as_str).unwrap_or_default();
     let (a, b, c) = (v(0), v(1), v(2));
     let (x, y) = (number(a), number(b));
-    let vec = || serde_json::from_str::<Vec<String>>(a).unwrap_or_default();
+    let vec = || collections::list(a);
     let re = || regex::Regex::new(b).map_err(|e| e.to_string());
     Ok(match kind {
+        "READ_FILE" | "READ_FILE_LINE" | "READ_ALL_FILE_LINES" | "FILE_EXISTS" | "LIST_DIR" => {
+            files::read(kind, a, b)
+        }
+        "IS_TASK_RUNNING" => env["running"]
+            .as_array()
+            .is_some_and(|rows| rows.iter().any(|s| s == a))
+            .to_string(),
         "NUMBER_ADD" => args.iter().map(|n| number(n)).sum::<f64>().to_string(),
         "NUMBER_MUL" => args.iter().map(|n| number(n)).product::<f64>().to_string(),
         "NUMBER_SUB" => (x - y).to_string(),
@@ -210,6 +259,93 @@ fn calculate(kind: &str, out: &str, args: &[String], env: &Value) -> Result<Stri
             }
             json!(parts).to_string()
         }
+        "LIST_INDEX_OF" => vec()
+            .iter()
+            .position(|s| s == b)
+            .map_or(0, |n| n + 1)
+            .to_string(),
+        "LIST_SUBLIST" => {
+            let list = vec();
+            if list.is_empty() {
+                "[]".into()
+            } else {
+                let l = position(y as i32, list.len());
+                let r = position(number(c) as i32, list.len());
+                json!(list[l.min(r)..=l.max(r)]).to_string()
+            }
+        }
+        "MAP_MAKE" => json!(args
+            .chunks_exact(2)
+            .map(|p| (&p[0], &p[1]))
+            .collect::<std::collections::BTreeMap<_, _>>())
+        .to_string(),
+        "MAP_GET" => {
+            let data = collections::map(a);
+            if out == "结果" {
+                data.contains_key(b).to_string()
+            } else {
+                data.get(b).cloned().unwrap_or_default()
+            }
+        }
+        "MAP_SIZE" => collections::map(a).len().to_string(),
+        "MAP_IS_EMPTY" => collections::map(a).is_empty().to_string(),
+        "MAP_KEYS" => json!(collections::map(a).keys().collect::<Vec<_>>()).to_string(),
+        "MAP_VALUES" => json!(collections::map(a).values().collect::<Vec<_>>()).to_string(),
+        "MAP_CONTAIN_KEY" => collections::map(a).contains_key(b).to_string(),
+        "MAP_CONTAIN_VALUE" => collections::map(a).values().any(|v| v == b).to_string(),
+        "PARSE_JSON" => serde_json::from_str::<Value>(a)
+            .map(|v| v.to_string())
+            .unwrap_or_default(),
+        "STRING_TO_SINGLE_SELECT" => b.to_owned(),
+        "POINT_OFFSET" | "AREA_OFFSET" => {
+            let p = tuple(a);
+            let q = tuple(b);
+            let l = p[0].wrapping_add(q[0]);
+            let t = p[1].wrapping_add(q[1]);
+            if kind == "POINT_OFFSET" {
+                format!("({l},{t})")
+            } else {
+                format!(
+                    "{}({l},{t},{},{})",
+                    a.split('(').next().unwrap_or_default(),
+                    p[2].wrapping_add(q[0]),
+                    p[3].wrapping_add(q[1])
+                )
+            }
+        }
+        "GET_AREA_RANDOM" => {
+            let p = tuple(a);
+            format!(
+                "({},{})",
+                random(p[0] as f64, p[2] as f64).floor(),
+                random(p[1] as f64, p[3] as f64).floor()
+            )
+        }
+        "CHECK_AREA_RELATION" | "GET_AREA_INTERSECTION" => {
+            let p = tuple(a);
+            let q = tuple(b);
+            let l = p[0].max(q[0]);
+            let t = p[1].max(q[1]);
+            let r = p[2].min(q[2]);
+            let d = p[3].min(q[3]);
+            if kind == "CHECK_AREA_RELATION" {
+                if l >= r || t >= d {
+                    "不相交"
+                } else if [l, t, r, d] == q.as_slice() {
+                    "包含"
+                } else {
+                    "相交"
+                }
+                .into()
+            } else if l >= r || t >= d {
+                "(0,0,0,0)".into()
+            } else {
+                format!(
+                    "{}({l},{t},{r},{d})",
+                    a.split('(').next().unwrap_or_default()
+                )
+            }
+        }
         "LIST_MAKE" => json!(args).to_string(),
         "LIST_SIZE" => vec().len().to_string(),
         "LIST_IS_EMPTY" => vec().is_empty().to_string(),
@@ -221,12 +357,45 @@ fn calculate(kind: &str, out: &str, args: &[String], env: &Value) -> Result<Stri
         "LIST_CONTAIN" => vec().iter().any(|s| s == b).to_string(),
         "LIST_GET" => {
             let s = vec();
-            let item = s.get(position(y as i32, s.len()));
+            let item = collections::index_of(s.len(), b).and_then(|i| s.get(i));
             if out == "结果" {
                 item.is_some().to_string()
             } else {
                 item.cloned().unwrap_or_default()
             }
+        }
+        "POINT_TO_TOUCH" | "POINTS_TO_TOUCH" => {
+            let items = if kind == "POINTS_TO_TOUCH" {
+                collections::list(a)
+            } else {
+                args.chunks_exact(2).map(|p| p[0].clone()).collect()
+            };
+            let mut points = vec![];
+            let mut t = 0i64;
+            for (i, item) in items.iter().enumerate() {
+                let pos = tuple(item);
+                let duration = if kind == "POINTS_TO_TOUCH" {
+                    if i == 0 && items.len() > 1 {
+                        0
+                    } else {
+                        (y as i64) / items.len().saturating_sub(1).max(1) as i64
+                    }
+                } else {
+                    number(&args[2 * i + 1]) as i64
+                };
+                if i == 0 && duration != 0 {
+                    points.push(json!([0, 0, pos[0], pos[1], 0]))
+                }
+                t = t.saturating_add(duration.max(if i == 0 && items.len() > 1 { 0 } else { 1 }));
+                points.push(json!([
+                    t,
+                    0,
+                    pos[0],
+                    pos[1],
+                    i32::from(i + 1 == items.len())
+                ]));
+            }
+            json!({"points":points,"width":env["width"],"height":env["height"]}).to_string()
         }
         "POINT_FROM_INT" => format!("({a},{b})"),
         "AREA_FROM_INT" => format!(

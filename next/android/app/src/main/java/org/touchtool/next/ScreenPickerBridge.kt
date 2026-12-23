@@ -26,11 +26,14 @@ class ScreenSampleService : AccessibilityService() {
         internal var active: ScreenSampleService? = null
             private set
     }
-    override fun onServiceConnected() { active = this }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onServiceConnected() { active = this; TaskTriggers.start(this) }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if(event?.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)TaskSensors.window(event)
+    }
     override fun onInterrupt() = Unit
     override fun onDestroy() {
         if (active === this) {
+            TaskTriggers.stop()
             ScreenPickerBridge.close()
             active = null
         }
@@ -38,7 +41,7 @@ class ScreenSampleService : AccessibilityService() {
     }
 
     // 只在用户请求取样时冻结当前窗口，密码和敏感子树不参与检索或存档。
-    internal fun boundsTree(redacted: MutableList<Rect>? = null, boundsOnly: Boolean = false, targets: MutableList<Rect>? = null): JSONArray {
+    internal fun boundsTree(redacted: MutableList<Rect>? = null, boundsOnly: Boolean = false, targets: MutableList<Rect>? = null, displayId:Int = 0): JSONArray {
         val nodes = JSONArray()
         fun visit(info: AccessibilityNodeInfo, parent: Int, index: Int, depth: Int, inherited: String) {
             try {
@@ -88,11 +91,21 @@ class ScreenSampleService : AccessibilityService() {
                 }
             } finally { if (Build.VERSION.SDK_INT < 33) info.recycle() }
         }
-        // 一次取样只纳入当前应用在主屏的窗口。系统栏、输入法和其他应用即使覆盖目标也须遮蔽。
-        val activeRoot = rootInActiveWindow ?: return nodes
+        // 一次取样只纳入任务屏当前应用的窗口。系统栏、输入法和其他应用即使覆盖目标也须遮蔽。
+        val snapshot = when {
+            displayId==0 -> windows
+            Build.VERSION.SDK_INT>=30 -> windowsOnAllDisplays[displayId].orEmpty()
+            else -> return nodes
+        }
+        val activeRoot = if(displayId==0)rootInActiveWindow else snapshot.firstOrNull {
+            it.type==android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && (it.isActive || it.isFocused)
+        }?.root
+        if(activeRoot==null) {
+            if(Build.VERSION.SDK_INT<33)snapshot.forEach{it.recycle()}
+            return nodes
+        }
         val owner = activeRoot.packageName?.toString()
         val id = activeRoot.windowId
-        val snapshot = windows
         var count = 0
         try {
             for (win in snapshot.sortedByDescending { it.id == id }) {
@@ -120,8 +133,8 @@ class ScreenSampleService : AccessibilityService() {
     }
 
     @android.annotation.TargetApi(30)
-    internal fun capture(done: (Bitmap?) -> Unit) {
-        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+    internal fun capture(displayId:Int=Display.DEFAULT_DISPLAY,done: (Bitmap?) -> Unit) {
+        takeScreenshot(displayId, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(result: ScreenshotResult) {
                 val snapshot = result.hardwareBuffer.use { buffer ->
                     val bmp = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
@@ -260,8 +273,28 @@ internal object ScreenPickerBridge {
         runCatching { panel.start() }.onFailure { panel.fail() }
     }
 
-    internal class Panel(val host: Activity, val service: ScreenSampleService?, val request: JSONObject,
-                        val done: (String) -> Unit) : View(service ?: host) {
+    // 动作执行只允许独占选区或控件浮窗，任务取消不能误关用户的针脚编辑浮窗。
+    internal fun runtime(service:ScreenSampleService,kind:String,id:Long,display:Display,done:(String)->Unit) {
+        if(current!=null || service!==ScreenSampleService.active || !TaskRunner.valid(id) ||
+            kind !in setOf("PinArea","PinNodePathString")){done("");return}
+        if(!display.isValid || (display.displayId!=0 && Build.VERSION.SDK_INT<30)){done("");return}
+        val data=JSONObject().put("kind",kind).put("run",id).put("display",display.displayId)
+        val panel=runCatching {
+            val screen=if(display.displayId==0)service else
+                service.createDisplayContext(display).createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null)
+            Panel(null,service,data,done,screen)
+        }.getOrElse{done("");return}
+        current=panel
+        runCatching { panel.start() }.onFailure {panel.finish("")}
+    }
+
+    internal fun cancelRuntime(id:Long) {
+        current?.takeIf{it.request.optLong("run",-1)==id}?.finish("")
+    }
+
+    internal class Panel(val host: Activity?, val service: ScreenSampleService?, val request: JSONObject,
+                        val done: (String) -> Unit, target:Context?=null) : View(requireNotNull(target ?: service ?: host)) {
+        private val taskDisplay=if(host==null)request.optInt("display") else 0
         val wm = context.getSystemService(WindowManager::class.java)
         val d = resources.displayMetrics.density
         val kind = request.getString("kind")
@@ -496,8 +529,8 @@ internal object ScreenPickerBridge {
                     preview = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 }
             } else init.put("value", request.optString("value"))
-            dispatch(init)
-            host.moveTaskToBack(true)
+            dispatch(init.put("direct",host==null))
+            host?.moveTaskToBack(true)
         }
         fun event(name: String) = JSONObject().put("op",name).put("w",size.x).put("h",size.y)
         fun fail() {
@@ -524,6 +557,7 @@ internal object ScreenPickerBridge {
             work.set(true)
             frame(event("release").toString())
             done(reply)
+            val host=host ?: return
             if (!host.isDestroyed && !host.isFinishing) runCatching {
                 host.getSystemService(ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.id == host.taskId }?.moveToFront()
             }
@@ -540,6 +574,12 @@ internal object ScreenPickerBridge {
                 "recognize" -> recognize(result,input.optString("op")=="touch" && input.optInt("a")==MotionEvent.ACTION_UP)
                 "testEdit" -> edit(0,0,result)
                 "save" -> {
+                    if(host==null){
+                        val record=treeSnapshot.optJSONArray(result.optInt("index",-1))?.optJSONObject(6)
+                        result.put("package",record?.optString("package")).put("window",record?.optInt("windowId"))
+                        finish(result.toString())
+                        return
+                    }
                     request.put("applied",result.optJSONObject("applied"))
                     if (kind != "PinImage") request.put("value",result.getString("value"))
                     finish(request.toString())
@@ -631,15 +671,17 @@ internal object ScreenPickerBridge {
             removePanel()
             main.postDelayed({
                 if (current !== this) return@postDelayed
+                if(host==null && (!TaskRunner.valid(request.optLong("run")) || service!==ScreenSampleService.active ||
+                    wm.defaultDisplay.displayId!=taskDisplay || !wm.defaultDisplay.isValid)) { finish("");return@postDelayed }
                 measureScreen()
                 val e = event("full")
                 runCatching {
                     if ((kind=="PinArea" || kind=="PinImage") && service!=null) {
-                        e.put("nodes",service.boundsTree(boundsOnly=true))
+                        e.put("nodes",service.boundsTree(boundsOnly=true,displayId=taskDisplay))
                     }
                     when (kind) {
                         "PinPoint","PinArea","PinTouchPath" -> {
-                            if (Build.VERSION.SDK_INT >= 30 && service!=null) service.capture { bitmap ->
+                            if (Build.VERSION.SDK_INT >= 30 && service!=null) service.capture(taskDisplay) { bitmap ->
                                 if (current!==this) { bitmap?.recycle(); return@capture }
                                 if (bitmap!=null && bitmap.width==size.x && bitmap.height==size.y) {
                                     shot=bitmap
@@ -661,11 +703,11 @@ internal object ScreenPickerBridge {
                             val masks = mutableListOf<Rect>()
                             val sampler = requireNotNull(service)
                             val targets = mutableListOf<Rect>()
-                            val nodes = sampler.boundsTree(masks, targets=targets)
+                            val nodes = sampler.boundsTree(masks, targets=targets,displayId=taskDisplay)
                             if (nodes.length()==0) { fail(); return@postDelayed }
                             treeSnapshot = nodes
                             e.put("nodes",nodes)
-                            if (Build.VERSION.SDK_INT >= 30) sampler.capture { bitmap ->
+                            if (Build.VERSION.SDK_INT >= 30) sampler.capture(taskDisplay) { bitmap ->
                                 if (current !== this) { bitmap?.recycle(); return@capture }
                                 if (bitmap != null && bitmap.width==size.x && bitmap.height==size.y) {
                                     if (targets.isNotEmpty()) shot = NodeSampleArchive.mask(bitmap,targets,masks)
@@ -716,6 +758,7 @@ internal object ScreenPickerBridge {
 
         @Suppress("DEPRECATION")
         private fun document(code: Int) {
+            val host=host ?: return
             if (code == NodeSampleArchive.EXPORT && shot == null) {
                 Toast.makeText(context,"未能取得截图，无法导出控件树",Toast.LENGTH_SHORT).show()
                 return
@@ -733,6 +776,7 @@ internal object ScreenPickerBridge {
             }.onFailure { documentResult(code,null) }
         }
         fun documentResult(code: Int, uri: Uri?) {
+            val host=host ?: return
             if (current !== this || documentCode!=code) return
             documentCode=0
             if (uri==null) { host.moveTaskToBack(true); dispatch(event("refresh")); return }

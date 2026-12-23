@@ -390,10 +390,10 @@ impl Runtime {
                 let Some(row) = p.list.row(hit) else { return 0 };
                 let pkg = row.name.clone();
                 if p.hit == DISPLAY_APP {
-                    g.task_menu.display_app(&pkg);
+                    let result = g.task_menu.display_app(&pkg);
                     g.apps = None;
                     g.popup = 0;
-                    return 16;
+                    return result;
                 }
                 if hit % 2 == 1 {
                     if p.app_only() || !row.activities {

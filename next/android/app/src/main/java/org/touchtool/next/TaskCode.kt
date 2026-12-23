@@ -16,6 +16,7 @@ internal object TaskCode {
         Editor(ContextThemeWrapper(host,R.style.TaskCodeTheme), source,Bridge.task(5),false).open {
             val error=Bridge.task(4,it)
             require(error.isEmpty()){error}
+            TaskTriggers.refresh()
             RustView.refreshAll()
         }
     }

@@ -76,7 +76,8 @@ adb -s dae279cb shell am start -W -n top.bogey.touch_tool.rust/org.touchtool.nex
 
 - 更多菜单提供整图取景、日志、截图、任务代码、卡片代码、运行屏幕与记录日志细节。任务代码共用原版布局，保存时由 Rust 校验任务树和连线。取消保留原图。
 - `persistence.rs` 给当前任务、其他根任务与子树建立快照。后台合并写入，保存键和退到后台会请求立即写入。仪表通过 `TaskTestRunner` 使用单独的缓存目录。
-- `execution.rs` 从手动入口运行，支持执行线、条件、等待、顺序、循环、延时、提示、日志、写剪贴板及部分数据运算。未支持的动作会中止并记日志。[逐项执行清单](acceptance/execution.csv)列出 242 个动作定义，其中 52 个在运行代码中有显式引用，190 个未接入。显式引用不代表任意配置已通过验证。用 `python next/acceptance/execution.py --check` 复核。系统触发、跨任务调用、网络、脚本与识别等完整执行链路仍有缺项。
+- `execution.rs` 和 `triggers.rs` 处理任务调用、事件匹配、变量及分支。Android 平台动作通过 JNI 调用。用 `python next/acceptance/execution.py --check` 核对[逐动作清单](acceptance/execution.csv)。清单只定位代码引用。事件匹配、卡片读写、合成输入和真实系统执行需要分别验证。
+- 异步分支采用协作调度，阻塞调用仍可能延迟其他分支。外部触发、特权输入、浮窗及跨应用窗口操作受授权限制。HTTP 控制页与 MCP 尚未开放，真实服务商请求未验收。
 - `overview.rs` 处理取景边界、20% 以下的总览、点卡恢复、整图截图与分区缓存。当前缓存的是绘制指令。虚拟屏通过 Android DisplayManager 创建，无法替代有特权的跨应用窗口操作。
 
 ## 专用控件设备验证

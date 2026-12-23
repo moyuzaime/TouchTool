@@ -66,6 +66,8 @@ impl Document {
 }
 #[derive(Serialize, Deserialize)]
 struct Archive {
+    #[serde(default)]
+    values: HashMap<u64, String>,
     format: u32,
     tasks: Vec<(String, bool)>,
     current: usize,
@@ -87,6 +89,7 @@ impl Archive {
             })
             .collect();
         Self {
+            values: r.execution.saved.clone(),
             format: 1,
             tasks: r.tasks.clone(),
             current: r.current,
@@ -110,6 +113,7 @@ impl Archive {
             .into_iter()
             .map(|(id, d)| (id, d.restore(id)))
             .collect();
+        r.execution.saved = self.values;
         r.current = self.current;
         r.tasks = self.tasks;
         r.picker_shared = self.index;
@@ -327,6 +331,7 @@ mod platform {
         {
             return 0;
         }
+        crate::task_menu::open_log_store(&store.0);
         (STORE.set(store).is_ok() && QUEUE.set(tx).is_ok()).into()
     }
     // 从磁盘构造独立运行时，不读取或覆盖活动编辑器中的图。
@@ -365,7 +370,8 @@ mod platform {
     extern "system" fn Java_org_touchtool_next_TaskStore_flush(_: JNIEnv, _: JObject) -> jboolean {
         let Some(queue) = QUEUE.get() else { return 0 };
         let (tx, rx) = mpsc::channel();
-        (queue.send(Event::Flush(tx)).is_ok() && rx.recv().unwrap_or(false)).into()
+        let logs = crate::task_menu::flush_logs();
+        (queue.send(Event::Flush(tx)).is_ok() && rx.recv().unwrap_or(false) && logs).into()
     }
 }
 

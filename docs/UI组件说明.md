@@ -208,6 +208,20 @@ K70 Release 的窗口截图和离屏渲染图均使用隔离的测试任务。�
 |---|---|---|
 | [<img src="ui/images/rust-blueprint-overview.png" width="185" alt="适应整图">](ui/images/rust-blueprint-overview.png) | [<img src="ui/images/rust-blueprint-focus.png" width="185" alt="点卡聚焦">](ui/images/rust-blueprint-focus.png) | [<img src="ui/images/rust-blueprint-capture.png" width="185" alt="导出整图">](ui/images/rust-blueprint-capture.png) |
 
+### Rust 虚拟屏管理和云端配置
+
+从任务菜单进入「运行屏幕」，在虚拟屏管理中打开屏幕详情。「应用」页的应用菜单提供移动和信息操作，「任务」页可关联或临时运行任务，「配置」页显示建屏参数及生命周期。截图使用示例应用，未在真实应用间迁移窗口。默认运行屏幕与单个任务的指定屏幕分开设置。
+
+在设置页的「任务设置」中点「云端 LLM」，选择服务商并填写配置。截图使用空白配置。仅测试本地校验和加密保存，未请求外部模型。
+
+| 屏幕应用 | 应用菜单 | 关联任务 |
+|---|---|---|
+| [<img src="ui/images/rust-screen-apps.png" width="185" alt="屏幕应用">](ui/images/rust-screen-apps.png) | [<img src="ui/images/rust-screen-app-menu.png" width="185" alt="应用菜单">](ui/images/rust-screen-app-menu.png) | [<img src="ui/images/rust-screen-tasks.png" width="185" alt="关联任务">](ui/images/rust-screen-tasks.png) |
+
+| 配置 | 默认运行屏幕 | 云端 LLM |
+|---|---|---|
+| [<img src="ui/images/rust-screen-config.png" width="185" alt="配置">](ui/images/rust-screen-config.png) | [<img src="ui/images/rust-screen-global.png" width="185" alt="默认运行屏幕">](ui/images/rust-screen-global.png) | [<img src="ui/images/rust-llm-config.png" width="185" alt="云端 LLM">](ui/images/rust-llm-config.png) |
+
 | 手动执行半展开 | 框选两张卡 |
 |---|---|
 | [<img src="ui/images/p0-half.png" width="252" alt="半展开">](ui/images/p0-half.png) | [<img src="ui/images/p0-selected.png" width="252" alt="框选后显示批量工具栏">](ui/images/p0-selected.png) |

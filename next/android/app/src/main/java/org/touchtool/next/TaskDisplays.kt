@@ -30,8 +30,8 @@ internal object TaskDisplays {
     // 默认值与 SettingKeys 一致。仪表进程不读取用户全局屏幕设置。
     private fun defaults(c:Context)=if(TaskStore.isolated==null)c.getSharedPreferences("settings",Context.MODE_PRIVATE) else null
     private fun globalPreview(c:Context)=defaults(c)?.getBoolean("TASK_DISPLAY_PREVIEW",false)==true
-    private fun defaultId(c:Context)=defaults(c)?.getString("DISPLAY_DEFAULT_ID","").orEmpty()
-    private fun auto(c:Context)=defaults(c)?.getInt("TASK_DISPLAY_MODE",0)==1
+    private fun defaultId(c:Context)=if(TaskStore.isolated!=null)testDefault else defaults(c)?.getString("DISPLAY_DEFAULT_ID","").orEmpty()
+    private fun auto(c:Context)=if(TaskStore.isolated!=null)testMode==2 else defaults(c)?.getInt("TASK_DISPLAY_MODE",0)==1
     private val file get()=AtomicFile(File(TaskStore.directory,"screens.json"))
     private fun configs():MutableList<JSONObject>{
         val input=try{file.openRead()}catch(_:java.io.FileNotFoundException){return mutableListOf()}
@@ -97,12 +97,12 @@ internal object TaskDisplays {
         val app=cfg.optString("app")
         private var heartbeat:Runnable?=null
         // 原版“活性触摸”是定时重新唤起当前屏内应用，并不模拟点击。
-        fun launch(initial:Boolean){
-            if(app.isEmpty())return
+        fun launch(initial:Boolean,pkg:String=app){
+            if(pkg.isEmpty())return
             check(TaskStore.isolated==null)
             if(Build.VERSION.SDK_INT<30)throw IllegalStateException("需要 Android 11 或以上版本")
             check(id>0&&virtual.display.isValid)
-            val intent=context.packageManager.getLaunchIntentForPackage(app)?:error("无法启动")
+            val intent=context.packageManager.getLaunchIntentForPackage(pkg)?:error("无法启动")
             val options=ActivityOptions.makeBasic().setLaunchDisplayId(id)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if(initial)intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
@@ -192,7 +192,7 @@ internal object TaskDisplays {
         val key=cfg.getString("id")
         val active=screens[key]
         if(active!=null){
-            check(active.owner==null){"${cfg.optString("name")} 正由其他任务或窗口控制"}
+            check(active.owner==null&&key !in pending){"${cfg.optString("name")} 正由其他任务或窗口控制"}
             active.cancelTimer()
             return active
         }
@@ -236,6 +236,91 @@ internal object TaskDisplays {
         if(preview?.session===s&&preview?.automatic==true)preview?.dismiss()
         s.unkeep();s.owner=null;s.schedule()
     }
+    /** 工作线程等待平台回调，租约变更始终串行到主线程。 */
+    private fun <T> awaitDisplay(start:((T)->Unit)->Unit):T{
+        val reply=java.util.concurrent.CompletableFuture<T>()
+        handler.post{
+            if(!reply.isDone)try{start{reply.complete(it)}}catch(e:Exception){reply.completeExceptionally(e)}
+        }
+        return try{reply.get(15,java.util.concurrent.TimeUnit.SECONDS)}finally{reply.cancel(false)}
+    }
+
+    /** 按应用、任务号、源屏共同确认移动，失败时释放本次临时租约。 */
+    fun action(context:Context,kind:String,args:JSONArray,displayId:Int,id:Long):JSONObject{
+        fun result(success:Boolean,text:String)=JSONObject().put("branch",if(success)0 else 1).put("结果说明",text)
+        check(Looper.myLooper()!=Looper.getMainLooper())
+        if(TaskStore.isolated!=null)return result(false,"测试环境禁止跨应用操作")
+        if(!TaskRunner.valid(id))return result(false,"任务已停止")
+        val index=when(kind){"WAIT_FREEFORM"->2;"CAST_APP"->0;else->1}
+        val pkg=TaskConnections.firstPkg(args.optString(index))
+        val main=kind=="MOVE_APP_DISPLAY"&&args.optString(0) in setOf("主屏","0","")
+        if(kind=="HOME_TAKEOVER")return result(false,"无法确认直接返回桌面的应用及原任务位置")
+        if(main&&(args.optString(2)=="1"||args.optString(2).startsWith("停放")))return result(false,"无法保证恢复原应用")
+        if((kind!="MOVE_APP_DISPLAY"&&pkg.isEmpty())||pkg==context.packageName)return result(false,"请指定应用")
+        var acquired=false
+        var success=false
+        try{
+            val service=awaitDisplay<ITaskDisplays?>{TaskDisplayAccess.service(context,it)}
+                ?:return result(false,"请先连接 Shizuku")
+            fun list(vararg ids:Int)=awaitDisplay<List<TaskDisplayWindows.Window>?>{TaskDisplayAccess.windows(service,ids,it)}
+                ?:error("无法读取屏幕窗口")
+            if(kind=="WAIT_FREEFORM"){
+                val deadline=SystemClock.elapsedRealtime()+args.optInt(0,3000).coerceAtLeast(0)
+                do{
+                    if(!TaskRunner.valid(id))return result(false,"任务已停止")
+                    val w=list(0).firstOrNull{it.top}
+                    if(w?.pkg==pkg&&w.freeform)return result(true,"已进入小窗")
+                    val left=deadline-SystemClock.elapsedRealtime()
+                    if(left<=0)break
+                    val wake=SystemClock.elapsedRealtime()+minOf(left,args.optLong(1,100).coerceAtLeast(10))
+                    while(TaskRunner.valid(id)&&SystemClock.elapsedRealtime()<wake)
+                        Thread.sleep((wake-SystemClock.elapsedRealtime()).coerceIn(1,100))
+                }while(true)
+                return result(false,"等待小窗超时")
+            }
+            if(kind!="CAST_APP"&&kind!="MOVE_APP_DISPLAY")return result(false,"未知屏幕动作")
+            if(main&&displayId==0)return result(false,"任务已在主屏")
+            val source=if(main)displayId else 0
+            val from=list(source).firstOrNull{if(pkg.isBlank())it.top else it.pkg==pkg}
+            if(kind!="CAST_APP"&&from==null)return result(false,"未找到目标应用窗口")
+            val target=awaitDisplay<Int>{done->
+                check(TaskRunner.valid(id)&&displayId(id)==displayId){"任务屏幕已变化"}
+                if(!main&&displayId==0){
+                    val job=JSONObject().put("run",id).put("mode",2).put("life",1)
+                    begin(context,job)?.let{error(it)}
+                    acquired=true
+                }
+                done(if(main)0 else displayId(id))
+            }
+            if(kind=="CAST_APP"){
+                awaitDisplay<Unit>{done->
+                    val session=jobs[id]?:error("未找到任务屏幕")
+                    check(TaskRunner.valid(id)&&session.id==target)
+                    session.launch(true,pkg)
+                    done(Unit)
+                }
+                val deadline=SystemClock.elapsedRealtime()+2000
+                do{
+                    if(list(target).any{it.pkg==pkg&&it.task>0}){success=true;break}
+                    Thread.sleep(100)
+                }while(SystemClock.elapsedRealtime()<deadline)
+            }else{
+                success=awaitDisplay<Boolean>{
+                    check(TaskRunner.valid(id)&&displayId(id)==if(main)displayId else target)
+                    TaskDisplayAccess.move(service,requireNotNull(from),target,it)
+                }
+                if(success&&main)awaitDisplay<Unit>{finish(id);it(Unit)}
+            }
+            return result(success,if(success)"已确认目标应用窗口" else "未确认移动成功")
+        }catch(e:InterruptedException){
+            Thread.currentThread().interrupt()
+            return result(false,"任务已停止")
+        }catch(e:Exception){
+            return result(false,e.cause?.message?:e.message?:"屏幕操作失败")
+        }finally{
+            if(acquired&&!success)handler.post{finish(id)}
+        }
+    }
     fun displayId(id:Long)=jobs[id]?.id?:Display.DEFAULT_DISPLAY
     private fun message(e:Exception)=when(e){
         is SecurityException->"系统拒绝虚拟屏操作，请检查权限"
@@ -243,33 +328,183 @@ internal object TaskDisplays {
         else->"虚拟屏操作失败"
     }
 
+    private var sequence=0L
+    private var testDefault=""
+    private var testMode=1
+    private val pending=mutableSetOf<String>()
+    private fun windows():Map<Int,String> = buildMap {
+        put(Display.DEFAULT_DISPLAY,"")
+        for((id,s) in screens)if(s.virtual.display.isValid)put(s.id,id)
+    }
+    private fun label(c:Context,pkg:String):String=runCatching{
+        c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg,0)).toString()
+    }.getOrDefault(pkg)
+    // 普通模式只显示系统无障碍通道公开的可见应用，不把窗口编号当作系统任务编号。
+    private fun visible(c:Context,ids:Set<Int>):List<TaskDisplayWindows.Window>{
+        if(Build.VERSION.SDK_INT<30||TaskStore.isolated!=null)return emptyList()
+        val list=ScreenSampleService.active?.windowsOnAllDisplays?:return emptyList()
+        val rows=mutableListOf<TaskDisplayWindows.Window>()
+        for(id in ids){
+            for(win in list[id].orEmpty()){
+                if(win.type!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)continue
+                val node=runCatching{win.root}.getOrNull()?:continue
+                val pkg=try{node.packageName?.toString()}finally{node.recycle()}
+                if(!pkg.isNullOrBlank()&&pkg!=c.packageName)rows.add(TaskDisplayWindows.Window(id,-1,pkg,true))
+            }
+        }
+        return rows.distinctBy{it.display to it.pkg}
+    }
+    private fun row(c:Context,w:TaskDisplayWindows.Window,key:String)=JSONObject()
+        .put("id",key).put("task",w.task).put("pkg",w.pkg).put("name",label(c,w.pkg)).put("top",w.top)
+    private fun describe(c:Context,reply:JSONObject,items:List<TaskDisplayWindows.Window>,connected:Boolean):JSONObject{
+        val ids=windows()
+        val apps=JSONArray()
+        for(item in items){
+            val key=ids[item.display]?:continue
+            apps.put(row(c,item,key))
+        }
+        return reply.put("apps",apps).put("connected",connected)
+    }
+    private fun metadata(o:JSONObject):JSONObject{
+        val key=o.getString("id")
+        val s=screens[key]
+        val owner=s?.owner?.let{"任务 #$it"}?:if(key in pending)"应用管理" else ""
+        val state=when{
+            owner.isNotEmpty()->"任务中"
+            s!=null->"已启动"
+            o.optBoolean("autoStart",true)->"按需启动"
+            else->"已关闭"
+        }
+        return JSONObject(o.toString()).put("state",state).put("running",s!=null)
+            .put("owner",owner).put("controlled",owner.isNotEmpty()).put("display",s?.id?:-1)
+    }
+    private fun release(keys:Set<String>){
+        pending.removeAll(keys)
+        for(key in keys)screens[key]?.schedule()
+    }
+    // 只在确认的屏幕和应用上操作；搬运时持有源屏和目的屏，直到核实结果。
     fun request(context:Context){
-        val input=runCatching{JSONObject(Bridge.task(6))}.getOrNull()?:return
-        val reply=handle(context,input)
-        Bridge.task(7,reply.toString())
-        RustView.refreshAll()
+        val raw=Bridge.task(6)
+        val input=runCatching{JSONObject(raw)}.getOrNull()?:return
+        val op=input.optString("op")
+        val id=input.optString("id")
+        val pkg=input.optString("pkg")
+        val from=input.optString("from")
+        val serial=++sequence
+        val changes=op=="move"||op=="launch"
+        val query=JSONObject().put("op","refresh")
+        val reply=handle(context,if(changes)query else input)
+        val known=windows()
+        fun current()=serial==sequence&&Bridge.task(6)==raw
+        fun publish(result:JSONObject){
+            if(!current())return
+            Bridge.task(7,result.toString())
+            RustView.refreshAll()
+        }
+        if(reply.has("error")){publish(reply);return}
+        if(op=="appInfo"){publish(reply);return}
+        TaskDisplayAccess.service(context){service->
+            if(!current())return@service
+            fun proceed(rows:List<TaskDisplayWindows.Window>?){
+                if(!current())return
+                val items=rows?:visible(context,known.keys)
+                val connected=service!=null&&rows!=null
+                describe(context,reply,items,connected)
+                if(!changes){publish(reply);return}
+                val keys=if(op=="move")setOf(from,id)else setOf(id)
+                try{
+                    check(TaskStore.isolated==null){"测试环境不可操作应用"}
+                    check(pkg.isNotEmpty()&&pkg!=context.packageName){"请选择其他应用"}
+                    check(keys.all{it in known.values&&it !in pending&&screens[it]?.owner==null}&&windows()==known){"屏幕已变化或正在使用，请刷新后重试"}
+                    val target=screens[id]?.id?:Display.DEFAULT_DISPLAY
+                    if(op=="launch"){
+                        val s=screens[id]?:error("屏幕已关闭")
+                        val existing=items.firstOrNull{it.pkg==pkg&&it.display!=s.id}
+                        if(existing!=null){
+                            val source=known.getValue(existing.display)
+                            check(screens[source]?.owner==null&&source !in pending){"应用已在其他屏幕使用"}
+                            check(connected){"应用已在其他屏幕使用，请先连接 Root 或 Shizuku"}
+                            publish(reply.put("existing",row(context,existing,source)))
+                            return
+                        }
+                        s.launch(items.none{it.pkg==pkg},pkg)
+                        s.schedule()
+                    }else{
+                        check(connected&&service!=null){"请先连接 Root 或 Shizuku"}
+                        check(from!=id){"应用已在目标屏幕"}
+                        val task=input.optInt("task",-1)
+                        val match=items.singleOrNull{it.pkg==pkg&&known[it.display]==from&&it.task==task&&task>0}
+                            ?:error("原应用窗口已变化")
+                        pending.addAll(keys)
+                        keys.forEach{screens[it]?.cancelTimer()}
+                        TaskDisplayAccess.move(service,match,target){ok->
+                            release(keys)
+                            if(!current())return@move
+                            if(!ok)publish(reply.put("error","未确认移动成功，请刷新窗口列表"))
+                            else TaskDisplayAccess.windows(service,windows().keys.toIntArray()){updated->
+                                publish(describe(context,handle(context,query),updated.orEmpty(),updated!=null))
+                            }
+                        }
+                        return
+                    }
+                    if(service==null){
+                        publish(describe(context,reply,visible(context,known.keys),false))
+                    }else{
+                        val deadline=SystemClock.elapsedRealtime()+2000L
+                        fun verify(){
+                            if(!current())return
+                            TaskDisplayAccess.windows(service,known.keys.toIntArray()){updated->
+                                if(updated?.any{it.pkg==pkg&&it.display==target&&it.top}==true)
+                                    publish(describe(context,reply,updated,true))
+                                else if(SystemClock.elapsedRealtime()>=deadline)publish(reply.put("error","目标屏幕未确认应用窗口"))
+                                else handler.postDelayed({verify()},150)
+                            }
+                        }
+                        verify()
+                    }
+                }catch(e:Exception){publish(reply.put("error",message(e)))}
+            }
+            if(service==null)proceed(null)
+            else TaskDisplayAccess.windows(service,known.keys.toIntArray(),::proceed)
+        }
     }
     internal fun handle(c:Context,input:JSONObject):JSONObject{
         val main=metrics(c)
         val reply=JSONObject().put("width",main.widthPixels).put("height",main.heightPixels)
             .put("global","主屏").put("global_preview",globalPreview(c)).put("global_profile","跟随主屏")
         val configs=try{configs()}catch(_:Exception){return reply.put("error","虚拟屏配置读取失败")}
-        val global=defaultId(c)
+        var global=defaultId(c)
         val profile=defaults(c)?.getString("TASK_DISPLAY_PROFILE","").orEmpty()
         if(profile.isNotEmpty())runCatching{
             val dim=size(c,JSONObject().put("profile",profile))
             reply.put("global_profile","${dim.width}×${dim.height}@${dim.dpi}")
         }
-        reply.put("global",when{
-            global.isNotEmpty()->configs.find{it.optString("id")==global}?.optString("name")?:"指定屏幕已缺失"
-            auto(c)->"自动分配虚拟屏"
-            else->"主屏"
-        })
         val id=input.optString("id")
         val index=configs.indexOfFirst{it.getString("id")==id}
         try{
             when(input.optString("op")){
                 "refresh"->Unit
+                "release"->{
+                    val idle=screens.values.filter{!it.named&&it.owner==null&&it.key !in pending&&!it.hasWindows()}
+                    idle.forEach{it.close()}
+                    reply.put("released",idle.size)
+                }
+                "global"->{
+                    val mode=input.getInt("mode")
+                    require(mode in 1..3&& (mode!=3||index>=0)){"指定虚拟屏不存在，请重新选择"}
+                    val selected=if(mode==3)id else ""
+                    if(TaskStore.isolated!=null){testDefault=selected;testMode=mode}
+                    else require(defaults(c)!!.edit().putString("DISPLAY_DEFAULT_ID",selected)
+                        .putInt("TASK_DISPLAY_MODE",if(mode==2)1 else 0).commit()){"默认屏幕保存失败"}
+                    global=defaultId(c)
+                }
+                "appInfo"->{
+                    val app=input.getString("pkg")
+                    check(TaskStore.isolated==null&&app.isNotEmpty()&&app!=c.packageName){"请选择其他应用"}
+                    c.packageManager.getApplicationInfo(app,0)
+                    c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.fromParts("package",app,null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
                 "save"->{
                     val name=input.optString("name").trim()
                     require(name.isNotEmpty()){"请输入屏幕名称"}
@@ -302,23 +537,25 @@ internal object TaskDisplays {
                 }
                 "stop"->{
                     val s=screens[id]
-                    check(s!=null&&s.owner==null){"屏幕状态已变化，请刷新后重试"}
+                    check(s!=null&&s.owner==null&&id !in pending){"屏幕状态已变化，请刷新后重试"}
                     s.close()
                 }
                 "preview"->show(c,screens[id]?:error("屏幕已关闭"),false)
                 else->error("未知虚拟屏操作")
             }
         }catch(e:Exception){reply.put("error",message(e))}
-        return reply.put("screens",JSONArray(configs.map{
-            val s=screens[it.getString("id")]
-            val state=when{
-                s?.owner!=null->"任务运行中"
-                s!=null->"已启动"
-                it.optBoolean("autoStart",true)->"按需启动"
-                else->"已关闭"
-            }
-            JSONObject(it.toString()).put("state",state).put("running",s!=null)
-        }))
+        reply.put("global",when{
+            global.isNotEmpty()->configs.find{it.optString("id")==global}?.optString("name")?:"指定屏幕已缺失"
+            auto(c)->"自动分配虚拟屏"
+            else->"主屏"
+        })
+        val temporary=screens.values.filter{!it.named}.map{
+            val cfg=metadata(it.cfg)
+            cfg.put("name","屏 "+it.id)
+        }
+        return reply.put("globalId",global).put("globalMode",when{global.isNotEmpty()->3;auto(c)->2;else->1})
+            .put("screens",JSONArray(configs.map(::metadata))).put("temporary",JSONArray(temporary))
+            .put("apps",JSONArray()).put("connected",false)
     }
     private fun show(c:Context,s:Session,automatic:Boolean){
         if(preview?.session===s)return
